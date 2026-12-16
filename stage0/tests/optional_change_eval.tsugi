@@ -1,0 +1,15 @@
+// The value of an optional changed where it is in a World.
+var w = World()
+let run(s:Bytes) { say(w.eval(Text(s))) }
+run('struct P { .n:I64, .xs:[I64] }')
+run('var a:[I64]? = .some([1]); let b = a; a!.push(2); a?.push(3); a![0] = 9; (a, b)')
+run('a! = [7]; a?[0] += 1; a')
+run('var p:P? = .some(P(1, [])); let q = p; p!.n += 1; p?.n *= 5; p?.xs.push(4); (p!.n, p!.xs, q!.n, q!.xs)')
+run('var m = [[1, 2]: [3]]; let k = m; m[[1, 2]]!.push(4); m[[1, 2]]?[0] = 5; m[[2]]?.push(1); (m, k)')
+run('var d:[Bytes:[Bytes:I64]] = [\'x\': [\'y\': 1]]; d[\'x\']![\'y\']! += 1; d[\'x\']?[\'z\'] = 3; d')
+run('let twice(var xs:[I64]) { xs = xs ++ xs }')
+run('twice(var a!); a')
+run('var none:[I64]? = nil; none?.push(1); none?[0] = 1; none')
+run('none!.push(1)')
+run('m[[3]]![0] = 1')
+run('let c:[I64]? = .some([1]); c!.push(2)')

@@ -1,0 +1,25 @@
+212 [2][]
+touched 3 touched3
+some(8)9 [1, 2, 5, 9, 10]
+510
+some(2)
+some([4, 4, 4])some(8)some([])
+some(false)
+[a: false]
+[x: [y: 22, z: 2, w: 3]]
+some([a: 6, b: 2])some(6)nil
+57some([4, 4, 4, 7, 14, 8, 16])
+some([0, 1, 5, 3])
+some(2)some([1])
+some(some([1, 2]))
+some([1])
+some([1, 2])
+[1, 2]
+some([1, 2, 101])
+[1, 2, 101]some([1, 2, 101, 3])
+[1, 2, 101, 3]5
+56
+766
+nilnil
+some([101, 5, 4, 3, 2, 1])
+[0, 1, 2, 3][]

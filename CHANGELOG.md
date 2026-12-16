@@ -5,6 +5,21 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 would, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.1.2, not released yet
+
+No program has to be changed.
+
+### Added
+
+- What an optional holds is changed where it is, by `!` and by `?.`:
+  `a!.push(3)`, `a?.n = 1`, `a! = v`, `m[k]! += 1`, `f(var a!)`. Each was an
+  error.
+
+### Fixed
+
+- In an `async` function nothing after `a?.f(await b)` was run if `a` was
+  `nil`, where that is a statement of its own.
+
 ## 0.1.1, 2026-12-16
 
 No program has to be changed, unless it relied on the first that is fixed.

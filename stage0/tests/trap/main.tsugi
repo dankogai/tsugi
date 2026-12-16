@@ -69,6 +69,19 @@ let cases:[():Unit] = [
     say([1].map({ f($0, 0) }))
   },
   { say(words.find { $0.count < 0 }!) },
+  // What is not there cannot be changed either.
+  {
+    var w = words.find { $0.count < 0 }
+    w! ++= 'x'
+  },
+  {
+    var m = ['k': [1]]
+    m['q']!.push(1)
+  },
+  {
+    var m = ['k': [1]]
+    m['k']![1] = 2
+  },
 ]
 
 let main() {

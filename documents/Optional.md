@@ -52,6 +52,7 @@ let main() {
 | `e ?? other`                    | the `x` of `.some(x)`, or else `other`                 |
 | `e!`                            | the `x` of `.some(x)`; a `nil` [stops the program](#the-value-for-certain-e) |
 | `e?.name` `e?.f(a)` `e?[i]`     | [asks it](#asking-for-more-e) of the `x` of `.some(x)`, as an optional; `nil` if `e` is |
+| `e!.name = v` `e?.name = v` `e! = v` | [changes](#changing-what-is-in-it) what is in it, where it is |
 | `if let name = e { ... }`       | runs with `name` as the `x` of `.some(x)`              |
 | `if let .some(p) = e { ... } else { ... }` | the same with any pattern `p`, and an `else` |
 | `if var name = e { ... }`       | the same, with `name` a `var`                          |
@@ -234,24 +235,58 @@ main.tsugi line 6: `!` found nil
 - `x != y` is not equal, as ever.
 - It is for an optional alone. `try` is for a [`Result`](Result.md) too.
 
-What `!` and `?` give is a copy, so nothing can be changed by it:
-`words!.push('d')` is an error. What a [link](Link.md) in it leads to can be.
-Otherwise take the value into a `var`, change that, and put it back:
+## Changing what is in it
+
+What an optional in a `var` holds is changed where it is, by `!` and by `?`:
 
 ```typescript
+struct Person { .name:Bytes, .age:I64 }
+
 let main() {
+  var xs:[I64]? = .some([1])
+  xs!.push(2)
+  xs?.push(3)
+  xs![0] = 10
+  say("0: ", xs)
+  var ann:Person? = .some(Person('Ann', 31))
+  let before = ann
+  ann?.age += 1
+  say("1: ", (ann!.age, before!.age))
+  var bob:Person? = nil
+  bob?.age += 1
+  say("2: ", bob?.age)
   var lists = ['a': [1]]
-  if var list = lists['a'] {
-    list.push(2)
-    lists['a'] = list
-  }
-  say("0: ", lists)
+  lists['a']!.push(2)
+  lists['b']?.push(2)
+  say("3: ", lists)
+  var counts = ['x': 1]
+  counts['x']! += 1
+  say("4: ", counts)
 }
 ```
 
 ```text
-0: [a: [1, 2]]
+0: some([10, 2, 3])
+1: (32, 31)
+2: nil
+3: [a: [1, 2]]
+4: [x: 2]
 ```
+
+- `e?.age = v` does nothing if `e` is `nil`, and then `v` is not worked out;
+  `e!.age = v` [traps](reference.md#traps) if it is.
+- `e! = v` gives `e` another value in place of the one that it holds, and traps
+  if it holds none. `e = .some(v)` is for either. There is no `e? = v`.
+- `m[k]!` and `m[k]?` are the value of the key `k` itself, which is changed in
+  the map without a copy of it. `m[k] = v` is for a key that may be new.
+- It goes as deep as you like, `a!.b?.c[0]! += 1`, and `f(var e!)` gives the
+  value to a parameter declared [`var`](Function.md).
+- An optional is a value like any other, so a copy of it made before, `before`
+  above, stays as it was; and one in a `let` is not changed, `!` or no `!`.
+- In a function that a type declares with `var`, `self!` is not assigned to,
+  as `self` is not. What it holds can be changed.
+- After an `await` in what it is given, `e?.f(await g())` asks `e` again, which
+  may be `nil` by then.
 
 ## One or `nil`
 

@@ -232,9 +232,10 @@ itself, and has no arithmetic.
 Arrays, structs, maps and sets are **values**. Binding one to another name,
 passing it, or storing it gives a copy, made only when one of them is
 changed, so a store through one name is not seen through another; see
-[`let` and `var`](#let-and-var). What is meant to be shared is held through
-a [link](#links). `Bytes`, numbers, `Bool`, functions and union values
-cannot be changed once made, so the question does not arise for them.
+[`let` and `var`](#let-and-var). So are optionals, whose value can be
+changed. What is meant to be shared is held through
+a [link](#links). `Bytes`, numbers, `Bool`, functions and the values of other
+unions cannot be changed once made, so the question does not arise for them.
 
 ## Declarations
 
@@ -1329,6 +1330,9 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `f(args)` `x[i]` `x.name` `x^` |                                   | calls, indexing, fields, [links](#links) |
 | `x!`                        | `T?`                                 | the value, or else a [trap](#traps); level of `x.name` |
 | `x?.name` `x?[i]` `x?(args)` `x?^` | `T?`                          | that, and all that follows it, of the value, as an optional; `nil` if there is none: see [Optional.md](Optional.md#asking-for-more-e) |
+
+In a `var` both change what the optional holds where it is, `x!.push(v)` and
+`x?.name = v`, as [Optional.md](Optional.md#changing-what-is-in-it) says.
 
 Binary operators of one level group left to right, except `? :`, `??` and
 `**`, which group right to left, and comparisons, ranges and shifts, which cannot be

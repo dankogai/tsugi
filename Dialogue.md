@@ -1639,3 +1639,13 @@ it is an error, until it can change what the optional holds.
 It has what the first hours of a release turned up: copies that changed after
 they were kept, a map whose filling took the square of its size, and the two
 short forms for an optional that were not there until Dan looked for them.
+
+"Then make `a!.push(3)` and `a?.n = 1` work in place", Dan went on, once 0.1.1
+was out. `a!` had to become a place, as `a.b` is, and no longer a `match` that
+gives a value: it is a field of the optional now, by a name that nobody can
+write, and all that knew how to change a field could change it. `a?.b` is a
+`match` still, and turns to `a!` only where something in it changes what `a`
+holds. For that an optional carries the flag that an array does, which says
+whether something else holds it too, and an element of a map is changed in the
+map itself. Trying it with `await` turned up a fault in what had just been
+released: nothing after `a?.f(await b)` was run where `a` was `nil`.

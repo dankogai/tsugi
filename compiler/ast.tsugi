@@ -1058,7 +1058,7 @@ export let quietFrom(
 // nothing and keeps nothing that is there: only the length of an array is
 // then asked for by a call.
 export let stillFrom(es:[Expr], from:I64):Bool {
-  quietFrom(es, from, { d in d != '%len' }, true)
+  quietFrom(es, from, { d in d != '%len' && d != 'core.mapSure' }, true)
 }
 
 // Whether none of `es` gives what a variable, a field or an element holds.
@@ -1508,6 +1508,22 @@ export let bareNil(e:Expr):Bool {
   match e.node {
     .blockExpr(_, tail) => if let last = tail { bareNil(last) } else { false },
     _ => isNil(e),
+  }
+}
+
+// Whether `arms` are those of `a?.b`, as the parser writes it: what is asked
+// of the value of `a`, which is `%maybe` there, or else `nil`.
+export let chained(arms:[Arm]):Bool {
+  if arms.count == 0 { return false }
+  match arms[0].pat.node {
+    .ctorPat(args: args) => {
+      if args.count == 0 { return false }
+      match args[0].node {
+        .bindPat(name: name) => name == '%maybe',
+        _ => false,
+      }
+    }
+    _ => false,
   }
 }
 

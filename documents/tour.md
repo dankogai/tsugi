@@ -1352,7 +1352,8 @@ short forms save writing a `match` each time: `if let` runs its block when
 there is a value, binding it to the name, and `a ?? b` is the value of `a`
 if it has one and `b` if not. Two more are for what is done with it: `a?.name`
 is the `name` of the value if there is one, as an optional, and `a!` is the
-value itself, which stops the program if there is none.
+value itself, which stops the program if there is none. In a `var` both change
+it where it is: `ages['bob']! += 1`.
 
 ```typescript
 let main() {

@@ -1069,7 +1069,7 @@ export let quietFrom(
 // nothing and keeps nothing that is there: only the length of an array is
 // then asked for by a call.
 export let stillFrom(es:[Expr], from:I64):Bool {
-  quietFrom(es, from, { d in d != \'%len\' }, true)
+  quietFrom(es, from, { d in d != \'%len\' && d != \'core.mapSure\' }, true)
 }
 
 // Whether none of `es` gives what a variable, a field or an element holds.
@@ -1519,6 +1519,22 @@ export let bareNil(e:Expr):Bool {
   match e.node {
     .blockExpr(_, tail) => if let last = tail { bareNil(last) } else { false },
     _ => isNil(e),
+  }
+}
+
+// Whether `arms` are those of `a?.b`, as the parser writes it: what is asked
+// of the value of `a`, which is `%maybe` there, or else `nil`.
+export let chained(arms:[Arm]):Bool {
+  if arms.count == 0 { return false }
+  match arms[0].pat.node {
+    .ctorPat(args: args) => {
+      if args.count == 0 { return false }
+      match args[0].node {
+        .bindPat(name: name) => name == \'%maybe\',
+        _ => false,
+      }
+    }
+    _ => false,
   }
 }
 
@@ -2856,6 +2872,119 @@ export let waits(e:ast.Expr):Bool {
   false
 }
 
+let allCopied(es:[ast.Expr]):[ast.Expr] {
+  var out:[ast.Expr] = []
+  for x in es { out.push(copied(x)) }
+  out
+}
+
+// Another of `e`, which has no closure in it: the checker changes what it is
+// given. `e` is the place that `a?.b` asks of, once `settled`.
+let copied(e:ast.Expr):ast.Expr {
+  let node = match e.node {
+    .optionalExpr(inner) => ast.Node.optionalExpr(e: copied(inner)),
+    .caretExpr(e: inner) => .caretExpr(e: copied(inner)),
+    .unaryExpr(op, inner) => .unaryExpr(op: op, e: copied(inner)),
+    .fieldExpr(e: inner, name: name, namePos: pos, dot: dot) => {
+      .fieldExpr(e: copied(inner), name: name, namePos: pos, dot: dot)
+    }
+    .indexExpr(inner, i) => .indexExpr(e: copied(inner), i: copied(i)),
+    .binaryExpr(op, l, r) => {
+      .binaryExpr(op: op, l: copied(l), r: copied(r))
+    }
+    .callExpr(callee: callee, args: args, labels: labels) => .callExpr(
+      callee: copied(callee),
+      args: allCopied(args),
+      labels: labels,
+    ),
+    .ctorExpr(
+      name: name,
+      mod: mod,
+      args: args,
+      labels: labels,
+      std: std,
+      written: written,
+      soft: soft,
+    ) => .ctorExpr(
+      name: name,
+      mod: mod,
+      args: allCopied(args),
+      labels: labels,
+      std: std,
+      written: written,
+      soft: soft,
+    ),
+    .recordExpr(name: name, mod: mod, fields: fields, written: written) => {
+      var out = fields
+      for i in 0 ..< out.count { out[i].value = copied(out[i].value) }
+      .recordExpr(name: name, mod: mod, fields: out, written: written)
+    }
+    .arrayExpr(elems) => .arrayExpr(elems: allCopied(elems)),
+    .mapExpr(entries) => {
+      var out = entries
+      for i in 0 ..< out.count {
+        out[i].key = copied(out[i].key)
+        out[i].value = copied(out[i].value)
+      }
+      .mapExpr(entries: out)
+    }
+    _ => e.node,
+  }
+  ast.expr(pos: e.pos, node: node)
+}
+
+// Puts `by` in the place of the `%maybe` that `e` is asked of, as the parser
+// writes `a?.b`.
+let instead(e:ast.Expr, by:ast.Expr) {
+  match e.node {
+    .varExpr(name: name) => { if name == \'%maybe\' { put(e, by.node) } }
+    .fieldExpr(e: inner) => instead(inner, by),
+    .caretExpr(e: inner) => instead(inner, by),
+    .indexExpr(e: inner) => instead(inner, by),
+    .callExpr(callee: callee) => instead(callee, by),
+    .assignExpr(target: target) => instead(target, by),
+    .matchExpr(scrut: scrut, arms: arms) => {
+      if ast.chained(arms) { instead(scrut, by) }
+    }
+    _ => {}
+  }
+}
+
+// `a?.b`, where `b` is `body`: what `%maybe` is in it is `scrut`.
+let asking(
+  pos:ast.Pos,
+  scrut:ast.Expr,
+  body:ast.Expr,
+  none:ast.Expr,
+):ast.Expr {
+  let bound = ast.pattern(pos: pos, node: .bindPat(name: \'%maybe\'))
+  let some = ast.pattern(
+    pos: pos,
+    node: .ctorPat(name: \'some\', args: [bound], std: true),
+  )
+  let wild = ast.pattern(pos: pos, node: .wildPat)
+  ast.expr(pos: pos, node: .matchExpr(scrut: scrut, arms: [
+    ast.Arm { pat: some, body: body },
+    ast.Arm { pat: wild, body: none },
+  ]))
+}
+
+// One of the `a?.` that `a?.b?.c` is: where its `?` is, its `a`, and what it
+// gives where `a` has no value.
+struct Link { .pos:ast.Pos, .scrut:ast.Expr, .none:ast.Expr }
+
+// `body` asked of each of `links`, the last of which is the innermost.
+let askedAgain(links:[Link], body:ast.Expr):ast.Expr {
+  var e = body
+  var i = links.count
+  while i > 0 {
+    i -= 1
+    let l = links[i]
+    e = asking(l.pos, copied(l.scrut), e, copied(l.none))
+  }
+  e
+}
+
 extend Rewriter {
   let .fresh():Bytes {
     let n = ._state^.count
@@ -3012,7 +3141,8 @@ extend Rewriter {
       .calleeExpr => true,
       .varExpr(name: name) => name.startsWith(\'%a\') || name.startsWith(\'$\')\
  ||
-        ((._state^.lets[name] ?? false) && !(._state^.vars[name] ?? false)),
+        ((._state^.lets[name] ?? false) &&
+          !(._state^.vars[name] ?? false) && name != \'%maybe\'),
       // `.name(x)` is a choice of a union, which is known for one only
       // where it stands; but in a function of a type it may be a call of
       // one of the type\'s own.
@@ -3188,6 +3318,127 @@ s),
     ]
   }
 
+  // The place `e`, with a name in `stmts` for each index in it that may not
+  // be the same later, and for `e` itself if it is no place.
+  let .settled(e:ast.Expr, var stmts:[ast.Stmt]) {
+    match e.node {
+      .fieldExpr(e: inner) => .settled(inner, var stmts),
+      .caretExpr(e: inner) => .settled(inner, var stmts),
+      .indexExpr(inner, i) => {
+        .settled(inner, var stmts)
+        .kept(i, var stmts)
+      }
+      .varExpr => {}
+      _ => .kept(e, var stmts),
+    }
+  }
+
+  let .kept(e:ast.Expr, var stmts:[ast.Stmt]) {
+    if .pure(e) {
+      .plain(e)
+      return
+    }
+    let h = .fresh()
+    .plain(e)
+    stmts.push(bindTo(h, ast.expr(pos: e.pos, node: e.node)))
+    put(e, .varExpr(name: h))
+  }
+
+  // `a?.f(await b)`, where the closure that what follows the `await` is in
+  // may find `a` changed. If there is an `a` then what is awaited is, and
+  // `a?.f(v)` is asked of it once that is there. If it is not the last of
+  // what is asked of `a` that has the `await`, the rest is asked of `a!`.
+  let .chain(
+    pos:ast.Pos,
+    scrut:ast.Expr,
+    arms:[ast.Arm],
+    then:Then,
+  ):[ast.Stmt] {
+    if waits(scrut) {
+      return .later(scrut, Then {
+        gen: { s in
+          put(scrut, (s ?? nothing(scrut.pos)).node)
+          .chain(pos, scrut, arms, then)
+        },
+        light: false,
+        drop: false,
+      })
+    }
+    .branch(pos, then, { inner in
+      .ask([], pos, scrut, arms, inner)
+    })
+  }
+
+  // The same of the `match` at `pos`, which is asked after `before`.
+  let .ask(
+    before:[Link],
+    pos:ast.Pos,
+    scrut:ast.Expr,
+    arms:[ast.Arm],
+    inner:Then,
+  ):[ast.Stmt] {
+    var out:[ast.Stmt] = []
+    .settled(scrut, var out)
+    let body = arms[0].body
+    let none = arms[1].body
+    let links = before ++ [Link { pos: pos, scrut: scrut, none: none }]
+    let again = { inner.gen(.some(askedAgain(links, body))) }
+    let last = { ():[ast.Stmt] in
+      instead(body, ast.expr(pos: pos, node: .fieldExpr(
+        e: copied(scrut),
+        name: \'%some\',
+        namePos: pos,
+      )))
+      .sub(body, lifted(body, [body, none], inner))
+    }
+    let asked = match body.node {
+      .matchExpr(scrut: next, arms: after) => {
+        if ast.chained(after) && !waits(next) {
+          .ask(links, body.pos, next, after, inner)
+        } else {
+          last()
+        }
+      }
+      .assignExpr(target: target, value: value) => {
+        if waits(target) { last() } else { .seq([value], [], again) }
+      }
+      .indexExpr(of, i) => {
+        if waits(of) { last() } else { .seq([i], [], again) }
+      }
+      .callExpr(callee: callee, args: args) => {
+        var marks:[Bool] = []
+        for a in args {
+          marks.push(match a.node {
+            .inoutExpr => true,
+            _ => false,
+          })
+        }
+        if waits(callee) { last() } else { .seq(args, marks, again) }
+      }
+      _ => last(),
+    }
+    var missing:ast.Expr? = nil
+    if !inner.drop {
+      // The `()` in it is for `softened` in check.tsugi.
+      let first = links[0].pos
+      missing = .some(ast.expr(pos: first, node: .ctorExpr(
+        name: \'nil\',
+        mod: nil,
+        args: [nothing(first)],
+        labels: [],
+        std: true,
+        soft: true,
+      )))
+    }
+    out.push(statement(asking(
+      pos,
+      scrut,
+      blockOf(pos, asked),
+      blockOf(pos, inner.gen(missing)),
+    )))
+    out
+  }
+
   // The statements that work out `e`, which has an `await` in it, and go
   // on with `then`.
   let .later(e:ast.Expr, then:Then):[ast.Stmt] {
@@ -3334,26 +3585,29 @@ s),
         light: false,
         drop: false,
       }),
-      .matchExpr(scrut, arms, quiet) => .sub(scrut, Then {
-        gen: { s in
-          .branch(pos, then, { inner in
-            var out:[ast.Arm] = []
-            let sides = ast.sidesOf(e)
-            for a in arms {
-              let follows = lifted(a.body, sides, inner)
-              out.push(ast.Arm { pat: a.pat, body: .arm(a.body, follows) })
-            }
-            let choice = ast.Node.matchExpr(
-              scrut: s ?? nothing(scrut.pos),
-              arms: out,
-              quiet: quiet,
-            )
-            [statement(ast.expr(pos: pos, node: choice))]
-          })
-        },
-        light: false,
-        drop: false,
-      }),
+      .matchExpr(scrut, arms, quiet) => {
+        if ast.chained(arms) { return .chain(pos, scrut, arms, then) }
+        .sub(scrut, Then {
+          gen: { s in
+            .branch(pos, then, { inner in
+              var out:[ast.Arm] = []
+              let sides = ast.sidesOf(e)
+              for a in arms {
+                let follows = lifted(a.body, sides, inner)
+                out.push(ast.Arm { pat: a.pat, body: .arm(a.body, follows) })
+              }
+              let choice = ast.Node.matchExpr(
+                scrut: s ?? nothing(scrut.pos),
+                arms: out,
+                quiet: quiet,
+              )
+              [statement(ast.expr(pos: pos, node: choice))]
+            })
+          },
+          light: false,
+          drop: false,
+        })
+      }
       .blockExpr(stmts, tail) => .branch(pos, then, { inner in
         [statement(blockOf(pos, .body(stmts, tail, inner)))]
       }),
@@ -4163,20 +4417,49 @@ let typeLike(e:ast.Expr):Bool {
   }
 }
 
-// `e` taken apart: `body` of its value, which is called `name` there, or
-// `none` if it is `nil`.
-let taken(
-  e:ast.Expr,
-  pos:ast.Pos,
-  name:Bytes,
-  body:ast.Expr,
-  none:ast.Expr,
-):ast.Expr {
-  let bound = ast.pattern(pos: pos, node: .bindPat(name: name))
-  expression(pos, .matchExpr(scrut: e, arms: [
+// `a?.b`: `body`, the `b` of the value of `a`, which is `%maybe` there.
+let asking(a:ast.Expr, pos:ast.Pos, body:ast.Expr):ast.Expr {
+  let bound = ast.pattern(pos: pos, node: .bindPat(name: \'%maybe\'))
+  let none = expression(pos, .ctorExpr(
+    name: \'nil\',
+    mod: nil,
+    args: [],
+    labels: [],
+    std: true,
+  ))
+  expression(pos, .matchExpr(scrut: a, arms: [
     ast.Arm { pat: some(bound), body: body },
     ast.Arm { pat: wild(pos), body: none },
   ]))
+}
+
+// Where in `e` what is assigned to is: in `a?.b`, which is assigned to only
+// if `a` has a value, the `b` of it; or else `e` itself.
+let asked(e:ast.Expr):ast.Expr {
+  match e.node {
+    .matchExpr(_, arms, _) => {
+      if ast.chained(arms) { asked(arms[0].body) } else { e }
+    }
+    _ => e,
+  }
+}
+
+// `e` with `value` assigned to it, or to what it asks for.
+let assigned(e:ast.Expr, value:ast.Expr):ast.Expr {
+  match e.node {
+    .matchExpr(scrut, var arms, quiet) => {
+      if ast.chained(arms) {
+        arms[0].body = assigned(arms[0].body, value)
+        return expression(e.pos, .matchExpr(
+          scrut: scrut,
+          arms: arms,
+          quiet: quiet,
+        ))
+      }
+    }
+    _ => {}
+  }
+  expression(e.pos, .assignExpr(target: e, value: value))
 }
 
 // The types the compiler itself has, which core does not declare: `STD::`
@@ -6359,28 +6642,28 @@ ion
       // source, so that the two uses are separate expressions.
       let t = .tok()
       let text = .operator()
-      if !assignable(e, false) {
+      if !assignable(asked(e), false) {
         ast.fail(t.pos, notAssignable)
       }
       let after = .i + if .shifted() { 2 } else { 1 }
       .i = start
-      let l = .expr()
+      let l = asked(.expr())
       .i = after
       let value = expression(t.pos, .binaryExpr(
         op: text.slice(0, text.count - 1),
         l: l,
         r: .expr(),
       ))
-      e = expression(e.pos, .assignExpr(target: e, value: value))
+      e = assigned(e, value)
     } else if .isOp(\'=\') {
       let eq = .next()
       if isTupleExpr(e) {
         e = .assignTuple(e, .expr())
       } else {
-        if !assignable(e, true) {
+        if !assignable(asked(e), true) {
           ast.fail(eq.pos, notAssignable)
         }
-        e = expression(e.pos, .assignExpr(target: e, value: .expr()))
+        e = assigned(e, .expr())
       }
     }
     e
@@ -6500,13 +6783,13 @@ ion
         _ => false,
       }
       if skipped { continue }
-      if !isTupleExpr(a) && !assignable(a, true) {
+      if !isTupleExpr(a) && !assignable(asked(a), true) {
         ast.fail(a.pos, notAssignable)
       }
       let e = if isTupleExpr(a) {
         .assignTuple(a, from)
       } else {
-        expression(a.pos, .assignExpr(target: a, value: from))
+        assigned(a, from)
       }
       stmts.push(ast.stmt(pos: a.pos, node: .exprStmt(e: e, semi: true)))
     }
@@ -6886,14 +7169,14 @@ prefix) {
         continue
       }
       if .isOp(\'!\') && after.fix == .postfix && !.fresh() {
-        // `e!` is the value of `e`, which must have one.
+        // `e!` is the value of `e`, which must have one: the field `%some`
+        // of it.
         .i += 1
         trailed = false
-        let pos = after.pos
-        let sure = expression(pos, .varExpr(name: \'%sure\'))
-        let found = expression(pos, .varExpr(name: \'core.foundNil\'))
-        let none = expression(pos, .callExpr(callee: found, args: []))
-        e = taken(e, pos, \'%sure\', sure, none)
+        e = expression(
+          e.pos,
+          .fieldExpr(e: e, name: \'%some\', namePos: after.pos),
+        )
         continue
       }
       if !(.isOp(\'(\') || .isOp(\'[\') || .isOp(\'.\') || .optionalMark() ||
@@ -6907,15 +7190,7 @@ prefix) {
         // `nil`, and so for all that follows: see `One or nil`.
         let pos = .next().pos
         let there = expression(pos, .varExpr(name: \'%maybe\'))
-        let body = .suffixed(there, true)
-        let none = expression(pos, .ctorExpr(
-          name: \'nil\',
-          mod: nil,
-          args: [],
-          labels: [],
-          std: true,
-        ))
-        e = taken(e, pos, \'%maybe\', body, none)
+        e = asking(e, pos, .suffixed(there, true))
       } else if .optionalMark() {
         .spacedChoice()
         .i += 1
@@ -8197,6 +8472,10 @@ let rangeName = \'core.Range\'
 let writers = [\'core.say\', \'core.print\', \'core.warn\', \'core.eprint\']
 let stringName = \'core.Text\'
 let linkName = \'core.Link\'
+// The field that `a!` is of the optional `a`, and what `a?.b` calls the
+// value it asks for `b`, as parser.tsugi names them.
+let someName = \'%some\'
+let maybeName = \'%maybe\'
 
 // The ranges with one end, as the parser names them, and what in
 // core.tsugi makes each.
@@ -8273,6 +8552,8 @@ let unaryOps = [\'-\': \'unaryMinus\', \'+\': \'unaryPlus\']
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
 // it is kept, not worked out.
 let count = \'count\'
+let mustBeOptional = \'this must be a value that may be missing, a `T?`, \' ++
+  \'but is \'
 let notValue = \'this is a type, not a value: only its `.name` can be asked for\
 \'
 let notOptional = \'`?` makes a type of a type, and this is a value; to \' ++
@@ -11572,6 +11853,12 @@ struct Checker {
   // The top-level variables made after an `await` that have their values
   // by now, in the statement that waits.
   .given:[Bytes:Bool] = [:],
+  // Each place where `%maybe` is read, which is `a!` in `a?.b`; what changes
+  // it, by the local that it is, if anything does, as `changed` says; and
+  // the locals of those that are assigned to as a whole.
+  .asked:[ast.Expr] = [],
+  .hows:[Bytes:Bytes] = [:],
+  .wholes:[Bytes] = [],
 }
 
 extend Checker {
@@ -11749,19 +12036,171 @@ extend Checker {
       .info.fns.has(.own(name))
   }
 
-  // `!` or `?` if that is what took `e` out of an optional: see `taken` in
-  // parser.tsugi.
-  let .insideBy(e:ast.Expr):Bytes? {
-    match e.node {
-      .varExpr(name: name) => name == \'%maybe\' ? \'?\' : nil,
-      .matchExpr(_, arms, _) => {
-        if arms.count == 0 { return nil }
-        match arms[0].body.node {
-          .varExpr(name: name) => name == \'%sure\' ? \'!\' : nil,
-          _ => nil,
+  // `a?.b`, the `match` that `e` is, where something changes what `a` holds:
+  // that is then changed where it is. `%maybe`, which is `local`, becomes
+  // `a!` in each place, and what finding `a` takes is worked out once and
+  // before: `xs[f()]?.n = 1` is `let %v = f()` and that of `xs[%v]`.
+  var .inPlace(
+    var e:ast.Expr,
+    scrut:ast.Expr,
+    arms:[ast.Arm],
+    ty:ast.Type,
+  ) {
+    var local = \'\'
+    match arms[0].pat.node {
+      .ctorPat(args: args) => {
+        match args[0].node {
+          .bindPat(local: at) => { local = at }
+          _ => {}
         }
       }
-      _ => nil,
+      _ => {}
+    }
+    let how = .hows[local] ?? return
+    .changed(scrut, how)
+    if ast.has(.wholes, local) { .notSelf(scrut) }
+    var stmts:[ast.Stmt] = []
+    .fixed(scrut, var stmts)
+    var uses:[ast.Expr] = []
+    for one in .asked {
+      match one.node {
+        .varExpr(local: at) => { if (at ?? \'\') == local { uses.push(one) } }
+        _ => {}
+      }
+    }
+    for var one in uses {
+      one.node = .fieldExpr(e: .again(scrut), name: someName, namePos: e.pos)
+    }
+    match arms[0].pat.node {
+      .ctorPat(name, mod, _, labels, std, adt, ctor) => {
+        var pat = arms[0].pat
+        pat.node = .ctorPat(
+          name: name,
+          mod: mod,
+          args: [ast.pattern(pos: e.pos, node: .wildPat)],
+          labels: labels,
+          std: std,
+          adt: adt,
+          ctor: ctor,
+        )
+      }
+      _ => {}
+    }
+    if stmts.count == 0 { return }
+    let tail = ast.expr(e.pos, e.node, .some(ty))
+    .typed.push(tail)
+    e.node = .blockExpr(stmts: stmts, tail: .some(tail))
+  }
+
+  // Works out what finding the place `p` takes in `stmts`, under names.
+  var .fixed(place:ast.Expr, var stmts:[ast.Stmt]) {
+    var p = place
+    match p.node {
+      .fieldExpr(inner, name, namePos, _, _, global, _, follow) => {
+        if present(global) { return }
+        if !follow {
+          .fixed(inner, var stmts)
+          return
+        }
+        p.node = .fieldExpr(
+          e: .kept(inner, var stmts),
+          name: name,
+          namePos: namePos,
+          follow: true,
+        )
+      }
+      .indexExpr(inner, i) => {
+        .fixed(inner, var stmts)
+        p.node = .indexExpr(e: inner, i: .kept(i, var stmts))
+      }
+      _ => {}
+    }
+  }
+
+  // `init`, or a name for it in `stmts` if it may not stay the same.
+  var .kept(init:ast.Expr, var stmts:[ast.Stmt]):ast.Expr {
+    match init.node {
+      .intExpr => { return init }
+      .strExpr => { return init }
+      .boolExpr => { return init }
+      .varExpr(name: name, global: global) => {
+        if !present(global) {
+          let b = .lookup(name) ?? return init
+          if !b.mut { return init }
+        }
+      }
+      _ => {}
+    }
+    let name = \'%v\' ++ .copies.text().bytes
+    .copies += 1
+    let ty = ast.sure(init.ty)
+    let local = .declare(name, ty, init.pos, false)
+    stmts.push(ast.stmt(
+      pos: init.pos,
+      node: .letStmt(
+        name: name,
+        ann: nil,
+        init: init,
+        mut: false,
+        local: local,
+      ),
+    ))
+    let made = ast.expr(
+      init.pos,
+      .varExpr(name: name, local: .some(local)),
+      .some(ty),
+    )
+    .typed.push(made)
+    made
+  }
+
+  // Another of the place `p`, whose types are known.
+  var .again(p:ast.Expr):ast.Expr {
+    let node = match p.node {
+      .fieldExpr(inner, name, namePos, function, targs, global, dot, follow) =>
+        ast.Node.fieldExpr(
+          e: .again(inner),
+          name: name,
+          namePos: namePos,
+          function: function,
+          targs: targs,
+          global: global,
+          dot: dot,
+          follow: follow,
+        ),
+      .indexExpr(inner, i) => {
+        ast.Node.indexExpr(e: .again(inner), i: .again(i))
+      }
+      _ => p.node,
+    }
+    let made = ast.expr(p.pos, node, p.ty)
+    match node {
+      .varExpr(name: name) => {
+        if name == maybeName { .asked.push(made) }
+      }
+      _ => {}
+    }
+    .typed.push(made)
+    made
+  }
+
+  // Refuses to assign to `self!`: `self` stays the optional that it is.
+  var .notSelf(e:ast.Expr) {
+    var root = e
+    while true {
+      match root.node {
+        .fieldExpr(e: inner, name: name) => {
+          if name != someName { return }
+          root = inner
+        }
+        .varExpr(name: name) => {
+          if name != \'self\' || !.f.takesSelf { return }
+          let b = .lookup(name) ?? return
+          if b.level == 0 { ast.fail(e.pos, \'`self` cannot be assigned to\') }
+          return
+        }
+        _ => { return }
+      }
     }
   }
 
@@ -11784,17 +12223,15 @@ extend Checker {
         _ => { break }
       }
     }
-    if let by = .insideBy(root) {
-      ast.fail(
-        e.pos,
-        \'`\' ++ by ++ \'` gives a copy of what the optional holds, \' ++ how +\
-+
-          \': change it in a `var`, and put that back\',
-      )
-    }
     var name = \'\'
     match root.node {
-      .varExpr(name: n, function: called, global: glob) => {
+      .varExpr(name: n, local: at, function: called, global: glob) => {
+        if n == maybeName {
+          // What is asked of an optional changes what that holds: `inPlace`
+          // sees to it.
+          if !made && !.hows.has(at ?? \'\') { .hows[at ?? \'\'] = how }
+          return
+        }
         if let g = glob {
           if ast.sure(.info.globals[g]).mut { return }
         } else {
@@ -12970,7 +13407,7 @@ e) {
     if !some || !plain { return nil }
     // `a?.b` is an optional even where `b` has a `nil` of its own, and is
     // nothing at all if `b` is.
-    let asked = arms.count > 0 && maybe(arms[0].pat)
+    let asked = ast.chained(arms)
     var want:ast.Type? = nil
     if let h = hint { want = .some(ast.prune(h)) }
     // What is wanted of a side that is not an optional yet, and of one
@@ -13162,6 +13599,14 @@ e) {
     var want:ast.Type? = nil
     if let h = hint { want = .some(ast.prune(h)) }
     if name == \'nil\' {
+      // That of `a?.f()`, which has a `()` in it, is that where `f` gives
+      // nothing.
+      if let w = want {
+        if given.count > 0 && ast.isUnit(w) {
+          e.node = given[0].node
+          return .some(.expr(var e, nil, false))
+        }
+      }
       // With nothing known of what is wanted, an optional\'s.
       var open = true
       if let w = want {
@@ -13635,7 +14080,7 @@ e) {
         .unitTy
       }
       .matchExpr(var scrut, arms, quiet) => {
-        .matching(e, var scrut, arms, drop || quiet, hint)
+        .matching(var e, var scrut, arms, drop || quiet, hint)
       }
       .blockExpr(var stmts, tail) => .block(var e, var stmts, tail, hint, drop)\
 ,
@@ -13745,7 +14190,7 @@ e) {
   var .copied(p:ast.Expr):Bool {
     match p.node {
       .varExpr(name: name) => {
-        return !present(.lookup(name)) || name == \'self\'
+        return !present(.lookup(name)) || name == \'self\' || name == maybeName
       }
       .fieldExpr => {}
       .indexExpr => {}
@@ -14169,6 +14614,7 @@ e) {
     if let b = .lookup(name) {
       .share(b)
       e.node = .varExpr(name: name, local: .some(b.local))
+      if name == maybeName { .asked.push(e) }
       return b.ty
     }
     if let g = .variable(e) {
@@ -14252,6 +14698,16 @@ e) {
     namePos:ast.Pos,
     hint:ast.Type?,
   ):ast.Type {
+    if name == someName {
+      // `e!`, the value of an optional.
+      let t = ast.prune(.infer(var base))
+      if let held = optionOf(t) { return held }
+      let held = fresh()
+      if !unify(t, .adtTy(name: \'core.Option\', args: [held])) {
+        ast.fail(namePos, mustBeOptional ++ ast.showType(t))
+      }
+      return held
+    }
     // `Type.name` is the name of the type.
     if name == \'name\' {
       if let written = .typeWritten(base) {
@@ -14590,7 +15046,8 @@ e) {
         if namePos.line == callee.pos.line && namePos.col == callee.pos.col {
           operator = operatorOf(short)
         }
-        if !present(name) && !present(.variable(written)) {
+        if !present(name) && short != someName &&
+          !present(.variable(written)) {
           // Unless it is a struct\'s field holding a function, the name
           // after the dot is a function of the value\'s type, and the value
           // its first argument.
@@ -16308,7 +16765,7 @@ t))
 
   // `quiet`: nothing wants the value.
   var .matching(
-    e:ast.Expr,
+    var e:ast.Expr,
     var scrut:ast.Expr,
     arms:[ast.Arm],
     quiet:Bool,
@@ -16317,7 +16774,7 @@ t))
     let scrutTy = .infer(var scrut)
     if arms.count == 0 { ast.fail(e.pos, \'`match` has no arms\') }
     var result:ast.Type? = nil
-    if quiet && maybe(arms[0].pat) {
+    if quiet && ast.chained(arms) && ast.bareNil(arms[1].body) {
       // `a?.f()` as a statement: without a value there is nothing to do.
       var none = arms[1].body
       none.node = .blockExpr(stmts: [], tail: nil)
@@ -16366,7 +16823,9 @@ t))
       )
     }
     .exhaustive(e.pos, arms, t)
-    ast.sure(result)
+    let given = ast.sure(result)
+    if ast.chained(arms) { .inPlace(var e, scrut, arms, given) }
+    given
   }
 
   var .block(
@@ -16671,6 +17130,14 @@ t))
           .assignGlobal(var target, name, g, var value)
           return .unitTy
         }
+        if name == maybeName {
+          // What an optional holds is given back what a call changed.
+          let held = .infer(var target)
+          .expect(var value, held, \'assigned value\')
+          .changed(target, \'whose value cannot be assigned to\')
+          .wholes.push(ast.sure(.lookup(name)).local)
+          return .unitTy
+        }
         let b = .lookup(name) ?? ast.failAs(
           target.pos,
           \'unknown variable `\' ++ name ++ \'`\',
@@ -16795,6 +17262,13 @@ t))
         }
       }
       .fieldExpr(e: var base, name: name, namePos: namePos) => {
+        if name == someName {
+          let held = .infer(var target)
+          .changed(base, \'whose value cannot be assigned to\')
+          .notSelf(target)
+          .expect(var value, held, \'assigned value\')
+          return .unitTy
+        }
         if let g = .variable(target) {
           .assignGlobal(var target, name, g, var value)
           return .unitTy
@@ -17007,8 +17481,7 @@ t))
           if std {
             ast.fail(
               p.pos,
-              \'this must be a value that may be missing, a `T?`, but is \' ++
-                ast.showType(ty),
+              mustBeOptional ++ ast.showType(ty),
             )
           }
           ast.fail(
@@ -17289,20 +17762,6 @@ t))
   }
 }
 
-// Whether `p` is what the parser writes for `?.`: see `taken` there.
-let maybe(p:ast.Pattern):Bool {
-  match p.node {
-    .ctorPat(args: args) => {
-      if args.count == 0 { return false }
-      match args[0].node {
-        .bindPat(name: name) => name == \'%maybe\',
-        _ => false,
-      }
-    }
-    _ => false,
-  }
-}
-
 let allOpen(ps:[ast.Pattern]):Bool {
   for p in ps {
     if !open(p) { return false }
@@ -17524,12 +17983,16 @@ let copied(l:List^):List^ {
 
 // Says that `v` is held by something else as well, which is to change it
 // only after copying it: each array in it, through the fields of structs
-// and tuples. An array in a choice of a union is not reached that way,
-// but only by a pattern, which says so of what it binds.
+// and tuples, and through optionals, whose value `a!` is changed where it
+// is. An array in a choice of any other union is not reached that way, but
+// only by a pattern, which says so of what it binds.
 let share(v:Value) {
   match v {
     .function(.list(l)) => { l^.shared = true }
     .record(_, fields) => { for x in fields { share(x) } }
+    .choice(of, _, fields) => {
+      if of == \'core.Option\' { for x in fields { share(x) } }
+    }
     _ => {}
   }
 }
@@ -17542,6 +18005,9 @@ let hasList(v:Value):Bool {
       for x in fields { if hasList(x) { return true } }
       false
     }
+    .choice(of, _, fields) => {
+      of == \'core.Option\' && fields.count > 0 && hasList(fields[0])
+    }
     _ => false,
   }
 }
@@ -17551,6 +18017,9 @@ let lend(v:Value, n:I64) {
   match v {
     .function(.list(l)) => { l^.lent += n }
     .record(_, fields) => { for x in fields { lend(x, n) } }
+    .choice(of, _, fields) => {
+      if of == \'core.Option\' { for x in fields { lend(x, n) } }
+    }
     _ => {}
   }
 }
@@ -17601,6 +18070,10 @@ let sameRoot(e:ast.Expr, other:ast.Expr):Bool {
     _ => true,
   }
 }
+
+// Whether the local `l` is `%maybe`, the value that `a?.b` asks for `b`: it
+// is read where `a` holds it, which may change.
+let isAsked(l:Bytes):Bool { l.startsWith(\'%maybe\') }
 
 // The local variable a place begins at, or what else it begins at.
 let rootOf(e:ast.Expr):ast.Expr {
@@ -17700,7 +18173,7 @@ extend Frame {
   let .returned(e:ast.Expr):Bool {
     match e.node {
       .varExpr(local: .some(l), function: nil, global: nil) => {
-        if !.inBox(l) && !ast.has(.params, l) { return false }
+        if !.inBox(l) && !isAsked(l) && !ast.has(.params, l) { return false }
       }
       _ => {}
     }
@@ -17720,7 +18193,7 @@ extend Frame {
     }
     if !kept(e) { return false }
     match rootOf(e).node {
-      .varExpr(local: .some(l), global: nil) => .inBox(l),
+      .varExpr(local: .some(l), global: nil) => .inBox(l) || isAsked(l),
       _ => true,
     }
   }
@@ -18048,11 +18521,12 @@ export union Root {
 // The element `at` of an array, or the field `name` of a struct, which
 // `e` names.
 // `slot` is a field by where it is, for the machine\'s own changes of a
-// map.
+// map. `some` is the value of an optional, for the `a!` that `e` is.
 export union Way {
   .element(at:I64),
   .field(e:ast.Expr, name:Bytes),
   .slot(at:I64),
+  .some(e:ast.Expr),
 }
 
 // Where the working out of `e` has got to: its step `at`. One is made each
@@ -18276,6 +18750,33 @@ export extend Machine {
     let out = .vals.slice(from, .vals.count)
     .cut(from)
     out
+  }
+
+  // The value of the optional that `e`, which is `a!`, is of: `fields` is
+  // what is in its choice.
+  var .sure(e:ast.Expr, fields:[Value]):Value {
+    if fields.count == 0 {
+      .blame(e)
+      raise(\'`!` found nil\')
+    }
+    fields[0]
+  }
+
+  // What goes wrong now does so at the `!` of `e`, which is `a!`.
+  var .blame(e:ast.Expr) {
+    match e.node {
+      .fieldExpr(namePos: pos) => { .here = ast.expr(pos: pos, node: e.node) }
+      _ => {}
+    }
+  }
+
+  // What the function `name` gives, all of it run before this goes on: for
+  // a place, which has to be known at once.
+  var .called(name:Bytes, targs:[ast.Type], args:[Value]):Value {
+    let base = .todo.count
+    .call(name, targs, args)
+    while .todo.count > base { .next(.todo.pop()) }
+    .vals.pop()
   }
 
   // Drops the values past the first `height`.
@@ -18698,6 +19199,7 @@ export extend Machine {
         if follow { return .some(cellOf(whole)^) }
         match whole {
           .record(adt, fields) => .some(fields[.field(e, adt, name)]),
+          .choice(_, _, fields) => .some(.sure(e, fields)),
           _ => nil,
         }
       }
@@ -18946,6 +19448,7 @@ export extend Machine {
         }
         match whole {
           .record(adt, fields) => .give(fields[.field(e, adt, name)]),
+          .choice(_, _, fields) => .give(.sure(e, fields)),
           _ => wrong(\'a struct\'),
         }
       }
@@ -19627,6 +20130,12 @@ export extend Machine {
   // the link of `r^`; each index of an array; or `e` itself if it is
   // a value that nothing holds.
   let .placeParts(e:ast.Expr, f:Frame, var parts:[ast.Expr]) {
+    let entry = .entryOf(e, f)
+    if entry.count > 0 {
+      .placeParts(entry[0], f, var parts)
+      parts.push(entry[1])
+      return
+    }
     match e.node {
       .varExpr(local: local, global: glob) => {
         if glob != nil || local == nil { parts.push(e) }
@@ -19652,12 +20161,38 @@ export extend Machine {
     }
   }
 
+  // The map and the key, one after the other, if `e` is `m[k]!`, which is a
+  // place in the map; or else none.
+  let .entryOf(e:ast.Expr, f:Frame):[ast.Expr] {
+    match e.node {
+      .fieldExpr(e: inner, name: \'%some\') => match inner.node {
+        .indexExpr(of, k) => {
+          if ast.kind(.typeOf(of, f)) == \'array\' { [] } else { [of, k] }
+        }
+        _ => [],
+      },
+      _ => [],
+    }
+  }
+
   // The place `e`, the values of its parts in `given` from `next` on;
   // `next` is moved past them.
-  let .placeOf(e:ast.Expr, f:Frame, given:[Value], var next:I64):Place {
+  var .placeOf(e:ast.Expr, f:Frame, given:[Value], var next:I64):Place {
     let take = {
       next += 1
       given[next - 1]
+    }
+    let entry = .entryOf(e, f)
+    if entry.count > 0 {
+      let of = entry[0]
+      var p = .placeOf(of, f, given, var next)
+      let k = take()
+      .blame(e)
+      let m = .read(p)
+      let n = .called(\'core.mapSure\', .mapArgs(of, f), [m, k])
+      p.ways.push(.slot(valuesField))
+      p.ways.push(.element(intOf(n)))
+      return p
     }
     match e.node {
       .varExpr(local: local, global: glob) => {
@@ -19678,7 +20213,7 @@ export extend Machine {
         }
         if follow { return Place(.box(cellOf(take()))) }
         var p = .placeOf(inner, f, given, var next)
-        p.ways.push(.field(e, name))
+        p.ways.push(if name == \'%some\' { .some(e) } else { .field(e, name) })
         p
       }
       .indexExpr(inner, _) => {
@@ -19759,6 +20294,12 @@ export extend Machine {
         }
       }
       .slot(n) => fieldsOf(whole)[n],
+      .some(e) => {
+        match whole {
+          .choice(_, _, fields) => .sure(e, fields),
+          _ => bad(\'an optional\'),
+        }
+      }
     }
   }
 
@@ -19814,6 +20355,16 @@ export extend Machine {
             _ => wrong(\'a struct\'),
           }
         }
+        .some(e) => {
+          match whole {
+            .choice(of, ctor, var fields) => {
+              .sure(e, fields)
+              fields[0] = part
+              part = .choice(of, ctor, fields)
+            }
+            _ => wrong(\'an optional\'),
+          }
+        }
       }
       i -= 1
     }
@@ -19831,8 +20382,9 @@ export extend Machine {
     match p.node {
       .wildPat => true,
       // What a pattern binds is held by the value matched as well.
-      .bindPat(_, local, _) => {
-        share(v)
+      // What `a?.b` asks is asked of it where it is.
+      .bindPat(name, local, _) => {
+        if name != \'%maybe\' { share(v) }
         f.bind(local, v)
         true
       }

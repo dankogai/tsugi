@@ -503,20 +503,49 @@ let typeLike(e:ast.Expr):Bool {
   }
 }
 
-// `e` taken apart: `body` of its value, which is called `name` there, or
-// `none` if it is `nil`.
-let taken(
-  e:ast.Expr,
-  pos:ast.Pos,
-  name:Bytes,
-  body:ast.Expr,
-  none:ast.Expr,
-):ast.Expr {
-  let bound = ast.pattern(pos: pos, node: .bindPat(name: name))
-  expression(pos, .matchExpr(scrut: e, arms: [
+// `a?.b`: `body`, the `b` of the value of `a`, which is `%maybe` there.
+let asking(a:ast.Expr, pos:ast.Pos, body:ast.Expr):ast.Expr {
+  let bound = ast.pattern(pos: pos, node: .bindPat(name: '%maybe'))
+  let none = expression(pos, .ctorExpr(
+    name: 'nil',
+    mod: nil,
+    args: [],
+    labels: [],
+    std: true,
+  ))
+  expression(pos, .matchExpr(scrut: a, arms: [
     ast.Arm { pat: some(bound), body: body },
     ast.Arm { pat: wild(pos), body: none },
   ]))
+}
+
+// Where in `e` what is assigned to is: in `a?.b`, which is assigned to only
+// if `a` has a value, the `b` of it; or else `e` itself.
+let asked(e:ast.Expr):ast.Expr {
+  match e.node {
+    .matchExpr(_, arms, _) => {
+      if ast.chained(arms) { asked(arms[0].body) } else { e }
+    }
+    _ => e,
+  }
+}
+
+// `e` with `value` assigned to it, or to what it asks for.
+let assigned(e:ast.Expr, value:ast.Expr):ast.Expr {
+  match e.node {
+    .matchExpr(scrut, var arms, quiet) => {
+      if ast.chained(arms) {
+        arms[0].body = assigned(arms[0].body, value)
+        return expression(e.pos, .matchExpr(
+          scrut: scrut,
+          arms: arms,
+          quiet: quiet,
+        ))
+      }
+    }
+    _ => {}
+  }
+  expression(e.pos, .assignExpr(target: e, value: value))
 }
 
 // The types the compiler itself has, which core does not declare: `STD::`
@@ -2672,28 +2701,28 @@ extend Parser {
       // source, so that the two uses are separate expressions.
       let t = .tok()
       let text = .operator()
-      if !assignable(e, false) {
+      if !assignable(asked(e), false) {
         ast.fail(t.pos, notAssignable)
       }
       let after = .i + if .shifted() { 2 } else { 1 }
       .i = start
-      let l = .expr()
+      let l = asked(.expr())
       .i = after
       let value = expression(t.pos, .binaryExpr(
         op: text.slice(0, text.count - 1),
         l: l,
         r: .expr(),
       ))
-      e = expression(e.pos, .assignExpr(target: e, value: value))
+      e = assigned(e, value)
     } else if .isOp('=') {
       let eq = .next()
       if isTupleExpr(e) {
         e = .assignTuple(e, .expr())
       } else {
-        if !assignable(e, true) {
+        if !assignable(asked(e), true) {
           ast.fail(eq.pos, notAssignable)
         }
-        e = expression(e.pos, .assignExpr(target: e, value: .expr()))
+        e = assigned(e, .expr())
       }
     }
     e
@@ -2813,13 +2842,13 @@ extend Parser {
         _ => false,
       }
       if skipped { continue }
-      if !isTupleExpr(a) && !assignable(a, true) {
+      if !isTupleExpr(a) && !assignable(asked(a), true) {
         ast.fail(a.pos, notAssignable)
       }
       let e = if isTupleExpr(a) {
         .assignTuple(a, from)
       } else {
-        expression(a.pos, .assignExpr(target: a, value: from))
+        assigned(a, from)
       }
       stmts.push(ast.stmt(pos: a.pos, node: .exprStmt(e: e, semi: true)))
     }
@@ -3190,14 +3219,14 @@ extend Parser {
         continue
       }
       if .isOp('!') && after.fix == .postfix && !.fresh() {
-        // `e!` is the value of `e`, which must have one.
+        // `e!` is the value of `e`, which must have one: the field `%some`
+        // of it.
         .i += 1
         trailed = false
-        let pos = after.pos
-        let sure = expression(pos, .varExpr(name: '%sure'))
-        let found = expression(pos, .varExpr(name: 'core.foundNil'))
-        let none = expression(pos, .callExpr(callee: found, args: []))
-        e = taken(e, pos, '%sure', sure, none)
+        e = expression(
+          e.pos,
+          .fieldExpr(e: e, name: '%some', namePos: after.pos),
+        )
         continue
       }
       if !(.isOp('(') || .isOp('[') || .isOp('.') || .optionalMark() ||
@@ -3211,15 +3240,7 @@ extend Parser {
         // `nil`, and so for all that follows: see `One or nil`.
         let pos = .next().pos
         let there = expression(pos, .varExpr(name: '%maybe'))
-        let body = .suffixed(there, true)
-        let none = expression(pos, .ctorExpr(
-          name: 'nil',
-          mod: nil,
-          args: [],
-          labels: [],
-          std: true,
-        ))
-        e = taken(e, pos, '%maybe', body, none)
+        e = asking(e, pos, .suffixed(there, true))
       } else if .optionalMark() {
         .spacedChoice()
         .i += 1

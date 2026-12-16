@@ -1,0 +1,1 @@
+err_optional_chain_assign.tsugi:2:4: error: only a variable, element or field can be assigned to

@@ -1,0 +1,58 @@
+// `a!` and `a?.` change what an optional, or an element of a Map, holds
+// where it is; what was copied from it before stays as it was.
+struct P { .n:I64, .xs:[I64], .next:P^? , .name:Bytes? }
+var a:[I64]? = .some([1])
+a!.push(2)
+a?.push(3)
+let b = a
+a!.push(4)
+say(a, ' ', b)
+a![0] = 10
+a?[1] = 20
+say(a, ' ', b)
+a! = [7]
+say(a)
+var n:I64? = .some(1)
+n! += 5
+n! = n! * 2
+say(n)
+var m = ['a': [1], 'b': [2]]
+let before = m
+for i in 0 ..< 3 { m['a']!.push(i) }
+m['b']?.push(9)
+m['c']?.push(9)
+m['b']![0] = 5
+say(m, ' ', before)
+m['b']! = []
+say(m)
+var counts = ['x': 1]
+counts['x']! += 1
+say(counts)
+let parts() {
+  var p:P? = .some(P(1, [1], nil, .some('p')))
+  let q = p
+  p!.n = 5
+  p?.n += 1
+  p?.xs.push(2)
+  p!.xs[0] -= 4
+  p!.name! = 'changed'
+  say(p!.n, p!.xs, p!.name!, ' ', q!.n, q!.xs, q!.name!)
+  p?.next = .some(p!^)
+  p!.next!^.n = 77
+  say(p?.next?^.n, p?.n)
+  var none:P? = nil
+  none?.n = 3
+  none?.xs.push(die('no'))
+  say(none?.xs.pop())
+  say(p?.xs.pop(), p!.xs)
+  var deep:[[I64?]?] = [.some([.some(1), nil])]
+  deep[0]![0]! += 1
+  deep[0]?[1] = .some(3)
+  say(deep)
+  var calls = 0
+  let f = { () in calls += 1; 0 }
+  deep[f()]?[f()] = .some(8)
+  deep[f()]?.push(nil)
+  say(deep, calls)
+}
+parts()

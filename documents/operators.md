@@ -401,6 +401,10 @@ an index such as `xs[next()]` calls `next` twice. Assigning to a
 assigning to `x[i]` where the type of `x` has a
 [`var` subscript](reference.md#subscripts).
 
+What an optional holds is assigned to as `x! = v`, and a part of it as
+`x!.name = v`, or as `x?.name = v`, which does nothing if there is none: see
+[Optional.md](Optional.md#changing-what-is-in-it).
+
 ## Reaching in
 
 | Written      | Is                                                 |

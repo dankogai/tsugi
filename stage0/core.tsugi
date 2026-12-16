@@ -4578,9 +4578,6 @@ let asyncLoop(step:(():Unit):Unit) {
 // A value that may be missing.
 union Option<T> { .some(T), nil }
 
-// What `x!` comes to if `x` is `nil`.
-let foundNil<T>():T { trap('`!` found nil') }
-
 // ---- Link ----
 
 // `T^`: a link to a `T`, which every copy of it shares and which can
@@ -4887,6 +4884,13 @@ let mapRebuild<K:Hashable, V>(var m:[K:V]) {
     }
     i = i + 1
   }
+}
+
+// The entry of `m[k]!`, which is there: what it holds is changed in place.
+let mapSure<K:Hashable, V>(m:[K:V], k:K):I64 {
+  let e = mapFind(m, k)
+  if e < 0 { trap('`!` found nil') }
+  e
 }
 
 // m[k]

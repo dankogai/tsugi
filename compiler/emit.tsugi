@@ -479,6 +479,17 @@ let adtArgs(t:ast.Type):[ast.Type] {
   }
 }
 
+let isOption(t:ast.Type):Bool {
+  ast.kind(t) == 'adt' && adtName(t) == 'core.Option'
+}
+
+let isMap(t:ast.Type):Bool {
+  ast.kind(t) == 'adt' && adtName(t) == 'core.Map'
+}
+
+// The array that a map, a `t`, keeps its values in.
+let valuesOf(t:ast.Type):ast.Type { .arrayTy(elem: adtArgs(t)[1]) }
+
 let elemOf(t:ast.Type):ast.Type {
   match t {
     .arrayTy(elem) => elem,
@@ -626,6 +637,27 @@ let stepsOf(e:ast.Expr):[Bytes] {
     _ => [],
   }
 }
+
+// Whether `e` is `%maybe`, the value that `a?.b` asks for `b`: it is read
+// where `a` holds it, which may change.
+let isAsked(e:ast.Expr):Bool {
+  match e.node {
+    .varExpr(local: .some(local)) => local.startsWith('%maybe'),
+    _ => false,
+  }
+}
+
+// Where the `!` of `e`, which is `a!`, is.
+let somePos(e:ast.Expr):ast.Pos {
+  match e.node {
+    .fieldExpr(namePos: pos) => pos,
+    _ => e.pos,
+  }
+}
+
+// Code that puts something in a place: `before`, what is put there, and
+// `after`. `old` reads what was there, between the two, or is there, after.
+struct Spot { .before:Bytes, .old:Bytes, .after:Bytes }
 
 let localGet(local:Bytes, t:ast.Type):Bytes {
   let g = '(local.get ' ++ local ++ ')'
@@ -1104,15 +1136,23 @@ extend Emitter {
   // - 65536 for each call under way that it is lent to, as a parameter that
   //   only reads it, if it could be changed by another way meanwhile. What
   //   changes it then changes a copy.
+  //
+  // An optional of such a type is one too, whose flag is its first field: it
+  // is changed by `a!.n = 1`.
   let .cow(t:ast.Type):Bool {
     let k = ast.kind(t)
     if k == 'array' { return true }
+    if isOption(t) { return .cow(adtArgs(t)[0]) }
     k == 'adt' && adtName(t) != 'core.Link' && !.isHost(t) &&
       ast.sure(.info.adts[adtName(t)]).isStruct
   }
 
+  // Where the first value of a choice of the union `t` is: after the flag.
+  let .firstValue(t:ast.Type):I64 { if .cow(t) { 1 } else { 0 } }
+
   // Where the flag of a `cow` type is.
   let .flagField(t:ast.Type):I64 {
+    if isOption(t) { return 0 }
     if ast.kind(t) == 'array' { 2 } else { .recordFields(t).count }
   }
 
@@ -1188,6 +1228,15 @@ extend Emitter {
       }
       lines.push('(struct.new ' ++ h ++
         ' (ref.as_non_null (local.get $r)) (local.get $n) (i32.const 0)))')
+    } else if isOption(t) {
+      let some = h ++ '.some'
+      let value = '(struct.get ' ++ some ++ ' 1 (ref.cast (ref ' ++ some ++
+        ') ' ++ a ++ '))'
+      lines.push(head)
+      lines.push('(if (result ' ++ ref ++ ') (ref.test (ref ' ++ some ++
+        ') ' ++ a ++ ') (then (struct.new ' ++ some ++ ' (i32.const 0) ' ++
+        .shared(adtArgs(t)[0], value) ++ ')) (else (struct.new ' ++ h ++
+        '.nil (i32.const 0)))))')
     } else {
       var fields = ''
       let all = .recordFields(t)
@@ -1233,7 +1282,15 @@ extend Emitter {
     let passed = if isArray { .valType(elemOf(t)) } else { 'i64' }
     var lines:[Bytes] = []
     let at = ' (param $at i32)'
-    if op == 'set' {
+    if op == 'sure' {
+      // Only an optional: the `.some` that it has to be.
+      let some = '(ref ' ++ h ++ '.some)'
+      lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++ ')' ++ at ++
+        ' (result ' ++ some ++ ')')
+      lines.push('(if (i32.eqz (ref.test ' ++ some ++ ' ' ++ a ++ '))' ++
+        .trap('`!` found nil'))
+      lines.push('(ref.cast ' ++ some ++ ' ' ++ a ++ '))')
+    } else if op == 'set' {
       // Only an Array: Bytes are not changed.
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
         ') (param $i i64) (param $v ' ++ passed ++ ')' ++ at)
@@ -1684,7 +1741,9 @@ extend Code {
   let .reachable(e:ast.Expr):Bool {
     let r = root(e)
     match r.node {
-      .varExpr(local: local, global: nil) => .w.boxed.has(local ?? ''),
+      .varExpr(local: local, global: nil) => {
+        .w.boxed.has(local ?? '') || isAsked(r)
+      }
       _ => true,
     }
   }
@@ -1728,7 +1787,7 @@ extend Code {
       .varExpr(local: .some(local), function: nil, global: nil) => {
         var param = false
         for p in .w.params { if p.local == local { param = true } }
-        if !.w.boxed.has(local) && !.isSelf(e) && !param {
+        if !.w.boxed.has(local) && !.isSelf(e) && !isAsked(e) && !param {
           return .value(e)
         }
       }
@@ -1883,6 +1942,11 @@ extend Code {
             ' ' ++ .unique(t, .readGlobal(gname, t, e.pos)) ++ ') ' ++
             globalGet(gname, t) ++ ')'
         }
+        if name == '%some' {
+          let s = .someSpot(e, inner)
+          return '(block (result ' ++ ref ++ ') ' ++ s.before ++
+            .unique(t, s.old) ++ s.after ++ ' ' ++ s.old ++ ')'
+        }
         let ct = .typeOf(inner)
         let c = .temp(ct)
         let h = .em^.heapType(ct)
@@ -1908,6 +1972,124 @@ extend Code {
       }
       _ => .unique(t, .expr(e)),
     }
+  }
+
+  // The place `e`, which is `of!`: that of what the optional `of` holds.
+  var .someSpot(e:ast.Expr, of:ast.Expr):Spot {
+    let t = .typeOf(e)
+    let pos = somePos(e)
+    match of.node {
+      .indexExpr(inner, k) => {
+        let mt = .typeOf(inner)
+        if isMap(mt) {
+          // `m[k]!` is an element of the array of the map's values.
+          let values = valuesOf(mt)
+          let m = .temp(mt)
+          let i = .temp(.intTy)
+          let path = .em^.heapType(mt) ++ ' ' ++
+            .em^.fieldIndex(mt, 'allValues').text().bytes ++ ' ' ++
+            localGet(m, mt)
+          let all = '(struct.get ' ++ path ++ ')'
+          let old = '(call ' ++ .em^.helper(values, 'get') ++ ' ' ++ all ++
+            ' (local.get ' ++ i ++ ')' ++ .at(pos) ++ ')'
+          let whole = .mutable(inner)
+          let found = .entry(mt, localGet(m, mt), k, pos)
+          let before = '(local.set ' ++ m ++ ' ' ++ whole ++
+            ') (local.set ' ++ i ++ ' ' ++ found ++ ') (struct.set ' ++ path ++
+            ' ' ++ .unique(values, all) ++ ') (call ' ++
+            .em^.helper(values, 'set') ++ ' ' ++ all ++ ' (local.get ' ++ i ++
+            ') '
+          return Spot { before: before, old: old, after: .at(pos) ++ ')' }
+        }
+      }
+      _ => {}
+    }
+    let ot = .typeOf(of)
+    let some = .em^.heapType(ot) ++ '.some'
+    let o = .temp(ot)
+    let sure = '(call ' ++ .em^.helper(ot, 'sure') ++ ' ' ++
+      localGet(o, ot) ++ .at(pos) ++ ')'
+    let old = '(struct.get ' ++ some ++ ' ' ++
+      .em^.firstValue(ot).text().bytes ++ ' ' ++ sure ++ ')'
+    if .em^.cow(t) {
+      let before = '(local.set ' ++ o ++ ' ' ++ .mutable(of) ++
+        ') (struct.set ' ++ some ++ ' 1 ' ++ sure ++ ' '
+      return Spot { before: before, old: old, after: ')' }
+    }
+    // Nothing says who else holds this optional: a new one takes its place.
+    let s = .spot(of)
+    let before = s.before ++ '(block (result ' ++ .em^.valType(ot) ++
+      ') (local.set ' ++ o ++ ' ' ++ s.old ++ ') (struct.new ' ++ some ++ ' '
+    Spot { before: before, old: old, after: '))' ++ s.after }
+  }
+
+  var .globalSpot(g:Bytes, t:ast.Type, pos:ast.Pos):Spot {
+    let before = '(global.set $' ++ g ++ ' '
+    Spot { before: before, old: .readGlobal(g, t, pos), after: ')' }
+  }
+
+  // The place `e`.
+  var .spot(e:ast.Expr):Spot {
+    let t = .typeOf(e)
+    match e.node {
+      .fieldExpr(e: inner, name: name, global: glob) => {
+        if let g = glob {
+          return .globalSpot(g, t, e.pos)
+        }
+        if name == '%some' {
+          let s = .someSpot(e, inner)
+          return Spot {
+            before: '(block ' ++ s.before,
+            old: s.old,
+            after: s.after ++ ')',
+          }
+        }
+        let ct = .typeOf(inner)
+        let c = .temp(ct)
+        let whole = .mutable(inner)
+        let path = .em^.heapType(ct) ++ ' ' ++
+          .em^.fieldIndex(ct, name).text().bytes ++ ' ' ++ localGet(c, ct)
+        Spot {
+          before: '(block (local.set ' ++ c ++ ' ' ++ whole ++
+            ') (struct.set ' ++ path ++ ' ',
+          old: '(struct.get ' ++ path ++ ')',
+          after: '))',
+        }
+      }
+      .varExpr(local: local, global: glob) => {
+        if let g = glob {
+          return .globalSpot(g, t, e.pos)
+        }
+        let l = ast.sure(local)
+        let before = if .w.boxed.has(l) {
+          '(struct.set ' ++ .em^.boxType(t) ++ ' 0 (local.get $' ++ l ++ ') '
+        } else {
+          '(local.set $' ++ l ++ ' '
+        }
+        Spot { before: before, old: .readLocal(l, t), after: ')' }
+      }
+      .indexExpr(inner, k) => {
+        let ct = .typeOf(inner)
+        let c = .temp(ct)
+        let whole = .mutable(inner)
+        let i = .temp(.intTy)
+        let path = ' ' ++ localGet(c, ct) ++ ' (local.get ' ++ i ++ ')'
+        let before = '(block (local.set ' ++ c ++ ' ' ++ whole ++
+          ') (local.set ' ++ i ++ ' ' ++ .expr(k) ++ ') (call ' ++
+          .em^.helper(ct, 'set') ++ path ++ ' '
+        let old = '(call ' ++ .em^.helper(ct, 'get') ++ path ++ .at(e.pos) ++
+          ')'
+        Spot { before: before, old: old, after: .at(e.pos) ++ '))' }
+      }
+      _ => bug('not a place'),
+    }
+  }
+
+  // The entry of the map in `m`, a `t`, whose key is `k`, which it has.
+  var .entry(t:ast.Type, m:Bytes, k:ast.Expr, pos:ast.Pos):Bytes {
+    let target = .em^.fnRef('core.mapSure', adtArgs(t), pos)
+    '(call ' ++ target ++ ' ' ++ m ++ ' ' ++ .owned(k) ++
+      .noted(target, pos) ++ ')'
   }
 
   // `code`, a value of `t` that something else holds too, flagged as
@@ -2005,6 +2187,30 @@ extend Code {
           return .em^.fnValue(f, ast.substAll(targs, .w.env), e.pos)
         }
         let t = .typeOf(inner)
+        if name == '%some' {
+          let pos = somePos(e)
+          match inner.node {
+            .indexExpr(of, k) => {
+              let mt = .typeOf(of)
+              if isMap(mt) {
+                // Read where it is, and not by an optional made of it.
+                let m = .temp(mt)
+                let (code, after) = .given([of, k], 0, .some('%get'))
+                let get = .em^.helper(valuesOf(mt), 'get')
+                let at = .em^.fieldIndex(mt, 'allValues').text().bytes
+                let got = read('(call ' ++ get ++ ' (struct.get ' ++
+                  .em^.heapType(mt) ++ ' ' ++ at ++ ' (local.tee ' ++ m ++
+                  ' ' ++ code ++ ')) ' ++
+                  .entry(mt, localGet(m, mt), k, pos) ++ .at(pos) ++ ')')
+                return .followed(ty, got, after)
+              }
+            }
+            _ => {}
+          }
+          return read('(struct.get ' ++ .em^.heapType(t) ++ '.some ' ++
+            .em^.firstValue(t).text().bytes ++ ' (call ' ++
+            .em^.helper(t, 'sure') ++ ' ' ++ .expr(inner) ++ .at(pos) ++ '))')
+        }
         if ast.kind(t) == 'vec' {
           let lane = I64(name.slice(1, name.count))
           return laneOut(ast.vecShape(t), lane, .expr(inner))
@@ -2077,7 +2283,7 @@ extend Code {
         '(if' ++ out ++ ' ' ++ test ++ ' (then ' ++ .body(then) ++ ')' ++
           els ++ ')'
       }
-      .matchExpr(scrut, arms, _) => .matching(ty, scrut, arms),
+      .matchExpr(scrut, arms, _) => .matching(e, ty, scrut, arms),
       .blockExpr(stmts, tail) => {
         if stmts.count == 0 {
           if let t = tail { return .expr(t) }
@@ -2416,7 +2622,9 @@ extend Code {
     let shape = .em^.ctorStruct(ty, ctor)
     var given:[Bytes] = []
     for a in args { given.push(.owned(a)) }
-    '(struct.new ' ++ shape ++ ' ' ++ given.joined(separator: ' ') ++ ')'
+    let flag = if .em^.cow(ty) { '(i32.const 0) ' } else { '' }
+    '(struct.new ' ++ shape ++ ' ' ++ flag ++ given.joined(separator: ' ') ++
+      ')'
   }
 
   // The checker has put the values in the order declared.
@@ -2518,8 +2726,21 @@ extend Code {
     intBinary(op, lt, l, r, .at(e.pos))
   }
 
-  var .matching(ty:ast.Type, scrut:ast.Expr, arms:[ast.Arm]):Bytes {
+  var .matching(
+    e:ast.Expr,
+    ty:ast.Type,
+    scrut:ast.Expr,
+    arms:[ast.Arm],
+  ):Bytes {
     let scrutTy = .typeOf(scrut)
+    match scrut.node {
+      .indexExpr(of, k) => {
+        if isMap(.typeOf(of)) {
+          if let code = .askedOfMap(e, ty, of, k, arms) { return code }
+        }
+      }
+      _ => {}
+    }
     let v = .temp(scrutTy)
     let end = .label('end')
     var out = ['(local.set ' ++ v ++ ' ' ++ .expr(scrut) ++ ')']
@@ -2537,6 +2758,62 @@ extend Code {
     out.push('(unreachable)')
     '(block ' ++ end ++ .em^.result(ty) ++ ' ' ++ out.joined(separator: ' ') ++
       ')'
+  }
+
+  // `m[k]?.b`, where `m` is a map: what it holds is read where it is, and
+  // not by an optional made of it.
+  var .askedOfMap(
+    e:ast.Expr,
+    ty:ast.Type,
+    of:ast.Expr,
+    k:ast.Expr,
+    arms:[ast.Arm],
+  ):Bytes? {
+    if arms.count != 2 { return nil }
+    match arms[1].pat.node {
+      .wildPat => {}
+      _ => return nil,
+    }
+    // The local that `%maybe` is, or '' if nothing asks for it.
+    var bound = ''
+    match arms[0].pat.node {
+      .ctorPat(args: args) => {
+        if args.count != 1 { return nil }
+        match args[0].node {
+          .wildPat => {}
+          .bindPat(name, local, _) => {
+            if name != '%maybe' { return nil }
+            bound = local
+          }
+          _ => return nil,
+        }
+      }
+      _ => return nil,
+    }
+    let mt = .typeOf(of)
+    let held = adtArgs(mt)[1]
+    let m = .temp(mt)
+    let i = .temp(.intTy)
+    let (code, after) = .given([of, k], 0, .some('%get'))
+    let target = .em^.fnRef('core.mapFind', adtArgs(mt), e.pos)
+    let value = '(call ' ++ .em^.helper(valuesOf(mt), 'get') ++
+      ' (struct.get ' ++ .em^.heapType(mt) ++ ' ' ++
+      .em^.fieldIndex(mt, 'allValues').text().bytes ++ ' ' ++
+      localGet(m, mt) ++ ') (local.get ' ++ i ++ ')' ++ .at(e.pos) ++ ')'
+    let find = '(local.set ' ++ i ++ ' (call ' ++ target ++
+      ' (ref.as_non_null (local.tee ' ++ m ++ ' ' ++ code ++ ')) ' ++
+      .owned(k) ++ .noted(target, e.pos) ++ '))' ++ after
+    var some = if bound == '' { '' } else {
+      .bindLocal(bound, held, value) ++ ' '
+    }
+    some ++= .body(arms[0].body)
+    // Where it is a statement there is nothing to do without a value.
+    let none = .body(arms[1].body)
+    let other = if none == '' { '' } else { ' (else ' ++ none ++ ')' }
+    let out = .em^.result(ty)
+    .some('(block' ++ out ++ ' ' ++ find ++ ' (if' ++ out ++
+      ' (i64.ge_s (local.get ' ++ i ++ ') (i64.const 0)) (then ' ++ some ++
+      ')' ++ other ++ '))')
   }
 
   var .assign(
@@ -2596,6 +2873,16 @@ extend Code {
       }
       .fieldExpr(e: inner, name: name, global: glob) => {
         if let g = glob { return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' }
+        if name == '%some' {
+          let t = .typeOf(value)
+          let was = .temp(t)
+          if .early(target, [value]) {
+            let v = .temp(t)
+            return '(block (local.set ' ++ v ++ ' ' ++ stored ++ ') ' ++
+              .putSome(target, t, was, localGet(v, t)) ++ ')'
+          }
+          return .putSome(target, t, was, stored)
+        }
         let t = .typeOf(inner)
         let h = .em^.heapType(t)
         let at = .em^.fieldIndex(t, name).text().bytes
@@ -2610,6 +2897,19 @@ extend Code {
       }
       _ => bug('bad assignment target'),
     }
+  }
+
+  // Puts `code`, a `t`, in the place `target`, which is `a!`. What was there
+  // is read first, into `was`: there has to be something.
+  var .putSome(
+    target:ast.Expr,
+    t:ast.Type,
+    was:Bytes,
+    code:Bytes,
+  ):Bytes {
+    let s = .spot(target)
+    s.before ++ '(block (result ' ++ .em^.valType(t) ++ ') (local.set ' ++
+      was ++ ' ' ++ s.old ++ ') ' ++ code ++ ')' ++ s.after
   }
 
   // A sequence of instructions for `e`, for places that allow a sequence.
@@ -2736,16 +3036,24 @@ extend Code {
       .ctorPat(args: args, ctor: ctor) => {
         let fields = .em^.fieldTypes(t, ctor)
         let shape = .em^.ctorStruct(t, ctor)
+        let first = .em^.firstValue(t)
         out.push('(br_if ' ++ next ++ ' (i32.eqz (ref.test (ref ' ++ shape ++
           ') ' ++ localGet(v, t) ++ ')))')
         for i in 0 ..< args.count {
           let sub = args[i]
-          let field = '(struct.get ' ++ shape ++ ' ' ++ i.text().bytes ++
-            ' (ref.cast (ref ' ++ shape ++ ') ' ++ localGet(v, t) ++ '))'
+          let field = '(struct.get ' ++ shape ++ ' ' ++
+            (first + i).text().bytes ++ ' (ref.cast (ref ' ++ shape ++ ') ' ++
+            localGet(v, t) ++ '))'
           match sub.node {
             .wildPat => { continue }
-            .bindPat(_, local, _) => {
-              out.push(.bindLocal(local, fields[i], .shared(fields[i], field)))
+            .bindPat(name, local, _) => {
+              // What `a?.b` asks is asked of it where it is.
+              let value = if name == '%maybe' {
+                field
+              } else {
+                .shared(fields[i], field)
+              }
+              out.push(.bindLocal(local, fields[i], value))
             }
             _ => {
               let tmp = .temp(fields[i])
@@ -2919,14 +3227,19 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
       if em.cow(t) { fields ++= ' (field (mut i32))' }
       types.push('(type ' ++ name ++ ' (struct' ++ fields ++ '))')
     } else if k == 'adt' {
-      parents.push('(type ' ++ name ++ ' (sub (struct)))')
+      // The flag of an optional that has one is in `nil` too.
+      let kept = em.cow(t)
+      let flag = if kept { ' (field (mut i32))' } else { '' }
+      parents.push('(type ' ++ name ++ ' (sub (struct' ++ flag ++ ')))')
       for c in ast.sure(info.adts[adtName(t)]).ctors {
         var fields = ''
         for f in em.fieldTypes(t, c.name) {
-          fields ++= ' (field ' ++ em.valType(f) ++ ')'
+          let held = em.valType(f)
+          fields ++= ' (field ' ++
+            (if kept { '(mut ' ++ held ++ ')' } else { held }) ++ ')'
         }
         types.push('(type ' ++ name ++ '.' ++ c.short ++ ' (sub final ' ++
-          name ++ ' (struct' ++ fields ++ ')))')
+          name ++ ' (struct' ++ flag ++ fields ++ ')))')
       }
     } else if k == 'array' {
       types.push('(type ' ++ name ++ '.data (array (mut ' ++

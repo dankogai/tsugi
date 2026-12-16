@@ -2157,6 +2157,26 @@ export function parse(
     };
   }
 
+  // Where in `e` what is assigned to is: in `a?.b`, which is assigned to
+  // only if `a` has a value, the `b` of it; or else `e` itself.
+  function asked(e: Expr): Expr {
+    if (e.k !== "match") return e;
+    const p = e.arms[0].pat;
+    return p.k === "ctor" && p.args[0]?.k === "bind" &&
+        p.args[0].name === "%maybe"
+      ? asked(e.arms[0].body)
+      : e;
+  }
+
+  // `e` with `value` assigned to it, or to what it asks for: `l` is
+  // `asked(e)`.
+  function assigned(e: Expr, l: Expr, value: Expr): Expr {
+    if (e === l) return { k: "assign", pos: e.pos, target: e, value };
+    const arm = (e as Expr & { k: "match" }).arms[0];
+    arm.body = assigned(arm.body, l, value);
+    return e;
+  }
+
   // An expression, or an assignment to one: what a statement is when it
   // declares nothing.
   function exprStmt(): Expr {
@@ -2167,14 +2187,13 @@ export function parse(
       // source, so that the two uses are separate expressions.
       const t = toks[i];
       const text = operator();
-      if (
-        e.k !== "var" && e.k !== "index" && e.k !== "field" && e.k !== "caret"
-      ) {
+      const to = asked(e);
+      if (!["var", "index", "field", "caret"].includes(to.k)) {
         fail(t.pos, "only a variable, element or field can be assigned to");
       }
       const after = i + (shifted() ? 2 : 1);
       i = start;
-      const l = expr();
+      const l = asked(expr());
       i = after;
       const value: Expr = {
         k: "binary",
@@ -2183,21 +2202,19 @@ export function parse(
         l,
         r: expr(),
       };
-      e = { k: "assign", pos: e.pos, target: e, value };
+      e = assigned(e, to, value);
     } else if (at("op", "=")) {
       const eq = toks[i++];
       if (isTupleExpr(e)) e = assignTuple(e, expr());
       else {
-        if (
-          e.k !== "var" && e.k !== "index" && e.k !== "field" &&
-          e.k !== "static" && e.k !== "caret"
-        ) {
+        const to = asked(e);
+        if (!["var", "index", "field", "static", "caret"].includes(to.k)) {
           fail(
             eq.pos,
             "only a variable, element or field can be assigned to",
           );
         }
-        e = { k: "assign", pos: e.pos, target: e, value: expr() };
+        e = assigned(e, to, expr());
       }
     }
     return e;
@@ -2340,15 +2357,13 @@ export function parse(
     for (const [n, a] of target.args.entries()) {
       const from = member(tmp, n, a.pos);
       if (a.k === "var" && a.name === "_") continue;
+      const to = asked(a);
       if (
-        !isTupleExpr(a) && a.k !== "var" && a.k !== "index" &&
-        a.k !== "field" && a.k !== "static"
+        !isTupleExpr(a) && !["var", "index", "field", "static"].includes(to.k)
       ) {
         fail(a.pos, "only a variable, element or field can be assigned to");
       }
-      const e: Expr = isTupleExpr(a)
-        ? assignTuple(a, from)
-        : { k: "assign", pos: a.pos, target: a, value: from };
+      const e = isTupleExpr(a) ? assignTuple(a, from) : assigned(a, to, from);
       stmts.push({ k: "expr", pos: a.pos, e, semi: true });
     }
     return { k: "block", pos, stmts };
@@ -2718,26 +2733,6 @@ export function parse(
       !typeLike(e);
   }
 
-  // `e` taken apart: `body` of its value, which is called `name` there, or
-  // `none` if it is `nil`.
-  function taken(
-    e: Expr,
-    pos: Tok["pos"],
-    name: string,
-    body: Expr,
-    none: Expr,
-  ): Expr {
-    return {
-      k: "match",
-      pos,
-      scrut: e,
-      arms: [
-        { pat: some({ k: "bind", pos, name }), body },
-        { pat: { k: "wild", pos }, body: none },
-      ],
-    };
-  }
-
   function postfix(): Expr {
     // An `if`, `match` or block ends where its braces do, unless it was
     // put in parentheses.
@@ -2780,16 +2775,11 @@ export function parse(
         continue;
       }
       if (at("op", "!") && t.fix === "postfix" && !fresh()) {
-        // `e!` is the value of `e`, which must have one.
+        // `e!` is the value of `e`, which must have one: the field `%some`
+        // of it.
         i++;
         trailed = false;
-        const pos = t.pos;
-        e = taken(e, pos, "%sure", { k: "var", pos, name: "%sure" }, {
-          k: "call",
-          pos,
-          callee: { k: "var", pos, name: "core.foundNil" },
-          args: [],
-        });
+        e = { k: "field", pos: e.pos, e, name: "%some", namePos: t.pos };
         continue;
       }
       if (
@@ -2805,7 +2795,15 @@ export function parse(
         const pos = toks[i++].pos;
         const body = suffixed({ k: "var", pos, name: "%maybe" }, true);
         const none: Expr = { k: "ctor", pos, name: "nil", args: [], std: true };
-        e = taken(e, pos, "%maybe", body, none);
+        e = {
+          k: "match",
+          pos,
+          scrut: e,
+          arms: [
+            { pat: some({ k: "bind", pos, name: "%maybe" }), body },
+            { pat: { k: "wild", pos }, body: none },
+          ],
+        };
       } else if (optionalMark()) {
         spacedChoice();
         i++;

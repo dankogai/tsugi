@@ -1,0 +1,2 @@
+let swap<T>(var a:T, b:T) { a = b }
+extend Option<T> { var .set(v:T) { swap(var self!, v) } }

@@ -55,8 +55,6 @@ golden tests there. What is left before stage0 can go:
 - More of `Text`: a literal for a `Character`, and a way of keeping where a
   character is, so that `s[n]` need not walk.
 - Struct patterns in `match`, and `while let`.
-- Changing what an optional holds in its place: `a!.push(x)`, `a?.n = 1`,
-  `m[k]! += 1`. Each is an error: take a copy, change that and put it back.
 - More than 128 unions and function types in a program, `World` and its own
   counted, which the assembler cannot number yet.
 - Full exhaustiveness checking. Nested patterns currently need a catch-all

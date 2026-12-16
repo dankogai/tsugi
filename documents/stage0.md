@@ -617,6 +617,17 @@ work list. Nothing unreachable is emitted.
   one that cannot be lent is `self` in a function that changes it, so
   `.f(.xs.pop())` there copies `self`, and `.xs` with it. In a loop over a long
   array it is better written in two: `let x = .xs.pop()`, then `.f(x)`.
+
+  An optional of such a type is one too: its flag is the first field of both
+  its choices, and what `.some` holds can be put in another's place. `a!` is
+  the field `%some` of `a`, so `a!.n = 1` is changed as `a.b.n = 1` is. An
+  optional of anything else is made anew, and put where it was. `m[k]!` is
+  neither, but the element of the array of the map's values that `mapSure`
+  finds.
+
+  `a?.b` is a `match` of which `.some(%maybe)` is the first arm. Where `b`
+  changes `%maybe`, the checker writes `a!` in its place, after giving names
+  to what finding `a` takes, so that `xs[f()]?.n = 1` calls `f` once.
 - **Vectors.** `VI32x4(a, b, c, d)` is a `splat` of `a` and a
   `replace_lane` of each lane after it, and `v.2` an `extract_lane`. The
   operators that WebAssembly has for the shape are its instructions,

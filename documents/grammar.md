@@ -428,7 +428,8 @@ assignOp    = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "++=" | "&="
 - A function in a block takes no type parameters, defaults or variadic
   parameter. A `let` one can call itself by its name.
 - Assignment is a statement, not an expression. What is assigned to is a
-  variable, an element, a field, `x^`, or with `=` alone `Type::name`.
+  variable, an element, a field, `x^`, `x!`, or with `=` alone `Type::name`.
+  An element or a field may be one that is asked for, `x?.name = v`.
 - A statement that ends with `}`, as an `if` or a `for` does, may have
   another after it on the same line.
 

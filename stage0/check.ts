@@ -275,6 +275,10 @@ const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
 const NO_RANGE = "a range is of integers or of `Byte`s, not of ";
 const STRING = "core.Text";
 const LINK = "core.Link";
+// The field that `a!` is of the optional `a`, and what `a?.b` calls the
+// value it asks for `b`, as parser.ts names them.
+const SOME = "%some";
+const MAYBE = "%maybe";
 // The ranges with one end, as the parser names them, and what in
 // core.tsugi makes each.
 const ONE_SIDED: Record<string, string> = {
@@ -2683,18 +2687,90 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       info.fns.has(own(name));
   }
 
-  // Whether `p` is what the parser writes for `?.`: see `taken` there.
-  function maybe(p: Pattern): boolean {
-    return p.k === "ctor" && p.args[0]?.k === "bind" &&
-      p.args[0].name === "%maybe";
+  function notOptional(t: Type): string {
+    return "this must be a value that may be missing, a `T?`, but is " +
+      showType(t);
   }
 
-  // `!` or `?` if that is what took `e` out of an optional: see `taken` in
-  // parser.ts.
-  function insideBy(e: Expr): string | undefined {
-    if (e.k === "var" && e.name === "%maybe") return "?";
-    const first = e.k === "match" ? e.arms[0]?.body : undefined;
-    return first?.k === "var" && first.name === "%sure" ? "!" : undefined;
+  // Whether `p` is what the parser writes for `?.`: see `suffixed` there.
+  function maybe(p: Pattern): boolean {
+    return p.k === "ctor" && p.args[0]?.k === "bind" &&
+      p.args[0].name === MAYBE;
+  }
+
+  // What `%maybe` stands for in `a?.b`, by the local that it is: each place
+  // it is read at, and what changes it, if anything does, as `changed` says.
+  const chains = new Map<
+    string,
+    { uses: Expr[]; how?: string; whole?: boolean }
+  >();
+
+  // `a?.b`, the `match` that `e` is, where something changes what `a` holds:
+  // that is then changed where it is. `%maybe`, which is `local`, becomes
+  // `a!` in each place, and what finding `a` takes is worked out once and
+  // before: `xs[f()]?.n = 1` is `let %v = f()` and that of `xs[%v]`.
+  function inPlace(e: Expr & { k: "match" }, local: string, ty: Type) {
+    const chain = chains.get(local);
+    if (chain?.how === undefined) return;
+    changed(e.scrut, chain.how);
+    if (chain.whole) notSelf(e.scrut);
+    const stmts: Stmt[] = [];
+    const hide = (init: Expr): Expr => {
+      if (init.k === "int" || init.k === "str" || init.k === "bool") {
+        return init;
+      }
+      if (init.k === "var" && init.global === undefined) {
+        const b = lookup(init.name);
+        if (b === undefined || !b.mut) return init;
+      }
+      const { pos, ty } = init;
+      const name = "%v" + copies++;
+      const local = declare(name, ty!, pos);
+      stmts.push({ k: "let", pos, name, init, mut: false, local });
+      const made: Expr = { k: "var", pos, name, local, ty };
+      typed.push(made);
+      return made;
+    };
+    const fix = (p: Expr) => {
+      if (p.k === "field" && p.global === undefined) {
+        if (p.follow) p.e = hide(p.e);
+        else fix(p.e);
+      } else if (p.k === "index") {
+        fix(p.e);
+        p.i = hide(p.i);
+      }
+    };
+    fix(e.scrut);
+    const copy = (p: Expr): Expr => {
+      const made = { ...p };
+      if (made.k === "field" || made.k === "index") made.e = copy(made.e);
+      if (made.k === "index") made.i = copy(made.i);
+      if (made.k === "var") chains.get(made.local ?? "")?.uses.push(made);
+      typed.push(made);
+      return made;
+    };
+    for (const use of chain.uses) {
+      const { pos, ty } = use;
+      const at = copy(e.scrut);
+      replace(use, { k: "field", pos, e: at, name: SOME, namePos: e.pos, ty });
+    }
+    (e.arms[0].pat as Pattern & { k: "ctor" }).args = [
+      { k: "wild", pos: e.pos },
+    ];
+    if (stmts.length === 0) return;
+    const tail: Expr = { ...e, ty };
+    typed.push(tail);
+    replace(e, { k: "block", pos: e.pos, stmts, tail });
+  }
+
+  // Refuses to assign to `self!`: `self` stays the optional that it is.
+  function notSelf(e: Expr) {
+    let root = e;
+    while (root.k === "field" && root.name === SOME) root = root.e;
+    if (root.k !== "var" || root.name !== "self" || !f.self) return;
+    if (lookup("self")?.level === 0) {
+      fail(e.pos, "`self` cannot be assigned to");
+    }
   }
 
   // Refuses to change what `e` holds, which `how` says, when the variable
@@ -2712,13 +2788,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     // What a link links to can always be changed.
     if (root.k === "field" && root.follow) return;
-    const by = insideBy(root);
-    if (by !== undefined) {
-      fail(
-        e.pos,
-        "`" + by + "` gives a copy of what the optional holds, " + how +
-          ": change it in a `var`, and put that back",
-      );
+    const chain = root.k === "var" && root.name === MAYBE
+      ? chains.get(root.local!)
+      : undefined;
+    if (chain !== undefined) {
+      // What is asked of an optional changes what that holds: `inPlace`
+      // sees to it.
+      if (!made) chain.how ??= how;
+      return;
     }
     let name: string;
     if (root.k === "var" && root.global === undefined) {
@@ -2796,7 +2873,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // is written back: anything but a local `var` and `r^`. It is reached
   // from a variable, or from `r^`, through fields and elements.
   function copied(p: Expr): boolean {
-    if (p.k === "var") return lookup(p.name) === undefined || p.name === "self";
+    if (p.k === "var") {
+      return lookup(p.name) === undefined || p.name === "self" ||
+        p.name === MAYBE;
+    }
     if (p.k !== "field" && p.k !== "index") return false;
     let root: Expr = p;
     while (root.k === "field" || root.k === "index") root = root.e;
@@ -4303,6 +4383,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const option = (t: Type): Type | undefined =>
       t.k === "adt" && t.name === "core.Option" ? t.args[0] : undefined;
     if (e.name === "nil") {
+      // That of `a?.f()`, which has a `()` in it, is that where `f` gives
+      // nothing.
+      const given = e.args;
+      e.args = [];
+      if (given.length > 0 && want?.k === "unit") {
+        replace(e, given[0]);
+        return expr(e);
+      }
       // With nothing known of what is wanted, an optional's.
       if (want === undefined || want.k === "meta") {
         e.of = { k: "adt", name: "core.Option", args: [fresh()] };
@@ -4445,6 +4533,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (b !== undefined) {
           share(b);
           e.local = b.local;
+          if (e.name === MAYBE) {
+            const chain = chains.get(b.local);
+            if (chain === undefined) chains.set(b.local, { uses: [e] });
+            else chain.uses.push(e);
+          }
           return b.ty;
         }
         const g = variable(e);
@@ -4463,6 +4556,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return fnType(f, targs);
       }
       case "field": {
+        if (e.name === SOME) {
+          // `e!`, the value of an optional.
+          const t = prune(expr(e.e));
+          if (t.k === "adt" && t.name === "core.Option") return t.args[0];
+          const held = fresh();
+          if (!unify(t, { k: "adt", name: "core.Option", args: [held] })) {
+            fail(e.namePos, notOptional(t));
+          }
+          return held;
+        }
         // `Type.name` is the name of the type.
         if (e.name === "name") {
           const written = typeWritten(e.e);
@@ -4740,7 +4843,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
         } else if (
           name === undefined && callee.k === "field" &&
-          variable(callee) === undefined
+          callee.name !== SOME && variable(callee) === undefined
         ) {
           // Unless it is a record's field holding a function, the name
           // after the dot is a function of the value's type, and the value
@@ -6188,7 +6291,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "match": {
         const scrut = expr(e.scrut);
         if (e.arms.length === 0) fail(e.pos, "`match` has no arms");
-        if (drop && maybe(e.arms[0].pat)) {
+        if (drop && maybe(e.arms[0].pat) && bareNil(e.arms[1].body)) {
           // `a?.f()` as a statement: without a value there is nothing to do.
           const pos = e.pos;
           e.arms[1].body = { k: "block", pos, stmts: [] };
@@ -6230,6 +6333,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(e.scrut.pos, "cannot match on a value of type " + showType(t));
         }
         exhaustive(e.pos, e.arms, t);
+        const p = e.arms[0].pat;
+        if (maybe(p)) {
+          const bound = (p as Pattern & { k: "ctor" }).args[0];
+          const local = (bound as Pattern & { k: "bind" }).local!;
+          inPlace(e, local, result!);
+        }
         return result!;
       }
       case "block": {
@@ -6668,6 +6777,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           Object.assign(target, { k: "var", global: g });
           expect(e.value, global.ty, "assigned value");
+        } else if (target.k === "var" && target.name === MAYBE) {
+          // What an optional holds is given back what a call changed.
+          expect(e.value, expr(target), "assigned value");
+          const chain = chains.get(target.local!)!;
+          chain.how ??= "whose value cannot be assigned to";
+          chain.whole = true;
         } else if (target.k === "var") {
           const b = lookup(target.name);
           if (b === undefined) {
@@ -6781,6 +6896,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             expect(target.i, INT, "index");
             expect(e.value, t.k === "array" ? t.elem : BYTE, "assigned value");
           }
+        } else if (target.k === "field" && target.name === SOME) {
+          const t = expr(target);
+          changed(target.e, "whose value cannot be assigned to");
+          notSelf(target);
+          expect(e.value, t, "assigned value");
         } else if (target.k === "field") {
           const base = prune(expr(target.e));
           if (
@@ -6992,8 +7112,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(
             p.pos,
             p.std
-              ? "this must be a value that may be missing, a `T?`, but is " +
-                showType(ty)
+              ? notOptional(ty)
               : "`" + shown + "` cannot match " + showType(ty),
           );
         }

@@ -117,12 +117,16 @@ let copied(l:List^):List^ {
 
 // Says that `v` is held by something else as well, which is to change it
 // only after copying it: each array in it, through the fields of structs
-// and tuples. An array in a choice of a union is not reached that way,
-// but only by a pattern, which says so of what it binds.
+// and tuples, and through optionals, whose value `a!` is changed where it
+// is. An array in a choice of any other union is not reached that way, but
+// only by a pattern, which says so of what it binds.
 let share(v:Value) {
   match v {
     .function(.list(l)) => { l^.shared = true }
     .record(_, fields) => { for x in fields { share(x) } }
+    .choice(of, _, fields) => {
+      if of == 'core.Option' { for x in fields { share(x) } }
+    }
     _ => {}
   }
 }
@@ -135,6 +139,9 @@ let hasList(v:Value):Bool {
       for x in fields { if hasList(x) { return true } }
       false
     }
+    .choice(of, _, fields) => {
+      of == 'core.Option' && fields.count > 0 && hasList(fields[0])
+    }
     _ => false,
   }
 }
@@ -144,6 +151,9 @@ let lend(v:Value, n:I64) {
   match v {
     .function(.list(l)) => { l^.lent += n }
     .record(_, fields) => { for x in fields { lend(x, n) } }
+    .choice(of, _, fields) => {
+      if of == 'core.Option' { for x in fields { lend(x, n) } }
+    }
     _ => {}
   }
 }
@@ -194,6 +204,10 @@ let sameRoot(e:ast.Expr, other:ast.Expr):Bool {
     _ => true,
   }
 }
+
+// Whether the local `l` is `%maybe`, the value that `a?.b` asks for `b`: it
+// is read where `a` holds it, which may change.
+let isAsked(l:Bytes):Bool { l.startsWith('%maybe') }
 
 // The local variable a place begins at, or what else it begins at.
 let rootOf(e:ast.Expr):ast.Expr {
@@ -293,7 +307,7 @@ extend Frame {
   let .returned(e:ast.Expr):Bool {
     match e.node {
       .varExpr(local: .some(l), function: nil, global: nil) => {
-        if !.inBox(l) && !ast.has(.params, l) { return false }
+        if !.inBox(l) && !isAsked(l) && !ast.has(.params, l) { return false }
       }
       _ => {}
     }
@@ -313,7 +327,7 @@ extend Frame {
     }
     if !kept(e) { return false }
     match rootOf(e).node {
-      .varExpr(local: .some(l), global: nil) => .inBox(l),
+      .varExpr(local: .some(l), global: nil) => .inBox(l) || isAsked(l),
       _ => true,
     }
   }
@@ -638,11 +652,12 @@ export union Root {
 // The element `at` of an array, or the field `name` of a struct, which
 // `e` names.
 // `slot` is a field by where it is, for the machine's own changes of a
-// map.
+// map. `some` is the value of an optional, for the `a!` that `e` is.
 export union Way {
   .element(at:I64),
   .field(e:ast.Expr, name:Bytes),
   .slot(at:I64),
+  .some(e:ast.Expr),
 }
 
 // Where the working out of `e` has got to: its step `at`. One is made each
@@ -866,6 +881,33 @@ export extend Machine {
     let out = .vals.slice(from, .vals.count)
     .cut(from)
     out
+  }
+
+  // The value of the optional that `e`, which is `a!`, is of: `fields` is
+  // what is in its choice.
+  var .sure(e:ast.Expr, fields:[Value]):Value {
+    if fields.count == 0 {
+      .blame(e)
+      raise('`!` found nil')
+    }
+    fields[0]
+  }
+
+  // What goes wrong now does so at the `!` of `e`, which is `a!`.
+  var .blame(e:ast.Expr) {
+    match e.node {
+      .fieldExpr(namePos: pos) => { .here = ast.expr(pos: pos, node: e.node) }
+      _ => {}
+    }
+  }
+
+  // What the function `name` gives, all of it run before this goes on: for
+  // a place, which has to be known at once.
+  var .called(name:Bytes, targs:[ast.Type], args:[Value]):Value {
+    let base = .todo.count
+    .call(name, targs, args)
+    while .todo.count > base { .next(.todo.pop()) }
+    .vals.pop()
   }
 
   // Drops the values past the first `height`.
@@ -1288,6 +1330,7 @@ export extend Machine {
         if follow { return .some(cellOf(whole)^) }
         match whole {
           .record(adt, fields) => .some(fields[.field(e, adt, name)]),
+          .choice(_, _, fields) => .some(.sure(e, fields)),
           _ => nil,
         }
       }
@@ -1536,6 +1579,7 @@ export extend Machine {
         }
         match whole {
           .record(adt, fields) => .give(fields[.field(e, adt, name)]),
+          .choice(_, _, fields) => .give(.sure(e, fields)),
           _ => wrong('a struct'),
         }
       }
@@ -2216,6 +2260,12 @@ export extend Machine {
   // the link of `r^`; each index of an array; or `e` itself if it is
   // a value that nothing holds.
   let .placeParts(e:ast.Expr, f:Frame, var parts:[ast.Expr]) {
+    let entry = .entryOf(e, f)
+    if entry.count > 0 {
+      .placeParts(entry[0], f, var parts)
+      parts.push(entry[1])
+      return
+    }
     match e.node {
       .varExpr(local: local, global: glob) => {
         if glob != nil || local == nil { parts.push(e) }
@@ -2241,12 +2291,38 @@ export extend Machine {
     }
   }
 
+  // The map and the key, one after the other, if `e` is `m[k]!`, which is a
+  // place in the map; or else none.
+  let .entryOf(e:ast.Expr, f:Frame):[ast.Expr] {
+    match e.node {
+      .fieldExpr(e: inner, name: '%some') => match inner.node {
+        .indexExpr(of, k) => {
+          if ast.kind(.typeOf(of, f)) == 'array' { [] } else { [of, k] }
+        }
+        _ => [],
+      },
+      _ => [],
+    }
+  }
+
   // The place `e`, the values of its parts in `given` from `next` on;
   // `next` is moved past them.
-  let .placeOf(e:ast.Expr, f:Frame, given:[Value], var next:I64):Place {
+  var .placeOf(e:ast.Expr, f:Frame, given:[Value], var next:I64):Place {
     let take = {
       next += 1
       given[next - 1]
+    }
+    let entry = .entryOf(e, f)
+    if entry.count > 0 {
+      let of = entry[0]
+      var p = .placeOf(of, f, given, var next)
+      let k = take()
+      .blame(e)
+      let m = .read(p)
+      let n = .called('core.mapSure', .mapArgs(of, f), [m, k])
+      p.ways.push(.slot(valuesField))
+      p.ways.push(.element(intOf(n)))
+      return p
     }
     match e.node {
       .varExpr(local: local, global: glob) => {
@@ -2267,7 +2343,7 @@ export extend Machine {
         }
         if follow { return Place(.box(cellOf(take()))) }
         var p = .placeOf(inner, f, given, var next)
-        p.ways.push(.field(e, name))
+        p.ways.push(if name == '%some' { .some(e) } else { .field(e, name) })
         p
       }
       .indexExpr(inner, _) => {
@@ -2348,6 +2424,12 @@ export extend Machine {
         }
       }
       .slot(n) => fieldsOf(whole)[n],
+      .some(e) => {
+        match whole {
+          .choice(_, _, fields) => .sure(e, fields),
+          _ => bad('an optional'),
+        }
+      }
     }
   }
 
@@ -2403,6 +2485,16 @@ export extend Machine {
             _ => wrong('a struct'),
           }
         }
+        .some(e) => {
+          match whole {
+            .choice(of, ctor, var fields) => {
+              .sure(e, fields)
+              fields[0] = part
+              part = .choice(of, ctor, fields)
+            }
+            _ => wrong('an optional'),
+          }
+        }
       }
       i -= 1
     }
@@ -2420,8 +2512,9 @@ export extend Machine {
     match p.node {
       .wildPat => true,
       // What a pattern binds is held by the value matched as well.
-      .bindPat(_, local, _) => {
-        share(v)
+      // What `a?.b` asks is asked of it where it is.
+      .bindPat(name, local, _) => {
+        if name != '%maybe' { share(v) }
         f.bind(local, v)
         true
       }

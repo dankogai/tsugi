@@ -1,0 +1,1 @@
+err_optional_change_self_var.tsugi:2:45: error: `self` cannot be assigned to

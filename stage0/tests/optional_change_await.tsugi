@@ -1,0 +1,65 @@
+// `await` in what changes the value of an optional: it is asked for again
+// once what is awaited is there, and may be gone by then.
+async let late<T>(x:T):T { await sleep(0.001); x }
+struct N { .n:I64, .xs:[I64], .in:[I64]? }
+extend N { let .plus(a:I64, b:I64):I64 { .n + a + b } var .put(x:I64):I64 { .xs.push(x); .xs.count } }
+var log:[Bytes] = []
+let said(x:I64):I64 { log.push(x.text().bytes); x }
+async let w() {
+  var a:[I64]? = .some([])
+  a!.push(await late(1))
+  a?.push(await late(2))
+  a![0] = await late(3)
+  a?[1] += await late(10)
+  say(a)
+  var m = ['k': [0]]
+  m['k']!.push(await late(1))
+  m['k']?.push(await late(2))
+  m['k']![0] = await late(3)
+  m['q']?.push(await late(said(99)))
+  say(m)
+  var n:N? = .some(N(1, [], .some([5])))
+  say(n?.plus(await late(2), await late(3)))
+  say(n?.put(await late(2)), n!.put(await late(4)), n!.xs)
+  n?.in?.push(await late(6))
+  n?.in?[0] += n?.in?[await late(1)] ?? 0
+  say(n?.in?[await late(0)], n?.in)
+  let r = n?.xs[await late(1)]
+  say(r)
+  var list = [a, a]
+  list[said(0)]?.push(await late(said(7)))
+  say(list, a, log)
+  let no:N? = nil
+  say(no?.plus(await late(said(1)), 2), log.count)
+  // It is gone while what it is to be given is awaited.
+  var gone:[I64]? = .some([1])
+  let take = { gone = nil }
+  gone?.push(await after(take))
+  say(gone)
+  let f:((I64):I64)? = .some { $0 * 2 }
+  say(f?(await late(4)))
+  let kept = a
+  a?.push(await late(5))
+  say(kept, a)
+  await tail()
+}
+async let after(f:():Unit):I64 { await sleep(0.001); f(); 5 }
+var t:[I64]? = .some([])
+async let tail() { t?.push(await late(1)) }
+async let tail2():I64? { t?[await late(0)] }
+await w()
+say(t, await tail2())
+t?.push(await late(4))
+t![0] += await late(4)
+say(t)
+// What follows goes on where there is no value.
+async let quiet() {
+  let f:((I64):Unit)? = nil
+  f?(await late(1))
+  say('after')
+  var a:[I64]? = nil
+  a?.push(await late(1))
+  a?[0] = await late(1)
+  say(a)
+}
+await quiet()

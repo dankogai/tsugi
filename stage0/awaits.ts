@@ -143,6 +143,18 @@ export function waits(e: Expr): boolean {
   return (e.k === "unary" && e.op === "await") || kids(e).some(waits);
 }
 
+// Whether `e` is `a?.b`: see `suffixed` in parser.ts.
+function chained(e: Expr & { k: "match" }): boolean {
+  const p = e.arms[0].pat;
+  return p.k === "ctor" && p.args[0]?.k === "bind" &&
+    p.args[0].name === "%maybe";
+}
+
+function maybe(pos: Pos): Pattern {
+  const bound: Pattern = { k: "bind", pos, name: "%maybe" };
+  return { k: "ctor", pos, name: "some", args: [bound], std: true };
+}
+
 // The body of an `async` function, as the body of one that returns a
 // Promise. `ret` is the type the function is declared to give, which an
 // `async` closure need not say, and `params` the names of what it takes,
@@ -399,7 +411,7 @@ export function rewriteAsync(
         return true;
       case "var":
         return e.name.startsWith("%a") || e.name.startsWith("$") ||
-          (lets.has(e.name) && !vars.has(e.name));
+          (lets.has(e.name) && !vars.has(e.name) && e.name !== "%maybe");
       case "call":
         // `.name(x)` is a choice of a union, which is known for one only
         // where it stands; but in a function of a type it may be a call
@@ -559,6 +571,123 @@ export function rewriteAsync(
         lambda([u], then.gen(undefined), pos),
       ])),
     ];
+  }
+
+  // Another of `e`, which has no closure in it: the checker changes what
+  // it is given.
+  function copy(e: Expr): Expr {
+    const made = mapped(e, copy);
+    return made === e ? { ...e } : made;
+  }
+
+  // The place `e`, with a name for each index in it that may not be the
+  // same later, and for `e` itself if it is no place.
+  function settled(e: Expr, named: Stmt[]): Expr {
+    const keep = (v: Expr): Expr => {
+      if (pure(v)) return plain(v);
+      const h = fresh();
+      named.push(bind(h, plain(v)));
+      return name(h, v.pos);
+    };
+    const fix = (p: Expr): Expr => {
+      if (p.k === "field" || p.k === "caret") return { ...p, e: fix(p.e) };
+      if (p.k === "index") return { ...p, e: fix(p.e), i: keep(p.i) };
+      return p.k === "var" ? p : keep(p);
+    };
+    return fix(e);
+  }
+
+  // `e` with `by` in the place of each `%maybe` that is its own.
+  function instead(e: Expr, by: () => Expr): Expr {
+    if (e.k === "var" && e.name === "%maybe") return by();
+    if (e.k === "match" && chained(e)) {
+      return { ...e, scrut: instead(e.scrut, by) };
+    }
+    return e.k === "lambda" ? e : mapped(e, (x) => instead(x, by));
+  }
+
+  // `a?.f(await b)`, where the closure that what follows the `await` is in
+  // may find `a` changed. If there is an `a` then what is awaited is, and
+  // `a?.f(v)` is asked of it once that is there. If it is not the last of
+  // what is asked of `a` that has the `await`, the rest is asked of `a!`.
+  function chain(e: Expr & { k: "match" }, then: Then): Stmt[] {
+    if (waits(e.scrut)) {
+      return sub(
+        e.scrut,
+        heavy((s) => chain({ ...e, scrut: s ?? unit(e.scrut.pos) }, then)),
+      );
+    }
+    const pos = e.pos;
+    // The `()` in it is for `softened` in check.ts.
+    const nil = (): Expr => ({
+      k: "ctor",
+      pos,
+      name: "nil",
+      args: [unit(pos)],
+      std: true,
+      soft: true,
+    });
+    return branch(pos, then, (inner) => {
+      // `m`, asked of after each of `outer`, and `whole` of the same.
+      const ask = (
+        m: Expr & { k: "match" },
+        whole: (v: Expr) => Expr,
+      ): Stmt[] => {
+        const named: Stmt[] = [];
+        const scrut = settled(m.scrut, named);
+        const again = (body: Expr): Expr =>
+          whole({
+            ...m,
+            scrut: copy(scrut),
+            arms: [
+              { pat: maybe(m.pos), body },
+              { pat: m.arms[1].pat, body: copy(m.arms[1].body) },
+            ],
+          });
+        const body = m.arms[0].body;
+        const go = (
+          vs: Expr[],
+          build: (vs: Expr[]) => Expr,
+          marks: boolean[],
+        ) => seq(vs, marks, (got) => inner.gen(again(build(got))));
+        let asked: Stmt[];
+        if (body.k === "match" && chained(body) && !waits(body.scrut)) {
+          asked = ask(body, again);
+        } else if (body.k === "assign" && !waits(body.target)) {
+          asked = go([body.value], ([value]) => ({ ...body, value }), []);
+        } else if (body.k === "index" && !waits(body.e)) {
+          asked = go([body.i], ([i]) => ({ ...body, i }), []);
+        } else if (body.k === "call" && !waits(body.callee)) {
+          const marks = body.args.map((a) => a.k === "inout");
+          asked = go(body.args, (args) => ({ ...body, args }), marks);
+        } else {
+          const by = (): Expr => ({
+            k: "field",
+            pos: m.pos,
+            e: copy(scrut),
+            name: "%some",
+            namePos: m.pos,
+          });
+          const rest = instead(body, by);
+          asked = sub(rest, lifted(rest, [rest, m.arms[1].body], inner));
+        }
+        return [
+          ...named,
+          stmt({
+            ...m,
+            scrut,
+            arms: [
+              { pat: maybe(m.pos), body: blockOf(m.pos, asked) },
+              {
+                pat: m.arms[1].pat,
+                body: blockOf(m.pos, inner.gen(inner.drop ? undefined : nil())),
+              },
+            ],
+          }),
+        ];
+      };
+      return ask(e, (v) => v);
+    });
   }
 
   // The statements that work out `e`, which has an `await` in it, and go
@@ -741,6 +870,7 @@ export function rewriteAsync(
         );
       }
       case "match":
+        if (chained(e)) return chain(e, then);
         return sub(
           e.scrut,
           heavy((s) =>

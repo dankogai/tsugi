@@ -1,1 +1,1 @@
-err_optional_sure_assign.tsugi:2:2: error: `!` gives a copy of what the optional holds, whose elements cannot be assigned to: change it in a `var`, and put that back
+err_optional_sure_assign.tsugi:2:1: error: `a` is a `let`, whose value cannot be assigned to: declare it with `var`

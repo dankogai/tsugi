@@ -286,6 +286,119 @@ export let waits(e:ast.Expr):Bool {
   false
 }
 
+let allCopied(es:[ast.Expr]):[ast.Expr] {
+  var out:[ast.Expr] = []
+  for x in es { out.push(copied(x)) }
+  out
+}
+
+// Another of `e`, which has no closure in it: the checker changes what it is
+// given. `e` is the place that `a?.b` asks of, once `settled`.
+let copied(e:ast.Expr):ast.Expr {
+  let node = match e.node {
+    .optionalExpr(inner) => ast.Node.optionalExpr(e: copied(inner)),
+    .caretExpr(e: inner) => .caretExpr(e: copied(inner)),
+    .unaryExpr(op, inner) => .unaryExpr(op: op, e: copied(inner)),
+    .fieldExpr(e: inner, name: name, namePos: pos, dot: dot) => {
+      .fieldExpr(e: copied(inner), name: name, namePos: pos, dot: dot)
+    }
+    .indexExpr(inner, i) => .indexExpr(e: copied(inner), i: copied(i)),
+    .binaryExpr(op, l, r) => {
+      .binaryExpr(op: op, l: copied(l), r: copied(r))
+    }
+    .callExpr(callee: callee, args: args, labels: labels) => .callExpr(
+      callee: copied(callee),
+      args: allCopied(args),
+      labels: labels,
+    ),
+    .ctorExpr(
+      name: name,
+      mod: mod,
+      args: args,
+      labels: labels,
+      std: std,
+      written: written,
+      soft: soft,
+    ) => .ctorExpr(
+      name: name,
+      mod: mod,
+      args: allCopied(args),
+      labels: labels,
+      std: std,
+      written: written,
+      soft: soft,
+    ),
+    .recordExpr(name: name, mod: mod, fields: fields, written: written) => {
+      var out = fields
+      for i in 0 ..< out.count { out[i].value = copied(out[i].value) }
+      .recordExpr(name: name, mod: mod, fields: out, written: written)
+    }
+    .arrayExpr(elems) => .arrayExpr(elems: allCopied(elems)),
+    .mapExpr(entries) => {
+      var out = entries
+      for i in 0 ..< out.count {
+        out[i].key = copied(out[i].key)
+        out[i].value = copied(out[i].value)
+      }
+      .mapExpr(entries: out)
+    }
+    _ => e.node,
+  }
+  ast.expr(pos: e.pos, node: node)
+}
+
+// Puts `by` in the place of the `%maybe` that `e` is asked of, as the parser
+// writes `a?.b`.
+let instead(e:ast.Expr, by:ast.Expr) {
+  match e.node {
+    .varExpr(name: name) => { if name == '%maybe' { put(e, by.node) } }
+    .fieldExpr(e: inner) => instead(inner, by),
+    .caretExpr(e: inner) => instead(inner, by),
+    .indexExpr(e: inner) => instead(inner, by),
+    .callExpr(callee: callee) => instead(callee, by),
+    .assignExpr(target: target) => instead(target, by),
+    .matchExpr(scrut: scrut, arms: arms) => {
+      if ast.chained(arms) { instead(scrut, by) }
+    }
+    _ => {}
+  }
+}
+
+// `a?.b`, where `b` is `body`: what `%maybe` is in it is `scrut`.
+let asking(
+  pos:ast.Pos,
+  scrut:ast.Expr,
+  body:ast.Expr,
+  none:ast.Expr,
+):ast.Expr {
+  let bound = ast.pattern(pos: pos, node: .bindPat(name: '%maybe'))
+  let some = ast.pattern(
+    pos: pos,
+    node: .ctorPat(name: 'some', args: [bound], std: true),
+  )
+  let wild = ast.pattern(pos: pos, node: .wildPat)
+  ast.expr(pos: pos, node: .matchExpr(scrut: scrut, arms: [
+    ast.Arm { pat: some, body: body },
+    ast.Arm { pat: wild, body: none },
+  ]))
+}
+
+// One of the `a?.` that `a?.b?.c` is: where its `?` is, its `a`, and what it
+// gives where `a` has no value.
+struct Link { .pos:ast.Pos, .scrut:ast.Expr, .none:ast.Expr }
+
+// `body` asked of each of `links`, the last of which is the innermost.
+let askedAgain(links:[Link], body:ast.Expr):ast.Expr {
+  var e = body
+  var i = links.count
+  while i > 0 {
+    i -= 1
+    let l = links[i]
+    e = asking(l.pos, copied(l.scrut), e, copied(l.none))
+  }
+  e
+}
+
 extend Rewriter {
   let .fresh():Bytes {
     let n = ._state^.count
@@ -441,7 +554,8 @@ extend Rewriter {
       .lambdaExpr => true,
       .calleeExpr => true,
       .varExpr(name: name) => name.startsWith('%a') || name.startsWith('$') ||
-        ((._state^.lets[name] ?? false) && !(._state^.vars[name] ?? false)),
+        ((._state^.lets[name] ?? false) &&
+          !(._state^.vars[name] ?? false) && name != '%maybe'),
       // `.name(x)` is a choice of a union, which is known for one only
       // where it stands; but in a function of a type it may be a call of
       // one of the type's own.
@@ -616,6 +730,127 @@ extend Rewriter {
     ]
   }
 
+  // The place `e`, with a name in `stmts` for each index in it that may not
+  // be the same later, and for `e` itself if it is no place.
+  let .settled(e:ast.Expr, var stmts:[ast.Stmt]) {
+    match e.node {
+      .fieldExpr(e: inner) => .settled(inner, var stmts),
+      .caretExpr(e: inner) => .settled(inner, var stmts),
+      .indexExpr(inner, i) => {
+        .settled(inner, var stmts)
+        .kept(i, var stmts)
+      }
+      .varExpr => {}
+      _ => .kept(e, var stmts),
+    }
+  }
+
+  let .kept(e:ast.Expr, var stmts:[ast.Stmt]) {
+    if .pure(e) {
+      .plain(e)
+      return
+    }
+    let h = .fresh()
+    .plain(e)
+    stmts.push(bindTo(h, ast.expr(pos: e.pos, node: e.node)))
+    put(e, .varExpr(name: h))
+  }
+
+  // `a?.f(await b)`, where the closure that what follows the `await` is in
+  // may find `a` changed. If there is an `a` then what is awaited is, and
+  // `a?.f(v)` is asked of it once that is there. If it is not the last of
+  // what is asked of `a` that has the `await`, the rest is asked of `a!`.
+  let .chain(
+    pos:ast.Pos,
+    scrut:ast.Expr,
+    arms:[ast.Arm],
+    then:Then,
+  ):[ast.Stmt] {
+    if waits(scrut) {
+      return .later(scrut, Then {
+        gen: { s in
+          put(scrut, (s ?? nothing(scrut.pos)).node)
+          .chain(pos, scrut, arms, then)
+        },
+        light: false,
+        drop: false,
+      })
+    }
+    .branch(pos, then, { inner in
+      .ask([], pos, scrut, arms, inner)
+    })
+  }
+
+  // The same of the `match` at `pos`, which is asked after `before`.
+  let .ask(
+    before:[Link],
+    pos:ast.Pos,
+    scrut:ast.Expr,
+    arms:[ast.Arm],
+    inner:Then,
+  ):[ast.Stmt] {
+    var out:[ast.Stmt] = []
+    .settled(scrut, var out)
+    let body = arms[0].body
+    let none = arms[1].body
+    let links = before ++ [Link { pos: pos, scrut: scrut, none: none }]
+    let again = { inner.gen(.some(askedAgain(links, body))) }
+    let last = { ():[ast.Stmt] in
+      instead(body, ast.expr(pos: pos, node: .fieldExpr(
+        e: copied(scrut),
+        name: '%some',
+        namePos: pos,
+      )))
+      .sub(body, lifted(body, [body, none], inner))
+    }
+    let asked = match body.node {
+      .matchExpr(scrut: next, arms: after) => {
+        if ast.chained(after) && !waits(next) {
+          .ask(links, body.pos, next, after, inner)
+        } else {
+          last()
+        }
+      }
+      .assignExpr(target: target, value: value) => {
+        if waits(target) { last() } else { .seq([value], [], again) }
+      }
+      .indexExpr(of, i) => {
+        if waits(of) { last() } else { .seq([i], [], again) }
+      }
+      .callExpr(callee: callee, args: args) => {
+        var marks:[Bool] = []
+        for a in args {
+          marks.push(match a.node {
+            .inoutExpr => true,
+            _ => false,
+          })
+        }
+        if waits(callee) { last() } else { .seq(args, marks, again) }
+      }
+      _ => last(),
+    }
+    var missing:ast.Expr? = nil
+    if !inner.drop {
+      // The `()` in it is for `softened` in check.tsugi.
+      let first = links[0].pos
+      missing = .some(ast.expr(pos: first, node: .ctorExpr(
+        name: 'nil',
+        mod: nil,
+        args: [nothing(first)],
+        labels: [],
+        std: true,
+        soft: true,
+      )))
+    }
+    out.push(statement(asking(
+      pos,
+      scrut,
+      blockOf(pos, asked),
+      blockOf(pos, inner.gen(missing)),
+    )))
+    out
+  }
+
   // The statements that work out `e`, which has an `await` in it, and go
   // on with `then`.
   let .later(e:ast.Expr, then:Then):[ast.Stmt] {
@@ -762,26 +997,29 @@ extend Rewriter {
         light: false,
         drop: false,
       }),
-      .matchExpr(scrut, arms, quiet) => .sub(scrut, Then {
-        gen: { s in
-          .branch(pos, then, { inner in
-            var out:[ast.Arm] = []
-            let sides = ast.sidesOf(e)
-            for a in arms {
-              let follows = lifted(a.body, sides, inner)
-              out.push(ast.Arm { pat: a.pat, body: .arm(a.body, follows) })
-            }
-            let choice = ast.Node.matchExpr(
-              scrut: s ?? nothing(scrut.pos),
-              arms: out,
-              quiet: quiet,
-            )
-            [statement(ast.expr(pos: pos, node: choice))]
-          })
-        },
-        light: false,
-        drop: false,
-      }),
+      .matchExpr(scrut, arms, quiet) => {
+        if ast.chained(arms) { return .chain(pos, scrut, arms, then) }
+        .sub(scrut, Then {
+          gen: { s in
+            .branch(pos, then, { inner in
+              var out:[ast.Arm] = []
+              let sides = ast.sidesOf(e)
+              for a in arms {
+                let follows = lifted(a.body, sides, inner)
+                out.push(ast.Arm { pat: a.pat, body: .arm(a.body, follows) })
+              }
+              let choice = ast.Node.matchExpr(
+                scrut: s ?? nothing(scrut.pos),
+                arms: out,
+                quiet: quiet,
+              )
+              [statement(ast.expr(pos: pos, node: choice))]
+            })
+          },
+          light: false,
+          drop: false,
+        })
+      }
       .blockExpr(stmts, tail) => .branch(pos, then, { inner in
         [statement(blockOf(pos, .body(stmts, tail, inner)))]
       }),

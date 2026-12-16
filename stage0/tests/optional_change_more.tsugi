@@ -1,0 +1,109 @@
+// What an optional holds, changed by functions and properties of a type, as
+// a `var` argument, by a closure, and while something else reads it.
+struct Inner { .xs:[I64], .n:I64 }
+struct Outer { .in:Inner?, .tag:Bytes, .m:[Bytes:Inner] }
+extend Outer {
+  var .grow(by:I64) { .in!.xs.push(by); .in?.n += by; .m['k']?.xs.push(by) }
+  let .size:I64 { .in?.xs.count ?? 0 }
+}
+extend Inner {
+  var .add(x:I64):I64 { .xs.push(x); .n += 1; .n }
+  var .twice:I64 { get { .n * 2 } set { .n = newValue / 2 } }
+}
+let make():Outer { Outer(.some(Inner([1], 0)), 't', ['k': Inner([], 0)]) }
+var top:Outer? = .some(make())
+var held:[Outer?] = []
+let touch(var o:Outer) { o.tag = 'touched'; held.push(top); o.grow(by: 5) }
+let bump(var n:I64) { n += 1 }
+let fill<T>(var xs:[T]?, x:T) { xs!.push(x); xs?.push(x); xs![0] = x }
+let swap<T>(var a:T?, b:T) { a! = b }
+let keep = top
+top!.grow(by: 2)
+say(top!.size, keep!.size, top!.in!.n, ' ', top!.m['k']!.xs, keep!.m['k']!.xs)
+touch(var top!)
+say(top!.tag, ' ', top!.size, ' ', held[0]!.tag, held[0]!.size)
+say(top?.in?.add(9), top!.in!.add(10), ' ', top!.in!.xs)
+top!.in!.twice = 100
+top?.in?.twice += 2
+say(top!.in!.n, keep!.in!.n)
+var n:I64? = .some(1)
+bump(var n!)
+say(n)
+var g:[I64]? = .some([1])
+fill(var g, 4)
+swap(var n, 8)
+var w:[Text]? = .some([Text('a')])
+fill(var w, Text('b'))
+swap(var w, [])
+say(g, n, w)
+var flag:Bool? = .some(true)
+flag!.flip()
+flag?.flip()
+flag?.flip()
+say(flag)
+var bits:[Bytes:Bool] = ['a': true]
+bits['a']!.flip()
+bits['b']?.flip()
+say(bits)
+var mm:[Bytes:[Bytes:I64]] = ['x': ['y': 1]]
+mm['x']!['z'] = 2
+mm['x']?['w'] = 3
+mm['q']?['w'] = 3
+mm['x']!['y']! += 10
+mm['x']?['y']! *= 2
+say(mm)
+var opt:[Bytes:I64]? = .some([:])
+opt?['a'] = 1
+opt!['b'] = 2
+opt?['a']! += 5
+say(opt, opt?['a'], opt?['zz'])
+let closure = { (x:I64) in g!.push(x); g?.push(x * 2); g!.count }
+say(closure(7), closure(8), g)
+let inner() {
+  var z:[I64]? = .some([0])
+  let add = { z!.push(z!.count) }
+  add()
+  z?.push(5)
+  add()
+  say(z)
+  var p:I64? = .some(1)
+  var q:[I64]? = .some([2])
+  (p!, q![0]) = (q![0], p!)
+  say(p, q)
+  var pair:[I64]?? = .some(.some([1]))
+  pair!!.push(2)
+  say(pair)
+}
+inner()
+// What reads an optional sees it as it was when it was given.
+let see(x:[I64]?, f:():Unit) { f(); say(x) }
+g = .some([1])
+see(g, { g!.push(2) })
+say(g)
+let total(xs:[I64]) { g!.push(99); say(xs) }
+total(g!)
+g?.push(g!.pop() + (g?.count ?? 0))
+say(g)
+let last = g!
+g!.push(3)
+say(last, g)
+if let x = g { g!.push(4); say(x, g!.count) }
+match g { .some(x) => { g?.push(5); say(x.count, g!.count) }, nil => {} }
+var both = [g, g]
+both[0]!.push(0)
+say(both[0]!.count, both[1]!.count, g!.count)
+var e:[I64]? = nil
+e?.push(1)
+e?[0] = 1
+say(e, e?.pop())
+g!.sort(by: { $0 > $1 })
+say(g)
+trait Grow { var .grow() }
+struct Row { .xs:[I64] }
+extend Row: Grow { var .grow() { .xs.push(.xs.count) } }
+extend Option<T:Grow> { var .both() { self!.grow(); self?.grow() } }
+var row:Row? = .some(Row([]))
+let was = row
+row.both()
+row.both()
+say(row!.xs, was!.xs)

@@ -1,0 +1,10 @@
+// A Text that an optional or a Map holds, changed where it is.
+var t:Text? = .some("a")
+t! ++= "b"
+t! = t! ++ "c"
+say(t)
+var m = ["k": ["x"]]
+m["k"]!.push("y")
+m["k"]?[0] ++= "z"
+m["q"]?.push("no")
+say(m)

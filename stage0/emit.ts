@@ -701,14 +701,32 @@ export function emit(program: Program, info: Info): string {
   // - 65536 for each call under way that it is lent to, as a parameter that
   //   only reads it, if it could be changed by another way meanwhile. What
   //   changes it then changes a copy.
+  //
+  // An optional of such a type is one too, whose flag is its first field: it
+  // is changed by `a!.n = 1`.
   function cow(t: Type): boolean {
     if (t.k === "array") return true;
+    if (t.k === "adt" && t.name === "core.Option") return cow(t.args[0]);
     return t.k === "adt" && t.name !== "core.Link" && !isHost(t) &&
       info.adts.get(t.name)!.fields !== undefined;
   }
 
+  function isOption(t: Type): t is Type & { k: "adt" } {
+    return t.k === "adt" && t.name === "core.Option";
+  }
+
+  function isMap(t: Type): t is Type & { k: "adt" } {
+    return t.k === "adt" && t.name === "core.Map";
+  }
+
+  // Where the first value of a choice of the union `t` is: after the flag.
+  function firstValue(t: Type): number {
+    return cow(t) ? 1 : 0;
+  }
+
   // Where the flag of a `cow` type is.
   function flagField(t: Type): number {
+    if (isOption(t)) return 0;
     return t.k === "array" ? 2 : recordFields(t).length;
   }
 
@@ -726,6 +744,7 @@ export function emit(program: Program, info: Info): string {
     const ref = "(ref " + h + ")";
     const a = "(local.get $a)";
     const flag = flagField(t);
+    const some = h + ".some";
     const flagOf = "(struct.get " + h + " " + flag + " " + a + ")";
     const head = "(func " + name + " (param $a " + ref + ") (result " + ref +
       ")";
@@ -786,6 +805,16 @@ export function emit(program: Program, info: Info): string {
         "(struct.new " + h +
           " (ref.as_non_null (local.get $r)) (local.get $n) (i32.const 0)))",
       );
+    } else if (isOption(t)) {
+      const value = "(struct.get " + some + " 1 (ref.cast (ref " + some +
+        ") " + a + "))";
+      lines.push(
+        head,
+        "(if (result " + ref + ") (ref.test (ref " + some + ") " + a +
+          ") (then (struct.new " + some + " (i32.const 0) " +
+          shared(t.args[0], value) + ")) (else (struct.new " + h +
+          ".nil (i32.const 0)))))",
+      );
     } else {
       const fields = recordFields(t).map((f, i) =>
         " " + shared(f.ty, "(struct.get " + h + " " + i + " " + a + ")")
@@ -837,7 +866,17 @@ export function emit(program: Program, info: Info): string {
       " (then (call $%rt.trap (i32.const " + text(why) +
       ") (local.get $at)) (unreachable)))";
     const given = " (param $at i32)";
-    if (op === "set") {
+    if (op === "sure") {
+      // Only an optional: the `.some` that it has to be.
+      const some = "(ref " + h + ".some)";
+      lines.push(
+        "(func " + name + " (param $a " + ref + ")" + given + " (result " +
+          some + ")",
+        "(if (i32.eqz (ref.test " + some + " " + a + "))" +
+          trap("`!` found nil"),
+        "(ref.cast " + some + " " + a + "))",
+      );
+    } else if (op === "set") {
       // Only an Array: Bytes are not changed.
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $i i64) (param $v " +
@@ -1292,7 +1331,14 @@ export function emit(program: Program, info: Info): string {
       const r = root(e);
       if (r.k === "field") return true;
       if (r.k !== "var") return true;
-      return r.global !== undefined || w.boxed.has(r.local!);
+      return r.global !== undefined || w.boxed.has(r.local!) || asked(r);
+    }
+
+    // Whether `e` is `%maybe`, the value that `a?.b` asks for `b`: it is
+    // read where `a` holds it, which may change.
+    function asked(e: Expr): boolean {
+      return e.k === "var" && e.local !== undefined &&
+        e.local.startsWith("%maybe");
     }
 
     // The value of `e` to keep where it is given: in a variable, a field
@@ -1318,6 +1364,7 @@ export function emit(program: Program, info: Info): string {
       if (
         e.k === "var" && e.local !== undefined && e.global === undefined &&
         e.fn === undefined && !w.boxed.has(e.local) && e.local !== w.self &&
+        !asked(e) &&
         !w.params.some((p) => p.local === e.local)
       ) {
         return value(e);
@@ -1380,7 +1427,7 @@ export function emit(program: Program, info: Info): string {
           return kept(e.elems);
         case "call":
           return (calls === undefined
-            ? e.direct === "%len"
+            ? e.direct === "%len" || e.direct === "core.mapSure"
             : !calls(e.direct ?? "")) &&
             all(e.args) && (e.direct !== undefined || quiet(e.callee, calls));
         default:
@@ -1517,6 +1564,13 @@ export function emit(program: Program, info: Info): string {
             " " + unique(globalGet(e.global, t, e.pos)) + ") " +
             globalGet(e.global, t) + ")";
         }
+        if (e.name === "%some") {
+          return changeSome(
+            e,
+            unique,
+            (c, read) => "(block (result " + ref + ") " + c + " " + read + ")",
+          );
+        }
         const ct = typeOf(e.e);
         const c = temp(ct);
         const h = heapType(ct);
@@ -1538,6 +1592,105 @@ export function emit(program: Program, info: Info): string {
           unique(read) + at(e.pos) + ") " + read + ")";
       }
       return unique(expr(e));
+    }
+
+    // Puts in place of what the optional of `e`, which is `a!`, holds what
+    // `by` makes of it, a piece of code that reads it. `done` is given the
+    // code that does so, and one that reads what is there then.
+    function changeSome(
+      e: Expr & { k: "field" },
+      by: (old: string) => string,
+      done: (code: string, read: string) => string,
+    ): string {
+      const t = typeOf(e);
+      const of = e.e;
+      if (of.k === "index" && isMap(typeOf(of.e))) {
+        // `m[k]!` is an element of the array of the map's values.
+        const mt = typeOf(of.e) as Type & { k: "adt" };
+        const values: Type = { k: "array", elem: mt.args[1] };
+        const m = temp(mt);
+        const i = temp({ k: "int" });
+        const path = heapType(mt) + " " + fieldIndex(mt, "allValues") + " " +
+          get(m, mt);
+        const all = "(struct.get " + path + ")";
+        const read = "(call " + helper(values, "get") + " " + all +
+          " (local.get " + i + ")" + at(e.namePos) + ")";
+        return done(
+          "(local.set " + m + " " + mutable(of.e) + ") (local.set " + i + " " +
+            entry(mt, get(m, mt), of.i, e.namePos) + ") (struct.set " + path +
+            " (call " + cowHelper(values, "unique") + " " + all +
+            ")) (call " + helper(values, "set") + " " + all + " (local.get " +
+            i + ") " + by(read) + at(e.namePos) + ")",
+          read,
+        );
+      }
+      const ot = typeOf(of);
+      const some = heapType(ot) + ".some";
+      const o = temp(ot);
+      const sure = "(call " + helper(ot, "sure") + " " + get(o, ot) +
+        at(e.namePos) + ")";
+      const read = "(struct.get " + some + " " + firstValue(ot) + " " + sure +
+        ")";
+      if (cow(t)) {
+        return done(
+          "(local.set " + o + " " + mutable(of) + ") (struct.set " + some +
+            " 1 " + sure + " " + by(read) + ")",
+          read,
+        );
+      }
+      // Nothing says who else holds this optional: a new one takes its place.
+      return done(
+        change(
+          of,
+          (old) =>
+            "(block (result " + valType(ot) + ") (local.set " + o + " " + old +
+            ") (struct.new " + some + " " + by(read) + "))",
+        ),
+        read,
+      );
+    }
+
+    // Puts in the place `e` what `by` makes of the value there, a piece of
+    // code that reads it.
+    function change(e: Expr, by: (old: string) => string): string {
+      const t = typeOf(e);
+      if (e.k === "field" && e.name === "%some") {
+        return changeSome(e, by, (code) => "(block " + code + ")");
+      }
+      if ((e.k === "var" || e.k === "field") && e.global !== undefined) {
+        return "(global.set $" + e.global + " " +
+          by(globalGet(e.global, t, e.pos)) + ")";
+      }
+      if (e.k === "var") {
+        const v = by(readLocal(e.local!, t));
+        return w.boxed.has(e.local!)
+          ? "(struct.set " + boxType(t) + " 0 (local.get $" + e.local! + ") " +
+            v + ")"
+          : "(local.set $" + e.local! + " " + v + ")";
+      }
+      if (e.k !== "field" && e.k !== "index") throw new Error("not a place");
+      const ct = typeOf(e.e);
+      const c = temp(ct);
+      const set = "(block (local.set " + c + " " + mutable(e.e) + ") ";
+      if (e.k === "field") {
+        const path = heapType(ct) + " " + fieldIndex(ct, e.name) + " " +
+          get(c, ct);
+        return set + "(struct.set " + path + " " +
+          by("(struct.get " + path + ")") + "))";
+      }
+      const i = temp({ k: "int" });
+      const path = " " + get(c, ct) + " (local.get " + i + ")";
+      return set + "(local.set " + i + " " + expr(e.i) + ") (call " +
+        helper(ct, "set") + path + " " +
+        by("(call " + helper(ct, "get") + path + at(e.pos) + ")") +
+        at(e.pos) + "))";
+    }
+
+    // The entry of the map in `m`, a `t`, whose key is `k`, which it has.
+    function entry(t: Type & { k: "adt" }, m: string, k: Expr, pos: Pos) {
+      const target = fnRef("core.mapSure", t.args, pos);
+      return "(call " + target + " " + m + " " + owned(k) +
+        noted(target, pos) + ")";
     }
 
     // `code`, which gives a `ty`, and `after`, which is to follow it.
@@ -1918,7 +2071,8 @@ export function emit(program: Program, info: Info): string {
             return "(" + how + " " + expr(e.args[0]) + ")";
           }
           return "(struct.new " + ctorStruct(ty, e.ctor!) + " " +
-            e.args.map(owned).join(" ") + ")";
+            (cow(ty) ? "(i32.const 0) " : "") + e.args.map(owned).join(" ") +
+            ")";
         case "record": {
           // The checker has put the values in the order declared.
           const fields = recordFields(ty);
@@ -1941,6 +2095,32 @@ export function emit(program: Program, info: Info): string {
           if (e.fn !== undefined) {
             const targs = e.targs!.map((t) => subst(t, w.env));
             return fnValue(e.fn, targs, e.pos);
+          }
+          if (e.name === "%some") {
+            const of = e.e;
+            const from = typeOf(of);
+            if (of.k === "index" && isMap(typeOf(of.e))) {
+              // Read where it is, and not by an optional made of it.
+              const mt = typeOf(of.e) as Type & { k: "adt" };
+              const m = temp(mt);
+              const [code, after] = given([of.e, of.i], 0, "%get");
+              return followed(
+                ty,
+                read(
+                  "(call " + helper({ k: "array", elem: mt.args[1] }, "get") +
+                    " (struct.get " + heapType(mt) + " " +
+                    fieldIndex(mt, "allValues") + " (local.tee " + m + " " +
+                    code + ")) " + entry(mt, get(m, mt), of.i, e.namePos) +
+                    at(e.namePos) + ")",
+                ),
+                after,
+              );
+            }
+            return read(
+              "(struct.get " + heapType(from) + ".some " + firstValue(from) +
+                " (call " + helper(from, "sure") + " " + expr(of) +
+                at(e.namePos) + "))",
+            );
           }
           const t = typeOf(e.e);
           if (t.k === "vec") {
@@ -2030,6 +2210,8 @@ export function emit(program: Program, info: Info): string {
         }
         case "match": {
           const scrutTy = typeOf(e.scrut);
+          const inMap = askedOfMap(e, ty);
+          if (inMap !== undefined) return inMap;
           const scrut = temp(scrutTy);
           const end = label("end");
           const out: string[] = [
@@ -2074,6 +2256,22 @@ export function emit(program: Program, info: Info): string {
           // A value put back after a call that was given it, `moved`, is
           // held only here again.
           const stored = e.moved ? value(e.value) : owned(e.value);
+          if (target.k === "field" && target.name === "%some") {
+            const t = typeOf(e.value);
+            const was = temp(t);
+            // What was there is read first: there has to be something.
+            const put = (code: string) =>
+              change(
+                target,
+                (old) =>
+                  "(block (result " + valType(t) + ") (local.set " + was + " " +
+                  old + ") " + code + ")",
+              );
+            if (!early(target, [e.value])) return put(stored);
+            const v = temp(t);
+            return "(block (local.set " + v + " " + stored + ") " +
+              put(get(v, t)) + ")";
+          }
           if (target.k === "index") {
             const t = typeOf(target.e);
             if (t.k === "adt") {
@@ -2167,6 +2365,45 @@ export function emit(program: Program, info: Info): string {
         : code;
     }
 
+    // `m[k]?.b`, where `m` is a map: what it holds is read where it is, and
+    // not by an optional made of it.
+    function askedOfMap(
+      e: Expr & { k: "match" },
+      ty: Type,
+    ): string | undefined {
+      const p = e.arms[0].pat;
+      const from = e.scrut;
+      if (
+        e.arms.length !== 2 || e.arms[1].pat.k !== "wild" ||
+        p.k !== "ctor" || p.args.length !== 1 || from.k !== "index" ||
+        !isMap(typeOf(from.e))
+      ) return undefined;
+      const sub = p.args[0];
+      const bound = sub.k === "bind" && sub.name === "%maybe";
+      if (!bound && sub.k !== "wild") return undefined;
+      const mt = typeOf(from.e) as Type & { k: "adt" };
+      const m = temp(mt);
+      const i = temp({ k: "int" });
+      const [code, after] = given([from.e, from.i], 0, "%get");
+      const target = fnRef("core.mapFind", mt.args, e.pos);
+      const values: Type = { k: "array", elem: mt.args[1] };
+      const value = "(call " + helper(values, "get") + " (struct.get " +
+        heapType(mt) + " " + fieldIndex(mt, "allValues") + " " + get(m, mt) +
+        ") (local.get " + i + ")" + at(e.pos) + ")";
+      const find = "(local.set " + i + " (call " + target +
+        " (ref.as_non_null" +
+        " (local.tee " + m + " " + code + ")) " + owned(from.i) +
+        noted(target, e.pos) + "))" + after;
+      const some =
+        (bound ? bindLocal(sub.local!, mt.args[1], value) + " " : "") +
+        body(e.arms[0].body);
+      // Where it is a statement there is nothing to do without a value.
+      const none = body(e.arms[1].body);
+      return "(block" + result(ty) + " " + find + " (if" + result(ty) +
+        " (i64.ge_s (local.get " + i + ") (i64.const 0)) (then " + some +
+        ")" + (none === "" ? "" : " (else " + none + ")") + "))";
+    }
+
     // Instructions that fall through with `p`'s variables bound if the value
     // in local `v` (of concrete type `t`) matches, and branch to `next`
     // otherwise.
@@ -2228,6 +2465,7 @@ export function emit(program: Program, info: Info): string {
         case "ctor": {
           const fields = fieldTypes(t, p.ctor!);
           const struct = ctorStruct(t, p.ctor!);
+          const first = firstValue(t);
           const out = [
             "(br_if " + next + " (i32.eqz (ref.test (ref " + struct + ") " +
             get(v, t) + ")))",
@@ -2235,12 +2473,14 @@ export function emit(program: Program, info: Info): string {
           for (let i = 0; i < p.args.length; i++) {
             const sub = p.args[i];
             if (sub.k === "wild") continue;
-            const field = "(struct.get " + struct + " " + i +
+            const field = "(struct.get " + struct + " " + (first + i) +
               " (ref.cast (ref " + struct + ") " + get(v, t) + "))";
             if (sub.k === "bind") {
-              out.push(
-                bindLocal(sub.local!, fields[i], shared(fields[i], field)),
-              );
+              // What `a?.b` asks is asked of it where it is.
+              const value = sub.name === "%maybe"
+                ? field
+                : shared(fields[i], field);
+              out.push(bindLocal(sub.local!, fields[i], value));
             } else {
               const tmp = temp(fields[i]);
               out.push("(local.set " + tmp + " " + field + ")");
@@ -2368,13 +2608,16 @@ export function emit(program: Program, info: Info): string {
         (cow(t) ? " (field (mut i32))" : "");
       types.push("(type " + name + " (struct" + fields + "))");
     } else if (t.k === "adt") {
-      parents.push("(type " + name + " (sub (struct)))");
+      // The flag of an optional that has one is in `nil` too.
+      const flag = cow(t) ? " (field (mut i32))" : "";
+      const kept = cow(t) ? (f: Type) => "(mut " + valType(f) + ")" : valType;
+      parents.push("(type " + name + " (sub (struct" + flag + ")))");
       for (const c of info.adts.get(t.name)!.ctors) {
         const fields = fieldTypes(t, c.name)
-          .map((f) => " (field " + valType(f) + ")").join("");
+          .map((f) => " (field " + kept(f) + ")").join("");
         types.push(
           "(type " + name + "." + c.short + " (sub final " + name + " (struct" +
-            fields + ")))",
+            flag + fields + ")))",
         );
       }
     } else if (t.k === "array") {

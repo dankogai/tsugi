@@ -1,1 +1,1 @@
-err_optional_sure_change.tsugi:2:2: error: `!` gives a copy of what the optional holds, which `push` changes: change it in a `var`, and put that back
+err_optional_sure_change.tsugi:2:1: error: `a` is a `let`, which `push` changes: declare it with `var`

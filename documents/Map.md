@@ -54,6 +54,7 @@ let main() {
 - `m[k]` is an [optional](Optional.md), since the key may not be there.
   `??` gives a value to use instead, `if let` runs only when it is, `m[k]?.f()`
   asks for more of it, and `m[k]!` is for a key that is sure to be there.
+  Both change it in the map: `m[k]!.push(x)`, `m[k]! += 1`.
 - Keys are kept in the order they were first set. Setting the value of a
   key that is there does not move it; removing it and setting it again
   does.

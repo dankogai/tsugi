@@ -1,0 +1,4 @@
+// And so is one in a variable, on either side.
+let z = 1.5 + 2.0.i
+let n = 7
+say(n * z)

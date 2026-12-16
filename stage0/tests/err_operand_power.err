@@ -1,0 +1,1 @@
+err_operand_power.tsugi:3:10: error: operand of `**` must be Complex<Float64>, found Int64

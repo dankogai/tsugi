@@ -82,6 +82,16 @@ export trait BigFloatingPoint: FloatingPoint + Comparable {
   let .denominator:Self
   let ::piTo(precision:I64):Self
   let ::ln2To(precision:I64):Self
+  // The constants that a Float64 has beside pi, to the type's own precision:
+  // e, the natural logarithms of 2 and 10, those of e in base 2 and 10, and
+  // the square roots of 2 and of a half.
+  let ::e:Self
+  let ::ln2:Self
+  let ::ln10:Self
+  let ::log2e:Self
+  let ::log10e:Self
+  let ::sqrt2:Self
+  let ::sqrt1_2:Self
   // The nearest of so many bits, and `x / y` to as many.
   let .roundPrecision(precision:I64):Self
   let .dividedBy(y:Self, precision:I64):Self
@@ -645,7 +655,22 @@ extend Rational<I:UnboundedInteger>:FloatingPoint {
   ):Complex<Rational<I>>? { .some(complexOf(f, z, w, precision)) }
 }
 
-extend Rational<I:UnboundedInteger>:BigFloatingPoint {}
+extend Rational<I:UnboundedInteger>:BigFloatingPoint {
+  let ::e:Rational<I> = ::fromBigRat(ratExp(whole(1n), precision))
+  let ::ln2:Rational<I> = ::ln2To(precision)
+  let ::ln10:Rational<I> = ::fromBigRat(ratLog(whole(10n), precision))
+  let ::log2e:Rational<I> = ::fromBigRat(
+    ratNear(whole(1n) / ratLn2(atLeastOne(precision) + guard), precision),
+  )
+  let ::log10e:Rational<I> = ::fromBigRat(ratNear(
+    whole(1n) / ratLog(whole(10n), atLeastOne(precision) + guard),
+    precision,
+  ))
+  let ::sqrt2:Rational<I> = ::fromBigRat(ratRoot(whole(2n), 2, precision))
+  let ::sqrt1_2:Rational<I> = ::fromBigRat(
+    ratRoot(whole(1n) / 2, 2, precision),
+  )
+}
 
 // ---- Complex numbers ----
 

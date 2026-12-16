@@ -1,0 +1,9 @@
+// A number that the `fromReal` of a program's type does not take.
+struct Meters { .n:F64 }
+extend Meters {
+  let ::fromReal(x:F64):Meters { Meters(n: x) }
+  let .plus(b:Meters):Meters { Meters(n: .n + b.n) }
+}
+let n = 7
+say((Meters(n: 1.0) + 2.0).n)
+say((Meters(n: 1.0) + n).n)

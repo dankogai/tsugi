@@ -166,8 +166,10 @@ say("5: ", 8n.over(27) ** x, " ", x ** 1000 == x.power(1000))
   whose numerator has `precision` bits. That is 128 unless the module's
   variable says otherwise, `rational.precision = 256`.
 - Each function takes another precision for one call, as below.
-- `BigRat::pi` is to `precision` bits, `BigRat::piTo(256)` to as many as it
-  says, and `BigRat::ln2To(256)` is the natural logarithm of 2.
+- `BigRat::pi` is to `precision` bits, and so are `::e`, `::ln2`, `::ln10`,
+  `::log2e`, `::log10e`, `::sqrt2` and `::sqrt1_2`, [the constants of a
+  `Float64`](../documents/FloatingPoint.md#constants). `BigRat::piTo(256)` is
+  to as many as it says, and `BigRat::ln2To(256)` is the natural logarithm of 2.
 - `x.round(precision: 64)` is the nearest of 64 bits. Exact arithmetic makes
   the parts longer with every step, and this makes them short again.
 - `x ** n` of a whole `n` is exact while it comes to 65,536 bits or fewer, and
@@ -227,6 +229,7 @@ say("3: ", length([x, x], 256).den.bitWidth)
 | `x.plus(y, precision: p)`                            | `x + y` rounded once to `p` bits; and so `minus`, `times` and `div` |
 | `x.round(precision: p)`                              | `x` itself, rounded               |
 | `F::piTo(p)`, `F::ln2To(p)`                          | pi and the natural logarithm of 2 |
+| `F::pi` `F::e` `F::ln2` `F::ln10` `F::log2e` `F::log10e` `F::sqrt2` `F::sqrt1_2` | the constants, to the type's own precision |
 
 - `sqrt(x, precision: p)` needs no `use` of its own. `sqrt` is the standard one,
   and [a name that it has no parameter

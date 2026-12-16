@@ -3583,6 +3583,35 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return { k: "call", pos: e.pos, callee, args: [e] };
   }
 
+  // Stops at the number `e` of type `of`, an operand beside a `t`, if it is
+  // none that `T::fromReal` takes, before it is made a call of that.
+  function fitsReal(
+    e: Expr,
+    of: Type | undefined,
+    t: Type & { k: "adt" },
+    what: string,
+  ) {
+    const f = info.fns.get(t.name + "::fromReal")!;
+    if (f.params.length === 0) return;
+    const env = bind(f.tparams, f.tparams.map(fresh));
+    unify(subst(f.ret, env), t);
+    const wants = prune(subst(f.params[0], env));
+    if (wants.k === "meta") return;
+    if (numeral(e)) {
+      of = floating(e) ? FLOAT : INT;
+      const whole = isInteger(wants) || isBig(wants);
+      if (
+        floating(e)
+          ? !whole || info.fns.has(t.name + "::fromFloatLiteral")
+          : !isFloat(wants)
+      ) return;
+    } else if (of === undefined || showType(of) === showType(wants)) return;
+    fail(
+      e.pos,
+      what + " must be " + showType(t) + ", found " + showType(of),
+    );
+  }
+
   // Whether `t`'s `fromReal` takes a value of the type `of`, one that is no
   // number of core's: that of a `Complex<BigRat>` takes a `BigRat`.
   function realOf(t: Type, of: Type): boolean {
@@ -5401,6 +5430,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // One that an operator stands for is spoken of as the operator.
           const op = callee.k === "field" && callee.namePos === callee.pos
             ? operatorOf(callee.name)
+            : callee.k === "static" && callee.namePos === callee.pos &&
+                callee.name.startsWith("infix")
+            ? callee.name.slice("infix".length)
             : undefined;
           args(
             e.pos,
@@ -6332,7 +6364,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               operatorFn(left ? [plain, t] : [t, plain], name, e.pos, true) ===
                 undefined &&
               operatorFn([t, t], name, e.pos, true) !== undefined
-            ) promote(e);
+            ) {
+              fitsReal(left ? e.l : e.r, undefined, t, what);
+              promote(e);
+            }
           }
           const [lt, rt] = numeral(e.l) && !numeral(e.r)
             ? ((r) => [prune(expr(e.l, numberOr(r))), r])(prune(expr(e.r)))
@@ -6553,10 +6588,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               ? numeral(other)
               : isInteger(prune(ot)) || isFloat(prune(ot)) ||
                 isBig(prune(ot)) || realOf(t, prune(ot));
-            const promoted = number && t.k === "adt" &&
-                info.fns.has(t.name + "::fromReal")
-              ? fromReal(other, t)
-              : other;
+            let promoted = other;
+            if (
+              number && t.k === "adt" && info.fns.has(t.name + "::fromReal")
+            ) {
+              fitsReal(other, ot, t, what);
+              promoted = fromReal(other, t);
+            }
             // A number written out before a Bool is the bit that it is.
             if (t.k === "bool" && !left && literal(e.l)) {
               expect(e.l, BOOL, what);

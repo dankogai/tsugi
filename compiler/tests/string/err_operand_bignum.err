@@ -1,0 +1,1 @@
+err_operand_bignum.tsugi:4:19: error: operand of `+` must be ./modules/bignum.BigFloat, found Int64

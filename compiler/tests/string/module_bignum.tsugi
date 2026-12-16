@@ -1,6 +1,11 @@
 // modules/bignum.tsugi, which bootstrap/test.sh puts beside the tests.
 use { BigComplex, BigFloat } from './modules/bignum.tsugi'
-use { BigRat, Rational, RealNumber } from './modules/rational.tsugi'
+use {
+  BigFloatingPoint,
+  BigRat,
+  Rational,
+  RealNumber,
+} from './modules/rational.tsugi'
 
 let two:BigFloat = 2
 let third = 1 / BigFloat(text: "3")
@@ -199,3 +204,26 @@ say("46: ", BigZ(1 + 2.i), ' ', Complex<BigRat>(1 + 2.i), ' ',
 let wanted:BigZ = Complex(aThird.i)
 say("47: ", wanted, ' ', BigZ(wanted) == wanted, ' ', inF64(wanted), ' ',
   inF64(aThird.i))
+
+// The constants that a Float64 has, to the precision of the type: of 53 bits
+// they are the Float64's own.
+say("48: ", BigFloat::e, ' ', BigFloat::ln2, ' ', BigFloat::ln10)
+say("49: ", BigFloat::log2e, ' ', BigFloat::log10e)
+say("50: ", BigFloat::sqrt2, ' ', BigFloat::sqrt1_2)
+let constants<T:BigFloatingPoint>(x:T):[F64] {
+  let all = [
+    T::e, T::ln2, T::ln10, T::log2e, T::log10e, T::sqrt2, T::sqrt1_2,
+  ]
+  all.map { $0.f64 }
+}
+let kept = BigFloat::precision
+BigFloat::precision = 53
+say("51: ", constants(BigFloat::one) == [
+  F64::e, F64::ln2, F64::ln10, F64::log2e, F64::log10e, F64::sqrt2,
+  F64::sqrt1_2,
+], ' ', BigFloat::e.hex == F64::e.hex, ' ', BigFloat::log10e.hex)
+BigFloat::precision = kept
+say("52: ", BigFloat(BigRat::e) == BigFloat::e, ' ',
+  BigFloat(BigRat::log2e) == BigFloat::log2e, ' ',
+  BigFloat(BigRat::log10e) == BigFloat::log10e, ' ',
+  constants(BigRat(1)) == constants(BigFloat::one))

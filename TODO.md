@@ -99,7 +99,7 @@ golden tests there. What is left before stage0 can go:
 ## Numbers
 
 - Comparing a complex number with a float directly, `z == 1.0`, as
-  arithmetic already does; and `Complex<F>` made of an integer literal.
+  arithmetic already does.
 - An operation on small [`BigInt`](documents/BigInt.md)s built with `--js`
   that is not a call to the host each: they take some twice the engine's
   own time.

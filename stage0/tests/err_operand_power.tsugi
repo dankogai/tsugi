@@ -1,0 +1,3 @@
+// An operator that is a function of a type is spoken of as the operator.
+let z = 1.5 + 2.0.i
+say(z ** 2)

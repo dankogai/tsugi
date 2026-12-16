@@ -432,7 +432,21 @@ extend BigFloat:FloatingPoint {
   ):Complex<BigFloat>? { .some(complexOf(f, z, w, BigFloat::precision)) }
 }
 
-extend BigFloat:BigFloatingPoint {}
+extend BigFloat:BigFloatingPoint {
+  let ::e:BigFloat = ::one.expPrecision(BigFloat::precision)
+  let ::ln2:BigFloat = ::ln2To(BigFloat::precision)
+  let ::ln10:BigFloat = normal(10n, 0).logPrecision(BigFloat::precision)
+  let ::log2e:BigFloat = ::one.dividedBy(
+    ::ln2To(atLeastOne(BigFloat::precision) + 64),
+    BigFloat::precision,
+  )
+  let ::log10e:BigFloat = ::one.dividedBy(
+    normal(10n, 0).logPrecision(atLeastOne(BigFloat::precision) + 64),
+    BigFloat::precision,
+  )
+  let ::sqrt2:BigFloat = normal(2n, 0).sqrtPrecision(BigFloat::precision)
+  let ::sqrt1_2:BigFloat = BigFloat(-1, 1n).sqrtPrecision(BigFloat::precision)
+}
 extend BigFloat:RealNumber {}
 
 // The fewest digits that read back as the number, of `BigFloat::precision`

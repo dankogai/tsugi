@@ -43,7 +43,8 @@ No program has to be changed, unless it relies on how a whole float is written.
   exact where the parts are. They went by way of `Float64`.
 - `BigFloatingPoint` of `modules/rational.tsugi`, the trait of `BigRat` and
   `BigFloat`, whose functions and arithmetic take a `precision`:
-  `sqrt(x, precision: 256)`, `x.plus(y, precision: 64)`.
+  `sqrt(x, precision: 256)`, `x.plus(y, precision: 64)`. It has the constants
+  of a `Float64` too, `T::e`, `T::ln2`, `T::sqrt2` and the others.
 - `BigComplex` of `modules/bignum.tsugi`, the same of complex numbers of either:
   `sqrt(x + y.i, precision: 256)`. Without a `precision` their products,
   quotients and functions have that of the parts, and no longer a `Float64`'s.
@@ -78,6 +79,14 @@ No program has to be changed, unless it relies on how a whole float is written.
   other sequence but an array. It was an error, an unknown variable `name`.
 - In an `async` function nothing after `a?.f(await b)` was run if `a` was
   `nil`, where that is a statement of its own.
+
+### Clearer errors
+
+- A number that does not go with the other operand is named as what it is:
+  ``operand of `*` must be Complex<Float64>, found Int64`` for `z * 2`. It said
+  `found Complex<Int64>`, of which there is none. And what is wrong beside `**`
+  or an operator of a program's own is an operand of that, where it was an
+  argument of a function `infix**`.
 
 ## 0.1.1, 2026-12-16
 

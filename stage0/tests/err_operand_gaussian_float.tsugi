@@ -1,0 +1,2 @@
+// A float beside a Gaussian integer.
+say((1 + 2.i) + 1.5)

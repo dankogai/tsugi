@@ -1,0 +1,1 @@
+err_operand_complex_integer.tsugi:3:9: error: operand of `*` must be Complex<Float64>, found Int64

@@ -1,0 +1,3 @@
+// An integer beside a complex number of floats is named as what it is.
+let z = 1.5 + 2.0.i
+say(z * 2)

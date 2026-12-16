@@ -40,7 +40,11 @@ the same folder, or at the same URL.
 | `BigFloat(sign: -1, exponent: 3, significand: 5n)` | `-1 * 5 * 2 ** 3`                    |
 | `BigFloat(scale: 3, mantissa: -5n)` | the same, by its two fields                         |
 | `BigFloat::zero` `::one` `::pi` `::infinity` `::nan` | what they say                     |
+| `BigFloat::e` `::ln2` `::ln10` `::log2e` `::log10e` `::sqrt2` `::sqrt1_2` | and [those of a `Float64`](../documents/FloatingPoint.md#constants) |
 
+- `::pi` and those in the row below it are of `BigFloat::precision` bits, of
+  what that is when they are read. `BigFloat::piTo(256)` and
+  `BigFloat::ln2To(256)` are of as many as they say.
 - **`BigFloat(0.1)` is not a tenth**, but the `Float64` nearest to one, which
   is written `0.100000000000000005551115123125782702118`. A number with a point
   that is no sum of halves is better read from text.

@@ -1723,3 +1723,10 @@ Neither does `Complex<BigRat>(BigFloat(1.0).i)`. Please make them work". Claude
 had tried every type with every number, and left the complex ones out as not
 real. A complex number is now converted to another by its parts, `Complex` and
 `GaussianInt` alike.
+
+"Now check what is left to do for 0.1.2", Dan asked, and Claude wrote some eighty
+small programs against the new modules. All that had worked still did, but some
+errors named what nobody had written: `z * 2` was told of a `Complex<Int64>`, a
+type that cannot be, and a `BigFloat` beside an `I64` of the argument of a
+function `fromReal`. And a `BigFloat` had `pi` and not `e`. "Fix all three",
+Dan wrote, the third being a line of the TODO that was done.

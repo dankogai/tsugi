@@ -12510,6 +12510,43 @@ extend Checker {
     ast.expr(pos: e.pos, node: .callExpr(callee: callee, args: [e]))
   }
 
+  // Stops at the number `e` of type `of`, an operand beside a `t`, if it is
+  // none that `T::fromReal` takes, before it is made a call of that.
+  var .fitsReal(
+    e:ast.Expr,
+    of:ast.Type?,
+    t:ast.Type,
+    full:Bytes,
+    what:Bytes,
+  ) {
+    let f = ast.sure(.info.fns[full ++ \'::fromReal\'])
+    if f.params.count == 0 { return }
+    let env = ast.bind(f.tparams, freshAll(f.tparams.count))
+    unify(ast.subst(f.ret, env), t)
+    let wants = ast.prune(ast.subst(f.params[0], env))
+    if ast.isMeta(wants) { return }
+    var found = \'\'
+    if numeral(e) {
+      let whole = ast.isInteger(wants) || isBig(wants)
+      let fits = if floating(e) {
+        !whole || .info.fns.has(full ++ \'::fromFloatLiteral\')
+      } else {
+        !isFloat(wants)
+      }
+      if fits { return }
+      found = if floating(e) { \'Float64\' } else { \'Int64\' }
+    } else if let known = of {
+      found = ast.showType(known)
+      if found == ast.showType(wants) { return }
+    } else {
+      return
+    }
+    ast.fail(
+      e.pos,
+      what ++ \' must be \' ++ ast.showType(t) ++ \', found \' ++ found,
+    )
+  }
+
   // Whether `t`\'s `fromReal` takes a value of the type `of`, one that is no
   // number of core\'s: that of a `Complex<BigRat>` takes a `BigRat`.
   var .realOf(t:ast.Type, of:ast.Type):Bool {
@@ -15196,6 +15233,10 @@ e) {
     var args = given
     match written.node {
       .staticExpr(tyName, q, member, namePos, known, args) => {
+        if member.startsWith(\'infix\') && namePos.line == written.pos.line &&
+          namePos.col == written.pos.col {
+          operator = .some(member.slice(\'infix\'.count, member.count))
+        }
         if !present(name) {
           let s = .typeMember(
             written.pos,
@@ -16897,13 +16938,15 @@ e type `T`
           .intTy
         }
         let named = \'infix\' ++ op
-        let has = match t {
-          .adtTy(full, _, _) => .info.fns.has(full ++ \'::fromReal\'),
-          _ => false,
+        let full = match t {
+          .adtTy(full, _, _) => full,
+          _ => \'\',
         }
+        let has = .info.fns.has(full ++ \'::fromReal\')
         let mixed = if left { [plain, t] } else { [t, plain] }
         if has && !present(.operatorFn(mixed, named, e.pos, true)) &&
           present(.operatorFn([t, t], named, e.pos, true)) {
+          .fitsReal(if left { l } else { r }, nil, t, full, what)
           .promote(var l, var r)
         }
       }
@@ -17165,6 +17208,7 @@ e type `T`
           match t {
             .adtTy(full, _, _) => {
               if .info.fns.has(full ++ \'::fromReal\') {
+                .fitsReal(other, ot, t, full, what)
                 other = .fromReal(var other, t, full)
               }
             }

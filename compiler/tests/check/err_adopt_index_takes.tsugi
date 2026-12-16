@@ -1,3 +1,0 @@
-trait Named<E> { let ([name:Bytes]):E }
-extend Array<T>:Named<T> {}
-let main() {}

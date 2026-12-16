@@ -1,4 +1,0 @@
-// And exports.
-use { width } from './use_names/geometry.tsugi'
-
-say(1)

@@ -1,5 +1,0 @@
-let main() {
-  var n = 5
-  let m:U8 = 3
-  n.bits = m.bits
-}

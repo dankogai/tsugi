@@ -1,5 +1,0 @@
-let main() {
-  let n = 2
-  let x:I64 = match n { 1 => 1, _ => nil }
-  say(x)
-}

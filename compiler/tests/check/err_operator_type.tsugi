@@ -1,5 +1,0 @@
-infix operator +-
-
-let main() {
-  say(1 +- 2)
-}

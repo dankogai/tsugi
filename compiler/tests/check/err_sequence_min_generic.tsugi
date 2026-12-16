@@ -1,3 +1,0 @@
-let least<E, S:Sequence<E>>(s:S):E? { s.min }
-
-let main() { say(least([2, 1])) }

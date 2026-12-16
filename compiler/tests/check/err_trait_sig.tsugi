@@ -1,3 +1,0 @@
-trait Named { let .name():Bytes; }
-extend I64:Named { let .name():I64 { self } }
-let main() { }

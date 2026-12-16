@@ -1,1 +1,0 @@
-let f():I64 { await sleep(1.0); 1 }

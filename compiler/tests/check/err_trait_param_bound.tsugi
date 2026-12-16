@@ -1,2 +1,0 @@
-trait Box<T:Printable> { let .get():T }
-let main() {}

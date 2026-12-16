@@ -1,4 +1,0 @@
-let main() {
-  let n = 3
-  say(match n { 5..< => 'never', _ => 'other' })
-}

@@ -1,3 +1,0 @@
-let pieces<E, S:Sequence<E>>(s:S, e:E):[[E]] { s.splitted(separator: e) }
-
-let main() { say(pieces([1, 2], 1)) }

@@ -1,7 +1,0 @@
-struct P { .x:I64 }
-
-let made():P { P(1) }
-
-let main() {
-  made().x = 2
-}

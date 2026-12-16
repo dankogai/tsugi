@@ -1,5 +1,0 @@
-struct Opaque { .n:I64 }
-
-let main() {
-  say(Set([1, 2]).map { Opaque($0) }.lazy.splitted(separator: Opaque(1)).count)
-}

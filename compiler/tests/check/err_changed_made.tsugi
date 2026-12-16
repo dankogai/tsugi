@@ -1,5 +1,0 @@
-let made():[I64] { [1] }
-
-let main() {
-  made().push(2)
-}

@@ -1,3 +1,0 @@
-// Nor does every integer wrap around.
-let next<T:Integer>(x:T):T { x &+ T::fromI64(1) }
-let main() { say(next(1)) }

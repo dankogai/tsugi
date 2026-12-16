@@ -1,4 +1,0 @@
-let main() {
-  let narrow:Complex<F32> = Complex(real: 0.5, imag: 0.5)
-  say(Complex(narrow.text()) == narrow)
-}

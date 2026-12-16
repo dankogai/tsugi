@@ -1,4 +1,0 @@
-// And is said once.
-export export let x = 1
-
-say(x)

@@ -1,5 +1,0 @@
-use STD
-
-let main() {
-  STD::say(1)
-}

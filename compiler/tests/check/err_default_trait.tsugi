@@ -1,2 +1,0 @@
-trait T { let .m(a:I64 = 1):I64 }
-let main() { }

@@ -1,4 +1,0 @@
-let main() {
-  let a:U8 = 0b1_0000_0000
-  say(a)
-}

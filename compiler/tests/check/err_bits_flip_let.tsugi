@@ -1,4 +1,0 @@
-let main() {
-  let n = 5n
-  n.bits[0].flip()
-}

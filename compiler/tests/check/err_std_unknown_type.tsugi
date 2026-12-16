@@ -1,4 +1,0 @@
-let main() {
-  let x:STD::Nothing = 1
-  say(x)
-}

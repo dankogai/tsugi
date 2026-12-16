@@ -1,4 +1,0 @@
-let main() {
-  let n = 2
-  say(match n { 1 => 1, 2 => 'a', _ => nil })
-}

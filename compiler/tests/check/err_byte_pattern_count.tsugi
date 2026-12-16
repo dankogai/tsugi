@@ -1,6 +1,0 @@
-let main() {
-  match 'tsugi'[0] {
-    'ts' => say(1),
-    _ => say(0),
-  }
-}

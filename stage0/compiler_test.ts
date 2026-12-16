@@ -6,31 +6,9 @@
 // is checked against the one stage0 uses: that the two make the same wasm
 // module of each program, byte for byte.
 
-import { CompileError } from "./ast.ts";
-import { check } from "./check.ts";
-import {
-  compileToWasm,
-  compileToWat,
-  errno,
-  formatError,
-  load,
-  run,
-} from "./compile.ts";
-import { dump, dumpInfo } from "./dump.ts";
+import { compileToWasm } from "./compile.ts";
+import { read, root, tsugi } from "./agree.ts";
 import { corelibTsugi, libraryTsugi, runtimeTsugi } from "./embed.ts";
-import { lex, type TokKind } from "./lexer.ts";
-import { parse } from "./parser.ts";
-
-const root = new URL("../", import.meta.url);
-
-function read(path: string): string | undefined {
-  try {
-    return Deno.readTextFileSync(new URL(path, root));
-  } catch (e) {
-    if (e instanceof Deno.errors.NotFound) return undefined;
-    throw e;
-  }
-}
 
 // Every .tsugi file under `dir`, as a path from the root of the repository.
 function sources(dir: string): string[] {
@@ -40,97 +18,6 @@ function sources(dir: string): string[] {
     else if (entry.name.endsWith(".tsugi")) found.push(dir + entry.name);
   }
   return found.sort();
-}
-
-const KINDS: Record<TokKind, string> = {
-  int: "intLit",
-  big: "bigLit",
-  float: "floatLit",
-  str: "strLit",
-  regexp: "regexpLit",
-  lower: "lower",
-  upper: "upper",
-  kw: "kw",
-  op: "op",
-  eof: "eof",
-};
-
-// What `tsugi tokens FILE` should print, going by stage0.
-function tokens(file: string): string {
-  return lex(read(file)!, file).map((t) => {
-    const text = t.k === "str"
-      ? [...t.text].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0"))
-        .join("")
-      : t.text;
-    const fix = t.fix === undefined ? "" : " " + t.fix;
-    return t.pos.line + ":" + t.pos.col + " " + KINDS[t.k] + " " + text + fix +
-      "\n";
-  }).join("");
-}
-
-// And `tsugi tree FILE`.
-function tree(file: string): string {
-  return dump(parse(lex(read(file)!, file), ""));
-}
-
-// And `tsugi typed FILE`, which takes the file as the main one of a program.
-function checked(file: string): string {
-  const program = load(file, read);
-  const info = check(program);
-  return dump(program) + dumpInfo(info);
-}
-
-// And `tsugi wat FILE`.
-function wat(file: string): string {
-  return compileToWat(file, read);
-}
-
-// What a command printed, how it ended, and the last file it wrote.
-type Result = {
-  out: string;
-  err: string;
-  status: number;
-  file?: Uint8Array;
-};
-
-// What a command should print, and to where, when `show` is what stage0
-// makes of the file.
-function expected(file: string, show: (file: string) => string): Result {
-  try {
-    return { out: show(file), err: "", status: 0 };
-  } catch (e) {
-    if (!(e instanceof CompileError)) throw e;
-    return { out: "", err: formatError(file, e) + "\n", status: 1 };
-  }
-}
-
-// Runs the compiled compiler with `args`, reading files from the repository.
-function tsugi(wasm: Uint8Array, args: string[]): Result {
-  const out: Uint8Array[] = [];
-  const err: Uint8Array[] = [];
-  let file: Uint8Array | undefined = undefined;
-  const status = run(wasm, {
-    write: (bytes) => out.push(bytes.slice()),
-    error: (bytes) => err.push(bytes.slice()),
-    // Nothing is written to disk: the file is kept here.
-    writeFile: (_path, data) => {
-      file = data.slice();
-      return 0;
-    },
-    makeDirectory: () => 0,
-    args: ["tsugi", ...args],
-    stdin: () => 0,
-    readFile: (path) => {
-      try {
-        return Deno.readFileSync(new URL(path, root));
-      } catch (e) {
-        return errno(e);
-      }
-    },
-  });
-  const text = (chunks: Uint8Array[]) =>
-    chunks.map((c) => new TextDecoder().decode(c)).join("");
-  return { out: text(out), err: text(err), status, file };
 }
 
 let compiled: Uint8Array | undefined = undefined;
@@ -155,125 +42,76 @@ const files = [
   "stage0/value_js.tsugi",
 ];
 
-// Runs `command` on every file and compares it with what stage0 says.
-function agree(command: string, show: (file: string) => string) {
-  for (const file of files) {
-    const want = expected(file, show);
-    const got = tsugi(compiler(), [command, file]);
-    if (
-      got.out !== want.out || got.err !== want.err ||
-      got.status !== want.status
-    ) {
-      const a = (want.out + want.err).split("\n");
-      const b = (got.out + got.err).split("\n");
-      const at = a.findIndex((line, n) => line !== b[n]);
-      throw new Error(
-        file + ": line " + (at + 1) + " of the output differs\nstage0: " +
-          a[at] + "\ntsugi:  " + b[at] + "\nstatus " + want.status + " and " +
-          got.status,
-      );
+// Those with a BigInt, a Promise or a JavaScript module in them, which are
+// built with `--js` too.
+const forJs = files.filter((f) =>
+  /^stage0\/tests\/(bigint|eval|async|promise|fetch|js)[^/]*(\/main)?\.tsugi$/
+    .test(f)
+);
+
+// Has a process of its own check the files that `next` gives, one after
+// another, until there are no more or one differs. They are processes and
+// not workers of this one, as the WebAssembly of all the workers of a process
+// waits for one lock of V8's: eight of them take longer than one.
+async function checking(wasm: Uint8Array, next: () => string | undefined) {
+  const child = new Deno.Command(Deno.execPath(), {
+    args: [
+      "run",
+      "--no-check",
+      "--allow-read",
+      "--config",
+      new URL("deno.json", import.meta.url).pathname,
+      new URL("agree_child.ts", import.meta.url).pathname,
+    ],
+    stdin: "piped",
+    stdout: "piped",
+  }).spawn();
+  const to = child.stdin.getWriter();
+  const from = child.stdout.pipeThrough(new TextDecoderStream()).getReader();
+  try {
+    const size = new Uint8Array(4);
+    new DataView(size.buffer).setUint32(0, wasm.length);
+    await to.write(size);
+    await to.write(wasm);
+    for (let job = next(); job !== undefined; job = next()) {
+      await to.write(new TextEncoder().encode(job + "\n"));
+      let line = "";
+      while (!line.endsWith("\n")) {
+        const { value, done } = await from.read();
+        if (done) throw new Error(job + ": the process that checks it ended");
+        line += value;
+      }
+      const said = JSON.parse(line);
+      if (said !== "") throw new Error(said);
     }
+  } finally {
+    await to.close().catch(() => {});
+    await from.cancel();
+    await child.status;
   }
 }
 
+// As many processes as there are processors share the files. They stop at
+// the first that differs.
 Deno.test(
-  "compiler: lexer agrees with stage0 on " + files.length + " files",
-  () => agree("tokens", tokens),
-);
-
-Deno.test(
-  "compiler: parser agrees with stage0 on " + files.length + " files",
-  () => agree("tree", tree),
-);
-
-Deno.test(
-  "compiler: checker agrees with stage0 on " + files.length + " files",
-  () => agree("typed", checked),
-);
-
-Deno.test(
-  "compiler: emitter agrees with stage0 on " + files.length + " files",
-  () => agree("wat", wat),
-);
-
-// `tsugi build FILE` writes the module that stage0 makes of the file, or
-// stops with the error that stage0 does.
-Deno.test(
-  "compiler: assembler agrees with stage0 on " + files.length + " files",
-  () => {
-    for (const file of files) {
-      let want: Uint8Array | undefined = undefined;
-      let error = "";
-      try {
-        want = compileToWasm(file, read);
-      } catch (e) {
-        if (!(e instanceof CompileError)) throw e;
-        error = formatError(file, e) + "\n";
-      }
-      const got = tsugi(compiler(), ["build", file, "out.wasm"]);
-      if (got.err !== error || got.status !== (want === undefined ? 1 : 0)) {
-        throw new Error(
-          file + ": stage0 says `" + error + "`, tsugi `" + got.err +
-            "`, with status " + got.status,
-        );
-      }
-      if (want === undefined) {
-        if (got.file !== undefined) {
-          throw new Error(file + ": a module was written despite the error");
-        }
-        continue;
-      }
-      const made = got.file;
-      if (made === undefined) throw new Error(file + ": no module written");
-      const at = want.findIndex((b, i) => b !== made[i]);
-      if (at >= 0 || want.length !== made.length) {
-        throw new Error(
-          file + ": the modules differ at byte " +
-            (at >= 0 ? at : want.length) + ", and are " + want.length +
-            " and " + made.length + " bytes long",
-        );
-      }
-    }
+  "compiler: agrees with stage0 on " + files.length + " files, and on " +
+    forJs.length + " built with --js",
+  async () => {
+    if (forJs.length < 2) throw new Error("no programs with a BigInt");
+    const jobs = [...files, ...forJs.map((file) => file + " --js")];
+    const wasm = compiler();
+    let at = 0;
+    let wrong: unknown = undefined;
+    const next = () => wrong === undefined ? jobs[at++] : undefined;
+    await Promise.all(
+      Array.from(
+        { length: navigator.hardwareConcurrency },
+        () => checking(wasm, next).catch((e) => wrong ??= e),
+      ),
+    );
+    if (wrong !== undefined) throw wrong;
   },
 );
-
-// `tsugi build --js FILE` writes the module that stage0 makes of the file
-// for a JavaScript engine: of the programs with a BigInt or a Promise in
-// them, and of those that use a JavaScript module, or stops with the
-// error that stage0 does.
-Deno.test("compiler: agrees with stage0 on programs built with --js", () => {
-  const big = files.filter((f) =>
-    /^stage0\/tests\/(bigint|eval|async|promise|fetch|js)[^/]*(\/main)?\.tsugi$/
-      .test(f)
-  );
-  if (big.length < 2) throw new Error("no programs with a BigInt");
-  for (const file of big) {
-    const got = tsugi(compiler(), ["build", "--js", file, "out.wasm"]);
-    let want: Uint8Array;
-    try {
-      want = compileToWasm(file, read, { js: true });
-    } catch (e) {
-      if (!(e instanceof CompileError)) throw e;
-      const error = formatError(file, e) + "\n";
-      if (got.err !== error || got.status !== 1 || got.file !== undefined) {
-        throw new Error(
-          file + ": built with --js, stage0 says `" + error + "`, tsugi `" +
-            got.err + "`",
-        );
-      }
-      continue;
-    }
-    const made = got.file;
-    if (made === undefined) throw new Error(file + ": no module written");
-    if (want.length !== made.length || want.some((b, i) => b !== made[i])) {
-      throw new Error(file + ": the modules built with --js differ");
-    }
-    const text = new TextDecoder("latin1").decode(want);
-    if (file.includes("bigint") && !text.includes("bigint")) {
-      throw new Error(file + ": nothing of the host's BigInt is asked for");
-    }
-  }
-});
 
 // The compiler that stage0 made builds the compiler, and what it built
 // builds the compiler again: the two must be the same module.

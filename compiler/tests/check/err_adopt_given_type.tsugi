@@ -1,3 +1,0 @@
-trait Checked { let .plusChecked(y:Self):Self }
-extend I64:Checked {}
-let main() { }

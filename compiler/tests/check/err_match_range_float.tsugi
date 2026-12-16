@@ -1,4 +1,0 @@
-let main() {
-  let x = 1.5
-  say(match x { 0...1 => 'unit', _ => 'other' })
-}

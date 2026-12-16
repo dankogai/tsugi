@@ -1,5 +1,0 @@
-let main() {
-  let c = true
-  let n:U8? = c ? 'a' : nil
-  say(n)
-}

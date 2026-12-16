@@ -1,3 +1,0 @@
-use { sum(xs:Float64...):Float64 } from './clock.js'
-
-let main() {}

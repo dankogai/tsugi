@@ -1,3 +1,0 @@
-// A Byte is no integer, so its bits do not show.
-let ones<N:BinaryInteger>(n:N):I64 { n.bits.filter({ $0 }).count }
-let main() { say(ones(Byte('a'))) }

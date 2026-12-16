@@ -1,1 +1,0 @@
-say(sequence(1) { n in nil }.next())

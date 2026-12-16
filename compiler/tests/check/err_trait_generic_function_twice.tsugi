@@ -1,3 +1,0 @@
-// A type parameter of the function is none of the trait's.
-trait Wrap<E> { let .wrap<E>(u:E):[E] }
-let main() { }

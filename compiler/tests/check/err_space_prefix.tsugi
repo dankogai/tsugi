@@ -1,4 +1,0 @@
-let main() {
-  let a = 1
-  say(- a)
-}

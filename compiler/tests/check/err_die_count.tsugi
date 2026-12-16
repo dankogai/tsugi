@@ -1,1 +1,0 @@
-let main() { die(1, Text('a'), Text('b')) }

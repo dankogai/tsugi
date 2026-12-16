@@ -1,3 +1,0 @@
-use { Clock():JSValue } from './clock.js'
-
-let main() {}

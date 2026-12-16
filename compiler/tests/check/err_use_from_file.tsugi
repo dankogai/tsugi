@@ -1,3 +1,0 @@
-use a from './lib/.tsugi'
-
-say(1)

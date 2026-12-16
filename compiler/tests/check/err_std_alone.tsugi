@@ -1,4 +1,0 @@
-let main() {
-  let s = STD
-  STD::say(s)
-}

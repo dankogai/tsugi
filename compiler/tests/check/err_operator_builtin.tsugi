@@ -1,3 +1,0 @@
-infix operator ++: AdditionPrecedence
-
-let main() {}

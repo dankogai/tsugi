@@ -1,4 +1,0 @@
-// So is one declared by itself.
-use shapes from './export/shapes.tsugi'
-
-say(shapes.Rect(4, 2).half())

@@ -1,5 +1,0 @@
-// Another name for a type shows the type.
-struct Hidden { .n:I64 }
-export typealias Open = [Hidden]
-
-say(1)

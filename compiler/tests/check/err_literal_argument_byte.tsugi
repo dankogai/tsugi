@@ -1,4 +1,0 @@
-let same<T:Equatable>(a:T, b:T):Bool { a == b }
-let main() {
-  say(same('t', 5.5))
-}

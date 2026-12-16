@@ -1,1 +1,0 @@
-let main() { die(status: 1, message: 1.5) }

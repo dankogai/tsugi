@@ -1,1 +1,0 @@
-let main() { say(VI32x4(repeating: 1) + 1) }

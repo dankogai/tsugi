@@ -1,4 +1,0 @@
-let main() {
-  let x = 5
-  say(x ? 1 : 2)
-}

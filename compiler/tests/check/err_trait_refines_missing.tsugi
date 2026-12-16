@@ -1,4 +1,0 @@
-trait Named {}
-trait Shape: Named {}
-extend I64:Shape {}
-let main() {}

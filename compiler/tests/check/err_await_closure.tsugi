@@ -1,1 +1,0 @@
-async let f():I64 { let g = { await sleep(1.0) }; 1 }

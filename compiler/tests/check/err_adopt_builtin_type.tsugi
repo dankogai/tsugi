@@ -1,3 +1,0 @@
-trait Stack<E> { var .push(x:E) }
-extend Array<T>:Stack<Bytes> {}
-let main() { }

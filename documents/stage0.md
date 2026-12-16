@@ -1006,7 +1006,11 @@ Text makes of it and `NormalizationTest.txt` against `normalize`.
 
 ## Tests
 
-`deno task test` runs the golden tests in `tests/`.
+`deno task test` runs the golden tests in `tests/`, and compares the two
+compilers on every source in the repository. That is most of the work, and
+is shared by as many processes as the machine has processors. They are not
+workers of one process: V8 has one lock for the WebAssembly of all of them,
+and eight together take longer than one alone.
 
 | Files                                | Meaning                                         |
 | ------------------------------------ | ----------------------------------------------- |

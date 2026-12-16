@@ -1,5 +1,0 @@
-let main() {
-  let on = true
-  let n = 1
-  say(on + n)
-}

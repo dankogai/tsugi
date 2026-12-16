@@ -1,5 +1,0 @@
-let main() {
-  var s = String('abc')
-  s[0] = s[1]
-  say(s)
-}

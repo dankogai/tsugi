@@ -1,9 +1,0 @@
-// A float written out beside `==` is made a complex number, as it is
-// wherever one is wanted; a float in a variable is what it is, and both
-// sides of `==` are of one type. `z == Complex::fromReal(x)` is the way.
-let main() {
-  let z = 1.0 + 0.0.i
-  let x = 1.0
-  say(z == 1.0)
-  say(z == x)
-}

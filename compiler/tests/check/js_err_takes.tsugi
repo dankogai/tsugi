@@ -1,4 +1,0 @@
-// An array does not cross to JavaScript.
-use { sum(xs:[Float64]):Float64 } from './js_use.js'
-
-let main() {}

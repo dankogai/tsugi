@@ -1,2 +1,0 @@
-let sum<T:Arithmetic>(a:T, b:T):T { a + b }
-let main() { say(sum('a', 'b')) }

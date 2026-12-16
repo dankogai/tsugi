@@ -14,8 +14,8 @@ deno task test                            # golden tests in tests/
 deno task tsugi0 --version                # tsugi0, the version and the commit
 ```
 
-tsugi builds itself, and `bootstrap/test.sh` tests that. These take
-about an hour: the `stage0` workflow runs them, with the format, the
+tsugi builds itself, and `bootstrap/test.sh` tests that. These take some
+minutes, the more the fewer processors there are: the `stage0` workflow runs them, with the format, the
 types and the files made from core, for each push that changes a file
 here, and when asked: `gh workflow run stage0.yml`.
 
@@ -32,6 +32,8 @@ here, and when asked: `gh workflow run stage0.yml`.
 | `bigint.tsugi`, `bigint_js.tsugi` | more of `core`: `BigInt` by tsugi itself, or with `--js` by a JavaScript engine |
 | `promise.tsugi`, `promise_js.tsugi` | more of `core`: `Promise` likewise |
 | `compile.ts` | module loading, the pipeline                           |
+| `compiler_test.ts` | compares the compiler in `../compiler` with stage0, on every source here |
+| `agree.ts`   | how it compares one; `agree_child.ts` is a process that compares some |
 
 `tsugi0 run` runs what it compiled with the host in
 [`../host`](../host/README.md). The standard library and the golden tests

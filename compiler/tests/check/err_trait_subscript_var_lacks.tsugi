@@ -1,4 +1,0 @@
-trait Cells<E> { var ([i:I64]):E }
-struct Row { .cells:[F64] }
-extend Row:Cells<F64> {}
-let main() {}

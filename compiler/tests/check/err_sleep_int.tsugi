@@ -1,3 +1,0 @@
-async let main() {
-  await sleep(1)
-}

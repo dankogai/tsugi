@@ -1,3 +1,0 @@
-let main() {
-  if let _ = 3 { say(1) }
-}

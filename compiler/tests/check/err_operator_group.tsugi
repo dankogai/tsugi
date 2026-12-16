@@ -1,3 +1,0 @@
-infix operator +-: SumPrecedence
-
-let main() {}

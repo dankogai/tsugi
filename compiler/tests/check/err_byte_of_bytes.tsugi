@@ -1,4 +1,0 @@
-let main() {
-  let s = 'a'
-  say(Byte(s))
-}

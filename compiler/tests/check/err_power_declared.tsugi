@@ -1,3 +1,0 @@
-infix operator **: MultiplicationPrecedence
-
-let main() {}

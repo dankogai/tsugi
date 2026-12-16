@@ -1,4 +1,0 @@
-let main() {
-  async let x = 1
-  say(x)
-}

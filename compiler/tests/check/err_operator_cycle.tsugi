@@ -1,4 +1,0 @@
-precedencegroup A { higherThan: B }
-precedencegroup B { higherThan: A }
-
-let main() {}

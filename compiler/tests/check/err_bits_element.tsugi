@@ -1,4 +1,0 @@
-let main() {
-  var n = 5
-  n.bits[0] = 2
-}

@@ -1,3 +1,0 @@
-trait Counted { let .count():I64 }
-extend Bytes:Counted {}
-let main() { }

@@ -1616,3 +1616,12 @@ of either kind, whatever the others are.
 since 0.1.0, but whoever read about `fetch` could not tell: the example put an
 `async let main()` around it. Now it has none, and asks for a file that a page
 may read, the LICENSE of tsugi, which was Dan's choice.
+
+"This suite is the slowest. Is there a way to make it faster?" It took half an
+hour, nearly all of it to compare the two compilers on 1,882 files, one after
+another. A third of those were copies: `compiler/tests/check` had begun as a
+copy of `stage0/tests`, and 617 of its files were there still. They are gone,
+stage0 reads each file once and not three times, and the files are shared
+among processes, one for each processor. Claude shared them among the workers
+of one process first, and eight of those took longer than one: V8 has a single
+lock for the WebAssembly of them all.

@@ -1,3 +1,0 @@
-use { fill(var n:Int64) } from './clock.js'
-
-let main() {}

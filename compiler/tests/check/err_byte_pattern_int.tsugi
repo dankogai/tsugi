@@ -1,7 +1,0 @@
-let main() {
-  let n = 97
-  match n {
-    'a' => say(1),
-    _ => say(0),
-  }
-}

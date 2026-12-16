@@ -1,3 +1,0 @@
-trait Named { let .name():Bytes }
-extend Named { let .name():Bytes { 'x' } }
-let main() {}

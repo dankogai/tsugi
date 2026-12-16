@@ -1,3 +1,0 @@
-trait Popper<E> { let .pop():E }
-extend Array<T>:Popper<T> {}
-let main() { }

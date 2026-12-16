@@ -1,2 +1,0 @@
-let f():Result<I64, Bytes> { .ok(1) }
-try f()

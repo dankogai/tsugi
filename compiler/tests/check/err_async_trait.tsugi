@@ -1,1 +1,0 @@
-trait T { async let .f(x:Self):I64 }

@@ -1,4 +1,0 @@
-let main() {
-  let bs:[Byte] = ['a', '']
-  say(bs)
-}

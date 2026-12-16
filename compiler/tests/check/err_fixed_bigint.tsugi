@@ -1,3 +1,0 @@
-// A BigInt is an Integer and of no fixed size.
-let top<T:FixedWidthInteger>(x:T):T { T::max }
-let main() { say(top(BigInt(1))) }

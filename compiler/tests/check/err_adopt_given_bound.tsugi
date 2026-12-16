@@ -1,3 +1,0 @@
-trait Has<E> { let .has(x:E):Bool }
-extend Set<T>:Has<T> {}
-let main() { }

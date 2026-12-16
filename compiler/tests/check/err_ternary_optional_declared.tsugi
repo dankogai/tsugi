@@ -1,5 +1,0 @@
-let main() {
-  let c = true
-  let n:I64 = c ? 1 : nil
-  say(n)
-}

@@ -1,3 +1,0 @@
-trait Sliced { var ([places:Range<I64>]):Self }
-extend Array<T>:Sliced {}
-let main() {}

@@ -1,4 +1,0 @@
-trait Sized { let .size:I64; let .grow():I64 }
-struct Tag { .size:I64 }
-extend Tag:Sized {}
-let main() { }

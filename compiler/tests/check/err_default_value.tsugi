@@ -1,4 +1,0 @@
-let main() {
-  let f(a:I64 = 1):I64 { a }
-  say(f())
-}

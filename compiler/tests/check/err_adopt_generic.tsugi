@@ -1,5 +1,0 @@
-trait Same { let .same(x:I64):I64 }
-struct Tag { .id:I64 }
-extend Tag { let .same<T>(x:T):T { x } }
-extend Tag:Same {}
-let main() { }

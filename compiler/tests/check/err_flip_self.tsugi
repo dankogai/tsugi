@@ -1,5 +1,0 @@
-struct Lamp { .on:Bool }
-extend Lamp {
-  let .toggle() { .on.flip() }
-}
-let main() { Lamp(true).toggle() }

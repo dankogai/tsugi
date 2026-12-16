@@ -1,3 +1,0 @@
-trait Mapped { let .map(f:(I64):I64):[I64] }
-extend Array<T>:Mapped {}
-let main() { }

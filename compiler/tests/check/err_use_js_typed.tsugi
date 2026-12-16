@@ -1,4 +1,0 @@
-// What a tsugi module exports has its type already.
-use { area(w:Int64, h:Int64):Int64 } from './geometry.tsugi'
-
-let main() {}

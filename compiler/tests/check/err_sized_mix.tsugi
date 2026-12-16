@@ -1,3 +1,0 @@
-let x:U8 = 1
-let y = 2
-say(x + y)

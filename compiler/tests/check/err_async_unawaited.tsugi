@@ -1,2 +1,0 @@
-async let f():I64 { 1 }
-let main() { let n:I64 = f(); say(n) }

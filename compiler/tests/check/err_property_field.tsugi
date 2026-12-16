@@ -1,3 +1,0 @@
-struct Tag { .id:I64 }
-extend Tag { var .id:I64 { get { 1 } set { } } }
-let main() { }

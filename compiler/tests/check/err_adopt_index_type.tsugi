@@ -1,3 +1,0 @@
-trait Indexed<E> { let ([i:I64]):E }
-extend Array<T>:Indexed<Bytes> {}
-let main() {}

@@ -1730,3 +1730,7 @@ errors named what nobody had written: `z * 2` was told of a `Complex<Int64>`, a
 type that cannot be, and a `BigFloat` beside an `I64` of the argument of a
 function `fromReal`. And a `BigFloat` had `pi` and not `e`. "Fix all three",
 Dan wrote, the third being a line of the TODO that was done.
+
+"Then release 0.1.2 once it's pushed", Dan wrote, the day after 0.1.0 and 0.1.1.
+It is a release of numbers: fractions, floats of any precision and primes as
+modules, types that make one of any number, and floats that look like floats.

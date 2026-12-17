@@ -41,7 +41,7 @@ let showTok(t:lexer.Tok):Bytes {
 // The version of tsugi, as Semantic Versioning has it: `-dev` until the
 // release it leads to is made. stage0/main.ts says the same, and
 // bootstrap/test.sh sees that it does.
-let version():Bytes { '0.2.0' }
+let version():Bytes { '0.2.1' }
 
 let usage() {
   eprint('usage: tsugi build [--js] FILE.tsugi [OUT.wasm]\n' ++

@@ -1825,3 +1825,6 @@ number in a `World`; and a `World` stopped at a character past ASCII. "Fix
 those three", Dan wrote. A Byte in a collection is now its number, and one
 past ASCII is `\xe9` of its own, where it trapped: core sees an element only
 through its `text()`.
+
+"Then release 0.2.1", Dan wrote, once the runs had passed: the quotes, the
+keys as a set, `mapped` and the bytes as numbers.

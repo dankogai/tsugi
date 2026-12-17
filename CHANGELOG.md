@@ -5,7 +5,7 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## 0.2.1, not released yet
+## 0.2.1, 2026-12-17
 
 One thing a program may have to be changed for:
 

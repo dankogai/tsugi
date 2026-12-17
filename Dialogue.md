@@ -1788,3 +1788,10 @@ arrays did not say what had changed; and the colors took a spread for a range.
 "Yes, commit and push it, then release 0.2.0", Dan wrote. It is the first
 release that may make a program be changed: `Set(xs)` of an array, and `...3`
 where a spread can stand. The changelog says how.
+
+"No one was doing Set literals right until now", Dan wrote then, and asked
+for one more peeve on the site, and in the slides too. Python's
+`set([3, 1, 4, 5])` "looks more like a set with one element", and `[3:, 1:]`
+and `[I64:]`, Dan believes, are "the great discovery that other languages can,
+should, adopt like JSON". Claude kept Python fair: it has `{3, 1, 4, 5}`, but
+`{}` is a dict, so its empty set has no literal.

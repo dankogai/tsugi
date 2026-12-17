@@ -438,6 +438,51 @@ A map keeps its keys in the order they were set.
 
 ---
 
+<!-- layout: peeve -->
+# Peeve: a set spelled as an array
+
+```python title="Python"
+{3, 1, 4, 5}
+{}            # a dict, not a set
+set([3, 1, 4, 5])
+# reads as a set of one list
+```
+
+```swift title="Swift"
+let s: Set = [3, 1, 4, 5]
+// an array, without ": Set"
+```
+
+```js title="JavaScript"
+new Set([3, 1, 4, 5])
+```
+
+```tsugi title="tsugi"
+let primes = [2:, 3:, 5:, 7:]
+var seen:[I64:] = [:]
+seen.insert(3)
+seen.insert(4)
+say(primes & seen)
+```
+
+```text
+[3:]
+```
+
+```tsugi-error
+say(Set([3, 1, 4, 5]))
+```
+
+```text
+`Set(xs)` of an array is not the set of its elements: that is `Set(...xs)`
+```
+
+A set is a map with no values: `[3:, 1:]`, of type `[I64:]`. Any language with map literals could have it.
+
+<!-- notes: Every other language borrows the array's brackets and then has to be told that it is a set: Swift by a type annotation, JavaScript and Python by a constructor that takes an array. Python's set([3, 1, 4, 5]) even reads like a set with one element, the list. Python does have {3, 1, 4, 5}, but {} is an empty dict, so the empty set has no literal. tsugi writes a set as a map whose values are left out, [3:, 1:], its type as [I64:], and the empty one as [:]. It needs nothing that a map literal does not already have, so it could be adopted anywhere, as JSON was. Set(a, b) is the set of those values, and Set(...xs) that of an array's elements. -->
+
+---
+
 <!-- layout: code -->
 # Peeve: node_modules
 

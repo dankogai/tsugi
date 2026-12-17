@@ -637,7 +637,7 @@ let main() {
 2: 1
 3: some('b')
 4: some(2.5)
-5: some(s)
+5: some(115)
 ```
 
 - It names every parameter of the trait, in order, under the trait's
@@ -998,7 +998,7 @@ let main() {
 ```
 
 ```text
-0: (3, c)
+0: (3, 99)
 1: ['c', 'b', 'a']
 2: (30, -1)
 ```

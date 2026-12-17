@@ -4509,8 +4509,16 @@ extend U64 {
   let .bin:Text { .textRadix(2, prefix: true) }
 }
 
-// A byte is the character it stands for.
-extend Byte:Printable { let .text():Text { asciiText(bytes([self])) } }
+// A byte is the character it stands for, and one past ASCII, which is no
+// character of its own, `\\xNN` in lower-case hex, as a literal writes it.
+extend Byte:Printable {
+  let .text():Text {
+    let n = I64(self)
+    if n < 127 { return asciiText(bytes([self])) }
+    let digits = \'0123456789abcdef\'
+    textOf(bytes([Byte(92), Byte(120), digits[n >> 4], digits[n & 15]]))
+  }
+}
 
 // A byte as a number, and the number as a byte.
 extend Byte { let .u8:U8 { U8(self) } }
@@ -4539,14 +4547,22 @@ extend Bool:Printable {
 extend Bytes:Printable { let .text():Text { asciiText(self) } }
 
 // What a collection writes for an element, a key or a value `x`: a Text
-// between double quotes and a Bytes between single quotes, as a program
-// writes them, and anything else as its text. Between the quotes `\\`, the
-// quote and each control character are escaped.
+// or a Character between double quotes and a Bytes between single quotes,
+// as a program writes them, a Byte as its number, and anything else as its
+// text. Between the quotes `\\`, the quote and each control character are
+// escaped.
 let quotedText<T:Printable>(x:T):Bytes {
   let s = x.text()._bytes
-  if T.name == \'Text\' { return quoted(s, 34) }
+  if T.name == \'Text\' || T.name == \'Character\' { return quoted(s, 34) }
   if T.name == \'Bytes\' { return quoted(s, 39) }
+  if T.name == \'Byte\' { return byteNumber(s).text()._bytes }
   s
+}
+
+// The number of the byte whose text is `s`: the byte itself, or `\\xNN`.
+let byteNumber(s:Bytes):I64 {
+  if s.count == 1 { return I64(s[0]) }
+  hexValue(I64(s[2])) * 16 + hexValue(I64(s[3]))
 }
 
 // `s` between two of the quote `q`, with `\\`, `q` and each control

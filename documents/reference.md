@@ -189,7 +189,9 @@ being unsigned; there is no unary `-` on an unsigned type. An integer
 literal has the integer type its place wants, and must fit it. A `Byte`
 has `.u8`, its number as a `UInt8`, and a `UInt8` has `.byte`; a `Byte`
 is `Equatable`, `Comparable`, `Hashable` and `Printable`, as the byte
-itself, and has no arithmetic.
+itself, or `\xNN` past ASCII, and has no arithmetic. In an array, a map, a
+tuple or another of what holds values, a `Byte` is written as its number,
+`[116, 115]`.
 
 ### The name of a type
 
@@ -1091,11 +1093,12 @@ trait Printable  { let .text():Text }
 | `x.toString()` `Text(x)` | `x.text()`             |
 
 In what an array, a map, a set, a tuple, an optional or a result
-writes, a `Text` is between double quotes and `Bytes` between single
-quotes, as a program writes them, with `\`, the quote and each control
-character escaped: `say(["a b", "c\n"])` writes `["a b", "c\n"]`, and
-`say(('x', 1))` writes `('x', 1)`. A `Text` or `Bytes` of its own is
-written as it is.
+writes, a `Text` or a `Character` is between double quotes and `Bytes`
+between single quotes, as a program writes them, with `\`, the quote and
+each control character escaped, and a `Byte` is its number:
+`say(["a b", "c\n"])` writes `["a b", "c\n"]`, `say(('x', 1))` writes
+`('x', 1)`, and `say('ab'.array())` writes `[97, 98]`. A `Text`, a
+`Character`, `Bytes` or a `Byte` of its own is written as it is.
 
 The operands are evaluated once each, left first, whichever way round `less`
 is then called. `Comparable` refines `Equatable`: what is put in order is

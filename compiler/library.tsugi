@@ -22392,7 +22392,19 @@ let valueQuoted(v:Value):Bytes {
   match v {
     .string(s) => quoted(s._bytes, 34),
     .bytes(b) => quoted(b.text().bytes, 39),
+    .record(of, fields) => {
+      if of == \'core.Character\' { return quoted(characterBytes(fields), 34) }
+      valueText(v)
+    }
     _ => valueText(v),
+  }
+}
+
+// The UTF-8 of a Character, which is a record of it.
+let characterBytes(fields:[Value]):Bytes {
+  match fields[0] {
+    .bytes(b) => b,
+    _ => \'\',
   }
 }
 
@@ -22431,6 +22443,7 @@ let valueText(v:Value):Bytes {
     }
     .record(of, fields) => {
       if of == \'core.BigInt\' { return bigValueText(fields) }
+      if of == \'core.Character\' { return characterBytes(fields) }
       let inside = \'(\' ++ valueTexts(fields) ++ \')\'
       if of.startsWith(\'core.Tuple\') { return inside }
       valueName(of) ++ inside

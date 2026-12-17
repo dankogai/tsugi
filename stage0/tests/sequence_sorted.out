@@ -2,7 +2,7 @@
 1: [5, 4, 3, 1, 1] some(1) some(5)
 2: [1, 2, 3, 4] some(1) nil
 3: [-1, 5] [-1.0, 2.5] some(9)
-4: aaabnn some(a) nnbaaa
+4: aaabnn some(97) nnbaaa
 5: [1, 2]
 6: [1, 2, 7]
 7: [7, 2, 1]

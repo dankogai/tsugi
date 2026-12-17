@@ -1816,3 +1816,12 @@ of a name, so both checkers tell the two apart, as they do for `push`: a
 closure, or a name or call whose type is a function, is called for each.
 One with `await` in it is `async { ... }`, as everywhere, and gives
 promises.
+
+"This trivial stringification bug is serious enough to make the next
+release 0.2.1, not 0.3.0", Dan wrote, and asked Claude to "check other
+compound types that may not stringify right". A `Character` was written
+bare, `[h, é, y]`; a `Byte` was its character in compiled code and its
+number in a `World`; and a `World` stopped at a character past ASCII. "Fix
+those three", Dan wrote. A Byte in a collection is now its number, and one
+past ASCII is `\xe9` of its own, where it trapped: core sees an element only
+through its `text()`.

@@ -5,7 +5,7 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## 0.3.0, not released yet
+## 0.2.1, not released yet
 
 One thing a program may have to be changed for:
 
@@ -24,6 +24,10 @@ And what a program writes is different:
   optional and a result hold, `some("x")` and `err("why")`, and what a
   `World` gives back, `err("1:4: expected an expression, ...")`. A `Text`
   or `Bytes` of its own is written as it was.
+- **A `Character` in what holds values is between double quotes too**,
+  `["h", "é"]` and `some("é")`, and **a `Byte` is its number**,
+  `'ts'.array()` being `[116, 115]`, as a `World` already wrote it. A `Byte`
+  past ASCII is `\xNN` of its own, `\xe9`, where it trapped.
 
 ### Added
 

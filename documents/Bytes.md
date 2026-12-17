@@ -104,7 +104,7 @@ let main() {
 0: t
 1: 116
 2: t
-3: [t, s, u, g, i]
+3: [116, 115, 117, 103, 105]
 4: [116, 115, 117, 103, 105]
 5: true
 6: false
@@ -115,7 +115,7 @@ let main() {
 11: c
 12: (9, 'ok!', 'a space', 'another')
 13: (1, true)
-14: (a, c, false)
+14: (97, 99, false)
 ```
 
 | Written    | Result  | Does                                                |

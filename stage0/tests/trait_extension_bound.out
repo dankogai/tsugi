@@ -12,5 +12,5 @@ some(7)
 3
 ['30', '41']
 some(1)
-some(g)
+some(103)
 some('a')

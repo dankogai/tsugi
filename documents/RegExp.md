@@ -736,7 +736,7 @@ let main() {
 
 `T` is the type of `s`, `Text` or `Bytes`, and what comes back is of the
 same type. A `RegExp` prints as `/source/switches`, and two are `==` when
-their sources and switches are.
+their sources and switches are; it is `Hashable` too.
 
 After an empty match the next search starts one unit on, so
 `/x*/.matchAll("axb")` finds an empty match at 0, `x` at 1, and empty

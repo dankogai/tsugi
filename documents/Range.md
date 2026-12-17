@@ -152,8 +152,8 @@ let main() {
 - A range whose end comes before its start is empty. Writing one is not
   an error, and walking it does nothing.
 - `count` and `has` are worked out from the two ends, without a walk.
-- A range is `Printable`, as it is written, and `Equatable` where its
-  integers are.
+- A range is `Printable`, as it is written, and `Equatable` and
+  `Hashable` where its integers are.
 - `Range(first, last, closed)` makes one as any struct is made, which is
   what the two literals do.
 

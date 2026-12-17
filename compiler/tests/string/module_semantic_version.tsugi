@@ -35,3 +35,8 @@ let zero = SemanticVersion(major: 0, minor: 0, patch: 0)
 if let v = SemanticVersion::parse(Sys::version) {
   say("7: ", v > zero)
 }
+// Hashable as it is equal: the build does not count.
+let built = SemanticVersion::parse("1.2.3-beta+one")!
+let again = SemanticVersion::parse("1.2.3-beta+two")!
+say("8: ", built == again, " ", built.hashValue == again.hashValue)
+say("9: ", [built:, again:, SemanticVersion::parse("1.2.3")!:].count)

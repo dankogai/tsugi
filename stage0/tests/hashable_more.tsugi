@@ -1,0 +1,33 @@
+// An optional, a result, a range, a JSON, a regular expression, a Gaussian
+// integer and `()` are Hashable, of Hashable parts, so each can be an
+// element of a set and a key of a map; equal ones hash alike.
+let same<T:Hashable>(a:T, b:T):Bool { a == b && a.hashValue == b.hashValue }
+
+let main() {
+  let options:[I64?:] = [.some(1):, nil:, .some(1):, .some(2):]
+  say(options.count)
+  let nested:[I64??:] = [.some(nil):, nil:, .some(nil):]
+  say(nested.count)
+  var results:[Result<I64, Bytes>:I64] = [:]
+  results[.ok(1)] = 1
+  results[.err('no')] = 2
+  results[.ok(1)] = 3
+  say(results.count, ' ', results[.ok(1)])
+  let ranges = [1 ..< 3:, 1 ... 3:, 1 ..< 3:]
+  say(ranges.count, ' ', ranges.has(1 ... 3))
+  let a = JSON::parse(Text('{"x": 1, "y": [true, null, "s"]}'))
+  let b = JSON::parse(Text('{"y": [true, null, "s"], "x": 1.0}'))
+  say(same(a, b))
+  say(same(JSON::parse(Text('0.0')), JSON::parse(Text('-0.0'))))
+  say([a:, b:, JSON::parse(Text('[]')):].count)
+  if let .ok(rx) = RegExp('a+') {
+    if let .ok(again) = RegExp('a+') { say(same(rx, again)) }
+    if let .ok(other) = RegExp('a+', 'i') { say([rx:, other:].count) }
+  }
+  let g = GaussianInt(real: 1, imag: 2)
+  say([g:, GaussianInt(real: 1, imag: 2):, GaussianInt(real: 2, imag: 1):].count)
+  say([():, ():].count)
+  let m:[[I64:]:[I64:I64?]] = [[1:, 2:]: [1: .some(3)]]
+  let n:[[I64:]:[I64:I64?]] = [[2:, 1:]: [1: .some(3)]]
+  say(same(m, n))
+}

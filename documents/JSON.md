@@ -308,7 +308,9 @@ let main() {
 ## Equality
 
 Two values are `==` when they are of one kind and hold the same: arrays
-in the same order, objects whatever the order of their keys.
+in the same order, objects whatever the order of their keys. A `JSON` is
+[`Hashable`](Map.md#keys) as well, equal ones alike, so one can be the key
+of a map or an element of a set.
 
 ```typescript
 let main() {

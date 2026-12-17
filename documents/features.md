@@ -411,9 +411,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - the spread `...xs`, every element of a sequence: `f(1, ...xs)`,
   `[...xs, ...ys]`, `[...xs:]`, and of a map in a map, `[...defaults, 'k': 1]`
 - sets: `[3:, 1:, 3:]`, a `[I64:]`, holds each value once, with `has`, `insert`,
-  `remove`, `union`, `intersection`, `difference` and `isSubset`;
-  `a | b`, `a & b` and `a ~ b` are the three in the middle, on any type
-  that has them
+  `remove`, `union`, `intersection`, `difference`, `symmetricDifference`
+  and `isSubset`; `a | b`, `a & b`, `a - b` and `a ~ b` are the four in
+  the middle, on any type that has them, and `a + b` is `a | b`; a set of
+  `Hashable` elements is `Hashable` itself, so there are sets of sets
 - input: `input()` is all of standard input, `readLine()` its next line as
   a `Bytes?`, `args()` the command line as
   a `[Bytes]`, and `readFile(path)` the contents of a file as a

@@ -42,9 +42,10 @@ let main() {
 | `s.has(x)`           | `Bool`    | whether `x` is an element                         |
 | `s.insert(x)`        | `Bool`    | puts `x` in; `true` if it was not there           |
 | `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
-| `s.union(t)`         | `[T:]`    | the elements of either; also `s \| t`             |
+| `s.union(t)`         | `[T:]`    | the elements of either; also `s \| t` and `s + t` |
 | `s.intersection(t)`  | `[T:]`    | the elements of both; also `s & t`                |
-| `s.difference(t)`    | `[T:]`    | those of `s` that `t` does not have; also `s ~ t` |
+| `s.difference(t)`    | `[T:]`    | those of `s` that `t` does not have; also `s - t` |
+| `s.symmetricDifference(t)` | `[T:]` | those of one but not both; also `s ~ t`     |
 | `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
 | `s.mapped(v)`        | `[T:V]`   | a new [map](#a-map-of-the-elements) of each element to `v` |
 | `s.mapped { f }`     | `[T:V]`   | a new map of each element `x` to `f(x)`           |
@@ -55,7 +56,10 @@ let main() {
   order it prints them and hands them out.
 - A set is a value, like an array: `insert` and `remove` change the set
   of the variable they are called on, and no other name of it.
-  `union`, `intersection` and `difference` make a new one.
+  `union`, `intersection`, `difference` and `symmetricDifference` make
+  a new one.
+- A set is `Hashable` when its elements are, so a set may hold
+  [sets](#sets-of-sets) and be the key of a map.
 - `[:]` is an empty set where one is wanted, as in `let s:[I64:] = [:]`, and
   an empty map where a map is. Where nothing says which, write `Set<I64>()`.
 - Every element has its colon, the last and the only one too: `[1:, 2]` is an
@@ -101,9 +105,10 @@ let main() {
   say("0: ", a.union(b))
   say("1: ", a.intersection(b))
   say("2: ", a.difference(b))
-  say("3: ", [3:, 4:].isSubset(a))
-  say("4: ", b.isSubset(a))
-  say("5: ", [1:, 2:] == [2:, 1:])
+  say("3: ", a.symmetricDifference(b))
+  say("4: ", [3:, 4:].isSubset(a))
+  say("5: ", b.isSubset(a))
+  say("6: ", [1:, 2:] == [2:, 1:])
 }
 ```
 
@@ -111,10 +116,14 @@ let main() {
 0: [1:, 2:, 3:, 4:, 5:]
 1: [3:, 4:]
 2: [1:, 2:]
-3: true
-4: false
-5: true
+3: [1:, 2:, 5:]
+4: true
+5: false
+6: true
 ```
+
+The symmetric difference has the elements of `a` that `b` lacks, in their
+order, and then those of `b` that `a` lacks.
 
 Two sets are equal when they have the same elements, in whatever order
 they were put in.
@@ -152,8 +161,10 @@ closure gives a [promise](Promise.md) for each, which may be awaited:
 ## Operators
 
 `a | b` is `a.union(b)`, `a & b` is `a.intersection(b)` and `a ~ b` is
-`a.difference(b)`. They bind as they do on integers, `&` tighter than
-the other two, and `|=`, `&=` and `~=` put the result back.
+`a.symmetricDifference(b)`, as of the bits of integers: or, and, and
+exclusive or. `a - b` is `a.difference(b)`, and `a + b` is `a | b` again,
+beside it. They bind as they do on integers, `&` tighter than the other
+four, and `|=`, `&=`, `~=`, `-=` and `+=` put the result back.
 
 ```typescript
 let main() {
@@ -162,27 +173,59 @@ let main() {
   say("0: ", a | b)
   say("1: ", a & b)
   say("2: ", a ~ b)
-  say("3: ", b ~ a)
-  say("4: ", (a ~ b) | (b ~ a))
+  say("3: ", a - b)
+  say("4: ", b - a)
+  say("5: ", a + b == a | b)
+  say("6: ", a ~ b == (a - b) | (b - a))
   var seen = Set<I64>()
-  seen |= a
-  seen ~= [1:, 2:]
-  say("5: ", seen)
+  seen += a
+  seen -= [1:, 2:]
+  seen ~= [4:, 6:]
+  say("7: ", seen)
 }
 ```
 
 ```text
 0: [1:, 2:, 3:, 4:, 5:]
 1: [3:, 4:]
-2: [1:, 2:]
-3: [5:]
-4: [1:, 2:, 5:]
-5: [3:, 4:]
+2: [1:, 2:, 5:]
+3: [1:, 2:]
+4: [5:]
+5: true
+6: true
+7: [3:, 6:]
 ```
 
-The operators are only another way to write the three functions, so
-they work on any type of yours that has a `union`, an `intersection` or
-a `difference`.
+The operators are only another way to write the functions, so `|`, `&`
+and `~` work on any type of yours that has a `union`, an `intersection`
+or a `symmetricDifference`, and `+` and `-` on one that has a `plus` or a
+`minus`.
+
+## Sets of sets
+
+A set is [`Hashable`](Map.md#keys) when its elements are, and so is a map
+when its keys and values are, as an array is when its elements are. Equal
+sets have equal hashes, in whatever order their elements were put in, so a
+set of sets holds each set once:
+
+```typescript
+let main() {
+  let sets = [[1:, 2:]:, [2:, 1:]:, [3:]:]
+  say("0: ", sets)
+  say("1: ", sets.has([2:, 1:]))
+  var named = [[1:, 2:]: "pair"]
+  named[[3:]] = "one"
+  say("2: ", named[[2:, 1:]])
+  say("3: ", [[1: "a"]:, [1: "a"]:].count)
+}
+```
+
+```text
+0: [[1:, 2:]:, [3:]:]
+1: true
+2: some("pair")
+3: 1
+```
 
 ## A sequence
 
@@ -209,12 +252,5 @@ let main() {
 ```
 
 `for x in s` goes over the elements in the same order.
-
-## What a set does not have
-
-- No literal of its own: a set is made from an array.
-- No operator for the elements of one or the other but not both:
-  `a ~ b` is the difference, so that is `(a ~ b) | (b ~ a)`.
-- A set is not `Hashable`, so there are no sets of sets.
 
 The rules are stated in full in the [reference](reference.md#sets).

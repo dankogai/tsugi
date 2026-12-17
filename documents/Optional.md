@@ -65,8 +65,8 @@ let main() {
   comparison, so `x ?? 0 == 0` is `(x ?? 0) == 0`.
 - An optional is never used as its value without one of these: `half(10) + 1`
   is an error. Nor is it a condition: write `x != nil`.
-- `T?` is `Equatable` when `T` is and `Printable` likewise, as `nil` or
-  `some(x)`.
+- `T?` is `Equatable` when `T` is, `Hashable` likewise, so that `[I64?:]`
+  is a set, and `Printable`, as `nil` or `some(x)`.
 - `?` applies to the type just before it, so `(A):R?` returns an
   optional `R`, and `[T]?` is an optional array where `[T?]` is an array
   of optionals.

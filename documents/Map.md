@@ -72,8 +72,9 @@ let main() {
   in brackets alone, `[...a, ...b]`, are a map too. In an array, or as the
   arguments of a call, the pairs of a map are `...m.array()`.
 - A map whose values are left out, `['ada':, 'bob':]`, is a [set](Set.md).
-- `[K:V]` is `Printable` when `K` and `V` are, as `[k: v, k: v]`, and
-  `Equatable` when `V` is. The order of the keys makes no difference to `==`.
+- `[K:V]` is `Printable` when `K` and `V` are, as `[k: v, k: v]`,
+  `Equatable` when `V` is, and `Hashable`, so a key itself, when `V` is.
+  The order of the keys makes no difference to `==` or to the hash.
 
 ## Merging
 
@@ -208,8 +209,9 @@ A key type must implement the standard trait `Hashable`, which refines
 trait Hashable: Equatable { let .hashValue:I64 }
 ```
 
-`Int64`, `Bool` and `Bytes` do, `[T]` when `T` does, and a tuple when all
-its members do. The floats do not. A type of your own can, by giving
+`Int64`, `Bool` and `Bytes` do, `[T]`, a [set](Set.md#sets-of-sets),
+`[T:]`, an optional and a range when `T` does, a map when its values do,
+a `Result` and a tuple when all their members do, and `JSON` and `SION`. The floats do not. A type of your own can, by giving
 itself the [property](reference.md#properties) `hashValue`:
 
 ```typescript

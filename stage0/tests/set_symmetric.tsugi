@@ -1,0 +1,32 @@
+// `~` of two sets is the elements of one but not both, `-` those of the
+// first that the second does not have, and `+` either's, as `|` is. A set
+// and a map of Hashable values are Hashable, so that a set may hold sets.
+let main() {
+  let a = [1:, 2:, 3:, 4:]
+  let b = [3:, 4:, 5:]
+  say(a ~ b)
+  say(b ~ a)
+  say(a.symmetricDifference(b))
+  say(a - b)
+  say(b - a)
+  say(a + b)
+  say(a + b == a | b)
+  say(a ~ b == (a - b) | (b - a))
+  say(a ~ a)
+  var s = Set<I64>()
+  s += a
+  s -= [1:]
+  s ~= [4:, 9:]
+  say(s)
+  let sets = [[1:, 2:]:, [2:, 1:]:, [3:]:]
+  say(sets)
+  say(sets.has([2:, 1:]))
+  say([1:, 2:].hashValue == [2:, 1:].hashValue)
+  say([1:, 2:].hashValue == [1:, 3:].hashValue)
+  let maps = [[1: 2, 3: 4]:, [3: 4, 1: 2]:, [1: 4, 3: 2]:]
+  say(maps.count)
+  var byMap:[[I64:Bool]:I64] = [:]
+  byMap[[1: true]] = 1
+  byMap[[1: true]]! += 1
+  say(byMap)
+}

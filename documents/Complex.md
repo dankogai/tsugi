@@ -129,7 +129,8 @@ let main() {
   `Complex<BigRat>` or `Complex<BigFloat>` have all the bits of their parts, and
   take a `precision`: [`BigComplex`](../modules/bignum.md#complex-numbers).
 - `==` is equal parts, so a number with a `nan` part equals nothing.
-  There is no `<`. Both sides of `==` and `!=` are complex: a float
+  There is no `<`. A `GaussianInt` is `Hashable`, and a `Complex` is not,
+  as the floats are not. Both sides of `==` and `!=` are complex: a float
   written out is made one there, `z == 1.0`, and a float in a variable
   is not, so `z == Complex::fromReal(x)` asks it.
 - Infinities and zeros are as C11's Annex G has them: a product with an

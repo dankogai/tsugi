@@ -37,8 +37,8 @@ let main() {
 5: true
 ```
 
-- `Result<T, E>` is `Equatable` when both `T` and `E` are, and `Printable`
-  likewise, as `ok(x)` or `err(e)`.
+- `Result<T, E>` is `Equatable` when both `T` and `E` are, `Hashable`
+  likewise, and `Printable`, as `ok(x)` or `err(e)`.
 - A `match` on one is covered by an `.ok` arm and an `.err` arm.
 - Where no `Result` is wanted yet, say whose choice it is:
   `Result.ok(1)`.

@@ -332,8 +332,10 @@ machine does. `>>` fills with the sign bit; there is no shift that fills with
 zeros. `<<` and `>>` are written with nothing between their two characters.
 
 On a value that is not an integer, `a | b` is `a.union(b)`, `a & b` is
-`a.intersection(b)` and `a ~ b` is `a.difference(b)`: the operators of a
-[set](Set.md), and of any type that has those functions. On a
+`a.intersection(b)` and `a ~ b` is `a.symmetricDifference(b)`, the
+elements of one but not both: the operators of a [set](Set.md), and of
+any type that has those functions. A set's `a - b` is its difference and
+`a + b` its union, as `plus` and `minus` are of any type. On a
 [`BigInt`](BigInt.md#bits) they are of its bits, as on an integer, and
 `<<` and `>>` shift it by an `Int64`; it has no `&<<` or `&>>`. `^` is no
 operator on numbers: it makes and follows [links](Link.md).

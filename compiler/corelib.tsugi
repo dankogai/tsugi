@@ -4020,6 +4020,10 @@ extend GaussianInt<I:FixedWidthInteger>:Equatable {
   }
 }
 
+extend GaussianInt<I:FixedWidthInteger>:Hashable {
+  let .hashValue:I64 { .real.i64 &* 0x100000001b3 &+ .imag.i64 }
+}
+
 // ---- BigInt ----
 
 // An integer of any size, written `42n`. What one is made of, and what
@@ -4617,6 +4621,7 @@ let asciiText(bs:Bytes):Text {
 }
 extend Unit:Printable { let .text():Text { textOf(\'()\') } }
 extend Unit:Equatable { let .equals(b:Unit):Bool { true } }
+extend Unit:Hashable { let .hashValue:I64 { 0 } }
 
 extend Array<T:Printable>:Printable {
   let .text():Text {
@@ -4821,6 +4826,15 @@ extend Option<T:Equatable>:Equatable {
   }
 }
 
+extend Option<T:Hashable>:Hashable {
+  let .hashValue:I64 {
+    match self {
+      nil => 0,
+      .some(x) => x.hashValue &* 0x100000001b3 &+ 1,
+    }
+  }
+}
+
 extend Option<T:Printable>:Printable {
   let .text():Text {
     textOf(match self {
@@ -4864,6 +4878,15 @@ extend Result<T:Equatable, E:Equatable>:Equatable {
     match self {
       .ok(x) => match b { .ok(y) => x == y, .err(_) => false },
       .err(x) => match b { .ok(_) => false, .err(y) => x == y },
+    }
+  }
+}
+
+extend Result<T:Hashable, E:Hashable>:Hashable {
+  let .hashValue:I64 {
+    match self {
+      .ok(x) => x.hashValue &* 0x100000001b3 &+ 2,
+      .err(x) => x.hashValue &* 0x100000001b3 &+ 3,
     }
   }
 }
@@ -5249,6 +5272,29 @@ extend Map<K, V> {
     }
     out
   }
+}
+
+// Equal maps have the same entries in whatever order, so each adds its own,
+// scrambled, to the hash.
+extend Map<K:Hashable, V:Hashable>:Hashable {
+  let .hashValue:I64 {
+    var h = .count
+    for i in 0 ..< .allKeys.count {
+      if .live[i] {
+        let kv = (.allKeys[i].hashValue &+ 1) &* 0x100000001b3
+        h = h &+ hashScrambled(kv &+ .allValues[i].hashValue)
+      }
+    }
+    h
+  }
+}
+
+// `h` with each bit of it stirred into the rest, so that a sum of them
+// tells apart what a sum of the hashes themselves would not.
+let hashScrambled(h:I64):I64 {
+  let a = (h ~ (h >> 31)) &* 0x7fb5d329728ea185
+  let b = (a ~ (a >> 27)) &* 0x2127599bf4325c37
+  b ~ (b >> 33)
 }
 
 // Maps are equal when they have the same keys with equal values, in whatever
@@ -6062,6 +6108,13 @@ extend Range<I:Equatable>:Equatable {
   }
 }
 
+extend Range<I:Hashable>:Hashable {
+  let .hashValue:I64 {
+    let h = .lowerBound.hashValue &* 0x100000001b3 &+ .upperBound.hashValue
+    h &* 0x100000001b3 &+ (if .closed { 1 } else { 0 })
+  }
+}
+
 extend Range<I:Printable>:Printable {
   let .text():Text {
     let dots = if .closed { \'...\' } else { \'..<\' }
@@ -6226,6 +6279,20 @@ extend Set<T:Hashable> {
     out
   }
 
+  // The elements of one but not the other: those of this one first.
+  let .symmetricDifference(other:Set<T>):Set<T> {
+    var out = Set<T>()
+    for x in .index._keys() { if !other.index.has(x) { out.index[x] = true } }
+    for x in other.index._keys() { if !.index.has(x) { out.index[x] = true } }
+    out
+  }
+
+  // `s + t`, which is `s | t`.
+  let .plus(other:Set<T>):Set<T> { .union(other) }
+
+  // `s - t`, which is `s.difference(t)`.
+  let .minus(other:Set<T>):Set<T> { .difference(other) }
+
   // Whether `other` has every element of this one.
   let .isSubset(other:Set<T>):Bool {
     for x in .index._keys() { if !other.index.has(x) { return false } }
@@ -6240,6 +6307,16 @@ extend Set<T>:Sequence<T> {
 // Sets are equal when they have the same elements, in whatever order.
 extend Set<T:Hashable>:Equatable {
   let .equals(b:Set<T>):Bool { .count == b.count && .isSubset(b) }
+}
+
+// Equal sets have the same elements in whatever order, so each adds its
+// own, scrambled, to the hash.
+extend Set<T:Hashable>:Hashable {
+  let .hashValue:I64 {
+    var h = .count
+    for x in .index._keys() { h = h &+ hashScrambled(x.hashValue) }
+    h
+  }
 }
 
 extend Set<T:Printable>:Printable {
@@ -21011,6 +21088,12 @@ extend RegExp:Equatable {
   }
 }
 
+extend RegExp:Hashable {
+  let .hashValue:I64 {
+    .source.hashValue &* 0x100000001b3 &+ .switches.hashValue
+  }
+}
+
 // ---- Date ----
 //
 // A moment: the seconds since the start of 1970, in UTC, as a Float64,
@@ -22956,6 +23039,32 @@ extend SION:Hashable {
         var h = 11
         for (key, value) in fields {
           h = h &+ (key.hashValue &* 31 &+ value.hashValue)
+        }
+        h
+      }
+    }
+  }
+}
+
+// As SION\'s: a number by its bits, the two zeros alike, and an object
+// whatever the order of its keys.
+extend JSON:Hashable {
+  let .hashValue:I64 {
+    match self {
+      .error(_) => 0,
+      nil => 1,
+      .bool(b) => if b { 3 } else { 2 },
+      .number(x) => sionFloatHash(x) &+ 5,
+      .string(s) => s.hashValue &+ 7,
+      .array(items) => {
+        var h = 10
+        for item in items { h = (h &+ item.hashValue) &* 0x100000001b3 }
+        h
+      }
+      .object(fields) => {
+        var h = 11
+        for (key, value) in fields {
+          h = h &+ hashScrambled(key.hashValue &* 31 &+ value.hashValue)
         }
         h
       }

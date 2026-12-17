@@ -179,8 +179,8 @@ type argument, as in `Result<Unit, E>` for what may fail but has nothing to
 return, and it is what `T` becomes when a function that returns nothing is
 passed where `(A):T` is expected. A `Unit` can be bound to a local
 variable, passed and stored like any other value; it implements
-`Equatable`, every one being equal to every other, and `Printable`, as
-`()`.
+`Equatable`, every one being equal to every other, `Hashable`, and
+`Printable`, as `()`.
 
 The integer types are told apart, and none converts to another unless
 it is written: `U16(n)`. Their arithmetic, bits and comparisons are those
@@ -1353,7 +1353,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `&+` `&-`                   | integers, or a type with `plusNocheck`, `minusNocheck` | wrapping around; level of `+` |
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
 | `<\|` `\|>`                 | `[K:V]`                         | [both maps](#maps), the right or the left value of a key of both; level of `+` |
-| `\|` `~`                    | integers, a `Bool`, or a type with `union`, `difference` | bitwise or, exclusive or; level of `+` |
+| `\|` `~`                    | integers, a `Bool`, or a type with `union`, `symmetricDifference` | bitwise or, exclusive or; level of `+` |
 | `*` `/`                     | numbers, or a type with `times`, `div` | see below                   |
 | `%`                         | numbers, or a type with `rem`        | remainder, with the sign of the left side; of floats it is C's [`fmod`](FloatingPoint.md#the-remainder); level of `*` |
 | `&*` `&/`                   | integers, or a type with `timesNocheck`, `divNocheck` | wrapping around; level of `*` |
@@ -1835,9 +1835,9 @@ and of any `FloatingPoint`.
 [Complex.md](Complex.md) has them in full. A `BigInt` is an integer of
 any size, written `42n`: [BigInt.md](BigInt.md).
 
-`T?` implements `Equatable` when `T` does, and `Printable` likewise, as `nil` or
-`some(x)`. `Result<T, E>` does when both `T` and `E` do, and prints as
-`ok(x)` or `err(e)`. An `Option` says that a value may be missing; a
+`T?` implements `Equatable` when `T` does, and `Hashable` and `Printable`
+likewise, as `nil` or `some(x)`. `Result<T, E>` does when both `T` and `E`
+do, and prints as `ok(x)` or `err(e)`. An `Option` says that a value may be missing; a
 `Result` also says why, with an `E` of the program's choosing: a message, an
 `enum` of what can go wrong, or a struct with the details. Both are
 ordinary unions, taken apart with `match` and `if let`, and [`try`](#other-forms)
@@ -2059,7 +2059,8 @@ to the other end. There is no `a..<`.
   likewise, going down. It traps if `n` is zero. A `Stride` is
   `Printable` where `I` is, as `(a..<b).stride(by: n)`.
 - A `Range<I>` is `Equatable` where `I` is: equal are two with equal
-  bounds and the same `closed`. It is `Printable` where `I` is, as
+  bounds and the same `closed`. It is `Hashable` and `Printable` where `I`
+  is, as
   `a..<b` or `a...b`.
 - `x[r]` on `Bytes` or an array, with `r` a `Range<Int64>`, is a
   [slice](#built-in-functions). It is not assigned to.
@@ -2082,9 +2083,10 @@ each at most once, in the order they were first put in.
 | `s.has(x)`           | `Bool`    | whether `x` is an element                         |
 | `s.insert(x)`        | `Bool`    | puts `x` in; `true` if it was not there           |
 | `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
-| `s.union(t)`, `s \| t` | `[T:]`  | a new set of the elements of either              |
+| `s.union(t)`, `s \| t`, `s + t` | `[T:]` | a new set of the elements of either |
 | `s.intersection(t)`, `s & t` | `[T:]` | a new set of the elements of both          |
-| `s.difference(t)`, `s ~ t` | `[T:]` | a new set of the elements of `s` not in `t` |
+| `s.difference(t)`, `s - t` | `[T:]` | a new set of the elements of `s` not in `t` |
+| `s.symmetricDifference(t)`, `s ~ t` | `[T:]` | a new set of the elements of one but not both, those of `s` first |
 | `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
 | `s.mapped(v)`        | `[T:V]`   | a new map of each element to `v`; `s.mapped(value: v)` too |
 | `s.mapped { f }`     | `[T:V]`   | a new map of each element `x` to `f(x)`, called in order |
@@ -2094,11 +2096,13 @@ are arrays: it is `[xs:]`, the set of the one array, or `[...xs:]`.
 
 A set is a value, like an array. `[T:]` is `Equatable`, two sets
 being equal when they have the same elements in any order, and
-`Printable` when `T` is, as `[a:, b:]`. It is not `Hashable`.
+`Printable` when `T` is, as `[a:, b:]`, and `Hashable`, the hash
+of its elements in any order, so that there are sets of sets.
 
 `a | b`, `a & b` and `a ~ b`, where `a` is not an `Int64`, are
-`a.union(b)`, `a.intersection(b)` and `a.difference(b)`, whatever type
-`a` has: an error if it has no such function.
+`a.union(b)`, `a.intersection(b)` and `a.symmetricDifference(b)`, whatever
+type `a` has: an error if it has no such function. A set's `plus` and
+`minus`, which `a + b` and `a - b` are, are its union and difference.
 
 ### Maps
 
@@ -2112,8 +2116,10 @@ trait Hashable: Equatable { let .hashValue:I64 }
 Equal keys must have equal `hashValue`s, which says nothing without
 `==`: so a type is `Hashable` only once it is `Equatable`, and a
 `K:Hashable` has `==` and can be a key. `Int64`, `Bool` and `Bytes` implement
-`Hashable`, and `[T]` when `T` does, and so do the vectors of integers;
-`Float64` and `Float32` do not, nor do the vectors of floats.
+`Hashable`, and `[T]`, `[T:]`, `T?` and `Range<T>` when `T` does, `[K:V]`
+when `V` does, a `Result` and a tuple when its parts do, and so do `()`,
+`JSON`, `SION`, `RegExp`, `GaussianInt` and the vectors of integers;
+`Float64` and `Float32` do not, nor do `Complex` or the vectors of floats.
 
 | Written            | Type          | Does                                                        |
 | ------------------ | ------------- | ----------------------------------------------------------- |
@@ -2139,7 +2145,8 @@ Equal keys must have equal `hashValue`s, which says nothing without
   it is in a map.
 - `[K:V]` implements `Printable` when `K` and `V` do, as `[k: v, k: v]`, and
   `Equatable` when `V` does: two maps are equal if they have the same keys
-  with equal values, in any order.
+  with equal values, in any order. It is `Hashable` when `V` is, its
+  hash too taking the entries in any order.
 
 | Function          | Result           | Does                                                              |
 | ----------------- | ---------------- | ----------------------------------------------------------------- |
@@ -2347,7 +2354,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `.int(I64)`, `.float(F64)`, `.date(Date)`, `.string(Text)`,
   `.data(Bytes)`, `.ext(Bytes)`, `.array([SION])`,
   `.dictionary([SION:SION])` and `.error(SIONError)`. Both are
-  `Equatable` and `Printable`, and a `SION` is `Hashable`.
+  `Equatable`, `Hashable` and `Printable`.
 - `JSON::parse(text)`, `JSON(string: text)` and `JSON::fromString(text)`
   read a `Text` or `Bytes`; `JSON::stringify(json, space: n)` and
   `json.text()` write a `Text`. `SION` has the same five.

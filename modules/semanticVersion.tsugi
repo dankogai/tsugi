@@ -111,6 +111,17 @@ extend SemanticVersion:Equatable {
   let .equals(b:SemanticVersion):Bool { semverCompare(self, b) == 0 }
 }
 
+// Of what equal versions share: the build does not count, and the
+// identifiers after a `-` only by how many there are, for those of digits
+// are equal as numbers: `01`, which a version made by hand may have, and `1`.
+extend SemanticVersion:Hashable {
+  let .hashValue:I64 {
+    var h = self.major &* 0x100000001b3 &+ self.minor
+    h = h &* 0x100000001b3 &+ self.patch
+    h &* 0x100000001b3 &+ self.prerelease.count
+  }
+}
+
 extend SemanticVersion:Comparable {
   let .less(b:SemanticVersion):Bool { semverCompare(self, b) < 0 }
 }

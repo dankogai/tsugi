@@ -92,7 +92,7 @@ for t in ["1.3.9", "1.4.0", "1.12.1", "2.0.0"] {
 
 - **The build does not count**: two versions that differ only after the `+` are
   equal.
-- A `SemanticVersion` is not `Hashable`, so it is no key of a map; its text is.
+- A `SemanticVersion` is `Hashable`, as it is equal: the build does not count.
 
 ## See also
 

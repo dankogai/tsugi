@@ -1832,3 +1832,17 @@ keys as a set, `mapped` and the bytes as numbers.
 Asked what was left for 0.2.2, the answer was a `Value` that holds a text,
 which a World gave back as `ok(a b)`; whether to quote it everywhere or as
 a `Text` is, "Only in collections", Dan answered.
+
+"Make `s0 ~ s1` correspond to the **symmetric difference** of `s0` and
+`s1`. Binary `~` is XOR", Dan wrote, with `s0 - s1` for the difference and
+`s0 + s1`, "identical to `s0 | s1` just for symmetry's sake ;-)". And of
+`Set.md`'s "A set is not `Hashable`, so there are no sets of sets":
+"Nonsense. a collection of a Hashable MUST BE `Hashable`." Sets became
+`Hashable`, and maps too, and `Set.md` lost what it said a set lacked.
+
+"Before pushing, make sure other collections whose elements are Hashable
+are hashable", Dan went on, "`[V]` where `V` is Hashable, `[K:V]` where `V`
+is Hashable, JSON, SION, and so forth." Arrays and SION were already;
+an optional, a result, a range and JSON joined them, and with them `()`, a
+RegExp, a GaussianInt and a SemanticVersion, whose equality has no float in
+it.

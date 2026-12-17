@@ -322,7 +322,7 @@ const OF_TEXT: Record<string, string> = {
 const SET_OPS: Record<string, string> = {
   "|": "union",
   "&": "intersection",
-  "~": "difference",
+  "~": "symmetricDifference",
 };
 // On anything but a number `a + b` is `a.plus(b)`, and so on, and `-a` is
 // `a.unaryMinus()`: the arithmetic of a type of core's or the program's.

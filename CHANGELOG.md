@@ -7,6 +7,23 @@ that a program has to be changed too; this file will say how.
 
 ## 0.2.2, not released yet
 
+One thing a program may have to be changed for:
+
+- **`a ~ b` of two sets is their symmetric difference**, the elements of
+  one but not both, as `~` of two integers is their exclusive or. It was
+  the difference, which is now `a - b`, or `a.difference(b)` as before.
+  `a ~ b` of a type of the program's calls its `symmetricDifference`.
+
+### Added
+
+- `s.symmetricDifference(t)` of a set, `s - t` for its difference and
+  `s + t` for its union, the same as `s | t`; and `-=` and `+=` of them.
+- A set is `Hashable` when its elements are, and a map when its values
+  are, so that a set may hold sets and a map have sets or maps for keys:
+  `[[1:, 2:]:, [2:, 1:]:]` is `[[1:, 2:]:]`. So are an optional, a range
+  and a `Result` of Hashable parts, `JSON`, `RegExp`, `GaussianInt`, `()`
+  and a `SemanticVersion`.
+
 What a program writes is different:
 
 - **A `Value` that holds a `Text`, `Bytes` or a `Character` is quoted in a

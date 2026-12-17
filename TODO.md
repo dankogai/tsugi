@@ -38,7 +38,7 @@ golden tests there. What is left before stage0 can go:
 - `Type.name` on a function type and on `T??`, which can now be asked
   only by way of a `typealias` or a type parameter; and more to ask of a
   type than its name.
-- `Hashable` for `Float64`, `Option`, sets, structs and unions without
+- `Hashable` for `Float64`, structs and unions without
   writing it out.
 - A default for a parameter whose type has a trait's own parameter in
   it, and arguments by name for a variadic function.

@@ -8635,7 +8635,11 @@ let oneSided = [
   \'...x\': \'rangeEndingThrough\',
   \'..<x\': \'rangeEndingUpTo\',
 ]
-let setOps = [\'|\': \'union\', \'&\': \'intersection\', \'~\': \'difference\']
+let setOps = [
+  \'|\': \'union\',
+  \'&\': \'intersection\',
+  \'~\': \'symmetricDifference\',
+]
 // On a BigInt they are of its bits, and the shifts are by an Int64.
 let bigOps = [
   \'&\': \'bitAnd\',

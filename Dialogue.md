@@ -1784,3 +1784,7 @@ as somebody new to it would. `xs.push(...ys)`, which JavaScript has, was an
 error, for `push` took one value and no more; `Set([[1], [2]])` of a set of
 arrays did not say what had changed; and the colors took a spread for a range.
 "Fix all three", Dan wrote.
+
+"Yes, commit and push it, then release 0.2.0", Dan wrote. It is the first
+release that may make a program be changed: `Set(xs)` of an array, and `...3`
+where a spread can stand. The changelog says how.

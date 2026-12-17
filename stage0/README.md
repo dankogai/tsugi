@@ -31,6 +31,7 @@ that changes a file here, and when asked: `gh workflow run stage0.yml`.
 | `core.tsugi`                        | runtime in tsugi: standard traits, floats and text                              |
 | `bigint.tsugi`, `bigint_js.tsugi`   | more of `core`: `BigInt` by tsugi itself, or with `--js` by a JavaScript engine |
 | `promise.tsugi`, `promise_js.tsugi` | more of `core`: `Promise` likewise                                              |
+| `assemble.ts`                       | WAT to wasm by watr, with one mistake of its put right                          |
 | `compile.ts`                        | module loading, the pipeline                                                    |
 | `compiler_test.ts`                  | compares the compiler in `../compiler` with stage0, on every source here        |
 | `agree.ts`                          | how it compares one; `agree_child.ts` is a process that compares some           |

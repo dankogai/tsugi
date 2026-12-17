@@ -30,6 +30,12 @@ it was `Set([3, 1])`, and the empty one as `[:]`. So is its type in
   type with the values left out. `[:]` is an empty set where one is wanted.
 - `Set(a, b)`, the set of those values.
 
+### Fixed
+
+- A program may have any number of unions and function types. With more than
+  128, counting what the program has from tsugi, the compiler stopped, and a
+  program with a `World` came near that with few of its own.
+
 ## 0.1.3, 2026-12-17
 
 This version is a tag without a release: `--version` still says 0.1.2 there.

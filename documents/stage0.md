@@ -25,7 +25,7 @@ source files
    |  compile.ts    follows imports, joins all modules into one Program
    |  check.ts      resolves names, infers types, annotates the AST in place
    |  emit.ts       AST -> WebAssembly text, starting from main
-   v  watr          text -> .wasm
+   v  assemble.ts   text -> .wasm, by watr
 ```
 
 | File         | Role                                                          |
@@ -44,6 +44,7 @@ source files
 | `bigint.tsugi`, `bigint_js.tsugi` | more of `core`: what a `BigInt` is made of, by tsugi or by a JavaScript engine |
 | `promise.tsugi`, `promise_js.tsugi` | more of `core`: what a `Promise` is made of, likewise |
 | `value_js.tsugi` | more of `core` with `--js`: `JSValue`, and what crosses to a JavaScript module |
+| `assemble.ts` | watr, with one mistake of its put right                       |
 | `sha256.ts`  | SHA-256, for the modules `tsugi.lock` pins                    |
 | `compile.ts` | module loading and the pipeline                               |
 | `main.ts`    | the command line                                              |
@@ -128,6 +129,12 @@ after the named ones, one for each shape; and locals of one number type
 that follow one another are written as a group, but references each alone.
 The last test has the compiler build itself, and the result build itself
 again, and expects the same module both times.
+
+watr 5.13.8 makes a mistake in one place: it writes the number of a supertype
+as a single byte, which breaks a module of more than 128 unions and function
+types. `assemble.ts` writes those numbers anew in the module that watr has
+made. It stops if it does not find them as watr 5.13.8 writes them; if a later
+watr has them right, `assemble.ts` can go.
 
 ## Lexer and parser
 
@@ -668,8 +675,7 @@ work list. Nothing unreachable is emitted.
   WebAssembly wants a default value, and read back through `ref.as_non_null`.
 - All types go into one recursion group so they can refer to one another.
   The types that others extend, which are unions and function types, come
-  first in it: watr 5.13.8 writes the number of a supertype as one byte, so
-  that number must stay under 128, and the emitter stops if it cannot.
+  first in it, for a type has to come after the one it extends.
 
 ### Monomorphization
 

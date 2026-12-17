@@ -678,17 +678,6 @@ let fieldType(fields:[Field], name:Bytes):ast.Type {
   bug('no field ' ++ name)
 }
 
-// How many times `part` is in `text`.
-let occurrences(text:Bytes, part:Bytes):I64 {
-  var n = 0
-  var i = 0
-  while i + part.count <= text.count {
-    if text.slice(i, i + part.count) == part { n += 1 }
-    i += 1
-  }
-  n
-}
-
 // Bytes is a GC array. An Array is a struct around one, of which only the
 // first `size` elements count. `h` is the type itself and `d` the GC
 // array's type.
@@ -3208,9 +3197,8 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
     }
   }
 
-  // The types that others extend, a union and a function type, go first.
-  // watr 5.13.8 writes the number of a supertype as a single byte, so it
-  // has to stay under 128.
+  // The types that others extend, a union and a function type, go first:
+  // a type is written after the one it extends.
   var parents:[Bytes] = []
   var types:[Bytes] = []
   var at = 0
@@ -3254,10 +3242,6 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
       parents.push('(type ' ++ name ++ ' (sub (struct (field (ref ' ++ name ++
         '.code)))))')
     }
-  }
-  let before = occurrences(runtime.types, '(type ')
-  if before + parents.count > 128 {
-    stop('too many unions and function types for watr')
   }
   var all:[Bytes] = []
   for t in parents { all.push(t) }

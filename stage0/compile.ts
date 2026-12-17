@@ -1,4 +1,5 @@
-import { compile as assemble, print } from "watr";
+import { print } from "watr";
+import { assemble } from "./assemble.ts";
 import {
   CompileError,
   fail,

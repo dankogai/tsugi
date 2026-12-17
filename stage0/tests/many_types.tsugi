@@ -1,0 +1,62 @@
+// More than 256 unions and function types in one program: a union and a
+// function type for every pair of twelve types, whose numbers take more than
+// one byte.
+
+union Pair<A, B> {
+  .both(A, B),
+  .first(A),
+  .none,
+}
+
+// A closure that holds its `b`, called through its type.
+let second<A, B>(b:B):(A):B {
+  { a in b }
+}
+
+let sizeOf<A, B>(p:Pair<A, B>):I64 {
+  match p {
+    .both(a, b) => 2,
+    .first(a) => 1,
+    .none => 0,
+  }
+}
+
+let cell<A: Printable, B: Printable>(a:A, b:B):Bytes {
+  let f:(A):B = second(b)
+  let kept = f(a)
+  let n = sizeOf(Pair<A, B>.both(a, kept)) + sizeOf(Pair<A, B>.first(a)) +
+    sizeOf(Pair<A, B>.none)
+  a.text().bytes ++ kept.text().bytes ++ n.text().bytes
+}
+
+let row<A: Printable>(a:A) {
+  print(cell(a, I8(1)) ++ ' ')
+  print(cell(a, I16(2)) ++ ' ')
+  print(cell(a, I32(3)) ++ ' ')
+  print(cell(a, I64(4)) ++ ' ')
+  print(cell(a, U8(5)) ++ ' ')
+  print(cell(a, U16(6)) ++ ' ')
+  print(cell(a, U32(7)) ++ ' ')
+  print(cell(a, U64(8)) ++ ' ')
+  print(cell(a, F32(0.5)) ++ ' ')
+  print(cell(a, 1.5) ++ ' ')
+  print(cell(a, true) ++ ' ')
+  print(cell(a, 'z') ++ '\n')
+}
+
+let main() {
+  row(I8(1))
+  row(I16(2))
+  row(I32(3))
+  row(I64(4))
+  row(U8(5))
+  row(U16(6))
+  row(U32(7))
+  row(U64(8))
+  row(F32(0.5))
+  row(1.5)
+  row(true)
+  row('z')
+  // Text that looks like a type is not one.
+  print('(type $a (sub final $b (struct)))\n')
+}

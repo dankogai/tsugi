@@ -1760,3 +1760,11 @@ that `...3`, until then a range wherever it stood, has to take parentheses
 where a spread can be. That breaks programs, and Dan called it "revolutionary
 enough to make the release 0.2.0". 0.1.3 became a tag and no release, and the
 work began with "not before we are all set (an intentional pun)".
+
+Finishing that, Claude had met a wall: a program could have no more than 128
+unions and function types, and one with a `World`, which has the compiler in
+it, stood at 128 exactly. "Yes, commit and push it, then fix the 128 limit",
+Dan wrote. The limit was not tsugi's. watr, which makes a module of stage0's
+text, writes the number of a type that others extend in one byte, and the
+compiler in tsugi had been held to the same only to agree with it. Its own
+assembler had those numbers right all along; now stage0 corrects watr's.

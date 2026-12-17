@@ -3,7 +3,7 @@
 // file checked, by as many workers as there are processors.
 
 import { CompileError, type Program } from "./ast.ts";
-import { compile as assemble } from "watr";
+import { assemble } from "./assemble.ts";
 import { check } from "./check.ts";
 import { errno, formatError, load, run } from "./compile.ts";
 import { dump, dumpInfo } from "./dump.ts";

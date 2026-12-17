@@ -496,6 +496,10 @@ let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
         for k in liveOf(interp.fieldsOf(v)[0]).0 { add(k, args[0]) }
       } else if name == 'core.Link' {
         add(interp.cellOf(v)^, args[0])
+      } else if name == 'core.Any' {
+        // An `Any` is handed back as what it holds, as `say` shows it.
+        let (held, of) = interp.heldOf(interp.fieldsOf(v)[3])
+        return exporting(m, held, of)
       } else if name == 'core.Value' {
         // A Value of the program is the Value it is: what it holds is
         // Values too.

@@ -1,0 +1,4 @@
+// One of two aliases that name each other is not declared `recursive`.
+recursive typealias Forest = [Tree]
+typealias Tree = [Bytes:Forest]
+let main() { }

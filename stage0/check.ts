@@ -176,6 +176,11 @@ export type AliasInfo = {
   busy: boolean;
   // It names itself: `typealias VI = [VI:]`.
   named?: boolean;
+  // It is on the way round from one that names itself to itself.
+  round?: boolean;
+  // Declared `recursive typealias`, under the name `short`.
+  recursive: boolean;
+  short: string;
 };
 export type Info = {
   adts: Map<string, AdtInfo>;
@@ -279,6 +284,8 @@ const RANGE = "core.Range";
 const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
 const NO_RANGE = "a range is of integers or of `Byte`s, not of ";
 const STRING = "core.Text";
+// A value of any type with its type: `Any(x)`.
+const ANY = "core.Any";
 const LINK = "core.Link";
 const SEQUENCES = "core.Sequence";
 // The field that `a!` is of the optional `a`, and what `a?.b` calls the
@@ -1143,23 +1150,29 @@ function isType(info: Info, full: string): boolean {
   return info.adts.has(full) || info.aliases.has(full);
 }
 
+// The aliases being worked out, the outermost first.
+const aliasPath: AliasInfo[] = [];
+
 // The type a `typealias` stands for. One that names itself in what it
-// holds, `typealias VI = [VI:]`, is there a type of its own name, which
-// `selfNamed` opens.
+// holds, `recursive typealias VI = [VI:]`, is there a type of its own name,
+// which `selfNamed` opens. Each alias on the way round must be `recursive`.
 function aliasType(info: Info, a: AliasInfo): Type {
   if (a.ty !== undefined) return a.ty;
   if (a.busy) {
     if (a.params.length > 0) {
       fail(a.pos, "`" + a.name + "`, which has type parameters, names itself");
     }
+    for (const b of aliasPath.slice(aliasPath.indexOf(a))) b.round = true;
     a.named = true;
     return { k: "adt", name: a.name, args: [] };
   }
   a.busy = true;
+  aliasPath.push(a);
   const outer = selfType;
   selfType = undefined;
   a.ty = resolveType(info, a.mod, a.params, a.target);
   selfType = outer;
+  aliasPath.pop();
   a.busy = false;
   if (a.named) {
     const top = prune(a.ty);
@@ -1178,6 +1191,13 @@ function aliasType(info: Info, a: AliasInfo): Type {
       );
     }
     selfNamed.set(a.name, a.ty);
+  }
+  if (a.round && !a.recursive) {
+    fail(
+      a.pos,
+      "`" + a.name + "` names itself: declare it `recursive typealias " +
+        a.short + "`",
+    );
   }
   return a.ty;
 }
@@ -1300,6 +1320,7 @@ function crossing(f: FnDecl, sig: FnSig) {
 export function check(program: Program): Info {
   selfType = undefined;
   selfNamed.clear();
+  aliasPath.length = 0;
   const info: Info = {
     adts: new Map(),
     aliases: new Map(),
@@ -1405,6 +1426,8 @@ export function check(program: Program): Info {
       params: [],
       target: d.target,
       busy: false,
+      recursive: d.recursive === true,
+      short: d.short,
     });
   }
   for (const d of program.types) {
@@ -5297,6 +5320,24 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return { k: "adt", name: full, args: targs };
       }
       case "call": {
+        if (e.callee.k === "var" && e.callee.name === "%as") {
+          // `a as T`: what the `Any` `a` holds, if it is a `T`.
+          const t = opened(expr(e.args[0]));
+          if (t.k !== "adt" || t.name !== ANY) {
+            fail(
+              e.pos,
+              "`as` is asked of an `Any`, and this is " + showType(t),
+            );
+          }
+          const written = typeWritten(e.args[1])!;
+          const of = resolveType(info, mod, sig.tparams, written);
+          const o = opened(of);
+          if (o.k === "adt" && o.name === ANY) {
+            fail(e.args[1].pos, "an `Any` never holds an `Any`");
+          }
+          Object.assign(e, { args: [e.args[0]], direct: "%as", targs: [of] });
+          return { k: "adt", name: "core.Option", args: [of] };
+        }
         if (e.args.some((a) => a.k === "inout" && copied(a.e))) {
           copyArgs(e, drop);
           return exprInner(e, hint, drop);
@@ -6139,6 +6180,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             if (builtin) {
               fail(e.pos, "`" + e.name + "` has no `" + from + "`");
             }
+          }
+          if (
+            made === ANY && e.labels === undefined && e.args.length === 1
+          ) {
+            // `Any(x)` holds `x` with its type; of an `Any`, it is that.
+            const t = expr(e.args[0]);
+            const o = opened(t);
+            if (o.k === "adt" && o.name === ANY) {
+              replace(e, e.args[0]);
+              return t;
+            }
+            Object.assign(e, {
+              k: "call",
+              callee: { k: "var", pos: e.pos, name: "%any" },
+              args: e.args,
+              direct: "%any",
+              targs: [t],
+            });
+            return { k: "adt", name: ANY, args: [] };
           }
           if (
             made === "core.Text" && e.labels === undefined &&

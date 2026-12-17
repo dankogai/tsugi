@@ -1020,6 +1020,8 @@ extend Emitter {
     if ast.kind(t) != 'adt' { return false }
     if adtName(t) == 'core.JSPromise' { return true }
     if adtName(t) == 'core.JSValue' { return true }
+    // What an `Any` holds, which is any reference at all.
+    if adtName(t) == 'core.AnyHeld' { return true }
     if adtName(t) != 'core.BigInt' { return false }
     ast.sure(.info.adts[adtName(t)]).fields.count == 0
   }
@@ -2107,6 +2109,31 @@ extend Code {
   // such: what a pattern binds is held by the value matched as well.
   var .shared(t:ast.Type, code:Bytes):Bytes { .em^.shared(t, code) }
 
+  // `code`, a `given`, as an `Any` keeps it: a reference as the host's, and
+  // a number or anything else in a box first. What it holds is held twice
+  // from then on.
+  var .hold(given:ast.Type, code:Bytes):Bytes {
+    let t = ast.opened(given)
+    let ref = if isRef(t) && !.em^.isHost(t) {
+      .shared(t, code)
+    } else {
+      '(struct.new ' ++ .em^.boxType(t) ++ ' ' ++ code ++ ')'
+    }
+    '(extern.convert_any ' ++ ref ++ ')'
+  }
+
+  // What `hold` made of a `given`, as that again.
+  var .unhold(given:ast.Type, code:Bytes):Bytes {
+    let t = ast.opened(given)
+    let any = '(any.convert_extern ' ++ code ++ ')'
+    if isRef(t) && !.em^.isHost(t) {
+      return .shared(t, '(ref.cast (ref ' ++ .em^.heapType(t) ++ ') ' ++ any ++
+        ')')
+    }
+    let box = .em^.boxType(t)
+    '(struct.get ' ++ box ++ ' 0 (ref.cast (ref ' ++ box ++ ') ' ++ any ++ '))'
+  }
+
   // One folded instruction that leaves the value of `e` (nothing for Unit).
   var .expr(e:ast.Expr):Bytes {
     let ty = .typeOf(e)
@@ -2465,6 +2492,40 @@ extend Code {
     }
     if d == '%trap' {
       return '(unreachable (call $%rt.trapWith' ++ given ++ .at(e.pos) ++ '))'
+    }
+    if d == '%any' {
+      // `Any(x)`: `x` with its type, and a way to write it if it can be.
+      let t = ast.subst(targs[0], .w.env)
+      let key = .em^.stringLit(ast.typeKey(ast.folded(t))) ++ ' ' ++
+        .em^.stringLit(ast.showType(t))
+      var asking:[Bytes] = []
+      if !check.implementsTrait(.em^.info, 'core.Printable', t, var asking) {
+        return '(call ' ++ .em^.fnRef('core.anyPlain', [], e.pos) ++ ' ' ++
+          .hold(t, given.slice(1, given.count)) ++ ' ' ++ key ++ ')'
+      }
+      let x = .temp(t)
+      let tee = '(local.tee ' ++ x ++ given ++ ')'
+      let first = if isRef(ast.opened(t)) {
+        '(ref.as_non_null ' ++ tee ++ ')'
+      } else {
+        tee
+      }
+      return '(call ' ++ .em^.fnRef('core.anyText', [t], e.pos) ++ ' ' ++
+        first ++ ' ' ++ .hold(t, localGet(x, t)) ++ ' ' ++ key ++ ')'
+    }
+    if d == '%as' {
+      // `a as T`: what `a` holds if it is a `T`, or else `nil`.
+      let t = ast.subst(targs[0], .w.env)
+      let anyT:ast.Type = .adtTy(name: 'core.Any', args: [])
+      let a = .temp(anyT)
+      let held = '(struct.get ' ++ .em^.heapType(anyT) ++ ' 3 ' ++
+        localGet(a, anyT) ++ ')'
+      return '(if (result ' ++ .em^.valType(ty) ++ ') (call ' ++
+        .em^.fnRef('core.anyIs', [], e.pos) ++
+        ' (ref.as_non_null (local.tee ' ++ a ++ given ++ ')) ' ++
+        .em^.stringLit(ast.typeKey(ast.folded(t))) ++ ') (then (call ' ++
+        .em^.fnRef('core.anySome', [t], e.pos) ++ ' ' ++ .unhold(t, held) ++
+        ')) (else (call ' ++ .em^.fnRef('core.anyNone', [t], e.pos) ++ ')))'
     }
     if d.startsWith('%') {
       // The host's BigInt: the module then asks for all of it.

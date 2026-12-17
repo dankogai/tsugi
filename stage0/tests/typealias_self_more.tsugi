@@ -1,10 +1,10 @@
 // A typealias that names itself, in a struct, a tuple and an optional, in
 // a generic function, and two that name each other.
-typealias VI = [VI:]
+recursive typealias VI = [VI:]
 // Two that name each other: a forest is trees, a tree a map of its kids.
-typealias Forest = [Tree]
-typealias Tree = [Bytes:Forest]
-typealias Nest = [Nest]
+recursive typealias Forest = [Tree]
+recursive typealias Tree = [Bytes:Forest]
+recursive typealias Nest = [Nest]
 struct Holder { .n:VI, .label:Bytes }
 
 let count<T:Hashable>(xs:[T:]):I64 { xs.count }

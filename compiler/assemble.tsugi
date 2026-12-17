@@ -364,6 +364,8 @@ let table():[Bytes:Op] {
   put(var ops, 'array.copy', 0xfb11, 'types')
   put(var ops, 'ref.test', 0xfb14, 'ref')
   put(var ops, 'ref.cast', 0xfb16, 'ref')
+  put(var ops, 'any.convert_extern', 0xfb1a, '')
+  put(var ops, 'extern.convert_any', 0xfb1b, '')
   // The vectors of 128 bits, of each shape: those of integers, whose
   // instructions are numbered from where each shape's begin, and those of
   // floats.

@@ -21,6 +21,7 @@ a program declares, and how types are written.
 | `[T:]`, or `Set<T>`      | values of `T`, each at most once     | [Set.md](Set.md)                     |
 | `T?`, or `Option<T>`     | a `T`, or `nil`                      | [Optional.md](Optional.md)           |
 | `T^`, or `Link<T>`       | a link to a `var` of a `T`           | [Link.md](Link.md)                   |
+| `Any`                    | a value of any type; best not used   | [Any.md](Any.md)                     |
 | `Result<T, E>`           | a `T`, or an `E` that says why not   | [Result.md](Result.md)               |
 | `Promise<T>`             | a `T` that may not be there yet      | [Promise.md](Promise.md)             |
 | `JSON`                   | a value of JSON's                    | [JSON.md](JSON.md)                   |
@@ -161,13 +162,14 @@ let main() {
 2: Result<Int64, Bytes>
 ```
 
-An alias may name itself in what it holds. It then stands for a type
-without end, as a [`recursive union`](union.md#recursive) does, but with
-no choice to wrap a value in. A von Neumann number is the set of those
-before it, zero the empty set:
+An alias declared `recursive typealias` may name itself in what it holds.
+It then stands for a type without end, as a
+[`recursive union`](union.md#recursive) does, but with no choice to wrap
+a value in. A von Neumann number is the set of those before it, zero the
+empty set:
 
 ```typescript
-typealias VI = [VI:]
+recursive typealias VI = [VI:]
 
 let next(n:VI):VI { n | [n:] }
 
@@ -189,15 +191,22 @@ let main() {
 3: [VI:]
 ```
 
+- Without `recursive` it is an error, `` `VI` names itself: declare it
+  `recursive typealias VI` ``.
 - Two such types are one where they are alike all the way down:
   `[[VI:]:]` is a `VI`, and a `VI` is a `[VI:]`, which is what its name
   shows.
 - The alias is an array, a map, a set or another type with arguments,
-  such as a tuple or a struct of yours: `typealias Tree = (I64, [Tree])`.
+  such as a tuple or a struct of yours:
+  `recursive typealias Tree = (I64, [Tree])`.
   It cannot be an optional, a link or a function, nor have type
   parameters, and `typealias A = A` is an error.
-- Two aliases may name each other: `typealias Forest = [Tree]` and
-  `typealias Tree = [Bytes:Forest]`.
+- Two aliases may name each other, and both are then `recursive`:
+  `recursive typealias Forest = [Tree]` and
+  `recursive typealias Tree = [Bytes:Forest]`.
+- An array names itself as well as a set does,
+  `recursive typealias VA = [VA]`, but an array keeps order and repeats:
+  `[one, zero]` is not the `two` that `[zero, one]` is.
 
 ## Generic types
 

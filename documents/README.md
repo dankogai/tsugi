@@ -31,6 +31,7 @@ Each standard type has a page of its own:
 | [RegExp.md](RegExp.md)               | `RegExp`, `/pattern/` and `Match<T>`         |
 | [Optional.md](Optional.md)           | `T?`                                         |
 | [Link.md](Link.md)                   | `T^`, `x^` and `r^`                          |
+| [Any.md](Any.md)                     | `Any` and `a as T`, and what to use instead  |
 | [Result.md](Result.md)               | `Result<T, E>`                               |
 | [Promise.md](Promise.md)             | `Promise<T>`, `async`, `await` and `fetch`   |
 | [JSON.md](JSON.md)                   | `JSON`: read, reached into and written       |

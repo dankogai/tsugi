@@ -1,0 +1,1 @@
+err_alias_round_recursive.tsugi:3:1: error: `Tree` names itself: declare it `recursive typealias Tree`

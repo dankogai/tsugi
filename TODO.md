@@ -40,6 +40,11 @@ golden tests there. What is left before stage0 can go:
   type than its name.
 - `Hashable` for `Float64`, structs and unions without
   writing it out.
+- More of [`Any`](documents/Any.md): `==` and a hash of two that hold
+  `Equatable` and `Hashable` values, so that one can be compared and be a
+  key, which wants trait values.
+- A `recursive typealias` with type parameters, `[L<T>]`, and one that is
+  an optional, a link or a function where it names itself.
 - A default for a parameter whose type has a trait's own parameter in
   it, and arguments by name for a variadic function.
 - Deriving `Equatable`, `Comparable` and `Printable` for structs and

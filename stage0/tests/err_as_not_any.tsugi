@@ -1,0 +1,3 @@
+let main() {
+  say(3 as I64)
+}

@@ -421,6 +421,14 @@ let fault<T>(why:Bytes):T {
 // The interpreter itself is wrong.
 let bad<T>(what:Bytes):T { fault('the interpreter expected ' ++ what) }
 
+// What an `Any` holds, `held`, its last field: the value and its type.
+export let heldOf(held:Value):(Value, ast.Type) {
+  match held {
+    .function(.code(kept)) => (kept.captured['x'] ?? .unit, kept.targs[0]),
+    _ => bad('what an Any holds'),
+  }
+}
+
 // The same where no value is wanted.
 let wrong(what:Bytes) { raise('the interpreter expected ' ++ what) }
 
@@ -1892,6 +1900,44 @@ export extend Machine {
     if e.place >= 0 {
       .lendAll(lending(f, args, 0, given))
       .callWith(.calleeAt[e.place], substAllIn(targs, f), given)
+    } else if d == '%any' {
+      // `Any(x)`: `x` with its type, as core's `anyText` or `anyPlain`
+      // makes it. Where a compiled program keeps `x` as the host's, this
+      // keeps it with its type, for a World to hand it back by: see
+      // `heldOf`.
+      let t = substAllIn(targs, f)[0]
+      let key:Value = .bytes(ast.typeKey(ast.folded(t)))
+      let name:Value = .bytes(ast.showType(t))
+      share(given[0])
+      let held:Value = .function(.code(Fn {
+        name: '%held',
+        targs: [t],
+        captured: ['x': given[0]],
+      }))
+      var asking:[Bytes] = []
+      if check.implementsTrait(.info, 'core.Printable', t, var asking) {
+        let c = .callees['core.anyText'] ?? .callee('core.anyText')
+        .callWith(c, [t], [given[0], held, key, name])
+      } else {
+        let c = .callees['core.anyPlain'] ?? .callee('core.anyPlain')
+        .callWith(c, [], [held, key, name])
+      }
+    } else if d == '%as' {
+      // `a as T`: what `a` holds if it is a `T`, or else `nil`.
+      let t = substAllIn(targs, f)[0]
+      let fields = match given[0] {
+        .record(_, fields) => fields,
+        _ => bad('an Any'),
+      }
+      if bytesOf(fields[0]) == ast.typeKey(ast.folded(t)) {
+        let x = heldOf(fields[3]).0
+        share(x)
+        let c = .callees['core.anySome'] ?? .callee('core.anySome')
+        .callWith(c, [t], [x])
+      } else {
+        let c = .callees['core.anyNone'] ?? .callee('core.anyNone')
+        .callWith(c, [t], [])
+      }
     } else if d.startsWith('%') {
       .give(.builtin(d, given))
     } else if d == 'array' {

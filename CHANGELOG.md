@@ -16,17 +16,22 @@ One thing a program may have to be changed for:
 
 ### Added
 
+- `Any`, a value of any type kept with its type: `Any(x)` holds `x`, and
+  `a as T` is what it holds as a `T?`, `nil` if it is not a `T`. Nothing
+  becomes an `Any` unless written so. It is best not used:
+  [Any.md](documents/Any.md) shows what to use instead.
 - `s.push(x)` of a set puts `x` in, as that of an array does, and says
   whether it was new; `s.insert(x)` is another name of it.
 - `recursive struct`, a struct that holds values of its own type, in an
   array, a map, an optional or another type:
   `recursive struct Tree { .value:I64, .kids:[Tree] = [] }`. It was an
   error, and a struct held a link to one instead, which it still may.
-- A `typealias` may name itself in what it holds, `typealias VI = [VI:]`:
-  a set of sets of its own kind, without end, as a von Neumann number is.
-  `[[VI:]:]` is a `VI`. The alias is an array, a map, a set or another
-  type with arguments, not an optional, a link or a function, and has no
-  type parameters. `typealias Loop = [Loop]` was an error.
+- A `recursive typealias` may name itself in what it holds,
+  `recursive typealias VI = [VI:]`: a set of sets of its own kind, without
+  end, as a von Neumann number is. `[[VI:]:]` is a `VI`. The alias is an
+  array, a map, a set or another type with arguments, not an optional, a
+  link or a function, and has no type parameters. One that names itself
+  without `recursive` is an error, as `typealias Loop = [Loop]` was.
 - `s.symmetricDifference(t)` of a set, `s - t` for its difference and
   `s + t` for its union, the same as `s | t`; and `-=` and `+=` of them.
 - A set is `Hashable` when its elements are, and a map when its values

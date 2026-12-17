@@ -347,7 +347,7 @@ export function folded(t: Type): Type {
 }
 
 // `t` written out in full, each type by its full name.
-function typeKey(t: Type): string {
+export function typeKey(t: Type): string {
   t = prune(t);
   if (t.k === "array") return "[" + typeKey(t.elem) + "]";
   if (t.k === "adt") {
@@ -807,6 +807,8 @@ export type AliasDecl = {
   pos: Pos;
   tparams: TypeParam[];
   target: TypeExpr;
+  // Declared `recursive typealias`: it may name itself in what it holds.
+  recursive?: boolean;
 };
 // `T` or `T: Show + Eq`; bounds name the traits `T` must implement.
 export type TypeParam = { name: string; pos: Pos; bounds: TraitRef[] };

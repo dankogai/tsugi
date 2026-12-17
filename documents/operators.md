@@ -11,6 +11,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 |                                | `===` `!==`                      | any type              | identical, not identical              |
 |                                | `<` `<=` `>` `>=`                | any `Comparable` type | ordering                              |
 | `NilCoalescingPrecedence`      | `??`                             | `T?` and `T`          | the value, or else the right side     |
+| `CastingPrecedence`            | `as`                             | an `Any` and a type   | what it holds, as a `T?`: [Any.md](Any.md) |
 | `RangeFormationPrecedence`     | `..<` `...`                      | integers              | a [range](Range.md), up to or through |
 | `AdditionPrecedence`           | `+` `-`                          | numbers, any type with `plus`, `minus` | sum, difference      |
 |                                | `&+` `&-`                        | integers, any type with `plusNocheck`, `minusNocheck` | the same, wrapping around |

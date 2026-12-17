@@ -498,7 +498,7 @@ export let foldedAll(ts:[Type]):[Type] {
 }
 
 // `t` written out in full, each type by its full name.
-let typeKey(t:Type):Bytes {
+export let typeKey(t:Type):Bytes {
   match prune(t) {
     .arrayTy(elem) => '[' ++ typeKey(elem) ++ ']',
     .adtTy(name, args, _) => {
@@ -1249,6 +1249,8 @@ export struct AliasDecl {
   .tparams:[TypeParam],
   .target:TypeExpr,
   .exported:Bool = false,
+  // Declared `recursive typealias`: it may name itself in what it holds.
+  .recursive:Bool = false,
 }
 
 // `T` or `T: Printable + Equatable`; bounds name the traits `T` must have.

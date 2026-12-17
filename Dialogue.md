@@ -1865,3 +1865,20 @@ checker: "Add recursive struct", Dan wrote, and both parsers take it before
 JavaScript and Perl rather than Python or Swift. A set's `push` puts an
 element in as an array's does, and still says whether it was new, so
 `insert` can be the same function under its other name.
+
+"Maybe we should mark recursive typealias as recursive to avoid
+confusion", Dan wrote, and so an alias that names itself, and each alias
+on the way round to itself, is now declared `recursive typealias`, as a
+struct and a union that hold themselves are. In the same message: "The
+presence of `Any` makes this kind of thing easy as hell. Should we add
+it? ... Our policy so far is: make dangerous action difficult but not
+impossible. The presense of Link is one example." Asked to "do both and
+one more favor. Make `documents/Any.md` and discourage the use of it",
+the answer kept to that policy. tsugi converts nothing by itself, not
+even `3` to `I64?`, so `Any(x)` is written as `.some(x)` is, and `a as T`
+gives a `T?`. A compiled program keeps the value as a WebAssembly
+reference of the host's, a number in a box first, with a key of its type
+that `as` compares; the emitter decides, for each type put in, whether it
+can be written. `Any.md` begins "Do not use it", and goes on to a union,
+a trait, a type parameter, JSON, a struct, an optional and `recursive`
+for the cases where `Any` tempts most.

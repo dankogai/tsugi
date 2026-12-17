@@ -95,6 +95,8 @@ let swiftGroups = [
 let rangeGroup = 'RangeFormationPrecedence'
 // The group of `cond ? a : b`, below every operator but assignment.
 let ternaryGroup = 'TernaryPrecedence'
+// The group of `a as T`.
+let castingGroup = 'CastingPrecedence'
 
 // The operators that are declared from the start, and have functions as
 // declared ones do: those of core.
@@ -985,9 +987,12 @@ extend Parser {
   // `(A, B):R` is not read as a function, but a tuple and what it is the
   // key of. One type in parentheses, or none, is no key that is written,
   // so `[(A):R]` and `[():R]` are arrays of functions.
-  var .typeIn(key:Bool):ast.TypeExpr {
+  // `cast` is set for the type of `a as T`, where a `?` with space on both
+  // sides is not the type's: `a as I64 ?? 0`.
+  var .typeIn(key:Bool, cast:Bool = false):ast.TypeExpr {
     var t = .typeAtom(key)
-    while .isOp('?') || .isOp('??') || .isOp('^') {
+    while (.isOp('?') || .isOp('??') || .isOp('^')) &&
+      !(cast && .tok().fix == .infix) {
       let twice = .tok().text == '??'
       let pos = .next().pos
       if .peek(-1).text == '^' {
@@ -2244,7 +2249,8 @@ extend Parser {
 
   // `typealias Name = Type` gives a type that exists another name, and
   // `typealias Name<T> = Type` one to each type that `Type` is for some `T`.
-  var .aliasDecl():ast.AliasDecl {
+  // `recursive` before it lets it name itself in what it holds.
+  var .aliasDecl(recursive:Bool = false):ast.AliasDecl {
     let pos = .next().pos
     let name = .declared('a name for the type')
     let tparams = .typeParams()
@@ -2258,6 +2264,7 @@ extend Parser {
       pos: pos,
       tparams: tparams,
       target: target,
+      recursive: recursive,
     }
   }
 
@@ -3023,7 +3030,14 @@ extend Parser {
     var lastText = ''
     while true {
       var g = ''
-      if let found = .infixAhead() { g = found } else { return l }
+      if .tok().kind == .lower && .tok().text == 'as' && !.fresh() {
+        // `a as T`, unless `as` begins a line of its own.
+        g = castingGroup
+      } else if let found = .infixAhead() {
+        g = found
+      } else {
+        return l
+      }
       let text = .operator()
       let t = .tok()
       if let o = outer {
@@ -3044,6 +3058,16 @@ extend Parser {
       }
       last = g
       lastText = text
+      if g == castingGroup {
+        // `a as T` is a call of `%as`, which the checker makes the value
+        // `a` holds as a `T?`. Nothing written can be named `%as`.
+        .i += 1
+        let pos = .tok().pos
+        let written = expression(pos, .writtenType(t: .typeIn(false, true)))
+        let callee = expression(t.pos, .varExpr(name: '%as'))
+        l = expression(t.pos, .callExpr(callee: callee, args: [l, written]))
+        continue
+      }
       if g == ternaryGroup {
         // `cond ? a : b` is `if cond { a } else { b }`. Between `?` and
         // `:` is any expression, and after `:` what binds tighter, or
@@ -4085,6 +4109,12 @@ extend Parser {
         var d = .typeDecl(true)
         d.exported = exported
         .program.types.push(d)
+      } else if .tok().kind == .lower && .tok().text == 'recursive' &&
+        .peek(1).kind == .kw && .peek(1).text == 'typealias' {
+        .i += 1
+        var d = .aliasDecl(true)
+        d.exported = exported
+        .program.aliases.push(d)
       } else if .isKw('typealias') {
         var d = .aliasDecl()
         d.exported = exported

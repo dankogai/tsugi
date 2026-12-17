@@ -479,6 +479,7 @@ members or more, and at most eight.
 ```ts
 typealias Name = Type
 typealias Name<T, ...> = Type
+recursive typealias Name = Type
 ```
 
 Gives a type that exists another name. The two are one type: a value of
@@ -487,12 +488,14 @@ other, and error messages use the type's own name.
 
 - `Type` is any type: `[Point]`, `[Bytes:I64]`, `I64?`,
   `Pair<Bytes, I64>`, `(I64):Bool`, or another alias.
-- It may name the alias in what it holds, `typealias VI = [VI:]`: a set
-  of sets of its own kind, without end. Two such types are one where they
-  are alike all the way down, so `[[VI:]:]` is a `VI`. Such an alias is an
-  array, a map, a set or another type with arguments, not an optional, a
-  link or a function, and has no type parameters; `typealias A = A`, and
-  two that are each other, are errors.
+- Declared `recursive typealias`, it may name the alias in what it holds,
+  `recursive typealias VI = [VI:]`: a set of sets of its own kind,
+  without end. Two such types are one where they are alike all the way
+  down, so `[[VI:]:]` is a `VI`. Such an alias is an array, a map, a set
+  or another type with arguments, not an optional, a link or a function,
+  and has no type parameters; `typealias A = A`, and two that are each
+  other, are errors. One that names itself without `recursive` is an
+  error, and so is each alias on the way round from it to itself.
 - With type parameters, the name stands for one type for each choice of
   them: after `typealias Try<T> = Result<T, Bytes>`, `Try<I64>` is
   `Result<Int64, Bytes>`. It is always written with all of its arguments.
@@ -1337,12 +1340,29 @@ link.
 - `^` between two values, `a ^ b`, or as `^=`, is an error: the exclusive
   or of two integers is `a ~ b`.
 
+### Any
+
+`Any` holds a value of any type with its type. [Any.md](Any.md) has
+examples, and what to use instead, which is nearly always better.
+
+- `Any(x)` holds `x`. Nothing is made an `Any` but by writing it; `Any(a)`
+  of an `Any` is `a`.
+- `a as T`, of an `Any` `a`, is a `T?`: what `a` holds if its type is `T`,
+  the same type however it is written, and otherwise `nil`. It converts
+  nothing. `as` of anything else, and `as Any`, are errors. A `?` that
+  touches `T` is part of it, and one with space on both sides is not.
+- `a.typeName` is the name of the type of what it holds, as `T.name`.
+- It is `Printable`, as what it holds is written; a value that cannot be
+  written, as `<Point>`. It is not `Equatable`, `Comparable` or
+  `Hashable`.
+- What it holds is a copy, and so is what `as` gives.
+
 ## Expressions
 
 From loosest to tightest binding, in Swift's precedence groups:
 `TernaryPrecedence`, `LogicalDisjunctionPrecedence`,
 `LogicalConjunctionPrecedence`,
-`ComparisonPrecedence`, `NilCoalescingPrecedence`,
+`ComparisonPrecedence`, `NilCoalescingPrecedence`, `CastingPrecedence`,
 `RangeFormationPrecedence`, `AdditionPrecedence`,
 `MultiplicationPrecedence`, and above it both `BitwiseShiftPrecedence` and
 `ExponentiationPrecedence`, which is not Swift's and holds `**` and `&**`.
@@ -1356,6 +1376,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `===` `!==`                 | any type                             | identical, and not; same level |
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
 | `??`                        | `T?` and `T`                         | the left side's value, or else the right; groups right to left |
+| `as`                        | an [`Any`](#any) and a type `T`      | what it holds, as a `T?`; does not chain |
 | `..<` `...`                 | two integers of one type             | a [`Range`](#ranges); they do not chain |
 | `+` `-`                     | numbers, a `Bool`, or a type with `plus`, `minus` | see below; a `Bool` is an integer of [one bit](Bool.md#a-bit) in these and in `*` `/` `%` `&+` `&-` `&*` |
 | `&+` `&-`                   | integers, or a type with `plusNocheck`, `minusNocheck` | wrapping around; level of `+` |

@@ -46,6 +46,7 @@ import {
   subst,
   type Type,
   typeHead,
+  typeKey,
   vecName,
 } from "./ast.ts";
 import { type FnSig, implKey, type Info, MATH_ONE, MATH_TWO } from "./check.ts";
@@ -437,6 +438,33 @@ export function emit(program: Program, info: Info): string {
   function boxType(t: Type): string {
     return heapType({ k: "adt", name: "core.Link", args: [t] });
   }
+  // Whether the concrete type `t` implements `trait`, as the checker would
+  // find: by an extension of its own, and what that asks of its arguments.
+  // A self-named alias that it asks of again is taken to.
+  const implementing: string[] = [];
+  function implementsTrait(trait: string, t: Type): boolean {
+    t = folded(t);
+    if (t.k === "adt" && selfNamed.has(t.name)) {
+      const duty = trait + " " + t.name;
+      if (implementing.includes(duty)) return true;
+      implementing.push(duty);
+      const yes = implementsTrait(trait, opened(t));
+      implementing.pop();
+      return yes;
+    }
+    t = opened(t);
+    const head = typeHead(t);
+    const impl = head === undefined
+      ? undefined
+      : info.impls.get(implKey(trait, head));
+    if (impl === undefined) return false;
+    const args = t.k === "adt" ? t.args : t.k === "array" ? [t.elem] : [];
+    return impl.tparams.every((p, i) =>
+      impl.bounds[i].every((b) =>
+        implementsTrait(b, args[impl.args.indexOf(p)])
+      )
+    );
+  }
   // Functions that adapt a top-level function to the closure convention.
   const wrappers = new Map<string, string>();
   // Every function named by a ref.func; wasm wants them declared.
@@ -446,13 +474,15 @@ export function emit(program: Program, info: Info): string {
   let js = false;
   // Whether a BigInt is that engine's, a value of the host's: where the
   // struct has no fields, as in bigint_js.tsugi.
-  // So is a JSPromise, the engine's Promise, of promise_js.tsugi.
+  // So is a JSPromise, the engine's Promise, of promise_js.tsugi, and what
+  // an `Any` holds, an `AnyHeld`, which is any reference at all.
   const hostBig = info.adts.get("core.BigInt")?.fields?.length === 0;
   function isHost(t: Type): boolean {
     t = opened(t);
     if (t.k !== "adt") return false;
     return (hostBig && t.name === "core.BigInt") ||
-      t.name === "core.JSPromise" || t.name === "core.JSValue";
+      t.name === "core.JSPromise" || t.name === "core.JSValue" ||
+      t.name === "core.AnyHeld";
   }
   // What the module imports of JavaScript modules: a function for each
   // that a file uses and something calls.
@@ -1800,6 +1830,35 @@ export function emit(program: Program, info: Info): string {
         return "(unreachable (call $%rt.trapWith" + args + at(e.pos) +
           "))";
       }
+      if (e.direct === "%any") {
+        // `Any(x)`: `x` with its type, and a way to write it if it can be.
+        const t = subst(e.targs![0], w.env);
+        const key = stringLit(typeKey(folded(t))) + " " +
+          stringLit(showType(t));
+        if (!implementsTrait("core.Printable", t)) {
+          return "(call " + fnRef("core.anyPlain", [], e.pos) + " " +
+            hold(t, args.slice(1)) + " " + key + ")";
+        }
+        const x = temp(t);
+        const tee = "(local.tee " + x + args + ")";
+        return "(call " + fnRef("core.anyText", [t], e.pos) + " " +
+          (isRef(opened(t)) ? "(ref.as_non_null " + tee + ")" : tee) + " " +
+          hold(t, get(x, t)) + " " + key + ")";
+      }
+      if (e.direct === "%as") {
+        // `a as T`: what `a` holds if it is a `T`, or else `nil`.
+        const t = subst(e.targs![0], w.env);
+        const anyT: Type = { k: "adt", name: "core.Any", args: [] };
+        const a = temp(anyT);
+        const held = "(struct.get " + heapType(anyT) + " 3 " + get(a, anyT) +
+          ")";
+        return "(if (result " + valType(ty) + ") (call " +
+          fnRef("core.anyIs", [], e.pos) + " (ref.as_non_null (local.tee " +
+          a + args + ")) " +
+          stringLit(typeKey(folded(t))) + ") (then (call " +
+          fnRef("core.anySome", [t], e.pos) + " " + unhold(t, held) +
+          ")) (else (call " + fnRef("core.anyNone", [t], e.pos) + ")))";
+      }
       if (e.direct.startsWith("%")) {
         // The host's BigInt: the module then asks for all of it.
         if (e.direct.startsWith("%js")) js = true;
@@ -2386,6 +2445,28 @@ export function emit(program: Program, info: Info): string {
       return cow(t)
         ? "(call " + cowHelper(t, "share") + " " + code + ")"
         : code;
+    }
+
+    // `code`, a `t`, as an `Any` keeps it: a reference as the host's, and
+    // a number or anything else in a box first. What it holds is held
+    // twice from then on.
+    function hold(t: Type, code: string): string {
+      t = opened(t);
+      const ref = isRef(t) && !isHost(t)
+        ? shared(t, code)
+        : "(struct.new " + boxType(t) + " " + code + ")";
+      return "(extern.convert_any " + ref + ")";
+    }
+    // What `hold` made of a `t`, as that again.
+    function unhold(t: Type, code: string): string {
+      t = opened(t);
+      const any = "(any.convert_extern " + code + ")";
+      if (isRef(t) && !isHost(t)) {
+        return shared(t, "(ref.cast (ref " + heapType(t) + ") " + any + ")");
+      }
+      const box = boxType(t);
+      return "(struct.get " + box + " 0 (ref.cast (ref " + box + ") " + any +
+        "))";
     }
 
     // `m[k]?.b`, where `m` is a map: what it holds is read where it is, and

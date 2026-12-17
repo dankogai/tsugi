@@ -109,6 +109,8 @@ const SWIFT_GROUPS: [string, string, string, string[]][] = [
   ]],
 ];
 const RANGE_GROUP = "RangeFormationPrecedence";
+// The group of `a as T`.
+const CASTING_GROUP = "CastingPrecedence";
 // The group of `cond ? a : b`, below every operator but assignment.
 const TERNARY_GROUP = "TernaryPrecedence";
 // The operators that are declared from the start, and have functions as
@@ -694,9 +696,14 @@ export function parse(
   // `(A, B):R` is not read as a function, but a tuple and what it is the
   // key of. One type in parentheses, or none, is no key that is written,
   // so `[(A):R]` and `[():R]` are arrays of functions.
-  function typeExpr(key = false): TypeExpr {
+  // `cast` is set for the type of `a as T`, where a `?` with space on both
+  // sides is not the type's: `a as I64 ?? 0`.
+  function typeExpr(key = false, cast = false): TypeExpr {
     let t = typeAtom(key);
-    while (at("op", "?") || at("op", "??") || at("op", "^")) {
+    while (
+      (at("op", "?") || at("op", "??") || at("op", "^")) &&
+      !(cast && toks[i].fix === "infix")
+    ) {
       const twice = toks[i].text === "??";
       const pos = toks[i++].pos;
       if (toks[i - 1].text === "^") {
@@ -1978,7 +1985,8 @@ export function parse(
 
   // `typealias Name = Type` gives a type that exists another name, and
   // `typealias Name<T> = Type` one to each type that `Type` is for some `T`.
-  function aliasDecl(): AliasDecl {
+  // `recursive` before it lets it name itself in what it holds.
+  function aliasDecl(recursive = false): AliasDecl {
     const pos = toks[i++].pos;
     const name = declared("a name for the type");
     const tparams = typeParams();
@@ -1992,6 +2000,7 @@ export function parse(
       pos,
       tparams,
       target,
+      recursive,
     };
   }
 
@@ -2551,7 +2560,8 @@ export function parse(
     let last: string | undefined = undefined;
     let lastText = "";
     while (true) {
-      const g = infixAhead();
+      // `a as T`, unless `as` begins a line of its own.
+      const g = at("lower", "as") && !fresh() ? CASTING_GROUP : infixAhead();
       if (g === undefined) return l;
       const text = operator();
       const t = toks[i];
@@ -2573,6 +2583,20 @@ export function parse(
       }
       last = g;
       lastText = text;
+      if (g === CASTING_GROUP) {
+        // `a as T` is a call of `%as`, which the checker makes the value
+        // `a` holds as a `T?`. Nothing written can be named `%as`.
+        i++;
+        const pos = toks[i].pos;
+        const written: Expr = { k: "type", pos, t: typeExpr(false, true) };
+        l = {
+          k: "call",
+          pos: t.pos,
+          callee: { k: "var", pos: t.pos, name: "%as" },
+          args: [l, written],
+        };
+        continue;
+      }
       if (g === TERNARY_GROUP) {
         // `cond ? a : b` is `if cond { a } else { b }`. Between `?` and
         // `:` is any expression, and after `:` what binds tighter, or
@@ -3597,6 +3621,12 @@ export function parse(
     ) {
       i++;
       program.types.push({ ...typeDecl(true), exported });
+    } else if (
+      at("lower", "recursive") && toks[i + 1].k === "kw" &&
+      toks[i + 1].text === "typealias"
+    ) {
+      i++;
+      program.aliases.push({ ...aliasDecl(true), exported });
     } else if (at("kw", "typealias")) {
       program.aliases.push({ ...aliasDecl(), exported });
     } else if (at("kw", "type")) {

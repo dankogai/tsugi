@@ -1,0 +1,14 @@
+["a b", 'c', ["e": ["f"]], <P>]
+a b some("a b") nil
+ok(())
+ok(())
+ok(["hi", 3, [1:]])
+ok(4)
+ok(nil)
+ok(P(1))
+ok(2)
+["hi", <P>, [2], <(Int64):Int64>]
+ok(())
+ok(42)
+ok([1])
+err("1:11: an `Any` never holds an `Any`")

@@ -67,8 +67,8 @@ anywhere else:
 
 | Word                                                | Means something                         |
 | --------------------------------------------------- | --------------------------------------- |
-| `recursive`                                         | before `struct` or `union`              |
-| `as`, `from`                                        | in `use`                                |
+| `recursive`                                         | before `struct`, `union` or `typealias` |
+| `as`, `from`                                        | in `use`; `as` also in `a as T`         |
 | `get`, `set`                                        | in a `var` property or subscript        |
 | `precedencegroup`, `infix`, `prefix`, `postfix`, `operator` | at the start of a line at the top of a file |
 | `higherThan`, `lowerThan`, `associativity`, `assignment`, `left`, `right`, `none` | in a `precedencegroup` |
@@ -215,8 +215,8 @@ end         = ";" | (a new line) | (before "}") | (the end of the file) ;
 ```
 
 - `export` goes before a declaration: `struct`, `union`, `recursive struct`,
-  `recursive union`, `enum`, `typealias`, `trait`, `extend`, `let`, `var`
-  and `async let`.
+  `recursive union`, `enum`, `typealias`, `recursive typealias`, `trait`,
+  `extend`, `let`, `var` and `async let`.
   `export extend` exports each function in the extension, and so does
   `export` before one of them. An extension that gives a trait has no
   `export`, outside or in.
@@ -315,7 +315,8 @@ choice      = choiceName [ "(" commas(choiceField) ")" ] ;
 choiceName  = "." lowerName | "nil" ;
 choiceField = lowerName ":" type [ "=" expr ]
             | type ;
-aliasDecl   = "typealias" upperName [ typeParams ] "=" type end ;
+aliasDecl   = [ "recursive" ] "typealias" upperName [ typeParams ] "="
+              type end ;
 ```
 
 - A field and a choice are declared with a dot, as they are read and
@@ -443,6 +444,7 @@ assignOp    = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "++=" | "&="
 
 ```ebnf
 expr        = operand { binaryOp operand }
+            | expr "as" type
             | expr "?" expr ":" expr
             | expr "..." ;
 operand     = ( "..." | "..<" ) operand
@@ -459,6 +461,9 @@ prefixOp    = "-" | "+" | "!" | "~" | (an operator declared prefix) ;
   group of `associativity: none`, as comparison is, two do not chain:
   `a < b < c` is an error. Two operators of groups that nothing orders
   need parentheses.
+- `a as T` is in `CastingPrecedence`, between `??` and the ranges, and
+  does not chain. The `as` is on the line of `a`. A `?` after `T` with
+  space on both sides is the operator `??` or `? :`, not `T`'s.
 - `cond ? a : b` is below every operator, and groups to the right:
   `a ? b : c ? d : e` is `a ? b : (c ? d : e)`.
 - `a...` is a range with no end of its own, and `...b` and `..<b` ones with

@@ -4558,7 +4558,7 @@ extend Bytes:Printable { let .text():Text { asciiText(self) } }
 // sees `quotingValue` and writes itself so, being value.tsugi\'s, which
 // core does not reach.
 let quotedText<T:Printable>(x:T):Bytes {
-  if T.name == \'Value\' {
+  if T.name == \'Value\' || T.name == \'Any\' {
     quotingValue = true
     let held = x.text()._bytes
     quotingValue = false
@@ -4571,8 +4571,62 @@ let quotedText<T:Printable>(x:T):Bytes {
   s
 }
 
-// Whether the `Value` whose text `quotedText` asks for is in a collection.
+// Whether the `Value` or `Any` whose text `quotedText` asks for is in a
+// collection.
 var quotingValue = false
+
+// Where an `Any` keeps its value, as the compilers alone fill and empty it:
+// a value of whatever type, a WebAssembly reference of the host\'s.
+struct AnyHeld {}
+
+// A value of any type, kept with its type: `Any(x)`, which the compilers
+// make of `anyText` or `anyPlain`. `a as T` is what it holds if that is a
+// `T`, and otherwise `nil`. `_key` says which type it is, `_name` names it
+// as `T.name` would, and `_text` writes it, quoted or not.
+struct Any {
+  ._key:Bytes,
+  ._name:Bytes,
+  ._text:(Bool):Bytes,
+  ._held:AnyHeld,
+}
+
+extend Any {
+  // The name of the type of what it holds, as `Type.name` gives it.
+  let .typeName:Bytes { ._name }
+}
+
+// Writes what it holds, as `say` would write that, or between quotes in a
+// collection, as the collection would.
+extend Any:Printable {
+  let .text():Text {
+    let quoting = quotingValue
+    quotingValue = false
+    textOf(._text(quoting))
+  }
+}
+
+// An `Any` of `x`, which can be written: `held` is `x` as the compilers
+// keep it.
+let anyText<T:Printable>(x:T, held:AnyHeld, key:Bytes, name:Bytes):Any {
+  let text = { (quoting:Bool) in
+    if quoting { quotedText(x) } else { x.text()._bytes }
+  }
+  Any(_key: key, _name: name, _text: text, _held: held)
+}
+
+// An `Any` of a value that cannot be written, which is written as the name
+// of its type between angle brackets.
+let anyPlain(held:AnyHeld, key:Bytes, name:Bytes):Any {
+  let text = { (quoting:Bool) in \'<\' ++ name ++ \'>\' }
+  Any(_key: key, _name: name, _text: text, _held: held)
+}
+
+// Whether `a` holds a value of the type whose key is `key`.
+let anyIs(a:Any, key:Bytes):Bool { a._key == key }
+
+// What `a as T` gives, as the compilers make it.
+let anySome<T>(x:T):T? { .some(x) }
+let anyNone<T>():T? { nil }
 
 // The number of the byte whose text is `s`: the byte itself, or `\\xNN`.
 let byteNumber(s:Bytes):I64 {

@@ -247,7 +247,7 @@ let main() {
 - A struct may be `recursive` too:
   [`recursive struct Tree`](struct.md#holding-its-own-type). Where no
   type of its own is wanted, a [`typealias`](type.md#typealias) can name
-  itself instead: `typealias Nest = [Nest]`.
+  itself instead: `recursive typealias Nest = [Nest]`.
 
 ## Generic unions
 

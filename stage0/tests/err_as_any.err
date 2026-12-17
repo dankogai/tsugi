@@ -1,0 +1,1 @@
+err_as_any.tsugi:3:12: error: an `Any` never holds an `Any`

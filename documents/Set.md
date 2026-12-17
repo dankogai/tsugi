@@ -229,7 +229,7 @@ let main() {
 ```
 
 A set may hold sets of its own type, without end, by an alias that names
-itself: `typealias VI = [VI:]` is a von Neumann number, the set of those
+itself: `recursive typealias VI = [VI:]` is a von Neumann number, the set of those
 before it. [type.md](type.md#typealias) has it.
 
 ## A sequence

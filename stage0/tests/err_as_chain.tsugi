@@ -1,0 +1,4 @@
+let main() {
+  let a = Any(1)
+  say(a as I64 as I64)
+}

@@ -1,0 +1,1 @@
+err_as_not_any.tsugi:2:9: error: `as` is asked of an `Any`, and this is Int64

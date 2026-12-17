@@ -1,0 +1,53 @@
+// `Any(x)` holds a value of any type with its type, and `a as T` gives it
+// back as a `T?`: `nil` if it is not one.
+struct Point { .x:I64, .y:I64 }
+
+recursive typealias VI = [VI:]
+
+let describe(a:Any):Bytes {
+  if let n = a as I64 { return 'an integer ' ++ n.text().bytes }
+  if let s = a as Bytes { return 'bytes ' ++ s }
+  if let p = a as Point { return 'a point at ' ++ p.x.text().bytes }
+  'something else: ' ++ a.typeName
+}
+
+let boxed<T>(x:T):Any { Any(x) }
+
+let main() {
+  let xs = [Any(1), Any('two'), Any(Point(x: 3, y: 4)), Any(2.5), Any([1, 2])]
+  for a in xs { say(describe(a)) }
+  say(xs)
+  say(xs[0] as I64 ?? 0, ' ', (xs[1] as I64) ?? -1)
+  // What is taken out is a copy, as what is put in is.
+  var ys = (xs[4] as [I64])!
+  ys.push(3)
+  say(ys, ' ', xs[4])
+  var zs = [1, 2]
+  let held = Any(zs)
+  zs.push(3)
+  say(held, ' ', zs)
+  // `Any` of an `Any` is that `Any`.
+  let again = Any(xs[0])
+  say(again.typeName, ' ', again)
+  // A type that names itself is one type however it is written.
+  let zero:VI = [:]
+  let one:VI = [zero:]
+  let deep:[[VI:]:] = [one:]
+  let v = Any(deep)
+  say(v.typeName, ' ', (v as VI)!.count, ' ', v)
+  // A function, which cannot be written, is written as its type.
+  let f = Any({ (n:I64) in n + 1 })
+  say(f, ' ', (f as (I64):I64)!(41))
+  // An Int32 is not an Int64.
+  say(boxed(I32(7)) as I64, ' ', boxed(I32(7)) as I32)
+  let none:I64? = nil
+  say(Any(true), ' ', Any(()), ' ', Any(F32(1.5)), ' ', Any(none))
+  let o = Any(Option<I64>.some(5))
+  say(o, ' ', o as I64?, ' ', o as I64)
+  let pair = Any((x: 1, y: 2))
+  say(pair, ' ', (pair as (I64, I64))!.0)
+  let m = Any([1: 'one'])
+  say(m, ' ', (m as [I64:Bytes])![1])
+  say(Any([Any(1), Any([Any('x')])]))
+  say(Any(12345678901234567890n), ' ', (Any(2n) as BigInt)! + 1n)
+}

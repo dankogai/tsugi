@@ -1,0 +1,19 @@
+an integer 1
+bytes two
+a point at 3
+something else: Float64
+something else: [Int64]
+[1, 'two', <Point>, 2.5, [1, 2]]
+1 -1
+[1, 2, 3] [1, 2]
+[1, 2] [1, 2, 3]
+Int64 1
+[[[VI:]:]:] 1 [[[:]:]:]
+<(Int64):Int64> 42
+nil some(7)
+true () 1.5 nil
+some(5) some(some(5)) nil
+(1, 2) 1
+[1: 'one'] some('one')
+[1, ['x']]
+12345678901234567890n 3n

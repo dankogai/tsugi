@@ -1,1 +1,1 @@
-err_alias_cycle.tsugi:1:1: error: `A`, which names itself, must be an array, a map, a set or another type with arguments: not an optional, a link or a function
+err_alias_cycle.tsugi:1:11: error: `A`, which names itself, must be an array, a map, a set or another type with arguments: not an optional, a link or a function

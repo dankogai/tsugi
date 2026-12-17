@@ -765,7 +765,12 @@ const grammar = {
         },
         {
           name: "storage.modifier.recursive.tsugi",
-          match: `${NB}recursive(?=\\s+(?:struct|union)${NA})`,
+          match: `${NB}recursive(?=\\s+(?:struct|union|typealias)${NA})`,
+        },
+        {
+          // `a as T`, which an `Any` is asked: `as` before a type.
+          name: "keyword.operator.cast.tsugi",
+          match: `${NB}as(?=[ \\t]+(?:${UP}|\\[|\\())`,
         },
         {
           name: "keyword.other.reserved.tsugi",

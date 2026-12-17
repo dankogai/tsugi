@@ -504,7 +504,7 @@ export let foldedAll(ts:[Type]):[Type] {
 }
 
 // `t` written out in full, each type by its full name.
-let typeKey(t:Type):Bytes {
+export let typeKey(t:Type):Bytes {
   match prune(t) {
     .arrayTy(elem) => \'[\' ++ typeKey(elem) ++ \']\',
     .adtTy(name, args, _) => {
@@ -1260,6 +1260,8 @@ export struct AliasDecl {
   .tparams:[TypeParam],
   .target:TypeExpr,
   .exported:Bool = false,
+  // Declared `recursive typealias`: it may name itself in what it holds.
+  .recursive:Bool = false,
 }
 
 // `T` or `T: Printable + Equatable`; bounds name the traits `T` must have.
@@ -4109,6 +4111,8 @@ let swiftGroups = [
 let rangeGroup = \'RangeFormationPrecedence\'
 // The group of `cond ? a : b`, below every operator but assignment.
 let ternaryGroup = \'TernaryPrecedence\'
+// The group of `a as T`.
+let castingGroup = \'CastingPrecedence\'
 
 // The operators that are declared from the start, and have functions as
 // declared ones do: those of core.
@@ -5010,9 +5014,12 @@ xt)
   // `(A, B):R` is not read as a function, but a tuple and what it is the
   // key of. One type in parentheses, or none, is no key that is written,
   // so `[(A):R]` and `[():R]` are arrays of functions.
-  var .typeIn(key:Bool):ast.TypeExpr {
+  // `cast` is set for the type of `a as T`, where a `?` with space on both
+  // sides is not the type\'s: `a as I64 ?? 0`.
+  var .typeIn(key:Bool, cast:Bool = false):ast.TypeExpr {
     var t = .typeAtom(key)
-    while .isOp(\'?\') || .isOp(\'??\') || .isOp(\'^\') {
+    while (.isOp(\'?\') || .isOp(\'??\') || .isOp(\'^\')) &&
+      !(cast && .tok().fix == .infix) {
       let twice = .tok().text == \'??\'
       let pos = .next().pos
       if .peek(-1).text == \'^\' {
@@ -6289,7 +6296,8 @@ ion
 
   // `typealias Name = Type` gives a type that exists another name, and
   // `typealias Name<T> = Type` one to each type that `Type` is for some `T`.
-  var .aliasDecl():ast.AliasDecl {
+  // `recursive` before it lets it name itself in what it holds.
+  var .aliasDecl(recursive:Bool = false):ast.AliasDecl {
     let pos = .next().pos
     let name = .declared(\'a name for the type\')
     let tparams = .typeParams()
@@ -6303,6 +6311,7 @@ ion
       pos: pos,
       tparams: tparams,
       target: target,
+      recursive: recursive,
     }
   }
 
@@ -7074,7 +7083,14 @@ prefix) {
     var lastText = \'\'
     while true {
       var g = \'\'
-      if let found = .infixAhead() { g = found } else { return l }
+      if .tok().kind == .lower && .tok().text == \'as\' && !.fresh() {
+        // `a as T`, unless `as` begins a line of its own.
+        g = castingGroup
+      } else if let found = .infixAhead() {
+        g = found
+      } else {
+        return l
+      }
       let text = .operator()
       let t = .tok()
       if let o = outer {
@@ -7097,6 +7113,16 @@ prefix) {
       }
       last = g
       lastText = text
+      if g == castingGroup {
+        // `a as T` is a call of `%as`, which the checker makes the value
+        // `a` holds as a `T?`. Nothing written can be named `%as`.
+        .i += 1
+        let pos = .tok().pos
+        let written = expression(pos, .writtenType(t: .typeIn(false, true)))
+        let callee = expression(t.pos, .varExpr(name: \'%as\'))
+        l = expression(t.pos, .callExpr(callee: callee, args: [l, written]))
+        continue
+      }
       if g == ternaryGroup {
         // `cond ? a : b` is `if cond { a } else { b }`. Between `?` and
         // `:` is any expression, and after `:` what binds tighter, or
@@ -8150,6 +8176,12 @@ prefix) {
         var d = .typeDecl(true)
         d.exported = exported
         .program.types.push(d)
+      } else if .tok().kind == .lower && .tok().text == \'recursive\' &&
+        .peek(1).kind == .kw && .peek(1).text == \'typealias\' {
+        .i += 1
+        var d = .aliasDecl(true)
+        d.exported = exported
+        .program.aliases.push(d)
       } else if .isKw(\'typealias\') {
         var d = .aliasDecl()
         d.exported = exported
@@ -8507,6 +8539,50 @@ export struct ImplInfo {
   .methods:[Bytes:Bytes] = [:],
 }
 
+// Whether the concrete type `given` implements `forTrait`, as the checker
+// would find: by an extension of its own, and what that asks of its
+// arguments. A self-named alias that it asks of again, of those in
+// `asking`, is taken to.
+export let implementsTrait(
+  info:Info,
+  forTrait:Bytes,
+  given:ast.Type,
+  var asking:[Bytes],
+):Bool {
+  let t = ast.folded(given)
+  match t {
+    .adtTy(name, _, _) => {
+      if ast.selfNamed.has(name) {
+        let duty = forTrait ++ \' \' ++ name
+        if ast.has(asking, duty) { return true }
+        asking.push(duty)
+        let yes = implementsTrait(info, forTrait, ast.opened(t), var asking)
+        asking.pop()
+        return yes
+      }
+    }
+    _ => {}
+  }
+  let open = ast.opened(t)
+  let head = ast.typeHead(open) ?? \'\'
+  if head == \'\' { return false }
+  if let impl = info.impls[implKey(forTrait, head)] {
+    let args = match open {
+      .adtTy(_, args, _) => args,
+      .arrayTy(elem) => [elem],
+      _ => [],
+    }
+    for i in 0 ..< impl.tparams.count {
+      let arg = args[ast.indexOf(impl.args, impl.tparams[i])]
+      for b in impl.bounds[i] {
+        if !implementsTrait(info, b, arg, var asking) { return false }
+      }
+    }
+    return true
+  }
+  false
+}
+
 // A top-level `let` or `var`. `ready` is false until its initializer has
 // been checked: the ones before it can be used there, the ones after cannot.
 export struct GlobalInfo { .ty:ast.Type, .mut:Bool, .ready:Bool }
@@ -8520,6 +8596,9 @@ export struct AliasInfo {
   .params:[Bytes] = [],
   .target:ast.TypeExpr,
   .found:AliasFound^,
+  // Declared `recursive typealias`, under the name `short`.
+  .recursive:Bool = false,
+  .short:Bytes = \'\',
 }
 
 // `ty` is what an alias stands for, in terms of its `params`, once that has
@@ -8529,6 +8608,8 @@ export struct AliasFound {
   .ty:ast.Type? = nil,
   .busy:Bool = false,
   .named:Bool = false,
+  // It is on the way round from one that names itself to itself.
+  .round:Bool = false,
 }
 
 export struct Info {
@@ -8709,6 +8790,16 @@ let rangeName = \'core.Range\'
 // one value or several.
 let writers = [\'core.say\', \'core.print\', \'core.warn\', \'core.eprint\']
 let stringName = \'core.Text\'
+// A value of any type with its type: `Any(x)`.
+let anyName = \'core.Any\'
+
+// Whether `t` is an `Any`.
+let isAnyType(t:ast.Type):Bool {
+  match ast.opened(t) {
+    .adtTy(name, _, _) => name == anyName,
+    _ => false,
+  }
+}
 let linkName = \'core.Link\'
 // The field that `a!` is of the optional `a`, and what `a?.b` calls the
 // value it asks for `b`, as parser.tsugi names them.
@@ -9682,7 +9773,13 @@ let isType(info:Info, full:Bytes):Bool {
   info.adts.has(full) || info.aliases.has(full)
 }
 
-// The type a `typealias` stands for.
+// The aliases being worked out, the outermost first.
+var aliasPath:[AliasInfo] = []
+
+// The type a `typealias` stands for. One that names itself in what it
+// holds, `recursive typealias VI = [VI:]`, is there a type of its own name,
+// which `ast.selfNamed` opens. Each alias on the way round must be
+// `recursive`.
 let aliasType(info:Info, a:AliasInfo):ast.Type {
   if let known = a.found^.ty { return known }
   if a.found^.busy {
@@ -9692,15 +9789,22 @@ let aliasType(info:Info, a:AliasInfo):ast.Type {
         \'`\' ++ a.name ++ \'`, which has type parameters, names itself\',
       )
     }
+    var round = false
+    for b in aliasPath {
+      if b.name == a.name { round = true }
+      if round { b.found^.round = true }
+    }
     a.found^.named = true
     return .adtTy(name: a.name, args: [])
   }
   a.found^.busy = true
+  aliasPath.push(a)
   let outer = selfType
   selfType = nil
   let ty = resolveType(info, a.mod, a.params, a.target)
   a.found^.ty = .some(ty)
   selfType = outer
+  aliasPath.pop()
   a.found^.busy = false
   if a.found^.named {
     var holds = true
@@ -9724,6 +9828,14 @@ let aliasType(info:Info, a:AliasInfo):ast.Type {
       )
     }
     ast.selfNamed[a.name] = ty
+  }
+  if a.found^.round && !a.recursive {
+    ast.fail(
+      a.pos,
+      \'`\' ++ a.name ++ \'` names itself: declare it `recursive typealias \' +\
++
+        a.short ++ \'`\',
+    )
   }
   ty
 }
@@ -9888,6 +10000,7 @@ let crossing(f:ast.FnDecl, sig:FnSig) {
 // Declares everything the program has, then checks every function.
 export let check(var program:ast.Program):Info {
   ast.selfNamed = [:]
+  aliasPath = []
   var info = Info()
   checkMore(var program, var info, true)
 }
@@ -10223,6 +10336,8 @@ let declareTypes(program:ast.Program, var info:Info) {
       pos: d.pos,
       target: d.target,
       found: AliasFound^(),
+      recursive: d.recursive,
+      short: d.short,
     }
   }
   for d in program.types {
@@ -14359,6 +14474,12 @@ e) {
         .record(var e, name, q, var fields, written, false, hint)
       }
       .callExpr(callee: callee, args: args, reads: reads) => {
+        match callee.node {
+          .varExpr(name: n) => {
+            if n == \'%as\' { return .castAs(var e, args) }
+          }
+          _ => {}
+        }
         for a in args {
           match a.node {
             .inoutExpr(e: place) => {
@@ -15167,6 +15288,30 @@ e) {
       }
       _ => {}
     }
+  }
+
+  // `a as T`: what the `Any` `a` holds, if it is a `T`.
+  var .castAs(var e:ast.Expr, given:[ast.Expr]):ast.Type {
+    var value = given[0]
+    let t = ast.opened(.expr(var value, nil, false))
+    if !isAnyType(t) {
+      ast.fail(
+        e.pos,
+        \'`as` is asked of an `Any`, and this is \' ++ ast.showType(t),
+      )
+    }
+    let written = ast.sure(.typeWritten(given[1]))
+    let of = resolveType(.info, .mod, .sig.tparams, written)
+    if isAnyType(of) {
+      ast.fail(given[1].pos, \'an `Any` never holds an `Any`\')
+    }
+    e.node = .callExpr(
+      callee: variable(e.pos, \'%as\'),
+      args: [value],
+      direct: .some(\'%as\'),
+      targs: [of],
+    )
+    .adtTy(name: \'core.Option\', args: [of])
   }
 
   // `e^`: what the link `e` links to, or else a link to `e`. One to a
@@ -17158,6 +17303,22 @@ a
         if builtin && !present(q) {
           ast.fail(e.pos, \'`\' ++ name ++ \'` has no `\' ++ from ++ \'`\')
         }
+      }
+      if named == anyName && labels.count == 0 && given.count == 1 {
+        // `Any(x)` holds `x` with its type; of an `Any`, it is that.
+        var x = given[0]
+        let t = .expr(var x, nil, false)
+        if isAnyType(t) {
+          e = x
+          return t
+        }
+        e.node = .callExpr(
+          callee: variable(e.pos, \'%any\'),
+          args: [x],
+          direct: .some(\'%any\'),
+          targs: [t],
+        )
+        return .adtTy(name: anyName, args: [])
       }
       if named == \'core.Text\' && labels.count == 0 && given.count == 1 {
         // `Text(x)` is the text of `x`, the work of `stringOf` in
@@ -19375,6 +19536,14 @@ let fault<T>(why:Bytes):T {
 // The interpreter itself is wrong.
 let bad<T>(what:Bytes):T { fault(\'the interpreter expected \' ++ what) }
 
+// What an `Any` holds, `held`, its last field: the value and its type.
+export let heldOf(held:Value):(Value, ast.Type) {
+  match held {
+    .function(.code(kept)) => (kept.captured[\'x\'] ?? .unit, kept.targs[0]),
+    _ => bad(\'what an Any holds\'),
+  }
+}
+
 // The same where no value is wanted.
 let wrong(what:Bytes) { raise(\'the interpreter expected \' ++ what) }
 
@@ -20848,6 +21017,44 @@ export extend Machine {
     if e.place >= 0 {
       .lendAll(lending(f, args, 0, given))
       .callWith(.calleeAt[e.place], substAllIn(targs, f), given)
+    } else if d == \'%any\' {
+      // `Any(x)`: `x` with its type, as core\'s `anyText` or `anyPlain`
+      // makes it. Where a compiled program keeps `x` as the host\'s, this
+      // keeps it with its type, for a World to hand it back by: see
+      // `heldOf`.
+      let t = substAllIn(targs, f)[0]
+      let key:Value = .bytes(ast.typeKey(ast.folded(t)))
+      let name:Value = .bytes(ast.showType(t))
+      share(given[0])
+      let held:Value = .function(.code(Fn {
+        name: \'%held\',
+        targs: [t],
+        captured: [\'x\': given[0]],
+      }))
+      var asking:[Bytes] = []
+      if check.implementsTrait(.info, \'core.Printable\', t, var asking) {
+        let c = .callees[\'core.anyText\'] ?? .callee(\'core.anyText\')
+        .callWith(c, [t], [given[0], held, key, name])
+      } else {
+        let c = .callees[\'core.anyPlain\'] ?? .callee(\'core.anyPlain\')
+        .callWith(c, [], [held, key, name])
+      }
+    } else if d == \'%as\' {
+      // `a as T`: what `a` holds if it is a `T`, or else `nil`.
+      let t = substAllIn(targs, f)[0]
+      let fields = match given[0] {
+        .record(_, fields) => fields,
+        _ => bad(\'an Any\'),
+      }
+      if bytesOf(fields[0]) == ast.typeKey(ast.folded(t)) {
+        let x = heldOf(fields[3]).0
+        share(x)
+        let c = .callees[\'core.anySome\'] ?? .callee(\'core.anySome\')
+        .callWith(c, [t], [x])
+      } else {
+        let c = .callees[\'core.anyNone\'] ?? .callee(\'core.anyNone\')
+        .callWith(c, [t], [])
+      }
     } else if d.startsWith(\'%\') {
       .give(.builtin(d, given))
     } else if d == \'array\' {
@@ -22393,6 +22600,10 @@ let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
         for k in liveOf(interp.fieldsOf(v)[0]).0 { add(k, args[0]) }
       } else if name == \'core.Link\' {
         add(interp.cellOf(v)^, args[0])
+      } else if name == \'core.Any\' {
+        // An `Any` is handed back as what it holds, as `say` shows it.
+        let (held, of) = interp.heldOf(interp.fieldsOf(v)[3])
+        return exporting(m, held, of)
       } else if name == \'core.Value\' {
         // A Value of the program is the Value it is: what it holds is
         // Values too.

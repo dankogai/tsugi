@@ -1,6 +1,6 @@
 // A typealias that names itself in what it holds: a von Neumann number is
-// the set of those before it, `typealias VI = [VI:]`.
-typealias VI = [VI:]
+// the set of those before it, `recursive typealias VI = [VI:]`.
+recursive typealias VI = [VI:]
 
 let next(n:VI):VI { n | [n:] }
 

@@ -1292,6 +1292,10 @@
           "match": "\\^"
         },
         {
+          "name": "keyword.operator.spread.tsugi",
+          "match": "(?:^\\s*(?!.*=>)|(?<=,|,\\s|[\\p{L}\\p{M}\\p{N}_)\\]>]\\()|(?<=\\[)(?<![\\p{L}\\p{M}\\p{N}_)\\]?!]\\[))\\.\\.\\.(?=[\\p{L}\\p{N}_$\\[({'\"\\-]|\\.\\p{L})"
+        },
+        {
           "match": "\\.\\.(?:(?!//)[./=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f])*",
           "captures": {
             "0": {
@@ -1327,7 +1331,7 @@
                 },
                 {
                   "name": "keyword.operator.assignment.compound.tsugi",
-                  "match": "(?:\\+\\+|&?\\*\\*|&?<<|&?>>|&?[-+*/]|[%&|~])=$"
+                  "match": "(?:\\+\\+|&?\\*\\*|&?<<|&?>>|&?[-+*/]|<\\||\\|>|[%&|~])=$"
                 },
                 {
                   "name": "keyword.operator.assignment.tsugi",
@@ -1344,6 +1348,10 @@
                 {
                   "name": "keyword.operator.concatenation.tsugi",
                   "match": "\\+\\+$"
+                },
+                {
+                  "name": "keyword.operator.merge.tsugi",
+                  "match": "(?:<\\||\\|>)$"
                 },
                 {
                   "name": "keyword.operator.bitwise.shift.tsugi",

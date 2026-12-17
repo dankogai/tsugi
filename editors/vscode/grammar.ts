@@ -88,6 +88,11 @@ const OPDOT = `[.${ASCII_OP}${ranges(heads)}${ranges(marks)}]`;
 const RUN = `(?!//)${OP1}(?:(?!//)${OPM})*`;
 const DOTRUN = `\\.\\.(?:(?!//)${OPDOT})*`;
 
+const AFTER = r`[\p{L}\p{M}\p{N}_)\]`;
+const SPREAD =
+  `(?:^\\s*(?!.*=>)|(?<=,|,\\s|${AFTER}>]\\()|(?<=\\[)(?<!${AFTER}?!]\\[))` +
+  r`\.\.\.(?=[\p{L}\p{N}_$\[({'"\-]|\.\p{L})`;
+
 const GENIN = r`(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*`;
 const GEN = `(<)(${GENIN})(>)`;
 const PREFIX = `(?:${LOWER}\\.)?${UPPER}(?:<${GENIN}>)?`;
@@ -857,6 +862,13 @@ const grammar = {
         { name: "keyword.operator.optional.tsugi", match: r`\?` },
         { name: "keyword.operator.reference.tsugi", match: r`\^` },
         {
+          // `...xs` is a spread in a call, after a comma, after a `[` that is no
+          // index, and first on a line that is no arm of a `match`. Any other
+          // is a range.
+          name: "keyword.operator.spread.tsugi",
+          match: SPREAD,
+        },
+        {
           // A run that begins with `..` may hold dots: `...`, `..<`.
           match: DOTRUN,
           captures: {
@@ -885,7 +897,7 @@ const grammar = {
                 },
                 {
                   name: "keyword.operator.assignment.compound.tsugi",
-                  match: r`(?:\+\+|&?\*\*|&?<<|&?>>|&?[-+*/]|[%&|~])=$`,
+                  match: r`(?:\+\+|&?\*\*|&?<<|&?>>|&?[-+*/]|<\||\|>|[%&|~])=$`,
                 },
                 { name: "keyword.operator.assignment.tsugi", match: r`=$` },
                 {
@@ -899,6 +911,10 @@ const grammar = {
                 {
                   name: "keyword.operator.concatenation.tsugi",
                   match: r`\+\+$`,
+                },
+                {
+                  name: "keyword.operator.merge.tsugi",
+                  match: r`(?:<\||\|>)$`,
                 },
                 {
                   name: "keyword.operator.bitwise.shift.tsugi",

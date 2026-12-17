@@ -36,6 +36,9 @@ it was `Set([3, 1])`, and the empty one as `[:]`. So is its type in
 - `a.merged(b) { key, x, y in x + y }`, where a function makes the value of a
   key of both, and `a.merge(b)`, which changes `a`.
 - `==` of two maps, whose values have it.
+- `xs.push(a, b)` and `xs.push(...ys)`, which put several at the end.
+- The extension for Visual Studio Code has a color for a spread, apart from a
+  range, and for `<|`, `|>` and what assigns them.
 
 ### Fixed
 

@@ -43,6 +43,7 @@ let main() {
 | `xs[i]`          | `T`     | the element at `i`, counted from zero                   |
 | `xs[i] = x`      |         | stores `x` at `i`                                       |
 | `xs.push(x)`     |         | adds `x` at the end                                     |
+| `xs.push(ys...)` |         | adds several, as `xs.push(1, 2)` or `xs.push(...ys)`    |
 | `xs.pop()`       | `T`     | removes the last element and returns it                 |
 | `xs.slice(a, b)` | `[T]`   | a new array of elements `a` up to but not including `b` |
 | `xs[a ..< b]`, `xs[a ... b]` | `[T]` | the same, by a [range](Range.md#a-slice) |

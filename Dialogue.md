@@ -1778,3 +1778,9 @@ asked for two changes: that `|>` keep the keys of the left map where they are,
 so that `options |>= defaults` only adds, and that the method be `merged`
 beside `merge`, as `sorted` is beside `sort`. In trying, it found that maps
 had no `==`. "Build it this way", Dan wrote.
+
+"Now check what is left to do for 0.2.0", Dan asked, and Claude wrote programs
+as somebody new to it would. `xs.push(...ys)`, which JavaScript has, was an
+error, for `push` took one value and no more; `Set([[1], [2]])` of a set of
+arrays did not say what had changed; and the colors took a spread for a range.
+"Fix all three", Dan wrote.

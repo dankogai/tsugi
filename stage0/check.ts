@@ -3151,6 +3151,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     Object.assign(e, made);
   }
 
+  // Whether `e`, alone in `Set(e)` of elements of type `elem`, is an array of
+  // the elements. If they are arrays themselves it is one of arrays.
+  function ofElements(e: Expr, elem: Type): boolean {
+    const want = prune(elem);
+    if (want.k !== "array") return prune(expr(e, want)).k === "array";
+    const within = prune(want.elem).k;
+    if (within === "array" || within === "meta") return false;
+    if (e.k === "array") return e.elems.some((x) => x.k === "array");
+    const t = prune(expr(e, want));
+    return t.k === "array" && prune(t.elem).k === "array";
+  }
+
   // `Set(a, b)`, which `[a:, b:]` is too, is the set of those, and `Set(...xs)`
   // that of the elements of `xs`: the work of `setOf` in core.tsugi.
   function setMade(e: Expr & { k: "ctor" }, hint: Type | undefined): Type {
@@ -3177,8 +3189,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const elem = env.get(f.tparams[0])!;
     const only = e.args[0] ?? e;
     if (
-      !e.std && e.args.length === 1 && !spreads(only) &&
-      prune(elem).k !== "array" && prune(expr(only, elem)).k === "array"
+      !e.std && e.args.length === 1 && !spreads(only) && ofElements(only, elem)
     ) {
       // It was the set of the elements of `xs` before 0.2.0.
       fail(
@@ -5379,6 +5390,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             e.args = [callee.e, ...e.args];
             e.callee = { k: "var", pos: callee.namePos, name: callee.name };
           }
+        }
+        if (
+          name === "%push" && (e.args.length !== 2 || spreads(e.args[1]))
+        ) {
+          // `xs.push(a, b)` and `xs.push(...ys)` are core.tsugi's.
+          const t = prune(expr(e.args[0]));
+          changed(e.args[0], "which `push` changes");
+          name = method(t, "_pushAll", e.callee.pos);
+          e.callee = { k: "var", pos: e.callee.pos, name: "_pushAll" };
         }
         // core, and the eval library, may call the runtime by a bare name.
         const home = mod.name + ".";

@@ -1780,7 +1780,7 @@ Built into `Bytes` and arrays, and called on a value:
 | `x.count`        | `Bytes` or `[T]` | `Int64`  | the number of bytes or elements                             |
 | `x.slice(a, b)`  | `Bytes` or `[T]` | the same | a new sequence of elements `a` up to but not including `b`  |
 | `x[r]`           | `Bytes` or `[T]` | the same | with `r` a `Range<Int64>`: `x.slice(a, b)` for `a ..< b`, and `x.slice(a, b + 1)` for `a ... b`; a start of `Int64::min` is 0, and an end through `Int64::max` is `x.count`, so `x[a...]` is `x.slice(a, x.count)` and `x[..<b]` is `x.slice(0, b)` |
-| `xs.push(x)`     | `[T]`            | nothing  | adds `x` at the end of `xs`                                 |
+| `xs.push(x)`     | `[T]`            | nothing  | adds `x` at the end of `xs`; also several, `xs.push(x, ...ys)` |
 | `xs.pop()`       | `[T]`            | `T`      | removes the last element of `xs` and returns it             |
 
 Another name for one of these types converts as the type does: with

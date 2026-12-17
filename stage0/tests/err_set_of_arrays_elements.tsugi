@@ -1,0 +1,2 @@
+// It was the set of [1] and [2] before 0.2.0.
+let s:Set<[I64]> = Set([[1], [2]])

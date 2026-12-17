@@ -159,8 +159,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `s.sorted(by: f)` and `s.sorted()`, by characters; and of a code
   point, a `U32`, `.name`, `.category`, `.isLetter` and the like,
   `.combining`, `.upper`, `.decomposition`, `.script` and `.hasProperty('Emoji')`
-- arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
-  and `xs.pop()`; changed anywhere with `xs.splice(i, n, ys...)` and
+- arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`,
+  `xs.push(x, ...ys)` and `xs.pop()`; changed anywhere with `xs.splice(i, n, ys...)` and
   `xs.unshift(ys...)`, and searched with `xs.indexOf(x)`,
   `xs.lastIndexOf(x)`, `xs.includes(x)`, `xs.find(f)`, `xs.findIndex(f)`,
   `xs.findLast(f)` and `xs.findLastIndex(f)`, as JavaScript's are

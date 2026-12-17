@@ -5591,6 +5591,9 @@ extend Array<T> {
     spliceValues(var self, start, deleteCount, items)
   }
 
+  // `push(a, b)` and `push(...xs)`. `push(x)`, of one, is built in.
+  var ._pushAll(items:T...) { for x in items { .push(x) } }
+
   // Puts `items` before the first element, in their order.
   var .unshift(items:T...) {
     let _ = spliceValues(var self, 0, 0, items)

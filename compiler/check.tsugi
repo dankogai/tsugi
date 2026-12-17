@@ -7208,6 +7208,13 @@ extend Checker {
       }
       _ => {}
     }
+    if name == .some('%push') && (args.count != 2 || ast.spreads(args[1])) {
+      // `xs.push(a, b)` and `xs.push(...ys)` are core.tsugi's.
+      let t = ast.prune(.infer(var args[0]))
+      .changed(args[0], 'which `push` changes')
+      name = .some(.method(t, '_pushAll', callee.pos))
+      callee = variable(callee.pos, '_pushAll')
+    }
     let called = name ?? ''
     // core, and the eval library, may call the runtime by a bare name.
     let home = .mod.name ++ '.'
@@ -8155,6 +8162,29 @@ extend Checker {
     ast.expr(pos, .blockExpr(stmts: [init], tail: .some(made)))
   }
 
+  // Whether `e`, alone in `Set(e)` of elements of type `elem`, is an array of
+  // the elements. If they are arrays themselves it is one of arrays.
+  var .ofElements(e:ast.Expr, elem:ast.Type):Bool {
+    var only = e
+    let want = ast.prune(elem)
+    let within = match want {
+      .arrayTy(inner) => ast.kind(ast.prune(inner)),
+      _ => '',
+    }
+    if within == '' {
+      return ast.kind(ast.prune(.expr(var only, .some(want), false))) == 'array'
+    }
+    if within == 'array' || within == 'meta' { return false }
+    if let .arrayExpr(elems: elems) = e.node {
+      for x in elems { if let .arrayExpr = x.node { return true } }
+      return false
+    }
+    match ast.prune(.expr(var only, .some(want), false)) {
+      .arrayTy(inner) => ast.kind(ast.prune(inner)) == 'array',
+      _ => false,
+    }
+  }
+
   // `Set(a, b)`, which `[a:, b:]` is too, is the set of those, and `Set(...xs)`
   // that of the elements of `xs`: the work of `setOf` in core.tsugi.
   var .setOf(
@@ -8190,10 +8220,7 @@ extend Checker {
       }
     }
     if !std && given.count == 1 && !ast.spreads(given[0]) {
-      var only = given[0]
-      let elem = targs[0]
-      if ast.kind(ast.prune(elem)) != 'array' &&
-        ast.kind(ast.prune(.expr(var only, .some(elem), false))) == 'array' {
+      if .ofElements(given[0], targs[0]) {
         // It was the set of the elements of `xs` before 0.2.0.
         ast.fail(
           e.pos,

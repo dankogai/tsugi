@@ -1,0 +1,2 @@
+let rows = [[1], [2]]
+let s:Set<[I64]> = Set(rows)

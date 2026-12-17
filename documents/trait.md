@@ -564,7 +564,7 @@ let main() {
 
 ```text
 0: some(7)
-1: some(x)
+1: some('x')
 2: 2
 3: 1
 4: 7
@@ -632,10 +632,10 @@ let main() {
 ```
 
 ```text
-0: [3, 9, 4]
+0: ["3", "9", "4"]
 1: some(9)
 2: 1
-3: some(b)
+3: some('b')
 4: some(2.5)
 5: some(s)
 ```
@@ -706,8 +706,8 @@ let main() {
 1: [1, 2, 3]
 2: [0.5, 1.0]
 3: [1.5, 2.0, 2.5]
-4: [1 2.5, 1 3.5, no. 2.5, no. 3.5]
-5: [2 items, 2 items]
+4: ["1 2.5", "1 3.5", "no. 2.5", "no. 3.5"]
+5: ["2 items", "2 items"]
 ```
 
 - `s.map { $0.count }` makes `U` an `Int64` and
@@ -785,8 +785,8 @@ let main() {
 
 ```text
 0: ([3.5, 2.5, 1.5], 3.5)
-1: [b, a, c]
-2: [z, z, z]
+1: ['b', 'a', 'c']
+2: ['z', 'z', 'z']
 ```
 
 - A subscript is known by what it takes, not by a name: the type's
@@ -999,7 +999,7 @@ let main() {
 
 ```text
 0: (3, c)
-1: [c, b, a]
+1: ['c', 'b', 'a']
 2: (30, -1)
 ```
 
@@ -1074,7 +1074,7 @@ let main() {
 1: false
 2: true
 3: false
-4: some(new)
+4: some('new')
 5: [1.10, 1.2]
 ```
 

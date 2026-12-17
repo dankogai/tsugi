@@ -315,7 +315,7 @@ echo "ok   tsugi says how it is used, and what it lacks"
 echo 'say(Sys::version, " ", Sys::env("TSUGI_TEST_SYS"))' >"$work/sys.tsugi"
 got=$(TSUGI_TEST_SYS=given TSUGI_WASM="$work/build/3.wasm" \
   "$root/bin/tsugi" run "$work/sys.tsugi")
-want=$(sed -n 's/^const VERSION = "\(.*\)";$/\1 some(given)/p' \
+want=$(sed -n 's/^const VERSION = "\(.*\)";$/\1 some("given")/p' \
   "$root/stage0/main.ts")
 if [ "$got" != "$want" ]; then
   echo "FAIL Sys::version and the environment: $got, not $want" >&2

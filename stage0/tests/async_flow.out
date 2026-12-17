@@ -1,7 +1,7 @@
-(ok, 6)
+('ok', 6)
 negative
-(too big, 200)
-(ok, 6)
+('too big', 200)
+('ok', 6)
 negative
 negative
 8

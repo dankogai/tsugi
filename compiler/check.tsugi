@@ -4055,6 +4055,24 @@ extend Checker {
     }
   }
 
+  // Whether the one argument of `s.mapped(...)` is a function: a closure,
+  // or a name, a field or a call whose type is one.
+  var .givesFunction(var e:ast.Expr):Bool {
+    let named = match e.node {
+      .lambdaExpr => return true,
+      .varExpr => true,
+      .fieldExpr => true,
+      .callExpr => true,
+      .staticExpr => true,
+      _ => false,
+    }
+    if !named { return false }
+    match ast.prune(.infer(var e)) {
+      .fnTy => true,
+      _ => false,
+    }
+  }
+
   // Refuses to change what `e` holds, which `how` says, when the variable
   // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
   // and `xs.push(v)`; and when it is a value that no variable holds, such
@@ -7192,6 +7210,12 @@ extend Checker {
                 m = long
                 labels[n] = ''
               }
+            }
+            if m == 'mapped' && isNamed(t, 'core.Set') && given.count == 1 {
+              // `s.mapped { f }` and `s.mapped(f)` are core.tsugi's
+              // `_mappedBy`; `s.mapped(v)` gives each element the value `v`.
+              var one = given[0]
+              if .givesFunction(var one) { m = '_mappedBy' }
             }
             name = .some(.method(t, m, namePos))
             if .isProperty(t, m) && !reads {

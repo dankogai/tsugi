@@ -24,4 +24,4 @@ false
 true
 true
 true
-some(here)
+some('here')

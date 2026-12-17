@@ -53,7 +53,7 @@ let main() {
 ```
 
 ```text
-(TSUGI!, true)
+("TSUGI!", true)
 ```
 
 ## stage0
@@ -271,9 +271,9 @@ let main() {
 0: 42!
 1: 本語
 2: nave
-3: some(café)
+3: some("café")
 4: nil
-5: some(次😀)
+5: some("次😀")
 6: nil
 7: plain ASCII
 ```
@@ -363,7 +363,7 @@ let main() {
 
 ```text
 0: (some(true), some(true), some(false), nil)
-1: (home, page /a, refused)
+1: ("home", "page /a", "refused")
 2: one code point
 ```
 
@@ -509,7 +509,7 @@ let main() {
 13: ǅemal’s Όσος File, They're 1st
 14: Élan vital
 15: éLAN
-16: [é, x]
+16: ["é", "x"]
 ```
 
 | Written                | Is                                                          |
@@ -647,7 +647,7 @@ let main() {
 1: true false
 2: some(1) some(3) nil
 3: some(3)
-4: [a, b, c, café]
+4: ["a", "b", "c, café"]
 5: false true
 6: false true
 7: a→b→c
@@ -745,10 +745,10 @@ let main() {
 ```text
 0: tab\t\"quoted\" caf\u{00e9} \u{01f600}
 1: true
-2: some(次😀)
+2: some("次😀")
 3: nil
 4: caf%C3%A9%20%26%20%E6%AC%A1
-5: some(café &)
+5: some("café &")
 6: nil
 ```
 

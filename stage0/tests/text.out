@@ -16,16 +16,16 @@ nil
 some(4)
 some(3)
 nil
-[a, b, , c]
+['a', 'b', '', 'c']
 4
-[, a, ]
+['', 'a', '']
 1
-[one, two, three]
-[abc]
-[, a]
-[one, two, , four]
+['one', 'two', 'three']
+['abc']
+['', 'a']
+['one', 'two', '', 'four']
 4
-[no newline]
+['no newline']
 0
 1
 a, b, c
@@ -61,4 +61,4 @@ y=2
 [12a] nil
 [1.5] nil
 [--1] nil
-[a, b]
+['a', 'b']

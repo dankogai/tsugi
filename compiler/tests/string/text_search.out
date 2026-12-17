@@ -12,12 +12,12 @@
 8: false
 9: some(5) false false
 10: false true
-11: some(4) [café , ] some(5)
+11: some(4) ["café ", ""] some(5)
 12: 3 some(2)
 12: false
-13: [👨‍👩‍👧 , ]
+13: ["👨‍👩‍👧 ", ""]
 14: nil some(1)
-15: false [a, b]
-16: [a, b, , c, ] [abc]
+15: false ["a", "b"]
+16: ["a", "b", "", "c", ""] ["abc"]
 16: 1
-17: true [café , ]
+17: true ["café ", ""]

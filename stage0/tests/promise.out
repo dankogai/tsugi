@@ -3,15 +3,15 @@ true
 false
 true
 main ends
-(awaited, 21)
+('awaited', 21)
 []
-(then, 42)
+('then', 42)
 5
 [1, 2, 3]
 at once
 at once too
 fast
 second
-(timer, 1)
-(timer, 3)
-(timer, 5)
+('timer', 1)
+('timer', 3)
+('timer', 5)

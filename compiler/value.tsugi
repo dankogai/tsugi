@@ -35,11 +35,22 @@ let valueName(full:Bytes):Bytes {
 
 let valueTexts(xs:[Value]):Bytes {
   var shown:[Bytes] = []
-  for x in xs { shown.push(x.text().bytes) }
+  for x in xs { shown.push(valueQuoted(x)) }
   shown.joined(separator: ', ')
 }
 
-// As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `(1, 2)`, and a
+// As a value stands in a collection, a tuple or the fields of another:
+// a Text between double quotes and Bytes between single, as a program
+// writes them, and any other as `say` shows it.
+let valueQuoted(v:Value):Bytes {
+  match v {
+    .string(s) => quoted(s._bytes, 34),
+    .bytes(b) => quoted(b.text().bytes, 39),
+    _ => valueText(v),
+  }
+}
+
+// As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `("a", 2)`, and a
 // struct as its name with its fields, `Point(1, 2)`; a BigInt, which is
 // one, as its number.
 extend Value:Printable {
@@ -61,15 +72,15 @@ let valueText(v:Value):Bytes {
       if keys.count == 0 { return '[:]' }
       var shown:[Bytes] = []
       for i in 0 ..< keys.count {
-        shown.push(keys[i].text().bytes ++ ': ' ++
-          values[i].text().bytes)
+        shown.push(valueQuoted(keys[i]) ++ ': ' ++
+          valueQuoted(values[i]))
       }
       '[' ++ shown.joined(separator: ', ') ++ ']'
     }
     .set(xs) => {
       if xs.count == 0 { return '[:]' }
       var shown:[Bytes] = []
-      for x in xs { shown.push(x.text().bytes ++ ':') }
+      for x in xs { shown.push(valueQuoted(x) ++ ':') }
       '[' ++ shown.joined(separator: ', ') ++ ']'
     }
     .record(of, fields) => {

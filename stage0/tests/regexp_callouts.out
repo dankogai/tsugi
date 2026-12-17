@@ -17,23 +17,23 @@ error: group 3 has two names
 [12] [ab]
 /a(?C1)b(?C"x")c/ 0:abc
 true
-[1@2/1, 0one@4/1, 0one@3/1, 2@2/1]
+['1@2/1', '0one@4/1', '0one@3/1', '2@2/1']
 true
-[a`b]
+['a`b']
 true
-[a'b]
+['a\'b']
 true
-[a"b]
+['a"b']
 true
-[a^b]
+['a^b']
 true
-[a%b]
+['a%b']
 true
-[a#b]
+['a#b']
 true
-[a$b]
+['a$b']
 true
-[a}b]
+['a}b']
 bc
 de
 1

@@ -18,7 +18,7 @@ print(CSV::write([["word", "said"], ["a,b", "say \"hi\""]]))
 ```
 
 ```text
-0: ok([[name, age], [Dan, 30], [Lee, Ann, 25]])
+0: ok([["name", "age"], ["Dan", "30"], ["Lee, Ann", "25"]])
 1: Dan is 30
 1: Lee, Ann is 25
 word,said
@@ -62,8 +62,8 @@ say("3: ", CSV::records("name,age\nDan,30,tall\nBob"))
 ```text
 0: err(line 2: a quote is not closed)
 1: err(line 1: text after a closing quote)
-2: ok([[a, b], [1, 2]])
-3: ok([[name: Dan, age: 30], [name: Bob]])
+2: ok([["a", "b"], ["1", "2"]])
+3: ok([["name": "Dan", "age": "30"], ["name": "Bob"]])
 ```
 
 ## Writing

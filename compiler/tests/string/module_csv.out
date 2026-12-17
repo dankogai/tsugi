@@ -1,11 +1,10 @@
-0: ok([[name, age], [Dan, 30]])
-1: ok([[a, b,c, say "hi"], [x, two
-lines]])
-2: ok([[a, b], [1, 2]])
-3: ok([[], [], [, ]])
+0: ok([["name", "age"], ["Dan", "30"]])
+1: ok([["a", "b,c", "say \"hi\""], ["x", "two\nlines"]])
+2: ok([["a", "b"], ["1", "2"]])
+3: ok([[], [], ["", ""]])
 4: err(line 1: a quote is not closed)
 5: err(line 1: text after a closing quote)
-6: ok([[name: Dan, age: 30], [name: Ann, age: 25], [name: Bob]])
+6: ok([["name": "Dan", "age": "30"], ["name": "Ann", "age": "25"], ["name": "Bob"]])
 "a,b",c
 "say ""hi""","two
 lines"

@@ -295,7 +295,7 @@ let main() {
 
 ```text
 0: 6
-1: [one, two]
+1: ['one', 'two']
 ```
 
 Inside parentheses and brackets line ends mean nothing, and the last item of
@@ -497,7 +497,7 @@ let main() {
 0: green
 1: true
 2: true
-3: [red, green]
+3: [red:, green:]
 ```
 
 A union with fields gets none of that until the program says how, with an
@@ -626,7 +626,7 @@ let main() {
 ```text
 0: 1
 1: one
-2: (1, one, 2.5)
+2: (1, 'one', 2.5)
 3: 3
 4: 2
 5: 2
@@ -1341,14 +1341,14 @@ let main() {
 ```
 
 ```text
-0: [one, two, one]
+0: ['one', 'two', 'one']
 1: one
 2: 2
-3: [ann: 32, bob: 27, cy: 5]
+3: ['ann': 32, 'bob': 27, 'cy': 5]
 4: some(27)
 5: nil
 6: 33
-8: [ann, cy]
+8: ['ann':, 'cy':]
 9: 2
 10: true
 ```
@@ -1382,7 +1382,7 @@ let main() {
 0: 32
 2: no zoe
 3: 0
-4: (some(31), nil)
+4: (some("31"), nil)
 5: 28
 ```
 
@@ -1405,9 +1405,9 @@ let main() {
 ```
 
 ```text
-0: [ann: 31, bob: 28, cat: 40]
-1: [ann: 31, bob: 27, cat: 40]
-2: [ann: 31, bob: 28, cat: 40]
+0: ['ann': 31, 'bob': 28, 'cat': 40]
+1: ['ann': 31, 'bob': 27, 'cat': 40]
+2: ['ann': 31, 'bob': 28, 'cat': 40]
 ```
 
 A map
@@ -1445,7 +1445,7 @@ let main() {
 0: [6, 2, 8, 2, 10]
 1: 12
 2: 10
-3: [bob]
+3: ['bob']
 4: [3:, 1:, 4:, 5:]
 5: true
 6: 5
@@ -1676,7 +1676,7 @@ let main() {
 1: ï naïve
 2: 👨‍👩‍👧 evïan
 3: some(3) false
-4: [naïve, 👨‍👩‍👧]
+4: ["naïve", "👨‍👩‍👧"]
 5: NAÏVE 👨‍👩‍👧!
 ```
 

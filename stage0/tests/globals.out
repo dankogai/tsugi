@@ -8,7 +8,7 @@ some(2)
 3007
 3
 13
-[x, y]
+['x', 'y']
 local
 7
 hello

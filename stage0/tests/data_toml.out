@@ -59,31 +59,31 @@ syntax(1: expected a key)
 syntax(4: expected the end of the line)
 syntax(514: arrays more than 512 deep)
 -- written
-(of, nil)
+('of', nil)
 [:]
-(of, 42)
+('of', 42)
 [:]
-(of, [1])
+('of', [1])
 [:]
-(of, [:])
+('of', [:])
 [:]
-(of, ["a":nil,"b":[nil,1],"c":["d":nil]])
+('of', ["a":nil,"b":[nil,1],"c":["d":nil]])
 b = ["", 1]
 
 [c]
 ["b":["",1],"c":[:]]
-(of, ["s":"a\"b\\c\n\t\u0001","i":-7,"f":0x1.8p0,"w":0x1p+1])
+('of', ["s":"a\"b\\c\n\t\u0001","i":-7,"f":0x1.8p0,"w":0x1p+1])
 s = "a\"b\\c\n\t\u0001\u007f"
 i = -7
 f = 1.5
 w = 2.0
 ["s":"a\"b\\c\n\t\u0001","i":-7,"f":0x1.8p0,"w":0x1p+1]
-(of, ["k":.Data("AQID"),"e":.Ext("1AEC"),"d":.Date(0x1p-1),"n":.Date(nan)])
+('of', ["k":.Data("AQID"),"e":.Ext("1AEC"),"d":.Date(0x1p-1),"n":.Date(nan)])
 k = "AQID"
 e = "1AEC"
 d = 1970-01-01T00:00:00.5Z
 ["k":"AQID","e":"1AEC","d":.Date(0x1p-1)]
-(of, ["x":nan,"y":-0x0p0,"z":0x1.b1ae4d6e2ef5p+69,"p":inf,"m":-inf,"t":true])
+('of', ["x":nan,"y":-0x0p0,"z":0x1.b1ae4d6e2ef5p+69,"p":inf,"m":-inf,"t":true])
 x = nan
 y = -0.0
 z = 1e+21
@@ -91,7 +91,7 @@ p = inf
 m = -inf
 t = true
 ["x":nan,"y":-0x0p0,"z":0x1.b1ae4d6e2ef5p+69,"p":inf,"m":-inf,"t":true]
-(of, [1:"one",true:"t",[1]:"k","a b":1,"":2,"a.b":3,"A-z_9":4])
+('of', [1:"one",true:"t",[1]:"k","a b":1,"":2,"a.b":3,"A-z_9":4])
 1 = "one"
 true = "t"
 "[1]" = "k"
@@ -100,7 +100,7 @@ true = "t"
 "a.b" = 3
 A-z_9 = 4
 ["1":"one","true":"t","[1]":"k","a b":1,"":2,"a.b":3,"A-z_9":4]
-(of, ["a":[["x":1],2],"b":[[:],[:]],"c":[],"d":[[["x":1]]]])
+('of', ["a":[["x":1],2],"b":[[:],[:]],"c":[],"d":[[["x":1]]]])
 a = [{ x = 1 }, 2]
 c = []
 d = [[{ x = 1 }]]
@@ -109,7 +109,7 @@ d = [[{ x = 1 }]]
 
 [[b]]
 ["a":[["x":1],2],"c":[],"d":[[["x":1]]],"b":[[:],[:]]]
-(of, ["t":[["in":["a":1],"list":[["b":2],["c":["d":3]]]]],"z":1])
+('of', ["t":[["in":["a":1],"list":[["b":2],["c":["d":3]]]]],"z":1])
 z = 1
 
 [[t]]
@@ -125,7 +125,7 @@ b = 2
 [t.list.c]
 d = 3
 ["z":1,"t":[["in":["a":1],"list":[["b":2],["c":["d":3]]]]]]
-(of, ["a":["b":["c":["d":1],"e":2],"f":["g h":["i":[1,[2]]]]]])
+('of', ["a":["b":["c":["d":1],"e":2],"f":["g h":["i":[1,[2]]]]]])
 [a]
 
 [a.b]

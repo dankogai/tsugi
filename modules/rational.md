@@ -105,7 +105,7 @@ say("3: ", names[2.over(4)], " ", names[1.over(3)])
 0: [(-7/2), (10/3), (7/2), (4/1)]
 1: [4, -4, 3, 4] [3, -4, 3, 4]
 2: (1/7) (-1/7) 3
-3: some(half) nil
+3: some("half") nil
 ```
 
 ## Infinite, and nan

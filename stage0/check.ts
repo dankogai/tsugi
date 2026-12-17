@@ -2777,6 +2777,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
 
+  // Whether the one argument of `s.mapped(...)` is a function: a closure,
+  // or a name, a field or a call whose type is one.
+  function givesFunction(e: Expr): boolean {
+    if (e.k === "lambda") return true;
+    if (!["var", "field", "call", "static"].includes(e.k)) return false;
+    return prune(expr(e)).k === "fn";
+  }
+
   // Refuses to change what `e` holds, which `how` says, when the variable
   // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
   // and `xs.push(v)`; and when it is a value that no variable holds, such
@@ -5378,6 +5386,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               spelled = callee.name;
               callee.name = long;
               e.labels = e.labels!.map((l, i) => i === n ? "" : l);
+            }
+            if (
+              callee.name === "mapped" && t.k === "adt" &&
+              t.name === "core.Set" && e.args.length === 1 &&
+              givesFunction(e.args[0])
+            ) {
+              // `s.mapped { f }` and `s.mapped(f)` are core.tsugi's
+              // `_mappedBy`; `s.mapped(v)` gives each element the value `v`.
+              callee.name = "_mappedBy";
             }
             name = method(t, callee.name, callee.namePos);
             if (isProperty(t, callee.name) && !e.reads) {

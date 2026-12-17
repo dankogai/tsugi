@@ -25,7 +25,7 @@ let main() {
 ```
 
 ```text
-0: [ada: 37, bob: 41, cy: 29]
+0: ['ada': 37, 'bob': 41, 'cy': 29]
 1: 3
 2: some(41)
 3: nil
@@ -34,7 +34,7 @@ let main() {
 6: true
 7: true
 8: false
-9: [ada, cy]
+9: ['ada':, 'cy':]
 10: [37, 29]
 11: 0
 ```
@@ -54,7 +54,7 @@ let main() {
 | `m.merged(n, f)` | `[K:V]` | both, with `f(k, v, w)` for a key of both             |
 | `m.merge(n, f)` |        | the same, changing `m`                                  |
 | `m == n`       | `Bool`   | whether they have the same keys with equal values       |
-| `m.keys()`     | `[K]`    | a new array of the keys                                 |
+| `m.keys()`     | `[K:]`   | a new [set](Set.md) of the keys, in their order         |
 | `m.values()`   | `[V]`    | a new array of the values, in the order of their keys   |
 
 - `m[k]` is an [optional](Optional.md), since the key may not be there.
@@ -103,12 +103,12 @@ let main() {
 ```
 
 ```text
-0: [host: localhost, port: 8080, user: ada]
-1: [port: 8080, user: ada, host: localhost]
-2: [port: 8080, user: ada, log: off]
-3: [tea: 3, coffee: 7, water: 1]
-4: [tea: 0, coffee: 7, water: 1]
-5: [tea: 3, coffee: 5]
+0: ['host': 'localhost', 'port': '8080', 'user': 'ada']
+1: ['port': '8080', 'user': 'ada', 'host': 'localhost']
+2: ['port': '8080', 'user': 'ada', 'log': 'off']
+3: ['tea': 3, 'coffee': 7, 'water': 1]
+4: ['tea': 0, 'coffee': 7, 'water': 1]
+5: ['tea': 3, 'coffee': 5]
 6: true
 ```
 
@@ -157,8 +157,10 @@ let main() {
 2: 15
 ```
 
-`m.keys()` and `m.values()` are new arrays, so the map can be changed
-inside a loop over one of them.
+`m.keys()` is a new [set](Set.md), and `m.values()` a new array, so the
+map can be changed inside a loop over one of them. The keys are a set as
+the keys of a map are: each is there once. `m.keys().array()` is them as an
+array.
 
 ## A sequence
 
@@ -176,8 +178,8 @@ let main() {
 ```
 
 ```text
-0: [apples: 3, pears: 0, plums: 12]
-1: [apples, plums]
+0: ['apples: 3', 'pears: 0', 'plums: 12']
+1: ['apples', 'plums']
 2: 15
 ```
 
@@ -194,7 +196,7 @@ let main() {
 ```
 
 ```text
-[the: 3, cat: 1, and: 2, hat: 1, bat: 1]
+['the': 3, 'cat': 1, 'and': 2, 'hat': 1, 'bat': 1]
 ```
 
 ## Keys
@@ -232,9 +234,9 @@ let main() {
 ```
 
 ```text
-0: some(origin)
+0: some('origin')
 1: nil
-2: some(east)
+2: some('east')
 ```
 
 - Equal keys must have equal hashes. A hash says nothing without `==`,
@@ -257,7 +259,7 @@ let main() {
 ```
 
 ```text
-0: [a: 2, b: 1]
+0: ['a': 2, 'b': 1]
 1: [(1, 2): 2, (2, 1): 1]
 ```
 

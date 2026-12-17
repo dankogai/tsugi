@@ -300,7 +300,7 @@ let main() {
 ```text
 0: true
 1: false
-2: some(a pair)
+2: some('a pair')
 ```
 
 ## Keys in order
@@ -522,9 +522,9 @@ let main() {
 ```
 
 ```text
-0: (24, 83a2696407a47461677392a161c0cb3ff8000000000000c3)
+0: (24, '83a2696407a47461677392a161c0cb3ff8000000000000c3')
 1: true
-2: (18, a3626964076474616773826161f6f93e00f5)
+2: (18, 'a3626964076474616773826161f6f93e00f5')
 3: ["id":7,"tags":["a",nil],0x1.8p0:true]
 4: some(syntax(1: the bytes end before the value does))
 ```
@@ -575,7 +575,7 @@ let main() {
 ```
 
 ```text
-0: (Ext, .Ext("wkkBAAAAAAAAAAA="))
+0: ("Ext", .Ext("wkkBAAAAAAAAAAA="))
 1: c249010000000000000000
 2: c40bc249010000000000000000
 3: [.Ext("1AUH"),.Date(0x1.c2p+11)]

@@ -34,7 +34,7 @@ true
 true
 true
 201
-some(one)
+some('one')
 true
 two hundred
 32767

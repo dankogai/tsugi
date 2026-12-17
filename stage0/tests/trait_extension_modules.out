@@ -1,9 +1,9 @@
 3
-some(x)
+some('x')
 1 of 3
 2
 some(7)
 holds of 3
-some(x)
+some('x')
 holds of 2
 some(7)

@@ -22,7 +22,7 @@ let main() {
 0: 0.2.0 wasi
 1: wasi wasm32
 2: nil nil
-3: [.]
+3: ["."]
 4: no home
 5: false
 6: Int64 [Float64] Text

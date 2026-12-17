@@ -21,7 +21,7 @@ let main() {
 0: ok(42.195)
 1: ok(())
 2: ok(42)
-3: err(1:8: argument 1 of `double` must be Int64, found Float64)
+3: err("1:8: argument 1 of `double` must be Int64, found Float64")
 4: ok([2, 4, 6])
 5: 70
 ```
@@ -82,7 +82,7 @@ let main() {
 3: ok(())
 20
 4: ok(Point(10, 2))
-5: err(1:1: unknown variable `count`)
+5: err("1:1: unknown variable `count`")
 6: ok(())
 7: ok(10)
 ```
@@ -130,7 +130,7 @@ let main() {
 
 ```text
 0: a record of core.Tuple2, 2 fields
-2: [a: 1]
+2: ["a": 1]
 1: the choice core.Option.some of 2.5
 2: <function>
 ```
@@ -169,18 +169,18 @@ let main() {
 ```
 
 ```text
-0: err(1:1: unknown variable `nope`)
-1: err(1:1: index out of range)
-2: err(1:3: division by zero)
-3: err(1:1: the number does not fit in Int8)
-4: err(1:27: operand of `/` must be Int64, found Float64)
+0: err("1:1: unknown variable `nope`")
+1: err("1:1: index out of range")
+2: err("1:3: division by zero")
+3: err("1:1: the number does not fit in Int8")
+4: err("1:27: operand of `/` must be Int64, found Float64")
 5: ok(())
 6: ok(4)
 7: ok(())
-8: err(2:3: index out of range)
-9: err(1:1: cannot make an array of -1)
+8: err("2:3: index out of range")
+9: err("1:1: cannot make an array of -1")
 1
-10: err(exit(3))
+10: err("exit(3)")
 ```
 
 - A trap in a function that an earlier piece declared has the line and
@@ -222,7 +222,7 @@ let main() {
 0: ok(())
 1: ok(50000)
 2: ok(())
-3: err(1:26: calls nest too deeply)
+3: err("1:26: calls nest too deeply")
 4: ok(3)
 ```
 
@@ -257,7 +257,7 @@ let main() {
 1: ok(ok(21))
 2: ok(ok(()))
 3: ok(40)
-4: ok(err(1:1: unknown variable `base`))
+4: ok(err("1:1: unknown variable `base`"))
 5: ok(43)
 ```
 
@@ -300,7 +300,7 @@ let main() {
 0: ok(())
 1: ok(12)
 2: ok(())
-3: err(1:5: cannot find module `nowhere` at nowhere.tsugi)
+3: err("1:5: cannot find module `nowhere` at nowhere.tsugi")
 ```
 
 - A World loads a module once. One that does not check is not kept, and
@@ -394,7 +394,7 @@ let main() {
 2: ok(5)
 3: ok(0)
 4: ok(10)
-5: err(1:25: what this waits for has not come, and nothing is left to run)
+5: err("1:25: what this waits for has not come, and nothing is left to run")
 ```
 
 - What a piece puts off without waiting for it, as `then` does above, runs

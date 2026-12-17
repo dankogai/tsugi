@@ -31,7 +31,7 @@ let main() {
 
 ```text
 0: ok(3)
-1: err(division by zero)
+1: err('division by zero')
 2: got 3
 4: division by zero
 5: true
@@ -113,7 +113,7 @@ let main() {
 
 ```text
 0: ok(())
-1: err(negative)
+1: err('negative')
 ```
 
 ## Files

@@ -23,7 +23,7 @@ log: assigned
 log: field
 true
 false
-[seen, also]
+['seen':, 'also':]
 there
 some nothing
 log: argument
@@ -34,7 +34,7 @@ log: printed
 true
 stored 6
 ok(())
-err(negative)
+err('negative')
 stored 7
 true
 some(())

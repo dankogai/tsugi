@@ -15,7 +15,7 @@ worked out 4
 (11, 22)
 plain 1 0
 deep 3
-[a, b]
+['a', 'b']
 1=one
 two=2
 three=3
@@ -24,7 +24,7 @@ four=4
 twin=twin
 Pair<Bytes, Int64>
 0
-[a, b]
+['a', 'b']
 0
 [1=2, 3=4]
 some([1])

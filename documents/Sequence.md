@@ -205,12 +205,12 @@ let main() {
 6: sat cat the
 7: [1, 2, 0, 3]
 8: hlloé
-9: [to, be, or, to, be, not]
+9: ['to', 'be', 'or', 'to', 'be', 'not']
 10: [[1, 2, 3], [5, 6, 7]]
 11: b+a
 12: [1, 1, 3, 4, 5] some(1) some(5)
 13: [4, 3, 2, 1] some(u)
-14: [-1.0, 0.5, 2.5] some(fig) nil
+14: [-1.0, 0.5, 2.5] some('fig') nil
 ```
 
 ### `Joinable`
@@ -250,8 +250,8 @@ let main() {
 ```
 
 ```text
-0: some(a)
-1: some(b)
+0: some('a')
+1: some('b')
 2: nil
 3: some(1)
 4: [20, 30]
@@ -283,7 +283,7 @@ let main() {
 ```
 
 ```text
-0: [apples, plums]
+0: ['apples', 'plums']
 1: 15
 2: [4, 2]
 ```

@@ -46,6 +46,8 @@ let main() {
 | `s.intersection(t)`  | `[T:]`    | the elements of both; also `s & t`                |
 | `s.difference(t)`    | `[T:]`    | those of `s` that `t` does not have; also `s ~ t` |
 | `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
+| `s.mapped(v)`        | `[T:V]`   | a new [map](#a-map-of-the-elements) of each element to `v` |
+| `s.mapped { f }`     | `[T:V]`   | a new map of each element `x` to `f(x)`           |
 
 - The elements are what the keys of a [map](Map.md) may be: types that
   are `Hashable`, and so `Equatable`.
@@ -117,6 +119,36 @@ let main() {
 Two sets are equal when they have the same elements, in whatever order
 they were put in.
 
+## A map of the elements
+
+`s.mapped(v)` is a [map](Map.md) whose keys are the elements, in their
+order, each with the value `v`: a count of each to begin with, or a flag.
+Given a function, it is called with each element, and the value is what it
+gives.
+
+```typescript
+let main() {
+  let beasts = ["rhino":, "camel":, "snake":]
+  var seen = beasts.mapped(0)
+  seen["snake"]! += 1
+  say("0: ", seen)
+  say("1: ", beasts.mapped(value: false))
+  say("2: ", beasts.mapped { $0.count })
+}
+```
+
+```text
+0: ["rhino": 0, "camel": 0, "snake": 1]
+1: ["rhino": false, "camel": false, "snake": false]
+2: ["rhino": 5, "camel": 5, "snake": 5]
+```
+
+`s.mapped(v)` and `s.mapped(value: v)` are the same. Where what is given is
+a function, a closure or a name of one, each element has what it gives:
+the value of every key is then never the function itself. An `async`
+closure gives a [promise](Promise.md) for each, which may be awaited:
+`s.mapped(async { await fetch($0) })`.
+
 ## Operators
 
 `a | b` is `a.union(b)`, `a & b` is `a.intersection(b)` and `a ~ b` is
@@ -169,10 +201,10 @@ let main() {
 ```
 
 ```text
-0: [the:, cat:, saw:, other:]
+0: ['the':, 'cat':, 'saw':, 'other':]
 1: 4
 2: [3, 3, 3, 5]
-3: [other]
+3: ['other']
 4: [3:, 5:]
 ```
 

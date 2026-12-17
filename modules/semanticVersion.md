@@ -15,7 +15,7 @@ say("3: ", SemanticVersion::parse("1.2"), " ", SemanticVersion::parse("v1.2.3"))
 ```
 
 ```text
-0: 1 [beta, 2] [build, 7] true
+0: 1 ["beta", "2"] ["build", "7"] true
 1: true
 2: 1.2.3 1.3.0 2.0.0
 3: nil nil

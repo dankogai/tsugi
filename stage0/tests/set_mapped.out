@@ -1,0 +1,8 @@
+['ox': 0, 'cat': 2, 'mouse': 0]
+['ox': false, 'cat': false, 'mouse': false]
+['ox': 20, 'cat': 30, 'mouse': 50]
+['ox': 2, 'cat': 3, 'mouse': 5]
+['ox': 'ox!', 'cat': 'cat!', 'mouse': 'mouse!']
+[1: [0], 2: [0]]
+[:]
+[1: 1, 4: 16]

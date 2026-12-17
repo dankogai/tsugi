@@ -1,6 +1,5 @@
 ok(())
-ok(hello
-)
+ok('hello\n')
 ok(())
 true
 80000

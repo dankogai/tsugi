@@ -25,7 +25,7 @@ let main() {
 ```
 
 ```text
-0: (1, one)
+0: (1, 'one')
 1: 1
 2: one
 3: 42
@@ -135,7 +135,7 @@ let main() {
 2: true
 3: true
 4: false
-5: some(origin)
+5: some('origin')
 6: (Int64, Bytes)
 ```
 

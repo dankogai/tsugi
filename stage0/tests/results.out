@@ -1,10 +1,10 @@
 ok(1234)
-err(not a digit: x)
-err(no digits)
+err('not a digit: x')
+err('no digits')
 the number 42
 nothing, because not a digit:  
 ok(321)
-err(no digits)
+err('no digits')
 true
 false
 true
@@ -16,7 +16,7 @@ nil
 line 3 is empty
 ab
 ok(3)
-err(3 is odd)
-err(5 is odd)
-ok(err(inner))
-[ok(1), err(not a digit: b), ok(3)]
+err('3 is odd')
+err('5 is odd')
+ok(err('inner'))
+[ok(1), err('not a digit: b'), ok(3)]

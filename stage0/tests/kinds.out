@@ -6,7 +6,7 @@ true
 [red, green]
 true
 yellow
-[red, green, yellow]
+[red:, green:, yellow:]
 25
 3
 1!

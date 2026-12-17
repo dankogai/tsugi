@@ -137,7 +137,7 @@ let main() {
 ```text
 one 2 three
 0: [1.5, 2.5]
-1: (tsugi, 2026)
+1: ('tsugi', 2026)
 ```
 
 Nothing is buffered: what they write has been handed to the host when
@@ -273,7 +273,7 @@ let main() {
 
 ```text
 0: [0, 10, 20, 30]
-1: [, a, ab]
+1: ['', 'a', 'ab']
 2: tsugi
 3: abcdefghijklmnopqrstuvwxyz
 ```
@@ -376,8 +376,8 @@ let main() {
 ```text
 0: ok(())
 1: ok(144)
-2: err(1:8: argument 1 of `square` must be Int64, found Float64)
-3: err(1:1: unknown function `square`)
+2: err("1:8: argument 1 of `square` must be Int64, found Float64")
+3: err("1:1: unknown function `square`")
 ```
 
 A program has `World`, `eval` and `global`, and the compiler and

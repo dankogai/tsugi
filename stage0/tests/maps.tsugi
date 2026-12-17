@@ -96,7 +96,7 @@ let main() {
   }
   say(squares.count)
   var sum = 0
-  let ks = squares.keys()
+  let ks = squares.keys().array()
   i = 0
   while i < ks.count {
     match squares[ks[i]] {

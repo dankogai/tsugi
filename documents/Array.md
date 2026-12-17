@@ -197,14 +197,17 @@ let main() {
 0: true
 1: true
 2: true
-3: [[a], [b, c]]
-4: some(first)
+3: [['a'], ['b', 'c']]
+4: some('first')
 ```
 
 `[T]` is `Equatable`, `Comparable`, `Printable` and `Hashable` when `T`
 is: equal when the length and elements are, ordered element by element
-with a prefix coming first, and printed as `[a, b, c]`. An array that is
-the key of a [map](Map.md) must not be changed while it is in the map.
+with a prefix coming first, and printed as `[a, b, c]`. A `Text` in it is
+printed between double quotes and `Bytes` between single quotes, as a
+program writes them: `["a b", "c"]` and `[['a'], ['b', 'c']]`. An array
+that is the key of a [map](Map.md) must not be changed while it is in the
+map.
 
 ## A sequence
 

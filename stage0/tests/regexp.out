@@ -86,10 +86,10 @@ f$$
 -a-b-c-
 a$9 $<none> $c
 f0o
-[a, b, c, , d]
-[a, b, c]
-[]
-[, a, ]
+['a', 'b', 'c', '', 'd']
+['a', 'b', 'c']
+['']
+['', 'a', '']
 world
 11
 world hello

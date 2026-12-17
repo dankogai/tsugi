@@ -1,7 +1,7 @@
 1
 one
 2.5
-(1, one, 2.5)
+(1, 'one', 2.5)
 42
 tsugi
 42
@@ -21,7 +21,7 @@ true
 true
 origin
 2
-[(a, 1)]
+[('a', 1)]
 (Int64, Bytes)
 (Bytes, Int64)
 [(Int64, Float64)]

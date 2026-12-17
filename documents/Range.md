@@ -480,8 +480,8 @@ let main() {
 0: (a...z, 26, true, false)
 abcd
 1: afkpuz
-2: [upper, lower, lower, lower, lower, blank, digit]
-3: (s...z, 8, ASCII, past it)
+2: ['upper', 'lower', 'lower', 'lower', 'lower', 'blank', 'digit']
+3: (s...z, 8, 'ASCII', 'past it')
 4: (136, 255)
 ```
 

@@ -113,7 +113,7 @@ let main() {
 9: TSUGI
 10: ([false, false, true, false, true, true, true, false], true)
 11: c
-12: (9, ok!, a space, another)
+12: (9, 'ok!', 'a space', 'another')
 13: (1, true)
 14: (a, c, false)
 ```
@@ -211,13 +211,13 @@ to this''')
 
 ```text
 0: tab\t\xe6\xac\xa1\n
-1: some(tab	A!)
+1: some('tab\tA!')
 2: nil
 3: it's "quoted"
 4: 3
 roses are red
   violets are 'blue'
-5: [roses are red,   violets are 'blue']
+5: ['roses are red', '  violets are \'blue\'']
 6: joined to this
 ```
 
@@ -262,14 +262,14 @@ let main() {
 ```
 
 ```text
-0: [name, tsugi]
+0: ['name', 'tsugi']
 1: true
 2: some(7)
 3: nil
 4: some(6)
 5: a, b, c
-6: [, a, ]
-7: [one, two, three]
+6: ['', 'a', '']
+7: ['one', 'two', 'three']
 ```
 
 - An empty `part` is at the start, at the end, and found wherever the
@@ -343,9 +343,9 @@ let main() {
 0: aGk/
 1: aGk_
 2: aGk=
-3: some(hi?)
-4: some(hi)
-5: some(hi)
+3: some('hi?')
+4: some('hi')
+5: some('hi')
 6: nil
 ```
 
@@ -375,8 +375,8 @@ let main() {
 ```text
 0: 68693f
 1: 68693F
-2: some(hi?)
-3: some(jk)
+2: some('hi?')
+3: some('jk')
 4: nil
 ```
 
@@ -404,8 +404,8 @@ let main() {
 0: a%20b%26c%3Dd%2Fe
 1: 100%25
 2: /my%20docs/a%20b.txt
-3: some(a b/c)
-4: some(plain+text)
+3: some('a b/c')
+4: some('plain+text')
 5: nil
 ```
 
@@ -487,7 +487,7 @@ let main() {
 
 ```text
 0: (some(true), some(true), some(false), nil)
-1: (home, page /a, refused)
+1: ('home', 'page /a', 'refused')
 2: the key
 ```
 

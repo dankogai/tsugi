@@ -9,11 +9,11 @@ some(1) some(3) false
 some(4) some(2)
 some(1) some(3)
 nil nil
-some(pear) true
+some('pear') true
 nil nil false
 var a = [1, 2, 3] => ok(())
-a.splice(1, 5) => err(1:1: slice out of range)
-a.splice(4, 0) => err(1:1: slice out of range)
-a.splice(1, 0 - 1) => err(1:1: slice out of range)
+a.splice(1, 5) => err("1:1: slice out of range")
+a.splice(4, 0) => err("1:1: slice out of range")
+a.splice(1, 0 - 1) => err("1:1: slice out of range")
 a.splice(1, 1, 7, 8) => ok([2])
 a => ok([1, 7, 8, 3])

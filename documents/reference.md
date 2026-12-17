@@ -462,7 +462,7 @@ members or more, and at most eight.
   swaps `x` and `y`.
 - A member cannot be assigned to: `t.0 = 1` is an error.
 - A tuple is `Printable`, `Equatable`, `Comparable` and `Hashable` when
-  all its members are. It is printed as `(1, one)`, without names, and
+  all its members are. It is printed as `(1, "one")`, without names, and
   ordered by its first member, then its second, and so on.
 - A tuple is a value, as a struct is.
 - `(p, q)` is a [pattern](#patterns) for a tuple in `match` and `if let`.
@@ -1089,6 +1089,13 @@ trait Printable  { let .text():Text }
 | `a >= b`   | `!a.less(b)`           |
 | `say(x)` | writing out `x.text()` |
 | `x.toString()` `Text(x)` | `x.text()`             |
+
+In what an array, a map, a set, a tuple, an optional or a result
+writes, a `Text` is between double quotes and `Bytes` between single
+quotes, as a program writes them, with `\`, the quote and each control
+character escaped: `say(["a b", "c\n"])` writes `["a b", "c\n"]`, and
+`say(('x', 1))` writes `('x', 1)`. A `Text` or `Bytes` of its own is
+written as it is.
 
 The operands are evaluated once each, left first, whichever way round `less`
 is then called. `Comparable` refines `Equatable`: what is put in order is
@@ -2074,6 +2081,8 @@ each at most once, in the order they were first put in.
 | `s.intersection(t)`, `s & t` | `[T:]` | a new set of the elements of both          |
 | `s.difference(t)`, `s ~ t` | `[T:]` | a new set of the elements of `s` not in `t` |
 | `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
+| `s.mapped(v)`        | `[T:V]`   | a new map of each element to `v`; `s.mapped(value: v)` too |
+| `s.mapped { f }`     | `[T:V]`   | a new map of each element `x` to `f(x)`, called in order |
 
 `Set(xs)` of an array `xs` is an error, unless the type says that the elements
 are arrays: it is `[xs:]`, the set of the one array, or `[...xs:]`.
@@ -2111,7 +2120,7 @@ Equal keys must have equal `hashValue`s, which says nothing without
 | `m.count`          | `Int64`       | the number of keys                                          |
 | `m.has(k)`         | `Bool`        | whether `m` has the key                                     |
 | `m.remove(k)`      | `Bool`        | takes the key out; whether it was there                     |
-| `m.keys()`         | `[K]`    | a new array of the keys                                     |
+| `m.keys()`         | `[K:]`   | a new set of the keys, in their order                       |
 | `m.values()`       | `[V]`    | a new array of the values, in the order of their keys       |
 | `m <\| n`, `m \|> n` | `[K:V]` | a new map of the entries of both; a key of both has the value of `n`, or of `m` |
 | `m.merged(n, resolver)` | `[K:V]` | the same, where `resolver(k, v, w)` makes the value of a key of both; without one, `m <\| n` |

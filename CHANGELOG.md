@@ -5,6 +5,33 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.3.0, not released yet
+
+One thing a program may have to be changed for:
+
+- **`m.keys()` is a set**, `[K:]`, of the keys in the order they were first
+  set, where it was an array. A loop over it, `count`, and the functions of
+  a sequence, `sorted()` among them, are as they were; what takes a key by
+  its place, `m.keys()[0]`, is written `m.keys().array()[0]`.
+
+And what a program writes is different:
+
+- **A `Text` in an array, a map, a set or a tuple is between double quotes**,
+  and `Bytes` between single quotes, as a program writes them:
+  `say(["a b", "c"])` writes `["a b", "c"]`, where it wrote `[a b, c]`, and
+  `["🦏":, "🐪":]` is written so, where it was `[🦏:, 🐪:]`. `\`, the quote
+  and each control character are escaped: `['tab\t']`. So is what an
+  optional and a result hold, `some("x")` and `err("why")`, and what a
+  `World` gives back, `err("1:4: expected an expression, ...")`. A `Text`
+  or `Bytes` of its own is written as it was.
+
+### Added
+
+- `s.mapped(v)` of a set, a map of each element to `v`:
+  `beasts.mapped(0)`, `s.mapped(value: false)`. Given a function, the value
+  of each is what it gives for it, `s.mapped { $0.count }`, and of an
+  `async` closure a promise.
+
 ## 0.2.0, 2026-12-17
 
 Two things a program may have to be changed for:

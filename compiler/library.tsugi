@@ -12394,6 +12394,24 @@ extend Checker {
     }
   }
 
+  // Whether the one argument of `s.mapped(...)` is a function: a closure,
+  // or a name, a field or a call whose type is one.
+  var .givesFunction(var e:ast.Expr):Bool {
+    let named = match e.node {
+      .lambdaExpr => return true,
+      .varExpr => true,
+      .fieldExpr => true,
+      .callExpr => true,
+      .staticExpr => true,
+      _ => false,
+    }
+    if !named { return false }
+    match ast.prune(.infer(var e)) {
+      .fnTy => true,
+      _ => false,
+    }
+  }
+
   // Refuses to change what `e` holds, which `how` says, when the variable
   // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
   // and `xs.push(v)`; and when it is a value that no variable holds, such
@@ -15551,6 +15569,13 @@ a
                 m = long
                 labels[n] = \'\'
               }
+            }
+            if m == \'mapped\' && isNamed(t, \'core.Set\') && given.count == 1 \
+{
+              // `s.mapped { f }` and `s.mapped(f)` are core.tsugi\'s
+              // `_mappedBy`; `s.mapped(v)` gives each element the value `v`.
+              var one = given[0]
+              if .givesFunction(var one) { m = \'_mappedBy\' }
             }
             name = .some(.method(t, m, namePos))
             if .isProperty(t, m) && !reads {
@@ -22356,11 +22381,22 @@ let valueName(full:Bytes):Bytes {
 
 let valueTexts(xs:[Value]):Bytes {
   var shown:[Bytes] = []
-  for x in xs { shown.push(x.text().bytes) }
+  for x in xs { shown.push(valueQuoted(x)) }
   shown.joined(separator: \', \')
 }
 
-// As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `(1, 2)`, and a
+// As a value stands in a collection, a tuple or the fields of another:
+// a Text between double quotes and Bytes between single, as a program
+// writes them, and any other as `say` shows it.
+let valueQuoted(v:Value):Bytes {
+  match v {
+    .string(s) => quoted(s._bytes, 34),
+    .bytes(b) => quoted(b.text().bytes, 39),
+    _ => valueText(v),
+  }
+}
+
+// As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `("a", 2)`, and a
 // struct as its name with its fields, `Point(1, 2)`; a BigInt, which is
 // one, as its number.
 extend Value:Printable {
@@ -22382,15 +22418,15 @@ let valueText(v:Value):Bytes {
       if keys.count == 0 { return \'[:]\' }
       var shown:[Bytes] = []
       for i in 0 ..< keys.count {
-        shown.push(keys[i].text().bytes ++ \': \' ++
-          values[i].text().bytes)
+        shown.push(valueQuoted(keys[i]) ++ \': \' ++
+          valueQuoted(values[i]))
       }
       \'[\' ++ shown.joined(separator: \', \') ++ \']\'
     }
     .set(xs) => {
       if xs.count == 0 { return \'[:]\' }
       var shown:[Bytes] = []
-      for x in xs { shown.push(x.text().bytes ++ \':\') }
+      for x in xs { shown.push(valueQuoted(x) ++ \':\') }
       \'[\' ++ shown.joined(separator: \', \') ++ \']\'
     }
     .record(of, fields) => {

@@ -66,12 +66,12 @@ let main() {
 
 ```text
 1: main ends
-0: (fast, 1)
-0: (fast, 2)
-0: (slow, 1)
-0: (fast, 3)
-0: (slow, 2)
-0: (slow, 3)
+0: ('fast', 1)
+0: ('fast', 2)
+0: ('slow', 1)
+0: ('fast', 3)
+0: ('slow', 2)
+0: ('slow', 3)
 ```
 
 The program ends when nothing waits any more: here after `main` has
@@ -260,7 +260,7 @@ async let main() {
 ```text
 0: (false, false)
 1: 42
-2: [a, b]
+2: ['a', 'b']
 3: b
 ```
 

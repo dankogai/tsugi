@@ -228,14 +228,14 @@ let main() {
 0: P1DT2H3M4.25S
 0: -PT5M
 1: inf
-2: (PT1H30M, some(PT1H30M))
-2: (P2W, some(P14D))
-2: (P1DT12H, some(P1DT12H))
-2: (PT90M, some(PT1H30M))
-2: (pt0,5s, some(PT0.5S))
-2: (-PT5M, some(-PT5M))
-2: (P1M, nil)
-2: (1h30m, nil)
+2: ("PT1H30M", some(PT1H30M))
+2: ("P2W", some(P14D))
+2: ("P1DT12H", some(P1DT12H))
+2: ("PT90M", some(PT1H30M))
+2: ("pt0,5s", some(PT0.5S))
+2: ("-PT5M", some(-PT5M))
+2: ("P1M", nil)
+2: ("1h30m", nil)
 ```
 
 Written:

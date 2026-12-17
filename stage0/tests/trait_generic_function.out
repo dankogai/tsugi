@@ -1,11 +1,11 @@
 [3]
 [2.5, 2.5]
-[seven]
+['seven']
 [true, true]
 note=42 note=2.5
 a box a box
 fresh
-(one, 1)
+('one', 1)
 fresh
 kept+1+true
 kept+1+true

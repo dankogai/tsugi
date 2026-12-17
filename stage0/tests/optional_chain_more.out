@@ -2,7 +2,7 @@
 5
 ()
 [3]
-some(6)
+some("6")
 3
 62
 big
@@ -11,7 +11,7 @@ six
 some(2)nil
 some(1)
 200
-3some(4)
+3some("4")
 some(9)
 [3, 5, 1, 8, 9]
 6

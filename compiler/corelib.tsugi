@@ -4538,6 +4538,45 @@ extend Bool:Printable {
 // may not be UTF-8. `bs.escape()` makes them so.
 extend Bytes:Printable { let .text():Text { asciiText(self) } }
 
+// What a collection writes for an element, a key or a value `x`: a Text
+// between double quotes and a Bytes between single quotes, as a program
+// writes them, and anything else as its text. Between the quotes `\\`, the
+// quote and each control character are escaped.
+let quotedText<T:Printable>(x:T):Bytes {
+  let s = x.text()._bytes
+  if T.name == \'Text\' { return quoted(s, 34) }
+  if T.name == \'Bytes\' { return quoted(s, 39) }
+  s
+}
+
+// `s` between two of the quote `q`, with `\\`, `q` and each control
+// character in it escaped: `\\n`, `\\t`, `\\r` and `\\0`, or else `\\u{XXXX}`
+// in a Text and `\\xNN` in Bytes.
+let quoted(s:Bytes, q:I64):Bytes {
+  let digits = \'0123456789abcdef\'
+  var out:[Byte] = [Byte(q)]
+  var i = 0
+  while i < s.count {
+    let c = I64(s[i])
+    if c == q || c == 92 {
+      out.push(Byte(92))
+      out.push(s[i])
+    } else if c >= 32 && c != 127 {
+      out.push(s[i])
+    } else if q == 34 || escapeShort(c) >= 0 {
+      escapeCodePoint(var out, c)
+    } else {
+      out.push(Byte(92))
+      out.push(Byte(120))
+      out.push(digits[c >> 4])
+      out.push(digits[c & 15])
+    }
+    i += 1
+  }
+  out.push(Byte(q))
+  bytes(out)
+}
+
 // The Text of `bs`, which is ASCII; anything else traps.
 let asciiText(bs:Bytes):Text {
   var i = 0
@@ -4558,7 +4597,7 @@ extend Array<T:Printable>:Printable {
     var i = 0
     while i < self.count {
       if i > 0 { out = out ++ \', \' }
-      out = out ++ self[i].text()._bytes
+      out = out ++ quotedText(self[i])
       i = i + 1
     }
     textOf(out ++ \']\')
@@ -4759,7 +4798,7 @@ extend Option<T:Printable>:Printable {
   let .text():Text {
     textOf(match self {
       nil => \'nil\',
-      .some(x) => \'some(\' ++ x.text()._bytes ++ \')\',
+      .some(x) => \'some(\' ++ quotedText(x) ++ \')\',
     })
   }
 }
@@ -4805,8 +4844,8 @@ extend Result<T:Equatable, E:Equatable>:Equatable {
 extend Result<T:Printable, E:Printable>:Printable {
   let .text():Text {
     textOf(match self {
-      .ok(x) => \'ok(\' ++ x.text()._bytes ++ \')\',
-      .err(x) => \'err(\' ++ x.text()._bytes ++ \')\',
+      .ok(x) => \'ok(\' ++ quotedText(x) ++ \')\',
+      .err(x) => \'err(\' ++ quotedText(x) ++ \')\',
     })
   }
 }
@@ -5142,8 +5181,28 @@ extend Map<K:Hashable, V> {
 }
 
 extend Map<K, V> {
-  // The keys, in the order they were first set.
-  let .keys():[K] {
+  // The keys, a set in the order they were first set. It is made of the
+  // map\'s own table, and no key is hashed again.
+  let .keys():[K:] {
+    var marks:[Bool] = []
+    var i = 0
+    while i < .allKeys.count {
+      marks.push(true)
+      i = i + 1
+    }
+    Set {
+      index: Map {
+        allKeys: .allKeys,
+        allValues: marks,
+        live: .live,
+        slots: .slots,
+        count: .count,
+      },
+    }
+  }
+
+  // The keys as an array, in the order they were first set.
+  let ._keys():[K] {
     var out:[K] = []
     var i = 0
     while i < .allKeys.count {
@@ -5188,8 +5247,8 @@ extend Map<K:Printable, V:Printable>:Printable {
     while i < self.allKeys.count {
       if self.live[i] {
         if out.count > 1 { out = out ++ \', \' }
-        out = out ++ self.allKeys[i].text()._bytes ++ \': \' ++
-          self.allValues[i].text()._bytes
+        out = out ++ quotedText(self.allKeys[i]) ++ \': \' ++
+          quotedText(self.allValues[i])
       }
       i = i + 1
     }
@@ -6104,34 +6163,51 @@ extend Set<T:Hashable> {
   // The elements of either.
   let .union(other:Set<T>):Set<T> {
     var out = Set<T>()
-    for x in .index.keys() { out.index[x] = true }
-    for x in other.index.keys() { out.index[x] = true }
+    for x in .index._keys() { out.index[x] = true }
+    for x in other.index._keys() { out.index[x] = true }
+    out
+  }
+
+  // A map of each element to `value`, in their order: `s.mapped(0)`,
+  // `s.mapped(value: \'\')`. Given a function, `s.mapped { $0.count }`, the
+  // value of each is what the function gives for it: the compilers call
+  // `._mappedBy` for that.
+  let .mapped<V>(value:V):[T:V] {
+    var out:[T:V] = [:]
+    for x in .index._keys() { out[x] = value }
+    out
+  }
+
+  // A map of each element to `value(x)`, called once for each, in order.
+  let ._mappedBy<V>(value:(T):V):[T:V] {
+    var out:[T:V] = [:]
+    for x in .index._keys() { out[x] = value(x) }
     out
   }
 
   // The elements of both.
   let .intersection(other:Set<T>):Set<T> {
     var out = Set<T>()
-    for x in .index.keys() { if other.index.has(x) { out.index[x] = true } }
+    for x in .index._keys() { if other.index.has(x) { out.index[x] = true } }
     out
   }
 
   // The elements that `other` does not have.
   let .difference(other:Set<T>):Set<T> {
     var out = Set<T>()
-    for x in .index.keys() { if !other.index.has(x) { out.index[x] = true } }
+    for x in .index._keys() { if !other.index.has(x) { out.index[x] = true } }
     out
   }
 
   // Whether `other` has every element of this one.
   let .isSubset(other:Set<T>):Bool {
-    for x in .index.keys() { if !other.index.has(x) { return false } }
+    for x in .index._keys() { if !other.index.has(x) { return false } }
     true
   }
 }
 
 extend Set<T>:Sequence<T> {
-  let .iterator():Iterator<T> { .index.keys().iterator() }
+  let .iterator():Iterator<T> { .index._keys().iterator() }
 }
 
 // Sets are equal when they have the same elements, in whatever order.
@@ -6143,9 +6219,9 @@ extend Set<T:Printable>:Printable {
   let .text():Text {
     if .count == 0 { return textOf(\'[:]\') }
     var out = \'[\'
-    for x in .index.keys() {
+    for x in .index._keys() {
       if out.count > 1 { out = out ++ \', \' }
-      out = out ++ x.text()._bytes ++ \':\'
+      out = out ++ quotedText(x) ++ \':\'
     }
     textOf(out ++ \']\')
   }
@@ -7679,8 +7755,8 @@ extend Tuple2<
   B:Printable,
 >:Printable {
   let .text():Text {
-    textOf(\'(\' ++ ._0.text()._bytes ++ \', \' ++
-      ._1.text()._bytes ++ \')\')
+    textOf(\'(\' ++ quotedText(._0) ++ \', \' ++
+      quotedText(._1) ++ \')\')
   }
 }
 
@@ -7723,9 +7799,9 @@ extend Tuple3<
   C:Printable,
 >:Printable {
   let .text():Text {
-    textOf(\'(\' ++ ._0.text()._bytes ++ \', \' ++
-      ._1.text()._bytes ++ \', \' ++
-      ._2.text()._bytes ++ \')\')
+    textOf(\'(\' ++ quotedText(._0) ++ \', \' ++
+      quotedText(._1) ++ \', \' ++
+      quotedText(._2) ++ \')\')
   }
 }
 
@@ -7776,10 +7852,10 @@ extend Tuple4<
   D:Printable,
 >:Printable {
   let .text():Text {
-    textOf(\'(\' ++ ._0.text()._bytes ++ \', \' ++
-      ._1.text()._bytes ++ \', \' ++
-      ._2.text()._bytes ++ \', \' ++
-      ._3.text()._bytes ++ \')\')
+    textOf(\'(\' ++ quotedText(._0) ++ \', \' ++
+      quotedText(._1) ++ \', \' ++
+      quotedText(._2) ++ \', \' ++
+      quotedText(._3) ++ \')\')
   }
 }
 
@@ -7838,11 +7914,11 @@ extend Tuple5<
   E:Printable,
 >:Printable {
   let .text():Text {
-    textOf(\'(\' ++ ._0.text()._bytes ++ \', \' ++
-      ._1.text()._bytes ++ \', \' ++
-      ._2.text()._bytes ++ \', \' ++
-      ._3.text()._bytes ++ \', \' ++
-      ._4.text()._bytes ++ \')\')
+    textOf(\'(\' ++ quotedText(._0) ++ \', \' ++
+      quotedText(._1) ++ \', \' ++
+      quotedText(._2) ++ \', \' ++
+      quotedText(._3) ++ \', \' ++
+      quotedText(._4) ++ \')\')
   }
 }
 
@@ -7909,12 +7985,12 @@ extend Tuple6<
   F:Printable,
 >:Printable {
   let .text():Text {
-    textOf(\'(\' ++ ._0.text()._bytes ++ \', \' ++
-      ._1.text()._bytes ++ \', \' ++
-      ._2.text()._bytes ++ \', \' ++
-      ._3.text()._bytes ++ \', \' ++
-      ._4.text()._bytes ++ \', \' ++
-      ._5.text()._bytes ++ \')\')
+    textOf(\'(\' ++ quotedText(._0) ++ \', \' ++
+      quotedText(._1) ++ \', \' ++
+      quotedText(._2) ++ \', \' ++
+      quotedText(._3) ++ \', \' ++
+      quotedText(._4) ++ \', \' ++
+      quotedText(._5) ++ \')\')
   }
 }
 
@@ -7989,13 +8065,13 @@ extend Tuple7<
   G:Printable,
 >:Printable {
   let .text():Text {
-    textOf(\'(\' ++ ._0.text()._bytes ++ \', \' ++
-      ._1.text()._bytes ++ \', \' ++
-      ._2.text()._bytes ++ \', \' ++
-      ._3.text()._bytes ++ \', \' ++
-      ._4.text()._bytes ++ \', \' ++
-      ._5.text()._bytes ++ \', \' ++
-      ._6.text()._bytes ++ \')\')
+    textOf(\'(\' ++ quotedText(._0) ++ \', \' ++
+      quotedText(._1) ++ \', \' ++
+      quotedText(._2) ++ \', \' ++
+      quotedText(._3) ++ \', \' ++
+      quotedText(._4) ++ \', \' ++
+      quotedText(._5) ++ \', \' ++
+      quotedText(._6) ++ \')\')
   }
 }
 
@@ -8078,14 +8154,14 @@ extend Tuple8<
   H:Printable,
 >:Printable {
   let .text():Text {
-    textOf(\'(\' ++ ._0.text()._bytes ++ \', \' ++
-      ._1.text()._bytes ++ \', \' ++
-      ._2.text()._bytes ++ \', \' ++
-      ._3.text()._bytes ++ \', \' ++
-      ._4.text()._bytes ++ \', \' ++
-      ._5.text()._bytes ++ \', \' ++
-      ._6.text()._bytes ++ \', \' ++
-      ._7.text()._bytes ++ \')\')
+    textOf(\'(\' ++ quotedText(._0) ++ \', \' ++
+      quotedText(._1) ++ \', \' ++
+      quotedText(._2) ++ \', \' ++
+      quotedText(._3) ++ \', \' ++
+      quotedText(._4) ++ \', \' ++
+      quotedText(._5) ++ \', \' ++
+      quotedText(._6) ++ \', \' ++
+      quotedText(._7) ++ \')\')
   }
 }
 

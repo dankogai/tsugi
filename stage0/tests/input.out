@@ -1,8 +1,8 @@
 30
-[first line, second, , UTF-8: \xe6\xac\xa1]
+['first line', 'second', '', 'UTF-8: \\xe6\\xac\\xa1']
 0
 3
-[one, two words, \xe6\xac\xa1]
+['one', 'two words', '\\xe6\\xac\\xa1']
 true
 no such file or directory
 true

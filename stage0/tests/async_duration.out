@@ -2,6 +2,6 @@
 first
 second
 third
-(third, first, second)
+('third', 'first', 'second')
 true
 true

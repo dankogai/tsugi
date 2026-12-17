@@ -1795,3 +1795,24 @@ for one more peeve on the site, and in the slides too. Python's
 and `[I64:]`, Dan believes, are "the great discovery that other languages can,
 should, adopt like JSON". Claude kept Python fair: it has `{3, 1, 4, 5}`, but
 `{}` is a dict, so its empty set has no literal.
+
+"You need to requote Texts (and maybe Bytes) when you `.text()` Set", Dan
+wrote: `[🦏:, 🐪:, 🐘:, 🐍:, 💎:]` "is wrong!", and is
+`["🦏":, "🐪":, "🐘":, "🐍":, "💎":]`. Claude found that an array, a map and a
+tuple wrote their Text bare too, and asked how far the quotes should go.
+Every collection, Dan answered, and Bytes in single quotes, as a program
+writes them.
+
+"Small change", Dan wrote while that was tested: `kv.keys()` of a `[K:V]`
+should be `[K:]`, no longer `[K]`. The keys of a map are a set already, each
+there once. Claude made the set of the map's own table, so that no key is
+hashed again, and two tests that took a key by its place now ask for
+`.array()` first.
+
+"One more thing", Dan wrote: a set should have `.mapped(value:)`, a map of
+each element to the value, or, given a closure, to what it gives for the
+element, "like `var beastNames = beasts.mapped(0)`". A type has one function
+of a name, so both checkers tell the two apart, as they do for `push`: a
+closure, or a name or call whose type is a function, is called for each.
+One with `await` in it is `async { ... }`, as everywhere, and gives
+promises.

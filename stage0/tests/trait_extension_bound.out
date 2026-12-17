@@ -1,8 +1,8 @@
-[3, 4]
+['3', '4']
 3+4
 some(4)
-some(b)
-[true5, true9]
+some('b')
+['true5', 'true9']
 2
 [3, 3]
 1
@@ -10,7 +10,7 @@ some(b)
 some(7)
 1.5+2.5
 3
-[30, 41]
+['30', '41']
 some(1)
 some(g)
-some(a)
+some('a')

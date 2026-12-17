@@ -397,8 +397,8 @@ say(w.eval("[1, 2][2]"))
 ```text
 ok(())
 ok(42)
-err(1:8: argument 1 of `double` must be Int64, found Float64)
-err(1:1: index out of range)
+err("1:8: argument 1 of `double` must be Int64, found Float64")
+err("1:1: index out of range")
 ```
 
 Compiled, and still `eval`: checked as strictly, a mistake comes back as a value.
@@ -429,7 +429,7 @@ say(seen)
 ```
 
 ```text
-[pear: 1, apple: 2, fig: 1]
+["pear": 1, "apple": 2, "fig": 1]
 ```
 
 A map keeps its keys in the order they were set.

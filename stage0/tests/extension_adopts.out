@@ -12,6 +12,6 @@ hello, Tokyo
 b
 square 4 9
 42
-[x, x]
+['x', 'x']
 waddle
 waddle at 2

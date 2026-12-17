@@ -1,5 +1,5 @@
-(true, false, true, yes, , true)
+(true, false, true, 'yes', '', true)
 1
 1
 (0, 1)
-(a, z, 2)
+('a', 'z', 2)

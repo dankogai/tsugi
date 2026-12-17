@@ -5,9 +5,9 @@ some(8)9 [1, 2, 5, 9, 10]
 some(2)
 some([4, 4, 4])some(8)some([])
 some(false)
-[a: false]
-[x: [y: 22, z: 2, w: 3]]
-some([a: 6, b: 2])some(6)nil
+['a': false]
+['x': ['y': 22, 'z': 2, 'w': 3]]
+some(['a': 6, 'b': 2])some(6)nil
 57some([4, 4, 4, 7, 14, 8, 16])
 some([0, 1, 5, 3])
 some(2)some([1])

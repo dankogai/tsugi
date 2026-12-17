@@ -16,7 +16,7 @@ some(1)
 nil
 nothing
 ok(3)
-err(no)
+err('no')
 3
 0
 4

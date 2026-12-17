@@ -1,9 +1,9 @@
-some(first line)
-some()
+some('first line')
+some('')
 13
 5001
 113890
 45
-[after the end, and the last, without a newline]
+['after the end', 'and the last, without a newline']
 nil
 0

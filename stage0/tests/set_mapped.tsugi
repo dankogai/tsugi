@@ -1,0 +1,22 @@
+// `s.mapped(v)` is a map of each element of a set to `v`, and
+// `s.mapped { f }` one to what the function gives for it.
+let rank(b:Bytes):I64 { b.count }
+
+let main() {
+  let words = ['ox':, 'cat':, 'mouse':]
+  var counts = words.mapped(0)
+  counts['cat']! += 2
+  say(counts)
+  say(words.mapped(value: false))
+  say(words.mapped { $0.count * 10 })
+  say(words.mapped(rank))
+  let shout = { (b:Bytes) in b ++ '!' }
+  say(words.mapped(value: shout))
+  say([1:, 2:].mapped([0]))
+  let none:[I64:] = [:]
+  say(none.mapped(1))
+  var seen = [3:, 1:]
+  seen.remove(3)
+  seen.insert(4)
+  say(seen.mapped { $0 * $0 })
+}

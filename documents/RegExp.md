@@ -26,7 +26,7 @@ let main() {
 3: 0: n
 3: 1: é
 3: 2: 🇯🇵
-4: [café, née, 🇯🇵, ok]
+4: ["café", "née", "🇯🇵", "ok"]
 5: here at me there at you
 ```
 
@@ -434,8 +434,8 @@ let main() {
 ```
 
 ```text
-[some(2026年12月), some(2026), some(12)]
-[some(2026/12), some(2026), some(12)]
+[some("2026年12月"), some("2026"), some("12")]
+[some("2026/12"), some("2026"), some("12")]
 ```
 
 ## Classes with set operations
@@ -630,12 +630,12 @@ let main() {
 ```
 
 ```text
-0: [na, ve]
-1: [naïve, ２０２６]
-2: [２０２６]
-3: [na, ve]
-4: [xx]
-5: [a, c]
+0: ["na", "ve"]
+1: ["naïve", "２０２６"]
+2: ["２０２６"]
+3: ["na", "ve"]
+4: ["xx"]
+5: ["a", "c"]
 ```
 
 ## Script runs
@@ -755,9 +755,9 @@ let main() {
 ```
 
 ```text
-0: [a, b, c, , d]
-1: [a, b, c]
-2: [, a, ]
+0: ["a", "b", "c", "", "d"]
+1: ["a", "b", "c"]
+2: ["", "a", ""]
 ```
 
 ### `Match<T>`
@@ -793,7 +793,7 @@ let main() {
 1: 4..<14
 2: 2026-12-07
 3: 2026
-4: [some(2026-12-07), some(2026), some(12), some(07)]
+4: [some("2026-12-07"), some("2026"), some("12"), some("07")]
 ```
 
 ### Replacing

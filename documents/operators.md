@@ -270,7 +270,7 @@ let main() {
 
 ```text
 1: odd
-2: (minus, zero, plus)
+2: ('minus', 'zero', 'plus')
 3: 14
 0: asked for left
 4: left
@@ -379,8 +379,8 @@ let main() {
 ```
 
 ```text
-0: [x: 1, y: 20, z: 30]
-1: [x: 1, y: 2, z: 30]
+0: ['x': 1, 'y': 20, 'z': 30]
+1: ['x': 1, 'y': 2, 'z': 30]
 ```
 
 In some other languages `x |> f` is `f(x)`. Here that is written `f(x)`, or as

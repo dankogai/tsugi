@@ -221,11 +221,11 @@ let main() {
 
 ```text
 0: (some(3), nil, some(2.5), nil)
-1: (Object, 3, Array, 3)
+1: ("Object", 3, "Array", 3)
 2: 6.0
-3: (n, Number)
-3: (x, Number)
-3: (list, Array)
+3: ("n", "Number")
+3: ("x", "Number")
+3: ("list", "Array")
 ```
 
 A `JSONError` is one of four:
@@ -370,7 +370,7 @@ let main() {
 0: ("tags", ["wasm",null])
 1: (0, "wasm")
 1: (1, null)
-2: [name, tags]
+2: ["name", "tags"]
 3: 1
 ```
 

@@ -185,8 +185,8 @@ let main() {
 ```
 
 ```text
-0: (some(Ann), nil)
-1: (some(Jena), nil, nil)
+0: (some('Ann'), nil)
+1: (some('Jena'), nil, nil)
 2: some(4)
 3: (some(5), some([6, 10]))
 4: nowhere
@@ -269,8 +269,8 @@ let main() {
 0: some([10, 2, 3])
 1: (32, 31)
 2: nil
-3: [a: [1, 2]]
-4: [x: 2]
+3: ['a': [1, 2]]
+4: ['x': 2]
 ```
 
 - `e?.age = v` does nothing if `e` is `nil`, and then `v` is not worked out;
@@ -314,9 +314,9 @@ let main() {
 ```
 
 ```text
-0: (some(7), nil, Int64?)
-1: (some(a), some(b), nil)
-2: (some(5), nil, some(two), nil)
+0: (some(7), nil, 'Int64?')
+1: (some('a'), some('b'), nil)
+2: (some(5), nil, some('two'), nil)
 3: some(1)
 ```
 

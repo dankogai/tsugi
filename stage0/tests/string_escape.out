@@ -17,7 +17,7 @@ nil
 nil
 a%20b%26c%3Dd%2Fe%3Ff%23g!*'()~-_.%20caf%C3%A9
 true
-some(次😀+x)
+some("次😀+x")
 nil
 nil
 nil

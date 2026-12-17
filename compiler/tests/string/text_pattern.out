@@ -4,7 +4,7 @@ get
 post
 put, which is another
 HEAD
-(home, page /a, form)
+("home", "page /a", "form")
 refused
 the key
 next

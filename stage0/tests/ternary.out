@@ -1,15 +1,15 @@
-(minus, zero, plus, 10946, 7, 7)
-(10, in, 7, 0..<5, five)
+('minus', 'zero', 'plus', 10946, 7, 7)
+(10, 'in', 7, 0..<5, 'five')
 5
 (some(5), 1, 5)
-(b, b)
-(2, two)
+('b', 'b')
+(2, 'two')
 left
 1
 right
 2
-([1, 4], [a: 1], [one, many])
-(first, second, 2.0)
+([1, 4], ['a': 1], ['one', 'many'])
+('first', 'second', 2.0)
 ([255], 2, [1,true])
 yes
 20

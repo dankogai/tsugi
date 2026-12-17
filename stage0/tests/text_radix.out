@@ -59,7 +59,7 @@ true
 (1, -2)
 tab\t\0\x7f\xe6\xac\xa1 \'q\' \"qq\" \\
 true
-some(JK)
+some('JK')
 nil
 nil
 nil

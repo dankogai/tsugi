@@ -11,6 +11,6 @@ bytes
 ab
 [1, 2, 4, 8]
 <text>
-[a: 1]
+['a': 1]
 mine: 3
 true

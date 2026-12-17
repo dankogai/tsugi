@@ -1,0 +1,1 @@
+err_map_no_value.tsugi:1:12: error: an entry of a map is a key and a value: `k: v`

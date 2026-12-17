@@ -226,7 +226,7 @@ let kids(e:ast.Expr):[ast.Expr] {
       for f in fields { out.push(f.value) }
       out
     }
-    .arrayExpr(elems) => elems,
+    .arrayExpr(elems: elems) => elems,
     .mapExpr(entries) => {
       var out:[ast.Expr] = []
       for m in entries {
@@ -333,7 +333,7 @@ let copied(e:ast.Expr):ast.Expr {
       for i in 0 ..< out.count { out[i].value = copied(out[i].value) }
       .recordExpr(name: name, mod: mod, fields: out, written: written)
     }
-    .arrayExpr(elems) => .arrayExpr(elems: allCopied(elems)),
+    .arrayExpr(elems: elems) => .arrayExpr(elems: allCopied(elems)),
     .mapExpr(entries) => {
       var out = entries
       for i in 0 ..< out.count {
@@ -587,7 +587,10 @@ extend Rewriter {
   // comes before an `await` is given a name, unless it is the same
   // afterwards; `keep` marks those that are left where they are if they
   // are places.
-  let .seq(es:[ast.Expr], keep:[Bool], done:():[ast.Stmt]):[ast.Stmt] {
+  let .seq(all:[ast.Expr], keep:[Bool], done:():[ast.Stmt]):[ast.Stmt] {
+    // What is spread is worked out, and spread where it was.
+    var es:[ast.Expr] = []
+    for e in all { es.push(ast.spread(e) ?? e) }
     var last = -1
     for i in 0 ..< es.count {
       if waits(es[i]) { last = i }

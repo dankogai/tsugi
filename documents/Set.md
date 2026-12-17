@@ -1,10 +1,11 @@
 # Set
 
-A `Set<T>` holds values of type `T`, each at most once.
+`[T:]`, or `Set<T>`, holds values of type `T`, each at most once. It is
+written as a [map](Map.md) whose values are left out: `[3:, 1:]`.
 
 ```typescript
 let main() {
-  var seen = Set([3, 1, 3, 2, 1])
+  var seen = [3:, 1:, 3:, 2:, 1:]
   say("0: ", seen)
   say("1: ", seen.count)
   say("2: ", seen.has(2))
@@ -14,13 +15,13 @@ let main() {
   say("6: ", seen.remove(1))
   say("7: ", seen.remove(1))
   say("8: ", seen)
-  let empty = Set<Bytes>()
+  let empty:[Bytes:] = [:]
   say("9: ", empty.count)
 }
 ```
 
 ```text
-0: Set([3, 1, 2])
+0: [3:, 1:, 2:]
 1: 3
 2: true
 3: false
@@ -28,21 +29,22 @@ let main() {
 5: false
 6: true
 7: false
-8: Set([3, 2, 7])
+8: [3:, 2:, 7:]
 9: 0
 ```
 
 | Written              | Result    | Does                                              |
 | -------------------- | --------- | ------------------------------------------------- |
-| `Set(xs)`            | `Set<T>`  | a new set of the elements of the array `xs`       |
-| `Set<T>()`           | `Set<T>`  | a new empty set                                   |
+| `[a:, b:]`, `Set(a, b)` | `[T:]` | a new set of those values                         |
+| `[...xs:]`, `Set(...xs)` | `[T:]` | a new set of the elements of the sequence `xs`   |
+| `[:]`, `Set<T>()`    | `[T:]`    | a new empty set                                   |
 | `s.count`            | `Int64`   | how many elements there are                       |
 | `s.has(x)`           | `Bool`    | whether `x` is an element                         |
 | `s.insert(x)`        | `Bool`    | puts `x` in; `true` if it was not there           |
 | `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
-| `s.union(t)`         | `Set<T>`  | the elements of either; also `s \| t`             |
-| `s.intersection(t)`  | `Set<T>`  | the elements of both; also `s & t`                |
-| `s.difference(t)`    | `Set<T>`  | those of `s` that `t` does not have; also `s ~ t` |
+| `s.union(t)`         | `[T:]`    | the elements of either; also `s \| t`             |
+| `s.intersection(t)`  | `[T:]`    | the elements of both; also `s & t`                |
+| `s.difference(t)`    | `[T:]`    | those of `s` that `t` does not have; also `s ~ t` |
 | `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
 
 - The elements are what the keys of a [map](Map.md) may be: types that
@@ -52,28 +54,61 @@ let main() {
 - A set is a value, like an array: `insert` and `remove` change the set
   of the variable they are called on, and no other name of it.
   `union`, `intersection` and `difference` make a new one.
-- `Set([])` needs the context to say what it holds:
-  `let s:Set<I64> = Set([])`, or `Set<I64>()`.
+- `[:]` is an empty set where one is wanted, as in `let s:[I64:] = [:]`, and
+  an empty map where a map is. Where nothing says which, write `Set<I64>()`.
+- Every element has its colon, the last and the only one too: `[1:, 2]` is an
+  error, and `[1]` is an array.
+
+## A set of what another sequence holds
+
+`...` [spreads](Function.md#spreading-a-sequence) a sequence, so that its
+elements are those of the set. Without it the sequence itself is the one
+element:
+
+```typescript
+let main() {
+  let xs = [3, 1, 3]
+  say("0: ", [...xs:])
+  say("1: ", [xs:])
+  say("2: ", [0:, ...xs:, ...5 ... 6:])
+  say("3: ", Set(...xs) == [1:, 3:])
+  let halves = [...xs.map { $0 / 2 }:]
+  say("4: ", halves, " ", [I64:].name)
+}
+```
+
+```text
+0: [3:, 1:]
+1: [[3, 1, 3]:]
+2: [0:, 3:, 1:, 5:, 6:]
+3: true
+4: [1:, 0:] [Int64:]
+```
+
+- `Set(xs)`, where `xs` is an array, is an error. It was the set of the
+  elements of `xs` before 0.2.0, and what it looks like is `[xs:]`. Where the
+  type says that the elements are arrays, as `Set<[I64]>(xs)` does, it is
+  that set.
 
 ## Putting sets together
 
 ```typescript
 let main() {
-  let a = Set([1, 2, 3, 4])
-  let b = Set([3, 4, 5])
+  let a = [1:, 2:, 3:, 4:]
+  let b = [3:, 4:, 5:]
   say("0: ", a.union(b))
   say("1: ", a.intersection(b))
   say("2: ", a.difference(b))
-  say("3: ", Set([3, 4]).isSubset(a))
+  say("3: ", [3:, 4:].isSubset(a))
   say("4: ", b.isSubset(a))
-  say("5: ", Set([1, 2]) == Set([2, 1]))
+  say("5: ", [1:, 2:] == [2:, 1:])
 }
 ```
 
 ```text
-0: Set([1, 2, 3, 4, 5])
-1: Set([3, 4])
-2: Set([1, 2])
+0: [1:, 2:, 3:, 4:, 5:]
+1: [3:, 4:]
+2: [1:, 2:]
 3: true
 4: false
 5: true
@@ -90,8 +125,8 @@ the other two, and `|=`, `&=` and `~=` put the result back.
 
 ```typescript
 let main() {
-  let a = Set([1, 2, 3, 4])
-  let b = Set([3, 4, 5])
+  let a = [1:, 2:, 3:, 4:]
+  let b = [3:, 4:, 5:]
   say("0: ", a | b)
   say("1: ", a & b)
   say("2: ", a ~ b)
@@ -99,18 +134,18 @@ let main() {
   say("4: ", (a ~ b) | (b ~ a))
   var seen = Set<I64>()
   seen |= a
-  seen ~= Set([1, 2])
+  seen ~= [1:, 2:]
   say("5: ", seen)
 }
 ```
 
 ```text
-0: Set([1, 2, 3, 4, 5])
-1: Set([3, 4])
-2: Set([1, 2])
-3: Set([5])
-4: Set([1, 2, 5])
-5: Set([3, 4])
+0: [1:, 2:, 3:, 4:, 5:]
+1: [3:, 4:]
+2: [1:, 2:]
+3: [5:]
+4: [1:, 2:, 5:]
+5: [3:, 4:]
 ```
 
 The operators are only another way to write the three functions, so
@@ -124,21 +159,21 @@ A set is a [sequence](Sequence.md) of its elements, so it has `map`,
 
 ```typescript
 let main() {
-  let words = Set('the cat saw the other cat'.splitted(' '))
+  let words = Set(...'the cat saw the other cat'.splitted(' '))
   say("0: ", words)
   say("1: ", words.count)
   say("2: ", words.map { $0.count })
   say("3: ", words.filter { $0.count > 3 })
-  say("4: ", Set(words.map { $0.count }))
+  say("4: ", Set(...words.map { $0.count }))
 }
 ```
 
 ```text
-0: Set([the, cat, saw, other])
+0: [the:, cat:, saw:, other:]
 1: 4
 2: [3, 3, 3, 5]
 3: [other]
-4: Set([3, 5])
+4: [3:, 5:]
 ```
 
 `for x in s` goes over the elements in the same order.

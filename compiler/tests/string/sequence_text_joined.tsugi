@@ -5,6 +5,6 @@ let main() {
   say("0: ", "a b  c".splitted(separator: " "))
   say("1: ", "héllo".codepoints.splitted(separator: 108))
   say("2: ", "héllo".lazy.splitted(separator: l))
-  say("3: ", Set(["ä", "ö"]).joined(separator: "·"))
+  say("3: ", ["ä":, "ö":].joined(separator: "·"))
   say("4: ", "abc".lazy.map { $0.text() }.joined(separator: "-"))
 }

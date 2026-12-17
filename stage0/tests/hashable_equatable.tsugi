@@ -3,14 +3,14 @@ extend P:Equatable { let .equals(b:P):Bool { .x == b.x && .y == b.y } }
 extend P:Hashable { let .hashValue:I64 { .x * 31 + .y } }
 // A Hashable is Equatable: one bound is enough for `==` and for a key.
 let same<T:Hashable>(a:T, b:T):Bool { a == b && a.hashValue == b.hashValue }
-let count<T:Hashable>(xs:[T]):I64 { Set(xs).count }
+let count<T:Hashable>(xs:[T]):I64 { Set(...xs).count }
 let tally<K:Hashable>(xs:[K]):[K:I64] {
   var m:[K:I64] = [:]
   for x in xs { m[x] = (m[x] ?? 0) + 1 }
   m
 }
 let twice<T:Hashable>(xs:[T]):[T] {
-  var seen = Set<T>([])
+  var seen = Set<T>()
   var out:[T] = []
   for x in xs {
     if !seen.insert(x) { out.push(x) }
@@ -50,5 +50,5 @@ let main() {
   say(labels([Tag('a'), Tag('b')], Tag('a')))
   say(labels([Tag('a')], Tag('c')))
   // A set of Hashables is Equatable, as its elements are.
-  say(Set([P(1, 2), P(3, 4)]) == Set([P(3, 4), P(1, 2)]))
+  say([P(1, 2):, P(3, 4):] == [P(3, 4):, P(1, 2):])
 }

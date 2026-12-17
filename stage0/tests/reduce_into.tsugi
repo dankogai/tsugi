@@ -36,7 +36,7 @@ let main() {
   // On any sequence.
   say((1...4).reduce(into: 0) { (var a, v) in a += v })
   say('abc'.reduce(into: 0) { (var a, b) in a += I64(b.u8) })
-  say(Set([1, 2, 3]).reduce(into: 0) { (var a, v) in a += v })
+  say([1:, 2:, 3:].reduce(into: 0) { (var a, v) in a += v })
   say(xs.lazy.map { $0 * 3 }.reduce(into: 0) { (var a, v) in a += v })
   say(total(xs))
   say(total(1 ..< 5))

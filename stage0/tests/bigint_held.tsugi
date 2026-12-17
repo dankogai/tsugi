@@ -81,7 +81,7 @@ let main() {
   var counts:[Bytes:BigInt] = [:]
   for w in ['a', 'b', 'a'] { counts[w] = (counts[w] ?? 0n) + limit }
   say((counts['a'] ?? 0n) / limit)
-  var set = Set([1n, limit, 1n, limit + 0])
+  var set = [1n:, limit:, 1n:, limit + 0:]
   set.insert(2n)
   say((set.count, set.has(limit), set.has(3n)))
 

@@ -2219,7 +2219,7 @@ extend Code {
         let index = .em^.fieldIndex(t, name).text().bytes
         read('(struct.get ' ++ h ++ ' ' ++ index ++ ' ' ++ .expr(inner) ++ ')')
       }
-      .arrayExpr(elems) => {
+      .arrayExpr(elems: elems) => {
         let h = .em^.heapType(ty)
         var all = ''
         for x in elems { all ++= ' ' ++ .owned(x) }

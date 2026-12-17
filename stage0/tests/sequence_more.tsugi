@@ -26,7 +26,7 @@ let main() {
   say(xs.first)
   say(none.first)
   say('tsugi'.first)
-  say(Set([8]).first)
+  say([8:].first)
   say(['k': 2].first)
   say(naturals().first)
   say(xs.first ?? 0)

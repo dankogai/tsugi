@@ -39,7 +39,7 @@ let main() {
   say((1 ... 5).reversed())
   say((1 ... 6).sorted(by: { a, b in a % 3 < b % 3 }))
   say([1: 'a', 2: 'b'].some { $0.value == 'b' })
-  say(Set([3, 1, 2]).sorted(by: { a, b in a < b }))
+  say([3:, 1:, 2:].sorted(by: { a, b in a < b }))
 
   // Bytes give Bytes.
   let b = 'hello'

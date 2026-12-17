@@ -1,1 +1,1 @@
-let main() { say(Set([VF32x4(repeating: 1.0)])) }
+let main() { say([VF32x4(repeating: 1.0):]) }

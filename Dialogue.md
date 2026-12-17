@@ -1748,3 +1748,15 @@ its place among the properties, "It is NOT AN COMPUTED PROPERTY. `[1,2,3].sum()`
 is it", and once made was taken out again: "That is not special enough since it
 can handle only numbers." It is `reduce(0) { a, v in a + v }`, and a product is
 `reduce(1) { a, v in a * v }`.
+
+"Let's add the spread operator `...xs` and `...kv`", Dan wrote next, and that
+`Set([3,1,4,5])` for a set of four numbers is "DEAD WRONG": it is supposed to
+mean a set with a single element, the array. And "I have found a good way to
+write down a `Set` literal": `[3:, 1:, 4:, 5:]`, since a set is in practice a
+`[K:Bool]` "with the bool part omitted". "Tell me what you think before you
+start building anything." Claude thought that the two belong together, as
+`Set(...xs)` needs the spread; that a set should remain a type of its own; and
+that `...3`, until then a range wherever it stood, has to take parentheses
+where a spread can be. That breaks programs, and Dan called it "revolutionary
+enough to make the release 0.2.0". 0.1.3 became a tag and no release, and the
+work began with "not before we are all set (an intentional pun)".

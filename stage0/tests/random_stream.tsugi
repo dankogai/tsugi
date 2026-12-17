@@ -17,7 +17,7 @@ let main() {
   say((0 ..< 8).map { n in I16::random(0 ..< 2, using: s) })
   say((0 ..< 6).map { n in U8::random(250..., using: s) })
   let floor:I8 = -126
-  say((0 ..< 6).map { n in I8::random(...floor, using: s) })
+  say((0 ..< 6).map { n in I8::random((...floor), using: s) })
   say(I32::random(5 ... 5, using: s), ' ', I8::random(using: s))
   say(U64::random(using: s), ' ', I64::random(using: s))
   say(U32::random(using: s), ' ', I16::random(using: s))

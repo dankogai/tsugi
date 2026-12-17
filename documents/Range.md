@@ -211,6 +211,9 @@ let main() {
 - It is a `Range` like any other, of the type of the end that is
   written: nothing about it says that an end was left out. So it prints
   with both, as the last line shows.
+- `...b` is a [spread](Function.md#spreading-a-sequence) among the arguments
+  of a call and in the brackets of an array, a map or a set, so a range with
+  no start is in parentheses there: `say((...3))`, `[(...3)]`.
 - As an index it means what it looks like: `xs[n...]` goes through the
   last place and `xs[..<n]` begins at the first, wherever those are.
   That is the rule for any range of `Int64` that begins at `I64::min`

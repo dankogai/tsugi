@@ -44,6 +44,7 @@ import {
   type Stmt,
   type TypeExpr,
 } from "./ast.ts";
+import { spreads } from "./parser.ts";
 
 // What is done with the value of an expression once it is there: `gen`
 // writes the statements, given the value, or nothing for a value that is
@@ -448,6 +449,19 @@ export function rewriteAsync(
     keep: boolean[],
     done: (vs: Expr[]) => Stmt[],
   ): Stmt[] {
+    if (es.some(spreads)) {
+      // What is spread is worked out, and spread where it was.
+      const whole = es;
+      return seq(
+        es.map((e) => spreads(e) ? e.e : e),
+        keep,
+        (vs) =>
+          done(vs.map((v, i) => {
+            const e = whole[i];
+            return spreads(e) ? { ...e, e: v } : v;
+          })),
+      );
+    }
     let last = -1;
     es.forEach((e, i) => {
       if (waits(e)) last = i;

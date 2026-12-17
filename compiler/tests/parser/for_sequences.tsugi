@@ -2,7 +2,7 @@ say([0,1,2,3].reduce(0){ a,v in a + v })
 let m = ['a': 1, 'b': 2]
 for e in m { say(e.key ++ '=' ++ e.value.text().bytes) }
 for (k, v) in m { say(k ++ ':' ++ v.text().bytes) }
-let s = Set([3, 1, 2])
+let s = [3:, 1:, 2:]
 for x in s { if x == 1 { continue }; say(x) }
 outer: for x in s {
   for y in s {
@@ -38,4 +38,4 @@ let first(s:Set<Bytes>):Bytes {
   for w in s { return w }
   'none'
 }
-say(first(Set(['q'])))
+say(first(['q':]))

@@ -537,6 +537,49 @@ let main() {
   has no names: `f(1, 2, 3)`.
 - A variadic function takes none by name.
 
+## Spreading a sequence
+
+The arguments of a variadic parameter may be what a sequence holds. `...xs`
+gives each of the elements of `xs` as an argument of its own, as in JavaScript:
+
+```typescript
+let sum(xs:I64...):I64 {
+  var total = 0
+  for x in xs { total += x }
+  total
+}
+
+let main() {
+  let xs = [3, 1, 4]
+  say("0: ", sum(...xs))
+  say("1: ", sum(1, ...xs, 2, ...xs))
+  say("2: ", sum(...1 ... 10))
+  say("3: ", [0, ...xs], [...xs:], ['a': 1, ...['b': 2]])
+  say("4: ", ...xs)
+}
+```
+
+```text
+0: 8
+1: 19
+2: 55
+3: [0, 3, 1, 4][3:, 1:, 4:][a: 1, b: 2]
+4: 314
+```
+
+- It goes where any number of values may: among the arguments of a variadic
+  parameter or field, those of `say` and `Set`, and in the brackets of an
+  [array](Array.md#spreading), a [map](Map.md) or a [set](Set.md). Anywhere
+  else it is an error: `f(...xs)` of `let f(a:I64, b:I64)` too, since how many
+  there are is known only when the program runs.
+- `xs` is any [sequence](Sequence.md). A map spreads into a map alone, and
+  `...m.array()` is its pairs.
+- `...` takes all that follows, up to the comma: `...a ++ b` is `...(a ++ b)`,
+  and `...1 ... 3` is 1, 2 and 3.
+- `...3` is elsewhere the [range](Range.md#one-end) with no start. In
+  those places it takes parentheses: `say((...3))`, `[(...3)]`. `xs[...3]` is
+  an index, and needs none.
+
 ## What only a declaration can do
 
 A closure's type has no room for type parameters, so a generic function

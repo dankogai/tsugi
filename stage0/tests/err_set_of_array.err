@@ -1,0 +1,1 @@
+err_set_of_array.tsugi:3:5: error: `Set(xs)` of an array is not the set of its elements: that is `Set(...xs)`, and `[xs:]` is the set of the one array

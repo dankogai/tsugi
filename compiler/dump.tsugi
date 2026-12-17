@@ -252,7 +252,7 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
         name ++ ' ' ++ at(namePos))
       for t in written { typeExpr(t, d, 'of: ') }
     }
-    .arrayExpr(elems) => {
+    .arrayExpr(elems: elems) => {
       head(e, depth, label, 'array', '')
       for x in elems { expr(x, d, '') }
     }

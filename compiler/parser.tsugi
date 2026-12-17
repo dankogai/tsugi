@@ -493,7 +493,7 @@ let typeLike(e:ast.Expr):Bool {
       for a in args { if !typeLike(a) { return false } }
       name != 'nil'
     }
-    .arrayExpr(elems) => elems.count == 1 && typeLike(elems[0]),
+    .arrayExpr(elems: elems) => elems.count == 1 && typeLike(elems[0]),
     .mapExpr(entries: entries) => {
       entries.count == 1 && typeLike(entries[0].key) &&
         typeLike(entries[0].value)
@@ -922,7 +922,9 @@ extend Parser {
     var j = from
     if .opAt(j, '[') {
       j = .typeEnd(j + 1, true)
-      if j >= 0 && .opAt(j, ':') { j = .typeEnd(j + 1, false) }
+      if j >= 0 && .opAt(j, ':') {
+        j = if .opAt(j + 1, ']') { j + 1 } else { .typeEnd(j + 1, false) }
+      }
       if j < 0 || !.opAt(j, ']') { return -1 }
       j += 1
     } else if .opAt(j, '(') {
@@ -1001,11 +1003,14 @@ extend Parser {
   }
 
   var .typeAtom(key:Bool):ast.TypeExpr {
-    // `[T]` is `Array<T>` and `[K:V]` is `Map<K, V>`.
+    // `[T]` is `Array<T>`, `[K:V]` is `Map<K, V>` and `[T:]` is `Set<T>`.
     if .isOp('[') {
       let pos = .next().pos
       let first = .typeIn(true)
       if .accept(':') {
+        if .accept(']') {
+          return .namedType(pos: pos, name: 'Set', args: [first], std: true)
+        }
         let value = .typeExpr()
         .op(']')
         return .namedType(
@@ -3139,6 +3144,28 @@ extend Parser {
     }
   }
 
+  // An argument, or what is between the commas of a literal: `...xs` there is
+  // each of the elements of `xs`, and a range with no start of its own has
+  // parentheses, `(...3)`. `...` alone is the range with neither end.
+  var .spreadable():ast.Expr {
+    if .isOp('....') {
+      // `....xs` is `...` and `.xs`, a field of `self`.
+      let t = .tok()
+      var at = t.pos
+      at.col += 3
+      let dots = lexer.Tok(kind: .op, text: '...', pos: t.pos, fix: .prefix)
+      let dot = lexer.Tok(kind: .op, text: '.', pos: at)
+      .toks = .toks.slice(0, .i) ++ [dots, dot] ++
+        .toks.slice(.i + 1, .toks.count)
+    }
+    let next = .peek(1)
+    let alone = next.kind == .op && ast.has([')', ']', ','], next.text)
+    if !.isOp('...') || alone { return .expr() }
+    let t = .next()
+    prefixed(t)
+    expression(t.pos, .unaryExpr(op: 'spread', e: .expr()))
+  }
+
   var .unary():ast.Expr {
     if .isKw('try') {
       let t = .next()
@@ -3311,7 +3338,7 @@ extend Parser {
             let pos = .next().pos
             return expression(pos, .inoutExpr(e: .expr()))
           }
-          .expr()
+          if labels[labels.count - 1] == '' { .spreadable() } else { .expr() }
         })
         while labels.count > 0 && labels[labels.count - 1] == '' {
           labels.pop()
@@ -3650,7 +3677,7 @@ extend Parser {
           ast.fail(pos, 'name every field of `' ++ name ++ '` or none')
         }
         if let l = label { labels.push(l) } else { bare.push(true) }
-        .expr()
+        if named { .expr() } else { .spreadable() }
       })
     } else {
       []
@@ -3670,32 +3697,78 @@ extend Parser {
     .isOp('^') && .peek(1).kind == .op && .peek(1).text == '(' && !.newline()
   }
 
-  // `[a, b]` is an array; `[k: v, k: v]` and the empty `[:]` are maps.
+  // `[a, b]` is an array; `[k: v, k: v]` and the empty `[:]` are maps; and
+  // `[a:, b:]` is a set. `...x` is in each what `x` holds.
   var .brackets(pos:ast.Pos):ast.Expr {
     .op('[')
     if .accept(':') {
       .op(']')
       return expression(pos, .mapExpr(entries: []))
     }
+    // Each with whether a `:` follows it, and the value after that.
     var elems:[ast.Expr] = []
-    var entries:[ast.MapEntry] = []
+    var colons:[Bool] = []
+    var values:[ast.Expr?] = []
+    var isMap = false
+    var isSet = false
     .quiet += 1
+    let outer = .bare
+    .bare = false
     while !.isOp(']') {
-      let first = .inner()
-      if elems.count == 0 && (entries.count > 0 || .isOp(':')) {
-        .op(':')
-        entries.push(ast.MapEntry { key: first, value: .inner() })
+      let e = .spreadable()
+      let colon = .accept(':')
+      let set = !colon || .isOp(']') || .isOp(',')
+      if !set && ast.spreads(e) {
+        ast.fail(e.pos, 'what is spread into a map has no value: `...m`')
+      }
+      elems.push(e)
+      colons.push(colon)
+      isSet = isSet || colon
+      if set {
+        values.push(nil)
       } else {
-        elems.push(first)
+        isMap = true
+        values.push(.some(.expr()))
       }
       if !.accept(',') { break }
     }
+    .bare = outer
     .quiet -= 1
     .op(']')
-    if entries.count > 0 {
+    if isMap {
+      var entries:[ast.MapEntry] = []
+      for i in 0 ..< elems.count {
+        let e = elems[i]
+        if let value = values[i] {
+          entries.push(ast.MapEntry { key: e, value: value })
+          continue
+        }
+        if colons[i] || !ast.spreads(e) {
+          ast.fail(e.pos, 'an entry of a map is a key and a value: `k: v`')
+        }
+        entries.push(ast.spreadEntry(e))
+      }
       return expression(pos, .mapExpr(entries: entries))
     }
-    expression(pos, .arrayExpr(elems: elems))
+    if !isSet { return expression(pos, .arrayExpr(elems: elems)) }
+    for i in 0 ..< elems.count {
+      if colons[i] { continue }
+      ast.fail(
+        elems[i].pos,
+        if ast.spreads(elems[i]) {
+          'what is spread into a set has a colon too: `...xs:`'
+        } else {
+          'an element of a set has a colon: `x:`'
+        },
+      )
+    }
+    expression(pos, .ctorExpr(
+      name: 'Set',
+      mod: nil,
+      args: elems,
+      labels: [],
+      std: true,
+    ))
   }
 
   // `for (a, b) in pairs`, after `for` and any `var`, which names the

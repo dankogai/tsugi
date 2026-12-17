@@ -1412,7 +1412,7 @@ export extend Machine {
           .after(e, f, inner, 1)
         }
       }
-      .arrayExpr(elems) => .parts(e, f, elems),
+      .arrayExpr(elems: elems) => .parts(e, f, elems),
       .indexExpr(inner, i) => .parts(e, f, [inner, i]),
       .unaryExpr(_, inner) => .after(e, f, inner, 1),
       .caretExpr(e: inner) => .after(e, f, inner, 1),
@@ -1583,7 +1583,7 @@ export extend Machine {
           _ => wrong('a struct'),
         }
       }
-      .arrayExpr(elems) => {
+      .arrayExpr(elems: elems) => {
         let given = .take(elems.count)
         for i in 0 ..< given.count { owned(elems[i], given[i]) }
         .give(listOf(given))

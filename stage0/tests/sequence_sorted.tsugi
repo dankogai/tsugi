@@ -22,7 +22,7 @@ let main() {
   say('0: ', xs.sorted(), ' ', xs.sorted(by: { a, b in a > b }))
   say('1: ', xs.sorted { $0 > $1 }, ' ', xs.min, ' ', xs.max)
   say('2: ', Countdown(4).sorted(), ' ', Countdown(4).min, ' ', Countdown(0).max)
-  say('3: ', Set([5, -1]).sorted(), ' ', [2.5, -1.0].sorted(), ' ', (3 ... 9).max)
+  say('3: ', [5:, -1:].sorted(), ' ', [2.5, -1.0].sorted(), ' ', (3 ... 9).max)
   say('4: ', 'banana'.sorted(), ' ', 'banana'.min, ' ', 'banana'.sorted(by: { a, b in a > b }))
   let os = [Opaque(2), Opaque(1)]
   say('5: ', os.sorted(by: { a, b in a.n < b.n }).map { $0.n })

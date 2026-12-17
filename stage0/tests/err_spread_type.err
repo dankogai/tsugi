@@ -1,0 +1,1 @@
+err_spread_type.tsugi:1:6: error: array element must be Bytes, found Int64

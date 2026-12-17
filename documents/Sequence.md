@@ -186,12 +186,12 @@ let main() {
     a.count < b.count
   }))
   say("10: ", (1 ... 7).splitted(separator: 4))
-  say("11: ", Set(['b', 'a', 'b']).joined(separator: '+'))
+  say("11: ", ['b':, 'a':, 'b':].joined(separator: '+'))
   say("12: ", xs.sorted(), " ", xs.min, " ", xs.max)
   say("13: ", (1 ..< 5).sorted { $0 > $1 }, " ", "tsugi".max)
   var zs = [2.5, -1.0, 0.5]
   zs.sort()
-  say("14: ", zs, " ", Set(['kiwi', 'fig']).min, " ", xs.filter { $0 > 5 }.max)
+  say("14: ", zs, " ", ['kiwi':, 'fig':].min, " ", xs.filter { $0 > 5 }.max)
 }
 ```
 
@@ -266,7 +266,7 @@ A [`Text`](Text.md) is one too, of its characters, and its
 | ----------- | --------------------------------------------------------- |
 | `[T]`       | each `T`, from the first                                  |
 | `[K:V]`     | each `(key:K, value:V)`, in the order the keys were set   |
-| `Set<T>`    | each `T`, in the order they were put in                   |
+| `[T:]`      | each `T`, in the order they were put in                   |
 | [`Range<I>`](Range.md) | each integer, from the first                   |
 | [`Stride<I>`](Range.md#a-step) | every `n`th integer of a range         |
 | `Bytes`     | each [`Byte`](Bytes.md#byte)                              |
@@ -278,7 +278,7 @@ let main() {
   let stock = ['apples': 3, 'pears': 0, 'plums': 12]
   say("0: ", stock.filter { $0.value > 0 }.map { $0.key })
   say("1: ", stock.reduce(0) { sum, each in sum + each.value })
-  say("2: ", Set([3, 1, 3]).map { $0 + 1 })
+  say("2: ", [3:, 1:, 3:].map { $0 + 1 })
 }
 ```
 
@@ -349,7 +349,7 @@ let main() {
   for (name, age) in ['ada': 36, 'bob': 41] {
     say("1: ", name ++ ' is ' ++ age.text().bytes)
   }
-  for x in Set([2, 7, 2]) {
+  for x in [2:, 7:, 2:] {
     if x == 2 { continue }
     say("2: ", x)
   }
@@ -381,7 +381,7 @@ let count<E, S:Sequence<E>>(s:S):I64 { s.reduce(0) { n, x in n + 1 } }
 
 let main() {
   say("0: ", total([1, 2, 3]))
-  say("1: ", total(Set([5, 5, 6])))
+  say("1: ", total([5:, 5:, 6:]))
   say("2: ", count(['a': 1, 'b': 2]))
   say("3: ", count('a b c'.splitted(' ')))
 }

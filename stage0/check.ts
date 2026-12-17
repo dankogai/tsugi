@@ -58,7 +58,7 @@ import {
   vecName,
   vecNamed,
 } from "./ast.ts";
-import { BUILTIN_INFIX } from "./parser.ts";
+import { BUILTIN_INFIX, SPREAD, spreadEntry, spreads } from "./parser.ts";
 
 // Field, parameter and return types mention type parameters as `param`.
 // Every `name` here is a full name; `short` is the name as declared.
@@ -275,6 +275,7 @@ const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
 const NO_RANGE = "a range is of integers or of `Byte`s, not of ";
 const STRING = "core.Text";
 const LINK = "core.Link";
+const SEQUENCES = "core.Sequence";
 // The field that `a!` is of the optional `a`, and what `a?.b` calls the
 // value it asks for `b`, as parser.ts names them.
 const SOME = "%some";
@@ -3147,6 +3148,146 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     Object.assign(e, made);
   }
 
+  // `Set(a, b)`, which `[a:, b:]` is too, is the set of those, and `Set(...xs)`
+  // that of the elements of `xs`: the work of `setOf` in core.tsugi.
+  function setMade(e: Expr & { k: "ctor" }, hint: Type | undefined): Type {
+    const f = info.fns.get("core.setOf")!;
+    const targs = instantiate(f, e.pos);
+    const env = bind(f.tparams, targs);
+    const ret = subst(f.ret, env);
+    if (e.written !== undefined) {
+      unify(
+        ret,
+        resolveType(info, mod, sig.tparams, {
+          k: "name",
+          pos: e.pos,
+          name: e.name,
+          mod: e.mod,
+          args: e.written,
+        }),
+      );
+    }
+    if (hint !== undefined) {
+      const want = prune(hint);
+      if (want.k === "adt" && want.name === "core.Set") unify(ret, want);
+    }
+    const elem = env.get(f.tparams[0])!;
+    const only = e.args[0] ?? e;
+    if (
+      !e.std && e.args.length === 1 && !spreads(only) &&
+      prune(elem).k !== "array" && prune(expr(only, elem)).k === "array"
+    ) {
+      // It was the set of the elements of `xs` before 0.2.0.
+      fail(
+        e.pos,
+        "`Set(xs)` of an array is not the set of its elements: that " +
+          "is `Set(...xs)`, and `[xs:]` is the set of the one array",
+      );
+    }
+    e.args = [{
+      k: "array",
+      pos: only.pos,
+      elems: e.args,
+      rest: true,
+    }];
+    args(e.pos, "`Set`", e.args, f.params.map((t) => subst(t, env)));
+    Object.assign(e, {
+      k: "call",
+      callee: { k: "var", pos: e.pos, name: "setOf" },
+      direct: "core.setOf",
+      targs,
+    });
+    return ret;
+  }
+
+  // `[a, ...xs, b]`, whose elements are of type `elem`: the arrays `[a]`, `xs`
+  // and `[b]` joined, and of `xs` alone `xs`. A sequence of another type is
+  // its `array()`. Where nothing but maps is spread it is a map of theirs,
+  // unless it is what a call or a set takes.
+  function spreading(
+    e: Expr & { k: "array" },
+    elem: Type,
+    hint: Type | undefined,
+    drop: boolean,
+  ): Type {
+    const whole: Type = { k: "array", elem };
+    const first = prune(hint ?? whole);
+    const map = (t: Type | undefined) =>
+      t?.k === "adt" && t.name === "core.Map";
+    const only = !e.rest && e.elems.every(spreads);
+    // The elements that are spread come first, as one written out takes
+    // their type: `[0, ...bytes]`.
+    for (const x of e.elems) {
+      if (!spreads(x)) continue;
+      const t = prune(expr(x.e, only && map(first) ? first : whole));
+      if (map(t)) {
+        if (only) {
+          replace(e, {
+            k: "map",
+            pos: e.pos,
+            entries: e.elems.map(spreadEntry),
+          });
+          return exprInner(e, hint, drop);
+        }
+        fail(
+          x.pos,
+          "`...` of a map is its entries, for a map: `...m.array()` is the " +
+            "pairs of them",
+        );
+      }
+      if (t.k === "meta") {
+        fail(x.e.pos, "cannot infer a type here; add a type annotation");
+      }
+      if (t.k !== "array") {
+        const head = typeHead(t);
+        if (
+          t.k !== "param" &&
+          (head === undefined || !info.impls.has(implKey(SEQUENCES, head)))
+        ) {
+          fail(
+            x.pos,
+            "`...` spreads a sequence, not " + showType(t) +
+              ": a range here is `(...x)`",
+          );
+        }
+        x.e = {
+          k: "call",
+          pos: x.e.pos,
+          callee: {
+            k: "field",
+            pos: x.e.pos,
+            e: x.e,
+            name: "array",
+            namePos: x.e.pos,
+          },
+          args: [],
+        };
+      }
+      expect(x.e, whole, "what is spread");
+    }
+    const parts: Expr[] = [];
+    let run: Expr[] = [];
+    const ended = () => {
+      if (run.length === 0) return;
+      const part: Expr = { k: "array", pos: run[0].pos, elems: run };
+      expect(part, whole, "array");
+      parts.push(part);
+      run = [];
+    };
+    for (const x of e.elems) {
+      if (spreads(x)) {
+        ended();
+        parts.push(x.e);
+      } else run.push(x);
+    }
+    ended();
+    const pos = e.pos;
+    const all = parts.reduce((l, r) => ({ k: "binary", pos, op: "++", l, r }));
+    // In a block, so that what is done to it is not done to `xs`.
+    replace(e, { k: "block", pos, stmts: [], tail: all });
+    return exprInner(e, whole, drop);
+  }
+
   // `r^`, where `r` is a link: the one field of its Link.
   function followLink(e: Expr) {
     Object.assign(e, {
@@ -4336,6 +4477,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       if (key === undefined || value === undefined) return undefined;
       return { k: "name", pos, name: "Map", args: [key, value], std: true };
     }
+    if (e.k === "ctor" && e.std && e.name === "Set") {
+      const elem = e.args.length === 1 ? typeWritten(e.args[0]) : undefined;
+      if (elem === undefined) return undefined;
+      return { k: "name", pos, name: "Set", args: [elem], std: true };
+    }
     if (e.k === "ctor" && e.std && e.name.startsWith("Tuple")) {
       // `(I64, Bytes)` is read as a tuple of two values that are types.
       const args: TypeExpr[] = [];
@@ -5135,9 +5281,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // another: it is `say(_texts(_texts(a, b), c))` of core.tsugi,
         // and so it is with `print`, `warn` and `eprint`.
         if (
-          name !== undefined && WRITERS.includes(name) && e.args.length > 1 &&
+          name !== undefined && WRITERS.includes(name) &&
+          (e.args.length > 1 || e.args.some(spreads)) &&
           !(e.labels ?? []).some((l) => l !== "")
         ) {
+          // `...xs` among them is the texts of its elements.
+          e.args = e.args.map((a) =>
+            !spreads(a) ? a : {
+              k: "call",
+              pos: a.pos,
+              callee: { k: "var", pos: a.pos, name: "core._textsOf" },
+              args: [{ k: "array", pos: a.pos, elems: [a], rest: true }],
+            }
+          );
           let all = e.args[0];
           for (const next of e.args.slice(1)) {
             all = {
@@ -5434,7 +5590,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             }
             const rest = e.args.splice(own);
             const pos = rest.length > 0 ? rest[0].pos : e.pos;
-            e.args.push({ k: "array", pos, elems: rest });
+            e.args.push({ k: "array", pos, elems: rest, rest: true });
           }
           // One that an operator stands for is spoken of as the operator.
           const op = callee.k === "field" && callee.namePos === callee.pos
@@ -5809,6 +5965,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const t = exprInner(e, hint, drop);
           return t.k === "adt" && labels !== undefined ? { ...t, labels } : t;
         }
+        if (e.std && e.name === "Set") return setMade(e, hint);
         // A choice is of the union it was written with or wanted as; the
         // ones `try` and `if let` make are the standard ones.
         if (e.std && e.of === undefined) {
@@ -6003,39 +6160,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           if (
             made === "core.Set" && e.labels === undefined &&
-            e.args.length === 1
-          ) {
-            // `Set(xs)` is the set of an array's elements: the work of
-            // `setOf` in core.tsugi.
-            const f = info.fns.get("core.setOf")!;
-            const targs = instantiate(f, e.pos);
-            const env = bind(f.tparams, targs);
-            const ret = subst(f.ret, env);
-            if (e.written !== undefined) {
-              unify(
-                ret,
-                resolveType(info, mod, sig.tparams, {
-                  k: "name",
-                  pos: e.pos,
-                  name: e.name,
-                  mod: e.mod,
-                  args: e.written,
-                }),
-              );
-            }
-            if (hint !== undefined) {
-              const want = prune(hint);
-              if (want.k === "adt" && want.name === made) unify(ret, want);
-            }
-            args(e.pos, "`Set`", e.args, f.params.map((t) => subst(t, env)));
-            Object.assign(e, {
-              k: "call",
-              callee: { k: "var", pos: e.pos, name: "setOf" },
-              direct: "core.setOf",
-              targs,
-            });
-            return ret;
-          }
+            e.args.length > 0
+          ) return setMade(e, hint);
           const type = madeOf(e);
           if (type !== undefined) {
             if (e.written === undefined) {
@@ -6081,7 +6207,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               fields.push({
                 name: last.name,
                 pos,
-                value: { k: "array", pos, elems: tail },
+                value: { k: "array", pos, elems: tail, rest: true },
               });
             }
             Object.assign(e, { k: "record", fields });
@@ -6156,16 +6282,36 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const elem = want !== undefined && want.k === "array"
           ? want.elem
           : fresh();
+        if (e.elems.some(spreads)) return spreading(e, elem, hint, drop);
         for (const x of e.elems) expect(x, elem, "array element");
         return { k: "array", elem };
       }
       case "map": {
         const want = hint === undefined ? undefined : prune(hint);
+        if (
+          e.entries.length === 0 && want?.k === "adt" &&
+          want.name === "core.Set"
+        ) {
+          // `[:]` where a set is wanted is the empty one.
+          replace(e, {
+            k: "ctor",
+            pos: e.pos,
+            name: "Set",
+            args: [],
+            std: true,
+          });
+          return exprInner(e, hint, drop);
+        }
         const known = want !== undefined && want.k === "adt" &&
           want.name === "core.Map";
         const key = known ? want.args[0] : fresh();
         const value = known ? want.args[1] : fresh();
+        const whole: Type = { k: "adt", name: "core.Map", args: [key, value] };
         for (const entry of e.entries) {
+          if (spreads(entry.key)) {
+            expect(entry.key.e, whole, "what is spread into a map");
+            continue;
+          }
           expect(entry.key, key, "map key");
           expect(entry.value, value, "map value");
         }
@@ -6187,6 +6333,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           mut: true,
         }];
         for (const entry of e.entries) {
+          if (spreads(entry.key)) {
+            stmts.push({
+              k: "expr",
+              pos: entry.key.pos,
+              e: {
+                k: "call",
+                pos: entry.key.pos,
+                callee: std(pos, "mapSetAll"),
+                args: [
+                  { k: "inout", pos, e: { k: "var", pos, name: m } },
+                  entry.key.e,
+                ],
+              },
+              semi: true,
+            });
+            continue;
+          }
           stmts.push({
             k: "expr",
             pos: entry.key.pos,
@@ -6206,7 +6369,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           tail: { k: "var", pos, name: m },
         };
         replace(e, made);
-        return exprInner(e, { k: "adt", name: "core.Map", args: [key, value] });
+        return exprInner(e, whole);
       }
       case "index": {
         const on = prune(expr(e.e));
@@ -6287,6 +6450,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return t.k === "array" ? t.elem : BYTE;
       }
       case "unary":
+        if (e.op === SPREAD) {
+          fail(
+            e.pos,
+            "`...` spreads into an array, a map, a set or a parameter " +
+              "declared `xs: T...`: a range here is `(...x)`",
+          );
+        }
         if (ONE_SIDED[e.op] !== undefined) {
           return range(e, ONE_SIDED[e.op], [e.e], hint);
         }

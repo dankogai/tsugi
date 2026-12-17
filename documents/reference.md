@@ -135,6 +135,7 @@ own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 | `Bytes`                  | a sequence of `Byte`                                      |
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
 | `[K:V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
+| `[T:]`, or `Set<T>`      | values of type `T`, each at most once; see [Set.md](Set.md) |
 | `T?`, or `Option<T>`     | `.some(x)` with an `x` of type `T`, or `nil`, also written `nil` |
 | `T^`, or `Link<T>`       | a [link](#links) to a `var` that holds a `T`              |
 | `( Type )`               | the type itself; for grouping, as in `((A):R)?`           |
@@ -149,7 +150,8 @@ own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 
 Each of the standard types has a page of its own, with examples:
 [Integers](Integers.md), [BigInt](BigInt.md),
-[FloatingPoint](FloatingPoint.md), [Bool](Bool.md), [Bytes](Bytes.md), [Array](Array.md), [Map](Map.md),
+[FloatingPoint](FloatingPoint.md), [Bool](Bool.md), [Bytes](Bytes.md),
+[Array](Array.md), [Map](Map.md), [Set](Set.md),
 [Optional](Optional.md), [Link](Link.md), [Result](Result.md),
 [Promise](Promise.md), [Tuple](Tuple.md) and [Vector](Vector.md).
 [type.md](type.md) maps them all, and [Function.md](Function.md),
@@ -158,9 +160,9 @@ through what a program declares.
 [literals.md](literals.md) and [operators.md](operators.md) show every
 literal and operator at work.
 
-`[T]`, `[K:V]`, `T?` and `T^` are short forms of `Array<T>`, `Map<K, V>`,
-`Option<T>` and `Link<T>`. Either may be written and error messages use the
-short ones. `?` and `^` apply to the type just before them, so `(A):R?`
+`[T]`, `[K:V]`, `[T:]`, `T?` and `T^` are short forms of `Array<T>`,
+`Map<K, V>`, `Set<T>`, `Option<T>` and `Link<T>`. Either may be written and
+error messages use the short ones. `?` and `^` apply to the type just before them, so `(A):R?`
 returns an optional `R`, `[T]?` is an optional array where `[T?]` is an
 array of optionals, and `T^?` is an optional link.
 The long names are still what `extend` and `::` take: `extend Array<T>`,
@@ -217,7 +219,7 @@ itself, and has no arithmetic.
   [`typenameOf(x)`](Sys.md#typenameof), the name of the type of a value,
   as a Text.
 - What is written before `.name` is a name, a name with its type
-  arguments, `[T]`, `[K:V]` or any of these followed by `?`, and the
+  arguments, `[T]`, `[K:V]`, `[T:]` or any of these followed by `?`, and the
   arguments may be any types. A function type and a `T??` are asked by
   way of an alias or a type parameter: `??` there is the operator.
 - A `<` after a name opens type arguments when types follow it up to a
@@ -545,8 +547,11 @@ the arguments that follow, none or more, make the array.
   `stack.put(1, 2, 3)`.
 - A trait's function and the extension's that implements it agree on
   it: both take `xs:I64...`, or both take `xs:[I64]`.
-- An array is not spread into it: `sum([1, 2])` is an error for a
-  `let sum(xs:I64...)`.
+- An array is not spread into it unless it is written with `...`: for a
+  `let sum(xs:I64...)`, `sum([1, 2])` is an error and `sum(...[1, 2])` is
+  `sum(1, 2)`. `...xs` may stand among other arguments, `sum(0, ...xs, 9)`,
+  for any sequence `xs` but a map, and so for a variadic field.
+- A range with no start, as an argument, is in parentheses: `f((...3))`.
 - The function's type is that of one taking an array, `([I64]):I64`,
   and called by way of a [function value](#function-values) it is given
   one: after `let f = sum`, `f([1, 2])`.
@@ -2052,25 +2057,29 @@ to the other end. There is no `a..<`.
 struct Set<T> { ... }
 ```
 
-`Set<T>` holds values of `T`, which must be `Hashable`,
+`[T:]`, which is `Set<T>`, holds values of `T`, which must be `Hashable`,
 each at most once, in the order they were first put in.
 
 | Written              | Result    | Does                                              |
 | -------------------- | --------- | ------------------------------------------------- |
-| `Set(xs)`            | `Set<T>`  | a new set of the elements of the array `xs`       |
-| `Set<T>()`           | `Set<T>`  | a new empty set                                   |
+| `[a:, b:]`, `Set(a, b)` | `[T:]` | a new set of those values                         |
+| `[...xs:]`, `Set(...xs)` | `[T:]` | a new set of the elements of the sequence `xs`   |
+| `[:]`, `Set<T>()`    | `[T:]`    | a new empty set; for `[:]` the context must say so |
 | `s.count`            | `Int64`   | the number of elements                            |
 | `s.has(x)`           | `Bool`    | whether `x` is an element                         |
 | `s.insert(x)`        | `Bool`    | puts `x` in; `true` if it was not there           |
 | `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
-| `s.union(t)`, `s \| t` | `Set<T>` | a new set of the elements of either              |
-| `s.intersection(t)`, `s & t` | `Set<T>` | a new set of the elements of both          |
-| `s.difference(t)`, `s ~ t` | `Set<T>` | a new set of the elements of `s` not in `t` |
+| `s.union(t)`, `s \| t` | `[T:]`  | a new set of the elements of either              |
+| `s.intersection(t)`, `s & t` | `[T:]` | a new set of the elements of both          |
+| `s.difference(t)`, `s ~ t` | `[T:]` | a new set of the elements of `s` not in `t` |
 | `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
 
-A set is a value, like an array. `Set<T>` is `Equatable`, two sets
+`Set(xs)` of an array `xs` is an error, unless the type says that the elements
+are arrays: it is `[xs:]`, the set of the one array, or `[...xs:]`.
+
+A set is a value, like an array. `[T:]` is `Equatable`, two sets
 being equal when they have the same elements in any order, and
-`Printable` when `T` is, as `Set([a, b])`. It is not `Hashable`.
+`Printable` when `T` is, as `[a:, b:]`. It is not `Hashable`.
 
 `a | b`, `a & b` and `a ~ b`, where `a` is not an `Int64`, are
 `a.union(b)`, `a.intersection(b)` and `a.difference(b)`, whatever type
@@ -2094,6 +2103,7 @@ Equal keys must have equal `hashValue`s, which says nothing without
 | Written            | Type          | Does                                                        |
 | ------------------ | ------------- | ----------------------------------------------------------- |
 | `[k: v, k: v]`     | `[K:V]`   | a new map; a key written twice keeps its last value         |
+| `[...m, k: v]`     | `[K:V]`   | the entries of `m`, and `k: v`; a later value wins          |
 | `[:]`              | `[K:V]`   | a new empty map; the context must say which `K` and `V`     |
 | `m[k]`             | `V?`   | `.some(v)` if `m` has the key `k`, else `nil`               |
 | `m[k] = v`         |               | sets the value of `k`, adding the key if it is new          |

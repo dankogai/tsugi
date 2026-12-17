@@ -218,7 +218,7 @@ let main() {
   say("1: ", xs.filter { $0 > 1 })
   say("2: ", xs.reduce(0) { $0 + $1 })
   say("3: ", xs.flatMap { [$0, $0] })
-  say("4: ", Set(xs))
+  say("4: ", [...xs:])
 }
 ```
 
@@ -227,7 +227,7 @@ let main() {
 1: [3, 4, 5]
 2: 14
 3: [3, 3, 1, 1, 4, 4, 1, 1, 5, 5]
-4: Set([3, 1, 4, 5])
+4: [3:, 1:, 4:, 5:]
 ```
 
 ## Functions of your own
@@ -263,6 +263,38 @@ let main() {
 ```
 
 A variadic parameter, `xs:I64...`, is an array of the arguments given.
+
+## Spreading
+
+`...xs` among the elements of an array is each of the elements of `xs`, an
+array or any other [sequence](Sequence.md) but a map:
+
+```typescript
+let sum(xs:I64...):I64 { xs.reduce(0) { $0 + $1 } }
+
+let main() {
+  let xs = [3, 1, 4]
+  say("0: ", [0, ...xs, 5])
+  say("1: ", [...xs, ...xs])
+  say("2: ", [...1 ... 3, ...[7:, 7:, 8:]])
+  say("3: ", sum(...xs), " ", sum(1, ...xs, 2))
+  var ys = [...xs]
+  ys.push(9)
+  say("4: ", xs, ys)
+}
+```
+
+```text
+0: [0, 3, 1, 4, 5]
+1: [3, 1, 4, 3, 1, 4]
+2: [1, 2, 3, 7, 8]
+3: 8 11
+4: [3, 1, 4][3, 1, 4, 9]
+```
+
+`let ys = [...xs]` is `let ys = xs`: an array is a value, and needs no
+copying by hand. [Function.md](Function.md#spreading-a-sequence) has the rest
+about `...xs`.
 
 ## Traps
 

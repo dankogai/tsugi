@@ -54,7 +54,7 @@ let main() {
   say(empty(''))
   say(empty([1]))
   say(empty(Text('')))
-  say(empty(Set([1, 2])))
+  say(empty([1:, 2:]))
   say(longer('abc', [1, 2]))
   say(middle('[tsugi]'))
   say(middle([1, 2, 3, 4]))

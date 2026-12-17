@@ -1,0 +1,1 @@
+err_map_spread_array.tsugi:1:15: error: what is spread into a map must be [Int64:Int64], found [Int64]

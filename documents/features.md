@@ -341,7 +341,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `var` instead makes a variable that can be given another function
   later. `let` with inferred or annotated type
 - a variadic last parameter, `let sum(xs:I64...)`, a `[I64]` of the
-  arguments that follow the others: `sum()`, `sum(1, 2, 3)`; a trait's
+  arguments that follow the others: `sum()`, `sum(1, 2, 3)`,
+  `sum(1, ...xs)`; a trait's
   function and the extension's agree on it
 - generic types and functions (`union List<T> { .cons(T, List<T>), nil }`,
   `let length<T>(l:List<T>):I64`); type arguments are always inferred, and
@@ -401,11 +402,13 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   changes what it is given. `s.iterator()` is one
   walk, whose `next()` is the next element or `nil`. One of `Equatable`
   elements has `splitted`, one of `Joinable` elements `joined`:
-  `Set(['a', 'b']).joined(separator: ',')`, and one of `Comparable`
+  `['a':, 'b':].joined(separator: ',')`, and one of `Comparable`
   elements `sorted()`, `min` and `max`
 - a word of the language can be a name after a `.` or `::`:
   `a.union(b)`, `let .in(other:Self):Bool`
-- sets: `Set([3, 1, 3])` holds each value once, with `has`, `insert`,
+- the spread `...xs`, every element of a sequence: `f(1, ...xs)`,
+  `[...xs, ...ys]`, `[...xs:]`, and of a map in a map, `[...defaults, 'k': 1]`
+- sets: `[3:, 1:, 3:]`, a `[I64:]`, holds each value once, with `has`, `insert`,
   `remove`, `union`, `intersection`, `difference` and `isSubset`;
   `a | b`, `a & b` and `a ~ b` are the three in the middle, on any type
   that has them

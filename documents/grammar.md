@@ -263,6 +263,7 @@ type        = typeAtom { "?" | "??" | "^" } ;
 typeAtom    = [ qualifier ] upperName [ typeArgs ]
             | "[" type "]"
             | "[" type ":" type "]"
+            | "[" type ":" "]"
             | "(" ")"
             | "(" type ")"
             | "(" commas(member) ")"
@@ -279,6 +280,7 @@ label       = lowerName | (a keyword but "nil") ;
 | `T^`              | `Link<T>`                                       |
 | `[T]`             | `Array<T>`                                      |
 | `[K:V]`           | `Map<K, V>`                                     |
+| `[T:]`            | `Set<T>`                                        |
 | `()`              | `Unit`                                          |
 | `(T)`             | `T`                                             |
 | `(A, B)`          | a tuple; `(x:A, y:B)` one with names             |
@@ -471,7 +473,8 @@ suffix      = "(" commas(argument) ")"
             | "^"
             | (an operator declared postfix)
             | closure ;
-argument    = [ label ":" ] [ "var" ] expr ;
+argument    = [ label ":" ] [ "var" ] expr | spread ;
+spread      = "..." expr ;
 ```
 
 - A `?` after a type is an optional of it, as in `Int64?.name`. After a value,
@@ -483,6 +486,9 @@ argument    = [ label ":" ] [ "var" ] expr ;
 - `x^` follows a link. `?` follows only a type written as a value, below.
 - `var x` as an argument hands a parameter declared `var` the variable
   itself.
+- `...` at the beginning of an argument with no label, or of what is between
+  the commas of brackets, is a `spread`. A range with no start is in
+  parentheses there, `(...b)`. `...` with nothing after it is a range.
 - A closure after a call is the call's last argument: `array(5) { $0 * 2 }`,
   and `xs.map { $0 * 2 }` when there are no others. Only one is, and only
   after a call, a name, a member or `$`. After the head of an `if`, `while`,
@@ -504,8 +510,9 @@ primary     = intLit | bigLit | floatLit | bytesLit | textLit | template
             | "(" ")"
             | "(" expr ")"
             | "(" commas( [ label ":" ] expr ) ")"
-            | "[" commas(expr) "]"
-            | "[" commas(expr ":" expr) "]"
+            | "[" commas(expr | spread) "]"
+            | "[" commas(expr ":" expr | spread) "]"
+            | "[" commas( ( expr | spread ) ":" ) "]"
             | "[" ":" "]"
             | [ "async" ] closure
             | if | [ lowerName ":" ] while | [ lowerName ":" ] for | match
@@ -524,7 +531,9 @@ staticName  = label | operatorName ;
   parameters of a closure that names none.
 - `()` is the value of `Unit`. `(a)` is `a`. With two values or more,
   parentheses make a tuple, whose members are named all or none.
-- `[a, b]` is an array, `[k: v]` a map, and `[:]` an empty map.
+- `[a, b]` is an array, `[k: v]` a map, `[a:, b:]` a set, and `[:]` an empty
+  map, or an empty set where one is wanted. With nothing but spreads of maps
+  in it, `[...m, ...n]` is a map.
 - `Name(...)` makes a value of a type or a choice, `Name { field: value }`
   a struct by its fields, and `Name^(...)` a value and a link to it.
 - A type may be written where a value is, for its `.name` alone:

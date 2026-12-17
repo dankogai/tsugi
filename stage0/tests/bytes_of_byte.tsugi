@@ -17,7 +17,7 @@ for ch in x { print(ch.u8); print(' ') }
 var counts:[Byte:I64] = [:]
 for ch in 'banana' { counts[ch] = (counts[ch] ?? 0) + 1 }
 say(counts)
-say(Set('banana'.map { $0 }))
+say(Set(...'banana'.map { $0 }))
 say('b'[0] < 'c'[0])
 say(['z'[0], 'a'[0]] < ['z'[0], 'b'[0]])
 let upper(s:Bytes):Bytes {

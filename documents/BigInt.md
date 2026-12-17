@@ -382,7 +382,7 @@ let main() {
   var seen:[BigInt:Bytes] = [:]
   seen[2n ** 80n] = 'large'
   say("1: ", seen[1208925819614629174706176n] ?? 'none')
-  say("2: ", Set([1n, 2n, 1n]).count)
+  say("2: ", [1n:, 2n:, 1n:].count)
   say("3: ", (odd(2n ** 64n + 1n), odd(7), odd(U8(8))))
 }
 ```

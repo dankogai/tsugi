@@ -77,7 +77,7 @@ say("17: ",
   [two, -inf, BigFloat::pi, third, inf, -two].sorted().map({ x in
     x.round(precision: 10)
   }))
-say("18: ", Set([two, 2, BigFloat(0, 2n), third]).count)
+say("18: ", [two:, 2:, BigFloat(0, 2n):, third:].count)
 
 // ---- The functions ----
 

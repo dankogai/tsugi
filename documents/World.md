@@ -136,7 +136,7 @@ let main() {
 ```
 
 - `Value` is `Printable`, as `say` would show what it stands for: `42`,
-  `[1, 2]`, `some(1)`, `(1, 2)`, `[a: 1]`, `Set([1, 2])`, and a struct
+  `[1, 2]`, `some(1)`, `(1, 2)`, `[a: 1]`, `[1:, 2:]`, and a struct
   as its name with its fields, `Point(1, 2)`. A [`BigInt`](BigInt.md) is
   a `.record` of `core.BigInt`, and shows as its number.
 - It is `Equatable`, element by element and field by field; a function is

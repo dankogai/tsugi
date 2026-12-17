@@ -55,7 +55,7 @@ let main() {
 | `typenameOf(x)`               | `Text`                     | the name of the type of `x`, as [Sys.md](Sys.md#typenameof) has it |
 
 A type's name called as a function converts to that type: `I64(x)`,
-`U8(x)`, `F64(x)`, `Byte(n)`, `Set(xs)`, `Text(x)`. A number type takes a number
+`U8(x)`, `F64(x)`, `Byte(n)`, `Set(...xs)`, `Text(x)`. A number type takes a number
 of any other that is not complex. Those are listed with their types, [further down](#types-and-conversions).
 
 ## Two kinds of name
@@ -420,7 +420,7 @@ Every standard type is known by its bare name, and several by two:
 | `Text`, `Character`, `CodePoints`                 | [Text.md](Text.md)                   |
 | `[T]`, `Array<T>`                                 | [Array.md](Array.md)                 |
 | `[K:V]`, `Map<K, V>`                              | [Map.md](Map.md)                     |
-| `Set<T>`                                          | [Set.md](Set.md)                     |
+| `[T:]`, `Set<T>`                                  | [Set.md](Set.md)                     |
 | `Range<I>`, `Stride<I>`                           | [Range.md](Range.md)                 |
 | `RegExp`, `Match<T>`, `Matchable`                 | [RegExp.md](RegExp.md)               |
 | `T?`, `Option<T>`                                 | [Optional.md](Optional.md)           |
@@ -450,7 +450,7 @@ let main() {
   say("2: ", F64(7) / 2.0)
   say("3: ", F64('1.5e3'))
   say("4: ", Byte(65))
-  say("5: ", Set([3, 1, 3]).count)
+  say("5: ", [3:, 1:, 3:].count)
 }
 ```
 

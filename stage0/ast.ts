@@ -387,7 +387,7 @@ export function showType(t: Type): string {
     case "adt": {
       // The standard types are known by their bare names.
       const name = t.name.startsWith("core.") ? t.name.slice(5) : t.name;
-      // Options and maps are shown the short way, as arrays are.
+      // Options, maps and sets are shown the short way, as arrays are.
       if (t.name === "core.Option") {
         const inner = showType(t.args[0]);
         return (prune(t.args[0]).k === "fn" ? "(" + inner + ")" : inner) + "?";
@@ -399,6 +399,7 @@ export function showType(t: Type): string {
       if (t.name === "core.Map") {
         return "[" + showType(t.args[0]) + ":" + showType(t.args[1]) + "]";
       }
+      if (t.name === "core.Set") return "[" + showType(t.args[0]) + ":]";
       if (isTupleName(t.name)) {
         return "(" + t.args.map(showType).join(", ") + ")";
       }
@@ -639,7 +640,9 @@ export type Expr =
       // `Complex<F64>::sin`: the type's arguments, where they are written.
       written?: TypeExpr[];
     }
-    | { k: "array"; elems: Expr[] } // `[a, b, c]`
+    // `[a, b, c]`; `rest` for what a call makes of the arguments that a
+    // variadic parameter takes
+    | { k: "array"; elems: Expr[]; rest?: boolean }
     | { k: "map"; entries: MapEntry[] } // `[k: v, k: v]`, or `[:]` if empty
     | { k: "index"; e: Expr; i: Expr } // `e[i]`
     | { k: "unary"; op: string; e: Expr }

@@ -1,0 +1,19 @@
+// What is spread may be awaited, in the order it is written.
+
+async let nums(n:I64):[I64] { await sleep(0.001); [n, n + 1] }
+async let pair(k:I64):[I64:I64] { await sleep(0.001); [k: k * k] }
+let total(xs:I64...):I64 { xs.reduce(0) { a, b in a + b } }
+struct Bag { .xs:I64... }
+async let main() {
+  let ys = [9, 8]
+  say([0, ...await nums(1), ...ys, ...await nums(5)])
+  say([...await pair(2), 7: 1, ...await pair(3)])
+  say([...await nums(1):, 2:, ...ys:])
+  say(Set(...await nums(3), 3))
+  say(total(1, ...await nums(2), (await nums(8))[1]))
+  say(Bag(...await nums(4)).xs)
+  say('x', ...await nums(4), ...ys)
+  var log:[I64] = []
+  let put = { (n:I64):[I64] in log.push(n); [n] }
+  say([...put(1), ...await nums(2), ...put(3)], log)
+}

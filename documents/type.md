@@ -18,7 +18,7 @@ a program declares, and how types are written.
 | `Bytes`                  | bytes, which is also text            | [Bytes.md](Bytes.md)                 |
 | `[T]`, or `Array<T>`     | values of `T` in a row               | [Array.md](Array.md)                 |
 | `[K:V]`, or `Map<K, V>` | a `V` for each key `K`               | [Map.md](Map.md)                     |
-| `Set<T>`                 | values of `T`, each at most once     | [Set.md](Set.md)                     |
+| `[T:]`, or `Set<T>`      | values of `T`, each at most once     | [Set.md](Set.md)                     |
 | `T?`, or `Option<T>`     | a `T`, or `nil`                      | [Optional.md](Optional.md)           |
 | `T^`, or `Link<T>`       | a link to a `var` of a `T`           | [Link.md](Link.md)                   |
 | `Result<T, E>`           | a `T`, or an `E` that says why not   | [Result.md](Result.md)               |
@@ -203,6 +203,7 @@ let main() {
 | `module.Name`            | a type declared in an imported module              |
 | `[T]`                    | `Array<T>`                                         |
 | `[K:V]`                 | `Map<K, V>`                                        |
+| `[T:]`                   | `Set<T>`                                           |
 | `T?`                     | `Option<T>`; applies to the type just before it    |
 | `(A, B)` `(a:A, b:B)`  | a tuple, two members to eight                      |
 | `(A, B):R` `(A):Unit`    | a function, and one that returns nothing           |

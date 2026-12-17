@@ -1,0 +1,1 @@
+err_set_spread_no_colon.tsugi:2:6: error: what is spread into a set has a colon too: `...xs:`

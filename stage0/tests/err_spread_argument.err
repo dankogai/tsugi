@@ -1,0 +1,1 @@
+err_spread_argument.tsugi:2:7: error: `...` spreads into an array, a map, a set or a parameter declared `xs: T...`: a range here is `(...x)`

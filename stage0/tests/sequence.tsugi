@@ -41,6 +41,6 @@ let longest<S:Sequence<Bytes>>(s:S):Bytes {
 }
 say(count(c))
 say(count(['a': 1]))
-say(count(Set([1, 1, 2])))
+say(count([1:, 1:, 2:]))
 say(longest(['a', 'ccc', 'bb']))
-say(longest(Set(['xx', 'y'])))
+say(longest(['xx':, 'y':]))

@@ -1,0 +1,1 @@
+err_spread_hashable.tsugi:1:5: error: `Float64` does not implement `Hashable`

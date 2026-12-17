@@ -155,5 +155,5 @@ let main() {
   say(names[1208925819614629174706176n] ?? 'none')
   say(names[0n - 1] ?? 'none')
   say(names[2n] ?? 'none')
-  say(Set([1n, 2n, 1n, 2n ** 64n, 18446744073709551616n]).count)
+  say([1n:, 2n:, 1n:, 2n ** 64n:, 18446744073709551616n:].count)
 }

@@ -15,7 +15,7 @@ let main() {
   say(from.count)
   say((...3).has(-100))
   say((..<3).has(3))
-  say(...3)
+  say((...3))
   let u:Range<U8> = 250...
   say(u.array())
   say((U8(253)...).array())

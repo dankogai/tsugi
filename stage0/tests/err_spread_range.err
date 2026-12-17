@@ -1,0 +1,1 @@
+err_spread_range.tsugi:1:9: error: `...` spreads a sequence, not Int64: a range here is `(...x)`

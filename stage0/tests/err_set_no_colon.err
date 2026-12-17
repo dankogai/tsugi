@@ -1,0 +1,1 @@
+err_set_no_colon.tsugi:1:10: error: an element of a set has a colon: `x:`

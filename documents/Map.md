@@ -42,6 +42,7 @@ let main() {
 | Written        | Type     | Does                                                    |
 | -------------- | -------- | ------------------------------------------------------- |
 | `[k: v, k: v]` | `[K:V]` | a new map; a key written twice keeps its last value     |
+| `[...m, k: v]` | `[K:V]` | a new map of the entries of `m` and of `k: v`           |
 | `[:]`          | `[K:V]` | a new empty map; the context must say which `K` and `V` |
 | `m[k]`         | `V?`     | `.some(v)` if `m` has the key `k`, else `nil`           |
 | `m[k] = v`     |          | sets the value of `k`, adding the key if it is new      |
@@ -61,6 +62,11 @@ let main() {
 - A map is a **value**, like an array: binding it to another name gives
   a copy, made when one of them is changed, and `m[k] = v` changes the
   map of `m` alone.
+- `...m` in a map is every entry of `m`, where it stands: in
+  `[...defaults, ...given]` a key of both has the value of `given`. Two maps
+  in brackets alone, `[...a, ...b]`, are a map too. In an array, or as the
+  arguments of a call, the pairs of a map are `...m.array()`.
+- A map whose values are left out, `['ada':, 'bob':]`, is a [set](Set.md).
 - `[K:V]` is `Printable` when `K` and `V` are, as `[k: v, k: v]`.
 
 ## Loops

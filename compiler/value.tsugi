@@ -66,7 +66,12 @@ let valueText(v:Value):Bytes {
       }
       '[' ++ shown.joined(separator: ', ') ++ ']'
     }
-    .set(xs) => 'Set([' ++ valueTexts(xs) ++ '])',
+    .set(xs) => {
+      if xs.count == 0 { return '[:]' }
+      var shown:[Bytes] = []
+      for x in xs { shown.push(x.text().bytes ++ ':') }
+      '[' ++ shown.joined(separator: ', ') ++ ']'
+    }
     .record(of, fields) => {
       if of == 'core.BigInt' { return bigValueText(fields) }
       let inside = '(' ++ valueTexts(fields) ++ ')'

@@ -25,7 +25,7 @@ let main() {
   say(xs.prefix(0 - 1))
   say(xs.prefix(99))
   say('tsugi'.prefix(3))
-  say(Set([7]).prefix(5))
+  say([7:].prefix(5))
   say(['a': 1].prefix(1))
   say(Evens(10).prefix(3))
   say(naturals().prefix(5))
@@ -77,7 +77,7 @@ let main() {
   // Other sequences, and another type of element.
   say(Evens(9).lazy.map { $0.text().bytes ++ '.' }.array())
   say('abc'.lazy.map { $0.u8 }.filter { $0 != 98 }.array())
-  say(Set([5]).lazy.map { $0 + 1 }.array())
+  say([5:].lazy.map { $0 + 1 }.array())
 
   // A lazy sequence is a value like any other.
   let twice = { (l:Lazy<I64>):Lazy<I64> in l.map { $0 * 2 } }

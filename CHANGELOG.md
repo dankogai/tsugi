@@ -5,7 +5,34 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 would, may change the language so
 that a program has to be changed too; this file will say how.
 
-## 0.1.3, not released yet
+## 0.2.0, not released yet
+
+Two things a program may have to be changed for:
+
+- **`Set(xs)` of an array is an error**: write `Set(...xs)`, or `[...xs:]`.
+  It was the set of the elements of `xs`. `Set([1, 2])` is now `[1:, 2:]`, or
+  `Set(1, 2)`. The compiler says so wherever it meets one.
+- **A range with no start is in parentheses** as an argument of a call and in
+  an array: `say((...3))` and not `say(...3)`, which is now a spread. Nothing
+  changes for `xs[...3]`, nor for a range with a start.
+
+And what a program writes is different: a set is written as `[3:, 1:]`, where
+it was `Set([3, 1])`, and the empty one as `[:]`. So is its type in
+`Type.name` and in errors, `[Int64:]`.
+
+### Added
+
+- The spread `...xs`, as in JavaScript: each element of a sequence as an
+  argument of a variadic function, `f(1, ...xs)`, or in an array,
+  `[0, ...xs]`. In a map `...m` is the entries of another, and the later value
+  wins: `[...defaults, 'k': 1]`.
+- `[a:, b:]`, a set, and `[T:]`, its type, which is `Set<T>`: a map and its
+  type with the values left out. `[:]` is an empty set where one is wanted.
+- `Set(a, b)`, the set of those values.
+
+## 0.1.3, 2026-12-17
+
+This version is a tag without a release: `--version` still says 0.1.2 there.
 
 No program has to be changed, unless it gives `Float64` or `Float32` a
 `textDecimals` of its own.

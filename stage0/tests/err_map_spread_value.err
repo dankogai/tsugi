@@ -1,0 +1,1 @@
+err_map_spread_value.tsugi:2:6: error: what is spread into a map has no value: `...m`

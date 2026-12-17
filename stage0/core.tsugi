@@ -5051,6 +5051,13 @@ let mapSet<K:Hashable, V>(var m:[K:V], k:K, v:V) {
   m.count = m.count + 1
 }
 
+// `[...m]`: each entry of `more`, in the place of one with its key.
+let mapSetAll<K:Hashable, V>(var m:[K:V], more:[K:V]) {
+  for i in 0 ..< more.allKeys.count {
+    if more.live[i] { mapSet(var m, more.allKeys[i], more.allValues[i]) }
+  }
+}
+
 extend Map<K:Hashable, V> {
   // Whether the map has the key.
   let .has(k:K):Bool {
@@ -5982,7 +5989,7 @@ let bytesSlice(bs:Bytes, r:Range<I64>):Bytes {
 // put in. They are the keys of a map.
 struct Set<T> { .index:[T:Bool] = mapNew() }
 
-// `Set(xs)`: the elements of an array.
+// `Set(...xs)`, and `[...xs:]`: the elements of an array.
 let setOf<T:Hashable>(xs:[T]):Set<T> {
   var s = Set<T>()
   for x in xs { s.index[x] = true }
@@ -6048,12 +6055,13 @@ extend Set<T:Hashable>:Equatable {
 
 extend Set<T:Printable>:Printable {
   let .text():Text {
-    var out = 'Set(['
+    if .count == 0 { return textOf('[:]') }
+    var out = '['
     for x in .index.keys() {
-      if out.count > 5 { out = out ++ ', ' }
-      out = out ++ x.text()._bytes
+      if out.count > 1 { out = out ++ ', ' }
+      out = out ++ x.text()._bytes ++ ':'
     }
-    textOf(out ++ '])')
+    textOf(out ++ ']')
   }
 }
 
@@ -6094,6 +6102,13 @@ let makeDirectory(path:Bytes):Result<Unit, FileError> {
 // `say(_texts(_texts(a, b), c))`, and so it is with `print`, `warn` and
 // `eprint`: the compilers write that, and each value is `Printable`.
 let _texts<A:Printable, B:Printable>(a:A, b:B):Text { a.text() ++ b.text() }
+
+// And those of the values spread into it, `say(...xs)`.
+let _textsOf<T:Printable>(xs:[T]):Text {
+  var out = ''
+  for x in xs { out = out ++ x.text()._bytes }
+  textOf(out)
+}
 
 // Writes `x.text()._bytes` to standard output.
 let print<T:Printable>(x:T) {

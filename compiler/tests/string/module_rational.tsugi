@@ -39,7 +39,7 @@ say("13: ", a < b, ' ', a > b, ' ', a == 2.over(6), ' ', a != b, ' ', a.min(b),
   ' ', a.max(b))
 say("14: ", [a, b, 1.over(2), -1.over(0), 1.over(0), 0.over(1)].sorted())
 say("15: ",
-  Set([1.over(2), 2.over(4), Rational(num: 3, den: 6), 1.over(3)]).count)
+  [1.over(2):, 2.over(4):, Rational(num: 3, den: 6):, 1.over(3):].count)
 say("16: ", a.signum, ' ', b.signum, ' ', a.isZero, ' ', (a - a).isZero)
 
 // ---- Infinite, and nan ----

@@ -41,8 +41,8 @@ let main() {
   var ms = [Money(3), Money(1), Money(2)]
   ms.sort(by: { $0 < $1 })
   say(ms)
-  say(Set([Id(1), Id(2), Id(1)]).count)
+  say([Id(1):, Id(2):, Id(1):].count)
   say(howMany(Text('abc')))
-  say(howMany(Set([1, 2, 2])))
+  say(howMany([1:, 2:, 2:]))
   say(howMany(['a': 1, 'b': 2, 'c': 3]))
 }

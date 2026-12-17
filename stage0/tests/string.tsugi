@@ -95,7 +95,7 @@ let main() {
   say(String('ab') < String('abc'))
   let ages = [cafe: 3, String('tea'): 5]
   say(ages[utf8('caf\xc3\xa9')])
-  say(Set([cafe, cafe, String('tea')]).count)
+  say([cafe:, cafe:, String('tea'):].count)
 
   // Joining, and what every sequence has.
   let both = cafe ++ String(' ') ++ utf8('\xe6\xac\xa1')

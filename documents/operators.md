@@ -460,13 +460,15 @@ let main() {
 | Mark      | Where                                                     |
 | --------- | --------------------------------------------------------- |
 | `T...`    | after a parameter's or last field's type: variadic        |
+| `...xs`   | among arguments, or in an array, a map or a set: [the elements of `xs`](Function.md#spreading-a-sequence) |
 | `=>`      | between a pattern and its arm in `match`                  |
 | `T?`      | in a type: an optional `T`                                |
-| `:`       | before a type, after a label, and between a key and value |
+| `:`       | before a type, after a label, between a key and value, and after each element of a [set](Set.md) |
 
 `a ..< b` and `a ... b` are operators, in the table at the top: each
 makes a [`Range`](Range.md). They do not chain, as comparisons do not.
-One end may be left out: `a...`, `...b` and `..<b`.
+One end may be left out: `a...`, `...b` and `..<b`. Where `...b` would be a
+spread, it is written `(...b)`.
 
 ## Your own operators
 

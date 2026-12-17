@@ -1,5 +1,5 @@
-let a = Set([1, 2, 3, 4])
-let b = Set([3, 4, 5])
+let a = [1:, 2:, 3:, 4:]
+let b = [3:, 4:, 5:]
 say(a | b)
 say(a & b)
 say(a ~ b)
@@ -8,15 +8,15 @@ say(a.union(b) == a | b)
 say(a.intersection(b) == a & b)
 say(a.difference(b) == a ~ b)
 // `&` binds as `*` does, `|` and `~` as `+`.
-say(a | b & Set([5, 9]))
-say((a | b) & Set([1, 5, 9]))
-say(a ~ b | Set([8]))
-var c = Set([1])
+say(a | b & [5:, 9:])
+say((a | b) & [1:, 5:, 9:])
+say(a ~ b | [8:])
+var c = [1:]
 c |= b
 say(c)
-c &= a | Set([5])
+c &= a | [5:]
 say(c)
-c ~= Set([4])
+c ~= [4:]
 say(c)
 
 // The same on any type with those functions.
@@ -45,4 +45,4 @@ let all<T:Hashable + Equatable>(xs:[Set<T>]):Set<T> {
   for x in xs { out |= x }
   out
 }
-say(all([a, b, Set([9])]))
+say(all([a, b, [9:]]))

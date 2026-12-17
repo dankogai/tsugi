@@ -381,13 +381,13 @@ are resolved: `resolveType` gives the type it stands for, worked out once
 all types have their names and parameters, with the arguments it is given
 put in place of its own parameters, and nothing after the checker
 knows the alias was there. `Type.name` is written as a field of a value,
-and for a bare name, `[T]` and `[K:V]` the parser sees nothing but a
-constructor, an array and a map. It knows two forms as types: a name
+and for a bare name, `[T]`, `[K:V]` and `[T:]` the parser sees nothing but a
+constructor, an array, a map and a set. It knows two forms as types: a name
 followed by `<`, if looking ahead finds types up to the `>` and then a
 token that cannot follow a comparison, which it reads with the parser for
 types into a `type` node; and a `?` after any expression, an `optional`
 node. The checker looks at what stands before `.name`, and if that is one
-of these, or the name of a type, or `[T]` or `[K:V]` of such, it reads
+of these, or the name of a type, or `[T]`, `[K:V]` or `[T:]` of such, it reads
 it as a type and leaves a `typename` node holding it. A `type` or
 `optional` node met anywhere else is an error. The emitter writes the name out as a string
 literal for each copy of a generic function, after putting the copy's
@@ -558,8 +558,15 @@ A `for` over a sequence that is not an array or `Bytes` is rewritten
 into `let w = s.iterator()` and a `while true` around
 `match w.next() { .some(x) => body, nil => break }`.
 
-`Set(xs)` is rewritten by the checker to a call of `setOf` in
-`core.tsugi`, the one constructor that is not a struct's fields.
+`Set(...xs)` is rewritten by the checker to a call of `setOf` in
+`core.tsugi`, the one constructor that is not a struct's fields. The parser
+reads `[a:, b:]` as that constructor.
+
+**The spread** `...xs` is a unary node, `spread`, which the parser makes only
+among arguments and in brackets, and which the checker takes away:
+`[a, ...xs, b]` becomes `[a] ++ xs ++ [b]` in a block, and `xs.array()` stands
+for a sequence that is no array. A variadic call is such an array already. A
+map that is spread into a map becomes a call of `mapSetAll`.
 
 **Operators and `print`** are duties too: `a == b` records that the operands'
 type must implement `core.Equatable`, an ordering `core.Comparable`, `say(x)`

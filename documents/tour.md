@@ -208,13 +208,19 @@ let sum(xs:I64...):I64 {
 let main() {
   say("0: ", sum())
   say("1: ", sum(1, 2, 3))
+  let xs = [3, 1, 4]
+  say("2: ", sum(1, ...xs))
 }
 ```
 
 ```text
 0: 0
 1: 6
+2: 9
 ```
+
+`...xs` spreads a sequence: each of its elements is an argument. It does the
+same in an array, `[0, ...xs]`.
 
 A parameter may have a default value, and a call may then leave it out.
 Those with one come last. An argument may also be given by the name of
@@ -1393,8 +1399,9 @@ trait `Hashable`, and `Equatable`, which it refines.
 
 Arrays and maps are sequences: things whose elements can be walked over.
 Every sequence has `map`, `filter`, `reduce` and `flatMap`, which take a
-function and give an array, or for `reduce` one value. A `Set` holds each
-value once, and is a sequence too.
+function and give an array, or for `reduce` one value. A set holds each
+value once, and is a sequence too. It is written as a map without the values,
+`[3:, 1:]`, and its type `[I64:]`.
 
 ```typescript
 let main() {
@@ -1406,7 +1413,7 @@ let main() {
   let ages = ['ada': 36, 'bob': 41]
   say("3: ", ages.filter { $0.value > 40 }.map { $0.key })
 
-  var seen = Set(xs)
+  var seen = [...xs:]
   say("4: ", seen)
   say("5: ", seen.has(4))
   seen.insert(9)
@@ -1419,7 +1426,7 @@ let main() {
 1: 12
 2: 10
 3: [bob]
-4: Set([3, 1, 4, 5])
+4: [3:, 1:, 4:, 5:]
 5: true
 6: 5
 ```

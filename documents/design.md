@@ -376,10 +376,17 @@ round-trip its own numbers cannot be trusted with them. See
   `['a': 1]`, so that the two collections read as relatives.
 - `m[k]` is an `Option`. A missing key is not a mistake, so it does not trap,
   and it cannot be ignored either.
-- The three types met most often have short forms that look like their
-  values: `[T]` beside `[1, 2]`, `[K:V]` beside `['a': 1]`, and `T?` for a
-  `T` that may be missing. They are spellings and nothing more: the types
-  are still `Array`, `Map` and `Option`, declared and extended by name.
+- The types met most often have short forms that look like their
+  values: `[T]` beside `[1, 2]`, `[K:V]` beside `['a': 1]`, `[T:]` beside
+  `[1:, 2:]`, and `T?` for a `T` that may be missing. They are spellings and
+  nothing more: the types are still `Array`, `Map`, `Set` and `Option`,
+  declared and extended by name.
+- A set is in practice a `[T:Bool]` whose values say nothing, so they are left
+  out: `[1:, 2:]`. It is a type of its own all the same, since `s[x]` and
+  `s[x] = false` would only be other ways to say `has` and `remove`.
+- `Set(xs)` is not the set of the elements of `xs`, as it is in Python and
+  JavaScript. `Set(3, 1)` is the set of 3 and 1, so `Set(xs)` can only be the
+  set of `xs`. The elements are `Set(...xs)`, and the `...` is there to see.
 - A map keeps its keys in the order they were set. Output that depends on a
   hash function's whim makes programs, and compilers above all, hard to test.
 - `Map` is written in tsugi, in `core.tsugi`, on top of arrays and the trait

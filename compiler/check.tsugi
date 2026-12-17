@@ -4375,6 +4375,87 @@ extend Checker {
   // An expression checked with nothing known of what is wanted of it.
   var .infer(var e:ast.Expr):ast.Type { .expr(var e, nil, false) }
 
+  // `[a, ...xs, b]`, whose elements are of type `elem`: the arrays `[a]`, `xs`
+  // and `[b]` joined, and of `xs` alone `xs`. A sequence of another type is
+  // its `array()`. Where nothing but maps is spread it is a map of theirs,
+  // unless it is `rest`, what a call or a set takes.
+  var .spreading(
+    var e:ast.Expr,
+    elems:[ast.Expr],
+    rest:Bool,
+    elem:ast.Type,
+    hint:ast.Type?,
+    drop:Bool,
+  ):ast.Type {
+    let whole = ast.Type.arrayTy(elem: elem)
+    var only = !rest
+    for x in elems { only = only && ast.spreads(x) }
+    var want = whole
+    if let h = hint { if only && isMap(ast.prune(h)) { want = h } }
+    // The elements that are spread come first, as one written out takes
+    // their type: `[0, ...bytes]`.
+    for x in elems {
+      var inner = ast.spread(x) ?? continue
+      let t = ast.prune(.expr(var inner, .some(want), false))
+      if isMap(t) {
+        if only {
+          var entries:[ast.MapEntry] = []
+          for x in elems { entries.push(ast.spreadEntry(x)) }
+          e.node = .mapExpr(entries: entries)
+          return .inner(var e, hint, drop)
+        }
+        ast.fail(
+          x.pos,
+          '`...` of a map is its entries, for a map: `...m.array()` is the ' ++
+            'pairs of them',
+        )
+      }
+      let k = ast.kind(t)
+      if k == 'meta' {
+        ast.fail(inner.pos, 'cannot infer a type here; add a type annotation')
+      }
+      if k != 'array' {
+        let head = ast.typeHead(t) ?? ''
+        let known = .info.impls.has(implKey('core.Sequence', head))
+        if k != 'param' && !known {
+          ast.fail(
+            x.pos,
+            '`...` spreads a sequence, not ' ++ ast.showType(t) ++
+              ': a range here is `(...x)`',
+          )
+        }
+        let on = ast.expr(pos: inner.pos, node: inner.node, ty: inner.ty)
+        inner.node = called(inner.pos, on, 'array').node
+        inner.ty = nil
+      }
+      .expect(var inner, whole, 'what is spread')
+    }
+    var parts:[ast.Expr] = []
+    var run:[ast.Expr] = []
+    for i in 0 ... elems.count {
+      let more = if i < elems.count { ast.spread(elems[i]) } else { nil }
+      if i < elems.count && !ast.spreads(elems[i]) {
+        run.push(elems[i])
+        continue
+      }
+      if run.count > 0 {
+        var part = ast.expr(pos: run[0].pos, node: .arrayExpr(elems: run))
+        .expect(var part, whole, 'array')
+        parts.push(part)
+        run = []
+      }
+      if let xs = more { parts.push(xs) }
+    }
+    var all = parts[0]
+    for i in 1 ..< parts.count {
+      let node = ast.Node.binaryExpr(op: '++', l: all, r: parts[i])
+      all = ast.expr(pos: e.pos, node: node)
+    }
+    // In a block, so that what is done to it is not done to `xs`.
+    e.node = .blockExpr(stmts: [], tail: .some(all))
+    .inner(var e, .some(whole), drop)
+  }
+
   // A call of the hidden function that makes a field's default value.
   // Its type parameters are those of the type the field belongs to.
   let .defaultCall(name:Bytes, targs:[ast.Type], pos:ast.Pos):ast.Expr {
@@ -5792,13 +5873,16 @@ extend Checker {
       ) => {
         .ctor(var e, name, q, var args, labels, std, written, of, hint, drop)
       }
-      .arrayExpr(elems) => {
+      .arrayExpr(elems, rest) => {
         var elem = fresh()
         if let want = hint {
           match ast.prune(want) {
             .arrayTy(known) => { elem = known }
             _ => {}
           }
+        }
+        if ast.anySpread(elems) {
+          return .spreading(var e, elems, rest, elem, hint, drop)
         }
         for var x in elems { .expect(var x, elem, 'array element') }
         .arrayTy(elem: elem)
@@ -5808,6 +5892,17 @@ extend Checker {
         var value = fresh()
         if let want = hint {
           let known = ast.prune(want)
+          if entries.count == 0 && isNamed(known, 'core.Set') {
+            // `[:]` where a set is wanted is the empty one.
+            e.node = .ctorExpr(
+              name: 'Set',
+              mod: nil,
+              args: [],
+              labels: [],
+              std: true,
+            )
+            return .inner(var e, hint, drop)
+          }
           if isMap(known) {
             match known {
               .adtTy(_, args, _) => {
@@ -5818,7 +5913,13 @@ extend Checker {
             }
           }
         }
+        let mapTy = ast.Type.adtTy(name: 'core.Map', args: [key, value])
         for var entry in entries {
+          if let m = ast.spread(entry.key) {
+            var more = m
+            .expect(var more, mapTy, 'what is spread into a map')
+            continue
+          }
           .expect(var entry.key, key, 'map key')
           .expect(var entry.value, value, 'map value')
         }
@@ -5834,6 +5935,16 @@ extend Checker {
         )
         var stmts = [letStmt(pos, m, made, true)]
         for entry in entries {
+          if let more = ast.spread(entry.key) {
+            let at = entry.key.pos
+            let place = ast.Node.inoutExpr(e: variable(pos, m))
+            let set = ast.Node.callExpr(
+              callee: std(at, 'mapSetAll'),
+              args: [ast.expr(pos: pos, node: place), more],
+            )
+            stmts.push(exprStmt(at, ast.expr(pos: at, node: set)))
+            continue
+          }
           let set = .mapSetCall(
             entry.key.pos,
             variable(pos, m),
@@ -5844,7 +5955,6 @@ extend Checker {
           stmts.push(exprStmt(at, ast.expr(pos: at, node: set)))
         }
         e.node = .blockExpr(stmts: stmts, tail: .some(variable(pos, m)))
-        let mapTy = ast.Type.adtTy(name: 'core.Map', args: [key, value])
         .inner(var e, .some(mapTy), false)
       }
       .indexExpr(var base, var i) => {
@@ -5876,6 +5986,13 @@ extend Checker {
         }
       }
       .unaryExpr(op, var operand) => {
+        if op == 'spread' {
+          ast.fail(
+            e.pos,
+            '`...` spreads into an array, a map, a set or a parameter ' ++
+              'declared `xs: T...`: a range here is `(...x)`',
+          )
+        }
         if let name = oneSided[op] {
           var ends = [operand]
           return .range(var e, name, var ends, hint)
@@ -6565,7 +6682,7 @@ extend Checker {
   }
 
   // The type that `e` is, if it is one written where a value is expected:
-  // the name of a type, `[T]` or `[K:V]`. A name with type arguments, a
+  // the name of a type, `[T]`, `[K:V]` or `[T:]`. A name with type arguments, a
   // `T?` and a function type cannot be written there; a `typealias` of one
   // can.
   let .typeWritten(e:ast.Expr):ast.TypeExpr? {
@@ -6576,7 +6693,7 @@ extend Checker {
         let inner = .typeWritten(of) ?? ast.failAs(e.pos, notOptional)
         .some(.namedType(pos: pos, name: 'Option', args: [inner], std: true))
       }
-      .arrayExpr(elems) => {
+      .arrayExpr(elems: elems) => {
         if elems.count != 1 { return nil }
         let elem = try .typeWritten(elems[0])
         .some(.namedType(pos: pos, name: 'Array', args: [elem]))
@@ -6593,6 +6710,16 @@ extend Checker {
         ))
       }
       .ctorExpr(name: name, mod: q, args: args, std: std) => {
+        if std && name == 'Set' {
+          if args.count != 1 { return nil }
+          let elem = try .typeWritten(args[0])
+          return .some(.namedType(
+            pos: pos,
+            name: name,
+            args: [elem],
+            std: true,
+          ))
+        }
         if std && name.startsWith('Tuple') {
           // `(I64, Bytes)` is read as a tuple of two values that are
           // types.
@@ -6957,7 +7084,18 @@ extend Checker {
     if (name ?? '') == 'core.warn' && given.count > 0 && !named && !folded {
       values = [located(e.pos)] ++ given
     }
-    if ast.has(writers, name ?? '') && values.count > 1 && !named {
+    let several = values.count > 1 || ast.anySpread(values)
+    if ast.has(writers, name ?? '') && several && !named {
+      // `...xs` among them is the texts of its elements.
+      for i in 0 ..< values.count {
+        let v = values[i]
+        if !ast.spreads(v) { continue }
+        let one = ast.Node.arrayExpr(elems: [v], rest: true)
+        values[i] = ast.expr(pos: v.pos, node: .callExpr(
+          callee: variable(v.pos, 'core._textsOf'),
+          args: [ast.expr(pos: v.pos, node: one)],
+        ))
+      }
       var all = values[0]
       for i in 1 ..< values.count {
         let next = values[i]
@@ -7299,7 +7437,9 @@ extend Checker {
         let rest = args.slice(own, args.count)
         let pos = if rest.count > 0 { rest[0].pos } else { e.pos }
         given = args.slice(0, own)
-        given.push(ast.expr(pos: pos, node: .arrayExpr(elems: rest)))
+        given.push(
+          ast.expr(pos: pos, node: .arrayExpr(elems: rest, rest: true)),
+        )
       }
       // One that an operator stands for is spoken of as the operator.
       let what = if let op = operator {
@@ -7751,8 +7891,6 @@ extend Checker {
     false
   }
 
-  // `Set(xs)` is the set of an array's elements: the work of `setOf` in
-  // core.tsugi.
   // The type of the property `name` of `e`, which is of type `t`; or Unit,
   // if it has none.
   var .property(e:ast.Expr, t:ast.Type, name:Bytes):ast.Type {
@@ -7997,11 +8135,14 @@ extend Checker {
     ast.expr(pos, .blockExpr(stmts: [init], tail: .some(made)))
   }
 
+  // `Set(a, b)`, which `[a:, b:]` is too, is the set of those, and `Set(...xs)`
+  // that of the elements of `xs`: the work of `setOf` in core.tsugi.
   var .setOf(
     var e:ast.Expr,
     name:Bytes,
     q:Bytes?,
-    var given:[ast.Expr],
+    given:[ast.Expr],
+    std:Bool,
     written:[ast.TypeExpr],
     hint:ast.Type?,
   ):ast.Type {
@@ -8028,10 +8169,27 @@ extend Checker {
         _ => {}
       }
     }
-    .args(e.pos, '`Set`', var given, ast.substAll(f.params, env), 0)
+    if !std && given.count == 1 && !ast.spreads(given[0]) {
+      var only = given[0]
+      let elem = targs[0]
+      if ast.kind(ast.prune(elem)) != 'array' &&
+        ast.kind(ast.prune(.expr(var only, .some(elem), false))) == 'array' {
+        // It was the set of the elements of `xs` before 0.2.0.
+        ast.fail(
+          e.pos,
+          '`Set(xs)` of an array is not the set of its elements: that is ' ++
+            '`Set(...xs)`, and `[xs:]` is the set of the one array',
+        )
+      }
+    }
+    var all = [ast.expr(
+      pos: if given.count > 0 { given[0].pos } else { e.pos },
+      node: .arrayExpr(elems: given, rest: true),
+    )]
+    .args(e.pos, '`Set`', var all, ast.substAll(f.params, env), 0)
     e.node = .callExpr(
       callee: variable(e.pos, 'setOf'),
-      args: given,
+      args: all,
       direct: .some('core.setOf'),
       targs: targs,
     )
@@ -8341,6 +8499,9 @@ extend Checker {
         other => other,
       }
     }
+    if std && name == 'Set' {
+      return .setOf(var e, name, q, given, std, written, hint)
+    }
     // A choice is of the union it was written with or wanted as; the ones
     // `try` and `if let` make are the standard ones.
     var chosen = of
@@ -8513,8 +8674,8 @@ extend Checker {
         e.node = .callExpr(callee: callee, args: args)
         return .inner(var e, hint, drop)
       }
-      if named == 'core.Set' && labels.count == 0 && given.count == 1 {
-        return .setOf(var e, name, q, var given, written, hint)
+      if named == 'core.Set' && labels.count == 0 && given.count > 0 {
+        return .setOf(var e, name, q, given, std, written, hint)
       }
       if let wanted = .madeOf(e.pos, name, q, given, labels, written) {
         match wanted {
@@ -8576,7 +8737,7 @@ extend Checker {
             let tail = given.slice(own, given.count)
             let value = ast.expr(
               pos: tail[0].pos,
-              node: .arrayExpr(elems: tail),
+              node: .arrayExpr(elems: tail, rest: true),
             )
             fields.push(ast.FieldInit {
               name: adt.fields[count - 1].name,

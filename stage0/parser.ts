@@ -116,6 +116,18 @@ export const BUILTIN_INFIX = SWIFT_GROUPS.flatMap((g) => g[3]).filter((o) =>
   !DECLARED_INFIX.includes(o)
 );
 // The operators before a value that are built in.
+// The operator of `...xs` where it is the elements of `xs`, and not a range.
+export const SPREAD = "spread";
+
+export function spreads(e: Expr): e is Expr & { k: "unary" } {
+  return e.k === "unary" && e.op === SPREAD;
+}
+
+// `...m` among the entries of a map, which has no value of its own.
+export function spreadEntry(e: Expr): MapEntry {
+  return { key: e, value: { k: "bool", pos: e.pos, value: true } };
+}
+
 const PREFIX = ["-", "+", "!", "~", "...", "..<"];
 // What a declared operator becomes the method of, if it is one of these.
 export const INFIX_METHODS: Record<string, string> = {
@@ -613,7 +625,9 @@ export function parse(
     };
     if (isOp(j, "[")) {
       j = typeEnd(j + 1, true);
-      if (j >= 0 && isOp(j, ":")) j = typeEnd(j + 1);
+      if (j >= 0 && isOp(j, ":")) {
+        j = isOp(j + 1, "]") ? j + 1 : typeEnd(j + 1);
+      }
       if (j < 0 || !isOp(j, "]")) return -1;
       j++;
     } else if (isOp(j, "(")) {
@@ -691,11 +705,14 @@ export function parse(
   }
 
   function typeAtom(key: boolean): TypeExpr {
-    // `[T]` is `Array<T>` and `[K:V]` is `Map<K, V>`.
+    // `[T]` is `Array<T>`, `[K:V]` is `Map<K, V>` and `[T:]` is `Set<T>`.
     if (at("op", "[")) {
       const pos = toks[i++].pos;
       const first = typeExpr(true);
       if (accept(":")) {
+        if (accept("]")) {
+          return { k: "name", pos, name: "Set", args: [first], std: true };
+        }
         const value = typeExpr();
         op("]");
         return { k: "name", pos, name: "Map", args: [first, value], std: true };
@@ -2654,6 +2671,25 @@ export function parse(
     }
   }
 
+  // An argument, or what is between the commas of a literal: `...xs` there
+  // is each of the elements of `xs`, and a range with no start of its own
+  // has parentheses, `(...3)`. `...` alone is the range with neither end.
+  function spreadable(): Expr {
+    if (at("op", "....")) {
+      // `....xs` is `...` and `.xs`, a field of `self`.
+      const t = toks[i];
+      const pos = { ...t.pos, col: t.pos.col + 3 };
+      toks[i] = { ...t, text: "...", fix: "prefix" };
+      toks.splice(i + 1, 0, { ...t, text: ".", pos, fix: undefined });
+    }
+    const next = toks[i + 1];
+    const alone = next?.k === "op" && [")", "]", ","].includes(next.text);
+    if (!at("op", "...") || alone) return expr();
+    const t = toks[i++];
+    prefixed(t);
+    return { k: "unary", pos: t.pos, op: SPREAD, e: expr() };
+  }
+
   function unary(): Expr {
     if (at("kw", "try")) {
       const t = toks[i++];
@@ -2861,7 +2897,7 @@ export function parse(
             const pos = toks[i++].pos;
             return { k: "inout", pos, e: expr() };
           }
-          return expr();
+          return labels.at(-1) === "" ? spreadable() : expr();
         });
         while (labels.length > 0 && labels.at(-1) === "") labels.pop();
         e = { k: "call", pos: e.pos, callee, args };
@@ -3021,7 +3057,7 @@ export function parse(
           }
           if (l === undefined) bare++;
           else labels.push(l);
-          return expr();
+          return l === undefined ? spreadable() : expr();
         })
         : [];
       const made: Expr = {
@@ -3133,27 +3169,49 @@ export function parse(
       };
     }
     if (at("op", "[")) {
-      // `[a, b]` is an array; `[k: v, k: v]` and the empty `[:]` are maps.
+      // `[a, b]` is an array; `[k: v, k: v]` and the empty `[:]` are maps;
+      // and `[a:, b:]` is a set. `...x` is in each what `x` holds.
       op("[");
       if (accept(":")) {
         op("]");
         return { k: "map", pos, entries: [] };
       }
-      const elems: Expr[] = [];
-      const entries: MapEntry[] = [];
+      const items: { e: Expr; colon: boolean; value?: Expr }[] = [];
       within(() => {
         while (!at("op", "]")) {
-          const first = expr();
-          if (elems.length === 0 && (entries.length > 0 || at("op", ":"))) {
-            op(":");
-            entries.push({ key: first, value: expr() });
-          } else elems.push(first);
+          const e = spreadable();
+          const colon = accept(":");
+          const set = !colon || at("op", "]") || at("op", ",");
+          if (!set && spreads(e)) {
+            fail(e.pos, "what is spread into a map has no value: `...m`");
+          }
+          items.push({ e, colon, value: set ? undefined : expr() });
           if (!accept(",")) break;
         }
       });
       op("]");
-      if (entries.length > 0) return { k: "map", pos, entries };
-      return { k: "array", pos, elems };
+      if (items.some((x) => x.value !== undefined)) {
+        const entries = items.map((x): MapEntry => {
+          if (x.value !== undefined) return { key: x.e, value: x.value };
+          if (x.colon || !spreads(x.e)) {
+            fail(x.e.pos, "an entry of a map is a key and a value: `k: v`");
+          }
+          return spreadEntry(x.e);
+        });
+        return { k: "map", pos, entries };
+      }
+      const args = items.map((x) => x.e);
+      if (!items.some((x) => x.colon)) return { k: "array", pos, elems: args };
+      for (const x of items) {
+        if (x.colon) continue;
+        fail(
+          x.e.pos,
+          spreads(x.e)
+            ? "what is spread into a set has a colon too: `...xs:`"
+            : "an element of a set has a colon: `x:`",
+        );
+      }
+      return { k: "ctor", pos, name: "Set", args, std: true };
     }
     if (at("op", "{")) return closure();
     if (at("kw", "async")) {

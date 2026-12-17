@@ -644,7 +644,7 @@ export let showType(t:Type):Bytes {
       }
     }
     .adtTy(name, args, _) => {
-      // Options and maps are shown the short way, as arrays are.
+      // Options, maps and sets are shown the short way, as arrays are.
       if name == 'core.Option' {
         let inner = showType(args[0])
         return if isFn(args[0]) { '(' ++ inner ++ ')?' } else { inner ++ '?' }
@@ -656,6 +656,7 @@ export let showType(t:Type):Bytes {
       if name == 'core.Map' {
         return '[' ++ showType(args[0]) ++ ':' ++ showType(args[1]) ++ ']'
       }
+      if name == 'core.Set' { return '[' ++ showType(args[0]) ++ ':]' }
       if isTupleName(name) { return '(' ++ showTypes(args) ++ ')' }
       // The standard types are known by their bare names.
       let bare = bareName(name)
@@ -950,7 +951,9 @@ export recursive union Node {
     head:Bytes = '',
     written:[TypeExpr] = [],
   ),
-  .arrayExpr(elems:[Expr]),
+  // `[a, b, c]`; `rest` for what a call makes of the arguments that a
+  // variadic parameter takes
+  .arrayExpr(elems:[Expr], rest:Bool = false),
   // `[k: v, k: v]`, or `[:]` if empty
   .mapExpr(entries:[MapEntry]),
   .indexExpr(e:Expr, i:Expr),
@@ -1089,6 +1092,28 @@ export struct LambdaParam {
 export struct Capture { .local:Bytes, .ty:Type }
 
 export struct MapEntry { .key:Expr, .value:Expr }
+
+// What `...xs` spreads, the elements of it, where it is not a range: `xs`.
+export let spread(e:Expr):Expr? {
+  match e.node {
+    .unaryExpr(op, inner) => if op == 'spread' { .some(inner) } else { nil },
+    _ => nil,
+  }
+}
+
+export let spreads(e:Expr):Bool {
+  if let _ = spread(e) { true } else { false }
+}
+
+export let anySpread(es:[Expr]):Bool {
+  for e in es { if spreads(e) { return true } }
+  false
+}
+
+// `...m` among the entries of a map, which has no value of its own.
+export let spreadEntry(e:Expr):MapEntry {
+  MapEntry { key: e, value: expr(pos: e.pos, node: .boolExpr(value: true)) }
+}
 
 export struct FieldInit { .name:Bytes, .pos:Pos, .value:Expr }
 

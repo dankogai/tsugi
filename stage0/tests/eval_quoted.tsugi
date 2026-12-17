@@ -1,0 +1,28 @@
+// What a World gives back, in a collection: a Text, Bytes or a Character
+// it holds is quoted there, as one of the program's own is, and is written
+// bare on its own.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+
+let main() {
+  var w = World()
+  say(w.eval(utf8('"a b"')))
+  say(w.eval(utf8('\'x\\ty\'')))
+  say(w.eval(utf8('"tab\\t".array()[3]')))
+  say(w.eval(utf8('["a", "b"]')))
+  say(w.eval(utf8('42')))
+  if let .ok(v) = w.eval(utf8('"a b"')) {
+    say(v)
+    say([v, v])
+    say(Option.some(v))
+    say([utf8('k'): v])
+    say((v, 1))
+  }
+  if let .ok(c) = w.eval(utf8('"q\\"".array()[1]')) {
+    say(c)
+    say([c])
+  }
+  if let .ok(b) = w.eval(utf8('\'x\'')) {
+    say(b)
+    say([b])
+  }
+}

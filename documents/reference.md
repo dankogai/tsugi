@@ -1098,7 +1098,9 @@ between single quotes, as a program writes them, with `\`, the quote and
 each control character escaped, and a `Byte` is its number:
 `say(["a b", "c\n"])` writes `["a b", "c\n"]`, `say(('x', 1))` writes
 `('x', 1)`, and `say('ab'.array())` writes `[97, 98]`. A `Text`, a
-`Character`, `Bytes` or a `Byte` of its own is written as it is.
+`Character`, `Bytes` or a `Byte` of its own is written as it is. So is
+a [`Value`](World.md#value) that holds one, quoted in a collection and
+bare on its own.
 
 The operands are evaluated once each, left first, whichever way round `less`
 is then called. `Comparable` refines `Equatable`: what is put in order is

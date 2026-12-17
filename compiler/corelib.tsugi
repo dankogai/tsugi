@@ -4550,14 +4550,25 @@ extend Bytes:Printable { let .text():Text { asciiText(self) } }
 // or a Character between double quotes and a Bytes between single quotes,
 // as a program writes them, a Byte as its number, and anything else as its
 // text. Between the quotes `\\`, the quote and each control character are
-// escaped.
+// escaped. A `Value` of a World\'s holding one of them is quoted too: it
+// sees `quotingValue` and writes itself so, being value.tsugi\'s, which
+// core does not reach.
 let quotedText<T:Printable>(x:T):Bytes {
+  if T.name == \'Value\' {
+    quotingValue = true
+    let held = x.text()._bytes
+    quotingValue = false
+    return held
+  }
   let s = x.text()._bytes
   if T.name == \'Text\' || T.name == \'Character\' { return quoted(s, 34) }
   if T.name == \'Bytes\' { return quoted(s, 39) }
   if T.name == \'Byte\' { return byteNumber(s).text()._bytes }
   s
 }
+
+// Whether the `Value` whose text `quotedText` asks for is in a collection.
+var quotingValue = false
 
 // The number of the byte whose text is `s`: the byte itself, or `\\xNN`.
 let byteNumber(s:Bytes):I64 {

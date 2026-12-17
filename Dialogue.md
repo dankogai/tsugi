@@ -1828,3 +1828,7 @@ through its `text()`.
 
 "Then release 0.2.1", Dan wrote, once the runs had passed: the quotes, the
 keys as a set, `mapped` and the bytes as numbers.
+
+Asked what was left for 0.2.2, the answer was a `Value` that holds a text,
+which a World gave back as `ok(a b)`; whether to quote it everywhere or as
+a `Text` is, "Only in collections", Dan answered.

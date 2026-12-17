@@ -1,8 +1,8 @@
 err("1:7: expected a name after `.`, found `195`")
 ok(42.195)
-ok(STRASSE)
+ok("STRASSE")
 ok(())
-ok(hello, world)
+ok("hello, world")
 ok(["a": "b"])
 1
 3

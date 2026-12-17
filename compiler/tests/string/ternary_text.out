@@ -3,7 +3,7 @@
 (some("é"), "é", nil)
 (some("é"), nil, some(1))
 (some("三"), nil, "18446744073709551616n and -5n")
-ok(多い)
+ok("多い")
 ok(())
 ok(6)
 ok(some("多い"))

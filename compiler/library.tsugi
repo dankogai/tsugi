@@ -22410,9 +22410,16 @@ let characterBytes(fields:[Value]):Bytes {
 
 // As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `("a", 2)`, and a
 // struct as its name with its fields, `Point(1, 2)`; a BigInt, which is
-// one, as its number.
+// one, as its number. In a collection, which core\'s `quotedText` tells it
+// by `quotingValue`, a Text, Bytes and a Character are quoted, `"a b"`.
 extend Value:Printable {
-  let .text():Text { Text { _bytes: valueText(self) } }
+  let .text():Text {
+    if quotingValue {
+      quotingValue = false
+      return Text { _bytes: valueQuoted(self) }
+    }
+    Text { _bytes: valueText(self) }
+  }
 }
 
 // The UTF-8 of `v.text()`: Bytes past ASCII trap, as they do in `say`.

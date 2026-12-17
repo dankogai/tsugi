@@ -301,6 +301,9 @@ const BIG: Type & { k: "adt" } = { k: "adt", name: "core.BigInt", args: [] };
 function isBig(t: Type | undefined): boolean {
   return t?.k === "adt" && t.name === "core.BigInt";
 }
+function isMap(t: Type): boolean {
+  return t.k === "adt" && t.name === "core.Map";
+}
 // Whether `t` is what a number is read from: a Text or Bytes.
 function isTextual(t: Type): boolean {
   return t.k === "bytes" || (t.k === "adt" && t.name === "core.Text");
@@ -3343,6 +3346,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (e.k === "unary") return (e.op === "-" || e.op === "+") && numeral(e.e);
     return e.k === "binary" && ["+", "-", "*", "/"].includes(e.op) &&
       numeral(e.l) && numeral(e.r);
+  }
+
+  // The types of both sides of `l <| r` or `l |> r`. A map written out is
+  // made of the type of the other side, or of the one that is wanted.
+  function merging(l: Expr, r: Expr, hint: Type | undefined): [Type, Type] {
+    const wanted = hint !== undefined && isMap(prune(hint)) ? hint : undefined;
+    const empty = l.k === "map" && l.entries.length === 0;
+    if (l.k === "map" && (r.k !== "map" || empty && wanted === undefined)) {
+      const rt = prune(expr(r, wanted));
+      return [prune(expr(l, isMap(rt) ? rt : wanted)), rt];
+    }
+    const lt = prune(expr(l, wanted));
+    return [lt, prune(expr(r, isMap(lt) ? lt : wanted))];
   }
 
   // Whether a number written out has a point in it.
@@ -6565,7 +6581,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               promote(e);
             }
           }
-          const [lt, rt] = numeral(e.l) && !numeral(e.r)
+          const [lt, rt] = e.op === "<|" || e.op === "|>"
+            ? merging(e.l, e.r, hint)
+            : numeral(e.l) && !numeral(e.r)
             ? ((r) => [prune(expr(e.l, numberOr(r))), r])(prune(expr(e.r)))
             : ((l) => [
               l,
@@ -6678,6 +6696,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const named = SET_OPS[e.op];
           const t = named === undefined ? undefined : prune(expr(e.l));
           if (t !== undefined && (t.k === "adt" || t.k === "param")) {
+            if (isMap(t) && e.op === "|" && !onValue(t, named)?.self) {
+              fail(
+                e.pos,
+                "`|` is not defined for " + showType(t) +
+                  ": `a <| b` merges two maps, and `a |> b` keeps the " +
+                  "values of `a`",
+              );
+            }
             const callee: Expr = {
               k: "field",
               pos: e.pos,

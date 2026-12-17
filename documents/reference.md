@@ -1213,7 +1213,7 @@ between its braces, optionally followed by a final expression.
 | `name = expr`                | assigns to a `var`                                        |
 | `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
 | `expr.field = expr`          | stores into a struct                                      |
-| `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `~=` `<<=` `>>=` `&<<=` `&>>=` `**=` `&+=` `&-=` `&*=` `&/=` `&**=` |
+| `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `~=` `<<=` `>>=` `&<<=` `&>>=` `**=` `&+=` `&-=` `&*=` `&/=` `&**=` `<\|=` `\|>=` |
 | `expr`                       | evaluates `expr` and discards the value                   |
 
 - A name is in scope from the end of its own `let` or `var` to the end of the
@@ -1340,6 +1340,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `+` `-`                     | numbers, a `Bool`, or a type with `plus`, `minus` | see below; a `Bool` is an integer of [one bit](Bool.md#a-bit) in these and in `*` `/` `%` `&+` `&-` `&*` |
 | `&+` `&-`                   | integers, or a type with `plusNocheck`, `minusNocheck` | wrapping around; level of `+` |
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
+| `<\|` `\|>`                 | `[K:V]`                         | [both maps](#maps), the right or the left value of a key of both; level of `+` |
 | `\|` `~`                    | integers, a `Bool`, or a type with `union`, `difference` | bitwise or, exclusive or; level of `+` |
 | `*` `/`                     | numbers, or a type with `times`, `div` | see below                   |
 | `%`                         | numbers, or a type with `rem`        | remainder, with the sign of the left side; of floats it is C's [`fmod`](FloatingPoint.md#the-remainder); level of `*` |
@@ -2112,6 +2113,9 @@ Equal keys must have equal `hashValue`s, which says nothing without
 | `m.remove(k)`      | `Bool`        | takes the key out; whether it was there                     |
 | `m.keys()`         | `[K]`    | a new array of the keys                                     |
 | `m.values()`       | `[V]`    | a new array of the values, in the order of their keys       |
+| `m <\| n`, `m \|> n` | `[K:V]` | a new map of the entries of both; a key of both has the value of `n`, or of `m` |
+| `m.merged(n, resolver)` | `[K:V]` | the same, where `resolver(k, v, w)` makes the value of a key of both; without one, `m <\| n` |
+| `m.merge(n, resolver)` |    | the same, changing `m`                                      |
 
 - A map is a value, like an array: `m[k] = v` and `m.remove(k)` change
   the map of the variable they are written on.
@@ -2119,7 +2123,9 @@ Equal keys must have equal `hashValue`s, which says nothing without
   that is there does not move it; removing it and setting it again does.
 - A key that is itself mutable, such as an array, must not be changed while
   it is in a map.
-- `[K:V]` implements `Printable` when `K` and `V` do, as `[k: v, k: v]`.
+- `[K:V]` implements `Printable` when `K` and `V` do, as `[k: v, k: v]`, and
+  `Equatable` when `V` does: two maps are equal if they have the same keys
+  with equal values, in any order.
 
 | Function          | Result           | Does                                                              |
 | ----------------- | ---------------- | ----------------------------------------------------------------- |

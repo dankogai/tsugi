@@ -1,0 +1,2 @@
+let a = ['x': 1]
+let c = a.merged(a) { l, r in l }

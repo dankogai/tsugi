@@ -1768,3 +1768,13 @@ Dan wrote. The limit was not tsugi's. watr, which makes a module of stage0's
 text, writes the number of a type that others extend in one byte, and the
 compiler in tsugi had been held to the same only to agree with it. Its own
 assembler had those numbers right all along; now stage0 corrects watr's.
+
+"Consider merging `kv0` and `kv1` where both are `Map`", Dan wrote then.
+Python has `|` for it, "but the operation is not commutative". Dan's own was a
+new operator, `kv0 <| kv1`, that "shows the direction which value is used when
+the key collides", with `|>` for the other way and a method for any other
+answer. Claude tried both in a program, which tsugi's own operators allow, and
+asked for two changes: that `|>` keep the keys of the left map where they are,
+so that `options |>= defaults` only adds, and that the method be `merged`
+beside `merge`, as `sorted` is beside `sort`. In trying, it found that maps
+had no `==`. "Build it this way", Dan wrote.

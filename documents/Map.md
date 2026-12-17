@@ -49,6 +49,11 @@ let main() {
 | `m.count`      | `Int64`  | the number of keys                                      |
 | `m.has(k)`     | `Bool`   | whether `m` has the key                                 |
 | `m.remove(k)`  | `Bool`   | takes the key out; whether it was there                 |
+| `m <\| n`     | `[K:V]` | [both](#merging), with the value of `n` for a key of both |
+| `m \|> n`     | `[K:V]` | both, with the value of `m` for a key of both           |
+| `m.merged(n, f)` | `[K:V]` | both, with `f(k, v, w)` for a key of both             |
+| `m.merge(n, f)` |        | the same, changing `m`                                  |
+| `m == n`       | `Bool`   | whether they have the same keys with equal values       |
 | `m.keys()`     | `[K]`    | a new array of the keys                                 |
 | `m.values()`   | `[V]`    | a new array of the values, in the order of their keys   |
 
@@ -67,7 +72,62 @@ let main() {
   in brackets alone, `[...a, ...b]`, are a map too. In an array, or as the
   arguments of a call, the pairs of a map are `...m.array()`.
 - A map whose values are left out, `['ada':, 'bob':]`, is a [set](Set.md).
-- `[K:V]` is `Printable` when `K` and `V` are, as `[k: v, k: v]`.
+- `[K:V]` is `Printable` when `K` and `V` are, as `[k: v, k: v]`, and
+  `Equatable` when `V` is. The order of the keys makes no difference to `==`.
+
+## Merging
+
+`m <| n` is a new map of the entries of both. Where a key is in both, the
+arrow comes from the map whose value it is: `<|` takes that of the right
+one, and `|>` that of the left.
+
+```typescript
+let main() {
+  let defaults = ['host': 'localhost', 'port': '80']
+  let given = ['port': '8080', 'user': 'ada']
+  say("0: ", defaults <| given)
+  say("1: ", given |> defaults)
+  var options = given
+  options |>= ['user': 'nobody', 'log': 'off']
+  say("2: ", options)
+  let monday = ['tea': 3, 'coffee': 5]
+  let tuesday = ['coffee': 2, 'water': 1]
+  say("3: ", monday.merged(tuesday) { key, a, b in a + b })
+  var week = monday
+  week.merge(tuesday) { key, a, b in a + b }
+  week.merge(['tea': 0])
+  say("4: ", week)
+  say("5: ", monday)
+  say("6: ", defaults <| given == given |> defaults)
+}
+```
+
+```text
+0: [host: localhost, port: 8080, user: ada]
+1: [port: 8080, user: ada, host: localhost]
+2: [port: 8080, user: ada, log: off]
+3: [tea: 3, coffee: 7, water: 1]
+4: [tea: 0, coffee: 7, water: 1]
+5: [tea: 3, coffee: 5]
+6: true
+```
+
+- The keys of the left map come first, where they were, and then those that
+  only the right one has. So `m <| n` is `[...m, ...n]`, and `m |>= n` adds
+  what is missing in `m` and moves nothing.
+- Neither map is changed. `m <|= n` is `m = m <| n`, and `m |>= n` is
+  `m = m |> n`.
+- `merged` and `merge` ask their function only of a key that both maps have:
+  of the key, the value of `m` and that of `n`. It may be left out, or
+  named, `resolver:`. Without it they are `<|` and `<|=`.
+- `merge` changes the map where it is, where `<|=` makes a new one: it is the
+  one for adding little to a large map, again and again.
+- The operators bind as `++` does, and group to the left:
+  `defaults <| file <| arguments`.
+- There is no `|` of two maps, which reads as though the sides were alike, as
+  those of a [set](Set.md) are.
+- A type of your own may have `<|` and `|>` too, as
+  [an operator's function](operators.md#your-own-operators).
 
 ## Loops
 

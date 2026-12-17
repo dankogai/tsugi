@@ -16,6 +16,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 |                                | `&+` `&-`                        | integers, any type with `plusNocheck`, `minusNocheck` | the same, wrapping around |
 |                                | `++`                             | `Bytes`, `[T]`        | one after the other                   |
 |                                | `\|` `~`                         | `Int64`, sets         | bitwise or, exclusive or              |
+|                                | `<\|` `\|>`                      | maps                  | both, and [whose value wins](Map.md#merging) |
 | `MultiplicationPrecedence`     | `*` `/`                          | numbers, any type with `times`, `div` | product, quotient     |
 |                                | `%`                              | numbers, any type with `rem` | remainder                      |
 |                                | `&*` `&/`                        | integers, any type with `timesNocheck`, `divNocheck` | the same, wrapping around |
@@ -364,6 +365,27 @@ or else `b`, which is worked out only then. After an optional, `a!` is its
 value for certain, and `a?.name` asks for more of it if there is one: both are
 in [Optional.md](Optional.md#asking-for-more-e).
 
+`a <| b` is a new [map](Map.md#merging) of the entries of both. Of a key that
+both have, the value is that of `b`, and with `a |> b` that of `a`: the arrow
+comes from the map whose value it is.
+
+```typescript
+let main() {
+  let a = ['x': 1, 'y': 2]
+  let b = ['y': 20, 'z': 30]
+  say("0: ", a <| b)
+  say("1: ", a |> b)
+}
+```
+
+```text
+0: [x: 1, y: 20, z: 30]
+1: [x: 1, y: 2, z: 30]
+```
+
+In some other languages `x |> f` is `f(x)`. Here that is written `f(x)`, or as
+a method, `x.f()`.
+
 ## Assigning
 
 Assignment is a statement, not an operator: it has no value and cannot stand
@@ -403,7 +425,7 @@ let main() {
 ```
 
 `target op= value` is `target = target op value`, for `+` `-` `*` `/` `%` `++`
-`&` `|` `~` `<<` and `>>`. The target is written once but worked out twice, so
+`&` `|` `~` `<|` `|>` `<<` and `>>`. The target is written once but worked out twice, so
 an index such as `xs[next()]` calls `next` twice. Assigning to a
 [`var` property](reference.md#properties) runs its `set`, and so does
 assigning to `x[i]` where the type of `x` has a
@@ -554,8 +576,9 @@ let main() {
   it on a type parameter bound by the trait, and an
   [extension of a trait](trait.md#extending-a-trait) may give one to every
   type of the trait. That is how the integers and the floats have `**`.
-- `**` and `&**` are declared already, in `ExponentiationPrecedence`; a
-  type of one's own may give them functions.
+- `**` and `&**` are declared already, in `ExponentiationPrecedence`, and
+  `<|` and `|>` in `AdditionPrecedence`; a type of one's own may give them
+  functions.
 
 ## Lines
 

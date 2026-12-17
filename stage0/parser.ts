@@ -83,6 +83,9 @@ const SWIFT_GROUPS: [string, string, string, string[]][] = [
     "++",
     "|",
     "~",
+    // Not Swift's either: a map merged with another.
+    "<|",
+    "|>",
   ]],
   ["MultiplicationPrecedence", "AdditionPrecedence", "left", [
     "*",
@@ -110,7 +113,7 @@ const RANGE_GROUP = "RangeFormationPrecedence";
 const TERNARY_GROUP = "TernaryPrecedence";
 // The operators that are declared from the start, and have functions as
 // declared ones do: those of core.
-export const DECLARED_INFIX = ["**", "&**"];
+export const DECLARED_INFIX = ["**", "&**", "<|", "|>"];
 // The operators between two values that are built in.
 export const BUILTIN_INFIX = SWIFT_GROUPS.flatMap((g) => g[3]).filter((o) =>
   !DECLARED_INFIX.includes(o)
@@ -419,6 +422,8 @@ const COMPOUND = [
   "&>>=",
   "**=",
   "&**=",
+  "<|=",
+  "|>=",
 ];
 
 // The types the compiler itself has, which core does not declare: `STD::`

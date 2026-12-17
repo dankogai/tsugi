@@ -571,8 +571,8 @@ A field can have a default value, and may then be left out. The
 default is worked out afresh for each value, so two structs never share one
 array. `x += 1` is short for `x = x + 1`, and every other binary operator
 that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `**=`,
-`++=`, `&=`, `|=`, `~=`, `<<=` and `>>=`, and `&+=` and the others of
-the operators that wrap around.
+`++=`, `&=`, `|=`, `~=`, `<|=`, `|>=`, `<<=` and `>>=`, and `&+=` and the
+others of the operators that wrap around.
 
 ```typescript
 struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }
@@ -1389,6 +1389,26 @@ let main() {
 `if let` takes any pattern, `if let .rect(w, h) = shape { ... }`; a bare
 name is short for `.some(name)`, and a bare `_` for `.some(_)`, which asks
 only whether a value is there.
+
+Two maps are made one by `a <| b`. Where a key is in both, the arrow comes
+from the map whose value it is, so `a |> b` is for that of `a`, and
+`a.merged(b)` takes a function that makes one of the two:
+
+```typescript
+let main() {
+  let a = ['ann': 31, 'bob': 27]
+  let b = ['bob': 28, 'cat': 40]
+  say("0: ", a <| b)
+  say("1: ", a |> b)
+  say("2: ", a.merged(b) { key, x, y in x > y ? x : y })
+}
+```
+
+```text
+0: [ann: 31, bob: 28, cat: 40]
+1: [ann: 31, bob: 27, cat: 40]
+2: [ann: 31, bob: 28, cat: 40]
+```
 
 A map
 remembers the order in which its keys were first set. Keys can be integers,

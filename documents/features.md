@@ -169,7 +169,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `V?`, `m[k] = v` sets a key, and there are `m.count`, `m.has(k)`,
   `m.remove(k)`, `m.keys()` and `m.values()`. Keys stay in the order they
   were first set, and may be of any type with the standard trait `Hashable`,
-  which refines `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own
+  which refines `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own.
+  `a <| b` is both, with the value of `b` for a key of both, `a |> b` with that
+  of `a`, and `a.merged(b) { k, v, w in v + w }` with one that is worked out
 - on both `Bytes` and arrays: `x.count`, `x[i]` (a `Byte` for
   `Bytes`), `x.slice(from, to)`, which is also `x[from ..< to]`, and
   `a ++ b`. A bad index or range traps, and a trap says what was wrong and
@@ -469,7 +471,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   is, `a?[i]` and `f?(x)` too, and `a!` where it cannot be missing. Both change
   it where it is: `a!.push(3)`, `a?.n = 1`, `m[k]! += 1`
 - `x += 1`, and `-=` `*=` `/=` `%=` `**=` `++=` `&=` `|=` `~=` `<<=` `>>=`,
-  and `&+=` `&-=` `&*=` `&/=` `&**=` `&<<=` `&>>=`
+  and `&+=` `&-=` `&*=` `&/=` `&**=` `&<<=` `&>>=` `<|=` `|>=`
 - three kinds of type: `struct Point { .x:I64, .y:I64 }` has all of its
   fields, `union Shape { .dot, .box(I64, I64) }` is one of its choices,
   and `enum Signal { .red, .yellow, .green }` is one of a list of names. An

@@ -69,7 +69,7 @@ let swiftGroups = [
     'AdditionPrecedence',
     'RangeFormationPrecedence',
     'left',
-    ['+', '-', '&+', '&-', '++', '|', '~'],
+    ['+', '-', '&+', '&-', '++', '|', '~', '<|', '|>'],
   ),
   SwiftGroup(
     'MultiplicationPrecedence',
@@ -98,7 +98,7 @@ let ternaryGroup = 'TernaryPrecedence'
 
 // The operators that are declared from the start, and have functions as
 // declared ones do: those of core.
-let declaredInfix = ['**', '&**']
+let declaredInfix = ['**', '&**', '<|', '|>']
 
 // The operators between two values that are built in.
 export let builtinInfix = builtinOperators()
@@ -373,7 +373,7 @@ let ranged(e:ast.Expr):(ast.Expr, ast.Expr?, Bool) {
 }
 let compound = [
   '+=', '-=', '*=', '/=', '%=', '++=', '&=', '|=', '~=', '<<=', '>>=', '&+=',
-  '&-=', '&*=', '&/=', '&<<=', '&>>=', '**=', '&**=',
+  '&-=', '&*=', '&/=', '&<<=', '&>>=', '**=', '&**=', '<|=', '|>=',
 ]
 
 // Expressions that end in `}` and can stand as a statement without `;`.

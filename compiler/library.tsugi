@@ -4005,7 +4005,7 @@ let swiftGroups = [
     \'AdditionPrecedence\',
     \'RangeFormationPrecedence\',
     \'left\',
-    [\'+\', \'-\', \'&+\', \'&-\', \'++\', \'|\', \'~\'],
+    [\'+\', \'-\', \'&+\', \'&-\', \'++\', \'|\', \'~\', \'<|\', \'|>\'],
   ),
   SwiftGroup(
     \'MultiplicationPrecedence\',
@@ -4034,7 +4034,7 @@ let ternaryGroup = \'TernaryPrecedence\'
 
 // The operators that are declared from the start, and have functions as
 // declared ones do: those of core.
-let declaredInfix = [\'**\', \'&**\']
+let declaredInfix = [\'**\', \'&**\', \'<|\', \'|>\']
 
 // The operators between two values that are built in.
 export let builtinInfix = builtinOperators()
@@ -4314,7 +4314,8 @@ let ranged(e:ast.Expr):(ast.Expr, ast.Expr?, Bool) {
 let compound = [
   \'+=\', \'-=\', \'*=\', \'/=\', \'%=\', \'++=\', \'&=\', \'|=\', \'~=\', \'<<\
 =\', \'>>=\', \'&+=\',
-  \'&-=\', \'&*=\', \'&/=\', \'&<<=\', \'&>>=\', \'**=\', \'&**=\',
+  \'&-=\', \'&*=\', \'&/=\', \'&<<=\', \'&>>=\', \'**=\', \'&**=\', \'<|=\', \'\
+|>=\',
 ]
 
 // Expressions that end in `}` and can stand as a statement without `;`.
@@ -12697,6 +12698,26 @@ extend Checker {
     false
   }
 
+  // The types of both sides of `l <| r` or `l |> r`. A map written out is
+  // made of the type of the other side, or of the one that is wanted.
+  var .merging(
+    var l:ast.Expr,
+    var r:ast.Expr,
+    hint:ast.Type?,
+  ):(ast.Type, ast.Type) {
+    var wanted:ast.Type? = nil
+    if let want = hint { if isMap(ast.prune(want)) { wanted = hint } }
+    let many = entriesOf(l)
+    if many >= 0 && (entriesOf(r) < 0 || many == 0 && !present(wanted)) {
+      let rt = ast.prune(.expr(var r, wanted, false))
+      let lt = .expr(var l, if isMap(rt) { .some(rt) } else { wanted }, false)
+      return (ast.prune(lt), rt)
+    }
+    let lt = ast.prune(.expr(var l, wanted, false))
+    let rt = .expr(var r, if isMap(lt) { .some(lt) } else { wanted }, false)
+    (lt, ast.prune(rt))
+  }
+
   // The type of the two operands of a comparison, which is one type.
   // Float literals on the left take theirs from the right.
   var .sides(var l:ast.Expr, var r:ast.Expr, what:Bytes):ast.Type {
@@ -17244,7 +17265,9 @@ e type `T`
       }
       var lt = ast.Type.unitTy
       var rt = ast.Type.unitTy
-      if numeral(l) && !numeral(r) {
+      if op == \'<|\' || op == \'|>\' {
+        (lt, rt) = .merging(var l, var r, hint)
+      } else if numeral(l) && !numeral(r) {
         rt = ast.prune(.expr(var r, nil, false))
         lt = ast.prune(.expr(var l, numberOr(rt), false))
       } else {
@@ -17360,12 +17383,16 @@ e type `T`
       // On anything but integers `a | b` is `a.union(b)`, and so on: a
       // set\'s, or those of a type of the program\'s.
       if let named = setOps[op] {
-        let onType = match ast.prune(.expr(var l, nil, false)) {
-          .adtTy(_, _, _) => true,
-          .paramTy(_) => true,
-          _ => false,
-        }
-        if onType {
+        let on = ast.prune(.expr(var l, nil, false))
+        if owned(on) {
+          if isMap(on) && op == \'|\' && !.isFunction(on, named) {
+            ast.fail(
+              e.pos,
+              \'`|` is not defined for \' ++ ast.showType(on) ++
+                \': `a <| b` merges two maps, and `a |> b` keeps the \' ++
+                \'values of `a`\',
+            )
+          }
           let callee = ast.Node.fieldExpr(e: l, name: named, namePos: e.pos)
           e.node = .callExpr(
             callee: ast.expr(pos: e.pos, node: callee),
@@ -18647,6 +18674,14 @@ let isNamed(t:ast.Type, full:Bytes):Bool {
   match t {
     .adtTy(name, _, _) => name == full,
     _ => false,
+  }
+}
+
+// How many entries the map written out `e` has, or -1 if it is none.
+let entriesOf(e:ast.Expr):I64 {
+  match e.node {
+    .mapExpr(entries) => entries.count,
+    _ => -1,
   }
 }
 

@@ -29,6 +29,13 @@ it was `Set([3, 1])`, and the empty one as `[:]`. So is its type in
 - `[a:, b:]`, a set, and `[T:]`, its type, which is `Set<T>`: a map and its
   type with the values left out. `[:]` is an empty set where one is wanted.
 - `Set(a, b)`, the set of those values.
+- `a <| b` and `a |> b`, a map of the entries of two: a key of both has the
+  value of `b` with `<|` and that of `a` with `|>`. `a <|= b` and
+  `a |>= b` assign it. A program that declared either operator for itself no
+  longer has to, and cannot.
+- `a.merged(b) { key, x, y in x + y }`, where a function makes the value of a
+  key of both, and `a.merge(b)`, which changes `a`.
+- `==` of two maps, whose values have it.
 
 ### Fixed
 

@@ -5058,7 +5058,55 @@ let mapSetAll<K:Hashable, V>(var m:[K:V], more:[K:V]) {
   }
 }
 
+// `a.merge(b, f)`: each entry of `more`, where `f` makes the value of a key
+// that both have.
+let mapMerge<K:Hashable, V>(var m:[K:V], more:[K:V], resolver:(K, V, V):V) {
+  for i in 0 ..< more.allKeys.count {
+    if !more.live[i] { continue }
+    let k = more.allKeys[i]
+    let v = more.allValues[i]
+    let e = mapFind(m, k)
+    if e < 0 {
+      mapSet(var m, k, v)
+    } else {
+      m.allValues[e] = resolver(k, m.allValues[e], v)
+    }
+  }
+}
+
 extend Map<K:Hashable, V> {
+  // The entries of both maps, the keys of `lhs` first. The arrow points from
+  // the map whose value a key of both has: `<|` is for that of `rhs`, as in
+  // `[...lhs, ...rhs]`, and `|>` for that of `lhs`.
+  let ::(infix <|)(lhs:Self, rhs:Self):Self {
+    var out = lhs
+    mapSetAll(var out, rhs)
+    out
+  }
+  let ::(infix |>)(lhs:Self, rhs:Self):Self {
+    var out = lhs
+    for i in 0 ..< rhs.allKeys.count {
+      if rhs.live[i] && mapFind(out, rhs.allKeys[i]) < 0 {
+        mapSet(var out, rhs.allKeys[i], rhs.allValues[i])
+      }
+    }
+    out
+  }
+
+  // Puts the entries of `other` in. A key of both has the value that
+  // `resolver` makes of the key, the value here and the one of `other`:
+  // the last, if none is given.
+  var .merge(other:Self, resolver:(K, V, V):V = { k, l, r in r }) {
+    mapMerge(var self, other, resolver)
+  }
+
+  // The same as a new map.
+  let .merged(other:Self, resolver:(K, V, V):V = { k, l, r in r }):Self {
+    var out = self
+    mapMerge(var out, other, resolver)
+    out
+  }
+
   // Whether the map has the key.
   let .has(k:K):Bool {
     mapFind(self, k) >= 0
@@ -5095,6 +5143,21 @@ extend Map<K, V> {
       i = i + 1
     }
     out
+  }
+}
+
+// Maps are equal when they have the same keys with equal values, in whatever
+// order.
+extend Map<K:Hashable, V:Equatable>:Equatable {
+  let .equals(b:[K:V]):Bool {
+    if .count != b.count { return false }
+    for i in 0 ..< .allKeys.count {
+      if .live[i] {
+        let e = mapFind(b, .allKeys[i])
+        if e < 0 || .allValues[i] != b.allValues[e] { return false }
+      }
+    }
+    true
   }
 }
 

@@ -1344,7 +1344,7 @@ types are a table instead:
 | `Array<T>`                     | if `T` is   | if `T` is    | if `T` is  | if `T` is   |
 | `Range<I>`                     | if `I` is   |              |            | if `I` is   |
 | `Set<T>`                       | yes         |              |            | if `T` is   |
-| `Map<K, V>`                    |             |              |            | if `K` and `V` are |
+| `Map<K, V>`                    | if `V` is   |              |            | if `K` and `V` are |
 | `Stride<I>`                    |             |              |            | if `I` is   |
 | `JSON`                         | yes         |              |            | yes         |
 | `Bits<N>`, `CodePoints`        |             |              |            | yes         |

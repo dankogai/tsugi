@@ -1,0 +1,3 @@
+// `|` is for sets: of two maps it would not say whose value wins.
+var a = ['x': 1]
+a |= ['x': 2]

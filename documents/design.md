@@ -387,6 +387,9 @@ round-trip its own numbers cannot be trusted with them. See
 - `Set(xs)` is not the set of the elements of `xs`, as it is in Python and
   JavaScript. `Set(3, 1)` is the set of 3 and 1, so `Set(xs)` can only be the
   set of `xs`. The elements are `Set(...xs)`, and the `...` is there to see.
+- Two maps are merged by `a <| b` or `a |> b`, and not by `a | b`, as in
+  Python. A key of both can have only one of the two values, so the sides are
+  not alike, and the operator shows which one gives it.
 - A map keeps its keys in the order they were set. Output that depends on a
   hash function's whim makes programs, and compilers above all, hard to test.
 - `Map` is written in tsugi, in `core.tsugi`, on top of arrays and the trait

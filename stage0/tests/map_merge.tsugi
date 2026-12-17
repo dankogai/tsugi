@@ -1,0 +1,99 @@
+// Two maps made one: `<|`, where the right value of a key of both wins, `|>`,
+// where the left one does, and `merge` and `merged`, where a function says.
+let a = ['x': 1, 'y': 2]
+let b = ['y': 20, 'z': 30]
+say(a <| b)
+say(a |> b)
+say(b |> a)
+// Neither is changed.
+say(a, b)
+// They group to the left.
+say(a <| b <| ['x': 7], a |> b |> ['q': 7, 'x': 0], a<|b|>['q': 7])
+let deep:[Bytes:[Bytes:I64]] = ['k': a]
+say(deep['none'] ?? a <| b)
+say(a <| b == b |> a)
+
+// A map written out is of the type of the other side, or of the one wanted.
+say(a <| [:], [:] <| a, a |> [:], [:] |> a)
+let small:[Bytes:U8] = ['n': 1]
+say(small <| ['n': 2, 'm': 3], ['n': 2] <| small, ['n': 2] |> small)
+let floats:[Bytes:F64] = ['a': 1.5] <| [:]
+let maybe:[Bytes:I64?] = ['a': nil] <| ['b': .some(1)]
+let empty:[Bytes:U8] = [:] |> [:]
+say(floats, maybe, empty)
+say(a <| [...b, 'w': 5], [...a, ...b] <| [:])
+
+// The left side is worked out first.
+let loud(n:I64, m:[Bytes:I64]):[Bytes:I64] {
+  print(n)
+  m
+}
+say(loud(1, a) <| loud(2, b) |> loud(3, ['q': 4]))
+say(['p': loud(4, a).count] <| loud(5, b))
+
+// In place.
+var d = a
+d <|= b
+say(d)
+d |>= ['x': 0, 'new': 1]
+say(d, a)
+d.merge(d)
+say(d)
+d.merge(d) { k, l, r in l + r }
+say(d)
+d.merge(['x': 5])
+say(d)
+d.merge(b, { k, l, r in k.count + l * r })
+say(d)
+d.merge(b, resolver: { k, l, r in l })
+say(d)
+var within = ['k': a]
+within['k']! <|= b
+say(within, a)
+struct Conf { .options:[Bytes:I64] }
+var conf = Conf(a)
+conf.options |>= ['level': 1]
+say(conf.options, a)
+
+// The function is asked only of a key that both have.
+let added = a.merged(b) { k, l, r in
+  print(k, ' ')
+  l + r
+}
+say(added)
+say(a.merged(b), a)
+
+// A key that was removed is not there.
+var h = ['a': 1, 'b': 2, 'c': 3]
+let _ = h.remove('a')
+say(h <| ['a': 9], ['a': 0, 'z': 1] <| h, ['a': 0, 'b': 1] |> h)
+say(h.merged(['a': 9]) { k, l, r in 0 })
+
+// Maps are equal with the same entries in any order.
+say(h == ['c': 3, 'b': 2], h == ['a': 1, 'b': 2, 'c': 3], h != ['b': 2])
+say(h == ['b': 2, 'c': 4], h == ['b': 2, 'd': 3], [a, b] == [a, b])
+say(['k': a] == ['k': ['y': 2, 'x': 1]], empty == [:])
+
+let joinedMaps<K:Hashable, V>(ms:[[K:V]]):[K:V] {
+  var out:[K:V] = [:]
+  for m in ms { out <|= m }
+  out
+}
+say(joinedMaps([a, b, ['t': 1]]))
+
+// A type of one's own may have the operators.
+struct Style { .size:I64, .color:Bytes }
+extend Style {
+  let ::(infix <|)(lhs:Self, rhs:Self):Self {
+    Style(
+      rhs.size == 0 ? lhs.size : rhs.size,
+      rhs.color == '' ? lhs.color : rhs.color,
+    )
+  }
+  let ::(infix |>)(lhs:Self, rhs:Self):Self { rhs <| lhs }
+}
+var style = Style(1, 'red') <| Style(2, '')
+say(style.size, ' ', style.color)
+style = Style(0, 'green')
+style |>= Style(9, 'blue')
+say(style.size, ' ', style.color)

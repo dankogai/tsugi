@@ -421,7 +421,8 @@ item        = ( "let" | "var" ) names [ ":" type ] "=" expr end
 statement   = expr [ assignOp expr ] ( end | (after a "}") ) ;
 assignOp    = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "++=" | "&="
             | "|=" | "~=" | "<<=" | ">>=" | "&+=" | "&-=" | "&*="
-            | "&/=" | "&<<=" | "&>>=" | "**=" | "&**=" ;
+            | "&/=" | "&<<=" | "&>>=" | "**=" | "&**="
+            | "<|=" | "|>=" ;
 ```
 
 - The last statement of a block, with nothing after it but `}`, is the

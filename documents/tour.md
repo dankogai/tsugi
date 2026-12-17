@@ -1436,7 +1436,7 @@ let main() {
   var seen = [...xs:]
   say("4: ", seen)
   say("5: ", seen.has(4))
-  seen.insert(9)
+  seen.push(9)
   say("6: ", seen.count)
 }
 ```

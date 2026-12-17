@@ -10,7 +10,7 @@ let main() {
   say("1: ", seen.count)
   say("2: ", seen.has(2))
   say("3: ", seen.has(7))
-  say("4: ", seen.insert(7))
+  say("4: ", seen.push(7))
   say("5: ", seen.insert(7))
   say("6: ", seen.remove(1))
   say("7: ", seen.remove(1))
@@ -40,7 +40,8 @@ let main() {
 | `[:]`, `Set<T>()`    | `[T:]`    | a new empty set                                   |
 | `s.count`            | `Int64`   | how many elements there are                       |
 | `s.has(x)`           | `Bool`    | whether `x` is an element                         |
-| `s.insert(x)`        | `Bool`    | puts `x` in; `true` if it was not there           |
+| `s.push(x)`          | `Bool`    | puts `x` in; `true` if it was not there           |
+| `s.insert(x)`        | `Bool`    | the same as `s.push(x)`                           |
 | `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
 | `s.union(t)`         | `[T:]`    | the elements of either; also `s \| t` and `s + t` |
 | `s.intersection(t)`  | `[T:]`    | the elements of both; also `s & t`                |
@@ -54,7 +55,7 @@ let main() {
   are `Hashable`, and so `Equatable`.
 - A set keeps the order its elements were first put in, which is the
   order it prints them and hands them out.
-- A set is a value, like an array: `insert` and `remove` change the set
+- A set is a value, like an array: `push` and `remove` change the set
   of the variable they are called on, and no other name of it.
   `union`, `intersection`, `difference` and `symmetricDifference` make
   a new one.

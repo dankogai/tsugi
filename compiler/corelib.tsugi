@@ -6231,11 +6231,14 @@ extend Set<T:Hashable> {
   let .has(x:T):Bool { .index.has(x) }
 
   // Puts `x` in, and says whether it was new.
-  var .insert(x:T):Bool {
+  var .push(x:T):Bool {
     if .index.has(x) { return false }
     .index[x] = true
     true
   }
+
+  // Another name of `push`.
+  var .insert(x:T):Bool { .push(x) }
 
   // Takes `x` out, and says whether it was there.
   var .remove(x:T):Bool { .index.remove(x) }

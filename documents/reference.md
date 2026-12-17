@@ -2089,7 +2089,8 @@ each at most once, in the order they were first put in.
 | `[:]`, `Set<T>()`    | `[T:]`    | a new empty set; for `[:]` the context must say so |
 | `s.count`            | `Int64`   | the number of elements                            |
 | `s.has(x)`           | `Bool`    | whether `x` is an element                         |
-| `s.insert(x)`        | `Bool`    | puts `x` in; `true` if it was not there           |
+| `s.push(x)`          | `Bool`    | puts `x` in; `true` if it was not there           |
+| `s.insert(x)`        | `Bool`    | the same as `s.push(x)`                           |
 | `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
 | `s.union(t)`, `s \| t`, `s + t` | `[T:]` | a new set of the elements of either |
 | `s.intersection(t)`, `s & t` | `[T:]` | a new set of the elements of both          |

@@ -1,0 +1,15 @@
+// `push` puts an element in a set, as it does in an array, and says
+// whether it was new; `insert` is another name of it.
+let main() {
+  var s = [3:, 1:]
+  say(s.push(2), ' ', s.push(2), ' ', s.insert(5), ' ', s.insert(5))
+  s.push(7)
+  s.insert(8)
+  say(s, ' ', s.count)
+  let t = s
+  s.push(9)
+  say(t.count, ' ', s.count)
+  var words:[Bytes:] = [:]
+  for w in ['a', 'b', 'a'] { words.push(w) }
+  say(words)
+}

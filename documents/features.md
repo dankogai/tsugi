@@ -410,7 +410,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `a.union(b)`, `let .in(other:Self):Bool`
 - the spread `...xs`, every element of a sequence: `f(1, ...xs)`,
   `[...xs, ...ys]`, `[...xs:]`, and of a map in a map, `[...defaults, 'k': 1]`
-- sets: `[3:, 1:, 3:]`, a `[I64:]`, holds each value once, with `has`, `insert`,
+- sets: `[3:, 1:, 3:]`, a `[I64:]`, holds each value once, with `has`, `push`,
   `remove`, `union`, `intersection`, `difference`, `symmetricDifference`
   and `isSubset`; `a | b`, `a & b`, `a - b` and `a ~ b` are the four in
   the middle, on any type that has them, and `a + b` is `a | b`; a set of

@@ -16,6 +16,8 @@ One thing a program may have to be changed for:
 
 ### Added
 
+- `s.push(x)` of a set puts `x` in, as that of an array does, and says
+  whether it was new; `s.insert(x)` is another name of it.
 - `recursive struct`, a struct that holds values of its own type, in an
   array, a map, an optional or another type:
   `recursive struct Tree { .value:I64, .kids:[Tree] = [] }`. It was an

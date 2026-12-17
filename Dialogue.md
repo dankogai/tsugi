@@ -1859,3 +1859,9 @@ already loop back to itself by way of a generic struct and such an alias,
 but not when written out, and `recursive` was only ever a word for the
 checker: "Add recursive struct", Dan wrote, and both parsers take it before
 `struct` as before `union`.
+
+"Also consider adding `.push(elem:Element)` to `Set<Element>`, and make
+`insert()` a synonym thereof", Dan wrote, as tsugi's words lean toward
+JavaScript and Perl rather than Python or Swift. A set's `push` puts an
+element in as an array's does, and still says whether it was new, so
+`insert` can be the same function under its other name.

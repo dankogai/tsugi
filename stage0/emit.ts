@@ -35,10 +35,13 @@ import {
   type Expr,
   fail,
   type FnDecl,
+  folded,
   intRange,
+  opened,
   type Pattern,
   type Pos,
   type Program,
+  selfNamed,
   showType,
   subst,
   type Type,
@@ -234,7 +237,13 @@ function passed(t: Type & { k: "fn" }): Type[] {
 }
 
 // The name of a concrete type, usable inside a WAT identifier.
+// The name of `t` in wasm: of its folded form, so that one type has one
+// name, however a self-named alias in it was come at.
 function mangle(t: Type): string {
+  return mangled(selfNamed.size === 0 ? t : folded(t));
+}
+
+function mangled(t: Type): string {
   switch (t.k) {
     case "int":
       return "Int64";
@@ -252,13 +261,13 @@ function mangle(t: Type): string {
     case "bytes":
       return "Bytes";
     case "array":
-      return "Array<" + mangle(t.elem) + ">";
+      return "Array<" + mangled(t.elem) + ">";
     case "unit":
       return "Unit";
     case "adt":
-      return t.name + mangleArgs(t.args);
+      return t.name + mangledArgs(t.args);
     case "fn":
-      return "fn<" + passed(t).map(mangle).join("|") + ":" + mangle(t.ret) +
+      return "fn<" + passed(t).map(mangled).join("|") + ":" + mangled(t.ret) +
         ">";
     default:
       throw new Error("type is not concrete: " + t.k);
@@ -266,7 +275,11 @@ function mangle(t: Type): string {
 }
 
 function mangleArgs(args: Type[]): string {
-  return args.length === 0 ? "" : "<" + args.map(mangle).join("|") + ">";
+  return mangledArgs(selfNamed.size === 0 ? args : args.map(folded));
+}
+
+function mangledArgs(args: Type[]): string {
+  return args.length === 0 ? "" : "<" + args.map(mangled).join("|") + ">";
 }
 
 function isRef(t: Type): boolean {
@@ -436,6 +449,7 @@ export function emit(program: Program, info: Info): string {
   // So is a JSPromise, the engine's Promise, of promise_js.tsugi.
   const hostBig = info.adts.get("core.BigInt")?.fields?.length === 0;
   function isHost(t: Type): boolean {
+    t = opened(t);
     if (t.k !== "adt") return false;
     return (hostBig && t.name === "core.BigInt") ||
       t.name === "core.JSPromise" || t.name === "core.JSValue";
@@ -551,7 +565,7 @@ export function emit(program: Program, info: Info): string {
     // The checker has made sure there is one.
     const method = info.fns.get(name)!.method;
     if (method !== undefined) {
-      const self = targs[0];
+      const self = opened(targs[0]);
       const impl = info.impls.get(implKey(method.trait, typeHead(self)!))!;
       const args = self.k === "adt"
         ? self.args
@@ -667,6 +681,7 @@ export function emit(program: Program, info: Info): string {
 
   // The field types of constructor `ctor` in the concrete ADT type `t`.
   function fieldTypes(t: Type, ctor: string): Type[] {
+    t = opened(t);
     if (t.k !== "adt") throw new Error("not an ADT");
     const env = bind(info.adts.get(t.name)!.params, t.args);
     return info.ctors.get(ctor)!.fields.map((f) => subst(f, env));
@@ -679,6 +694,7 @@ export function emit(program: Program, info: Info): string {
 
   // The fields of the concrete record type `t`, in declaration order.
   function recordFields(t: Type): { name: string; ty: Type }[] {
+    t = opened(t);
     if (t.k !== "adt") throw new Error("not a record");
     const adt = info.adts.get(t.name)!;
     const env = bind(adt.params, t.args);
@@ -705,6 +721,7 @@ export function emit(program: Program, info: Info): string {
   // An optional of such a type is one too, whose flag is its first field: it
   // is changed by `a!.n = 1`.
   function cow(t: Type): boolean {
+    t = opened(t);
     if (t.k === "array") return true;
     if (t.k === "adt" && t.name === "core.Option") return cow(t.args[0]);
     return t.k === "adt" && t.name !== "core.Link" && !isHost(t) &&
@@ -712,10 +729,12 @@ export function emit(program: Program, info: Info): string {
   }
 
   function isOption(t: Type): t is Type & { k: "adt" } {
+    t = opened(t);
     return t.k === "adt" && t.name === "core.Option";
   }
 
   function isMap(t: Type): t is Type & { k: "adt" } {
+    t = opened(t);
     return t.k === "adt" && t.name === "core.Map";
   }
 
@@ -726,6 +745,7 @@ export function emit(program: Program, info: Info): string {
 
   // Where the flag of a `cow` type is.
   function flagField(t: Type): number {
+    t = opened(t);
     if (isOption(t)) return 0;
     return t.k === "array" ? 2 : recordFields(t).length;
   }
@@ -737,6 +757,7 @@ export function emit(program: Program, info: Info): string {
   // of it if it is held twice or lent; `$T.lend`, the `T` given, or a copy
   // of it if it is being changed.
   function cowHelper(t: Type, op: string): string {
+    t = opened(t);
     const h = heapType(t);
     const name = h + "." + op;
     if (helpers.has(name)) return name;
@@ -833,6 +854,7 @@ export function emit(program: Program, info: Info): string {
   const helpers = new Map<string, string>();
 
   function helper(t: Type, op: string): string {
+    t = opened(t);
     const h = heapType(t);
     const name = h + "." + op;
     if (helpers.has(name)) return name;
@@ -1120,7 +1142,7 @@ export function emit(program: Program, info: Info): string {
 
     // The concrete type of `e` in this instance.
     function typeOf(e: Expr): Type {
-      return subst(e.ty!, w.env);
+      return opened(subst(e.ty!, w.env));
     }
 
     // `%` cannot appear in a tsugi identifier, so these never collide.
@@ -1179,6 +1201,7 @@ export function emit(program: Program, info: Info): string {
     }
     // Whether `l` and `r`, of type `t`, are identical, which is `===`.
     function identical(t: Type, l: string, r: string, pos: Pos): string {
+      t = opened(t);
       if (wide(t)) return "(i64.eq " + l + " " + r + ")";
       if (t.k === "bool" || t.k === "unit") {
         return "(i32.eq " + l + " " + r + ")";
@@ -2599,7 +2622,7 @@ export function emit(program: Program, info: Info): string {
   const parents: string[] = [];
   const types: string[] = [];
   for (let i = 0; i < typeInstances.length; i++) {
-    const t = typeInstances[i];
+    const t = opened(typeInstances[i]);
     const name = heapType(t);
     if (t.k === "adt" && info.adts.get(t.name)!.fields !== undefined) {
       const fields = recordFields(t)

@@ -161,6 +161,44 @@ let main() {
 2: Result<Int64, Bytes>
 ```
 
+An alias may name itself in what it holds. It then stands for a type
+without end, as a [`recursive union`](union.md#recursive) does, but with
+no choice to wrap a value in. A von Neumann number is the set of those
+before it, zero the empty set:
+
+```typescript
+typealias VI = [VI:]
+
+let next(n:VI):VI { n | [n:] }
+
+let main() {
+  let zero:VI = [:]
+  let one:VI = [zero:]
+  let two:VI = [zero:, one:]
+  say("0: ", two)
+  say("1: ", two == next(one), " ", two.has(one))
+  say("2: ", next(next(two)).count)
+  say("3: ", VI.name)
+}
+```
+
+```text
+0: [[:]:, [[:]:]:]
+1: true true
+2: 4
+3: [VI:]
+```
+
+- Two such types are one where they are alike all the way down:
+  `[[VI:]:]` is a `VI`, and a `VI` is a `[VI:]`, which is what its name
+  shows.
+- The alias is an array, a map, a set or another type with arguments,
+  such as a tuple or a struct of yours: `typealias Tree = (I64, [Tree])`.
+  It cannot be an optional, a link or a function, nor have type
+  parameters, and `typealias A = A` is an error.
+- Two aliases may name each other: `typealias Forest = [Tree]` and
+  `typealias Tree = [Bytes:Forest]`.
+
 ## Generic types
 
 A struct, a union and an alias may have type parameters, written after

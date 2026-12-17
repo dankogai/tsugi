@@ -240,11 +240,14 @@ let main() {
 2
 ```
 
-- A union that loops back to itself with no `recursive` union on the way
+- A union that loops back to itself with no `recursive` type on the way
   is an error: `` `Json` holds a value of its own type: declare it
-  `recursive union Json` ``. One `recursive` union anywhere on the loop
+  `recursive union Json` ``. One `recursive` type anywhere on the loop
   is enough.
-- Only a union is `recursive`.
+- A struct may be `recursive` too:
+  [`recursive struct Tree`](struct.md#holding-its-own-type). Where no
+  type of its own is wanted, a [`typealias`](type.md#typealias) can name
+  itself instead: `typealias Nest = [Nest]`.
 
 ## Generic unions
 

@@ -441,6 +441,83 @@ export let prune(t:Type):Type {
   u
 }
 
+// The aliases that name themselves, `typealias VI = [VI:]`, by full name:
+// what each stands for, in which the alias is a type of its name with no
+// arguments. A type is endless there, `[[[...:]:]:]`, so it is kept
+// folded, and opened one level where what it is made of is asked.
+export var selfNamed:[Bytes:Type] = [:]
+
+export let isSelfNamed(t:Type):Bool {
+  match t {
+    .adtTy(name, _, _) => selfNamed.has(name),
+    _ => false,
+  }
+}
+
+// `prune`, and a self-named alias opened: `VI` is `[VI:]`.
+export let opened(t:Type):Type {
+  var u = prune(t)
+  while true {
+    match u {
+      .adtTy(name, _, _) => {
+        if let body = selfNamed[name] { u = prune(body) } else { return u }
+      }
+      _ => { return u }
+    }
+  }
+  u
+}
+
+// `t` with each part of it that is what a self-named alias stands for
+// written as that alias, so that one type has one form whichever way it
+// was come at: `[[VI:]:]` and `[VI:]` are `VI`.
+export let folded(t:Type):Type {
+  var out = prune(t)
+  match out {
+    .arrayTy(elem) => { out = .arrayTy(elem: folded(elem)) }
+    .adtTy(name, args, labels) => {
+      out = .adtTy(name: name, args: foldedAll(args), labels: labels)
+    }
+    .fnTy(params, ret, vars) => {
+      out = .fnTy(params: foldedAll(params), ret: folded(ret), vars: vars)
+    }
+    _ => {}
+  }
+  if selfNamed.count == 0 || isSelfNamed(out) { return out }
+  let key = typeKey(out)
+  for (name, body) in selfNamed {
+    if typeKey(body) == key { return .adtTy(name: name, args: []) }
+  }
+  out
+}
+
+export let foldedAll(ts:[Type]):[Type] {
+  var out:[Type] = []
+  for t in ts { out.push(folded(t)) }
+  out
+}
+
+// `t` written out in full, each type by its full name.
+let typeKey(t:Type):Bytes {
+  match prune(t) {
+    .arrayTy(elem) => '[' ++ typeKey(elem) ++ ']',
+    .adtTy(name, args, _) => {
+      var shown:[Bytes] = []
+      for a in args { shown.push(typeKey(a)) }
+      name ++ '<' ++ shown.joined(separator: ',') ++ '>'
+    }
+    .fnTy(params, ret, vars) => {
+      var shown:[Bytes] = []
+      for i in 0 ..< params.count {
+        let word = if vars.count > 0 && vars[i] { 'var ' } else { '' }
+        shown.push(word ++ typeKey(params[i]))
+      }
+      '(' ++ shown.joined(separator: ',') ++ '):' ++ typeKey(ret)
+    }
+    other => showType(other),
+  }
+}
+
 // Which sort of type `t` is, as it stands: follow it with `prune` first to
 // see through solved variables.
 export let kind(t:Type):Bytes {
@@ -463,14 +540,14 @@ export let kind(t:Type):Bytes {
 }
 
 export let isUnit(t:Type):Bool {
-  match prune(t) {
+  match opened(t) {
     .unitTy => true,
     _ => false,
   }
 }
 
 export let isMeta(t:Type):Bool {
-  match prune(t) {
+  match opened(t) {
     .metaTy(_) => true,
     _ => false,
   }
@@ -528,7 +605,7 @@ export let isTupleName(name:Bytes):Bool {
 }
 
 export let isTuple(t:Type):Bool {
-  match prune(t) {
+  match opened(t) {
     .adtTy(name, _, _) => isTupleName(name),
     _ => false,
   }
@@ -599,7 +676,7 @@ export let vecLane(shape:Bytes):Type {
 
 // The shape of the vector type `t`, or '' if it is not one.
 export let vecShape(t:Type):Bytes {
-  match prune(t) {
+  match opened(t) {
     .vecTy(shape) => shape,
     _ => '',
   }
@@ -1152,7 +1229,8 @@ export struct TypeDecl {
   .ctors:[CtorDecl] = [],
   // Declared as an `enum`, whose equality is the one derived for it.
   .isEnum:Bool = false,
-  // Declared `recursive union`: it may hold a value of its own type.
+  // Declared `recursive struct` or `recursive union`: it may hold a value
+  // of its own type.
   .recursive:Bool = false,
   // Declared `export`, and so there for the files that use the module;
   // what is not is the file's own. A type's fields and choices go where

@@ -2265,11 +2265,15 @@ extend Parser {
   // `union Name { A, B(Type), ... }` is one of its alternatives; and
   // `enum Name { A, B, ... }` is a union whose alternatives hold nothing,
   // which is given the standard traits.
-  // `recursive` before `union` lets the union hold values of its own type.
+  // `recursive` before `struct` or `union` lets the type hold values of its
+  // own type.
   var .typeDecl(recursive:Bool = false):ast.TypeDecl {
     let kind = .tok().text
-    if recursive && kind != 'union' {
-      ast.fail(.tok().pos, 'only a `union` is declared `recursive`')
+    if recursive && kind == 'enum' {
+      ast.fail(
+        .tok().pos,
+        'only a `struct` or a `union` is declared `recursive`',
+      )
     }
     let pos = .next().pos
     let name = .declared('a type name').text
@@ -2313,6 +2317,7 @@ extend Parser {
         tparams: tparams,
         isStruct: true,
         fields: fields,
+        recursive: recursive,
       }
     }
     let enumerated = kind == 'enum'

@@ -30,8 +30,10 @@ import {
   INT_TYPES,
   intRange,
   isInteger,
+  isSelfNamed,
   isTupleName,
   type Module,
+  opened,
   type Param,
   type Pattern,
   type Pos,
@@ -40,6 +42,7 @@ import {
   qualify,
   rangeText,
   sameVars,
+  selfNamed,
   showType,
   sidesOf,
   type Stmt,
@@ -95,7 +98,7 @@ export type AdtInfo = {
   fields?: FieldInfo[];
   // An `enum`: two of its values are equal when they are the same choice.
   isEnum?: boolean;
-  // Declared `recursive union`.
+  // Declared `recursive struct` or `recursive union`.
   recursive?: boolean;
 };
 // bounds[i] lists the traits (full names) that type parameter i must
@@ -171,6 +174,8 @@ export type AliasInfo = {
   target: TypeExpr;
   ty?: Type;
   busy: boolean;
+  // It names itself: `typealias VI = [VI:]`.
+  named?: boolean;
 };
 export type Info = {
   adts: Map<string, AdtInfo>;
@@ -380,6 +385,10 @@ function occurs(meta: Type, t: Type): boolean {
   return false;
 }
 
+// The pairs of types that `unify` is making one, of which one is a
+// self-named alias.
+const unifying: string[] = [];
+
 // Makes `a` and `b` the same type by solving inference variables, or
 // returns false if that is impossible.
 function unify(a: Type, b: Type): boolean {
@@ -394,6 +403,20 @@ function unify(a: Type, b: Type): boolean {
     return true;
   }
   if (b.k === "meta") return unify(b, a);
+  // A self-named alias is what it stands for: opened, unless the other side
+  // is the same alias. Two that are endless alike are the same type, so a
+  // pair met again while it is being made one is taken to be one.
+  if (
+    (isSelfNamed(a) || isSelfNamed(b)) &&
+    !(a.k === "adt" && b.k === "adt" && a.name === b.name)
+  ) {
+    const pair = showType(a) + " = " + showType(b);
+    if (unifying.includes(pair)) return true;
+    unifying.push(pair);
+    const same = unify(opened(a), opened(b));
+    unifying.pop();
+    return same;
+  }
   if (a.k === "array" && b.k === "array") return unify(a.elem, b.elem);
   if (a.k === "adt" && b.k === "adt") {
     if (a.name !== b.name) return false;
@@ -541,7 +564,7 @@ function builtInSubscript(
   at: Type,
   sets: boolean,
 ): FnSig | undefined {
-  at = prune(at);
+  at = opened(at);
   const base = { tparams: [], bounds: [] };
   const got = (index: Type, value: Type): FnSig =>
     sets
@@ -692,7 +715,7 @@ function memberKind(short: string): string {
 // What tells the types that two subscripts take apart: a type parameter,
 // which is any type, is "".
 function subscriptHead(t: Type): string {
-  t = prune(t);
+  t = opened(t);
   if (t.k === "param") return "";
   if (t.k === "sized") return (t.signed ? "Int" : "UInt") + t.bits;
   return t.k === "adt" ? t.name : t.k;
@@ -703,18 +726,19 @@ function changes(params: { mut?: boolean }[], self?: boolean): boolean {
 }
 
 // Refuses a type of `types` that holds a value of its own type, through
-// other types or not, unless one of the unions around the loop is
+// other types or not, unless one of the types around the loop is
 // declared `recursive` or the loop goes through a link: a value is
-// made of the values it holds, and only such a union says that it may go
+// made of the values it holds, and only such a type says that it may go
 // on without end. A link holds no value of its own.
 function noLoops(types: TypeDecl[], info: Info) {
   // The types that a value of `name` holds values of, as its fields say:
-  // a function holds none, and nor does a link.
+  // a function holds none, and nor does a link. A self-named alias says
+  // that it may go on without end, as a recursive union does.
   const held = (name: string): string[] => {
     const out: string[] = [];
     const walk = (t: Type) => {
       if (t.k === "array") walk(t.elem);
-      else if (t.k === "adt" && t.name !== LINK) {
+      else if (t.k === "adt" && t.name !== LINK && !isSelfNamed(t)) {
         if (!out.includes(t.name)) out.push(t.name);
         t.args.forEach(walk);
       }
@@ -740,9 +764,8 @@ function noLoops(types: TypeDecl[], info: Info) {
     fail(
       d.pos,
       "`" + d.short + "` holds a value of its own type: " +
-        (d.fields !== undefined
-          ? "hold a link to one instead, a `" + d.short + "^`"
-          : "declare it `recursive union " + d.short + "`"),
+        "declare it `recursive " +
+        (d.fields !== undefined ? "struct " : "union ") + d.short + "`",
     );
   }
 }
@@ -1120,11 +1143,17 @@ function isType(info: Info, full: string): boolean {
   return info.adts.has(full) || info.aliases.has(full);
 }
 
-// The type a `typealias` stands for.
+// The type a `typealias` stands for. One that names itself in what it
+// holds, `typealias VI = [VI:]`, is there a type of its own name, which
+// `selfNamed` opens.
 function aliasType(info: Info, a: AliasInfo): Type {
   if (a.ty !== undefined) return a.ty;
   if (a.busy) {
-    fail(a.pos, "`" + a.name + "` is another name for itself");
+    if (a.params.length > 0) {
+      fail(a.pos, "`" + a.name + "`, which has type parameters, names itself");
+    }
+    a.named = true;
+    return { k: "adt", name: a.name, args: [] };
   }
   a.busy = true;
   const outer = selfType;
@@ -1132,6 +1161,24 @@ function aliasType(info: Info, a: AliasInfo): Type {
   a.ty = resolveType(info, a.mod, a.params, a.target);
   selfType = outer;
   a.busy = false;
+  if (a.named) {
+    const top = prune(a.ty);
+    if (top.k === "adt" && top.name === a.name) {
+      fail(a.pos, "`" + a.name + "` is another name for itself");
+    }
+    if (
+      top.k !== "array" &&
+      (top.k !== "adt" || top.name === "core.Option" || top.name === LINK)
+    ) {
+      fail(
+        a.pos,
+        "`" + a.name + "`, which names itself, must be an array, a map, " +
+          "a set or another type with arguments: not an optional, a link " +
+          "or a function",
+      );
+    }
+    selfNamed.set(a.name, a.ty);
+  }
   return a.ty;
 }
 
@@ -1252,6 +1299,7 @@ function crossing(f: FnDecl, sig: FnSig) {
 
 export function check(program: Program): Info {
   selfType = undefined;
+  selfNamed.clear();
   const info: Info = {
     adts: new Map(),
     aliases: new Map(),
@@ -2578,7 +2626,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       again = false;
       for (let n = 0; n < open.length; n++) {
         const d = open[n];
-        const t = prune(d.ty);
+        const t = opened(d.ty);
         if (t.k === "meta") continue;
         open.splice(n--, 1);
         const have = traitArgsOf(d.trait, t);
@@ -2590,7 +2638,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // Fails unless type `t` implements `trait`, given this function's bounds.
+  // A self-named alias does if what it stands for does, which may ask the
+  // same of the alias again: that is taken to be so.
   function entail(trait: string, args: Type[], t: Type, pos: Pos) {
+    const named = prune(t);
+    if (isSelfNamed(named)) {
+      const duty = trait + " " + showType(named);
+      if (entailing.includes(duty)) return;
+      entailing.push(duty);
+      entail(trait, args, opened(named), pos);
+      entailing.pop();
+      return;
+    }
     const shown = info.traits.get(trait)!.short;
     // The trait's arguments must be what the type makes them.
     const agree = (have: Type[]) => {
@@ -2628,6 +2687,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       });
     }
   }
+  // What `entail` is asking of a self-named alias.
+  const entailing: string[] = [];
   const scopes: Scope[] = [{ level: 0, vars: new Map() }];
   const used = new Map<string, number>();
   // The hidden variables made for `var` arguments so far.
@@ -2782,7 +2843,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function givesFunction(e: Expr): boolean {
     if (e.k === "lambda") return true;
     if (!["var", "field", "call", "static"].includes(e.k)) return false;
-    return prune(expr(e)).k === "fn";
+    return opened(expr(e)).k === "fn";
   }
 
   // Refuses to change what `e` holds, which `how` says, when the variable
@@ -2942,7 +3003,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (found.length === 0) return undefined;
     if (found.length === 1) return found[0];
     const taken = (n: string) => onValue(on, n)!.params[1];
-    const at = prune(expr(i));
+    const at = opened(expr(i));
     if (at.k === "meta") {
       fail(
         i.pos,
@@ -3162,13 +3223,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Whether `e`, alone in `Set(e)` of elements of type `elem`, is an array of
   // the elements. If they are arrays themselves it is one of arrays.
   function ofElements(e: Expr, elem: Type): boolean {
-    const want = prune(elem);
-    if (want.k !== "array") return prune(expr(e, want)).k === "array";
-    const within = prune(want.elem).k;
+    const want = opened(elem);
+    if (want.k !== "array") return opened(expr(e, want)).k === "array";
+    const within = opened(want.elem).k;
     if (within === "array" || within === "meta") return false;
     if (e.k === "array") return e.elems.some((x) => x.k === "array");
-    const t = prune(expr(e, want));
-    return t.k === "array" && prune(t.elem).k === "array";
+    const t = opened(expr(e, want));
+    return t.k === "array" && opened(t.elem).k === "array";
   }
 
   // `Set(a, b)`, which `[a:, b:]` is too, is the set of those, and `Set(...xs)`
@@ -3191,7 +3252,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       );
     }
     if (hint !== undefined) {
-      const want = prune(hint);
+      const want = opened(hint);
       if (want.k === "adt" && want.name === "core.Set") unify(ret, want);
     }
     const elem = env.get(f.tparams[0])!;
@@ -3233,7 +3294,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     drop: boolean,
   ): Type {
     const whole: Type = { k: "array", elem };
-    const first = prune(hint ?? whole);
+    const first = opened(hint ?? whole);
     const map = (t: Type | undefined) =>
       t?.k === "adt" && t.name === "core.Map";
     const only = !e.rest && e.elems.every(spreads);
@@ -3241,7 +3302,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // their type: `[0, ...bytes]`.
     for (const x of e.elems) {
       if (!spreads(x)) continue;
-      const t = prune(expr(x.e, only && map(first) ? first : whole));
+      const t = opened(expr(x.e, only && map(first) ? first : whole));
       if (map(t)) {
         if (only) {
           replace(e, {
@@ -3330,7 +3391,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // those are the ones it is made at, so that what it is made of knows
   // what is wanted of it in turn.
   function wantedArgs(name: string, targs: Type[], hint: Type | undefined) {
-    const want = hint === undefined ? undefined : prune(hint);
+    const want = hint === undefined ? undefined : opened(hint);
     if (want?.k !== "adt" || want.name !== name) return;
     for (let i = 0; i < targs.length; i++) unify(targs[i], want.args[i]);
   }
@@ -3354,7 +3415,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // out may be.
   function numberHint(hint: Type | undefined): Type | undefined {
     return hint !== undefined &&
-        (isFloat(prune(hint)) || prune(hint).k === "sized")
+        (isFloat(opened(hint)) || opened(hint).k === "sized")
       ? hint
       : undefined;
   }
@@ -3370,14 +3431,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // The types of both sides of `l <| r` or `l |> r`. A map written out is
   // made of the type of the other side, or of the one that is wanted.
   function merging(l: Expr, r: Expr, hint: Type | undefined): [Type, Type] {
-    const wanted = hint !== undefined && isMap(prune(hint)) ? hint : undefined;
+    const wanted = hint !== undefined && isMap(opened(hint)) ? hint : undefined;
     const empty = l.k === "map" && l.entries.length === 0;
     if (l.k === "map" && (r.k !== "map" || empty && wanted === undefined)) {
-      const rt = prune(expr(r, wanted));
-      return [prune(expr(l, isMap(rt) ? rt : wanted)), rt];
+      const rt = opened(expr(r, wanted));
+      return [opened(expr(l, isMap(rt) ? rt : wanted)), rt];
     }
-    const lt = prune(expr(l, wanted));
-    return [lt, prune(expr(r, isMap(lt) ? lt : wanted))];
+    const lt = opened(expr(l, wanted));
+    return [lt, opened(expr(r, isMap(lt) ? lt : wanted))];
   }
 
   // Whether a number written out has a point in it.
@@ -3453,7 +3514,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const headOf = (t: Type) =>
       t.k === "param" ? "<" + t.name + ">" : typeHead(t);
     const fits = (c: (typeof found)[0], p: Type, t: Type) => {
-      p = prune(p);
+      p = opened(p);
       // A trait's `Self` is the type parameter; any other type parameter
       // of the function may be anything.
       const a = p.k === "param" && p.name === "Self" && c.param
@@ -3498,7 +3559,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (e.k === "float") return false;
     if (e.k === "unary" && numeral(e)) return ofIntegers(e.e);
     if (e.k === "binary" && numeral(e)) return ofIntegers(e.l);
-    const t = prune(expr(e));
+    const t = opened(expr(e));
     if (t.k !== "param") return isInteger(t);
     const i = sig.tparams.indexOf(t.name);
     return i >= 0 && sig.bounds[i].includes("core.Integer");
@@ -3515,7 +3576,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // The type of the property `name` of `e`, which is of type `t`; or
   // Unit, if it has none.
   function property(e: Expr, t: Type, name: string): Type {
-    return isProperty(t, name) ? prune(expr(reading(e, name))) : UNIT;
+    return isProperty(t, name) ? opened(expr(reading(e, name))) : UNIT;
   }
   // Whether `e`, of type `t`, is a number that has a `whole`, an integer:
   // itself without its fraction.
@@ -3629,14 +3690,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       // What is written out is not looked at yet: it may be of another type.
       const of = known !== undefined
-        ? prune(known)
+        ? opened(known)
         : !numeral(x)
-        ? prune(expr(x))
+        ? opened(expr(x))
         : floating(x)
         ? FLOAT
         : INT;
       if (of.k === "adt" && of.name === t.name) {
-        const open = t.args.some((a) => prune(a).k === "meta");
+        const open = t.args.some((a) => opened(a).k === "meta");
         if (open || showType(of) === showType(t)) {
           unify(t, of);
           return x;
@@ -3646,7 +3707,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const f = info.fns.get(t.name + "::fromReal")!;
         const env = bind(f.tparams, instantiate(f, e.pos));
         unify(subst(f.ret, env), t);
-        const wants = prune(subst(f.params[0], env));
+        const wants = opened(subst(f.params[0], env));
         if (t.name === "core.Complex" || t.name === "core.GaussianInt") {
           // The real part is made of any number, one of the type of the
           // parts; and that, if nothing says what it is, is the number's
@@ -3655,7 +3716,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const whole = t.name === "core.GaussianInt";
           const complex = of.k === "adt" &&
             (of.name === "core.Complex" || of.name === "core.GaussianInt");
-          const own = complex ? prune(of.args[0]) : of;
+          const own = complex ? opened(of.args[0]) : of;
           const part = wants.k !== "meta"
             ? wants
             : (whole ? isInteger(own) : isFloat(own)) ||
@@ -3677,7 +3738,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
       }
       if (isTextual(of) && has("fromText")) return made("fromText");
-    } else if (has("fromText") && isTextual(prune(expr(x)))) {
+    } else if (has("fromText") && isTextual(opened(expr(x)))) {
       return made("fromText");
     }
     if (has("from")) return made("from");
@@ -3745,7 +3806,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const env = bind(f.tparams, instantiate(f, e.pos));
       unify(subst(f.ret, env), t);
       const wants = f.params.length > 0
-        ? prune(subst(f.params[0], env))
+        ? opened(subst(f.params[0], env))
         : undefined;
       // `x + 0.5` of a type whose `fromReal` takes integers is of what
       // `0.5` is where a value of the type is wanted.
@@ -3780,7 +3841,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (f.params.length === 0) return;
     const env = bind(f.tparams, f.tparams.map(fresh));
     unify(subst(f.ret, env), t);
-    const wants = prune(subst(f.params[0], env));
+    const wants = opened(subst(f.params[0], env));
     if (wants.k === "meta") return;
     if (numeral(e)) {
       of = floating(e) ? FLOAT : INT;
@@ -3805,7 +3866,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (f === undefined || f.params.length === 0) return false;
     const env = bind(f.tparams, f.tparams.map(fresh));
     unify(subst(f.ret, env), t);
-    const wants = prune(subst(f.params[0], env));
+    const wants = opened(subst(f.params[0], env));
     if (wants.k === "adt" ? of.k !== "adt" || wants.name !== of.name : false) {
       return false;
     }
@@ -3820,7 +3881,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function promote(e: Expr & { k: "binary" }, big = false) {
     const left = numeral(e.l) && !literal(e.r);
     if (!left && !(numeral(e.r) && !literal(e.l))) return;
-    const t = prune(expr(left ? e.r : e.l));
+    const t = opened(expr(left ? e.r : e.l));
     if (t.k !== "adt" || !info.fns.has(t.name + "::fromReal")) return;
     if (big && !isBig(t)) return;
     if (left) e.l = fromReal(e.l, t);
@@ -3851,7 +3912,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function range(e: Expr, name: string, ends: Expr[], hint?: Type): Type {
     const f = info.fns.get("core." + name)!;
     const targs = instantiate(f, e.pos);
-    const want = hint === undefined ? undefined : prune(hint);
+    const want = hint === undefined ? undefined : opened(hint);
     const whole = ends.length === 2;
     const end = name === "rangeFrom" ? "start" : "end";
     const stepped = (t: Type) => isInteger(t) || t.k === "byte";
@@ -3859,7 +3920,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       want.name === RANGE;
     if (hinted) {
       unify(targs[0], want.args[0]);
-      const wanted = prune(targs[0]);
+      const wanted = opened(targs[0]);
       if (wanted.k !== "meta" && wanted.k !== "param" && !stepped(wanted)) {
         fail(e.pos, NO_RANGE + showType(wanted));
       }
@@ -3867,7 +3928,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       // An end written as a literal is a Byte: there is no range of Bytes.
       unify(targs[0], BYTE);
     }
-    if (hinted || prune(targs[0]).k === "byte") {
+    if (hinted || opened(targs[0]).k === "byte") {
       if (whole) {
         expect(ends[0], targs[0], "start of the range");
         expect(ends[1], targs[0], "end of the range");
@@ -3879,7 +3940,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     } else {
       unify(targs[0], expr(ends[0]));
     }
-    const of = prune(targs[0]);
+    const of = opened(targs[0]);
     if (of.k === "meta") unify(of, INT);
     else if (!stepped(of) && of.k !== "param") {
       fail(e.pos, NO_RANGE + showType(of));
@@ -3945,10 +4006,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const written = (e: Expr) => numeral(e) || oneByte(e);
     const waits = (i: number): boolean => {
       if (i < skip || vars?.[i] === true || !written(es[i])) return false;
-      const open = prune(want[i]);
+      const open = opened(want[i]);
       if (open.k !== "meta") return false;
       for (let j = i + 1; j < es.length; j++) {
-        if (prune(want[j]) === open && !written(es[j])) return true;
+        if (opened(want[j]) === open && !written(es[j])) return true;
       }
       return false;
     };
@@ -4133,7 +4194,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // As sequence, but a Map will do too.
   function container(e: Expr, what: string, hint?: Type): Type {
-    const t = prune(expr(e, hint));
+    const t = opened(expr(e, hint));
     if (t.k === "meta") {
       fail(e.pos, "cannot infer the type of this value; annotate it");
     }
@@ -4332,7 +4393,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // One that changes the value changes the variable it is taken from,
     // which the function shares as a closure does, or else a `var` of its
     // own; any other is given the value as it is now.
-    const changing = changesOn(prune(recv.ty!), m);
+    const changing = changesOn(opened(recv.ty!), m);
     const shared = changing && recv.k === "var";
     const call: Expr = {
       k: "call",
@@ -4595,7 +4656,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // The choice `name` of the union `t`, if `t` is one that has it.
   function choiceOf(t: Type | undefined, name: string): CtorInfo | undefined {
     if (t === undefined) return undefined;
-    const u = prune(t);
+    const u = opened(t);
     if (u.k !== "adt") return undefined;
     return info.adts.get(u.name)?.ctors.find((c) => c.short === name);
   }
@@ -4622,7 +4683,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const adt = info.adts.get(full);
       if (adt === undefined) return undefined;
       t = { k: "adt", name: full, args: adt.params.map(fresh) };
-    } else t = prune(resolveType(info, mod, sig.tparams, written));
+    } else t = opened(resolveType(info, mod, sig.tparams, written));
     if (t.k !== "adt" || info.adts.get(t.name)?.fields !== undefined) {
       return undefined;
     }
@@ -4647,7 +4708,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const name = target.name;
     let of: Type | undefined = undefined;
     if (target.dot) {
-      if (choiceOf(hint, name) !== undefined) of = prune(hint!);
+      if (choiceOf(hint, name) !== undefined) of = opened(hint!);
       else if (lookup("self") === undefined) {
         fail(
           target.pos,
@@ -4680,7 +4741,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // arithmetic of numbers written out.
   function asLiteral(e: Expr, hint: Type | undefined) {
     if (hint === undefined) return;
-    const t = prune(hint);
+    const t = opened(hint);
     if (t.k !== "adt") return;
     let name: string;
     if (numeral(e)) {
@@ -4702,7 +4763,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       // Complex<F32> is wanted is a Float32.
       const env = bind(f.tparams, instantiate(f, e.pos));
       unify(subst(f.ret, env), t);
-      expr(written, prune(subst(f.params[0], env)));
+      expr(written, opened(subst(f.params[0], env)));
     }
     const callee: Expr = {
       k: "static",
@@ -4788,7 +4849,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // `a?.b` is an optional even where `b` has a `nil` of its own, and is
     // nothing at all if `b` is.
     const asked = arms !== undefined && maybe(arms[0].pat);
-    const want = hint === undefined ? undefined : prune(hint);
+    const want = hint === undefined ? undefined : opened(hint);
     // What is wanted of a side that is not an optional yet, and of one
     // that is.
     let base = want === undefined ? undefined : option(want) ?? want;
@@ -4800,7 +4861,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const b = sides[i];
       // `.some(1)`, a choice of the optional itself, is wanted as one.
       const given = ends[i] || choiceWritten(b, whole);
-      const t = prune(side(i, given ? whole : base));
+      const t = opened(side(i, given ? whole : base));
       // A side that does not come back is whatever the others are.
       if (t.k === "meta" && t.div === true) {
         left.push(t);
@@ -4819,7 +4880,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         whole = whole ?? result;
         base = base ?? option(result) ?? result;
       }
-      const inner = option(prune(result));
+      const inner = option(opened(result));
       if (inner === undefined || option(t) !== undefined) {
         if (!unify(t, result)) {
           fail(
@@ -4868,7 +4929,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function softened(e: Expr, hint: Type | undefined): Type | undefined {
     if (e.k !== "ctor" || e.soft !== true) return undefined;
     e.soft = undefined;
-    const want = hint === undefined ? undefined : prune(hint);
+    const want = hint === undefined ? undefined : opened(hint);
     const option = (t: Type): Type | undefined =>
       t.k === "adt" && t.name === "core.Option" ? t.args[0] : undefined;
     if (e.name === "nil") {
@@ -4889,7 +4950,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const arg = e.args[0];
     const inner = want === undefined ? undefined : option(want);
     const given = choiceWritten(arg, want);
-    const t = prune(expr(arg, given ? want : inner ?? want));
+    const t = opened(expr(arg, given ? want : inner ?? want));
     const keep = t.k !== "unit" && !(t.k === "meta" && t.div === true) &&
       (inner !== undefined
         ? option(t) === undefined
@@ -4909,7 +4970,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       // `nil` is the choice `nil` of the union that is wanted, an optional
       // most often, and the one value of `Nil` anywhere else.
       e.of = choiceOf(hint, "nil") !== undefined
-        ? prune(hint!)
+        ? opened(hint!)
         : { k: "adt", name: "core.Nil", args: [] };
     }
     asChoice(e, hint);
@@ -4920,7 +4981,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // Int64 when nothing says.
         const minus = negated;
         negated = false;
-        const want = hint === undefined ? INT : prune(hint);
+        const want = hint === undefined ? INT : opened(hint);
         if (want.k === "bool") {
           // A Bool is an integer of one bit: 0 is `false` and 1 is `true`,
           // and no other integer is one.
@@ -4949,7 +5010,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "float":
         // A float literal is the float that is wanted of it, and a
         // Float64 when nothing says.
-        if (hint !== undefined && prune(hint).k === "float32") {
+        if (hint !== undefined && opened(hint).k === "float32") {
           if (e.bits32 === "2139095040") {
             fail(e.pos, "float literal is out of range for Float32");
           }
@@ -4959,7 +5020,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "str":
         // Where a Byte is wanted, a literal of one byte is that Byte: it
         // is kept as its number, as a Byte is.
-        if (hint !== undefined && prune(hint).k === "byte") {
+        if (hint !== undefined && opened(hint).k === "byte") {
           if (e.value.length !== 1) {
             fail(
               e.pos,
@@ -4983,8 +5044,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           "`var` is given only to a parameter declared `var`",
         );
       case "caret": {
-        const want = hint === undefined ? undefined : prune(hint);
-        const t = prune(
+        const want = hint === undefined ? undefined : opened(hint);
+        const t = opened(
           expr(
             e.e,
             want?.k === "adt" && want.name === LINK ? want.args[0] : undefined,
@@ -5047,7 +5108,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "field": {
         if (e.name === SOME) {
           // `e!`, the value of an optional.
-          const t = prune(expr(e.e));
+          const t = opened(expr(e.e));
           if (t.k === "adt" && t.name === "core.Option") return t.args[0];
           const held = fresh();
           if (!unify(t, { k: "adt", name: "core.Option", args: [held] })) {
@@ -5081,7 +5142,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return fnType(f, targs);
         }
         unknownBase(e.e);
-        const t = prune(expr(e.e));
+        const t = opened(expr(e.e));
         if (t.k === "adt" && isTupleName(t.name)) {
           // A member of a tuple by its name is the member at its place.
           const at = t.labels?.indexOf(e.name) ?? -1;
@@ -5242,7 +5303,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         if (
           e.callee.k === "field" && e.callee.name === "flip" &&
-          e.args.length === 0 && prune(expr(place(e.callee.e))).k === "bool"
+          e.args.length === 0 && opened(expr(place(e.callee.e))).k === "bool"
         ) {
           // `b.flip()` turns a Bool over where it is: `flipBit(var b)` of
           // core.tsugi, which is given the variable, element or field.
@@ -5284,7 +5345,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             f !== undefined && !f.variadic &&
             !f.names?.includes(e.labels![at]) &&
             first.k !== "inout" && !literal(first) &&
-            picked(prune(expr(first)), short, e.labels!, at - 1, 1)
+            picked(opened(expr(first)), short, e.labels!, at - 1, 1)
           ) {
             const pos = e.callee.pos;
             Object.assign(e, {
@@ -5300,7 +5361,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // `mod`, and the one of floats and complex numbers.
         // And a third, of BigInts.
         if (name === "core.pow") {
-          const big = e.args.some((a) => !literal(a) && isBig(prune(expr(a))));
+          const big = e.args.some((a) => !literal(a) && isBig(opened(expr(a))));
           if (big) name = "core.powBigInt";
           else if (integerPower(e)) name = "core.powInteger";
         }
@@ -5371,7 +5432,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // its first argument.
           // The value of a property has been looked at already.
           if (!e.reads) unknownBase(callee.e);
-          const t = prune(expr(callee.e));
+          const t = opened(expr(callee.e));
           const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
           if (!adt?.fields?.some((f) => f.name === callee.name)) {
             // `xs.prefix(while: f)` is the function `prefixWhile`, if
@@ -5412,7 +5473,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           name === "%push" && (e.args.length !== 2 || spreads(e.args[1]))
         ) {
           // `xs.push(a, b)` and `xs.push(...ys)` are core.tsugi's.
-          const t = prune(expr(e.args[0]));
+          const t = opened(expr(e.args[0]));
           changed(e.args[0], "which `push` changes");
           name = method(t, "_pushAll", e.callee.pos);
           e.callee = { k: "var", pos: e.callee.pos, name: "_pushAll" };
@@ -5442,7 +5503,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 (e.args.length - 1),
             );
           }
-          const t = prune(expr(e.args[0]));
+          const t = opened(expr(e.args[0]));
           e.direct = name;
           if (short === "slice") {
             expect(e.args[1], INT, "argument 1 of `slice`");
@@ -5494,7 +5555,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               return;
             }
             if (oneByte(arg)) expect(arg, BYTES, "the message of `die`");
-            const t = prune(expr(arg));
+            const t = opened(expr(arg));
             if (t.k === "adt" && t.name === STRING) {
               callee = "core._die";
             } else if (!unify(t, BYTES)) {
@@ -5674,7 +5735,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return subst(f.ret, env);
         }
         // Anything else is a call through a function value.
-        const t = prune(expr(e.callee));
+        const t = opened(expr(e.callee));
         if (e.labels?.some((l) => l !== "")) {
           fail(
             e.pos,
@@ -5705,7 +5766,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "lambda": {
         // Start from the expected type, if any, so that the body can already
         // rely on parameter types that only the context knows.
-        const want = hint === undefined ? undefined : prune(hint);
+        const want = hint === undefined ? undefined : opened(hint);
         // A closure that names no parameters has `$0`, `$1`... for as many
         // as its body uses, and as many more as are wanted of it here.
         if (
@@ -5763,7 +5824,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (p.mut) f.boxed!.add(p.local);
         }
         // A function that returns nothing may end in any expression.
-        expr(e.body, ret, prune(ret).k === "unit");
+        expr(e.body, ret, opened(ret).k === "unit");
         expect(e.body, ret, "function body");
         scopes.pop();
         rets.pop();
@@ -5852,7 +5913,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (e.args.length !== 1) {
             fail(e.pos, "`" + e.name + "` takes 1 or 3 arguments");
           }
-          let t = prune(expr(e.args[0]));
+          let t = opened(expr(e.args[0]));
           if (t.k === "meta") {
             fail(e.args[0].pos, "cannot infer the type of this argument");
           }
@@ -5866,7 +5927,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               name: "bytes",
               namePos: of.pos,
             };
-            t = prune(expr(e.args[0]));
+            t = opened(expr(e.args[0]));
           }
           // The other float converts as well: to the nearest Float32, or
           // to the same number as a Float64. One of the type is itself.
@@ -5909,7 +5970,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             replace(e, { ...e.args[0], pos: e.pos });
             return BYTE;
           }
-          const t = prune(expr(e.args[0]));
+          const t = opened(expr(e.args[0]));
           if (t.k === "meta") {
             fail(e.args[0].pos, "cannot infer the type of this argument");
           }
@@ -5978,7 +6039,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // integer is one: the work of `bitOf` in core.tsugi. `Bit` is
           // the same type by its other name.
           // One written out is known here: `Bool(2)` does not compile.
-          const t = prune(
+          const t = opened(
             expr(e.args[0], e.args[0].k === "int" ? BOOL : undefined),
           );
           if (t.k === "bool") {
@@ -6086,8 +6147,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // `String(x)` is the text of `x`, the work of `stringOf` in
             // core.tsugi; or, of a sequence of characters, all of them
             // joined, the work of `stringFrom`.
-            const of = traitArgsOf("core.Sequence", prune(expr(e.args[0])));
-            const element = of === undefined ? undefined : prune(of[0]);
+            const of = traitArgsOf("core.Sequence", opened(expr(e.args[0])));
+            const element = of === undefined ? undefined : opened(of[0]);
             const joins = element?.k === "adt" &&
               element.name === "core.Character";
             const name = joins ? "core.stringFrom" : "core.stringOf";
@@ -6105,7 +6166,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // `BigInt(x)` is an integer of any type as a BigInt, or a
             // float without its fraction: the work of `bigIntOf` and of
             // `bigIntOfFloat` in core.tsugi.
-            const t = prune(expr(e.args[0]));
+            const t = opened(expr(e.args[0]));
             const read = t.k === "float32"
               ? made1("F64", e.args[0])
               : hasWhole(e.args[0], t)
@@ -6141,7 +6202,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (
             (made === "core.Complex" || made === "core.GaussianInt") &&
             e.labels === undefined && e.args.length === 1 &&
-            !numeral(e.args[0]) && isTextual(prune(expr(e.args[0])))
+            !numeral(e.args[0]) && isTextual(opened(expr(e.args[0])))
           ) {
             // `Complex(text)` is the number that `(1.0+2.0.i)` is, and
             // `GaussianInt(text)` the one that `(1+2.i)` is: the work of
@@ -6150,7 +6211,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // else Float64 and Int64, as a number written out is.
             const want = madeOf(e)!;
             if (e.written === undefined) wantedArgs(made, want.args, hint);
-            const of = prune(want.args[0]);
+            const of = opened(want.args[0]);
             const part = of.k === "meta" ? undefined : of;
             if (
               made === "core.Complex" && part?.k === "adt" &&
@@ -6180,7 +6241,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const pos = e.pos;
             const t = exprInner(e, hint, drop);
             if (t.k === "adt" && part === undefined) {
-              if (prune(t.args[0]).k === "meta") unify(t.args[0], INT);
+              if (opened(t.args[0]).k === "meta") unify(t.args[0], INT);
             } else if (!unify(t, want)) {
               fail(pos, "no `" + showType(want) + "` is read from text");
             }
@@ -6284,7 +6345,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(e.pos, "name every field of `" + shown + "` or none");
         }
         const adt = info.adts.get(c.adt)!;
-        const of = prune(e.of!);
+        const of = opened(e.of!);
         const targs = of.k === "adt" ? of.args : [];
         // Not for what `try` makes, which is no one's to get wrong.
         if (!e.std) wantedArgs(c.adt, targs, hint);
@@ -6331,7 +6392,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return { k: "adt", name: c.adt, args: targs };
       }
       case "array": {
-        const want = hint === undefined ? undefined : prune(hint);
+        const want = hint === undefined ? undefined : opened(hint);
         const elem = want !== undefined && want.k === "array"
           ? want.elem
           : fresh();
@@ -6340,7 +6401,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return { k: "array", elem };
       }
       case "map": {
-        const want = hint === undefined ? undefined : prune(hint);
+        const want = hint === undefined ? undefined : opened(hint);
         if (
           e.entries.length === 0 && want?.k === "adt" &&
           want.name === "core.Set"
@@ -6425,11 +6486,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return exprInner(e, whole);
       }
       case "index": {
-        const on = prune(expr(e.e));
+        const on = opened(expr(e.e));
         if (on.k === "adt" && on.name === STRING) {
           // `s[n]` is a character and `s[a ..< b]` a Text: the work of
           // `stringAt` and `stringSlice` in core.tsugi.
-          const at = prune(expr(e.i, INT));
+          const at = opened(expr(e.i, INT));
           const ranged = at.k === "adt" && at.name === RANGE;
           if (!unify(ranged ? at.args[0] : at, INT)) {
             fail(
@@ -6470,7 +6531,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           keyDuties(t.args[0], e.pos);
           return { k: "adt", name: "core.Option", args: [t.args[1]] };
         }
-        const at = prune(expr(e.i, INT));
+        const at = opened(expr(e.i, INT));
         if (at.k === "adt" && at.name === RANGE) {
           // `xs[a ..< b]` is the elements at those places: the work of
           // `arraySlice` and `bytesSlice` in core.tsugi.
@@ -6516,7 +6577,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (e.op === "-" || e.op === "+") {
           // `-128` fits an Int8 though `128` does not.
           negated = e.op === "-" && e.e.k === "int";
-          const t = prune(expr(e.e, hint));
+          const t = opened(expr(e.e, hint));
           negated = false;
           // `-v` of a vector of integers traps as `-x` of its lanes does.
           const own = t.k === "vec" && t.shape[0] === "i" && e.op === "-";
@@ -6543,10 +6604,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (e.op === "-" && t.k === "sized" && !t.signed) {
             fail(e.pos, "there is no negative " + showType(t));
           }
-          return prune(t);
+          return opened(t);
         }
         if (e.op === "~") {
-          const t = prune(expr(e.e, hint));
+          const t = opened(expr(e.e, hint));
           if (t.k === "sized") return t;
           if (t.k === "vec") {
             if (t.shape[0] === "f") {
@@ -6579,7 +6640,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // `T::postfix°(x)`, of `x`'s type `T`.
           const after = e.op.startsWith("x");
           const name = after ? "postfix" + e.op.slice(1) : "prefix" + e.op;
-          const t = prune(expr(e.e));
+          const t = opened(expr(e.e));
           const callee = operatorFn([t], name, e.pos);
           if (callee === undefined) {
             fail(
@@ -6605,7 +6666,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // `x ** 2` of a BigInt.
           if (numeral(e.l) !== numeral(e.r)) {
             const left = numeral(e.l);
-            const t = prune(expr(left ? e.r : e.l));
+            const t = opened(expr(left ? e.r : e.l));
             const plain = floating(left ? e.l : e.r) ? FLOAT : INT;
             const name = "infix" + e.op;
             if (
@@ -6621,11 +6682,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const [lt, rt] = e.op === "<|" || e.op === "|>"
             ? merging(e.l, e.r, hint)
             : numeral(e.l) && !numeral(e.r)
-            ? ((r) => [prune(expr(e.l, numberOr(r))), r])(prune(expr(e.r)))
+            ? ((r) => [opened(expr(e.l, numberOr(r))), r])(opened(expr(e.r)))
             : ((l) => [
               l,
-              prune(expr(e.r, numeral(e.r) ? numberOr(l) : undefined)),
-            ])(prune(expr(e.l)));
+              opened(expr(e.r, numeral(e.r) ? numberOr(l) : undefined)),
+            ])(opened(expr(e.l)));
           const callee = operatorFn([lt, rt], "infix" + e.op, e.pos);
           if (callee === undefined) {
             fail(
@@ -6668,7 +6729,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // that is, they are Ints.
           promote(e, true);
           const l = sides(e.l, e.r, what);
-          if (prune(l).k === "meta") unify(l, INT);
+          if (opened(l).k === "meta") unify(l, INT);
           duties.push({
             trait: "core.Comparable",
             args: [],
@@ -6685,7 +6746,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // A `.name` may be a field, if nothing beside it says otherwise.
           const alone = !literal(e.l) ||
             !numeral(e.l) && (shift || literal(e.r));
-          const lt = alone ? prune(expr(e.l)) : undefined;
+          const lt = alone ? opened(expr(e.l)) : undefined;
           if (lt?.k === "vec") {
             // Of a vector of integers, `v << n` is `v.shiftLeft(n)`: each
             // lane shifted as its number is, by `n` of the lanes' type.
@@ -6706,7 +6767,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           const rt = shift || isBig(lt) || literal(e.r)
             ? undefined
-            : prune(expr(e.r));
+            : opened(expr(e.r));
           // And of a Bool, the integer of one bit, with a 0 or a 1
           // written beside it the bit that it is. It has no shifts.
           const bit = !shift && (lt?.k === "bool" || rt?.k === "bool");
@@ -6731,7 +6792,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         if (BITWISE.includes(e.op)) {
           const named = SET_OPS[e.op];
-          const t = named === undefined ? undefined : prune(expr(e.l));
+          const t = named === undefined ? undefined : opened(expr(e.l));
           if (t !== undefined && (t.k === "adt" || t.k === "param")) {
             if (isMap(t) && e.op === "|" && !onValue(t, named)?.self) {
               fail(
@@ -6753,12 +6814,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           // The bits of an integer; a shift is by the amount modulo the
           // number of them.
-          const wanted = hint !== undefined && prune(hint).k === "sized"
+          const wanted = hint !== undefined && opened(hint).k === "sized"
             ? hint
             : undefined;
           const left = literal(e.l) && !literal(e.r)
-            ? prune(expr(e.r, wanted))
-            : prune(expr(e.l, wanted));
+            ? opened(expr(e.r, wanted))
+            : opened(expr(e.l, wanted));
           if (left.k === "sized") {
             expect(e.l, left, what);
             expect(e.r, left, what);
@@ -6785,7 +6846,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (e.op === "++") {
           // On a type that has `concat`, a Text, `a ++ b` is
           // `a.concat(b)`.
-          const on = prune(expr(e.l, hint));
+          const on = opened(expr(e.l, hint));
           if (
             (on.k === "adt" || on.k === "param") &&
             onValue(on, "concat")?.self
@@ -6815,9 +6876,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // If neither side says its type, as in `.re * .re`, the left one
           // is worked out first, as it would be for numbers.
           const lt = !literal(e.l)
-            ? prune(expr(e.l))
+            ? opened(expr(e.l))
             : literal(e.r) && !numeral(e.l)
-            ? prune(expr(e.l, numberHint(hint)))
+            ? opened(expr(e.l, numberHint(hint)))
             : undefined;
           // And on a Bool, which is an integer of one bit with its
           // arithmetic in core.tsugi.
@@ -6830,7 +6891,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           let rt: Type | undefined = undefined;
           const big = lt !== undefined && isBig(lt);
-          if (!literal(e.r)) rt = prune(expr(e.r));
+          if (!literal(e.r)) rt = opened(expr(e.r));
           // A BigInt before a value of another such type is the number, and
           // so is what the `fromReal` of the one on the right takes.
           const left = own(lt) &&
@@ -6845,8 +6906,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // variable takes `BigInt(n)`.
             const number = ot === undefined || isBig(t)
               ? numeral(other)
-              : isInteger(prune(ot)) || isFloat(prune(ot)) ||
-                isBig(prune(ot)) || realOf(t, prune(ot));
+              : isInteger(opened(ot)) || isFloat(opened(ot)) ||
+                isBig(opened(ot)) || realOf(t, opened(ot));
             let promoted = other;
             if (
               number && t.k === "adt" && info.fns.has(t.name + "::fromReal")
@@ -6877,13 +6938,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const wanted = numberHint(hint);
         let l: Type;
         if (wanted === undefined && literal(e.l) && !literal(e.r)) {
-          l = prune(expr(e.r));
+          l = opened(expr(e.r));
           if (isFloat(l) || l.k === "sized") {
             expect(e.l, l, what);
             return integral(e, l);
           }
           const r = l;
-          l = prune(expr(e.l));
+          l = opened(expr(e.l));
           if (!unify(r, l)) {
             fail(
               e.r.pos,
@@ -6892,16 +6953,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           return l;
         }
-        l = prune(expr(e.l, wanted));
+        l = opened(expr(e.l, wanted));
         if (l.k === "meta") {
           // The left operand does not say which: the right one decides, and
           // if it cannot either, they are Ints.
-          const r = prune(expr(e.r));
+          const r = opened(expr(e.r));
           if (!isFloat(r) && !unify(r, INT)) {
             fail(e.r.pos, what + " must be a number, found " + showType(r));
           }
           unify(l, r);
-          l = prune(l);
+          l = opened(l);
         } else {
           if (!isInteger(l) && !isFloat(l) && l.k !== "vec") {
             fail(
@@ -6965,7 +7026,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (drop || e.quiet) {
             // An arm that is a bare expression is put in a block, which
             // can throw its value away.
-            if (prune(expr(arm.body, undefined, true)).k !== "unit") {
+            if (opened(expr(arm.body, undefined, true)).k !== "unit") {
               const body = arm.body;
               arm.body = {
                 k: "block",
@@ -6979,7 +7040,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           else expect(arm.body, result, "`match` arm");
           scopes.pop();
         }
-        const t = prune(scrut);
+        const t = opened(scrut);
         if (t.k === "unit") {
           fail(e.scrut.pos, "cannot match on a value of type " + showType(t));
         }
@@ -7129,9 +7190,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const lettered = e.iter.k === "str" || e.to.k === "str";
           const of = lettered
             ? BYTE
-            : prune(sides(e.iter, e.to, "end of the range"));
+            : opened(sides(e.iter, e.to, "end of the range"));
           if (of.k === "meta") unify(of, INT);
-          if (prune(of).k !== "int") {
+          if (opened(of).k !== "int") {
             e.iter = {
               k: "binary",
               pos: e.iter.pos,
@@ -7148,7 +7209,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           item = name("%i");
           limit = name("%n");
         } else {
-          const t = prune(expr(e.iter));
+          const t = opened(expr(e.iter));
           if (t.k === "meta") {
             fail(e.iter.pos, "cannot infer the type of what `for` loops over");
           }
@@ -7300,16 +7361,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               t.name === "core.Option")
             ? t.name
             : undefined;
-        const t = prune(expr(e.e));
+        const t = opened(expr(e.e));
         // In an `async` function a failure is what its Promise is
         // resolved with, and so that is the type it is to be.
         const to: Expr | undefined = e.to === undefined
           ? undefined
           : { k: "var", pos, name: e.to };
-        const promised = to === undefined ? undefined : prune(expr(to));
+        const promised = to === undefined ? undefined : opened(expr(to));
         const ret = promised?.k === "adt"
-          ? prune(promised.args[0])
-          : prune(rets[rets.length - 1]);
+          ? opened(promised.args[0])
+          : opened(rets[rets.length - 1]);
         // If the operand does not say which it is, the function does.
         const which = standardOf(t) ??
           (t.k === "meta" ? standardOf(ret) : undefined);
@@ -7461,7 +7522,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           target.local = b.local;
           expect(e.value, b.ty, "assigned value");
         } else if (target.k === "caret") {
-          const t = prune(expr(target.e));
+          const t = opened(expr(target.e));
           if (t.k !== "adt" || t.name !== LINK) {
             fail(
               target.pos,
@@ -7474,7 +7535,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         } else if (target.k === "index") {
           // What is assigned into stays as it is written: the `set` of a
           // subscript is given it as a `var`.
-          const on = prune(expr(place(target.e)));
+          const on = opened(expr(place(target.e)));
           const sub = subscriptOf(on, target.i, target.pos);
           if (sub !== undefined) {
             const head = typeHead(on);
@@ -7554,7 +7615,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           notSelf(target);
           expect(e.value, t, "assigned value");
         } else if (target.k === "field") {
-          const base = prune(expr(target.e));
+          const base = opened(expr(target.e));
           if (
             (base.k === "bytes" || base.k === "array") &&
             target.name === COUNT
@@ -7640,7 +7701,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // Where a Byte is matched, a literal of one byte is that Byte,
         // kept as its number. Anywhere else it is Bytes, which those
         // equal to it match.
-        if (prune(ty).k === "byte") {
+        if (opened(ty).k === "byte") {
           if (p.value.length !== 1) {
             fail(
               p.pos,
@@ -7665,7 +7726,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           return;
         }
-        if (prune(ty).k !== "sized" && !unify(ty, INT)) {
+        if (opened(ty).k !== "sized" && !unify(ty, INT)) {
           fail(p.pos, "integer pattern cannot match " + showType(ty));
         }
         return;
@@ -7681,12 +7742,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           return;
         }
-        const t = prune(ty);
+        const t = opened(ty);
         if (t.k !== "sized" && !unify(ty, INT)) {
           fail(p.pos, "range pattern cannot match " + showType(ty));
         }
         // The ends must be of the type, and have an integer between them.
-        const [least, most] = intRange(prune(ty));
+        const [least, most] = intRange(opened(ty));
         const end = (text: string | undefined, or: bigint) => {
           if (text === undefined) return or;
           const n = BigInt(text);
@@ -7741,7 +7802,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           );
         }
         if (c === undefined) {
-          const t = prune(ty);
+          const t = opened(ty);
           if (t.k === "meta") {
             fail(
               p.pos,
@@ -7916,7 +7977,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // leaves open what its `body` would have been.
   improve();
   for (const d of duties) {
-    if (d.trait === "core.Matchable" && prune(d.ty).k === "meta") {
+    if (d.trait === "core.Matchable" && opened(d.ty).k === "meta") {
       unify(d.ty, BYTES);
     }
   }

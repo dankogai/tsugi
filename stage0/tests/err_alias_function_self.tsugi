@@ -1,0 +1,2 @@
+typealias Call = (Call):I64
+let main() { }

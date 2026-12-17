@@ -204,9 +204,43 @@ changed where it is.
 
 ## Holding its own type
 
-A struct cannot hold a value of its own type, as that would go on without
-end. It holds a [link](Link.md) to one, which may be `nil`:
-`struct Node { .value:I64, .next:Node^? }`.
+A struct that holds values of its own type, in an array, a map, an
+optional or another type, is declared `recursive struct`: a value of it
+may then go on without end, as one of a
+[`recursive union`](union.md#recursive) may. Without the word it is an
+error, `` `Tree` holds a value of its own type: declare it
+`recursive struct Tree` ``.
+
+```typescript
+recursive struct Tree { .value:I64, .kids:[Tree] = [] }
+
+extend Tree {
+  let .total:I64 {
+    var n = .value
+    for k in .kids { n += k.total }
+    n
+  }
+}
+
+let main() {
+  var t = Tree(value: 1, kids: [Tree(value: 2), Tree(value: 3)])
+  var other = t
+  other.kids[0].kids.push(Tree(value: 10))
+  say("0: ", t.total, " ", other.total)
+  say("1: ", t.kids.count, " ", other.kids[0].kids[0].value)
+}
+```
+
+```text
+0: 6 16
+1: 2 10
+```
+
+- What it holds are values, as any struct's are: `other` above is a copy,
+  and changing it leaves `t` as it was.
+- Where one value is to be reached from several places and changed for
+  all of them, a struct holds a [link](Link.md) instead, which needs no
+  `recursive`: `struct Node { .value:I64, .next:Node^? }`.
 
 ## Functions and properties
 

@@ -1,0 +1,30 @@
+// A typealias that names itself in what it holds: a von Neumann number is
+// the set of those before it, `typealias VI = [VI:]`.
+typealias VI = [VI:]
+
+let next(n:VI):VI { n | [n:] }
+
+let main() {
+  let zero:VI = [:]
+  let one:VI = [zero:]
+  let two:VI = [zero:, one:]
+  say(zero)
+  say(one)
+  say(two)
+  say(two == next(one), ' ', two.count)
+  var n = zero
+  for _ in 0 ..< 4 { n = next(n) }
+  say(n, ' is ', n.count)
+  say(one.has(zero), ' ', two.has(one), ' ', one.has(one))
+  for x in two { say(x.count) }
+  let three = next(two)
+  say(three.union([three:]).count)
+  let nested:[[VI:]:] = [one:]
+  let same:VI = nested
+  say(same == [one:], ' ', same.hashValue == [one:].hashValue)
+  var all:[VI:I64] = [:]
+  all[zero] = 0
+  all[one] = 1
+  all[two] = 2
+  say(all[next(one)])
+}

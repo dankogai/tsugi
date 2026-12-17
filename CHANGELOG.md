@@ -16,6 +16,15 @@ One thing a program may have to be changed for:
 
 ### Added
 
+- `recursive struct`, a struct that holds values of its own type, in an
+  array, a map, an optional or another type:
+  `recursive struct Tree { .value:I64, .kids:[Tree] = [] }`. It was an
+  error, and a struct held a link to one instead, which it still may.
+- A `typealias` may name itself in what it holds, `typealias VI = [VI:]`:
+  a set of sets of its own kind, without end, as a von Neumann number is.
+  `[[VI:]:]` is a `VI`. The alias is an array, a map, a set or another
+  type with arguments, not an optional, a link or a function, and has no
+  type parameters. `typealias Loop = [Loop]` was an error.
 - `s.symmetricDifference(t)` of a set, `s - t` for its difference and
   `s + t` for its union, the same as `s | t`; and `-=` and `+=` of them.
 - A set is `Hashable` when its elements are, and a map when its values

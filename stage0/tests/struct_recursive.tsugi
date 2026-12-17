@@ -1,0 +1,31 @@
+// A struct declared `recursive` may hold values of its own type, through
+// an array, a map, an optional or another type: a tree of its children.
+recursive struct Tree { .value:I64, .kids:[Tree] = [] }
+
+recursive struct Entry { .name:Bytes, .next:Entry?, .more:[Bytes:Entry] = [:] }
+
+extend Tree {
+  let .total:I64 {
+    var n = .value
+    for k in .kids { n += k.total }
+    n
+  }
+  var .grow(n:I64) { .kids.push(Tree(value: n)) }
+}
+
+let main() {
+  var t = Tree(
+    value: 1,
+    kids: [Tree(value: 2), Tree(value: 3, kids: [Tree(value: 4)])],
+  )
+  say(t.total, ' ', t.kids.count, ' ', t.kids[1].kids[0].value)
+  var copy = t
+  copy.grow(10)
+  copy.kids[0].grow(20)
+  say(t.total, ' ', copy.total, ' ', t.kids[0].kids.count)
+  let e = Entry(name: 'a', next: .some(Entry(name: 'b', next: nil)))
+  if let n = e.next { say(n.name) }
+  var f = e
+  f.more['c'] = Entry(name: 'c', next: nil)
+  say(f.more.count, ' ', e.more.count)
+}

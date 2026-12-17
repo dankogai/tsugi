@@ -1999,11 +1999,12 @@ export function parse(
   // `union Name { A, B(Type), ... }` is one of its alternatives; and
   // `enum Name { A, B, ... }` is a union whose alternatives hold nothing,
   // which is given the standard traits.
-  // `recursive` before `union` lets the union hold values of its own type.
+  // `recursive` before `struct` or `union` lets the type hold values of its
+  // own type.
   function typeDecl(recursive = false): TypeDecl {
     const kind = toks[i].text;
-    if (recursive && kind !== "union") {
-      fail(toks[i].pos, "only a `union` is declared `recursive`");
+    if (recursive && kind === "enum") {
+      fail(toks[i].pos, "only a `struct` or a `union` is declared `recursive`");
     }
     const pos = toks[i++].pos;
     const name = declared("a type name").text;
@@ -2042,7 +2043,16 @@ export function parse(
       for (const f of fields.slice(0, -1)) {
         if (f.variadic) fail(f.pos, "a variadic field must be the last one");
       }
-      return { name: full, short: name, mod, pos, tparams, ctors: [], fields };
+      return {
+        name: full,
+        short: name,
+        mod,
+        pos,
+        tparams,
+        ctors: [],
+        fields,
+        recursive,
+      };
     }
     if (kind === "enum" && at("op", "<")) {
       fail(toks[i].pos, "an `enum` has no type parameters; use `union`");

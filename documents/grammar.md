@@ -67,7 +67,7 @@ anywhere else:
 
 | Word                                                | Means something                         |
 | --------------------------------------------------- | --------------------------------------- |
-| `recursive`                                         | before `union`                          |
+| `recursive`                                         | before `struct` or `union`              |
 | `as`, `from`                                        | in `use`                                |
 | `get`, `set`                                        | in a `var` property or subscript        |
 | `precedencegroup`, `infix`, `prefix`, `postfix`, `operator` | at the start of a line at the top of a file |
@@ -214,8 +214,9 @@ declaration = typeDecl | aliasDecl | traitDecl | extendDecl
 end         = ";" | (a new line) | (before "}") | (the end of the file) ;
 ```
 
-- `export` goes before a declaration: `struct`, `union`, `recursive union`,
-  `enum`, `typealias`, `trait`, `extend`, `let`, `var` and `async let`.
+- `export` goes before a declaration: `struct`, `union`, `recursive struct`,
+  `recursive union`, `enum`, `typealias`, `trait`, `extend`, `let`, `var`
+  and `async let`.
   `export extend` exports each function in the extension, and so does
   `export` before one of them. An extension that gives a trait has no
   `export`, outside or in.
@@ -304,7 +305,8 @@ traitRef    = [ qualifier ] upperName [ typeArgs ] ;
 ### Types
 
 ```ebnf
-typeDecl    = "struct" upperName [ typeParams ] "{" commas(field) "}"
+typeDecl    = [ "recursive" ] "struct" upperName [ typeParams ]
+              "{" commas(field) "}"
             | [ "recursive" ] "union" upperName [ typeParams ]
               "{" commas(choice) "}"
             | "enum" upperName "{" commas(choiceName) "}" ;

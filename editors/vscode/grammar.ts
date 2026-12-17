@@ -765,7 +765,7 @@ const grammar = {
         },
         {
           name: "storage.modifier.recursive.tsugi",
-          match: `${NB}recursive(?=\\s+union${NA})`,
+          match: `${NB}recursive(?=\\s+(?:struct|union)${NA})`,
         },
         {
           name: "keyword.other.reserved.tsugi",

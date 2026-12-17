@@ -1,0 +1,1 @@
+err_recursive_enum.tsugi:1:11: error: only a `struct` or a `union` is declared `recursive`

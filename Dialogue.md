@@ -1846,3 +1846,16 @@ is Hashable, JSON, SION, and so forth." Arrays and SION were already;
 an optional, a result, a range and JSON joined them, and with them `()`, a
 RegExp, a GaussianInt and a SemanticVersion, whose equality has no float in
 it.
+
+Asked how to write a von Neumann number, the answer was a one-choice
+`recursive union`, as an alias could not name itself. "Make
+`typealias VI = [VI:]` work", Dan wrote. Both checkers keep such an alias
+as a type of its own name, opened one level where what it is made of is
+asked, and both emitters fold it back for the names of wasm types and
+instances, so that `[[VI:]:]` and `VI` are one type there too.
+
+"Do we need `recursive struct {}` as well?" Dan had asked. A struct could
+already loop back to itself by way of a generic struct and such an alias,
+but not when written out, and `recursive` was only ever a word for the
+checker: "Add recursive struct", Dan wrote, and both parsers take it before
+`struct` as before `union`.

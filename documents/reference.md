@@ -298,9 +298,9 @@ use the same name. One choice may be `nil`, with no dot and no fields. A
 choice cannot be called `name`. A type may refer to types declared later.
 A union whose values may hold a value of its own type, directly or by way
 of arrays, maps, structs and other unions, is declared `recursive union`;
-without it such a loop is an error, unless another union on the loop is
-`recursive`. Only a union is `recursive`. [union.md](union.md) has
-examples.
+without it such a loop is an error, unless another type on the loop is
+`recursive`. A struct may be `recursive` too, and an `enum` not.
+[union.md](union.md) has examples.
 
 ```ts
 union Name { .choice(field:Type, field:Type = expr), ... }
@@ -370,11 +370,14 @@ struct Name { .field:Type = expr, ... }
 
 ```ts
 struct Name { .field:Type, .rest:Type... }
+recursive struct Name { ... }
 ```
 
-A struct cannot hold a value of its own type, directly or by way of
-arrays, maps, other structs and unions that are not `recursive`: it holds
-a [link](#links) to one instead, `.next:Name^?`.
+A struct whose values may hold a value of its own type, directly or by way
+of arrays, maps, other structs and unions, is declared `recursive struct`;
+without it such a loop is an error, unless another type on the loop is
+`recursive`. A [link](#links) holds no value, so `.next:Name^?` needs no
+`recursive`.
 
 The last field may be variadic. Its type is `[Type]`, and it holds the
 values given with no name after those of the other fields; with none it
@@ -483,8 +486,13 @@ either is a value of the other, what is declared for one is there for the
 other, and error messages use the type's own name.
 
 - `Type` is any type: `[Point]`, `[Bytes:I64]`, `I64?`,
-  `Pair<Bytes, I64>`, `(I64):Bool`, or another alias. It cannot be
-  defined by way of itself.
+  `Pair<Bytes, I64>`, `(I64):Bool`, or another alias.
+- It may name the alias in what it holds, `typealias VI = [VI:]`: a set
+  of sets of its own kind, without end. Two such types are one where they
+  are alike all the way down, so `[[VI:]:]` is a `VI`. Such an alias is an
+  array, a map, a set or another type with arguments, not an optional, a
+  link or a function, and has no type parameters; `typealias A = A`, and
+  two that are each other, are errors.
 - With type parameters, the name stands for one type for each choice of
   them: after `typealias Try<T> = Result<T, Bytes>`, `Try<I64>` is
   `Result<Int64, Bytes>`. It is always written with all of its arguments.

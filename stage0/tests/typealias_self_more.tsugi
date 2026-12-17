@@ -1,0 +1,52 @@
+// A typealias that names itself, in a struct, a tuple and an optional, in
+// a generic function, and two that name each other.
+typealias VI = [VI:]
+// Two that name each other: a forest is trees, a tree a map of its kids.
+typealias Forest = [Tree]
+typealias Tree = [Bytes:Forest]
+typealias Nest = [Nest]
+struct Holder { .n:VI, .label:Bytes }
+
+let count<T:Hashable>(xs:[T:]):I64 { xs.count }
+let size(t:Tree):I64 {
+  var n = 1
+  for (_, f) in t { for k in f { n += size(k) } }
+  n
+}
+let depth(n:Nest):I64 {
+  var most = 0
+  for x in n { let d = depth(x); if d > most { most = d } }
+  most + 1
+}
+
+let main() {
+  let zero:VI = [:]
+  let one:VI = [zero:]
+  let h = Holder(n: one, label: 'one')
+  say(h.n, ' ', h.label)
+  let pair = (one, 2)
+  say(pair, ' ', pair.0 == one)
+  let maybe:VI? = .some(one)
+  if let m = maybe { say(m.count) }
+  say(maybe)
+  say(count(one), ' ', count([one:, zero:]))
+  match one.count {
+    1 => say('one'),
+    _ => say('other'),
+  }
+  let leaf:Tree = [:]
+  let t:Tree = ['a': [leaf, ['b': []]], 'c': []]
+  say(size(t))
+  say(t)
+  let deep:Nest = [[], [[[]]]]
+  say(deep, ' ', depth(deep))
+  var grow:Nest = []
+  grow.push(deep)
+  grow.push([])
+  say(grow.count, ' ', depth(grow))
+  say([one:].mapped(1))
+  say(one.symmetricDifference([zero:, one:]))
+  var s = one
+  s.insert(one)
+  say(s, ' ', s.remove(zero), ' ', s)
+}

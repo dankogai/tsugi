@@ -165,7 +165,7 @@ let kept(e:ast.Expr):Bool {
   match e.node {
     .varExpr(function: nil) => true,
     .fieldExpr(function: nil) => true,
-    .indexExpr(e: inner) => ast.kind(ast.prune(ast.sure(inner.ty))) != 'adt',
+    .indexExpr(e: inner) => ast.kind(ast.opened(ast.sure(inner.ty))) != 'adt',
     .blockExpr => true,
     .ifExpr => true,
     .matchExpr => true,
@@ -1022,7 +1022,7 @@ export extend Machine {
   ) {
     // A trait's function is whichever extension fits the type `Self` is.
     if let method = c.sig.method {
-      let mine = targs[0]
+      let mine = ast.opened(targs[0])
       let head = ast.typeHead(mine) ?? bad('a type with a head')
       let impl = .implOf(c, method, head)
       let given:[ast.Type] = match mine {
@@ -1240,7 +1240,7 @@ export extend Machine {
 
   // The concrete type of `e` in this call.
   let .typeOf(e:ast.Expr, f:Frame):ast.Type {
-    let t = ast.prune(e.ty ?? bad('a type'))
+    let t = ast.opened(e.ty ?? bad('a type'))
     match t {
       .intTy => t,
       .floatTy => t,
@@ -2568,7 +2568,7 @@ export extend Machine {
 
   // The types of the fields of the struct type `t`, in order.
   let .fieldTypes(t:ast.Type):[ast.Type] {
-    match t {
+    match ast.opened(t) {
       .adtTy(name, args, _) => {
         let adt = .info.adts[name] ?? bad('the struct ' ++ name)
         var out:[ast.Type] = []
@@ -2581,7 +2581,7 @@ export extend Machine {
 
   // The types of the fields of the choice `ctor` of the union type `t`.
   let .ctorTypes(t:ast.Type, ctor:Bytes):[ast.Type] {
-    match t {
+    match ast.opened(t) {
       .adtTy(name, args, _) => {
         let adt = .info.adts[name] ?? bad('the union ' ++ name)
         let c = .info.ctors[ctor] ?? bad('the choice ' ++ ctor)

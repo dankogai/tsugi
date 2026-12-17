@@ -483,7 +483,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   pattern. A field of a struct is declared the same way, `.x:I64`
 - `typealias Path = [Point]` gives a type that exists another name, which
   can be used wherever the type can; with type parameters,
-  `typealias Try<T> = Result<T, Bytes>` names one type for each `T`
+  `typealias Try<T> = Result<T, Bytes>` names one type for each `T`; and
+  one may name itself in what it holds, `typealias VI = [VI:]`, a set of
+  sets of its own kind
 - `Type.name` is the name of a type as `Bytes`: `I64.name` is `'Int64'`,
   `[I64].name` is `'[Int64]'`, `[Bytes:I64].name` is `'[Bytes:Int64]'`,
   `Pair<Bytes, I64>.name` is `'Pair<Bytes, Int64>'`, `I64?.name` is

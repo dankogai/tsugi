@@ -1,0 +1,1 @@
+err_alias_function_self.tsugi:1:1: error: `Call`, which names itself, must be an array, a map, a set or another type with arguments: not an optional, a link or a function

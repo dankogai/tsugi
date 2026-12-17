@@ -1,2 +1,3 @@
-// A struct that holds itself, even through an array, is refused.
+// A struct that holds itself, even through an array, is refused unless it
+// is declared `recursive struct`.
 struct Tree { .value:I64, .kids:[Tree] }

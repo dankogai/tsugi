@@ -343,7 +343,13 @@ let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes, at:Bytes):Bytes {
 }
 
 // The name of a concrete type, usable inside a WAT identifier.
+// The name of `t` in wasm: of its folded form, so that one type has one
+// name, however a self-named alias in it was come at.
 let mangle(t:ast.Type):Bytes {
+  mangled(if ast.selfNamed.count == 0 { t } else { ast.folded(t) })
+}
+
+let mangled(t:ast.Type):Bytes {
   match t {
     .intTy => 'Int64',
     .sizedTy => ast.showType(t),
@@ -353,29 +359,33 @@ let mangle(t:ast.Type):Bytes {
     .float32Ty => 'Float32',
     .vecTy(shape) => ast.vecName(shape),
     .bytesTy => 'Bytes',
-    .arrayTy(elem) => 'Array<' ++ mangle(elem) ++ '>',
+    .arrayTy(elem) => 'Array<' ++ mangled(elem) ++ '>',
     .unitTy => 'Unit',
-    .adtTy(name, args, _) => name ++ mangleArgs(args),
+    .adtTy(name, args, _) => name ++ mangledArgs(args),
     .fnTy => {
-      let shown = mangleAll(passed(t)).joined(separator: '|')
+      let shown = mangledAll(passed(t)).joined(separator: '|')
       let ret = retOf(t)
-      'fn<' ++ shown ++ ':' ++ mangle(ret) ++ '>'
+      'fn<' ++ shown ++ ':' ++ mangled(ret) ++ '>'
     }
     _ => bug('type is not concrete: ' ++ ast.kind(t)),
   }
 }
 
-let mangleAll(ts:[ast.Type]):[Bytes] {
+let mangledAll(ts:[ast.Type]):[Bytes] {
   var out:[Bytes] = []
-  for t in ts { out.push(mangle(t)) }
+  for t in ts { out.push(mangled(t)) }
   out
 }
 
 let mangleArgs(args:[ast.Type]):Bytes {
+  mangledArgs(if ast.selfNamed.count == 0 { args } else { ast.foldedAll(args) })
+}
+
+let mangledArgs(args:[ast.Type]):Bytes {
   if args.count == 0 {
     ''
   } else {
-    '<' ++ mangleAll(args).joined(separator: '|') ++ '>'
+    '<' ++ mangledAll(args).joined(separator: '|') ++ '>'
   }
 }
 
@@ -479,11 +489,13 @@ let adtArgs(t:ast.Type):[ast.Type] {
   }
 }
 
-let isOption(t:ast.Type):Bool {
+let isOption(given:ast.Type):Bool {
+  let t = ast.opened(given)
   ast.kind(t) == 'adt' && adtName(t) == 'core.Option'
 }
 
-let isMap(t:ast.Type):Bool {
+let isMap(given:ast.Type):Bool {
+  let t = ast.opened(given)
   ast.kind(t) == 'adt' && adtName(t) == 'core.Map'
 }
 
@@ -816,7 +828,7 @@ extend Emitter {
     // A trait's function is whichever extension fits the type `Self` is
     // here. The checker has made sure there is one.
     if let method = sig.method {
-      let mine = targs[0]
+      let mine = ast.opened(targs[0])
       let key = check.implKey(method.forTrait, ast.sure(ast.typeHead(mine)))
       let impl = ast.sure(.info.impls[key])
       let given:[ast.Type] = match mine {
@@ -1003,7 +1015,8 @@ extend Emitter {
   // host's: where the struct has no fields, as in bigint_js.tsugi. So is
   // a JSPromise, the engine's Promise, of promise_js.tsugi, and a
   // JSValue, any value of the engine's, of value_js.tsugi.
-  let .isHost(t:ast.Type):Bool {
+  let .isHost(given:ast.Type):Bool {
+    let t = ast.opened(given)
     if ast.kind(t) != 'adt' { return false }
     if adtName(t) == 'core.JSPromise' { return true }
     if adtName(t) == 'core.JSValue' { return true }
@@ -1083,7 +1096,8 @@ extend Emitter {
   }
 
   // The field types of constructor `ctor` in the concrete union type `t`.
-  let .fieldTypes(t:ast.Type, ctor:Bytes):[ast.Type] {
+  let .fieldTypes(given:ast.Type, ctor:Bytes):[ast.Type] {
+    let t = ast.opened(given)
     let adt = ast.sure(.info.adts[adtName(t)])
     let env = ast.bind(adt.params, adtArgs(t))
     ast.substAll(ast.sure(.info.ctors[ctor]).fields, env)
@@ -1095,7 +1109,8 @@ extend Emitter {
   }
 
   // The fields of the concrete struct type `t`, in declaration order.
-  let .recordFields(t:ast.Type):[Field] {
+  let .recordFields(given:ast.Type):[Field] {
+    let t = ast.opened(given)
     let adt = ast.sure(.info.adts[adtName(t)])
     let env = ast.bind(adt.params, adtArgs(t))
     var out:[Field] = []
@@ -1128,7 +1143,8 @@ extend Emitter {
   //
   // An optional of such a type is one too, whose flag is its first field: it
   // is changed by `a!.n = 1`.
-  let .cow(t:ast.Type):Bool {
+  let .cow(given:ast.Type):Bool {
+    let t = ast.opened(given)
     let k = ast.kind(t)
     if k == 'array' { return true }
     if isOption(t) { return .cow(adtArgs(t)[0]) }
@@ -1140,7 +1156,8 @@ extend Emitter {
   let .firstValue(t:ast.Type):I64 { if .cow(t) { 1 } else { 0 } }
 
   // Where the flag of a `cow` type is.
-  let .flagField(t:ast.Type):I64 {
+  let .flagField(given:ast.Type):I64 {
+    let t = ast.opened(given)
     if isOption(t) { return 0 }
     if ast.kind(t) == 'array' { 2 } else { .recordFields(t).count }
   }
@@ -1160,7 +1177,8 @@ extend Emitter {
   // `$T.unique`, a `T` that nothing else holds: the one given, or a copy
   // of it if it is held twice or lent; `$T.lend`, the `T` given, or a copy
   // of it if it is being changed.
-  var .cowHelper(t:ast.Type, op:Bytes):Bytes {
+  var .cowHelper(given:ast.Type, op:Bytes):Bytes {
+    let t = ast.opened(given)
     let h = .heapType(t)
     let name = h ++ '.' ++ op
     if .helpers.has(name) { return name }
@@ -1248,7 +1266,8 @@ extend Emitter {
 
   // The name of the function that does `op` on the type `t`, which is
   // written out the first time it is asked for.
-  var .helper(t:ast.Type, op:Bytes):Bytes {
+  var .helper(given:ast.Type, op:Bytes):Bytes {
+    let t = ast.opened(given)
     let h = .heapType(t)
     let name = h ++ '.' ++ op
     if .helpers.has(name) { return name }
@@ -1543,7 +1562,9 @@ extend Code {
   }
 
   // The concrete type of `e` in this instance.
-  let .typeOf(e:ast.Expr):ast.Type { ast.subst(ast.sure(e.ty), .w.env) }
+  let .typeOf(e:ast.Expr):ast.Type {
+    ast.opened(ast.subst(ast.sure(e.ty), .w.env))
+  }
 
   // `%` cannot appear in a tsugi identifier, so these never collide.
   var .temp(t:ast.Type):Bytes {
@@ -1611,7 +1632,8 @@ extend Code {
   }
 
   // Whether `l` and `r`, of type `t`, are identical, which is `===`.
-  var .identical(t:ast.Type, l:Bytes, r:Bytes, pos:ast.Pos):Bytes {
+  var .identical(given:ast.Type, l:Bytes, r:Bytes, pos:ast.Pos):Bytes {
+    let t = ast.opened(given)
     let k = ast.kind(t)
     if wide(t) { return '(i64.eq ' ++ l ++ ' ' ++ r ++ ')' }
     if k == 'bool' || k == 'unit' {
@@ -3203,7 +3225,7 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
   var types:[Bytes] = []
   var at = 0
   while at < em.types.count {
-    let t = em.types[at]
+    let t = ast.opened(em.types[at])
     at += 1
     let name = em.heapType(t)
     let k = ast.kind(t)

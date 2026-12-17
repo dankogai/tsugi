@@ -1,0 +1,2 @@
+recursive enum Light { red, green }
+let main() { }

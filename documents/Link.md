@@ -106,9 +106,11 @@ Two links are equal, `==`, when they link to the same `var`. A link is
 
 ## Holding its own type
 
-A struct cannot hold a value of its own type, through its fields or
-through other types: that would be a value that goes on without end. It
-holds a link to one instead. A list linked through links:
+A struct holds values of its own type only when it is declared
+[`recursive struct`](struct.md#holding-its-own-type), and then as values,
+each a copy. A link holds none, so a struct may hold a link to one of its
+own type without the word, and the one it links to is shared. A list
+linked through links:
 
 ```typescript
 struct Node { .value:I64, .next:Node^? }
@@ -139,5 +141,4 @@ let main() {
 ```
 
 `struct Tree { .kids:[Tree] }` is an error, `` `Tree` holds a value of its
-own type: hold a link to one instead, a `Tree^` ``. A union may hold
-its own type when it is declared [`recursive`](union.md#recursive).
+own type: declare it `recursive struct Tree` ``; `.kids:[Tree^]` is not.

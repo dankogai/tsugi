@@ -477,7 +477,8 @@ struct Export {
 }
 
 // `v`, of type `t`, to be exported, with what is inside it.
-let exporting(m:interp.Machine, v:Value, t:ast.Type):Export {
+let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
+  let t = ast.opened(given)
   var x = Export(v, t)
   let add = { (inner:Value, of:ast.Type) in
     x.inside.push(inner)

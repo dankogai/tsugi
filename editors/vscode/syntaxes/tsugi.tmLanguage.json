@@ -1096,7 +1096,7 @@
         },
         {
           "name": "storage.modifier.recursive.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])recursive(?=\\s+union(?![\\p{L}\\p{M}\\p{N}_]))"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])recursive(?=\\s+(?:struct|union)(?![\\p{L}\\p{M}\\p{N}_]))"
         },
         {
           "name": "keyword.other.reserved.tsugi",

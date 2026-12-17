@@ -1,2 +1,2 @@
-typealias Loop = [Loop]
+typealias Loop = Loop
 let main() { }

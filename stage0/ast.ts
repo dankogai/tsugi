@@ -295,6 +295,73 @@ export function prune(t: Type): Type {
   return t;
 }
 
+// The aliases that name themselves, `typealias VI = [VI:]`, by full name:
+// what each stands for, in which the alias is a type of its name with no
+// arguments. A type is endless there, `[[[...:]:]:]`, so it is kept
+// folded, and opened one level where what it is made of is asked.
+export const selfNamed = new Map<string, Type>();
+
+export function isSelfNamed(t: Type): boolean {
+  return t.k === "adt" && selfNamed.has(t.name);
+}
+
+// `prune`, and a self-named alias opened: `VI` is `[VI:]`.
+export function opened(t: Type): Type {
+  t = prune(t);
+  while (t.k === "adt") {
+    const body = selfNamed.get(t.name);
+    if (body === undefined) break;
+    t = prune(body);
+  }
+  return t;
+}
+
+// `t` with each part of it that is what a self-named alias stands for
+// written as that alias, so that one type has one form whichever way it
+// was come at: `[[VI:]:]` and `[VI:]` are `VI`.
+export function folded(t: Type): Type {
+  t = prune(t);
+  let out: Type = t;
+  if (t.k === "array") out = { k: "array", elem: folded(t.elem) };
+  else if (t.k === "adt") {
+    out = {
+      k: "adt",
+      name: t.name,
+      args: t.args.map(folded),
+      labels: t.labels,
+    };
+  } else if (t.k === "fn") {
+    out = {
+      k: "fn",
+      params: t.params.map(folded),
+      ret: folded(t.ret),
+      vars: t.vars,
+    };
+  }
+  if (selfNamed.size === 0 || isSelfNamed(out)) return out;
+  const key = typeKey(out);
+  for (const [name, body] of selfNamed) {
+    if (typeKey(body) === key) return { k: "adt", name, args: [] };
+  }
+  return out;
+}
+
+// `t` written out in full, each type by its full name.
+function typeKey(t: Type): string {
+  t = prune(t);
+  if (t.k === "array") return "[" + typeKey(t.elem) + "]";
+  if (t.k === "adt") {
+    return t.name + "<" + t.args.map(typeKey).join(",") + ">";
+  }
+  if (t.k === "fn") {
+    return "(" + t.params.map((p, n) =>
+      (t.vars?.[n] ? "var " : "") +
+      typeKey(p)
+    ).join(",") + "):" + typeKey(t.ret);
+  }
+  return showType(t);
+}
+
 // Replaces type parameters by their bindings in `env`.
 export function subst(t: Type, env: Map<string, Type>): Type {
   t = prune(t);
@@ -726,7 +793,8 @@ export type TypeDecl = {
   ctors: CtorDecl[];
   // Declared as an `enum`, whose equality is the one derived for it.
   isEnum?: boolean;
-  // Declared `recursive union`: it may hold a value of its own type.
+  // Declared `recursive struct` or `recursive union`: it may hold a value
+  // of its own type.
   recursive?: boolean;
 };
 // `typealias Name = Type` or `typealias Name<T> = Type`: another name for

@@ -19,7 +19,7 @@ let main() {
 ```
 
 ```text
-0: 0.3.0 wasi
+0: 0.3.1 wasi
 1: wasi wasm32
 2: nil nil
 3: ["."]

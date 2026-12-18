@@ -1980,3 +1980,8 @@ names for what kind of number a float is.
 end in one with no dummy value after it; and a `SION`, a `JSON`, a `Date`
 and a `Duration` hash their float as a `Float64` does, the two zeros two
 keys and every NaN one, as Dan had it of floats: "`+0 !== -0`".
+
+"Start the release": 0.3.1 is dated 2026-12-18, the day of 0.3.0, in
+both compilers, in `Sys::version`, in the extension and in the documents
+and slides that quote it. It adds and fixes, and changes no syntax a
+program was written in, so the last number goes up.

@@ -38,7 +38,6 @@ golden tests there. What is left before stage0 can go:
 - `Type.name` on a function type and on `T??`, which can now be asked
   only by way of a `typealias` or a type parameter; and more to ask of a
   type than its name.
-- `Hashable` for structs and unions without writing it out.
 - `FloatingPoint` asking for `isNaN`, `isInfinite`, `isFinite` and
   `isZero`, so that generic code has them: a type of a program's own
   that implements it would have to add them, so not before 0.4.0.

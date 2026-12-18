@@ -1,0 +1,14 @@
+// Dictionary and Hash are Map by other names.
+let total(m:Dictionary<Bytes, I64>):I64 {
+  m.values().reduce(0, { a, b in a + b })
+}
+struct Hashes { .n:I64 }
+let main() {
+  var d:Dictionary<Bytes, I64> = ['a': 1]
+  var h:Hash<Bytes, I64> = d
+  h['b'] = 2
+  let m:[Bytes:I64] = h
+  say(d, ' ', h, ' ', total(m), ' ', total(h))
+  say(Dictionary<Bytes, I64>.name, ' ', Hash<I64, Bool>.name)
+  say(Hashes(n: 3).n)
+}

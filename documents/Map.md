@@ -3,6 +3,26 @@
 `[K:V]`, or `Map<K, V>`, holds keys of type `K`, each with a value of
 type `V`.
 
+`Dictionary<K, V>` and `Hash<K, V>` are other names of the same type,
+for those who know it by Swift's name or by Perl's and Ruby's. `Map` is
+its name, and the one the compiler writes. JavaScript's `Object` is not
+one: an object is more than a map.
+
+```typescript
+let main() {
+  var d:Dictionary<Text, I64> = ["ada": 36]
+  let h:Hash<Text, I64> = d
+  d["bob"] = 41
+  say("0: ", d, " ", h)
+  say("1: ", Hash<Text, I64>.name)
+}
+```
+
+```text
+0: ["ada": 36, "bob": 41] ["ada": 36]
+1: [Text:Int64]
+```
+
 ```typescript
 let main() {
   var ages = ['ada': 36, 'bob': 41]

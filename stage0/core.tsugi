@@ -5254,6 +5254,13 @@ struct Map<K, V> {
   .hashes:[I64],
 }
 
+// The same type by the names that other languages have for it, which
+// have puzzled many: Swift's `Dictionary`, and Perl's and Ruby's `Hash`.
+// `Map` is its name, and the one the compiler writes. JavaScript's
+// `Object` is not one: an object is more than a map.
+typealias Dictionary<K, V> = Map<K, V>
+typealias Hash<K, V> = Map<K, V>
+
 let mapNew<K, V>():[K:V] {
   // Eight free slots, written out: a new map is made often.
   let free = 0 - 1

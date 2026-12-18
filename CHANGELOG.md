@@ -20,6 +20,9 @@ that a program has to be changed too; this file will say how.
   `x.magnitude`, `exponentBitPattern`, `significandBitPattern`,
   `significandWidth`, `binade`, `ulp`, `nextUp` and `nextDown`.
   `F64::signalingNaN` and `F32::signalingNaN` are new constants.
+- `Dictionary<K, V>` and `Hash<K, V>` are other names of `Map<K, V>`,
+  as `String` is of `Text`, for those who know a map by Swift's name or
+  by Perl's and Ruby's. `Map` stays its name; `Object` is not one.
 - `Float64` and `Float32` are `Hashable`, so a float can be a key and an
   element of a set. The hash is the bits, with one for every NaN, so
   `0.0` and `-0.0` are two keys and every NaN is one: a map takes two keys

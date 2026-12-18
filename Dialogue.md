@@ -1953,3 +1953,9 @@ only when what a type is of is so, and the types that are of the
 standard traits only, from `Character` and `Date` to the enums, the
 errors and `Any`. The table, which had left out a `Hashable` here and
 there, is whole again beside it.
+
+"Add `Dictionary` and `Hash` as typealiases of `Map`. Those terms have
+confused too many humans so I would like tsugi to embrace it than blame
+it. But the canonical one is `Map` and note `Object` is not here because
+`Object` is even more confusing." So they are, beside `String` for
+`Text`, and the compiler still names the type `[K:V]`.

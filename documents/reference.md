@@ -2137,6 +2137,15 @@ type `a` has: an error if it has no such function. A set's `plus` and
 
 ### Maps
 
+```ts
+typealias Dictionary<K, V> = Map<K, V>
+typealias Hash<K, V> = Map<K, V>
+```
+
+`Dictionary` and `Hash` are `Map` by other names, Swift's and Perl's and
+Ruby's: either is written wherever a type is, and a message of the
+compiler's names the type `[K:V]`. `Object` is not one.
+
 `[K:V]` is a standard type. Its keys must implement the standard trait
 `Hashable`, which refines `Equatable`:
 

@@ -1903,3 +1903,7 @@ fancy the output. Just let it `say()` and see how it looks like", Dan
 wrote: "No fancy trick required and THAT IS EXACTLY THE POINT OF
 EXAMPLE." So it says the values: `[[:]:, [[:]:]:]` is two as a set, and
 `[[], [[]]]` two as an array.
+
+"Then release 0.3.0", Dan wrote, once the runs had passed: the symmetric
+difference, `push` of a set, `recursive struct`, `recursive typealias`
+and `Any`, with the page that says not to use it.

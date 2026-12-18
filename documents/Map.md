@@ -211,8 +211,9 @@ trait Hashable: Equatable { let .hashValue:I64 }
 
 `Int64`, `Bool` and `Bytes` do, `[T]`, a [set](Set.md#sets-of-sets),
 `[T:]`, an optional and a range when `T` does, a map when its values do,
-a `Result` and a tuple when all their members do, and `JSON` and `SION`. The floats do not. A type of your own can, by giving
-itself the [property](reference.md#properties) `hashValue`:
+a `Result` and a tuple when all their members do, `JSON`, `SION`, and the
+floats, as [below](#float-keys). A type of your own can, by giving itself
+the [property](reference.md#properties) `hashValue`:
 
 ```typescript
 struct Point { .x:I64, .y:I64 }
@@ -267,3 +268,31 @@ let main() {
 
 - A key that is itself mutable, such as an array or a struct, must not be
   changed while it is in a map.
+
+### Float keys
+
+Two keys are one when their hashes are the same and they are `==`, or
+neither is `==` to itself. The hash of a float is its bits, with one for
+every NaN, so `0.0` and `-0.0` are two keys, though they are `==`, and
+every NaN is one, though none is `==` to itself. A float key is written
+with its sign:
+
+```typescript
+let main() {
+  let nan = 0.0 / 0.0
+  var m:[F64:Text] = [:]
+  m[0.0] = "zero"
+  m[-0.0] = "minus zero"
+  m[nan] = "one NaN"
+  m[-nan] = "the same NaN"
+  say("0: ", m)
+  say("1: ", m[-0.0], " ", m[nan])
+  say("2: ", Set(1.5, -1.5, 0.0, nan))
+}
+```
+
+```text
+0: [+0.0: "zero", -0.0: "minus zero", nan: "the same NaN"]
+1: some("minus zero") some("the same NaN")
+2: [+1.5:, -1.5:, +0.0:, nan:]
+```

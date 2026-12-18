@@ -38,8 +38,7 @@ golden tests there. What is left before stage0 can go:
 - `Type.name` on a function type and on `T??`, which can now be asked
   only by way of a `typealias` or a type parameter; and more to ask of a
   type than its name.
-- `Hashable` for `Float64`, structs and unions without
-  writing it out.
+- `Hashable` for structs and unions without writing it out.
 - More of [`Any`](documents/Any.md): `==` and a hash of two that hold
   `Equatable` and `Hashable` values, so that one can be compared and be a
   key, which wants trait values.

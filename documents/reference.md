@@ -2146,11 +2146,17 @@ trait Hashable: Equatable { let .hashValue:I64 }
 
 Equal keys must have equal `hashValue`s, which says nothing without
 `==`: so a type is `Hashable` only once it is `Equatable`, and a
-`K:Hashable` has `==` and can be a key. `Int64`, `Bool` and `Bytes` implement
-`Hashable`, and `[T]`, `[T:]`, `T?` and `Range<T>` when `T` does, `[K:V]`
-when `V` does, a `Result` and a tuple when its parts do, and so do `()`,
-`JSON`, `SION`, `RegExp`, `GaussianInt` and the vectors of integers;
-`Float64` and `Float32` do not, nor do `Complex` or the vectors of floats.
+`K:Hashable` has `==` and can be a key. `Int64`, `Bool`, `Bytes`,
+`Float64` and `Float32` implement `Hashable`, and `[T]`, `[T:]`, `T?` and
+`Range<T>` when `T` does, `[K:V]` when `V` does, a `Result` and a tuple
+when its parts do, and so do `()`, `JSON`, `SION`, `RegExp`, `GaussianInt`
+and the vectors of integers; `Complex` and the vectors of floats do not.
+
+Two keys are one when their hashes are the same and they are `==`, or
+neither is `==` to itself. The hash of a float is its bits, with one for
+every NaN: so `0.0` and `-0.0` are two keys, though they are `==`, and
+every NaN is one key, though none is `==` to itself. A float key is
+written with its sign, `[+0.0:, -0.0:, nan:]`.
 
 | Written            | Type          | Does                                                        |
 | ------------------ | ------------- | ----------------------------------------------------------- |

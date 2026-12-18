@@ -19873,6 +19873,7 @@ let valuesField = 1
 let liveField = 2
 let slotsField = 3
 let countField = 4
+let hashesField = 5
 
 let nilValue = Value.choice(\'core.Option\', \'core.Option.nil\', [])
 
@@ -20274,13 +20275,17 @@ export extend Machine {
     c
   }
 
-  // Carries out core\'s `mapFind(m, k)`, `mapPlace(m, k, e)`, `mapGet(m,
+  // Carries out core\'s `mapFind(m, k)`, `mapPlace(m, h, e)`, `mapGet(m,
   // k)` or `mapSet(m, k, v)`, as `what` says, if the machine can hash a
-  // key of the type `targs[0]` itself, and says whether it did. Each
-  // array of the map that is changed is changed where it is, unless
-  // something else may hold it.
+  // key of the type `targs[0]` itself, or is given the hash, and says
+  // whether it did. Each array of the map that is changed is changed where
+  // it is, unless something else may hold it.
   var .carryOut(what:I64, targs:[ast.Type], args:[Value]):Bool {
-    let h = hashOf(args[1], targs[0]) ?? return false
+    let h = if what == placeEntry {
+      intOf(args[1])
+    } else {
+      hashOf(args[1], targs[0]) ?? return false
+    }
     // `mapPlace` and `mapSet` are given their map as `var m`: its box.
     let changes = what == placeEntry || what == setEntry
     let m = if changes { cellOf(args[0])^ } else { args[0] }
@@ -20336,6 +20341,7 @@ export extend Machine {
     .mine(at, keysField)^.xs.push(args[1])
     .mine(at, valuesField)^.xs.push(args[2])
     .mine(at, liveField)^.xs.push(yes)
+    .mine(at, hashesField)^.xs.push(intValue(h))
     var p = at
     p.ways.push(.slot(countField))
     .put(p, intValue(intOf(fields[countField]) + 1))
@@ -22810,6 +22816,19 @@ let valueQuoted(v:Value):Bytes {
   }
 }
 
+// What a map or a set writes for a key: a float with its sign, as core\'s
+// `quotedKey` writes it.
+let valueKey(v:Value):Bytes {
+  let s = valueQuoted(v)
+  let float = match v {
+    .float(_) => true,
+    .float32(_) => true,
+    _ => false,
+  }
+  if float && s[0] != Byte(45) && s != \'nan\' { return \'+\' ++ s }
+  s
+}
+
 // The UTF-8 of a Character, which is a record of it.
 let characterBytes(fields:[Value]):Bytes {
   match fields[0] {
@@ -22847,7 +22866,7 @@ let valueText(v:Value):Bytes {
       if keys.count == 0 { return \'[:]\' }
       var shown:[Bytes] = []
       for i in 0 ..< keys.count {
-        shown.push(valueQuoted(keys[i]) ++ \': \' ++
+        shown.push(valueKey(keys[i]) ++ \': \' ++
           valueQuoted(values[i]))
       }
       \'[\' ++ shown.joined(separator: \', \') ++ \']\'
@@ -22855,7 +22874,7 @@ let valueText(v:Value):Bytes {
     .set(xs) => {
       if xs.count == 0 { return \'[:]\' }
       var shown:[Bytes] = []
-      for x in xs { shown.push(valueQuoted(x) ++ \':\') }
+      for x in xs { shown.push(valueKey(x) ++ \':\') }
       \'[\' ++ shown.joined(separator: \', \') ++ \']\'
     }
     .record(of, fields) => {

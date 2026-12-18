@@ -1,0 +1,48 @@
+let main() {
+  // The two zeros are two keys, and every NaN is one.
+  let nan = 0.0 / 0.0
+  var s:Set<Float64> = [:]
+  for x in [0.0, -0.0, 0.0, nan, -nan, nan, 1.5, -1.5, 1.0 / 0.0] {
+    s.push(x)
+  }
+  say(s)
+  say(s.count, s.has(-0.0), s.has(nan))
+  var z:Set<Float64> = [:]
+  z.push(0.0)
+  say(z.has(-0.0), z.has(0.0))
+  say(s.remove(nan), s.has(nan), s)
+
+  // A map, and a Float32.
+  var m:[F64:I64] = [:]
+  m[0.0] = 1
+  m[-0.0] = 2
+  m[nan] = 3
+  m[-nan] = 4
+  say(m, m[-0.0] ?? 0, m[nan] ?? 0)
+  let h:F32 = 0.0
+  let n32 = h / h
+  var t:Set<F32> = [:]
+  for x in [h, -h, n32, -n32, h + 2.5] { t.push(x) }
+  say(t)
+
+  // Keys of floats inside.
+  var a:Set<[F64]> = [:]
+  for x in [[0.0], [-0.0], [nan], [nan], [nan, 1.0]] { a.push(x) }
+  say(a)
+  var o:Set<F64?> = [:]
+  for x in [Option.some(0.0), Option.some(-0.0), Option.some(nan), nil] {
+    o.push(x)
+  }
+  say(o.count)
+
+  // Enough keys to make the table larger.
+  var many:Set<F64> = [:]
+  for i in 0 ..< 100 {
+    many.push(F64(i) / 4.0)
+    many.push(0.0 - F64(i) / 4.0)
+  }
+  say(many.count, many.has(-0.0), many.has(24.75), many.has(-24.75))
+
+  // A value printed in a collection is not a key.
+  say([0.0, -0.0], [1: 0.5])
+}

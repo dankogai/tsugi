@@ -54,6 +54,19 @@ let valueQuoted(v:Value):Bytes {
   }
 }
 
+// What a map or a set writes for a key: a float with its sign, as core's
+// `quotedKey` writes it.
+let valueKey(v:Value):Bytes {
+  let s = valueQuoted(v)
+  let float = match v {
+    .float(_) => true,
+    .float32(_) => true,
+    _ => false,
+  }
+  if float && s[0] != Byte(45) && s != 'nan' { return '+' ++ s }
+  s
+}
+
 // The UTF-8 of a Character, which is a record of it.
 let characterBytes(fields:[Value]):Bytes {
   match fields[0] {
@@ -91,7 +104,7 @@ let valueText(v:Value):Bytes {
       if keys.count == 0 { return '[:]' }
       var shown:[Bytes] = []
       for i in 0 ..< keys.count {
-        shown.push(valueQuoted(keys[i]) ++ ': ' ++
+        shown.push(valueKey(keys[i]) ++ ': ' ++
           valueQuoted(values[i]))
       }
       '[' ++ shown.joined(separator: ', ') ++ ']'
@@ -99,7 +112,7 @@ let valueText(v:Value):Bytes {
     .set(xs) => {
       if xs.count == 0 { return '[:]' }
       var shown:[Bytes] = []
-      for x in xs { shown.push(valueQuoted(x) ++ ':') }
+      for x in xs { shown.push(valueKey(x) ++ ':') }
       '[' ++ shown.joined(separator: ', ') ++ ']'
     }
     .record(of, fields) => {

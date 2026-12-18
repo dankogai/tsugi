@@ -1,0 +1,1 @@
+err_mapcomplex.tsugi:1:22: error: `Complex<Float64>` does not implement `Hashable`

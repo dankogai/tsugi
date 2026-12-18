@@ -1918,3 +1918,12 @@ the compiler says so. `while let p = e { }` is made by the parser, as
 checker, the emitter and the interpreter of a World had nothing to learn.
 The SKI example, `Toplevel.md` and the tour use it where they had that
 loop written out.
+
+Floats could not be keys. Swift hashes `-0.0` as `0.0`, since the two are
+`==`, and that was proposed. "NO! `+0 !== -0`", Dan wrote: the two print
+differently, `.hex` among them, so they are two keys, and a float key is
+written with its sign. NaN "can be lossy": every NaN is one key. So the
+hash of a float is its bits, with one for every NaN, and a map takes two
+keys for one when their hashes are the same and they are `==`, or neither
+is `==` to itself. Each entry keeps its hash, so none is worked out
+twice.

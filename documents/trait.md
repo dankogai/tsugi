@@ -1094,11 +1094,10 @@ and two values neither of which is less are the same one. So a type is
 made `Comparable` only once it is `Equatable`, and a `T:Comparable` has
 `==` beside `<`.
 
-The numbers, `Bool` and `Bytes` implement all four, except that the
-floats are not `Hashable`. Arrays, tuples and optionals implement each
-when what they hold does, an [`enum`](type.md#enum) implements all four
-without being told, and a struct or union none until the program says
-how.
+The numbers, `Bool` and `Bytes` implement all four. Arrays, tuples and
+optionals implement each when what they hold does, an
+[`enum`](type.md#enum) implements all four without being told, and a
+struct or union none until the program says how.
 
 A fifth, [`Sequence<Element>`](Sequence.md), is what arrays, maps and
 sets have in common, and gives them `map`, `filter`, `reduce` and

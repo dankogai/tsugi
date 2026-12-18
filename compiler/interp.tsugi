@@ -722,6 +722,7 @@ let valuesField = 1
 let liveField = 2
 let slotsField = 3
 let countField = 4
+let hashesField = 5
 
 let nilValue = Value.choice('core.Option', 'core.Option.nil', [])
 
@@ -1123,13 +1124,17 @@ export extend Machine {
     c
   }
 
-  // Carries out core's `mapFind(m, k)`, `mapPlace(m, k, e)`, `mapGet(m,
+  // Carries out core's `mapFind(m, k)`, `mapPlace(m, h, e)`, `mapGet(m,
   // k)` or `mapSet(m, k, v)`, as `what` says, if the machine can hash a
-  // key of the type `targs[0]` itself, and says whether it did. Each
-  // array of the map that is changed is changed where it is, unless
-  // something else may hold it.
+  // key of the type `targs[0]` itself, or is given the hash, and says
+  // whether it did. Each array of the map that is changed is changed where
+  // it is, unless something else may hold it.
   var .carryOut(what:I64, targs:[ast.Type], args:[Value]):Bool {
-    let h = hashOf(args[1], targs[0]) ?? return false
+    let h = if what == placeEntry {
+      intOf(args[1])
+    } else {
+      hashOf(args[1], targs[0]) ?? return false
+    }
     // `mapPlace` and `mapSet` are given their map as `var m`: its box.
     let changes = what == placeEntry || what == setEntry
     let m = if changes { cellOf(args[0])^ } else { args[0] }
@@ -1185,6 +1190,7 @@ export extend Machine {
     .mine(at, keysField)^.xs.push(args[1])
     .mine(at, valuesField)^.xs.push(args[2])
     .mine(at, liveField)^.xs.push(yes)
+    .mine(at, hashesField)^.xs.push(intValue(h))
     var p = at
     p.ways.push(.slot(countField))
     .put(p, intValue(intOf(fields[countField]) + 1))

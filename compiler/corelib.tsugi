@@ -4571,6 +4571,15 @@ let quotedText<T:Printable>(x:T):Bytes {
   s
 }
 
+// What a map or a set writes for a key `x`: what `quotedText` does, but a
+// float with its sign, `+0.0` and `-0.0`, for the two are different keys.
+let quotedKey<T:Printable>(x:T):Bytes {
+  let s = quotedText(x)
+  let float = T.name == \'Float64\' || T.name == \'Float32\'
+  if float && s[0] != Byte(45) && s != \'nan\' { return \'+\' ++ s }
+  s
+}
+
 // Whether the `Value` or `Any` whose text `quotedText` asks for is in a
 // collection.
 var quotingValue = false
@@ -5082,6 +5091,20 @@ extend U64:Hashable {
 extend Byte:Hashable { let .hashValue:I64 { I64(self) } }
 extend Bool:Hashable { let .hashValue:I64 { if self { 1 } else { 0 } } }
 
+// A float\'s hash is its bits, so `0.0` and `-0.0` are two keys, though
+// they are `==`; and every NaN is one key, though none is `==` to itself:
+// a map tells keys apart as `mapSame` says.
+extend Float64:Hashable {
+  let .hashValue:I64 {
+    if self != self { 0x7ff8000000000000 } else { floatBits(self) }
+  }
+}
+extend Float32:Hashable {
+  let .hashValue:I64 {
+    if self != self { 0x7fc00000 } else { floatBits32(self) }
+  }
+}
+
 extend Bytes:Hashable {
   let .hashValue:I64 {
     var h = 0x65f94e7242111192
@@ -5108,18 +5131,19 @@ extend Array<T:Hashable>:Hashable {
 
 // Keys to values, kept in the order the keys were first set.
 //
-// Entry i is keys[i], values[i] and live[i], which turns false when the
-// entry is removed. `slots` is the hash table: each slot is the number of an
-// entry or -1, and a key is looked for from the slot its hash names onward
-// until an empty slot. At most half the slots are ever taken, so there is
-// always an empty one. Removed entries keep their slots until the table is
-// next rebuilt.
+// Entry i is keys[i], values[i], live[i], which turns false when the
+// entry is removed, and hashes[i], the hash of its key. `slots` is the hash
+// table: each slot is the number of an entry or -1, and a key is looked for
+// from the slot its hash names onward until an empty slot. At most half the
+// slots are ever taken, so there is always an empty one. Removed entries
+// keep their slots until the table is next rebuilt.
 struct Map<K, V> {
   .allKeys:[K],
   .allValues:[V],
   .live:[Bool],
   .slots:[I64],
   .count:I64,
+  .hashes:[I64],
 }
 
 let mapNew<K, V>():[K:V] {
@@ -5131,55 +5155,74 @@ let mapNew<K, V>():[K:V] {
     live: [],
     slots: [free, free, free, free, free, free, free, free],
     count: 0,
+    hashes: [],
   }
 }
 
-// Where in a table of n slots to start looking for `k`. The high bits of
-// the product depend on every bit of the hash.
-let mapSlot<K:Hashable>(k:K, n:I64):I64 {
-  let r = k.hashValue &* 0x1e3779b97f4a7c15 / 4294967296 % n
+// Where in a table of n slots to start looking for a key whose hash is `h`.
+// The high bits of the product depend on every bit of the hash.
+let mapSlot(h:I64, n:I64):I64 {
+  let r = h &* 0x1e3779b97f4a7c15 / 4294967296 % n
   if r < 0 { r + n } else { r }
+}
+
+// Whether two keys of one hash are one key: they are `==`, or neither is
+// `==` to itself, as a NaN is not. Two NaNs are one key, and so are two
+// different arrays that hold NaNs, if their hashes happen to be the same.
+let mapSame<K:Equatable>(a:K, b:K):Bool {
+  a == b || a != a && b != b
 }
 
 // The entry holding `k`, or -1.
 let mapFind<K:Hashable, V>(m:[K:V], k:K):I64 {
+  mapFindHashed(m, k, k.hashValue)
+}
+
+// The entry holding `k`, whose hash is `h`, or -1.
+let mapFindHashed<K:Hashable, V>(m:[K:V], k:K, h:I64):I64 {
   let n = m.slots.count
-  var s = mapSlot(k, n)
+  var s = mapSlot(h, n)
   var e = m.slots[s]
   while e >= 0 {
-    if m.live[e] && m.allKeys[e] == k { return e }
+    if m.live[e] && m.hashes[e] == h && mapSame(m.allKeys[e], k) {
+      return e
+    }
     s = (s + 1) % n
     e = m.slots[s]
   }
   0 - 1
 }
 
-// Gives entry `e`, whose key is `k`, the first free slot.
-let mapPlace<K:Hashable, V>(var m:[K:V], k:K, e:I64) {
+// Gives entry `e`, whose key\'s hash is `h`, the first free slot.
+let mapPlace<K:Hashable, V>(var m:[K:V], h:I64, e:I64) {
   let n = m.slots.count
-  var s = mapSlot(k, n)
+  var s = mapSlot(h, n)
   while m.slots[s] >= 0 { s = (s + 1) % n }
   m.slots[s] = e
 }
 
-// Drops removed entries and makes a table with room to spare.
+// Drops removed entries and makes a table with room to spare. No key is
+// hashed again.
 let mapRebuild<K:Hashable, V>(var m:[K:V]) {
   let keys = m.allKeys
   let values = m.allValues
   let live = m.live
+  let hashes = m.hashes
   var n = 8
   while n < m.count * 4 + 4 { n = n * 2 }
   m.allKeys = []
   m.allValues = []
   m.live = []
+  m.hashes = []
   m.slots = array(n, { i in 0 - 1 })
   var i = 0
   while i < keys.count {
     if live[i] {
-      mapPlace(var m, keys[i], m.allKeys.count)
+      mapPlace(var m, hashes[i], m.allKeys.count)
       m.allKeys.push(keys[i])
       m.allValues.push(values[i])
       m.live.push(true)
+      m.hashes.push(hashes[i])
     }
     i = i + 1
   }
@@ -5200,16 +5243,18 @@ let mapGet<K:Hashable, V>(m:[K:V], k:K):V? {
 
 // m[k] = v
 let mapSet<K:Hashable, V>(var m:[K:V], k:K, v:V) {
-  let e = mapFind(m, k)
+  let h = k.hashValue
+  let e = mapFindHashed(m, k, h)
   if e >= 0 {
     m.allValues[e] = v
     return
   }
   if (m.allKeys.count + 1) * 2 > m.slots.count { mapRebuild(var m) }
-  mapPlace(var m, k, m.allKeys.count)
+  mapPlace(var m, h, m.allKeys.count)
   m.allKeys.push(k)
   m.allValues.push(v)
   m.live.push(true)
+  m.hashes.push(h)
   m.count = m.count + 1
 }
 
@@ -5301,6 +5346,7 @@ extend Map<K, V> {
         live: .live,
         slots: .slots,
         count: .count,
+        hashes: .hashes,
       },
     }
   }
@@ -5374,7 +5420,7 @@ extend Map<K:Printable, V:Printable>:Printable {
     while i < self.allKeys.count {
       if self.live[i] {
         if out.count > 1 { out = out ++ \', \' }
-        out = out ++ quotedText(self.allKeys[i]) ++ \': \' ++
+        out = out ++ quotedKey(self.allKeys[i]) ++ \': \' ++
           quotedText(self.allValues[i])
       }
       i = i + 1
@@ -6382,7 +6428,7 @@ extend Set<T:Printable>:Printable {
     var out = \'[\'
     for x in .index._keys() {
       if out.count > 1 { out = out ++ \', \' }
-      out = out ++ quotedText(x) ++ \':\'
+      out = out ++ quotedKey(x) ++ \':\'
     }
     textOf(out ++ \']\')
   }

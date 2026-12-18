@@ -1985,3 +1985,10 @@ keys and every NaN one, as Dan had it of floats: "`+0 !== -0`".
 both compilers, in `Sys::version`, in the extension and in the documents
 and slides that quote it. It adds and fixes, and changes no syntax a
 program was written in, so the last number goes up.
+
+Two more peeves, in the slides and on the site, as Dan asked: "Arrays are
+real arrays, not an associative array in disguise", with JavaScript's and
+PHP's `a[1.5] = "in between"`; and "Map (aka Hash, Dictionary, Object
+...) keys does not have to be strings. anything `Hashable` will do",
+with `[192, 168, 0, 1]` as a key. PHP was not on this machine, so its
+side is as PHP documents it: a float key is cut to an integer.

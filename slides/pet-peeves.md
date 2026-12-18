@@ -408,6 +408,81 @@ Compiled, and still `eval`: checked as strictly, a mistake comes back as a value
 ---
 
 <!-- layout: peeve -->
+# Peeve: an array that is a map in disguise
+
+```js title="JavaScript"
+const a = [10, 20, 30]
+a[1.5] = "in between"
+a.length        // 3
+Object.keys(a)  // [..., "2", "1.5"]
+```
+
+```php title="PHP"
+$a = [10, 20, 30];
+$a[1.5] = "in between";
+// 1.5 is cut to 1: 20 is gone
+```
+
+```tsugi title="tsugi"
+var a = [10, 20, 30]
+a[1] = 25
+say(a, " ", a.count)
+```
+
+```text
+[10, 25, 30] 3
+```
+
+```tsugi-error
+var a = [10, 20, 30]
+a[1.5] = 40
+```
+
+```text
+index must be Int64, found Float64
+```
+
+An array is an array: its index is an `Int64`, from 0 to `count - 1`.
+
+<!-- notes: In JavaScript an array is an object, and an index is a key that is a string: a[1.5] is a property that length does not count, and a["1"] is a[1]. In PHP an array is an ordered hash table, and a float key is cut to an integer, so a[1.5] writes over a[1]. In tsugi an index of another type is an error, and one out of range traps, with the file and line, and ends the program with the status 70. A map is a map, written [K:V]. -->
+
+---
+
+<!-- layout: peeve -->
+# Peeve: keys that must be strings
+
+```js title="JavaScript"
+const o = {}
+o[[192, 168, 0, 1]] = "router"
+Object.keys(o)  // ["192,168,0,1"]
+const m = new Map()
+m.set([192, 168, 0, 1], "router")
+m.get([192, 168, 0, 1])  // undefined
+```
+
+```python title="Python"
+{[192, 168, 0, 1]: "router"}
+# TypeError: unhashable type: 'list'
+```
+
+```tsugi title="tsugi"
+var hosts:Dictionary<[I64], Text> = [:]
+hosts[[192, 168, 0, 1]] = "router"
+hosts[[10, 0, 0, 1]] = "gateway"
+say(hosts[[192, 168, 0, 1]])
+```
+
+```text
+some("router")
+```
+
+A key is anything `Hashable`: a number, a text, an array, a set, a tuple.
+
+<!-- notes: An object's key is a string, so an array as a key becomes "192,168,0,1", and two arrays that are not the same object are two keys of a Map. Python asks for a tuple instead of a list. In tsugi a key is any value of a type that is Hashable, compared by what it holds: integers and floats, Text and Bytes, arrays, sets, tuples and maps of those, and a type of your own with a hashValue. Map is its name; Dictionary and Hash are other names of it, for those who know it by Swift's or by Perl's and Ruby's. -->
+
+---
+
+<!-- layout: peeve -->
 # Peeve: a map in a different order every run
 
 ```go title="Go"

@@ -130,9 +130,10 @@ let main() {
   take a `precision`: [`BigComplex`](../modules/bignum.md#complex-numbers).
 - `==` is equal parts, so a number with a `nan` part equals nothing.
   There is no `<`. A `GaussianInt` is `Hashable`, and a `Complex` is not,
-  as the floats are not. Both sides of `==` and `!=` are complex: a float
-  written out is made one there, `z == 1.0`, and a float in a variable
-  is not, so `z == Complex::fromReal(x)` asks it.
+  as the floats are not. A float of the parts' type beside `==`, `!=` or
+  `**` is made one, as it is beside `+`, written out or in a variable:
+  `z == 0.0` asks whether `z` is on the origin, and `x == z`, `z ** x`
+  and `x ** z` take `x` as x + 0i.
 - Infinities and zeros are as C11's Annex G has them: a product with an
   infinite factor is infinite even where its parts would come out `nan`,
   and a nonzero number over zero is infinite.

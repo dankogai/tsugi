@@ -3914,6 +3914,76 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     else e.r = fromReal(e.r, t);
   }
 
+  // A real beside a value of a type that has `fromReal`, other than a
+  // BigInt, is made one of it, written out or not: `z == r` of a
+  // Complex<F64> `z` and a Float64 `r` is `z == Complex::fromReal(r)`.
+  // With `named`, only where that operator is of two of the type and not
+  // of the two as they are: `z ** r`. Whether one was.
+  function lift(
+    e: Expr & { k: "binary" },
+    what: string,
+    named?: string,
+  ): boolean {
+    const lifting = (t: Type | undefined): boolean =>
+      t !== undefined && t.k === "adt" && !isBig(t) &&
+      info.fns.has(t.name + "::fromReal");
+    const real = (t: Type, ot: Type | undefined) =>
+      ot !== undefined && (isFloat(ot) || isInteger(ot) || realOf(t, ot));
+    // A side is looked at alone only if its type is its own.
+    const lt = standalone(e.l) ? opened(expr(e.l)) : undefined;
+    let rt: Type | undefined = undefined;
+    let left = false;
+    if (lifting(lt)) {
+      if (!numeral(e.r)) {
+        rt = standalone(e.r) ? opened(expr(e.r)) : undefined;
+        if (!real(lt!, rt)) return false;
+      }
+      left = true;
+    } else {
+      if (
+        lt === undefined ? !numeral(e.l) : !isFloat(lt) && !isInteger(lt) &&
+          lt.k !== "adt"
+      ) return false;
+      rt = standalone(e.r) ? opened(expr(e.r)) : undefined;
+      if (!lifting(rt) || lt !== undefined && !real(rt!, lt)) return false;
+    }
+    const t = (left ? lt : rt) as Type & { k: "adt" };
+    if (named !== undefined) {
+      if (lt === undefined || rt === undefined) return false;
+      if (
+        operatorFn([lt, rt], named, e.pos, true) !== undefined ||
+        operatorFn([t, t], named, e.pos, true) === undefined
+      ) return false;
+    }
+    fitsReal(left ? e.r : e.l, left ? rt : lt, t, what);
+    if (left) e.r = fromReal(e.r, t);
+    else e.l = fromReal(e.l, t);
+    return true;
+  }
+
+  // Whether `e` has a type of its own, whatever is wanted of it: a name,
+  // a field, an element, a call or arithmetic on those, and nothing written
+  // out, which may be of the type beside it.
+  function standalone(e: Expr): boolean {
+    if (literal(e)) return false;
+    switch (e.k) {
+      case "var":
+      case "index":
+      case "static":
+      case "field":
+        return true;
+      case "call":
+        // `"text"` is a call of `stringLiteral`, and may be a JSON.
+        return e.callee.k !== "var" || e.callee.name !== "core.stringLiteral";
+      case "unary":
+        return standalone(e.e);
+      case "binary":
+        return (ARITH_OPS[e.op] !== undefined || e.op === "**") &&
+          (standalone(e.l) || standalone(e.r));
+    }
+    return false;
+  }
+
   // Whether `e` is a literal of one byte, `'a'`.
   function oneByte(e: Expr): boolean {
     return e.k === "str" && e.value.length === 1;
@@ -6743,7 +6813,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               fitsReal(left ? e.l : e.r, undefined, t, what);
               promote(e);
             }
-          }
+          } else if (!numeral(e.l)) lift(e, what, "infix" + e.op);
           const [lt, rt] = e.op === "<|" || e.op === "|>"
             ? merging(e.l, e.r, hint)
             : numeral(e.l) && !numeral(e.r)
@@ -6774,6 +6844,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         if (e.op === "==" || e.op === "!=") {
           promote(e, true);
+          lift(e, what);
           const l = sides(e.l, e.r, what);
           duties.push({
             trait: "core.Equatable",

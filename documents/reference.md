@@ -1447,10 +1447,14 @@ function `::fromReal`, the number is first made `Type::fromReal(n)`: `1.0 + z`
 is `Complex::fromReal(1.0).plus(z)`. So is an operand of any other type that is
 the one `::fromReal` takes. Where that takes integers and the type has
 `::fromFloatLiteral`, a literal with a point is made by that. Compound assignments follow, as `a += b`
-is `a = a + b`. Comparisons do not: both operands of `==`, `!=`, `<` and
-the rest are of one type, so `z == x` of a float `x` is an error, though
-a number written out is made of the other side's type [as a literal
-is](#literals), `z == 1.0`. Two things go
+is `a = a + b`. So do `==` and `!=`, and an operator the program declares
+where its function takes two of the type and none takes the two as they
+are, as `**`: `z == x` and `z ** x` of a float `x` are
+`z == Complex::fromReal(x)` and `z ** Complex::fromReal(x)`. Only a name,
+a field, an element, a call or arithmetic on them is so looked at; a
+number written out is made of the other side's type [as a literal
+is](#literals), `z == 1.0`. `<` and the rest, `===` and `!==` take two
+of one type. Two things go
 further. Beside a [`BigInt`](BigInt.md) only a number written out is
 made one, not one of a number type, and in a comparison and beside a
 bitwise operator as well: `x == 0` and `x & 0xff`, but not `x + n` of an

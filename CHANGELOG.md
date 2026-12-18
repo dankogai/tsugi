@@ -5,6 +5,18 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.3.2, not released yet
+
+### Added
+
+- A float beside a complex number is made one in `==`, `!=` and `**` too,
+  as in `+`, `-`, `*` and `/`, written out or in a variable and on either
+  side: `z == 0.0` asks whether `z` is on the origin, and `z == x`,
+  `x != z`, `z ** x` and `x ** z` of a float `x` take it as x + 0i. So is
+  an integer beside a `GaussianInt`, and the number that the `fromReal`
+  of a type of the program's takes. It was an error but for a number
+  written out, `z == 1.0`.
+
 ## 0.3.1, 2026-12-18
 
 ### Added

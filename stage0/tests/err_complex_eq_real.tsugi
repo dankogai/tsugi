@@ -1,9 +1,9 @@
-// A float written out beside `==` is made a complex number, as it is
-// wherever one is wanted; a float in a variable is what it is, and both
-// sides of `==` are of one type. `z == Complex::fromReal(x)` is the way.
+// A float beside `==` is made a complex number, written out or in a
+// variable, as it is beside `+`; but only a float of the parts' type: a
+// Float32 is no Complex<Float64>, and `Complex<F64>(x)` makes it one.
 let main() {
   let z = 1.0 + 0.0.i
-  let x = 1.0
+  let x:F32 = 1.0
   say(z == 1.0)
   say(z == x)
 }

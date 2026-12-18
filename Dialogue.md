@@ -1997,3 +1997,10 @@ side is as PHP documents it: a float key is cut to an integer.
 Text>`, written as a literal with two addresses as its keys, and
 `say(hosts[[10,0,0,1]])`. It is the one on the slide and on the site now,
 and it shows `Hash` at work where the other took `Dictionary`.
+
+"I think it is okay now to include `z == 1.0` where `z` is `Complex`.
+'z is on origin' kind of use may happen all the time and it is tedious to
+write it `z == 0.0+0.0.i`." So a float beside a complex number is made
+one in `==`, `!=` and `**`, written out or in a variable, on either side,
+as `+` has done. `===` is left: of a complex number it asks whether the
+two are one object, and `z === 1.0` would only ever be false.

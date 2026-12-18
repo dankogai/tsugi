@@ -1,0 +1,24 @@
+// A real beside a complex number, or a Gaussian integer, is made one of
+// it, written out or in a variable, on either side of `==`, `!=` and `**`
+// as of `+`: `z == 0.0` asks whether `z` is on the origin.
+let onOrigin(z:Complex<F64>):Bool { z == 0.0 }
+let main() {
+  let z = 1.0 + 2.0.i
+  let r = 2.0
+  say(z == 1.0, ' ', 1.0 == z, ' ', z != r, ' ', r != z)
+  say((z - 2.0.i) == 1.0, ' ', z * Complex::conj(z) == 5.0)
+  say(-z == -1.0 - 2.0.i)
+  say(onOrigin(z - z), ' ', onOrigin(z))
+  say(z === z, ' ', z === 1.0 + 2.0.i)
+  say(z ** r, ' ', r ** z, ' ', z ** 2.0, ' ', 2.0 ** z)
+  let f:F32 = 1.5
+  let w:Complex<F32> = Complex(real: 1.5, imag: 0.0)
+  say(w == f, ' ', f == w, ' ', w ** f)
+  let g = GaussianInt(3, 0)
+  say(g == 3, ' ', 3 == g, ' ', g != 4)
+  let n = 3
+  say(g == n)
+  // Nothing else changes: bytes, and numbers among themselves.
+  let s = 'fig'
+  say(s[0] == 'f', ' ', r == 2.0, ' ', 'f' == s[0])
+}

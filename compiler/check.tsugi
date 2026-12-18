@@ -3581,6 +3581,29 @@ let literal(e:ast.Expr):Bool {
   }
 }
 
+// Whether `e` has a type of its own, whatever is wanted of it: a name, a
+// field, an element, a call or arithmetic on those, and nothing written
+// out, which may be of the type beside it.
+let standalone(e:ast.Expr):Bool {
+  if literal(e) { return false }
+  match e.node {
+    .varExpr => true,
+    .indexExpr => true,
+    .staticExpr => true,
+    .fieldExpr => true,
+    // `"text"` is a call of `stringLiteral`, and may be a JSON.
+    .callExpr(callee: callee) => match callee.node {
+      .varExpr(name: called) => called != 'core.stringLiteral',
+      _ => true,
+    },
+    .unaryExpr(e: operand) => standalone(operand),
+    .binaryExpr(op, l, r) => {
+      (present(arithOps[op]) || op == '**') && (standalone(l) || standalone(r))
+    }
+    _ => false,
+  }
+}
+
 // What `t` is an optional of, if it is one.
 let optionOf(t:ast.Type):ast.Type? {
   match t {
@@ -4536,6 +4559,89 @@ extend Checker {
         }
       }
       _ => {}
+    }
+    false
+  }
+
+  // A real beside a value of a type that has `fromReal`, other than a
+  // BigInt, is made one of it, written out or not: `z == r` of a
+  // Complex<F64> `z` and a Float64 `r` is `z == Complex::fromReal(r)`.
+  // With `named`, only where that operator is of two of the type and not
+  // of the two as they are: `z ** r`. Whether one was.
+  var .lift(
+    var l:ast.Expr,
+    var r:ast.Expr,
+    what:Bytes,
+    pos:ast.Pos,
+    named:Bytes = '',
+  ):Bool {
+    // A side is looked at alone only if its type is its own.
+    let lt:ast.Type? = if standalone(l) {
+      .some(ast.opened(.infer(var l)))
+    } else {
+      nil
+    }
+    var rt:ast.Type? = nil
+    var left = false
+    if .lifting(lt) {
+      if !numeral(r) {
+        if standalone(r) { rt = .some(ast.opened(.infer(var r))) }
+        if !.real(ast.sure(lt), rt) { return false }
+      }
+      left = true
+    } else {
+      if let known = lt {
+        let other = match known {
+          .adtTy => true,
+          _ => isFloat(known) || ast.isInteger(known),
+        }
+        if !other { return false }
+      } else if !numeral(l) {
+        return false
+      }
+      if standalone(r) { rt = .some(ast.opened(.infer(var r))) }
+      if !.lifting(rt) { return false }
+      if present(lt) && !.real(ast.sure(rt), lt) { return false }
+    }
+    let t = ast.sure(if left { lt } else { rt })
+    let full = match t {
+      .adtTy(full, _, _) => full,
+      _ => '',
+    }
+    if named != '' {
+      if !present(lt) || !present(rt) { return false }
+      let both = [ast.sure(lt), ast.sure(rt)]
+      if present(.operatorFn(both, named, pos, true)) ||
+        !present(.operatorFn([t, t], named, pos, true)) {
+        return false
+      }
+    }
+    .fitsReal(if left { r } else { l }, if left { rt } else { lt }, t, full,
+      what)
+    if left {
+      r = .fromReal(var r, t, full)
+    } else {
+      l = .fromReal(var l, t, full)
+    }
+    true
+  }
+
+  // Whether `t` is of a type that has `fromReal`, other than a BigInt,
+  // for `.lift`.
+  let .lifting(t:ast.Type?):Bool {
+    match t {
+      .some(.adtTy(full, _, _)) => {
+        !isBig(ast.sure(t)) && .info.fns.has(full ++ '::fromReal')
+      }
+      _ => false,
+    }
+  }
+
+  // Whether a value of type `ot` is a real that the `fromReal` of `t`
+  // takes, or would be told it is not, for `.lift`.
+  var .real(t:ast.Type, ot:ast.Type?):Bool {
+    if let o = ot {
+      return isFloat(o) || ast.isInteger(o) || .realOf(t, o)
     }
     false
   }
@@ -9162,6 +9268,8 @@ extend Checker {
           .fitsReal(if left { l } else { r }, nil, t, full, what)
           .promote(var l, var r)
         }
+      } else if !numeral(l) {
+        .lift(var l, var r, what, e.pos, 'infix' ++ op)
       }
       var lt = ast.Type.unitTy
       var rt = ast.Type.unitTy
@@ -9198,6 +9306,13 @@ extend Checker {
     if ast.has(['==', '!=', '<', '<=', '>', '>='], op) {
       // With a number made the type beside it, it is checked over.
       if .promote(var l, var r, true) {
+        e.node = .binaryExpr(op: op, l: l, r: r)
+        return .inner(var e, hint, false)
+      }
+    }
+    if op == '==' || op == '!=' {
+      // So is a real beside a complex number, written out or not.
+      if .lift(var l, var r, what, e.pos) {
         e.node = .binaryExpr(op: op, l: l, r: r)
         return .inner(var e, hint, false)
       }

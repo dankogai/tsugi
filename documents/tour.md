@@ -1510,7 +1510,7 @@ nothing.txt: no such file or directory
 - `readLine()` is the next line of it, as a `Bytes?` without the newline,
   and `nil` once there is no more. It waits for that line only, so a
   program can answer each line as it comes:
-  `while true { if let line = readLine() { say(line) } else { break } }`.
+  `while let line = readLine() { say(line) }`.
   `T?` is short for `Option<T>`, a standard type declared as
   `union Option<T> { .some(T), nil }`.
 - `args()` is the command line as a `[Bytes]`, without the program's

@@ -5,6 +5,23 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.3.1, not released yet
+
+### Added
+
+- `while let pattern = value { ... }` goes round for as long as the value
+  fits the pattern, worked out anew each time:
+  `while let line = readLine() { ... }`, `while let .apply(f, a) = t`. As
+  in `if let`, a bare name is `.some(name)`, `_` asks only whether there is
+  a value, and `while var` binds a `var`.
+
+### Clearer errors
+
+- `as` at the start of a line, after the value it asks on the line before,
+  says that it goes on that line: a line that begins with `as` is a
+  statement of its own, for `as` may be a name. It said
+  ``expected `;`, a new line or `}`, found `I64` ``.
+
 ## 0.3.0, 2026-12-18
 
 One thing a program may have to be changed for:

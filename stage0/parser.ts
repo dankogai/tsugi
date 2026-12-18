@@ -515,6 +515,15 @@ export function parse(
       fail(t.pos, NO_BLOCK_COMMENT);
     }
     if (t.text === "and" || t.text === "or") foreign(t);
+    // `a` and then `as T` on a line of its own: a line that begins with
+    // `as` is a statement, for `as` may be a name.
+    if (
+      t.k !== "op" && t.k !== "eof" && i > 1 && !newline() &&
+      toks[i - 1].k === "lower" && toks[i - 1].text === "as" &&
+      toks[i - 1].pos.line > toks[i - 2].pos.line
+    ) {
+      fail(toks[i - 1].pos, "`as` goes on the line of the value it asks");
+    }
     if (t.k !== "op" && t.k !== "eof" && i > 0 && !newline()) {
       foreign(toks[i - 1]);
     }
@@ -2492,6 +2501,19 @@ export function parse(
     return toks[i - 2].text;
   }
 
+  // The `let pattern =` of `if let` and `while let`, if one is next. A bare
+  // name stands for `.some(name)`, as in Swift, and so does a bare `_`,
+  // which asks only whether a value is there. With `var` for `let`, each
+  // name the pattern binds is a `var`.
+  function letPattern(): Pattern | undefined {
+    if (!at("kw", "let") && !at("kw", "var")) return undefined;
+    const mut = toks[i++].text === "var";
+    let pat = pattern();
+    if (mut) varPattern(pat);
+    if (pat.k === "bind" || pat.k === "wild") pat = some(pat);
+    op("=");
+    return pat;
+  }
   function some(p: Pattern): Pattern {
     return { k: "ctor", pos: p.pos, name: "some", args: [p], std: true };
   }
@@ -3261,17 +3283,7 @@ export function parse(
     if (at("kw", "if")) {
       i++;
       // `if let pattern = value { } else { }` is a `match` with two arms.
-      // A bare name stands for `.some(name)`, as in Swift, and so does a
-      // bare `_`, which asks only whether a value is there. With `var`
-      // for `let`, each name the pattern binds is a `var`.
-      let pat: Pattern | undefined = undefined;
-      if (at("kw", "let") || at("kw", "var")) {
-        const mut = toks[i++].text === "var";
-        pat = pattern();
-        if (mut) varPattern(pat);
-        if (pat.k === "bind" || pat.k === "wild") pat = some(pat);
-        op("=");
-      }
+      const pat = letPattern();
       const cond = plain();
       const then = block();
       let els: Expr | undefined = undefined;
@@ -3296,8 +3308,34 @@ export function parse(
     }
     if (at("kw", "while")) {
       i++;
+      // `while let pattern = value { }` goes round for as long as the
+      // value fits, as
+      // `while true { match value { pattern => { }, _ => break } }` does.
+      const pat = letPattern();
       const cond = plain();
-      return { k: "while", pos, cond, body: block(), label };
+      const body = block();
+      if (pat === undefined) return { k: "while", pos, cond, body, label };
+      const each: Expr = {
+        k: "match",
+        pos,
+        scrut: cond,
+        arms: [{ pat, body }, {
+          pat: { k: "wild", pos },
+          body: { k: "break", pos, label },
+        }],
+        quiet: true,
+      };
+      return {
+        k: "while",
+        pos,
+        cond: { k: "bool", pos, value: true },
+        body: {
+          k: "block",
+          pos,
+          stmts: [{ k: "expr", pos, e: each, semi: true }],
+        },
+        label,
+      };
     }
     if (at("kw", "for")) {
       i++;

@@ -152,11 +152,8 @@ without the program's name.
 ```typescript
 let main() {
   var total = 0
-  while true {
-    match readLine() {
-      .some(line) => if let n = I64::parse(line.trim()) { total += n },
-      nil => break,
-    }
+  while let line = readLine() {
+    if let n = I64::parse(line.trim()) { total += n }
   }
   say(total)
   say(args().count)

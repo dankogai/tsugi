@@ -4732,6 +4732,13 @@ extend Parser {
       ast.fail(t.pos, lexer.noBlockComment)
     }
     if t.text == \'and\' || t.text == \'or\' { .foreign(t) }
+    // `a` and then `as T` on a line of its own: a line that begins with
+    // `as` is a statement, for `as` may be a name.
+    let word = t.kind != .op && t.kind != .eof && !.newline()
+    if word && .i > 1 && .peek(-1).kind == .lower &&
+        .peek(-1).text == \'as\' && .peek(-1).pos.line > .peek(-2).pos.line {
+      ast.fail(.peek(-1).pos, \'`as` goes on the line of the value it asks\')
+    }
     if t.kind != .op && t.kind != .eof && .i > 0 && !.newline() {
       .foreign(.peek(-1))
     }
@@ -7631,12 +7638,32 @@ prefix) {
     if .isKw(\'if\') { return .conditional(pos) }
     if .isKw(\'while\') {
       .i += 1
+      // `while let pattern = value { }` goes round for as long as the
+      // value fits, as
+      // `while true { match value { pattern => { }, _ => break } }` does.
+      let pat = .letPattern()
       let cond = .plain()
-      return expression(pos, .whileExpr(
-        cond: cond,
-        body: .block(),
-        label: label,
-      ))
+      let body = .block()
+      if let p = pat {
+        let each = expression(pos, .matchExpr(
+          scrut: cond,
+          arms: [
+            ast.Arm { pat: p, body: body },
+            ast.Arm {
+              pat: wild(pos),
+              body: expression(pos, .breakExpr(label: label)),
+            },
+          ],
+          quiet: true,
+        ))
+        let stmts = [statement(each, true)]
+        return expression(pos, .whileExpr(
+          cond: expression(pos, .boolExpr(value: true)),
+          body: expression(pos, .blockExpr(stmts: stmts, tail: nil)),
+          label: label,
+        ))
+      }
+      return expression(pos, .whileExpr(cond: cond, body: body, label: label))
     }
     if .isKw(\'for\') {
       .i += 1
@@ -7897,20 +7924,27 @@ prefix) {
   // `.some(name)`, as in Swift, and so does a bare `_`, which asks only
   // whether a value is there. With `var` for `let`, each name the pattern
   // binds is a `var`.
+  // The `let pattern =` of `if let` and `while let`, if one is next. A bare
+  // name stands for `.some(name)`, as in Swift, and so does a bare `_`,
+  // which asks only whether a value is there. With `var` for `let`, each
+  // name the pattern binds is a `var`.
+  var .letPattern():ast.Pattern? {
+    if !.isKw(\'let\') && !.isKw(\'var\') { return nil }
+    let mut = .next().text == \'var\'
+    var p = .pattern()
+    if mut { varPattern(var p) }
+    let pat = match p.node {
+      .bindPat => some(p),
+      .wildPat => some(p),
+      _ => p,
+    }
+    .op(\'=\')
+    .some(pat)
+  }
+
   var .conditional(pos:ast.Pos):ast.Expr {
     .i += 1
-    var pat:ast.Pattern? = nil
-    if .isKw(\'let\') || .isKw(\'var\') {
-      let mut = .next().text == \'var\'
-      var p = .pattern()
-      if mut { varPattern(var p) }
-      pat = .some(match p.node {
-        .bindPat => some(p),
-        .wildPat => some(p),
-        _ => p,
-      })
-      .op(\'=\')
-    }
+    let pat = .letPattern()
     let cond = .plain()
     let then = .block()
     var otherwise:ast.Expr? = nil

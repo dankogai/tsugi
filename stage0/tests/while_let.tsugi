@@ -1,0 +1,74 @@
+// `while let pattern = value { }` goes round for as long as the value fits
+// the pattern, which is worked out anew each time round.
+union Token { .number(I64), .plus, .end }
+
+struct Tokens { .items:[Token], .at:I64 = 0 }
+
+extend Tokens {
+  var .next():Token {
+    .at += 1
+    if .at <= .items.count { .items[.at - 1] } else { .end }
+  }
+}
+
+let main() {
+  // An optional: a bare name is `.some(name)`.
+  var stack = [1, 2, 3]
+  var popped:[I64] = []
+  while let x = stack.first {
+    stack = stack.shift()
+    popped.push(x)
+  }
+  say(popped)
+  // A choice of a union, and `continue`.
+  var ts = Tokens(items: [.number(4), .plus, .number(5), .end, .number(6)])
+  var total = 0
+  while let .number(n) = ts.next() {
+    total += n
+    if ts.at == 1 { continue }
+  }
+  say(total, ' ', ts.at)
+  var rest = Tokens(items: [.plus, .number(7), .plus, .number(8)])
+  var sum = 0
+  while let t = Option.some(rest.next()) {
+    match t {
+      .number(n) => { sum += n },
+      .plus => continue,
+      .end => break,
+    }
+  }
+  say(sum)
+  // `var` binds a `var`; `_` asks only whether a value is there.
+  var queue = [3, 1, 2]
+  var spins = 0
+  while var n = queue.first {
+    queue = queue.shift()
+    while n > 0 {
+      n -= 1
+      spins += 1
+    }
+  }
+  var left = [9, 9]
+  var times = 0
+  while let _ = left.first {
+    left = left.shift()
+    times += 1
+  }
+  say(spins, ' ', times)
+  // A label, and `break` from the loop within.
+  var grid = [[1, 2], [3, -1, 5], [6]]
+  var seen:[I64] = []
+  outer: while let row = grid.first {
+    grid = grid.shift()
+    for x in row {
+      if x < 0 { break outer }
+      seen.push(x)
+    }
+  }
+  say(seen, ' ', grid.count)
+  // A value that never fits goes round no times.
+  let none:I64? = nil
+  var never = 0
+  while let _ = none { never += 1 }
+  say(never)
+}

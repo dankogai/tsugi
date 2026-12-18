@@ -1521,6 +1521,7 @@ however they are written.
 | `if var p = e { a }`                   | the same, with each name `p` binds a `var`                   |
 | `match e { pattern => expr, ... }`     | the first arm whose pattern fits                             |
 | `while c { body }`                     | no value; repeats while `c` holds                            |
+| `while let p = e { body }`             | no value; repeats while `e`, worked out each time, fits `p`  |
 | `for x in xs { body }`                 | no value; `x` is each item of an `Array` or `Bytes` in turn  |
 | `for (a, b) in xs { body }`            | no value; `a` and `b` are the members of each tuple in turn  |
 | `for var x in xs { body }`             | the same, with `x` a `var`                                   |

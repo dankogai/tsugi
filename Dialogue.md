@@ -1907,3 +1907,14 @@ EXAMPLE." So it says the values: `[[:]:, [[:]:]:]` is two as a set, and
 "Then release 0.3.0", Dan wrote, once the runs had passed: the symmetric
 difference, `push` of a set, `recursive struct`, `recursive typealias`
 and `Any`, with the page that says not to use it.
+
+Asked what was left for 0.3.1, the answer was an error that did not say
+why, `as` at the start of a line, and two small things from TODO.md:
+`while let`, and a `while true` that never falls through. "Start with
+both", Dan wrote. `as` stays on the line of the value it asks, for `as`
+may also be a name, and a line that begins with it is a statement; now
+the compiler says so. `while let p = e { }` is made by the parser, as
+`if let` is: `while true { match e { p => { }, _ => break } }`, so the
+checker, the emitter and the interpreter of a World had nothing to learn.
+The SKI example, `Toplevel.md` and the tour use it where they had that
+loop written out.

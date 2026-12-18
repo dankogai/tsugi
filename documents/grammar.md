@@ -557,13 +557,14 @@ closureHead = commas1( [ "var" | "let" ] lowerName )
               [ ":" type ] ;
 if          = "if" [ ( "let" | "var" ) pattern "=" ] expr block
               [ "else" ( if | block ) ] ;
-while       = "while" expr block ;
+while       = "while" [ ( "let" | "var" ) pattern "=" ] expr block ;
 for         = "for" [ "var" ] names "in" expr block ;
 match       = "match" expr "{" { pattern "=>" ( block | expr ) [ "," ] } "}" ;
 ```
 
-- In `if let`, a bare name stands for `.some(name)`, and so does `_`, which
-  asks only whether a value is there.
+- In `if let` and `while let`, a bare name stands for `.some(name)`, and
+  so does `_`, which asks only whether a value is there. `while let p = e`
+  is `while true { match e { p => ..., _ => break } }`.
 - After `=>`, braces are a block, unless they name parameters: then they
   are a closure.
 

@@ -57,6 +57,7 @@ let main() {
 | `if let .some(p) = e { ... } else { ... }` | the same with any pattern `p`, and an `else` |
 | `if var name = e { ... }`       | the same, with `name` a `var`                          |
 | `if let _ = e { ... }`          | runs if `e` is a `.some`, whose `x` gets no name       |
+| `while let name = e { ... }`    | runs again and again while `e` is a `.some`            |
 | `match e { .some(p) => ..., nil => ... }` | one arm or the other                         |
 | `try e`                         | the `x` of `.some(x)`; a `nil` is returned from the function instead |
 

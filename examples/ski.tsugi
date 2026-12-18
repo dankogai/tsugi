@@ -84,14 +84,9 @@ let step(t:Term):Term? {
   // The term is a head applied to arguments, the last of them first here.
   var args:[Term] = []
   var head = t
-  while true {
-    match head {
-      .apply(f, a) => {
-        args.push(a)
-        head = f
-      }
-      _ => break,
-    }
+  while let .apply(f, a) = head {
+    args.push(a)
+    head = f
   }
   let n = args.count
   var reduced:Term? = nil

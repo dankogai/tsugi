@@ -466,14 +466,17 @@ m.get([192, 168, 0, 1])  // undefined
 ```
 
 ```tsugi title="tsugi"
-var hosts:Dictionary<[I64], Text> = [:]
-hosts[[192, 168, 0, 1]] = "router"
-hosts[[10, 0, 0, 1]] = "gateway"
-say(hosts[[192, 168, 0, 1]])
+var hosts:Hash<[U8], Text> = [
+  [192, 168, 0, 1]: "router",
+  [10, 0, 0, 1]: "gateway"
+]
+say(hosts[[10,0,0,1]])
+say(hosts)
 ```
 
 ```text
-some("router")
+some("gateway")
+[[192, 168, 0, 1]: "router", [10, 0, 0, 1]: "gateway"]
 ```
 
 A key is anything `Hashable`: a number, a text, an array, a set, a tuple.

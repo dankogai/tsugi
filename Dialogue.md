@@ -1992,3 +1992,8 @@ PHP's `a[1.5] = "in between"`; and "Map (aka Hash, Dictionary, Object
 ...) keys does not have to be strings. anything `Hashable` will do",
 with `[192, 168, 0, 1]` as a key. PHP was not on this machine, so its
 side is as PHP documents it: a float key is cut to an integer.
+
+"Here's a better example. Would you use this?": `var hosts:Hash<[U8],
+Text>`, written as a literal with two addresses as its keys, and
+`say(hosts[[10,0,0,1]])`. It is the one on the slide and on the site now,
+and it shows `Hash` at work where the other took `Dictionary`.

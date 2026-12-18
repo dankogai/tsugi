@@ -19247,6 +19247,21 @@ t))
         } else if labels.count > 0 {
           ast.fail(p.pos, \'the fields of `\' ++ shown ++ \'` have no names\')
         }
+        // The fields left out at the end, if each has a default, match
+        // anything: a field added with one keeps the patterns written.
+        if args.count > 0 && args.count < c.fields.count {
+          var defaulted = true
+          for n in args.count ..< c.fields.count {
+            if n >= c.defaults.count || !present(c.defaults[n]) {
+              defaulted = false
+            }
+          }
+          if defaulted {
+            for _ in args.count ..< c.fields.count {
+              args.push(ast.pattern(pos: p.pos, node: .wildPat))
+            }
+          }
+        }
         if args.count != c.fields.count {
           ast.fail(
             p.pos,
@@ -22331,14 +22346,16 @@ let madeOwn(v:Value, inside:[Value]):Value {
       fields.push(listOf(inside.slice(0, keys.count)))
       fields.push(listOf(inside.slice(keys.count, inside.count)))
     }
-    .record(of, _) => {
+    .record(of, _, names) => {
       fields.push(.bytes(of))
       fields.push(listOf(inside))
+      fields.push(labelsOf(names))
     }
-    .choice(of, ctor, _) => {
+    .choice(of, ctor, _, names) => {
       fields.push(.bytes(of))
       fields.push(.bytes(ctor))
       fields.push(listOf(inside))
+      fields.push(labelsOf(names))
     }
     .array(_) => fields.push(listOf(inside)),
     .set(_) => fields.push(listOf(inside)),
@@ -22346,6 +22363,13 @@ let madeOwn(v:Value, inside:[Value]):Value {
     _ => fields.push(v),
   }
   .choice(\'core.Value\', \'core.Value.\' ++ name, fields)
+}
+
+// The labels of a record\'s or a choice\'s fields, as a list of Bytes.
+let labelsOf(names:[Bytes]):Value {
+  var xs:[Value] = []
+  for n in names { xs.push(.bytes(n)) }
+  listOf(xs)
 }
 
 // The element `i` of an array or of Bytes; nil for a map, whose elements
@@ -23060,7 +23084,7 @@ let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
       let from = made.count - x.inside.count
       let inside = made.slice(from, made.count)
       while made.count > from { made.pop() }
-      made.push(exportOne(x.v, x.t, inside))
+      made.push(exportOne(m, x.v, x.t, inside))
     }
   }
   made[0]
@@ -23103,10 +23127,16 @@ let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
         return exporting(m, held, of)
       } else if name == \'core.Value\' {
         // A Value of the program is the Value it is: what it holds is
-        // Values too.
+        // Values too, but for the labels of a record\'s or a choice\'s.
         match v {
-          .choice(_, _, fields) => {
-            for f in fields {
+          .choice(_, ctor, fields) => {
+            let kind = valueName(ctor)
+            let own = if kind == \'record\' || kind == \'choice\' {
+              fields.count - 1
+            } else {
+              fields.count
+            }
+            for f in fields.slice(0, own) {
               match f {
                 .function(.list(l)) => {
                   for i in 0 ..< l^.xs.count { add(l^.xs[i], t) }
@@ -23155,7 +23185,7 @@ let liveOf(map:Value):([Value], [Value]) {
 }
 
 // `v`, of type `t`, exported, `inside` what is inside it.
-let exportOne(v:Value, t:ast.Type, inside:[Value]):Value {
+let exportOne(m:interp.Machine, v:Value, t:ast.Type, inside:[Value]):Value {
   match t {
     .arrayTy(_) => .array(inside),
     .adtTy(name, _, _) => {
@@ -23171,9 +23201,18 @@ let exportOne(v:Value, t:ast.Type, inside:[Value]):Value {
           if name == \'core.Text\' {
             return .string(Text { _bytes: interp.bytesOf(fields[0]) })
           }
-          .record(of, inside)
+          var names:[Bytes] = []
+          if !of.startsWith(\'core.Tuple\') {
+            if let adt = m.info.adts[of] {
+              for f in adt.fields { names.push(f.name) }
+            }
+          }
+          .record(of, inside, names)
         }
-        .choice(of, ctor, _) => .choice(of, ctor, inside),
+        .choice(of, ctor, _) => {
+          let names = if let c = m.info.ctors[ctor] { c.names } else { [] }
+          .choice(of, ctor, inside, names)
+        }
         _ => v,
       }
     }
@@ -23200,10 +23239,19 @@ let decoded(v:Value, inside:[Value]):Value {
     return .map(inside.slice(0, n), inside.slice(n, inside.count))
   }
   if name == \'set\' { return .set(inside) }
-  if name == \'record\' { return .record(interp.bytesOf(fields[0]), inside) }
+  // The labels of a record\'s or a choice\'s fields are the last.
+  var names:[Bytes] = []
+  if name == \'record\' || name == \'choice\' {
+    for x in interp.arrayOf(fields[fields.count - 1]) {
+      names.push(interp.bytesOf(x))
+    }
+  }
+  if name == \'record\' {
+    return .record(interp.bytesOf(fields[0]), inside, names)
+  }
   if name == \'choice\' {
     let of = interp.bytesOf(fields[0])
-    return .choice(of, interp.bytesOf(fields[1]), inside)
+    return .choice(of, interp.bytesOf(fields[1]), inside, names)
   }
   // A number, a Bool, Bytes and a function are held as they are.
   fields[0]
@@ -23227,7 +23275,10 @@ let valueSource = '''\
 // `.choice`. A `Text`, a map and a set are what they are made of while
 // the program runs, and their own variants when it hands them out. A
 // record or a choice is of a type, `of`, and a choice has a `name`; both
-// are full names: `Point`, `core.Option`, `core.Option.some`.
+// are full names: `Point`, `core.Option`, `core.Option.some`. `names` are
+// the labels of its fields, where they have them, as a World hands it
+// out; it is written with them, `Point(x: 1, y: 2)`, which `Point(1, 2)`
+// is short for.
 recursive union Value {
   .int(I64),
   .float(F64),
@@ -23239,8 +23290,8 @@ recursive union Value {
   .array([Value]),
   .map(keys:[Value], values:[Value]),
   .set([Value]),
-  .record(of:Bytes, fields:[Value]),
-  .choice(of:Bytes, name:Bytes, fields:[Value]),
+  .record(of:Bytes, fields:[Value], names:[Bytes] = []),
+  .choice(of:Bytes, name:Bytes, fields:[Value], names:[Bytes] = []),
   .function(Function),
 }
 
@@ -23334,19 +23385,30 @@ let valueText(v:Value):Bytes {
       for x in xs { shown.push(valueKey(x) ++ \':\') }
       \'[\' ++ shown.joined(separator: \', \') ++ \']\'
     }
-    .record(of, fields) => {
+    .record(of, fields, names) => {
       if of == \'core.BigInt\' { return bigValueText(fields) }
       if of == \'core.Character\' { return characterBytes(fields) }
-      let inside = \'(\' ++ valueTexts(fields) ++ \')\'
-      if of.startsWith(\'core.Tuple\') { return inside }
-      valueName(of) ++ inside
+      if of.startsWith(\'core.Tuple\') { return \'(\' ++ valueTexts(fields) ++ \
+\')\' }
+      valueName(of) ++ \'(\' ++ labelled(fields, names) ++ \')\'
     }
-    .choice(_, name, fields) => {
+    .choice(_, name, fields, names) => {
       if fields.count == 0 { return valueName(name) }
-      valueName(name) ++ \'(\' ++ valueTexts(fields) ++ \')\'
+      valueName(name) ++ \'(\' ++ labelled(fields, names) ++ \')\'
     }
     .function(_) => \'<function>\',
   }
+}
+
+// The fields of a record or a choice, each after its label if they have
+// them: `x: 1, y: 2`.
+let labelled(fields:[Value], names:[Bytes]):Bytes {
+  if names.count != fields.count { return valueTexts(fields) }
+  var shown:[Bytes] = []
+  for i in 0 ..< fields.count {
+    shown.push(names[i] ++ \': \' ++ valueQuoted(fields[i]))
+  }
+  shown.joined(separator: \', \')
 }
 
 // A BigInt, which is a record of its sign and its limbs, as the number

@@ -459,7 +459,7 @@ let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
       let from = made.count - x.inside.count
       let inside = made.slice(from, made.count)
       while made.count > from { made.pop() }
-      made.push(exportOne(x.v, x.t, inside))
+      made.push(exportOne(m, x.v, x.t, inside))
     }
   }
   made[0]
@@ -502,10 +502,16 @@ let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
         return exporting(m, held, of)
       } else if name == 'core.Value' {
         // A Value of the program is the Value it is: what it holds is
-        // Values too.
+        // Values too, but for the labels of a record's or a choice's.
         match v {
-          .choice(_, _, fields) => {
-            for f in fields {
+          .choice(_, ctor, fields) => {
+            let kind = valueName(ctor)
+            let own = if kind == 'record' || kind == 'choice' {
+              fields.count - 1
+            } else {
+              fields.count
+            }
+            for f in fields.slice(0, own) {
               match f {
                 .function(.list(l)) => {
                   for i in 0 ..< l^.xs.count { add(l^.xs[i], t) }
@@ -554,7 +560,7 @@ let liveOf(map:Value):([Value], [Value]) {
 }
 
 // `v`, of type `t`, exported, `inside` what is inside it.
-let exportOne(v:Value, t:ast.Type, inside:[Value]):Value {
+let exportOne(m:interp.Machine, v:Value, t:ast.Type, inside:[Value]):Value {
   match t {
     .arrayTy(_) => .array(inside),
     .adtTy(name, _, _) => {
@@ -570,9 +576,18 @@ let exportOne(v:Value, t:ast.Type, inside:[Value]):Value {
           if name == 'core.Text' {
             return .string(Text { _bytes: interp.bytesOf(fields[0]) })
           }
-          .record(of, inside)
+          var names:[Bytes] = []
+          if !of.startsWith('core.Tuple') {
+            if let adt = m.info.adts[of] {
+              for f in adt.fields { names.push(f.name) }
+            }
+          }
+          .record(of, inside, names)
         }
-        .choice(of, ctor, _) => .choice(of, ctor, inside),
+        .choice(of, ctor, _) => {
+          let names = if let c = m.info.ctors[ctor] { c.names } else { [] }
+          .choice(of, ctor, inside, names)
+        }
         _ => v,
       }
     }
@@ -599,10 +614,19 @@ let decoded(v:Value, inside:[Value]):Value {
     return .map(inside.slice(0, n), inside.slice(n, inside.count))
   }
   if name == 'set' { return .set(inside) }
-  if name == 'record' { return .record(interp.bytesOf(fields[0]), inside) }
+  // The labels of a record's or a choice's fields are the last.
+  var names:[Bytes] = []
+  if name == 'record' || name == 'choice' {
+    for x in interp.arrayOf(fields[fields.count - 1]) {
+      names.push(interp.bytesOf(x))
+    }
+  }
+  if name == 'record' {
+    return .record(interp.bytesOf(fields[0]), inside, names)
+  }
   if name == 'choice' {
     let of = interp.bytesOf(fields[0])
-    return .choice(of, interp.bytesOf(fields[1]), inside)
+    return .choice(of, interp.bytesOf(fields[1]), inside, names)
   }
   // A number, a Bool, Bytes and a function are held as they are.
   fields[0]

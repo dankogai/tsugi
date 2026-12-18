@@ -2013,3 +2013,12 @@ parser writes the three extensions for each struct and union, and the
 checker keeps those that all the fields allow and the program has not
 written itself. `Comparable` is left out, since no order of the fields
 is the one every program wants.
+
+"In case of `P(3.14, 2.718)`, it was just taken as `P(x:3.14,
+y:2.718)`. When it prints, it should print `P(x:3.14, y:2.718)`.
+Arguments without labels are just abbreviation. When you print, it must
+be printed unabbreviated." A `Value` held no labels, and adding them would
+have broken every pattern written for `.record(of, fields)`. Dan chose
+to let a pattern leave out the fields at the end that have defaults, so
+`.record` and `.choice` gained `names` with one, which a World fills in
+as it hands a value out.

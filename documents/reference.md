@@ -1705,6 +1705,10 @@ Any other `match` on a tuple needs a catch-all arm.
 
 A choice with named fields can also be matched with a pattern for each
 field in the order declared, or as `.choice` alone, which looks at none.
+Fields at the end that have defaults may be left out of such a pattern,
+and are not looked at: `.record(of, fields)` fits a `Value.record`, whose
+`names` has one. A field added with a default so keeps the patterns
+written before it; one without a default must still be matched.
 
 There are no patterns for floats, `Bytes`, arrays or structs, and a tuple
 pattern has no names for its members; a value of type
@@ -2571,8 +2575,10 @@ the details.
   ends in one, of any type, else `.ok(.unit)`. A `Value` is one of `.int`
   (every integer type), `.float`, `.float32`, `.bool`, `.bytes`,
   `.string`, `.unit`, `.array`, `.map(keys:, values:)`, `.set`,
-  `.record(of:, fields:)` (structs and tuples), `.choice(of:, name:,
-  fields:)` and `.function`; it is `Printable` and `Equatable`.
+  `.record(of:, fields:, names:)` (structs and tuples), `.choice(of:,
+  name:, fields:, names:)` and `.function`; it is `Printable` and
+  `Equatable`. `names` are the labels of the fields, where they have
+  them, and a value is written with them: `Point(x: 1, y: 2)`.
 - What the source declares stays for the next `eval` of the same World,
   and may not be declared again. A World does not see the program's own
   declarations, nor another World's.

@@ -5,7 +5,7 @@ ok(())
 ok(["hi", 3, [1:]])
 ok(4)
 ok(nil)
-ok(P(1, <function>))
+ok(P(x: 1, f: <function>))
 ok(2)
 ["hi", <P>, [2], <(Int64):Int64>]
 ok(())

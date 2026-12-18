@@ -4,7 +4,7 @@
 (-12, -12, -11)
 ok(43)
 ok(true)
-ok(Complex(2.0, 4.0))
+ok(Complex(real: 2.0, imag: 4.0))
 err("1:1: the text is not an integer that fits the type")
 (5, 255, -3n, "15 5n")
 ok(21)

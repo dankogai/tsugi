@@ -8105,6 +8105,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         } else if (p.labels !== undefined) {
           fail(p.pos, "the fields of `" + shown + "` have no names");
         }
+        // The fields left out at the end, if each has a default, match
+        // anything: a field added with one keeps the patterns written.
+        const rest = c.fields.length - p.args.length;
+        if (
+          rest > 0 && p.args.length > 0 &&
+          c.fields.every((_, n) =>
+            n < p.args.length || c.defaults?.[n] !== undefined
+          )
+        ) {
+          for (let n = 0; n < rest; n++) p.args.push({ k: "wild", pos: p.pos });
+        }
         if (p.args.length !== c.fields.length) {
           fail(
             p.pos,

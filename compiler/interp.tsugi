@@ -2725,14 +2725,16 @@ let madeOwn(v:Value, inside:[Value]):Value {
       fields.push(listOf(inside.slice(0, keys.count)))
       fields.push(listOf(inside.slice(keys.count, inside.count)))
     }
-    .record(of, _) => {
+    .record(of, _, names) => {
       fields.push(.bytes(of))
       fields.push(listOf(inside))
+      fields.push(labelsOf(names))
     }
-    .choice(of, ctor, _) => {
+    .choice(of, ctor, _, names) => {
       fields.push(.bytes(of))
       fields.push(.bytes(ctor))
       fields.push(listOf(inside))
+      fields.push(labelsOf(names))
     }
     .array(_) => fields.push(listOf(inside)),
     .set(_) => fields.push(listOf(inside)),
@@ -2740,6 +2742,13 @@ let madeOwn(v:Value, inside:[Value]):Value {
     _ => fields.push(v),
   }
   .choice('core.Value', 'core.Value.' ++ name, fields)
+}
+
+// The labels of a record's or a choice's fields, as a list of Bytes.
+let labelsOf(names:[Bytes]):Value {
+  var xs:[Value] = []
+  for n in names { xs.push(.bytes(n)) }
+  listOf(xs)
 }
 
 // The element `i` of an array or of Bytes; nil for a map, whose elements

@@ -81,7 +81,7 @@ let main() {
 2: ok(())
 3: ok(())
 20
-4: ok(Point(10, 2))
+4: ok(Point(x: 10, y: 2))
 5: err("1:1: unknown variable `count`")
 6: ok(())
 7: ok(10)
@@ -102,12 +102,15 @@ The value of a program that a World runs is a `Value`, one of:
 | `.array([Value])`               | an array                                         |
 | `.map(keys:[Value], values:[Value])` | a map, its keys in the order they were set  |
 | `.set([Value])`                 | a set                                            |
-| `.record(of:Bytes, fields:[Value])` | a struct or a tuple, its fields in the order declared |
-| `.choice(of:Bytes, name:Bytes, fields:[Value])` | a choice of a union or an `enum` |
+| `.record(of:Bytes, fields:[Value], names:[Bytes] = [])` | a struct or a tuple, its fields in the order declared |
+| `.choice(of:Bytes, name:Bytes, fields:[Value], names:[Bytes] = [])` | a choice of a union or an `enum` |
 | `.function(...)`                | a function                                       |
 
 `of` is the full name of the type and `name` that of the choice: `Point`,
-`STD::Option` as `core.Option`, `core.Option.some`.
+`STD::Option` as `core.Option`, `core.Option.some`. `names` are the
+labels of the fields, those of a struct and of a choice declared with
+them, and empty for a tuple and the rest. A pattern may leave them out,
+as the one below does, since they have a default.
 
 ```typescript
 let main() {
@@ -137,7 +140,8 @@ let main() {
 
 - `Value` is `Printable`, as `say` would show what it stands for: `42`,
   `[1, 2]`, `some(1)`, `(1, 2)`, `["a": 1]`, `[1:, 2:]`, and a struct
-  as its name with its fields, `Point(1, 2)`. A [`BigInt`](BigInt.md) is
+  as its name with its fields and their labels, `Point(x: 1, y: 2)`,
+  as it is made in full. A [`BigInt`](BigInt.md) is
   a `.record` of `core.BigInt`, and shows as its number. One that holds
   a `Text`, `Bytes` or a `Character` is quoted in a collection, as they
   are: `ok("a b")` and `["a b"]`, where on its own it is `a b`.

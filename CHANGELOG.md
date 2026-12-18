@@ -24,6 +24,13 @@ that a program has to be changed too; this file will say how.
   is used instead, and a field of a function type keeps the trait away.
   An `Any` that holds such a value now writes it, not `<Point>`.
   `Comparable` is not derived.
+- A pattern of a choice may leave out the fields at the end that have
+  defaults, which match anything: a field added with a default keeps
+  the patterns written before.
+- A `Value` that a World hands back writes a struct or a choice with the
+  labels of its fields, `P(x: 3.14, y: 2.718)`, where it wrote
+  `P(3.14, 2.718)`: `.record` and `.choice` have `names` at the end,
+  with a default, so `.record(of, fields)` still matches.
 
 ## 0.3.1, 2026-12-18
 

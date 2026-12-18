@@ -10573,6 +10573,21 @@ extend Checker {
         } else if labels.count > 0 {
           ast.fail(p.pos, 'the fields of `' ++ shown ++ '` have no names')
         }
+        // The fields left out at the end, if each has a default, match
+        // anything: a field added with one keeps the patterns written.
+        if args.count > 0 && args.count < c.fields.count {
+          var defaulted = true
+          for n in args.count ..< c.fields.count {
+            if n >= c.defaults.count || !present(c.defaults[n]) {
+              defaulted = false
+            }
+          }
+          if defaulted {
+            for _ in args.count ..< c.fields.count {
+              args.push(ast.pattern(pos: p.pos, node: .wildPat))
+            }
+          }
+        }
         if args.count != c.fields.count {
           ast.fail(
             p.pos,

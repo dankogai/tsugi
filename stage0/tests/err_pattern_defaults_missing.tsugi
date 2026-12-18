@@ -1,0 +1,3 @@
+// A field without a default must still be matched.
+union Shape { .box(w:I64, h:I64, label:Bytes = 'box') }
+let main() { match Shape.box(w: 1, h: 2) { .box(w) => say(w) } }

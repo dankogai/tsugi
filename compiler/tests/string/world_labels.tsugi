@@ -1,0 +1,22 @@
+// A Value that a World hands back writes a struct and a choice with the
+// labels of their fields, as they are made in full; a tuple and a choice
+// declared without them have none. A pattern may leave the labels out.
+let main() {
+  var w = World()
+  say(w.eval("struct P { .x:F64, .y:F64 }"))
+  say(w.eval("union U { .a(I64), .b(x:I64, y:Text) }"))
+  say(w.eval("P(3.14, 2.718)"))
+  say(w.eval("[U.a(1), U.b(2, \"q\"), U.b(x: 3, y: \"r\")]"))
+  say(w.eval("(1, \"one\")"))
+  match w.eval("P(1.0, 2.0)") {
+    .ok(.record(of, fields)) => say(of, " ", fields.count),
+    _ => {}
+  }
+  match w.eval("P(1.0, 2.0)") {
+    .ok(.record(_, _, names)) => say(names),
+    _ => {}
+  }
+  say(w.eval("var v = World()"))
+  say(w.eval("v.eval(\"struct Q { .a:I64, .b:Bytes }\")"))
+  say(w.eval("v.eval(\"Q(1, 'z')\")"))
+}

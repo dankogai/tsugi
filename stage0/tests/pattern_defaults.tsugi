@@ -1,0 +1,24 @@
+// A pattern of a choice may leave out the fields at the end that have
+// defaults; they match anything. A field added with a default so keeps
+// the patterns written before it.
+union Shape {
+  .circle(r:I64, label:Bytes = 'circle', tag:I64 = 0),
+  .box(w:I64, h:I64, label:Bytes = 'box'),
+}
+let area(s:Shape):I64 {
+  match s {
+    .circle(r) => 3 * r * r,
+    .box(w, h) => w * h,
+  }
+}
+let main() {
+  say(area(.circle(r: 2)), ' ', area(.box(w: 2, h: 3, label: 'b')))
+  match Shape.circle(r: 1, label: 'c', tag: 7) {
+    .circle(r, label) => say(r, ' ', label),
+    _ => {}
+  }
+  match Shape.circle(r: 1, tag: 7) {
+    .circle(_, _, tag) => say(tag),
+    _ => {}
+  }
+}

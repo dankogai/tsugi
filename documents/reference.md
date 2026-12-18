@@ -2463,9 +2463,10 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `.data(Bytes)`, `.ext(Bytes)`, `.array([SION])`,
   `.dictionary([SION:SION])` and `.error(SIONError)`. Both are
   `Equatable`, `Hashable` and `Printable`.
-- `JSON::parse(text)`, `JSON(string: text)` and `JSON::fromString(text)`
-  read a `Text` or `Bytes`; `JSON::stringify(json, space: n)` and
-  `json.text()` write a `Text`. `SION` has the same five.
+- `JSON::parse(text)`, `JSON(string: text)`, `JSON(text: text)` and
+  `JSON::fromString(text)` read a `Text` or `Bytes`;
+  `JSON::stringify(json, space: n)` and `json.text()` write a `Text`.
+  `SION` has the same six.
 - Reading does not fail. Text that is neither is
   `.error(.syntax(why))`, where `why` begins with the number of the byte
   it stopped at.
@@ -2489,6 +2490,13 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   neither. An item that a `SION` has no kind for, an ext, a tag, an
   integer beyond an `Int64`, is an `.ext` of its bytes, written back as
   they are.
+- `sion.toProtobuf()` is a dictionary as a message of Protocol Buffers,
+  with no schema: its keys are the numbers of the fields, an array is
+  its field repeated, and a dictionary in it a message in it.
+  `SION(protobuf: bytes)` reads one back: a varint is an `.int`, 32 or
+  64 bits a `.float`, and what has a length a `.string` where it is
+  text, else a message where it is one, else `.data`; a field that
+  comes again makes an `.array`.
 - `sion.sorted()` and `json.sorted()` are the value with the keys of
   every dictionary, or object, in it in the order of `<`, and
   `sorted(by: { k0, k1 in ... })` in the order that the function says:

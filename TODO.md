@@ -25,8 +25,10 @@ golden tests there. What is left before stage0 can go:
 - More of sequences: a lazy `flatMap`.
 - More of `Range`: ends that are not integers, and assigning to a slice.
 - More of `JSON` and `SION`: several items one after another in
-  MessagePack and CBOR, and CBOR's keys in its fixed order; and
-  several documents in one text of YAML, and its comments kept.
+  MessagePack and CBOR, and CBOR's keys in its fixed order;
+  several documents in one text of YAML, and its comments kept; and a
+  schema for Protocol Buffers, a `.proto` file, for the names and the
+  types of the fields.
 - More of `Date`: the machine's own time zone, which WASI does not
   tell; text other than ISO 8601, by a pattern; and a date made from,
   and written as, a week or a day of the year.

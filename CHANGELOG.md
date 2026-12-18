@@ -31,6 +31,13 @@ that a program has to be changed too; this file will say how.
   labels of its fields, `P(x: 3.14, y: 2.718)`, where it wrote
   `P(3.14, 2.718)`: `.record` and `.choice` have `names` at the end,
   with a default, so `.record(of, fields)` still matches.
+- `sion.toProtobuf()` writes a dictionary as a message of Protocol
+  Buffers, and `SION(protobuf: bytes)` reads one, with no schema: the
+  keys are the numbers of the fields, as `protoc --decode_raw` shows
+  them. A field that comes again is an array, and what has a length is
+  read as a string, a message or data, whichever it can be first.
+- `SION(text: text)` and `JSON(text: text)` read text as
+  `SION(string:)` and `JSON(string:)` do.
 
 ## 0.3.1, 2026-12-18
 

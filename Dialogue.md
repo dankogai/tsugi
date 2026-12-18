@@ -2022,3 +2022,12 @@ have broken every pattern written for `.record(of, fields)`. Dan chose
 to let a pattern leave out the fields at the end that have defaults, so
 `.record` and `.choice` gained `names` with one, which a World fills in
 as it hands a value out.
+
+"Add `SION(text:)` which is exactly the same as `SION(string:)`." And
+"Can you add protobuf <-> SION support?" `SION(text:)` is one line, and
+`JSON(text:)` came with it, as the two have mirrored each other
+throughout. The wire of Protocol Buffers says how a field is carried
+but not what it is, so Dan chose to read and write it without a schema,
+as `protoc --decode_raw` does: a dictionary keyed by the numbers of the
+fields. What has a length is the one guess: text where it reads as
+text, else a message, else bytes. A `.proto` schema waits in TODO.

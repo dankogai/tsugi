@@ -132,6 +132,7 @@ let main() {
 | ------------------------ | ---------------------------------- |
 | `SION::parse(text)`      | the value that `text` is           |
 | `SION(string: text)`     | the same                           |
+| `SION(text: text)`       | the same                           |
 | `SION::fromString(text)` | the same                           |
 
 - The text is a `Text` or [`Bytes`](Bytes.md).
@@ -599,6 +600,76 @@ let main() {
   and `SION(cbor: bytes).toJSON()`, where an `.ext` is a string of its
   Base64.
 
+## Protocol Buffers
+
+A dictionary is written as a message of
+[Protocol Buffers](https://protobuf.dev/), and read back, with no schema:
+its keys are the numbers of the fields, as `protoc --decode_raw` shows
+them.
+
+| Written                 | Is                                           |
+| ----------------------- | -------------------------------------------- |
+| `sion.toProtobuf()`     | the dictionary as a message, as `Bytes`      |
+| `SION(protobuf: bytes)` | the message that the bytes are, or an `.error` |
+
+```typescript
+let main() {
+  let sion:SION = [1: 150, 2: "testing", 3: [1, 2, 3], 4: [1: 1.5, 2: "a"]]
+  let wire = sion.toProtobuf()
+  say("0: ", wire.toHex())
+  say("1: ", SION(protobuf: wire) == sion)
+  say("2: ", SION(protobuf: Bytes(hex: '0a03616263') ?? ''))
+  // A message whose bytes are text too: field 4, 65, is " A".
+  let inner:SION = [1: [4: 65]]
+  say("3: ", SION(protobuf: inner.toProtobuf()))
+  say("4: ", SION(protobuf: Bytes(hex: '0896') ?? '').error)
+}
+```
+
+```text
+0: 089601120774657374696e67180118021803220c09000000000000f83f120161
+1: true
+2: [1:"abc"]
+3: [1:" A"]
+4: some(syntax(2: the bytes end inside a varint))
+```
+
+The wire says only how a field is carried, not what it is, so each kind
+is written one way, and read back as the wire allows:
+
+| SION            | Written as                          | Read back as     |
+| --------------- | ----------------------------------- | ---------------- |
+| `nil`           | nothing: the field is left out      |                  |
+| `.bool`         | a varint, 0 or 1                    | `.int`           |
+| `.int`          | a varint, as `int64`: a negative one in ten bytes | `.int` |
+| `.float`        | 64 bits, as `double`                | `.float`         |
+| `.date`         | a message, as Google's `Timestamp`: field 1 the seconds, field 2 the nanoseconds | a dictionary |
+| `.string`       | its bytes, with their length        | see below        |
+| `.data`, `.ext` | its bytes, with their length        | see below        |
+| `.array`        | its field, once for each item       | `.array`         |
+| `.dictionary`   | a message, with its length          | see below        |
+| `.error`        | nothing                             |                  |
+
+- Only a dictionary is a message. `toProtobuf()` of any other value is
+  empty bytes, and in a dictionary a key that is not an `.int` from 1 to
+  536,870,911 is left out, with its value. So are `nil` and an array in
+  an array, which the wire has no way to hold.
+- What has a length is read as a `.string` where it is UTF-8 with no
+  control characters but tabs and line breaks; else as a message, where
+  it is one whole; else as `.data`. A message whose bytes are text too
+  is read as a string, as `3:` shows, and empty bytes as `""`.
+- A field that comes more than once is an `.array` of its values, in
+  the order they came; one that comes once is its value. A packed
+  repeated field, numbers one after another with one length, is read as
+  a message or as data, whichever its bytes are.
+- 32 bits, a `float` or a `fixed32`, are read as a `.float`, and so are
+  64, a `double` or a `fixed64`: what was written as a float is read
+  back as one. An integer of `sint32` or `sint64`, as zigzag, is read as
+  the varint it was written as.
+- Reading fails, with an `.error` that says where and why, at bytes
+  that end inside a field, a field numbered 0, a group, which protobuf
+  no longer has, or a wire type of 6 or 7.
+
 ## YAML, property lists and TOML
 
 A SION is written as text in three more formats, and read back:
@@ -785,6 +856,8 @@ a SION, and is kept as a `.string`. A key given twice is an `.error`.
 
 - No property list in its binary form, and of YAML one document to a
   text.
+- No schema for Protocol Buffers: the names and the types of the fields
+  of a `.proto` file are not read.
 - No sorting of keys by itself: they are written in the order they were
   set, in text and in bytes, unless the value is
   [`sorted()`](#keys-in-order) first.

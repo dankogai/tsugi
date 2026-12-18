@@ -318,8 +318,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `json.text()` writes it. Nothing fails: text that is not JSON, and a
   key that is not there, is an `.error` value that the next `[]` hands
   on. A `SION` has integers apart from floats, dates and bytes, and any
-  value as a key, and is written and read as bytes too, in MessagePack
-  and in CBOR: `sion.toCBOR()`, `SION(msgPack: bytes)`; and as text in
+  value as a key, and is written and read as bytes too, in MessagePack,
+  in CBOR and as a message of Protocol Buffers: `sion.toCBOR()`,
+  `SION(msgPack: bytes)`, `sion.toProtobuf()`; and as text in
   YAML, in TOML and as a property list in XML: `sion.toYAML()`,
   `SION(toml: text)`, `sion.toXML()`; `value.sorted()` of either
   has its keys in order, `for (key, value) in value` walks it, and

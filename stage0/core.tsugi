@@ -22629,6 +22629,9 @@ extend JSON {
   // As JavaScript has them.
   let ::parse<S:Matchable>(text:S):JSON { JSON::fromString(text) }
 
+  // `JSON(text: text)`: as `JSON(string:)`.
+  let ::fromText<S:Matchable>(text:S):JSON { JSON::fromString(text) }
+
   // The text of `json`: on one line, or with `space` spaces more at each
   // level. An `.error` is written `null`.
   let ::stringify(json:JSON, space:I64 = 0):Text {
@@ -22944,6 +22947,9 @@ extend SION {
 
   // As JSON has them.
   let ::parse<S:Matchable>(text:S):SION { SION::fromString(text) }
+
+  // `SION(text: text)`: as `SION(string:)`.
+  let ::fromText<S:Matchable>(text:S):SION { SION::fromString(text) }
 
   // The text of `sion`: on one line, or with `space` spaces more at each
   // level. An `.error` is written `nil`.
@@ -26160,6 +26166,236 @@ extend SION {
     var out:[Byte] = []
     if let .dictionary(fields) = self { tomlTable(var out, fields, '') }
     textOf(bytes(out))
+  }
+}
+
+// ---- Protocol Buffers ----
+//
+// A message of protobuf's as a SION, with no schema to say what its
+// fields are: a dictionary whose keys are the numbers of the fields, as
+// `protoc --decode_raw` shows one.
+
+// The highest number a field may have.
+let protoMostField = 536870911
+
+// `n` at the end of `out` as a varint: seven bits a byte, the lowest
+// first. A negative number takes ten bytes, as an int64 of protobuf's does.
+let protoVarint(var out:[Byte], n:I64) {
+  var rest = n
+  while rest < 0 || rest > 127 {
+    out.push(Byte((rest & 0x7f) | 0x80))
+    rest = (rest >> 7) & 0x1ffffffffffffff
+  }
+  out.push(Byte(rest))
+}
+
+// `n` at the end of `out` in `width` bytes, the lowest first.
+let protoLittle(var out:[Byte], n:I64, width:I64) {
+  for k in 0 ..< width { out.push(Byte((n >> (k * 8)) & 0xff)) }
+}
+
+// The fields of a message, in the order of `fields`. A key that is no
+// number of a field is left out, and an array is its field repeated.
+let protoWriteMessage(var out:[Byte], fields:[SION:SION]) {
+  for (key, value) in fields {
+    if let n = key.int {
+      if n >= 1 && n <= protoMostField {
+        if let items = value.array {
+          for item in items { protoWriteField(var out, n, item) }
+        } else {
+          protoWriteField(var out, n, value)
+        }
+      }
+    }
+  }
+}
+
+// Field `n` that holds `value`, at the end of `out`. `nil`, an `.error`
+// and an array in an array are left out.
+let protoWriteField(var out:[Byte], n:I64, value:SION) {
+  match value {
+    .bool(b) => {
+      protoVarint(var out, n << 3)
+      out.push(Byte(if b { 1 } else { 0 }))
+    }
+    .int(i) => {
+      protoVarint(var out, n << 3)
+      protoVarint(var out, i)
+    }
+    .float(x) => {
+      protoVarint(var out, (n << 3) | 1)
+      protoLittle(var out, floatBits(x), 8)
+    }
+    .date(date) => { protoWriteBytes(var out, n, protoTimestamp(date.epoch)) }
+    .string(s) => { protoWriteBytes(var out, n, s._bytes) }
+    .data(b) => { protoWriteBytes(var out, n, b) }
+    .ext(b) => { protoWriteBytes(var out, n, b) }
+    .dictionary(fields) => {
+      var inner:[Byte] = []
+      protoWriteMessage(var inner, fields)
+      protoWriteBytes(var out, n, bytes(inner))
+    }
+    _ => {}
+  }
+}
+
+// Field `n` that holds the bytes `b`, after their length.
+let protoWriteBytes(var out:[Byte], n:I64, b:Bytes) {
+  protoVarint(var out, (n << 3) | 2)
+  protoVarint(var out, b.count)
+  dataPush(var out, b)
+}
+
+// A date as Google's Timestamp has it: field 1 the seconds, and field 2
+// the nanoseconds past them, each left out where it is 0.
+let protoTimestamp(x:F64):Bytes {
+  var out:[Byte] = []
+  let whole = x.floor()
+  if x - x != 0.0 || whole < -9223372036854775808.0 ||
+    whole >= 9223372036854775808.0 {
+    return bytes(out)
+  }
+  let sec = I64(whole)
+  var nsec = I64(((x - whole) * 1e9 + 0.5).floor())
+  if nsec > 999999999 { nsec = 999999999 }
+  if sec != 0 {
+    out.push(Byte(8))
+    protoVarint(var out, sec)
+  }
+  if nsec != 0 {
+    out.push(Byte(16))
+    protoVarint(var out, nsec)
+  }
+  bytes(out)
+}
+
+// Whether the bytes of a field are taken for text: UTF-8 with no control
+// characters but tabs and line breaks.
+let protoText(b:Bytes):Bool {
+  if !utf8AllValid(b) { return false }
+  for k in 0 ..< b.count {
+    let c = I64(b[k])
+    if (c < 32 && c != 9 && c != 10 && c != 13) || c == 127 { return false }
+  }
+  true
+}
+
+extend DataReader {
+  // A varint, which is passed: ten bytes at most.
+  var .varint():I64 {
+    var n = 0
+    var shift = 0
+    while true {
+      if .i >= .s.count {
+        .fail('the bytes end inside a varint')
+        return 0
+      }
+      let b = I64(.s[.i])
+      .i += 1
+      n = n | ((b & 0x7f) << shift)
+      if b < 0x80 { return n }
+      shift += 7
+      if shift > 63 {
+        .fail('a varint of more than ten bytes')
+        return 0
+      }
+    }
+  }
+
+  // The next `width` bytes as one number, the lowest first; they are
+  // passed.
+  var .little(width:I64):I64 {
+    var n = 0
+    for k in 0 ..< width { n = n | (I64(.s[.i + k]) << (k * 8)) }
+    .i += width
+    n
+  }
+
+  // The fields of a message, to the end of the bytes. A field that comes
+  // again makes an array of its values.
+  var .protoMessage():SION {
+    var fields:[SION:SION] = [:]
+    if !.deeper() { return nil }
+    while .i < .s.count {
+      let from = .i
+      let tag = .varint()
+      if .failed { return nil }
+      let n = tag >> 3
+      if n < 1 || n > protoMostField {
+        .i = from
+        .fail('a field numbered ' ++ n.text()._bytes)
+        return nil
+      }
+      let value = .protoValue(tag & 7)
+      if .failed { return nil }
+      let key = SION.int(n)
+      if let old = fields[key] {
+        if var items = old.array {
+          items.push(value)
+          fields[key] = SION.array(items)
+        } else {
+          fields[key] = SION.array([old, value])
+        }
+      } else {
+        fields[key] = value
+      }
+    }
+    .depth -= 1
+    SION.dictionary(fields)
+  }
+
+  // The value of a field of the wire type `wire`.
+  var .protoValue(wire:I64):SION {
+    if wire == 0 { return SION.int(.varint()) }
+    if wire == 1 {
+      if !.has(8) { return nil }
+      return SION.float(floatFromBits(.little(8)))
+    }
+    if wire == 5 {
+      if !.has(4) { return nil }
+      return SION.float(dataWiden(.little(4), 8, 23))
+    }
+    if wire == 2 {
+      let n = .varint()
+      if .failed || !.has(n) { return nil }
+      .i += n
+      return .protoBytes(.s.slice(.i - n, .i))
+    }
+    .fail(if wire == 3 || wire == 4 {
+      'a group, which protobuf no longer has'
+    } else {
+      'a wire type of ' ++ wire.text()._bytes
+    })
+    nil
+  }
+
+  // What the bytes of a field of wire type 2 are: a string where they are
+  // text, else the message that they are whole, else data.
+  let .protoBytes(b:Bytes):SION {
+    if protoText(b) { return SION.string(textOf(b)) }
+    var inner = DataReader { s: b, depth: .depth }
+    let message = inner.protoMessage()
+    if inner.failed { SION.data(b) } else { message }
+  }
+}
+
+extend SION {
+  // `SION(protobuf: bytes)`: the message that the bytes are, as a
+  // dictionary whose keys are the numbers of its fields, or an `.error`
+  // that says why they are none.
+  let ::fromProtobuf(protobuf:Bytes):SION {
+    var r = DataReader { s: protobuf }
+    let value = r.protoMessage()
+    if r.failed { return .error(.syntax(textOf(r.why))) }
+    value
+  }
+
+  // The value as a message of protobuf's, which only a dictionary is: of
+  // any other, the bytes are empty.
+  let .toProtobuf():Bytes {
+    var out:[Byte] = []
+    if let .dictionary(fields) = self { protoWriteMessage(var out, fields) }
+    bytes(out)
   }
 }
 

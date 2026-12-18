@@ -133,6 +133,7 @@ let main() {
 | ----------------------- | -------------------------------------------- |
 | `JSON::parse(text)`     | the value that `text` is, as in JavaScript   |
 | `JSON(string: text)`    | the same                                     |
+| `JSON(text: text)`      | the same                                     |
 | `JSON::fromString(text)` | the same                                    |
 | `answer.json()`         | the body of a `Response`, read               |
 
@@ -416,7 +417,8 @@ let main() {
   [`SION`](SION.md) has both, and `json.toSION()` and `JSON(sion: value)`
   go between the two.
 - No bytes of its own: `json.toSION().toCBOR()` and `.toMsgPack()` are
-  [a SION's](SION.md#messagepack-and-cbor).
+  [a SION's](SION.md#messagepack-and-cbor), and so is
+  [`.toProtobuf()`](SION.md#protocol-buffers).
 - No YAML, TOML or property list of its own either:
   `json.toSION().toYAML()` and `SION(toml: text).toJSON()` go
   [by way of a SION](SION.md#yaml-property-lists-and-toml).

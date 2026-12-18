@@ -1,0 +1,10 @@
+0: 089601120774657374696e67180118021803220b09000000000000f83f100128ffffffffffffffffff01320200ff
+1: [1:150,2:"testing",3:[1,2,3],4:[1:0x1.8p0,2:1],5:-1,6:.Data("AP8=")]
+2: [1:150]
+3: some(syntax(2: the bytes end inside a varint))
+4: some(syntax(1: a group, which protobuf no longer has))
+5: some(syntax(0: a field numbered 0))
+6: [1,2] [1,2]
+7: [:] 0
+8: [1:[1:1,2:500000000]]
+9: [1:0x1.8p0]

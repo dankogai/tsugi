@@ -113,6 +113,10 @@ let main() {
 - `nan`, `infinity`, `pi` and the four magnitudes are what the trait
   [`FloatingPoint`](trait.md#the-number-traits) asks of a float type, so
   generic code reaches them as `T::pi`.
+- `nan` is a quiet NaN of positive sign, as Swift's is, the same on every
+  machine: `F64::nan.bits().hex` is `+0x7ff8000000000000`. One that
+  arithmetic makes, as `0.0 / 0.0`, may have either sign, as the machine
+  has it: on x86 it has the minus.
 - `signalingNaN` is the NaN that a machine that signals would signal of.
   WebAssembly does not, and arithmetic makes it a quiet one:
   `(F64::signalingNaN + 0.0).isSignalingNaN` is `false`.

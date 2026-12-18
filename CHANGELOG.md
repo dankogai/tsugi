@@ -27,6 +27,12 @@ that a program has to be changed too; this file will say how.
   `==` to itself. A float key is written with its sign,
   `[+0.0:, -0.0:, nan:]`.
 
+### Fixed
+
+- `F64::nan` and `F32::nan` are a quiet NaN of positive sign on every
+  machine. They were `0.0 / 0.0`, whose sign is the machine's: on x86 it
+  has the minus, so `F64::nan.bits()` was not the same everywhere.
+
 ### Clearer errors
 
 - `as` at the start of a line, after the value it asks on the line before,

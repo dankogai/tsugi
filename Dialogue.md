@@ -1939,3 +1939,8 @@ tsugi's own integers, which make the float again; asked, Dan kept them.
 The trait `FloatingPoint` was to ask for `isNaN` and three more, until
 a test's own float type stopped compiling; for a patch release Dan left
 the trait alone, and TODO.md has it for 0.4.0.
+
+GitHub's runs failed where the Mac had passed: on x86, `0.0 / 0.0` is
+a NaN with the minus, and `F64::nan` was `0.0 / 0.0`, so the hash of a
+NaN, `Self::nan.bits()`, was another number there. `nan` is now made of
+its bits, a quiet NaN of positive sign, as Swift's is.

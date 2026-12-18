@@ -1045,7 +1045,9 @@ extend U64:UnsignedInteger {}
 
 extend F64:FloatingPoint {
   let .unaryMinus():F64 { -self }
-  let ::nan = 0.0 / 0.0
+  // A quiet NaN of positive sign, as Swift\'s, the same on every machine:
+  // one that arithmetic makes, as `0.0 / 0.0`, may have either sign.
+  let ::nan = floatFromBits(0x7ff8000000000000)
   let ::infinity = 1.0 / 0.0
   let ::pi = 3.141592653589793
   let ::greatestFiniteMagnitude = 0x1.fffffffffffffp1023
@@ -1108,7 +1110,7 @@ extend F64:ElementaryFunctions {
 }
 extend F32:FloatingPoint {
   let .unaryMinus():F32 { -self }
-  let ::nan = 0.0 / 0.0
+  let ::nan = floatFromBits32(0x7fc00000)
   let ::infinity = 1.0 / 0.0
   let ::pi = 3.141592653589793
   let ::greatestFiniteMagnitude = 0x1.fffffep127

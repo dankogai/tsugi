@@ -1959,3 +1959,13 @@ confused too many humans so I would like tsugi to embrace it than blame
 it. But the canonical one is `Map` and note `Object` is not here because
 `Object` is even more confusing." So they are, beside `String` for
 `Text`, and the compiler still names the type `[K:V]`.
+
+Drawn whole, the tree had some 130 arrows, and Dan wrote: "I do not have
+photoreceptor cells to take it. We need some summarization." Every number
+is `Hashable`, so one arrow goes from `Hashable` to them all, drawn
+together; and one goes from `Printable` to nearly every type of the
+standard library. The table beside the tree still says what each type
+is. Dan thought a struct printed by default, as `P{x:3.14, y:2.718}`;
+only the interpreter of a World prints one so, and a compiled program
+says that the struct does not implement `Printable`, which deriving it,
+in TODO.md, would change.

@@ -1882,3 +1882,10 @@ that `as` compares; the emitter decides, for each type put in, whether it
 can be written. `Any.md` begins "Do not use it", and goes on to a union,
 a trait, a type parameter, JSON, a struct, an optional and `recursive`
 for the cases where `Any` tempts most.
+
+"Now check what is left to do for 0.3.0. As you've suggested we've done
+enough semantics changes to skip 0.2.2", Dan wrote: `~` of two sets had
+become their symmetric difference, and an alias that names itself had to
+say `recursive`. So 0.2.2 became 0.3.0, in both compilers, in
+`Sys::version`, in the extension and in the documents and slides that
+quote it; the slide on sets now writes `seen.push(3)`.

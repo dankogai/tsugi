@@ -460,8 +460,8 @@ new Set([3, 1, 4, 5])
 ```tsugi title="tsugi"
 let primes = [2:, 3:, 5:, 7:]
 var seen:[I64:] = [:]
-seen.insert(3)
-seen.insert(4)
+seen.push(3)
+seen.push(4)
 say(primes & seen)
 ```
 
@@ -590,7 +590,7 @@ sh bootstrap/test.sh
 ```
 
 - **Needs**: wasmtime; Deno, Node or Bun for `--js`
-- **Status**: 0.2.1, so anything may still change
+- **Status**: 0.3.0, so anything may still change
 - **To read first**: `documents/tour.md`
 - **In VS Code**: `editors/vscode`, syntax coloring
 - **License**: MIT

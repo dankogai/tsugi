@@ -1038,6 +1038,7 @@ let intrinsics:[Bytes:Intrinsic] = [
   'floatBits': Intrinsic { params: [.floatTy], ret: .intTy },
   'floatBits32': Intrinsic { params: [.float32Ty], ret: .intTy },
   'floatFromBits': Intrinsic { params: [.intTy], ret: .floatTy },
+  'floatFromBits32': Intrinsic { params: [.intTy], ret: .float32Ty },
   'floatHex': Intrinsic { params: [.floatTy], ret: .bytesTy },
   'readFd': Intrinsic { params: [.intTy], ret: .bytesTy },
   'readSome': Intrinsic { params: [.intTy], ret: .bytesTy },

@@ -1230,6 +1230,83 @@ extend Float64 {
   // The number with the sign of `b`.
   let .copysign(b:F64):F64 { copysign64(self, b) }
 
+  // What kind of number it is, as Swift\'s `Double` says: `isNaN` is
+  // `self != self`, a NaN with its first bit of significand clear
+  // `isSignalingNaN`, a number with an exponent of all zeros and a
+  // significand that is not `isSubnormal`, one of neither all zeros nor
+  // all ones `isNormal`; and every float `isCanonical`.
+  let .isNaN:Bool { self != self }
+  let .isSignalingNaN:Bool {
+    .isNaN && (.significandBitPattern & 0x8000000000000) == 0
+  }
+  let .isInfinite:Bool { .magnitude == F64::infinity }
+  let .isFinite:Bool { .exponentBitPattern != 0x7ff }
+  let .isZero:Bool { self == 0.0 }
+  let .isNormal:Bool {
+    .exponentBitPattern != 0 && .exponentBitPattern != 0x7ff
+  }
+  let .isSubnormal:Bool {
+    .exponentBitPattern == 0 && .significandBitPattern != 0
+  }
+  let .isCanonical:Bool { true }
+  let .floatingPointClass:FloatingPointClassification {
+    floatClass(
+      floatBits(self) < 0,
+      .exponentBitPattern,
+      .significandBitPattern,
+      0x7ff,
+      0x8000000000000,
+    )
+  }
+
+  // The number without its sign, a NaN\'s too.
+  let .magnitude:F64 { floatFromBits(floatBits(self) & I64::max) }
+
+  // The bits of the exponent, 11 of them, and of the significand, 52, each
+  // read as an integer.
+  let .exponentBitPattern:I64 { (floatBits(self) >> 52) & 0x7ff }
+  let .significandBitPattern:I64 { floatBits(self) & 0xfffffffffffff }
+
+  // How many bits of the significand there are after its first 1, past
+  // which all are 0: 0 for a power of two, and -1 for a zero, an infinity
+  // or a NaN.
+  let .significandWidth:I64 {
+    floatWidth(.exponentBitPattern, .significandBitPattern, 52, 0x7ff)
+  }
+
+  // The power of two at or below the magnitude, with the sign: nan unless
+  // it is finite, and a zero of a zero.
+  let .binade:F64 {
+    if !.isFinite { return F64::nan }
+    let mask = floatBits(-F64::infinity)
+    if .isSubnormal {
+      return floatFromBits(floatBits(self * 0x1p52) & mask) * 0x1p-52
+    }
+    floatFromBits(floatBits(self) & mask)
+  }
+
+  // The step from the magnitude to the next float above it, as the
+  // magnitude\'s binade has it: nan unless it is finite.
+  let .ulp:F64 {
+    if !.isFinite { return F64::nan }
+    if !.isNormal { return F64::leastNormalMagnitude * F64::ulpOfOne }
+    floatFromBits(floatBits(self) & 0x7ff0000000000000) * F64::ulpOfOne
+  }
+
+  // The float next above, and the one next below. `-0.0` is `0.0` first,
+  // an infinity stays where it is, and of a NaN they are a NaN.
+  let .nextUp:F64 {
+    let x = self + 0.0
+    if !(x < F64::infinity) { return x }
+    let b = floatBits(x)
+    floatFromBits(b + (if b < 0 { -1 } else { 1 }))
+  }
+  let .nextDown:F64 { -(-self).nextUp }
+
+  // A NaN that a machine that signals would signal of. WebAssembly does
+  // not, and arithmetic makes it a quiet one.
+  let signalingNaN = floatFromBits(0x7ff4000000000000)
+
   // Zero with the sign of a positive number; `-F64::zero` has the other.
   let zero = 0.0
 
@@ -1297,6 +1374,58 @@ extend Float32 {
 
   // The number with the sign of `b`.
   let .copysign(b:F32):F32 { copysign32(self, b) }
+
+  // The same of a Float32: 8 bits of exponent and 23 of significand.
+  let .isNaN:Bool { self != self }
+  let .isSignalingNaN:Bool {
+    .isNaN && (.significandBitPattern & 0x400000) == 0
+  }
+  let .isInfinite:Bool { .magnitude == F32::infinity }
+  let .isFinite:Bool { .exponentBitPattern != 0xff }
+  let .isZero:Bool { self == 0.0 }
+  let .isNormal:Bool {
+    .exponentBitPattern != 0 && .exponentBitPattern != 0xff
+  }
+  let .isSubnormal:Bool {
+    .exponentBitPattern == 0 && .significandBitPattern != 0
+  }
+  let .isCanonical:Bool { true }
+  let .floatingPointClass:FloatingPointClassification {
+    floatClass(
+      floatBits32(self) >= 0x80000000,
+      .exponentBitPattern,
+      .significandBitPattern,
+      0xff,
+      0x400000,
+    )
+  }
+  let .magnitude:F32 { floatFromBits32(floatBits32(self) & 0x7fffffff) }
+  let .exponentBitPattern:I64 { (floatBits32(self) >> 23) & 0xff }
+  let .significandBitPattern:I64 { floatBits32(self) & 0x7fffff }
+  let .significandWidth:I64 {
+    floatWidth(.exponentBitPattern, .significandBitPattern, 23, 0xff)
+  }
+  let .binade:F32 {
+    if !.isFinite { return F32::nan }
+    let mask = 0xff800000
+    if .isSubnormal {
+      return floatFromBits32(floatBits32(self * 0x1p23) & mask) * 0x1p-23
+    }
+    floatFromBits32(floatBits32(self) & mask)
+  }
+  let .ulp:F32 {
+    if !.isFinite { return F32::nan }
+    if !.isNormal { return F32::leastNormalMagnitude * F32::ulpOfOne }
+    floatFromBits32(floatBits32(self) & 0x7f800000) * F32::ulpOfOne
+  }
+  let .nextUp:F32 {
+    let x = self + 0.0
+    if !(x < F32::infinity) { return x }
+    let b = floatBits32(x)
+    floatFromBits32(b + (if b >= 0x80000000 { -1 } else { 1 }))
+  }
+  let .nextDown:F32 { -(-self).nextUp }
+  let signalingNaN = floatFromBits32(0x7fa00000)
 
   let zero:F32 = 0.0
   let radix = 2
@@ -5095,14 +5224,10 @@ extend Bool:Hashable { let .hashValue:I64 { if self { 1 } else { 0 } } }
 // they are `==`; and every NaN is one key, though none is `==` to itself:
 // a map tells keys apart as `mapSame` says.
 extend Float64:Hashable {
-  let .hashValue:I64 {
-    if self != self { 0x7ff8000000000000 } else { floatBits(self) }
-  }
+  let .hashValue:I64 { .isNaN ? Self::nan.bits() : .bits() }
 }
 extend Float32:Hashable {
-  let .hashValue:I64 {
-    if self != self { 0x7fc00000 } else { floatBits32(self) }
-  }
+  let .hashValue:I64 { .isNaN ? Self::nan.bits() : .bits() }
 }
 
 extend Bytes:Hashable {
@@ -7635,6 +7760,58 @@ let composeAs(s:I64, ex:I64, m:I64, single:Bool):I64 {
     e = e + 1
   }
   signed(neg, roundBits(sig, more, e, single), single)
+}
+
+// What kind of number a float is, as Swift names the kinds: the NaNs,
+// then the rest from the least to the greatest.
+enum FloatingPointClassification {
+  .signalingNaN,
+  .quietNaN,
+  .negativeInfinity,
+  .negativeNormal,
+  .negativeSubnormal,
+  .negativeZero,
+  .positiveZero,
+  .positiveSubnormal,
+  .positiveNormal,
+  .positiveInfinity,
+}
+
+// The kind of a float whose sign bit says `minus`, whose exponent bits are
+// `e`, all ones being `top`, and whose significand bits are `s`, of which
+// `quiet` is the first.
+let floatClass(
+  minus:Bool,
+  e:I64,
+  s:I64,
+  top:I64,
+  quiet:I64,
+):FloatingPointClassification {
+  if e == top && s != 0 {
+    return if (s & quiet) == 0 { .signalingNaN } else { .quietNaN }
+  }
+  if e == top {
+    return if minus { .negativeInfinity } else { .positiveInfinity }
+  }
+  if e != 0 { return if minus { .negativeNormal } else { .positiveNormal } }
+  if s != 0 {
+    return if minus { .negativeSubnormal } else { .positiveSubnormal }
+  }
+  if minus { .negativeZero } else { .positiveZero }
+}
+
+// `x.significandWidth` of a float of exponent bits `e`, all ones being
+// `top`, and `width` significand bits `s`: how many come after the first
+// 1, the hidden one of a normal number, up to the last 1.
+let floatWidth(e:I64, s:I64, width:I64, top:I64):I64 {
+  if e == top || (e == 0 && s == 0) { return -1 }
+  if s == 0 { return 0 }
+  var low = 0
+  while ((s >> low) & 1) == 0 { low += 1 }
+  if e != 0 { return width - low }
+  var high = 0
+  while (s >> (high + 1)) != 0 { high += 1 }
+  high - low
 }
 
 // What `x.sign`, `x.exponent` and `x.significand` are: the integers with

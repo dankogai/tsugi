@@ -2469,6 +2469,9 @@ extend Code {
     if d == '%floatFromBits' {
       return '(f64.reinterpret_i64' ++ given ++ ')'
     }
+    if d == '%floatFromBits32' {
+      return '(f32.reinterpret_i32 (i32.wrap_i64' ++ given ++ '))'
+    }
     if d == '%raise' {
       .em^.raises = true
       return '(throw $%fail' ++ given ++ ')'

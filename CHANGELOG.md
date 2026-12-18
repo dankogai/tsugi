@@ -14,6 +14,12 @@ that a program has to be changed too; this file will say how.
   `while let line = readLine() { ... }`, `while let .apply(f, a) = t`. As
   in `if let`, a bare name is `.some(name)`, `_` asks only whether there is
   a value, and `while var` binds a `var`.
+- A float says what kind of number it is, as Swift's `Double` does:
+  `x.isZero`, `isFinite`, `isInfinite`, `isNaN`, `isSignalingNaN`,
+  `isNormal`, `isSubnormal`, `isCanonical` and `floatingPointClass`; and
+  `x.magnitude`, `exponentBitPattern`, `significandBitPattern`,
+  `significandWidth`, `binade`, `ulp`, `nextUp` and `nextDown`.
+  `F64::signalingNaN` and `F32::signalingNaN` are new constants.
 - `Float64` and `Float32` are `Hashable`, so a float can be a key and an
   element of a set. The hash is the bits, with one for every NaN, so
   `0.0` and `-0.0` are two keys and every NaN is one: a map takes two keys

@@ -39,6 +39,9 @@ golden tests there. What is left before stage0 can go:
   only by way of a `typealias` or a type parameter; and more to ask of a
   type than its name.
 - `Hashable` for structs and unions without writing it out.
+- `FloatingPoint` asking for `isNaN`, `isInfinite`, `isFinite` and
+  `isZero`, so that generic code has them: a type of a program's own
+  that implements it would have to add them, so not before 0.4.0.
 - More of [`Any`](documents/Any.md): `==` and a hash of two that hold
   `Equatable` and `Hashable` values, so that one can be compared and be a
   key, which wants trait values.

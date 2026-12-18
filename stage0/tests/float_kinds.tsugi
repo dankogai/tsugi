@@ -1,0 +1,34 @@
+let show(x:F64) {
+  say(x, ' ', x.isZero, x.isFinite, x.isInfinite, x.isNaN,
+    x.isSignalingNaN, x.isNormal, x.isSubnormal, x.isCanonical, ' ',
+    x.floatingPointClass, ' ', x.magnitude, ' ', x.exponentBitPattern, ' ',
+    x.significandBitPattern, ' ', x.significandWidth, ' ', x.binade, ' ',
+    x.ulp, ' ', x.nextUp, ' ', x.nextDown)
+}
+let show32(x:F32) {
+  say(x, ' ', x.isZero, x.isFinite, x.isInfinite, x.isNaN,
+    x.isSignalingNaN, x.isNormal, x.isSubnormal, x.isCanonical, ' ',
+    x.floatingPointClass, ' ', x.magnitude, ' ', x.exponentBitPattern, ' ',
+    x.significandBitPattern, ' ', x.significandWidth, ' ', x.binade, ' ',
+    x.ulp, ' ', x.nextUp, ' ', x.nextDown)
+}
+let main() {
+  for x in [0.0, -0.0, 1.0, -1.5, 0.1, 3.0, F64::leastNonzeroMagnitude,
+    0x1.8p-1070, F64::leastNormalMagnitude, F64::greatestFiniteMagnitude,
+    F64::infinity, -F64::infinity, F64::nan, F64::signalingNaN] {
+    show(x)
+  }
+  let one:F32 = 1.0
+  for x in [one * 0.0, -one * 0.0, one, -one * 1.5, one * 0.1,
+    F32::leastNonzeroMagnitude, F32::leastNormalMagnitude,
+    F32::greatestFiniteMagnitude, F32::infinity, -F32::infinity, F32::nan,
+    F32::signalingNaN] {
+    show32(x)
+  }
+  say(F64::signalingNaN.bits().hex, ' ', F32::signalingNaN.bits().hex)
+  say((F64::signalingNaN + 0.0).isSignalingNaN)
+  say(0.0.hashValue, ' ', (-0.0).hashValue, ' ', F64::nan.hashValue, ' ',
+    (-F64::nan).hashValue, ' ', F32::nan.hashValue)
+  say(1.0.nextUp - 1.0 == F64::ulpOfOne, (-0.0).nextUp,
+    F64::leastNonzeroMagnitude.nextDown, (-F64::leastNonzeroMagnitude).nextUp)
+}

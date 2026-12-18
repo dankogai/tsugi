@@ -2294,6 +2294,10 @@ knows about UTF-8 or about upper and lower case.
 | `sin(x)` `pow(x, y)` and so on | as `x` | the same at the top, for either float type; `abs(x)` for any number |
 | `x.sign`                | `Int64` | 1 or -1 for the `Float64` `x`, and 0 for `nan`; no `()` |
 | `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [FloatingPoint.md](FloatingPoint.md) |
+| `x.isZero` `x.isFinite` `x.isInfinite` `x.isNaN` `x.isSignalingNaN` `x.isNormal` `x.isSubnormal` `x.isCanonical` | `Bool` | what kind of number the float `x` is, as Swift's; no `()`; see [FloatingPoint.md](FloatingPoint.md#what-kind-of-number-xisnan) |
+| `x.floatingPointClass` | `FloatingPointClassification` | the same as one of ten: `.quietNaN`, `.negativeZero` and so on |
+| `x.magnitude` `x.binade` `x.ulp` `x.nextUp` `x.nextDown` | as `x` | the float without its sign, its power of two, its step to the next, and the next above and below |
+| `x.exponentBitPattern` `x.significandBitPattern` `x.significandWidth` | `Int64` | the bits of its exponent and its significand, and how many of the latter count |
 | `F64::zero` `F64::nan` `F64::infinity` | `Float64` | positive zero, not a number, and what lies above every number |
 | `F64::pi` `F64::e` `F64::ln2` `F64::ln10` `F64::log2e` `F64::log10e` `F64::sqrt2` `F64::sqrt1_2` | `Float64` | the constants of JavaScript's `Math`; see [FloatingPoint.md](FloatingPoint.md) |
 | the same of `F32`       | as `F64` | `x.hex`, `x.bits()` (32 bits), `x.sign`, `x.exponent`, `x.significand`, and `F32::zero` to `F32::sqrt1_2`; see [FloatingPoint.md](FloatingPoint.md#float32) |

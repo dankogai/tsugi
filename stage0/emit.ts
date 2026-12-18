@@ -1805,6 +1805,9 @@ export function emit(program: Program, info: Info): string {
       if (e.direct === "%floatFromBits") {
         return "(f64.reinterpret_i64" + args + ")";
       }
+      if (e.direct === "%floatFromBits32") {
+        return "(f32.reinterpret_i32 (i32.wrap_i64" + args + "))";
+      }
       if (e.direct === "%raise") {
         raises = true;
         return "(throw $%fail" + args + ")";

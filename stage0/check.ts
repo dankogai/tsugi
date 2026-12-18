@@ -1013,6 +1013,7 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   floatBits: { params: [FLOAT], ret: INT },
   floatBits32: { params: [FLOAT32], ret: INT },
   floatFromBits: { params: [INT], ret: FLOAT },
+  floatFromBits32: { params: [INT], ret: FLOAT32 },
   floatHex: { params: [FLOAT], ret: BYTES },
   ...mathIntrinsics(),
   readFd: { params: [INT], ret: BYTES },

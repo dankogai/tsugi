@@ -1,0 +1,30 @@
+0.0 truetruefalsefalsefalsefalsefalsetrue positiveZero 0.0 0 0 -1 0.0 5e-324 5e-324 -5e-324
+-0.0 truetruefalsefalsefalsefalsefalsetrue negativeZero 0.0 0 0 -1 -0.0 5e-324 5e-324 -5e-324
+1.0 falsetruefalsefalsefalsetruefalsetrue positiveNormal 1.0 1023 0 0 1.0 2.220446049250313e-16 1.0000000000000002 0.9999999999999999
+-1.5 falsetruefalsefalsefalsetruefalsetrue negativeNormal 1.5 1023 2251799813685248 1 -1.0 2.220446049250313e-16 -1.4999999999999998 -1.5000000000000002
+0.1 falsetruefalsefalsefalsetruefalsetrue positiveNormal 0.1 1019 2702159776422298 51 0.0625 1.3877787807814457e-17 0.10000000000000002 0.09999999999999999
+3.0 falsetruefalsefalsefalsetruefalsetrue positiveNormal 3.0 1024 2251799813685248 1 2.0 4.440892098500626e-16 3.0000000000000004 2.9999999999999996
+5e-324 falsetruefalsefalsefalsefalsetruetrue positiveSubnormal 5e-324 0 1 0 5e-324 5e-324 1e-323 0.0
+1.2e-322 falsetruefalsefalsefalsefalsetruetrue positiveSubnormal 1.2e-322 0 24 1 8e-323 5e-324 1.24e-322 1.14e-322
+2.2250738585072014e-308 falsetruefalsefalsefalsetruefalsetrue positiveNormal 2.2250738585072014e-308 1 0 0 2.2250738585072014e-308 5e-324 2.225073858507202e-308 2.225073858507201e-308
+1.7976931348623157e+308 falsetruefalsefalsefalsetruefalsetrue positiveNormal 1.7976931348623157e+308 2046 4503599627370495 52 8.98846567431158e+307 1.99584030953472e+292 inf 1.7976931348623155e+308
+inf falsefalsetruefalsefalsefalsefalsetrue positiveInfinity inf 2047 0 -1 nan nan inf 1.7976931348623157e+308
+-inf falsefalsetruefalsefalsefalsefalsetrue negativeInfinity inf 2047 0 -1 nan nan -1.7976931348623157e+308 -inf
+nan falsefalsefalsetruefalsefalsefalsetrue quietNaN nan 2047 2251799813685248 -1 nan nan nan nan
+nan falsefalsefalsetruetruefalsefalsetrue signalingNaN nan 2047 1125899906842624 -1 nan nan nan nan
+0.0 truetruefalsefalsefalsefalsefalsetrue positiveZero 0.0 0 0 -1 0.0 1e-45 1e-45 -1e-45
+-0.0 truetruefalsefalsefalsefalsefalsetrue negativeZero 0.0 0 0 -1 -0.0 1e-45 1e-45 -1e-45
+1.0 falsetruefalsefalsefalsetruefalsetrue positiveNormal 1.0 127 0 0 1.0 1.1920929e-07 1.0000001 0.99999994
+-1.5 falsetruefalsefalsefalsetruefalsetrue negativeNormal 1.5 127 4194304 1 -1.0 1.1920929e-07 -1.4999999 -1.5000001
+0.1 falsetruefalsefalsefalsetruefalsetrue positiveNormal 0.1 123 5033165 23 0.0625 7.450581e-09 0.10000001 0.099999994
+1e-45 falsetruefalsefalsefalsefalsetruetrue positiveSubnormal 1e-45 0 1 0 1e-45 1e-45 3e-45 0.0
+1.1754944e-38 falsetruefalsefalsefalsetruefalsetrue positiveNormal 1.1754944e-38 1 0 0 1.1754944e-38 1e-45 1.1754945e-38 1.1754942e-38
+3.4028235e+38 falsetruefalsefalsefalsetruefalsetrue positiveNormal 3.4028235e+38 254 8388607 23 1.7014118e+38 2.028241e+31 inf 3.4028233e+38
+inf falsefalsetruefalsefalsefalsefalsetrue positiveInfinity inf 255 0 -1 nan nan inf 3.4028235e+38
+-inf falsefalsetruefalsefalsefalsefalsetrue negativeInfinity inf 255 0 -1 nan nan -3.4028235e+38 -inf
+nan falsefalsefalsetruefalsefalsefalsetrue quietNaN nan 255 4194304 -1 nan nan nan nan
+nan falsefalsefalsetruetruefalsefalsetrue signalingNaN nan 255 2097152 -1 nan nan nan nan
++0x7ff4000000000000 +0x7fa00000
+false
+0 -9223372036854775808 9221120237041090560 9221120237041090560 2143289344
+true5e-3240.0-0.0

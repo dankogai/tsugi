@@ -2001,6 +2001,9 @@ export extend Machine {
     if d == '%floatBits' { return .int(floatBits(floatOf(a))) }
     if d == '%floatBits32' { return .int(floatBits32(float32Of(a))) }
     if d == '%floatFromBits' { return .float(floatFromBits(intOf(a))) }
+    if d == '%floatFromBits32' {
+      return .float32(floatFromBits32(intOf(a)))
+    }
     if d == '%floatHex' { return .bytes(floatHex(floatOf(a))) }
     if d == '%readFd' { return .bytes(readFd(intOf(a))) }
     if d == '%readSome' { return .bytes(readSome(intOf(a))) }

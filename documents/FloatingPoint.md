@@ -70,6 +70,7 @@ names: `F64::pi` or `Float64::pi`. `Float32` has the same, as `F32`s.
 | --------------- | -------------------------- | ---------------------- |
 | `F64::zero`     | zero, with a positive sign | `0.0`                  |
 | `F64::nan`      | not a number               | `nan`                  |
+| `F64::signalingNaN` | a NaN that signals     | `nan`                  |
 | `F64::infinity` | above every number         | `inf`                  |
 | `F64::pi`       | π                          | `3.141592653589793`    |
 | `F64::greatestFiniteMagnitude` | the last number below infinity | `1.7976931348623157e+308` |
@@ -111,10 +112,70 @@ let main() {
   `1.1920929e-07`, 2, 8 and 23.
 - `nan`, `infinity`, `pi` and the four magnitudes are what the trait
   [`FloatingPoint`](trait.md#the-number-traits) asks of a float type, so
-  generic code reaches them as `T::pi`. There is no signaling nan.
+  generic code reaches them as `T::pi`.
+- `signalingNaN` is the NaN that a machine that signals would signal of.
+  WebAssembly does not, and arithmetic makes it a quiet one:
+  `(F64::signalingNaN + 0.0).isSignalingNaN` is `false`.
 - They cannot be assigned to, and an extension of `Float64` cannot
   define one of these names again.
 - `-F64::zero` is the negative zero, said outright.
+
+### What kind of number: `x.isNaN`
+
+A float says what kind of number it is, as Swift's `Double` does, with
+the same names and no `()`.
+
+```typescript
+let main() {
+  let x = 0.1
+  say("0: ", x.isNormal, " ", x.floatingPointClass)
+  say("1: ", x.exponentBitPattern, " ", x.significandBitPattern)
+  say("2: ", x.significandWidth, " ", x.binade, " ", x.ulp)
+  say("3: ", x.nextUp, " ", x.nextDown)
+  say("4: ", (-0.0).nextUp, " ", F64::leastNonzeroMagnitude.isSubnormal)
+  say("5: ", F64::nan.isNaN, " ", F64::signalingNaN.isSignalingNaN)
+  say("6: ", (-F64::infinity).magnitude, " ", F64::infinity.nextDown)
+}
+```
+
+```text
+0: true positiveNormal
+1: 1019 2702159776422298
+2: 51 0.0625 1.3877787807814457e-17
+3: 0.10000000000000002 0.09999999999999999
+4: 5e-324 true
+5: true true
+6: inf 1.7976931348623157e+308
+```
+
+| Property            | Type    | Is                                              |
+| ------------------- | ------- | ----------------------------------------------- |
+| `x.isZero`          | `Bool`  | whether `x` is `0.0` or `-0.0`                  |
+| `x.isFinite`        | `Bool`  | whether it is neither infinite nor a NaN        |
+| `x.isInfinite`      | `Bool`  | whether it is `inf` or `-inf`                   |
+| `x.isNaN`           | `Bool`  | whether it is not a number: `x != x`            |
+| `x.isSignalingNaN`  | `Bool`  | whether it is a NaN that signals                |
+| `x.isNormal`        | `Bool`  | whether its significand is full: finite, not zero and not subnormal |
+| `x.isSubnormal`     | `Bool`  | whether it is below `leastNormalMagnitude`, and not zero |
+| `x.isCanonical`     | `Bool`  | `true`: every float is                          |
+| `x.floatingPointClass` | `FloatingPointClassification` | which of `.signalingNaN`, `.quietNaN`, `.negativeInfinity`, `.negativeNormal`, `.negativeSubnormal`, `.negativeZero`, `.positiveZero`, `.positiveSubnormal`, `.positiveNormal` and `.positiveInfinity` it is |
+| `x.magnitude`       | as `x`  | `x` without its sign, a NaN's too               |
+| `x.exponentBitPattern` | `Int64` | the bits of its exponent, 11, as an integer  |
+| `x.significandBitPattern` | `Int64` | the bits of its significand, 52, as an integer |
+| `x.significandWidth` | `Int64` | how many bits of the significand come after its first 1 up to its last: 0 for a power of two, -1 for a zero, an infinity or a NaN |
+| `x.binade`          | as `x`  | the power of two at or below the magnitude, with the sign: `nan` unless finite |
+| `x.ulp`             | as `x`  | the step from the magnitude to the next float above it: `nan` unless finite |
+| `x.nextUp`          | as `x`  | the next float above: `-0.0` is `0.0` first, `inf` stays |
+| `x.nextDown`        | as `x`  | the next float below, `-(-x).nextUp`            |
+
+- They are of `Float64` and `Float32`. `BigFloat` and `BigRat` have
+  `isZero`, `isFinite`, `isInfinite` and `isNaN` too, but the trait
+  [`FloatingPoint`](trait.md#the-number-traits) does not ask for them, so
+  a generic function of a `T:FloatingPoint` cannot.
+- `x.sign`, `x.exponent` and `x.significand` are not Swift's: they are
+  integers, as [below](#from-a-sign-an-exponent-and-a-significand).
+- With these the hash of a float, which makes every NaN one key, is
+  `.isNaN ? Self::nan.bits() : .bits()`.
 
 ### The remainder
 
@@ -415,6 +476,9 @@ let main() {
 - `F32(sign: s, exponent: e, significand: m)`, `x.sign`, `x.exponent`
   and `x.significand` are as for a `Float64`, except that an infinity's
   exponent is 128, one more than any a `Float32` has.
+- `x.isNaN` and the rest of [what kind of number](#what-kind-of-number-xisnan)
+  it is are as for a `Float64`, of 8 bits of exponent and 23 of
+  significand.
 - `F32::zero`, `F32::nan`, `F32::infinity`, `F32::pi` and the rest are
   each the nearest `Float32` to the number: `F32::pi` is `3.14159274`.
 - `x.sqrt()`, `x.abs()` and the other [math functions](#math) are there

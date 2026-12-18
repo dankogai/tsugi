@@ -9501,6 +9501,7 @@ let intrinsics:[Bytes:Intrinsic] = [
   \'floatBits\': Intrinsic { params: [.floatTy], ret: .intTy },
   \'floatBits32\': Intrinsic { params: [.float32Ty], ret: .intTy },
   \'floatFromBits\': Intrinsic { params: [.intTy], ret: .floatTy },
+  \'floatFromBits32\': Intrinsic { params: [.intTy], ret: .float32Ty },
   \'floatHex\': Intrinsic { params: [.floatTy], ret: .bytesTy },
   \'readFd\': Intrinsic { params: [.intTy], ret: .bytesTy },
   \'readSome\': Intrinsic { params: [.intTy], ret: .bytesTy },
@@ -21152,6 +21153,9 @@ export extend Machine {
     if d == \'%floatBits\' { return .int(floatBits(floatOf(a))) }
     if d == \'%floatBits32\' { return .int(floatBits32(float32Of(a))) }
     if d == \'%floatFromBits\' { return .float(floatFromBits(intOf(a))) }
+    if d == \'%floatFromBits32\' {
+      return .float32(floatFromBits32(intOf(a)))
+    }
     if d == \'%floatHex\' { return .bytes(floatHex(floatOf(a))) }
     if d == \'%readFd\' { return .bytes(readFd(intOf(a))) }
     if d == \'%readSome\' { return .bytes(readSome(intOf(a))) }

@@ -1927,3 +1927,15 @@ hash of a float is its bits, with one for every NaN, and a map takes two
 keys for one when their hashes are the same and they are `==`, or neither
 is `==` to itself. Each entry keeps its hash, so none is worked out
 twice.
+
+"Add `x.isZero`, `x.isInfinite`, `x.isNaN` and other instance attributes
+and static constants like Swift (GET'em ALL!)", so that the hash of a
+float would read `.isNaN ? Self::nan.bits() : .bits()`, as it now does.
+A float has Swift's `isZero` to `isCanonical`, `floatingPointClass`,
+`magnitude`, the bit patterns, `significandWidth`, `binade`, `ulp`,
+`nextUp`, `nextDown` and `signalingNaN`, which needed a way to make a
+Float32 of its bits. `sign`, `exponent` and `significand` were already
+tsugi's own integers, which make the float again; asked, Dan kept them.
+The trait `FloatingPoint` was to ask for `isNaN` and three more, until
+a test's own float type stopped compiling; for a patch release Dan left
+the trait alone, and TODO.md has it for 0.4.0.

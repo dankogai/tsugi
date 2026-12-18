@@ -105,8 +105,16 @@ say(JSON(sion: sion[String('nope')]).error)
 // What is not a SION says where and why.
 for bad in [
   '', '[1, 2', '[1: 2, 3]', '[1, 2: 3]', '[:', 'nil nil', 'abc', '1x',
-  '.Data(1)', '.Data("*")', '.Date("x")', '.Ext("AA==" ', '"abc', '{}',
-  '"\\u{110000000}"', '"\\q"', '[,]',
+  '.Data(1)', '.Data("*")', '.Date("x")', '.Ext("AA==" ', '"abc', '{',
+  '"\\u{110000000}"', '"\\x4"', '[,]', '{a 1}', '{1: 2}', '[1 /* open',
 ] {
   say(SION::parse(bad).error)
+}
+// JSON, and JSON5, is read as a SION too: an object is a dictionary
+// whose keys are texts.
+for five in [
+  '{}', '{"a": [1, 2.5, null]}', '{a: \'b\', c: [Infinity, NaN,],}',
+  '"\\q\\x41"', '[.5, +1, 0x1F] /* hex */ // end',
+] {
+  say(SION::parse(five))
 }

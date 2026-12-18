@@ -2042,3 +2042,21 @@ no way to give a choice a second name, so Dan chose to add one,
 value. A property `.text` cannot sit beside `.text()`, which writes the
 value, so `.string` stays the text as an Option, and `.kind` keeps the
 names of SION's and JSON's own kinds.
+
+"Isn't that possible for SION and JSON to assign values without
+explicitly state the type?" It was, for a value written out: `sion[1] =
+true` makes a `.bool` as a literal does wherever a SION is wanted. What
+was not was `sion[2] **= 0` and `sion[3] += 1.0`, since a SION had no
+arithmetic. "Add the operators." Dan chose that two `.int`s work as two
+`Int64`s, in floats where those would trap; that any other kind be an
+`.error(.notArithmetic(kind))`, never a trap; and that `+` add numbers
+only, as it does everywhere else in tsugi.
+
+"Let SION and JSON constructors accept JSON5 (but not output). The
+Postel law prevails on us." So both readers take what JSON5 adds to
+JSON, and a SION takes JSON's objects besides, while what either writes
+stays as strict as it was. And "make use of `` ` ``, `"""` and `'''` in
+the documents, especially SION and JSON": their examples had their JSON
+in double quotes, every inner quote escaped, and now have it in
+backticks, in `"""` over several lines, or in `'''`; and assign
+`sion["name"] = "ada"` where they spelled out `.text("ada")`.

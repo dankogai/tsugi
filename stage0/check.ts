@@ -3952,12 +3952,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         : undefined;
       // `x + 0.5` of a type whose `fromReal` takes integers is of what
       // `0.5` is where a value of the type is wanted.
+      // And `j + 1` of one whose `fromReal` takes floats, of what `1` is
+      // there, where the type says so with a `fromIntegerLiteral`.
       if (
         floating(e) && wants !== undefined &&
         (isInteger(wants) || isBig(wants)) &&
         info.fns.has(t.name + "::fromFloatLiteral")
       ) {
         name = "fromFloatLiteral";
+      } else if (
+        !floating(e) && wants !== undefined && isFloat(wants) &&
+        info.fns.has(t.name + "::fromIntegerLiteral")
+      ) {
+        name = "fromIntegerLiteral";
       } else if (wants !== undefined) expr(e, wants);
     }
     const callee: Expr = {
@@ -3991,7 +3998,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       if (
         floating(e)
           ? !whole || info.fns.has(t.name + "::fromFloatLiteral")
-          : !isFloat(wants)
+          : !isFloat(wants) ||
+            info.fns.has(t.name + "::fromIntegerLiteral")
       ) return;
     } else if (of === undefined || showType(of) === showType(wants)) return;
     fail(

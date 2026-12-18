@@ -2486,6 +2486,11 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `JSON::fromString(text)` read a `Text` or `Bytes`;
   `JSON::stringify(json, space: n)` and `json.text()` write a `Text`.
   `SION` has the same six.
+- Both read [JSON5](https://json5.org/) as well: comments, a comma
+  after the last value, keys without quotes, strings in `'`, and
+  numbers such as `+1`, `.5`, `0x1F`, `Infinity` and `NaN`. A `SION`
+  reads JSON's objects as dictionaries, and `null` as `nil`. What is
+  written is strict JSON, or SION.
 - Reading does not fail. Text that is neither is
   `.error(.syntax(why))`, where `why` begins with the number of the byte
   it stopped at.
@@ -2502,6 +2507,11 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   the `Text` of a `.text`, since `.text()` writes the value, and
   `json.object` and `sion.dictionary` are `.dict` by their old names.
   `.isNil`, `.kind`, `.count` and `.removing(key)` are for both.
+- `+`, `-`, `*`, `/`, `%` and `**`, and `-` and `+` before a value, of
+  numbers: of two `.int`s of a `SION` as of two `Int64`s, but in floats
+  where those would trap, and of any other kind
+  `.error(.notArithmetic(kind))`, with an `.error` handed on. A number
+  beside one is made one, by `fromReal`: `sion + 1`, `json * x`.
 - `sion.toJSON()`, `JSON(sion: sion)`, `json.toSION()` and
   `SION(json: json)` go between the two, and `response.json()` reads the
   body of what `fetch` answered.

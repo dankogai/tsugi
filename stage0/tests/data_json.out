@@ -59,22 +59,34 @@ some(syntax(0: the text ends where a value is due))
 some(syntax(5: expected `,` or `]`))
 some(syntax(3: expected `,` or `]`))
 some(syntax(5: expected `:` after a key))
-some(syntax(1: expected a key in quotes))
-some(syntax(8: expected a key in quotes))
-some(syntax(3: expected a value))
 some(syntax(0: expected a value))
-some(syntax(1: more text after the value))
-some(syntax(2: expected a digit after `.`))
 some(syntax(2: expected a digit in the exponent))
 some(syntax(1: expected a digit))
-some(syntax(0: expected a value))
-some(syntax(0: expected a value))
 some(syntax(4: a string without its closing quote))
-some(syntax(1: an escape that is none))
+some(syntax(3: expected two hexadecimal digits))
 some(syntax(3: expected four hexadecimal digits))
-some(syntax(0: expected a value))
 some(syntax(4: more text after the value))
-some(syntax(0: expected a value))
-some(syntax(2: a control character in a string))
+some(syntax(2: a line break in a string))
 some(syntax(5: more text after the value))
+some(syntax(1: expected a value))
+some(syntax(1: expected a key))
+some(syntax(3: a comment without its `*/`))
+some(syntax(2: a string without its closing quote))
+some(syntax(3: expected `:` after a key))
+{"a":1}
+{"a":1}
+[1]
+1
+1
+1
+0.5
+"a"
+null
+null
+31
+-255
+"qA\u000b"
+[1,3]
+{"$a_1":"say \"hi\""}
+"ab"
 some(syntax(513: arrays more than 512 deep))

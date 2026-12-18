@@ -78,13 +78,23 @@ say(JSON::parse('[1, 2]') == JSON::parse('[2, 1]'))
 say(JSON::parse('null') == nil)
 say(JSON::parse('"1"') != JSON::parse('1'))
 
-// What is not JSON says where and why.
+// What is neither JSON nor JSON5 says where and why.
 for bad in [
-  '', '[1, 2', '[1 2]', '{"a" 1}', '{a: 1}', '{"a": 1,}', '[1,]', 'nul',
-  '01', '1.', '1e', '-', '+1', '.5', '"abc', '"\\x"', '"\\u12g4"', '\'a\'',
-  '[1] 2', 'NaN', '"a\nb"', 'true false',
+  '', '[1, 2', '[1 2]', '{"a" 1}', 'nul', '1e', '-', '"abc', '"\\x"',
+  '"\\u12g4"', '[1] 2', '"a\nb"', 'true false', '[,]', '{1: 2}',
+  '[1 /* open', '\'a', '{a b: 1}',
 ] {
   say(JSON::parse(bad).error)
+}
+// What JSON5 has beside JSON is read too, as the law of Postel would
+// have it: comments, commas at the end, keys without quotes, strings in
+// single quotes with more escapes, and more ways to write a number.
+for five in [
+  '{a: 1}', '{"a": 1,}', '[1,]', '01', '1.', '+1', '.5', '\'a\'', 'NaN',
+  '-Infinity', '0x1F', '-0xff', '"\\q\\x41\\v"', '[1, /* two */ 3] // end',
+  '{$a_1: \'say "hi"\'}', '"a\\\nb"',
+] {
+  say(JSON::parse(five))
 }
 var deep = ''
 for k in 0 ..< 600 { deep = deep ++ '[' }

@@ -41,6 +41,24 @@ that a program has to be changed too; this file will say how.
 - `.other = .choice` among the choices of a union or an `enum` gives a
   choice another name, which makes and matches the same value: a choice
   can be renamed and the name it had kept.
+- `+`, `-`, `*`, `/`, `%` and `**`, and `-` and `+` before a value, of
+  a `SION` and a `JSON` that hold numbers, and so `+=` and the others:
+  `sion["count"] += 1`. Two `.int`s are as two `Int64`s, but worked out
+  in floats where those would trap; any other kind is
+  `.error(.notArithmetic(kind))`, a new choice of `SIONError` and
+  `JSONError`, so nothing stops the program. A number beside one is made
+  one, `sion * k` of an `Int64` `k`.
+- An integer written out beside a type whose `fromReal` takes floats is
+  made one by the type's `fromIntegerLiteral`, if it has that, as a
+  float written out is by `fromFloatLiteral` where `fromReal` takes
+  integers: so `json + 1`.
+- `JSON(text:)`, `SION(text:)` and the other ways to read one take
+  [JSON5](https://json5.org/) too, as Postel's law would have it:
+  comments, `//` and `/* */`, a comma after the last value, keys
+  without quotes, strings in `'` with JSON5's escapes and lines joined
+  by `\`, numbers such as `+1`, `.5`, `5.` and `0x1F`, `Infinity` and
+  `NaN`, and the spaces of Unicode. A SION reads JSON's objects and
+  `null` as well. What is written is JSON, or SION, as before.
 
 ### Changed
 

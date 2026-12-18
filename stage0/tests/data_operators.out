@@ -1,0 +1,12 @@
+[nil,true,-2,0x1p0,"",[],[:]]
+3 1 0x1.cp+1 0x1p+1 inf
+-7 7 343 0 inf
+0x1p+63 0x1p+64 0x1p+63
+-0x0p0 0x1.ap+2 8 128 0x1.1p+3
+21 -4
+some(notArithmetic(String)) some(notArithmetic(Nil)) some(notArithmetic(Dictionary))
+some(indexOutOfRange(9)) some(notArithmetic(Bool)) some(notArithmetic(Array))
+{"a":19.5,"b":"x"} 4.875 -19.5 380.25 5.5
+some(notArithmetic(String)) some(keyNonexistent("c"))
+some(inf)
+48.75 20.5

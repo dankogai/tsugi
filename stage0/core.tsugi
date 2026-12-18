@@ -22088,6 +22088,36 @@ let dataQuote(var out:[Byte], s:Bytes) {
   out.push(Byte(34))
 }
 
+// How many bytes of a space are at `i`, as JavaScript, and so JSON5,
+// takes them: a tab, a vertical tab, a form feed, a space, the breaks of
+// lines, and U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F,
+// U+205F, U+3000 and U+FEFF; 0 where there is none.
+let dataSpace(s:Bytes, i:I64):I64 {
+  let c = I64(s[i])
+  if c == 32 || (c >= 9 && c <= 13) { return 1 }
+  if c < 0xc2 || i + 1 >= s.count { return 0 }
+  let d = I64(s[i + 1])
+  if c == 0xc2 { return if d == 0xa0 { 2 } else { 0 } }
+  if i + 2 >= s.count { return 0 }
+  let e = I64(s[i + 2])
+  if c == 0xe1 && d == 0x9a && e == 0x80 { return 3 }
+  if c == 0xe2 && d == 0x80 &&
+    (e <= 0x8a || e == 0xa8 || e == 0xa9 || e == 0xaf) {
+    return 3
+  }
+  if c == 0xe2 && d == 0x81 && e == 0x9f { return 3 }
+  if c == 0xe3 && d == 0x80 && e == 0x80 { return 3 }
+  if c == 0xef && d == 0xbb && e == 0xbf { return 3 }
+  0
+}
+
+// Whether `c` may begin a key of JSON5 without quotes: a letter, `$`,
+// `_`, or a byte of a character past ASCII.
+let dataLetter(c:I64):Bool {
+  (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c == 36 || c == 95 ||
+    c >= 0x80
+}
+
 // Whether `c` may be part of a number or a word of a SION.
 let dataWord(c:I64):Bool {
   isDigit(c) || (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c == 43 ||
@@ -22180,19 +22210,48 @@ extend DataReader {
   // The byte that is next, or -1 at the end.
   let .peek:I64 { if .i < .s.count { I64(.s[.i]) } else { -1 } }
 
-  // Past spaces, and the comments of a SION.
+  // Past spaces and comments, `//` to the end of the line and `/* */`,
+  // which JSON5 has. Its spaces are JavaScript's: a tab, a vertical tab,
+  // a form feed, the breaks of lines, and the spaces of Unicode.
   var .skip() {
     while .i < .s.count {
       let c = I64(.s[.i])
-      if c == 32 || c == 9 || c == 10 || c == 13 {
-        .i += 1
-      } else if .sion && c == 47 && .i + 1 < .s.count &&
-        I64(.s[.i + 1]) == 47 {
+      let n = dataSpace(.s, .i)
+      if n > 0 {
+        .i += n
+      } else if c == 47 && .i + 1 < .s.count && I64(.s[.i + 1]) == 47 {
         while .i < .s.count && I64(.s[.i]) != 10 { .i += 1 }
+      } else if c == 47 && .i + 1 < .s.count && I64(.s[.i + 1]) == 42 {
+        let from = .i
+        .i += 2
+        while .i + 1 < .s.count &&
+          !(I64(.s[.i]) == 42 && I64(.s[.i + 1]) == 47) {
+          .i += 1
+        }
+        if .i + 1 >= .s.count {
+          .i = from
+          .fail('a comment without its `*/`')
+          return
+        }
+        .i += 2
       } else {
         break
       }
     }
+  }
+
+  // A name without quotes, as a key of JSON5 is: letters, digits, `$`
+  // and `_`, not beginning with a digit; any character past ASCII is
+  // taken for a letter.
+  var .unquotedKey():Bytes {
+    let from = .i
+    while .i < .s.count {
+      let c = I64(.s[.i])
+      if !(dataLetter(c) || (isDigit(c) && .i > from)) { break }
+      .i += 1
+    }
+    if .i == from { .fail('expected a key') }
+    .s.slice(from, .i)
   }
 
   // Whether `word` is next; it is passed if so.
@@ -22284,9 +22343,13 @@ extend DataReader {
     high
   }
 
-  // A string in quotes, from its first quote: its UTF-8.
+  // A string in quotes, `"` or `'`, from its first quote: its UTF-8.
+  // Beside JSON's escapes are JSON5's: `\'`, `\v`, `\0`, `\x` and two
+  // hexadecimal digits, a backslash before a line break, which leaves
+  // both out, and one before any other character, which is that one.
   var .quoted():Bytes {
     var out:[Byte] = []
+    let quote = I64(.s[.i])
     .i += 1
     while true {
       if .i >= .s.count {
@@ -22294,12 +22357,12 @@ extend DataReader {
         return ''
       }
       let c = I64(.s[.i])
-      if c == 34 {
+      if c == quote {
         .i += 1
         break
       }
-      if c < 32 && !.sion {
-        .fail('a control character in a string')
+      if (c == 10 || c == 13) && !.sion {
+        .fail('a line break in a string')
         return ''
       }
       .i += 1
@@ -22309,8 +22372,15 @@ extend DataReader {
       }
       let e = .peek
       .i += 1
-      if e == 34 || e == 92 || e == 47 {
-        out.push(Byte(e))
+      if e < 0 {
+        .fail('a string without its closing quote')
+        return ''
+      } else if e == 10 {
+      } else if e == 13 {
+        if .peek == 10 { .i += 1 }
+      } else if e == 0xe2 && .i + 1 < .s.count && I64(.s[.i]) == 0x80 &&
+        (I64(.s[.i + 1]) == 0xa8 || I64(.s[.i + 1]) == 0xa9) {
+        .i += 2
       } else if e == 98 {
         out.push(Byte(8))
       } else if e == 102 {
@@ -22321,37 +22391,70 @@ extend DataReader {
         out.push(Byte(13))
       } else if e == 116 {
         out.push(Byte(9))
-      } else if e == 48 && .sion {
+      } else if e == 118 {
+        out.push(Byte(11))
+      } else if e == 48 {
         out.push(Byte(0))
+      } else if e == 120 {
+        let high = if .i < .s.count { hexValue(I64(.s[.i])) } else { -1 }
+        let low = if .i + 1 < .s.count {
+          hexValue(I64(.s[.i + 1]))
+        } else {
+          -1
+        }
+        if high < 0 || low < 0 {
+          .fail('expected two hexadecimal digits')
+          return ''
+        }
+        .i += 2
+        utf8Push(var out, high * 16 + low)
       } else if e == 117 {
         let cp = .escaped()
         if .failed { return '' }
         utf8Push(var out, cp)
       } else {
-        .i -= 2
-        .fail('an escape that is none')
-        return ''
+        out.push(Byte(e))
       }
     }
     utf8Repaired(bytes(out))
   }
 
-  // A number as JSON writes one.
+  // A number as JSON writes one, or JSON5: with `+` before it, in
+  // hexadecimal after `0x`, with nothing before or after its point,
+  // `.5` and `5.`, and `Infinity` and `NaN`.
   var .jsonNumber():F64 {
     let from = .i
-    if .peek == 45 { .i += 1 }
-    if .peek == 48 {
+    var sign = 1.0
+    if .peek == 45 || .peek == 43 {
+      if .peek == 45 { sign = -1.0 }
       .i += 1
-    } else if .digits() == 0 {
-      .fail('expected a digit')
-      return 0.0
     }
-    if .peek == 46 {
-      .i += 1
-      if .digits() == 0 {
-        .fail('expected a digit after `.`')
+    if .takes('Infinity') { return sign * F64::infinity }
+    if .takes('NaN') { return F64::nan }
+    if .peek == 48 && .i + 1 < .s.count &&
+      (I64(.s[.i + 1]) == 120 || I64(.s[.i + 1]) == 88) {
+      .i += 2
+      var n = 0.0
+      var count = 0
+      while hexValue(.peek) >= 0 {
+        n = n * 16.0 + F64(hexValue(.peek))
+        .i += 1
+        count += 1
+      }
+      if count == 0 {
+        .fail('expected a hexadecimal digit')
         return 0.0
       }
+      return sign * n
+    }
+    var count = .digits()
+    if .peek == 46 {
+      .i += 1
+      count += .digits()
+    }
+    if count == 0 {
+      .fail('expected a digit')
+      return 0.0
     }
     if .peek == 101 || .peek == 69 {
       .i += 1
@@ -22369,11 +22472,13 @@ extend DataReader {
     let c = .peek
     if c == 123 { return .jsonObject() }
     if c == 91 { return .jsonArray() }
-    if c == 34 { return JSON.text(textOf(.quoted())) }
+    if c == 34 || c == 39 { return JSON.text(textOf(.quoted())) }
     if .takes('true') { return JSON.bool(true) }
     if .takes('false') { return JSON.bool(false) }
     if .takes('null') { return nil }
-    if c == 45 || isDigit(c) { return JSON.number(.jsonNumber()) }
+    if c == 45 || c == 43 || c == 46 || c == 73 || c == 78 || isDigit(c) {
+      return JSON.number(.jsonNumber())
+    }
     .fail(if c < 0 { 'the text ends where a value is due' } else {
       'expected a value'
     })
@@ -22399,6 +22504,12 @@ extend DataReader {
         }
         .i += 1
         if c == 93 { break }
+        // JSON5 has a comma after the last.
+        .skip()
+        if .peek == 93 {
+          .i += 1
+          break
+        }
       }
     }
     .depth -= 1
@@ -22415,11 +22526,16 @@ extend DataReader {
     } else {
       while true {
         .skip()
-        if .peek != 34 {
-          .fail('expected a key in quotes')
-          return nil
+        // JSON5 has a comma after the last, and keys without quotes.
+        if .peek == 125 {
+          .i += 1
+          break
         }
-        let key = textOf(.quoted())
+        let key = textOf(if .peek == 34 || .peek == 39 {
+          .quoted()
+        } else {
+          .unquotedKey()
+        })
         if .failed { return nil }
         .skip()
         if .peek != 58 {
@@ -22458,6 +22574,17 @@ extend DataReader {
     }
     if let n = dataInt(word) { return SION.int(n) }
     if dataFloat(word) { return SION.float(F64(word)) }
+    // JSON5's.
+    let signed = I64(word[0]) == 45 || I64(word[0]) == 43
+    let rest = if signed { word.slice(1, word.count) } else { word }
+    if rest == 'Infinity' {
+      return SION.float(if I64(word[0]) == 45 {
+        -F64::infinity
+      } else {
+        F64::infinity
+      })
+    }
+    if rest == 'NaN' { return SION.float(F64::nan) }
     .i = from
     .fail('expected a value')
     nil
@@ -22493,10 +22620,11 @@ extend DataReader {
     .skip()
     let c = .peek
     if c == 91 { return .sionList() }
-    if c == 34 { return SION.text(textOf(.quoted())) }
+    if c == 123 { return .sionObject() }
+    if c == 34 || c == 39 { return SION.text(textOf(.quoted())) }
     if .takes('true') { return SION.bool(true) }
     if .takes('false') { return SION.bool(false) }
-    if .takes('nil') { return nil }
+    if .takes('nil') || .takes('null') { return nil }
     if .takes('.Data(') { return .sionData(false) }
     if .takes('.Ext(') { return .sionData(true) }
     if .takes('.Date(') {
@@ -22568,6 +22696,46 @@ extend DataReader {
     .depth -= 1
     if keyed { SION.dict(fields) } else { SION.array(items) }
   }
+
+  // An object of JSON's, or JSON5's, `{"a": 1}`: a dictionary whose keys
+  // are texts.
+  var .sionObject():SION {
+    var fields:[SION:SION] = [:]
+    .i += 1
+    if !.deeper() { return nil }
+    while true {
+      .skip()
+      if .peek == 125 {
+        .i += 1
+        break
+      }
+      let key = textOf(if .peek == 34 || .peek == 39 {
+        .quoted()
+      } else {
+        .unquotedKey()
+      })
+      if .failed { return nil }
+      .skip()
+      if .peek != 58 {
+        .fail('expected `:` after a key')
+        return nil
+      }
+      .i += 1
+      let value = .sionValue()
+      if .failed { return nil }
+      fields[SION.text(key)] = value
+      .skip()
+      let c = .peek
+      if c != 125 && c != 44 {
+        .fail('expected `,` or `}`')
+        return nil
+      }
+      .i += 1
+      if c == 125 { break }
+    }
+    .depth -= 1
+    SION.dict(fields)
+  }
 }
 
 // ---- JSON ----
@@ -22582,6 +22750,8 @@ union JSONError {
   .indexOutOfRange(I64),
   // `object[key]` where the object has no such key.
   .keyNonexistent(Text),
+  // `a + b`, or another operator, of a value that is no number: its kind.
+  .notArithmetic(Text),
 }
 
 extend JSONError:Printable {
@@ -22595,6 +22765,7 @@ extend JSONError:Printable {
         dataQuote(var quoted, key._bytes)
         'keyNonexistent(' ++ bytes(quoted) ++ ')'
       }
+      .notArithmetic(kind) => 'notArithmetic(' ++ kind._bytes ++ ')',
     })
   }
 }
@@ -22904,6 +23075,8 @@ union SIONError {
   .indexOutOfRange(I64),
   // The key, as a SION writes it.
   .keyNonexistent(Text),
+  // `a + b`, or another operator, of a value that is no number: its kind.
+  .notArithmetic(Text),
 }
 
 extend SIONError:Printable {
@@ -22913,6 +23086,7 @@ extend SIONError:Printable {
       .notSubscriptable(kind) => 'notSubscriptable(' ++ kind._bytes ++ ')',
       .indexOutOfRange(i) => 'indexOutOfRange(' ++ i.text()._bytes ++ ')',
       .keyNonexistent(key) => 'keyNonexistent(' ++ key._bytes ++ ')',
+      .notArithmetic(kind) => 'notArithmetic(' ++ kind._bytes ++ ')',
     })
   }
 }
@@ -23348,6 +23522,7 @@ extend JSON {
         .notSubscriptable(kind) => .notSubscriptable(kind),
         .indexOutOfRange(i) => .indexOutOfRange(i),
         .keyNonexistent(key) => .keyNonexistent(key),
+        .notArithmetic(kind) => .notArithmetic(kind),
       }),
       nil => nil,
       .bool(b) => .bool(b),
@@ -23388,6 +23563,7 @@ extend SION {
         .notSubscriptable(kind) => .notSubscriptable(kind),
         .indexOutOfRange(i) => .indexOutOfRange(i),
         .keyNonexistent(key) => .keyNonexistent(key),
+        .notArithmetic(kind) => .notArithmetic(kind),
       }),
       nil => nil,
       .bool(b) => .bool(b),
@@ -26180,6 +26356,117 @@ extend SION {
     var out:[Byte] = []
     if let .dict(fields) = self { tomlTable(var out, fields, '') }
     textOf(bytes(out))
+  }
+}
+
+// ---- Arithmetic of JSON and SION ----
+//
+// `+`, `-`, `*`, `/`, `%`, `**` and `-` before a value, of numbers. Of
+// two `.int`s of a SION it is as of two Int64s, and where those would
+// trap, on overflow or a division by zero, it is worked out in floats
+// instead. Of any other kind it is an `.error(.notArithmetic(kind))`, and
+// an `.error` is handed on: nothing here stops the program.
+
+// `x` and `y` as `op` says: 0 to 5 are `+`, `-`, `*`, `/`, `%` and `**`.
+let dataFloatOp(x:F64, y:F64, op:I64):F64 {
+  if op == 0 { x + y } else if op == 1 { x - y } else if op == 2 {
+    x * y
+  } else if op == 3 { x / y } else if op == 4 { x % y } else { x ** y }
+}
+
+let sionIntOp(x:I64, y:I64, op:I64):SION {
+  let r:Result<I64, ArithmeticError> = if op == 0 {
+    x.plusChecked(y)
+  } else if op == 1 {
+    x.minusChecked(y)
+  } else if op == 2 {
+    x.timesChecked(y)
+  } else if op == 3 {
+    x.divChecked(y)
+  } else if op == 4 {
+    x.remChecked(y)
+  } else {
+    x.powChecked(y)
+  }
+  match r {
+    .ok(n) => SION.int(n),
+    .err(_) => SION.float(dataFloatOp(F64(x), F64(y), op)),
+  }
+}
+
+let sionOp(a:SION, b:SION, op:I64):SION {
+  if let e = a.error { return SION.error(e) }
+  if let e = b.error { return SION.error(e) }
+  match a {
+    .int(x) => match b {
+      .int(y) => sionIntOp(x, y, op),
+      .float(y) => SION.float(dataFloatOp(F64(x), y, op)),
+      _ => SION.error(SIONError.notArithmetic(b.kind)),
+    },
+    .float(x) => match b {
+      .int(y) => SION.float(dataFloatOp(x, F64(y), op)),
+      .float(y) => SION.float(dataFloatOp(x, y, op)),
+      _ => SION.error(SIONError.notArithmetic(b.kind)),
+    },
+    _ => SION.error(SIONError.notArithmetic(a.kind)),
+  }
+}
+
+let jsonOp(a:JSON, b:JSON, op:I64):JSON {
+  if let e = a.error { return JSON.error(e) }
+  if let e = b.error { return JSON.error(e) }
+  if let x = a.number {
+    if let y = b.number { return JSON.number(dataFloatOp(x, y, op)) }
+    return JSON.error(JSONError.notArithmetic(b.kind))
+  }
+  JSON.error(JSONError.notArithmetic(a.kind))
+}
+
+extend SION {
+  // A number beside a SION in `+` and the other operators is made one:
+  // an integer an `.int`, and one written with a point a `.float`.
+  let ::fromReal(n:I64):SION { .int(n) }
+  let .plus(b:SION):SION { sionOp(self, b, 0) }
+  let .minus(b:SION):SION { sionOp(self, b, 1) }
+  let .times(b:SION):SION { sionOp(self, b, 2) }
+  let .div(b:SION):SION { sionOp(self, b, 3) }
+  let .rem(b:SION):SION { sionOp(self, b, 4) }
+  let ::(infix **)(lhs:SION, rhs:SION):SION { sionOp(lhs, rhs, 5) }
+  let .unaryMinus():SION {
+    match self {
+      .float(x) => SION.float(-x),
+      _ => sionOp(SION.int(0), self, 1),
+    }
+  }
+  let .unaryPlus():SION {
+    match self {
+      .int(_) => self,
+      .float(_) => self,
+      _ => sionOp(SION.int(0), self, 0),
+    }
+  }
+}
+
+extend JSON {
+  // A number beside a JSON in `+` and the other operators is made one.
+  let ::fromReal(x:F64):JSON { .number(x) }
+  let .plus(b:JSON):JSON { jsonOp(self, b, 0) }
+  let .minus(b:JSON):JSON { jsonOp(self, b, 1) }
+  let .times(b:JSON):JSON { jsonOp(self, b, 2) }
+  let .div(b:JSON):JSON { jsonOp(self, b, 3) }
+  let .rem(b:JSON):JSON { jsonOp(self, b, 4) }
+  let ::(infix **)(lhs:JSON, rhs:JSON):JSON { jsonOp(lhs, rhs, 5) }
+  let .unaryMinus():JSON {
+    match self {
+      .number(x) => JSON.number(-x),
+      _ => jsonOp(JSON.number(0.0), self, 1),
+    }
+  }
+  let .unaryPlus():JSON {
+    match self {
+      .number(_) => self,
+      _ => jsonOp(JSON.number(0.0), self, 0),
+    }
   }
 }
 

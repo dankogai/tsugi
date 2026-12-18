@@ -1,0 +1,32 @@
+// `+`, `-`, `*`, `/`, `%`, `**` and `-` before a value, of a SION and of
+// a JSON. Two `.int`s are as two Int64s, but a float where those would
+// trap; any other kind is an `.error(.notArithmetic(kind))`.
+let main() {
+  var sion = SION(text: '[nil, false, 0, 0e0, "", [], [:]]')
+  sion[1] = true
+  sion[2] **= 0
+  sion[3] += 1.0
+  sion[2] -= 3
+  say(sion)
+  let n:SION = 7
+  say(n / 2, ' ', n % 2, ' ', n / 2.0, ' ', n % 2.5, ' ', n / 0)
+  say(-n, ' ', +n, ' ', n ** 3, ' ', n ** -1, ' ', SION.int(0) ** -1)
+  let big:SION = 9223372036854775807
+  say(big + 1, ' ', big * 2, ' ', -SION.int(-9223372036854775807 - 1))
+  let z:SION = 0.0
+  say(-z, ' ', n - 0.5, ' ', 1 + n, ' ', 2 ** n, ' ', n + 1.5)
+  let k = 3
+  say(n * k, ' ', k - n)
+  say((sion[4] + 1).error, ' ', (sion[0] * n).error, ' ', (n - sion[6]).error)
+  say((sion[9] + 1).error, ' ', (-sion[1]).error, ' ', (+sion[5]).error)
+  var j = JSON(text: '{"a": 1, "b": "x"}')
+  let a = String('a')
+  j[a] += 1
+  j[a] *= 10
+  j[a] -= 0.5
+  say(j, ' ', j[a] / 4, ' ', -j[a], ' ', j[a] ** 2, ' ', j[a] % 7)
+  say((j[String('b')] - 1).error, ' ', (j[String('c')] + 1).error)
+  say((j[a] / 0).number)
+  let x = 2.5
+  say(j[a] * x, ' ', 1 + j[a])
+}

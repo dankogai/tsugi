@@ -828,8 +828,8 @@ let firstUser<T:Keyed>(doc:T):T { doc["users"][0] }
 let rename<T:Keyed>(var doc:T, to:T) { doc["users"][0] = to }
 
 let main() {
-  var json = JSON::parse("{\"users\": [\"ann\", \"bob\"]}")
-  var sion = SION::parse("[\"users\": [\"cy\", \"di\"]]")
+  var json = JSON::parse(`{"users": ["ann", "bob"]}`)
+  var sion = SION::parse(`["users": ["cy", "di"]]`)
   say("0: ", (firstUser(json), firstUser(sion)))
   rename(var json, to: "zoe")
   rename(var sion, to: "zed")

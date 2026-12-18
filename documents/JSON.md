@@ -6,11 +6,11 @@ text, reached into with `[]`, changed the same way, and written back.
 
 ```typescript
 let main() {
-  var json = JSON::parse("{\"name\": \"tsugi\", \"tags\": [\"wasm\"]}")
+  var json = JSON::parse(`{"name": "tsugi", "tags": ["wasm"]}`)
   say("0: ", json["name"])
   say("1: ", json["tags"][0].string ?? "none")
-  json["tags"][1] = .text("wasi")
-  json["stars"] = .number(42.0)
+  json["tags"][1] = "wasi"
+  json["stars"] = 42
   say("2: ", json)
   say("3: ", json["tags"][5].error)
 }
@@ -142,8 +142,15 @@ let main() {
 
 - The text is a `Text` or [`Bytes`](Bytes.md).
 - It is JSON as [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)
-  has it, and nothing more: no comments, no comma after the last value,
-  no quotes but `"`.
+  has it, or [JSON5](https://json5.org/), which a program is given by
+  people more than JSON is: be liberal in what you take, as Postel's law
+  has it. So comments, `//` and `/* */`, are passed; there may be a
+  comma after the last value; a key may be a name without quotes,
+  `{name: 1}`; a string may be in `'`, with JSON5's escapes; and a
+  number may begin with `+` or a point, end with a point, be in
+  hexadecimal after `0x`, or be `Infinity` or `NaN`.
+- What is written is JSON alone, whatever was read: be conservative in
+  what you give.
 - Reading does not fail: text that is not JSON is an `.error` whose
   `.syntax` says where, in bytes from the start, and why.
 - An object keeps its keys in the order of the text. A key given twice
@@ -154,10 +161,20 @@ let main() {
 
 ```typescript
 let main() {
-  say("0: ", JSON::parse("[1, 2.5, \"three\", null]"))
+  say("0: ", JSON::parse(`[1, 2.5, "three", null]`))
   say("1: ", JSON(string: '{"bytes": true}'))
   say("2: ", JSON::parse("[1, 2").error)
-  say("3: ", JSON::parse("{'a': 1}").error)
+  say("3: ", JSON::parse("{1: 2}").error)
+  let five = '''
+// JSON5: what people write
+{
+  name: 'tsugi',     // a key without quotes, a string in '
+  version: +0.3,
+  mask: 0xff,
+  tags: ["wasm", "wasi",],
+}
+'''
+  say("4: ", JSON(text: five))
 }
 ```
 
@@ -165,7 +182,8 @@ let main() {
 0: [1,2.5,"three",null]
 1: {"bytes":true}
 2: some(syntax(5: expected `,` or `]`))
-3: some(syntax(1: expected a key in quotes))
+3: some(syntax(1: expected a key))
+4: {"name":"tsugi","version":0.3,"mask":255,"tags":["wasm","wasi"]}
 ```
 
 ## Reaching in
@@ -178,7 +196,7 @@ and looked at once at the end.
 
 ```typescript
 let main() {
-  let json = JSON::parse("{\"a\": [{\"b\": 1}, {\"b\": 2}]}")
+  let json = JSON::parse(`{"a": [{"b": 1}, {"b": 2}]}`)
   say("0: ", json["a"][1]["b"])
   say("1: ", json["a"][2]["b"].error)
   say("2: ", json["x"]["y"][0].error)
@@ -213,7 +231,7 @@ of another kind:
 
 ```typescript
 let main() {
-  let json = JSON::parse("{\"n\": 3, \"x\": 2.5, \"list\": [1, 2, 3]}")
+  let json = JSON::parse(`{"n": 3, "x": 2.5, "list": [1, 2, 3]}`)
   say("0: ", (json["n"].int, json["x"].int, json["x"].number, json["n"].string))
   say("1: ", (json.kind, json.count, json["list"].kind, json["list"].count))
   var sum = 0.0
@@ -232,7 +250,7 @@ let main() {
 3: ("list", "Array")
 ```
 
-A `JSONError` is one of four:
+A `JSONError` is one of five:
 
 | Choice                      | Says                                         |
 | --------------------------- | -------------------------------------------- |
@@ -240,6 +258,7 @@ A `JSONError` is one of four:
 | `.indexOutOfRange(Int64)`   | the array is not that long                   |
 | `.keyNonexistent(Text)`     | the object has no such key                   |
 | `.notSubscriptable(Text)`   | the value has no `[]` of that sort: its kind |
+| `.notArithmetic(Text)`      | the value is no number: its kind, see [Arithmetic](#arithmetic) |
 
 ## Changing
 
@@ -260,11 +279,12 @@ A `JSONError` is one of four:
 ```typescript
 let main() {
   var json:JSON = nil
-  json["user"]["name"] = .text("ada")
-  json["user"]["langs"][1] = .text("tsugi")
-  json["count"] = .number((json["count"].number ?? 0.0) + 1.0)
+  json["user"]["name"] = "ada"
+  json["user"]["langs"][1] = "tsugi"
+  json["count"] = 0
+  json["count"] += 1
   say("0: ", json)
-  json["count"]["x"] = .bool(true)
+  json["count"]["x"] = true
   say("1: ", json["count"])
   say("2: ", json.removing("user"))
 }
@@ -275,6 +295,37 @@ let main() {
 1: 1
 2: {"count":1}
 ```
+
+## Arithmetic
+
+`+`, `-`, `*`, `/`, `%` and `**`, and `-` and `+` before a value, work on
+the numbers of a JSON, and so do `+=` and the others.
+
+```typescript
+let main() {
+  var json = JSON(text: `{"count": 7, "rate": 0.5, "name": "ada"}`)
+  json["count"] += 1
+  json["rate"] *= json["count"]
+  say("0: ", json)
+  say("1: ", (json["count"] / 3, json["count"] % 3, json["rate"] ** 2))
+  say("2: ", (json["name"] + 1).error)
+}
+```
+
+```text
+0: {"count":8,"rate":4,"name":"ada"}
+1: (2.6666666666666665, 2, 16)
+2: some(notArithmetic(String))
+```
+
+- A number is a float, so it is worked out as floats are: `1 / 0` is
+  infinite, which JSON writes `null`.
+- A number beside a JSON is made one, written out or not: `json + 1`,
+  `json * x` of a `Float64` `x`.
+- Any other kind is not added: the result is
+  `.error(.notArithmetic(kind))`, of the first that is not a number. An
+  `.error` is handed on, and nothing stops the program. `+` does not
+  join strings.
 
 ## Writing
 
@@ -290,7 +341,7 @@ let main() {
 
 ```typescript
 let main() {
-  let json = JSON::parse("{\"a\": [1, {\"b\": null}], \"c\": \"\\u00e9\\n\"}")
+  let json = JSON::parse(`{"a": [1, {"b": null}], "c": "\\u00e9\\n"}`)
   say("0: ", JSON::stringify(json))
   say("1: ", JSON::stringify(json, space: 2))
 }
@@ -319,8 +370,8 @@ one of `-0.0`, which are two, as [float keys](Dict.md#float-keys) are.
 
 ```typescript
 let main() {
-  let a = JSON::parse("{\"x\": 1, \"y\": [1, 2]}")
-  let b = JSON::parse("{\"y\": [1, 2], \"x\": 1.0}")
+  let a = JSON::parse(`{"x": 1, "y": [1, 2]}`)
+  let b = JSON::parse(`{"y": [1, 2], "x": 1.0}`)
   say("0: ", a == b)
   say("1: ", a["y"] == JSON::parse("[2, 1]"))
   say("2: ", a["z"] == nil)
@@ -342,7 +393,7 @@ every object in it in order, that of their code points, and
 
 ```typescript
 let main() {
-  let json = JSON::parse("{\"b\": 1, \"a\": {\"z\": null, \"y\": 2}, \"B\": 3}")
+  let json = JSON::parse(`{"b": 1, "a": {"z": null, "y": 2}, "B": 3}`)
   say("0: ", json.sorted())
   say("1: ", json.sorted(by: { k0, k1 in k0.lower() < k1.lower() }))
   say("2: ", json)
@@ -364,7 +415,7 @@ other value is an empty one.
 
 ```typescript
 let main() {
-  let json = JSON::parse("{\"name\": \"tsugi\", \"tags\": [\"wasm\", null]}")
+  let json = JSON::parse(`{"name": "tsugi", "tags": ["wasm", null]}`)
   for (key, value) in json { say("0: ", (key, value)) }
   for (key, value) in json["tags"] { say("1: ", (key.int ?? -1, value)) }
   say("2: ", json.map({ $0.key.string ?? "" }))
@@ -395,7 +446,7 @@ of its value, and its depth. `walk` makes one value of any type, and
 
 ```typescript
 let main() {
-  let json = JSON::parse("{\"a\": [1, 2.5, {\"b\": null}], \"c\": 4}")
+  let json = JSON::parse(`{"a": [1, 2.5, {"b": null}], "c": 4}`)
   say("0: ", json.walk({ _ in 1 }, { node, pairs, depth in
     pairs.reduce(0) { $0 + $1.value }
   }))

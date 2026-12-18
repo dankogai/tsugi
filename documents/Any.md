@@ -161,7 +161,7 @@ is `nil` where it is asked for.
 
 ```typescript
 let main() {
-  let settings = JSON::parse("{\"name\": \"tsugi\", \"port\": 8080}")
+  let settings = JSON::parse(`{"name": "tsugi", "port": 8080}`)
   say("0: ", settings["name"].string ?? "none")
   say("1: ", settings["port"].number ?? 0.0)
   say("2: ", settings["debug"].bool ?? false)

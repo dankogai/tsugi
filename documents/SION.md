@@ -8,11 +8,11 @@ for arrays and dictionaries alike.
 
 ```typescript
 let main() {
-  var sion = SION::parse("[\"name\": \"tsugi\", \"pi\": 0x1.921fb54442d18p+1]")
+  var sion = SION::parse(`["name": "tsugi", "pi": 0x1.921fb54442d18p+1]`)
   say("0: ", sion["name"])
   say("1: ", sion["pi"].float ?? 0.0)
-  sion["tags"][0] = .text("wasm")
-  sion[42] = .bool(true)
+  sion["tags"][0] = "wasm"
+  sion[42] = true
   say("2: ", sion)
   say("3: ", sion["tags"][5].error)
 }
@@ -144,17 +144,26 @@ let main() {
   float; so is an integer too large for an `Int64`.
 - A string is in double quotes, with the escapes of JSON and `\0` and
   `\u{1f600}` besides.
-- `//` begins a comment, to the end of its line.
+- `//` begins a comment, to the end of its line, and `/* */` is one too.
 - The commas between values may be left out.
+- [JSON](JSON.md#reading) is read too, and [JSON5](https://json5.org/)
+  with it: an object, `{"a": 1}` or `{a: 1}`, is a dictionary whose keys
+  are texts, `null` is `nil`, a string may be in `'`, and `Infinity`,
+  `NaN` and numbers such as `.5`, `5.` and `+1` are read as JSON5 has
+  them. What is written is SION alone.
 - Reading does not fail: text that is not SION is an `.error` whose
   `.syntax` says where, in bytes from the start, and why.
 
 ```typescript
 let main() {
   say("0: ", SION::parse("[42, 0x2a, 0b101010, 42.0, 4.2e1]"))
-  say("1: ", SION::parse("[\"k\": 1 // one\n \"l\": [true nil] ]"))
+  say("1: ", SION::parse("""\
+["k": 1 // one
+ "l": [true nil] ]
+"""))
   say("2: ", SION(string: '[:]').kind)
   say("3: ", SION::parse("[1: 2, 3]").error)
+  say("4: ", SION(text: `{name: 'tsugi', "list": [1, .5, null,],}`))
 }
 ```
 
@@ -163,6 +172,7 @@ let main() {
 1: ["k":1,"l":[true,nil]]
 2: Dictionary
 3: some(syntax(8: expected `:` after a key))
+4: ["name":"tsugi","list":[1,0x1p-1,nil]]
 ```
 
 ## Reaching in
@@ -175,7 +185,7 @@ same `.error`.
 
 ```typescript
 let main() {
-  let sion = SION::parse("[\"a\": [[\"b\": 1], [\"b\": 2]], 3: \"three\"]")
+  let sion = SION::parse(`["a": [["b": 1], ["b": 2]], 3: "three"]`)
   say("0: ", sion["a"][1]["b"])
   say("1: ", sion[3])
   let key:SION = .int(3)
@@ -215,9 +225,10 @@ of another kind:
 | `sion.kind`       | `Text`          | the name of its kind, `Int` or `Dictionary` |
 | `sion.count`      | `Int64`         | how many values an array or a dictionary holds |
 
-A `SIONError` is one of four, as a [`JSONError`](JSON.md#reaching-in)
+A `SIONError` is one of five, as a [`JSONError`](JSON.md#reaching-in)
 is: `.syntax`, `.indexOutOfRange`, `.keyNonexistent`, which holds the
-key as SION writes it, and `.notSubscriptable`.
+key as SION writes it, `.notSubscriptable` and
+[`.notArithmetic`](#arithmetic).
 
 ## Changing
 
@@ -237,9 +248,9 @@ key as SION writes it, and `.notSubscriptable`.
 ```typescript
 let main() {
   var sion:SION = nil
-  sion["user"]["name"] = .text("ada")
+  sion["user"]["name"] = "ada"
   sion["user"]["born"] = .date(Date(year: 1815, month: 12, day: 10))
-  sion["primes"][2] = .int(5)
+  sion["primes"][2] = 5
   say("0: ", sion)
   let user:SION = .text("user")
   say("1: ", sion.removing(user))
@@ -250,6 +261,49 @@ let main() {
 0: ["user":["name":"ada","born":.Date(-0x1.21c815p+32)],"primes":[nil,nil,5]]
 1: ["primes":[nil,nil,5]]
 ```
+
+## Arithmetic
+
+`+`, `-`, `*`, `/`, `%` and `**`, and `-` and `+` before a value, work on
+the numbers of a SION, and so do `+=` and the others: what is in a
+SION is counted where it is.
+
+```typescript
+let main() {
+  var sion = SION(text: `["count": 7, "rate": 0.5, "name": "ada"]`)
+  sion["count"] += 1
+  sion["rate"] *= sion["count"]
+  say("0: ", sion)
+  say("1: ", (sion["count"] / 3, sion["count"] % 3, sion["count"] / 3.0))
+  let most:SION = 9223372036854775807
+  say("2: ", (most + 1, sion["count"] / 0, -sion["rate"]))
+  say("3: ", (sion["name"] + 1).error)
+  say("4: ", (sion["none"] * 2).error)
+}
+```
+
+```text
+0: ["count":8,"rate":0x1p+2,"name":"ada"]
+1: (2, 2, 0x1.5555555555555p+1)
+2: (0x1p+63, inf, -0x1p+2)
+3: some(notArithmetic(String))
+4: some(keyNonexistent("none"))
+```
+
+- Of two `.int`s it is as of two `Int64`s: `8 / 3` is 2 and `8 % 3` is
+  2. Where those would trap, at a division by zero or a result too
+  large, it is worked out in floats instead, as reading too large an
+  integer makes a float.
+- With a `.float` on either side it is of floats.
+- A number beside a SION is made one, written out or not: `sion + 1`,
+  `sion * 0.5`, `n - sion` of an `Int64` `n`.
+- Any other kind, `nil` and a `.text` among them, is not added: the
+  result is `.error(.notArithmetic(kind))`, of the first that is not a
+  number. An `.error` is handed on, as `[]` hands it on, and nothing
+  stops the program.
+- `+` adds numbers only, as it does everywhere in tsugi. Texts are
+  joined by `++`, which a SION does not have:
+  `.text((a.string ?? "") ++ (b.string ?? ""))`.
 
 ## Writing
 
@@ -263,7 +317,7 @@ let main() {
 
 ```typescript
 let main() {
-  let sion = SION::parse("[\"a\": [1, 1.0, [:]], 2: .Data(\"aGk=\")]")
+  let sion = SION::parse(`["a": [1, 1.0, [:]], 2: .Data("aGk=")]`)
   say("0: ", SION::stringify(sion))
   say("1: ", SION::stringify(sion, space: 2))
 }
@@ -294,7 +348,7 @@ dictionary of its own or of any [map](Dict.md). A float of `0.0` and one of
 let main() {
   say(
     "0: ",
-    SION::parse("[\"x\": 1, \"y\": 2]") == SION::parse("[\"y\": 2, \"x\": 1]"),
+    SION::parse(`["x": 1, "y": 2]`) == SION::parse(`["y": 2, "x": 1]`),
   )
   say("1: ", SION::parse("1") == SION::parse("1.0"))
   var seen:[SION:Bytes] = [:]
@@ -320,7 +374,7 @@ whether the first is before the second.
 
 ```typescript
 let main() {
-  let sion = SION::parse("[\"b\": 1, 2.5: 4, \"a\": [\"z\": nil, 9: 3, 10: 2]]")
+  let sion = SION::parse(`["b": 1, 2.5: 4, "a": ["z": nil, 9: 3, 10: 2]]`)
   say("0: ", sion.sorted())
   say("1: ", sion.sorted(by: { k0, k1 in k0 > k1 }))
   print(sion.sorted().toYAML())
@@ -350,7 +404,7 @@ points; arrays by the first item that differs.
 
 ```typescript
 let main() {
-  let mixed = SION::parse("[\"b\", 2, [1], nil, 1.5, \"B\", true, [:], -1]")
+  let mixed = SION::parse(`["b", 2, [1], nil, 1.5, "B", true, [:], -1]`)
   say("0: ", (mixed.array ?? []).sorted(by: { $0 < $1 }))
   say("1: ", SION.int(2) < SION.float(2.5))
 }
@@ -381,7 +435,7 @@ let leaves(sion:SION, at:Text):[Text] {
 }
 
 let main() {
-  let sion = SION::parse("[\"name\": \"tsugi\", \"tags\": [\"wasm\", nil], 7: true]")
+  let sion = SION::parse(`["name": "tsugi", "tags": ["wasm", nil], 7: true]`)
   for (key, value) in sion { say("0: ", (key, value)) }
   for (key, value) in sion["tags"] { say("1: ", (key, value)) }
   say("2: ", sion.map({ $0.key }))
@@ -432,7 +486,7 @@ So `collect` always sees what is below it already done.
 
 ```typescript
 let main() {
-  let sion = SION::parse("[\"a\": [1, 2.5, [\"b\": nil]], \"c\": 4]")
+  let sion = SION::parse(`["a": [1, 2.5, ["b": nil]], "c": 4]`)
   // How many values that hold no others, and how deep it goes.
   say("0: ", sion.walk({ _ in 1 }, { node, pairs, depth in
     pairs.reduce(0) { $0 + $1.value }
@@ -492,9 +546,9 @@ let main() {
 
 ```typescript
 let main() {
-  let sion = SION::parse("[\"n\": 1, \"x\": 1.5, 2: .Data(\"aGk=\"), nil: nil]")
+  let sion = SION::parse(`["n": 1, "x": 1.5, 2: .Data("aGk="), nil: nil]`)
   say("0: ", sion.toJSON())
-  say("1: ", JSON::parse("{\"a\": [1, 1.5, 1e300]}").toSION())
+  say("1: ", JSON::parse(`{"a": [1, 1.5, 1e300]}`).toSION())
 }
 ```
 
@@ -516,7 +570,7 @@ A SION is written as bytes in either of two formats, and read back:
 
 ```typescript
 let main() {
-  let sion = SION::parse("[\"id\": 7, \"tags\": [\"a\", nil], 1.5: true]")
+  let sion = SION::parse(`["id": 7, "tags": ["a", nil], 1.5: true]`)
   let packed = sion.toMsgPack()
   say("0: ", (packed.count, packed.toHex()))
   say("1: ", SION(msgPack: packed) == sion)
@@ -692,7 +746,11 @@ binary form too, which only Apple's own programs read: it is not here.
 
 ```typescript
 let main() {
-  let sion = SION(yaml: "name: tsugi\ntags: [wasm, wasi]\nbuilt: 2026-12-11\n")
+  let sion = SION(yaml: """\
+name: tsugi
+tags: [wasm, wasi]
+built: 2026-12-11
+""")
   say("0: ", sion)
   print(sion.toYAML())
   print(sion.toTOML())
@@ -790,12 +848,21 @@ still take them for truths.
 
 ```typescript
 let main() {
-  let yaml = "base: &base\n  os: linux\n  jobs: 2\n" ++
-    "test:\n  <<: *base\n  jobs: 8\n  run: |\n    make\n    make test\n"
+  let yaml = """\
+base: &base
+  os: linux
+  jobs: 2
+test:
+  <<: *base
+  jobs: 8
+  run: |
+    make
+    make test
+"""
   var sion = SION(yaml: yaml)
   say(sion["test"])
   sion["test"]["when"] = .date(Date(year: 2026, month: 12, day: 11))
-  sion["test"]["yes"] = .text("yes")
+  sion["test"]["yes"] = "yes"
   sion["test"][1] = .data('\x01\x02')
   print(sion["test"].toYAML())
 }
@@ -833,9 +900,20 @@ under `[name]`, and in arrays under `[[name]]`.
 
 ```typescript
 let main() {
-  let toml = "title = \"tsugi\"\n\n[made]\nof = \"wasm\"\n\n" ++
-    "[[stage]]\nname = \"stage0\"\nin = \"TypeScript\"\n\n" ++
-    "[[stage]]\nname = \"compiler\"\nin = \"tsugi\"\n"
+  let toml = """\
+title = "tsugi"
+
+[made]
+of = "wasm"
+
+[[stage]]
+name = "stage0"
+in = "TypeScript"
+
+[[stage]]
+name = "compiler"
+in = "tsugi"
+"""
   let sion = SION(toml: toml)
   say("0: ", sion)
   say("1: ", sion["stage"][1]["in"])

@@ -114,7 +114,7 @@ as the one below does, since they have a default.
 
 ```typescript
 let main() {
-  for source in ["(1, \"one\")", "[\"a\": 1]", "Option.some(2.5)", "{ (x:I64) in x }"] {
+  for source in [`(1, "one")`, `["a": 1]`, "Option.some(2.5)", "{ (x:I64) in x }"] {
     match eval(source) {
       .ok(.record(of, fields)) => say(
         "0: ",
@@ -169,7 +169,7 @@ let main() {
   say("6: ", w.eval("half(9)"))
   say("7: ", w.eval("let pick(xs:[I64], i:I64):I64 {\n  xs[i]\n}"))
   say("8: ", w.eval("pick([1, 2], 5)"))
-  say("9: ", w.eval("\"ab\".repeat(-1)"))
+  say("9: ", w.eval(`"ab".repeat(-1)`))
   say("10: ", w.eval("say(1); exit(3); say(2)"))
 }
 ```

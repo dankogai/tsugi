@@ -85,7 +85,15 @@ some(syntax(6: expected Base64 in quotes))
 some(syntax(6: expected a value))
 some(syntax(12: expected `)`))
 some(syntax(4: a string without its closing quote))
-some(syntax(0: expected a value))
+some(syntax(1: expected a key))
 some(syntax(12: expected hexadecimal digits and `}`))
-some(syntax(1: an escape that is none))
+some(syntax(3: expected two hexadecimal digits))
 some(syntax(1: expected a value))
+some(syntax(3: expected `:` after a key))
+some(syntax(1: expected a key))
+some(syntax(3: a comment without its `*/`))
+[:]
+["a":[1,0x1.4p+1,nil]]
+["a":"b","c":[inf,nan]]
+"qA"
+[0x1p-1,1,31]

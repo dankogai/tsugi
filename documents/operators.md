@@ -159,7 +159,9 @@ let main() {
   integers, a number written with a point is made one of the type by its
   [`fromFloatLiteral`](literals.md#a-type-made-of-what-is-written-out), if
   it has that: so `BigRat`, of [`rational`](../modules/rational.md),
-  has `x + 1`, `x + 1n` and `x + 0.5`.
+  has `x + 1`, `x + 1n` and `x + 0.5`. Where it takes floats, an integer
+  written out is made one by its `fromIntegerLiteral`, if it has that:
+  so a [`JSON`](JSON.md#arithmetic) has `json + 1`.
 - `**`, and an operator a program declares, does it for a number written
   out, where its function takes two of the type and none takes the
   number as it is: `z ** 2.0` is `z ** Complex::fromReal(2.0)`.

@@ -13298,9 +13298,14 @@ extend Checker {
         let wants = ast.opened(ast.subst(f.params[0], env))
         // `x + 0.5` of a type whose `fromReal` takes integers is of what
         // `0.5` is where a value of the type is wanted.
+        // And `j + 1` of one whose `fromReal` takes floats, of what `1`
+        // is there, where the type says so with a `fromIntegerLiteral`.
         if floating(e) && (ast.isInteger(wants) || isBig(wants)) &&
           .info.fns.has(full ++ \'::fromFloatLiteral\') {
           name = \'fromFloatLiteral\'
+        } else if !floating(e) && isFloat(wants) &&
+          .info.fns.has(full ++ \'::fromIntegerLiteral\') {
+          name = \'fromIntegerLiteral\'
         } else {
           .expr(var e, .some(wants), false)
         }
@@ -13340,7 +13345,7 @@ extend Checker {
       let fits = if floating(e) {
         !whole || .info.fns.has(full ++ \'::fromFloatLiteral\')
       } else {
-        !isFloat(wants)
+        !isFloat(wants) || .info.fns.has(full ++ \'::fromIntegerLiteral\')
       }
       if fits { return }
       found = if floating(e) { \'Float64\' } else { \'Int64\' }

@@ -55,8 +55,8 @@ extend Hue {
   let .warm():Bool { self == .red }
 }
 
-extend Duo<A:Printable, B:Printable>:Printable {
-  let .text():String { String(.first.text().bytes ++ '=' ++ .second.text().bytes) }
+extend Duo<A:Textable, B:Textable>:Textable {
+  let .toText():String { String(.first.toText().bytes ++ '=' ++ .second.toText().bytes) }
 }
 
 let halves(n:Count):Try<Count> {

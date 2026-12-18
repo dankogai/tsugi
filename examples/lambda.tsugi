@@ -77,19 +77,19 @@ let read(text:Bytes):Term {
 
 // ---- Writing ----
 
-extend Term:Printable {
-  let .text():String {
+extend Term:Textable {
+  let .toText():String {
     String(match self {
       .variable(name) => name,
-      .lambda(param, body) => '\\' ++ param ++ '. ' ++ body.text().bytes,
+      .lambda(param, body) => '\\' ++ param ++ '. ' ++ body.toText().bytes,
       .apply(f, a) => {
         let left = match f {
-          .lambda(_, _) => '(' ++ f.text().bytes ++ ')',
-          _ => f.text().bytes,
+          .lambda(_, _) => '(' ++ f.toText().bytes ++ ')',
+          _ => f.toText().bytes,
         }
         let right = match a {
-          .variable(_) => a.text().bytes,
-          _ => '(' ++ a.text().bytes ++ ')',
+          .variable(_) => a.toText().bytes,
+          _ => '(' ++ a.toText().bytes ++ ')',
         }
         left ++ ' ' ++ right
       }
@@ -218,17 +218,17 @@ let program(text:Bytes):Term {
 let show(text:Bytes) {
   let result = normal(program(text))
   match number(result) {
-    .some(n) => say(text ++ ' = ' ++ n.text().bytes),
-    nil => say(text ++ ' = ' ++ result.text().bytes),
+    .some(n) => say(text ++ ' = ' ++ n.toText().bytes),
+    nil => say(text ++ ' = ' ++ result.toText().bytes),
   }
 }
 
 // The same for a term that is `true` or `false`.
 let showTruth(text:Bytes) {
-  let result = normal(program(text)).text().bytes
-  let truth = if result == normal(program('true')).text().bytes {
+  let result = normal(program(text)).toText().bytes
+  let truth = if result == normal(program('true')).toText().bytes {
     'true'
-  } else if result == normal(program('false')).text().bytes {
+  } else if result == normal(program('false')).toText().bytes {
     'false'
   } else {
     result
@@ -237,10 +237,10 @@ let showTruth(text:Bytes) {
 }
 
 say('Every step of (\\x y. y x) a b:')
-for t in reductions(read('(\\x y. y x) a b')) { say('  ' ++ t.text().bytes) }
+for t in reductions(read('(\\x y. y x) a b')) { say('  ' ++ t.toText().bytes) }
 
 say('A name that would be captured is changed:')
-say('  ' ++ normal(read('(\\x y. x y) y')).text().bytes)
+say('  ' ++ normal(read('(\\x y. x y) y')).toText().bytes)
 
 say('Numbers and truth, made of functions:')
 show('succ two')

@@ -36,7 +36,7 @@ let main() {
   say("2: ", ages['bob'])
   say("3: ", ages['dee'])
   say("4: ", ages['dee'] ?? 0)
-  if let age = ages['cy'] { say("5: ", 'cy is ' ++ age.text().bytes) }
+  if let age = ages['cy'] { say("5: ", 'cy is ' ++ age.toText().bytes) }
   say("6: ", ages.has('ada'))
   say("7: ", ages.remove('bob'))
   say("8: ", ages.remove('bob'))
@@ -93,9 +93,9 @@ let main() {
 - `...m` in a map is every entry of `m`, where it stands: in
   `[...defaults, ...given]` a key of both has the value of `given`. Two maps
   in brackets alone, `[...a, ...b]`, are a map too. In an array, or as the
-  arguments of a call, the pairs of a map are `...m.array()`.
+  arguments of a call, the pairs of a map are `...m.toArray()`.
 - A map whose values are left out, `['ada':, 'bob':]`, is a [set](Set.md).
-- `[K:V]` is `Printable` when `K` and `V` are, as `[k: v, k: v]`,
+- `[K:V]` is `Textable` when `K` and `V` are, as `[k: v, k: v]`,
   `Equatable` when `V` is, and `Hashable`, so a key itself, when `V` is.
   The order of the keys makes no difference to `==` or to the hash.
 
@@ -163,7 +163,7 @@ take apart.
 let main() {
   let stock = ['apples': 3, 'pears': 0, 'plums': 12]
   for (name, n) in stock {
-    if n > 0 { say("0: ", name ++ ': ' ++ n.text().bytes) }
+    if n > 0 { say("0: ", name ++ ': ' ++ n.toText().bytes) }
   }
   for each in stock { say("1: ", each.key) }
   var total = 0
@@ -183,7 +183,7 @@ let main() {
 
 `m.keys()` is a new [set](Set.md), and `m.values()` a new array, so the
 map can be changed inside a loop over one of them. The keys are a set as
-the keys of a map are: each is there once. `m.keys().array()` is them as an
+the keys of a map are: each is there once. `m.keys().toArray()` is them as an
 array.
 
 ## A sequence
@@ -195,7 +195,7 @@ tuple `(key:K, value:V)`, so it has `map`, `filter`, `reduce` and
 ```typescript
 let main() {
   let stock = ['apples': 3, 'pears': 0, 'plums': 12]
-  say("0: ", stock.map { $0.key ++ ': ' ++ $0.value.text().bytes })
+  say("0: ", stock.map { $0.key ++ ': ' ++ $0.value.toText().bytes })
   say("1: ", stock.filter { $0.value > 0 }.map { $0.key })
   say("2: ", stock.reduce(0) { sum, each in sum + each.value })
 }

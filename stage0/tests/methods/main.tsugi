@@ -26,8 +26,8 @@ extend Point {
   let .doubled():Point { .plus(self) }
 }
 
-extend Point:Printable {
-  let .text():String { String('(' ++ .x.text().bytes ++ ', ' ++ .y.text().bytes ++ ')') }
+extend Point:Textable {
+  let .toText():String { String('(' ++ .x.toText().bytes ++ ', ' ++ .y.toText().bytes ++ ')') }
 }
 
 // A generic type's functions are generic in its parameters, and may add
@@ -48,8 +48,8 @@ extend Stack<T> {
 }
 
 // What the extension asks of the parameters is said on them.
-extend Stack<T:Printable> {
-  let .describe():Bytes { 'stack of ' ++ .items.text().bytes }
+extend Stack<T:Textable> {
+  let .describe():Bytes { 'stack of ' ++ .items.toText().bytes }
 }
 
 extend Shape {
@@ -155,6 +155,6 @@ let main() {
   say(['x', 'y', 'z'].joined(separator: '-'))
   say(Int64::parse('0x10'))
   say(1.equals(1) && 'a'.less('b'))
-  say([1, 2].text().bytes ++ (3).text().bytes)
+  say([1, 2].toText().bytes ++ (3).toText().bytes)
   say('ab'.hashValue == 'ab'.hashValue)
 }

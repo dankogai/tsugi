@@ -20,7 +20,7 @@ let shown = sion.walk(
       if inner.count > 0 { inner ++= ' ' }
       inner ++= SION::stringify(pair.key).bytes ++ '=' ++ pair.value
     }
-    depth.text().bytes ++ node.kind.bytes.slice(0, 1) ++ '(' ++ inner ++ ')'
+    depth.toText().bytes ++ node.kind.bytes.slice(0, 1) ++ '(' ++ inner ++ ')'
   },
 )
 say(shown)
@@ -62,7 +62,7 @@ say(json.walk(visit: { JSON::stringify($0).bytes }, collect: {
     inner ++= '<' ++ JSON::stringify(pair.key).bytes ++ ':' ++ pair.value ++
       '>'
   }
-  depth.text().bytes ++ inner
+  depth.toText().bytes ++ inner
 }))
 say(json.walked(visit: {
   if let x = $0.number { JSON.number(x * 2.0) } else { $0 }

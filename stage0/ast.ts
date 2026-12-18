@@ -852,7 +852,7 @@ export type TraitDecl = {
   methods: MethodSig[];
 };
 
-// `extend List<T: Printable>: Printable { fn text(self): Bytes { .. } }`,
+// `extend List<T: Textable>: Textable { fn text(self): Bytes { .. } }`,
 // or without a trait, `extend List<T> { .. }`. The checker gives each
 // function the full name `Type::name` and adds it to the program's
 // functions; `globals` are the `let`s and `var`s written inside, which are

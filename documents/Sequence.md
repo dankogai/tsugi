@@ -13,7 +13,7 @@ let main() {
   say("3: ", xs.flatMap { [$0, $0 * 10] })
   say(
     "4: ",
-    xs.filter { $0 > 1 }.map { $0.text().bytes }.reduce('') { $0 ++ $1 },
+    xs.filter { $0 > 1 }.map { $0.toText().bytes }.reduce('') { $0 ++ $1 },
   )
 }
 ```
@@ -42,7 +42,7 @@ let main() {
 | `s.shift(n)`         | `[Element]`   | every element but the first `n`                |
 | `s.zip(other)`       | `[(Element, U)]` | each element with the one at its place in `other` |
 | `s.enumerated()`     | `[(offset:I64, element:Element)]` | each element with its place, from 0 |
-| `s.array()`          | `[Element]`   | every element                                  |
+| `s.toArray()`        | `[Element]`   | every element                                  |
 | `s.every(cond)`      | `Bool`        | whether `cond` says `true` to every element    |
 | `s.some(cond)`       | `Bool`        | whether `cond` says `true` to an element       |
 | `s.reversed()`       | `[Element]`   | the elements, the last first                   |
@@ -313,7 +313,7 @@ let main() {
   let c = Countdown(4)
   say("0: ", c.map { $0 * 2 })
   say("1: ", c.filter { $0 % 2 == 1 })
-  say("2: ", c.reduce('') { $0 ++ $1.text().bytes })
+  say("2: ", c.reduce('') { $0 ++ $1.toText().bytes })
   say("3: ", c.flatMap { n in Countdown(n) })
 }
 ```
@@ -347,7 +347,7 @@ extend Countdown:Sequence<I64> {
 let main() {
   for n in Countdown(3) { say("0: ", n) }
   for (name, age) in ['ada': 36, 'bob': 41] {
-    say("1: ", name ++ ' is ' ++ age.text().bytes)
+    say("1: ", name ++ ' is ' ++ age.toText().bytes)
   }
   for x in [2:, 7:, 2:] {
     if x == 2 { continue }
@@ -404,7 +404,7 @@ only when a walk comes to it.
 let main() {
   let xs = [1, 2, 3, 4, 5, 6]
   let squares = xs.lazy.map { n in
-    print('<' ++ n.text().bytes ++ '>')
+    print('<' ++ n.toText().bytes ++ '>')
     n * n
   }
   say('nothing yet')
@@ -412,7 +412,7 @@ let main() {
     if s > 5 { break }
     say(s)
   }
-  say(squares.filter { $0 % 2 == 0 }.prefix(1).array())
+  say(squares.filter { $0 % 2 == 0 }.prefix(1).toArray())
 }
 ```
 
@@ -435,7 +435,7 @@ nothing yet
 | `l.lazy`             | `Lazy<Element>`   | `l` itself                                |
 
 - A `Lazy<Element>` is a `Sequence<Element>`: `for` walks it, and
-  `reduce`, `flatMap` and `array` end the chain with a value. `array()`
+  `reduce`, `flatMap` and `array` end the chain with a value. `toArray()`
   is how a lazy sequence becomes an array.
 - Laziness is what lets a chain begin with a sequence that has no end:
 
@@ -443,7 +443,7 @@ nothing yet
   let main() {
     let naturals = sequence(first: 1) { .some($0 + 1) }
     let sevens = naturals.lazy.filter { $0 % 7 == 0 }.map { $0 * $0 }
-    say(sevens.prefix(4).array())
+    say(sevens.prefix(4).toArray())
   }
   ```
 
@@ -451,7 +451,7 @@ nothing yet
   [49, 196, 441, 784]
   ```
 
-  It has to end with a `prefix`, or in a loop that leaves: `array()` and
+  It has to end with a `prefix`, or in a loop that leaves: `toArray()` and
   `reduce` of `sevens` itself would never return.
 - Nothing is kept. Each walk does the work again, and sees the array or
   the map as it then is; a function that prints, prints at every walk.

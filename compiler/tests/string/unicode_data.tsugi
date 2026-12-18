@@ -41,7 +41,7 @@ let main() {
   say("naïve 👨‍👩‍👧 é".reversed())
   say("👨‍👩‍👧 e\u{301}".graphemes)
 
-  let e = "é".codepoints.array()[0]
+  let e = "é".codepoints.toArray()[0]
   say(e.name)
   say(e.upper)
   let up = e.upper
@@ -49,6 +49,6 @@ let main() {
   for c in "aÅ中ア😀".codepoints {
     say(`${c.name}: ${c.category} ${c.script}`)
   }
-  say("ﬁ".codepoints.array()[0].compatibility)
-  say("가".codepoints.array()[0].decomposition.codepoints)
+  say("ﬁ".codepoints.toArray()[0].compatibility)
+  say("가".codepoints.toArray()[0].decomposition.codepoints)
 }

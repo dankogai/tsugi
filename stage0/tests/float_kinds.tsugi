@@ -25,7 +25,7 @@ let main() {
     F32::signalingNaN] {
     show32(x)
   }
-  say(F64::signalingNaN.bits().hex, ' ', F32::signalingNaN.bits().hex)
+  say(F64::signalingNaN.toBits().hex, ' ', F32::signalingNaN.toBits().hex)
   say((F64::signalingNaN + 0.0).isSignalingNaN)
   say(0.0.hashValue, ' ', (-0.0).hashValue, ' ', F64::nan.hashValue, ' ',
     (-F64::nan).hashValue, ' ', F32::nan.hashValue)

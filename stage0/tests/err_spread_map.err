@@ -1,1 +1,1 @@
-err_spread_map.tsugi:2:6: error: `...` of a map is its entries, for a map: `...m.array()` is the pairs of them
+err_spread_map.tsugi:2:6: error: `...` of a map is its entries, for a map: `...m.toArray()` is the pairs of them

@@ -1,3 +1,3 @@
-trait Printable { let .text():Bytes }
-extend (I64):I64:Printable { let .text():Bytes { 'self' } }
+trait Textable { let .toText():Bytes }
+extend (I64):I64:Textable { let .toText():Bytes { 'self' } }
 let main() { }

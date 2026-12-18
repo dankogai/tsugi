@@ -48,7 +48,8 @@ It is part of the [standard library](Toplevel.md), and works as
 | `.error(SIONError)`   | what went wrong                 | `nil`                |
 
 `.string` and `.dictionary` are `.text` and `.dict` by their names until
-0.3.2, SION's own: they make and match the same values.
+0.3.2, SION's own: they make and match the same values. So are
+`sion.string` and `sion.dictionary`, below.
 
 ```typescript
 let main() {
@@ -215,7 +216,7 @@ of another kind:
 | `sion.float`      | `Float64?`      | the float                             |
 | `sion.number`     | `Float64?`      | the integer or the float, as a float  |
 | `sion.date`       | `Date?`         | the [`Date`](Date.md)                 |
-| `sion.string`     | `Text?`         | the text                              |
+| `sion.text`       | `Text?`         | the text                              |
 | `sion.data`       | `Bytes?`        | the bytes of a `.data`                |
 | `sion.ext`        | `Bytes?`        | the bytes of an `.ext`                |
 | `sion.array`      | `[SION]?`       | the values of an array                |
@@ -303,7 +304,7 @@ let main() {
   stops the program.
 - `+` adds numbers only, as it does everywhere in tsugi. Texts are
   joined by `++`, which a SION does not have:
-  `.text((a.string ?? "") ++ (b.string ?? ""))`.
+  `.text((a.text ?? "") ++ (b.text ?? ""))`.
 
 ## Writing
 
@@ -311,7 +312,7 @@ let main() {
 | --------------------------------- | ------------------------------------- |
 | `SION::stringify(sion)`           | its text on one line, as a `Text`     |
 | `SION::stringify(sion, space: 2)` | spread out, two spaces a level        |
-| `sion.text()`                     | `SION::stringify(sion)`               |
+| `sion.toText()`                   | `SION::stringify(sion)`               |
 
 `say(sion)` writes the same text. An `.error` is written `nil`.
 
@@ -368,7 +369,7 @@ let main() {
 A dictionary keeps its keys in the order they were set, and that is the
 order they are written in. `sion.sorted()` is the value with the keys of
 every dictionary in it in order, however deep, so whatever writes it
-then, `text()`, `toYAML()` or `toCBOR()`, writes them so.
+then, `toText()`, `toYAML()` or `toCBOR()`, writes them so.
 `sorted(by:)` takes the order from a function of two keys, which says
 whether the first is before the second.
 
@@ -439,7 +440,7 @@ let main() {
   for (key, value) in sion { say("0: ", (key, value)) }
   for (key, value) in sion["tags"] { say("1: ", (key, value)) }
   say("2: ", sion.map({ $0.key }))
-  say("3: ", sion.filter({ $0.value.string != nil }).count)
+  say("3: ", sion.filter({ $0.value.text != nil }).count)
   for pair in sion["name"] { say("4: ", pair) }
   for line in leaves(sion, "") { say("5: ", line) }
 }

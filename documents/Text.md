@@ -39,7 +39,7 @@ that is always valid, and it is never changed once made.
 `String` is another name of the same type, for those who know it by
 that one: `let s:String = "x"` is a `Text`, `String(42)` makes one, and
 the compiler says `Text` of either. `Text` is the name that goes with
-`.text()`, which every [`Printable`](trait.md) value has, and which
+`.toText()`, which every [`Textable`](trait.md) value has, and which
 gives one.
 
 ```typescript
@@ -48,7 +48,7 @@ let shout(s:String):Text { s.upper() ++ "!" }
 let main() {
   let a:Text = "tsugi"
   let b:String = shout(a)
-  say((b, String(42) == 42.text()))
+  say((b, String(42) == 42.toText()))
 }
 ```
 
@@ -122,14 +122,14 @@ two still two
 ## Templates
 
 Between backticks, `${value}` is replaced by the text of the value: its
-`text()`, so anything [`Printable`](trait.md) can stand there. The
+`toText()`, so anything [`Textable`](trait.md) can stand there. The
 result is a Text.
 
 ```typescript
 struct Point { .x:I64, .y:I64 }
 
-extend Point:Printable {
-  let .text():Text { `(${.x}, ${.y})` }
+extend Point:Textable {
+  let .toText():Text { `(${.x}, ${.y})` }
 }
 
 let main() {
@@ -200,7 +200,7 @@ b: 3 characters, of [1, 2, 1] code points
 | `c.bytes`          | `Bytes`      | its UTF-8                       |
 | `c.string`         | `Text`       | the Text of that one character  |
 
-A Character is `Equatable`, `Comparable`, `Hashable` and `Printable`, as
+A Character is `Equatable`, `Comparable`, `Hashable` and `Textable`, as
 a Text is. There is no literal for one: `"é".first` is a `Character?`.
 
 ## Views
@@ -238,7 +238,7 @@ let main() {
   time. `s.codepoints.count` and `s.bytes.count` are cheaper, and
   `s.isEmpty` costs nothing.
 - `s.codepoints` is a [sequence](Sequence.md) of `U32`, worked out as it
-  is walked; `.array()` makes an array of it.
+  is walked; `.toArray()` makes an array of it.
 - `s.bytes` is a copy. Changing it does not change the Text, which
   nothing does.
 - There is no view of UTF-16.
@@ -248,7 +248,7 @@ let main() {
 | Written                       | Result     | Is                                         |
 | ----------------------------- | ---------- | ------------------------------------------ |
 | `"..."` and a template        | `Text`     | what is written                            |
-| `Text(x)`                     | `Text`     | `x.text()`, of `x` that is `Printable`     |
+| `Text(x)`                     | `Text`     | `x.toText()`, of `x` that is `Textable`    |
 | `Text(characters)`            | `Text`     | a sequence of `Character`, joined          |
 | `Text::fromUTF8(bytes)`       | `Text?`    | the Text of that UTF-8, or `nil`           |
 | `Text::fromCodePoints(us)`    | `Text?`    | the Text of a sequence of `U32`, or `nil`  |
@@ -278,7 +278,7 @@ let main() {
 7: plain ASCII
 ```
 
-- `Text(x)` is `x.text()`, which every `Printable` type gives as a
+- `Text(x)` is `x.toText()`, which every `Textable` type gives as a
   Text. Of Bytes, that is only for ASCII: a byte past `~`, 0x7e,
   traps, as Bytes need not be UTF-8. `Text::fromUTF8(bytes)` makes a
   Text of any UTF-8, and gives `nil` for what is not;
@@ -291,7 +291,7 @@ let main() {
   to a Text.
 - `a ++ b` joins two Texts, and only those: `"a" ++ 'b'` is an error.
   `s ++= t` is `s = s ++ t`.
-- A Text is `Printable`, and its `text()` is itself: `say` writes its
+- A Text is `Textable`, and its `toText()` is itself: `say` writes its
   UTF-8, and a template takes it as it is.
 
 ## Comparing
@@ -671,7 +671,7 @@ Unicode Character Database knows of it.
 
 ```typescript
 let main() {
-  let e = "é".codepoints.array()[0]
+  let e = "é".codepoints.toArray()[0]
   say("0: ", e)
   say("1: ", e.name)
   say("2: ", e.category)

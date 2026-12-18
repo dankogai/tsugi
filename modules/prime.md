@@ -10,7 +10,7 @@ use prime from './modules/prime.tsugi'
 
 say("0: ", 97.isPrime, " ", 91.isPrime, " ", U8(251).isPrime)
 say("1: ", 100.nextPrime, " ", 100.prevPrime, " ", 2.prevPrime)
-say("2: ", I64::primes().prefix(10).array())
+say("2: ", I64::primes().prefix(10).toArray())
 say("3: ", ((1n << 521) - 1).isPrime)
 let big = (1n << 200).nextPrime
 say("4: 2 ** 200 + ", big - (1n << 200), ", ", big.isSurelyPrime)
@@ -56,11 +56,11 @@ asked for, and each walk begins anew.
 use prime from './modules/prime.tsugi'
 
 for p in U8::primes(from: 235) { say("0: ", p) }
-say("1: ", U16::primes().array().count)
-say("2: ", I64::primes().prefix(while: { $0 < 40 }).array())
+say("1: ", U16::primes().toArray().count)
+say("2: ", I64::primes().prefix(while: { $0 < 40 }).toArray())
 
 // Primes two apart, the first five pairs of them.
-say("3: ", I64::primes().filter({ ($0 + 2).isPrime }).prefix(5).array())
+say("3: ", I64::primes().filter({ ($0 + 2).isPrime }).prefix(5).toArray())
 
 // What a number is made of.
 let factors(n:I64):[I64] {

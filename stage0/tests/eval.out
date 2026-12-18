@@ -120,7 +120,7 @@ use { scale as area } from './evalunits.tsugi' => err("1:16: `area` is `evalshap
 use { scale } from './evalunits.tsugi'; scale + units.scale => ok(4)
 var counts:[Bytes:I64] = [:]; for w in 'a b a c b a'.splitted(' ') { counts[w] = (counts[w] ?? 0) + 1 }; counts => ok(['a': 3, 'b': 2, 'c': 1])
 var squares:[I64:I64] = [:]; for i in 0 ..< 100 { squares[i] = i * i }; [squares.count, squares[9] ?? 0, squares[100] ?? -1] => ok([100, 81, -1])
-squares.remove(9); squares[9] = 81; [squares.count, squares.keys().array()[99]] => ok([100, 9])
+squares.remove(9); squares[9] = 81; [squares.count, squares.keys().toArray()[99]] => ok([100, 9])
 var flags:[Bool:Bytes] = [true: 't']; flags[false] = 'f'; flags[true] = 'T'; flags => ok([true: 'T', false: 'f'])
 var small:[I8:I64] = [:]; small[I8(-3)] = 1; [small[I8(-3)] ?? 0, small[I8(3)] ?? 0] => ok([1, 0])
 var big:[U64:I64] = [:]; big[U64(7)] = 7; big[U64(7)] ?? 0 => ok(7)

@@ -112,15 +112,15 @@ let main() {
   an error; no module, `use STD` is an error; and no name a file can give
   its own type, trait or type parameter. So nothing hides it.
 - It reaches functions and top-level variables (`STD::say`), types
-  (`STD::Text`, `STD::F64`), traits (`<T:STD::Printable>`), functions of
+  (`STD::Text`, `STD::F64`), traits (`<T:STD::Textable>`), functions of
   a type (`STD::F64::pi`) and the built in ones (`STD::array`).
 
 `true`, `false` and `nil` are keywords.
 
 ## Writing
 
-`say`, `print`, `warn` and `eprint` take anything that is `Printable`, and
-write its `.text()`. Each takes several values as well, and writes them
+`say`, `print`, `warn` and `eprint` take anything that is `Textable`, and
+write its `.toText()`. Each takes several values as well, and writes them
 one after another with nothing between: `say('x = ', x)`.
 
 ```typescript
@@ -432,7 +432,7 @@ Every standard type is known by its bare name, and several by two:
 | `Unit`                                            | [type.md](type.md)                   |
 | `World`, `Value`                                  | [World.md](World.md)                 |
 
-and so is every standard trait: `Printable`, `Equatable`, `Comparable`,
+and so is every standard trait: `Textable`, `Equatable`, `Comparable`,
 `Hashable`, `Sequence`, `Arithmetic`, `Numeric`, `Integer`,
 `FixedWidthInteger`, `SignedInteger`, `UnsignedInteger` and
 `FloatingPoint`.

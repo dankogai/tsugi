@@ -1,7 +1,7 @@
 // Vectors in a World: the same as compiled, and where a lane does not fit
 // or is divided by zero, an error in place of the trap.
 let show(var w:World, src:Bytes) {
-  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).toText().bytes))
 }
 let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
 

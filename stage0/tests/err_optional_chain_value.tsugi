@@ -1,2 +1,2 @@
 let a = 1
-say(a?.text())
+say(a?.toText())

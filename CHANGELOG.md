@@ -16,7 +16,7 @@ that a program has to be changed too; this file will say how.
   an integer beside a `GaussianInt`, and the number that the `fromReal`
   of a type of the program's takes. It was an error but for a number
   written out, `z == 1.0`.
-- A struct or a union is `Equatable`, `Hashable` and `Printable` without
+- A struct or a union is `Equatable`, `Hashable` and `Textable` without
   being told, each where all of its fields are, as an `enum` has been:
   equal when its fields are, and written as it is made,
   `Point(x: 1, y: 2)` or `line(from: ..., to: ...)`. A generic one is so
@@ -59,6 +59,9 @@ that a program has to be changed too; this file will say how.
   by `\`, numbers such as `+1`, `.5`, `5.` and `0x1F`, `Infinity` and
   `NaN`, and the spaces of Unicode. A SION reads JSON's objects and
   `null` as well. What is written is JSON, or SION, as before.
+- A `typealias` may name a trait: `typealias Printable = Textable`.
+  The name stands for the trait in a bound, in `extend P:Printable`, and
+  after the `:` of a trait that refines it.
 
 ### Changed
 
@@ -74,8 +77,26 @@ that a program has to be changed too; this file will say how.
   The old names are aliases of the new ones, so `.string("a")` and a
   pattern `.object(fields)` work as before. `json.dict` and `sion.dict`
   are the dictionary as an Option, beside `json.object` and
-  `sion.dictionary`; `.string` is still the text, and `.kind` still
-  says `String`, `Object` and `Dictionary`.
+  `sion.dictionary`; `.kind` still says `String`, `Object` and
+  `Dictionary`.
+- `Printable` is `Textable`, and what it asks for is `toText()`, where it
+  was `text()`: a method that turns a value into another type is named
+  `toX()`, beside `toString()`, `toJSON()` and `toHex()`, and leaves room
+  for arguments. So `n.text(radix: 16)` is `n.toText(radix: 16)`, and
+  `x.toText(decimals: 2)`, `sign:`, `prefix:` and `expsign:` the same.
+  `Printable` stays, a `typealias` of the trait, so `extend P:Printable`
+  and `<T:Printable>` still work; but `text()` itself is gone, and a
+  type of a program's own that gives `text()` has to give `toText()`.
+  A message of the compiler says `Textable`.
+- The others that a method turned into another type are renamed the same
+  way: `.array()` of a sequence is `.toArray()`, the `.bits()` of a
+  float `.toBits()`, and `answer.json()` of a `Response`
+  `answer.toJSON()`. What takes no arguments and is a property, `.hex`,
+  `.oct`, `.bin`, `.i64` and the like, keeps its name, as do the
+  functions of a type, `T::f()`.
+- `json.text` and `sion.text` are the `Text` of a `.text`, as an
+  Option, now that `.toText()` is what writes the value; `.string` is
+  the same by its old name.
 
 ## 0.3.1, 2026-12-18
 

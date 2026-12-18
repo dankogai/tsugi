@@ -14,16 +14,16 @@ union Shape { .dot, .box(w:I64, h:I64 = 1), .line(I64) }
 typealias Spot = Point
 typealias Named<V> = Pair<Bytes, V>
 
-extend Point:Printable {
-  let .text():String { String('(' ++ .x.text().bytes ++ ', ' ++ .y.text().bytes ++ ')') }
+extend Point:Textable {
+  let .toText():String { String('(' ++ .x.toText().bytes ++ ', ' ++ .y.toText().bytes ++ ')') }
 }
 
 extend Point {
   let .plus(other:Point):Point { Point(.x + other.x, .y + other.y) }
 }
 
-extend Pair<A:Printable, B:Printable>:Printable {
-  let .text():String { String(.first.text().bytes ++ '=' ++ .second.text().bytes) }
+extend Pair<A:Textable, B:Textable>:Textable {
+  let .toText():String { String(.first.toText().bytes ++ '=' ++ .second.toText().bytes) }
 }
 
 extend Stack<T> {
@@ -35,7 +35,7 @@ extend Stack<T> {
 }
 
 let log(n:I64):I64 {
-  say('worked out ' ++ n.text().bytes)
+  say('worked out ' ++ n.toText().bytes)
   n
 }
 
@@ -54,9 +54,10 @@ let main() {
 
   // Fields left out take their defaults.
   let o = Options('plain')
-  say(o.name ++ ' ' ++ o.depth.text().bytes ++ ' ' ++ o.tags.count.text().bytes)
+  say(o.name ++ ' ' ++ o.depth.toText().bytes ++ ' ' ++
+    o.tags.count.toText().bytes)
   let deep = Options(depth: 3, name: 'deep')
-  say(deep.name ++ ' ' ++ deep.depth.text().bytes)
+  say(deep.name ++ ' ' ++ deep.depth.toText().bytes)
   let all = Options('all', 2, ['a', 'b'])
   say(all.tags)
 
@@ -88,9 +89,10 @@ let main() {
   ]
   for s in shapes {
     match s {
-      .box(w, h) => say('box ' ++ w.text().bytes ++ ' by ' ++ h.text().bytes),
+      .box(w, h) =>
+        say('box ' ++ w.toText().bytes ++ ' by ' ++ h.toText().bytes),
       .dot => say('dot'),
-      .line(n) => say('line ' ++ n.text().bytes),
+      .line(n) => say('line ' ++ n.toText().bytes),
     }
   }
 

@@ -21,15 +21,15 @@ let sizeOf<A, B>(p:Pair<A, B>):I64 {
   }
 }
 
-let cell<A: Printable, B: Printable>(a:A, b:B):Bytes {
+let cell<A: Textable, B: Textable>(a:A, b:B):Bytes {
   let f:(A):B = second(b)
   let kept = f(a)
   let n = sizeOf(Pair<A, B>.both(a, kept)) + sizeOf(Pair<A, B>.first(a)) +
     sizeOf(Pair<A, B>.none)
-  a.text().bytes ++ kept.text().bytes ++ n.text().bytes
+  a.toText().bytes ++ kept.toText().bytes ++ n.toText().bytes
 }
 
-let row<A: Printable>(a:A) {
+let row<A: Textable>(a:A) {
   print(cell(a, I8(1)) ++ ' ')
   print(cell(a, I16(2)) ++ ' ')
   print(cell(a, I32(3)) ++ ' ')

@@ -186,15 +186,16 @@ say("1: ", BigFloat(text: "0.1") * 3, " ", 0.1 * 3.0)
   that tell it from its neighbours of that many bits. So is the last line: the
   product of two numbers is exact, and is not rounded to 53 bits as the
   `Float64` beside it is.
-- `BigFloat(text: x.text())` is `x`, if `x` has no more than
+- `BigFloat(text: x.toText())` is `x`, if `x` has no more than
   `BigFloat::precision` bits.
-- `x.text(radix: 16)` is `x.hex` without its `+`, its `0x` and the `+` of its
+- `x.toText(radix: 16)` is `x.hex` without its `+`, its `0x` and the `+` of its
   exponent, which `sign: true`, `prefix: true` and `expsign: true` put there, as
   [those of a `Float64`](../documents/FloatingPoint.md#choosing-the-form-xtext)
   do. `sign: true` alone writes `+0.1`.
-- `x.text(decimals: 30)` has 30 digits after the point, as [that of a
-  `Float64`](../documents/FloatingPoint.md#so-many-decimals-xtextdecimals-n)
-  has: `BigFloat::pi.text(decimals: 30)` is `3.141592653589793238462643383280`.
+- `x.toText(decimals: 30)` has 30 digits after the point, as [that of a
+  `Float64`](../documents/FloatingPoint.md#so-many-decimals-xtotextdecimals-n)
+  has: `BigFloat::pi.toText(decimals: 30)` is
+  `3.141592653589793238462643383280`.
 
 ## Complex numbers
 
@@ -264,7 +265,7 @@ say("5: ", r * r, " ", r / (r + 1), " ", sqrt(r * r))
   are 0, as no number is the last. `BigFloat::ulpOfOne` is the step from 1 to
   the next number of `BigFloat::precision` bits.
 
-A `BigFloat` is `Equatable`, `Comparable`, `Hashable` and `Printable`.
+A `BigFloat` is `Equatable`, `Comparable`, `Hashable` and `Textable`.
 `BigFloat::random()` is from 0 up to but not 1, and takes `from:`, `to:` and
 `using:` as [that of a `Float64`](../documents/Random.md) does.
 

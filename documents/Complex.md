@@ -200,9 +200,9 @@ let main() {
   let f:Complex<F32> = Complex(real: 0.1, imag: 0.0)
   say("6: ", f)
   let z = 1.5 - 2.5e-3.i
-  say("7: ", Complex(z.text()) == z)
+  say("7: ", Complex(z.toText()) == z)
   say("8: ", Complex(z.hex) == z)
-  let g:Complex<F32> = Complex(f.text())
+  let g:Complex<F32> = Complex(f.toText())
   say("9: ", g == f)
   say("10: ", Complex('1.0+2.0.i'))
 }
@@ -222,7 +222,7 @@ let main() {
 10: (nan+nan.i)
 ```
 
-- `z.text()`, which `say` writes, is `(x+y.i)`: the parts as
+- `z.toText()`, which `say` writes, is `(x+y.i)`: the parts as
   [floats](FloatingPoint.md#decimal-sayx) write themselves, each with a
   point unless it has an exponent or is `inf` or `nan`, and a `-` in
   place of the `+` when the imaginary part is negative. It reads as tsugi
@@ -230,7 +230,7 @@ let main() {
 - `z.hex` is `(x.hex` and `y.hex.i)`, the parts in
   [hex](FloatingPoint.md#hexadecimal-xhex), each with its sign.
 - `Complex(text)` is the number that the text is, a `Text` or `Bytes`
-  written as either of those: `Complex(z.text())` and `Complex(z.hex)`
+  written as either of those: `Complex(z.toText())` and `Complex(z.hex)`
   are `z`. The parts are `F32` where a `Complex<F32>` is wanted, as in
   `let g:Complex<F32> = Complex(text)`, and `F64` otherwise. Each part is
   read [as a float is](FloatingPoint.md#reading-f64text), but must be
@@ -398,11 +398,11 @@ let main() {
   integers. Either traps when `w` is zero.
 - `z.norm` is a² + b², of the parts' type. `GaussianInt::conj(z)` is
   a - bi.
-- `z.text()` is `(a+b.i)`, and `(a-b.i)` when b is negative. `z.hex`
+- `z.toText()` is `(a+b.i)`, and `(a-b.i)` when b is negative. `z.hex`
   writes each part in hex with its sign, a `+` even for a part that
   [`x.hex`](Integers.md#in-other-bases) writes without one.
 - `GaussianInt(text)` is the number that either of those is, a `Text` or
-  `Bytes`: `GaussianInt(z.text())` is `z`. The parts are of the type that
+  `Bytes`: `GaussianInt(z.toText())` is `z`. The parts are of the type that
   is wanted, as in `let g:GaussianInt<U8> = GaussianInt(text)`, and
   `Int64` otherwise, each read [as `I64(text)` reads
   one](Integers.md#to-and-from-other-types). Text not written so, or

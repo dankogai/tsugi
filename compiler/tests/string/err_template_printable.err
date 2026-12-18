@@ -1,1 +1,1 @@
-err_template_printable.tsugi:3:12: error: `P` has no function `text`
+err_template_printable.tsugi:3:12: error: `P` has no function `toText`

@@ -13,10 +13,10 @@ for x in [
   -1e19,
 ] {
   let t = Duration(x)
-  say((t, Duration::parse(t.text()), Duration::parse(t.text()) == .some(t)))
+  say((t, Duration::parse(t.toText()), Duration::parse(t.toText()) == .some(t)))
 }
 say((Duration(F64::nan), Duration(F64::infinity), Duration(-F64::infinity)))
-say((d.toString(), d.text() == String('PT1H30M')))
+say((d.toString(), d.toText() == String('PT1H30M')))
 for text in [
   'PT1H30M', 'P21D', 'P2W', 'P1W2DT3H4M5.5S', 'pt1h30m', '-PT5M', '+PT5M',
   'PT0S', 'PT0,5S', 'PT36H', 'PT90M', 'PT3600S', 'P0D', '-P1DT12H',
@@ -62,9 +62,9 @@ say((Date(0.0) + Duration(0.25), Date(0.25).since(Date(0.0))))
 // Its parts: the days, and what is left over of each smaller unit.
 let show = { (t:Duration):Bytes in
   let p = t.parts
-  var out = t.text()._bytes ++ ' ='
+  var out = t.toText()._bytes ++ ' ='
   for part in [p.days, p.hours, p.minutes, p.seconds, p.nanoseconds] {
-    out = out ++ ' ' ++ part.text()._bytes
+    out = out ++ ' ' ++ part.toText()._bytes
   }
   out
 }

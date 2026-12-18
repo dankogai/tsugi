@@ -40,9 +40,9 @@ let main() {
   say(heads > 2700 && heads < 3300, ' ', inside)
   say(faces.every { $0 > 850 && $0 < 1150 })
   // A shuffle keeps the elements, and two are all but never the same.
-  var xs = (1 ... 52).array()
+  var xs = (1 ... 52).toArray()
   xs.shuffle()
-  say(xs.sorted() == (1 ... 52).array(), ' ', xs != (1 ... 52).array())
+  say(xs.sorted() == (1 ... 52).toArray(), ' ', xs != (1 ... 52).toArray())
   say((1 ... 52).shuffled() != (1 ... 52).shuffled())
   let host = Random()
   let seeded = Random::stream()

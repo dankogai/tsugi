@@ -1,4 +1,4 @@
-trait Printable { let .text():Bytes; }
+trait Textable { let .toText():Bytes; }
 recursive union L<T> { .n, .c(T, L<T>) }
-extend L<I64>:Printable { let .text():Bytes { 'self' } }
+extend L<I64>:Textable { let .toText():Bytes { 'self' } }
 let main() { }

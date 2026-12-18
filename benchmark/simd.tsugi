@@ -375,34 +375,34 @@ let floatVF32x4(n:I64):F64 {
 let run(work:Bytes, shape:Bytes, way:Bytes, n:I64):Bytes {
   let scalar = way == 'scalar'
   if work == 'wrap' && shape == 'i64x2' {
-    return (if scalar { wrapI64(n) } else { wrapVI64x2(n) }).text().bytes
+    return (if scalar { wrapI64(n) } else { wrapVI64x2(n) }).toText().bytes
   }
   if work == 'check' && shape == 'i64x2' {
-    return (if scalar { checkI64(n) } else { checkVI64x2(n) }).text().bytes
+    return (if scalar { checkI64(n) } else { checkVI64x2(n) }).toText().bytes
   }
   if work == 'wrap' && shape == 'i32x4' {
-    return (if scalar { wrapI32(n) } else { wrapVI32x4(n) }).text().bytes
+    return (if scalar { wrapI32(n) } else { wrapVI32x4(n) }).toText().bytes
   }
   if work == 'check' && shape == 'i32x4' {
-    return (if scalar { checkI32(n) } else { checkVI32x4(n) }).text().bytes
+    return (if scalar { checkI32(n) } else { checkVI32x4(n) }).toText().bytes
   }
   if work == 'wrap' && shape == 'i16x8' {
-    return (if scalar { wrapI16(n) } else { wrapVI16x8(n) }).text().bytes
+    return (if scalar { wrapI16(n) } else { wrapVI16x8(n) }).toText().bytes
   }
   if work == 'check' && shape == 'i16x8' {
-    return (if scalar { checkI16(n) } else { checkVI16x8(n) }).text().bytes
+    return (if scalar { checkI16(n) } else { checkVI16x8(n) }).toText().bytes
   }
   if work == 'wrap' && shape == 'i8x16' {
-    return (if scalar { wrapI8(n) } else { wrapVI8x16(n) }).text().bytes
+    return (if scalar { wrapI8(n) } else { wrapVI8x16(n) }).toText().bytes
   }
   if work == 'check' && shape == 'i8x16' {
-    return (if scalar { checkI8(n) } else { checkVI8x16(n) }).text().bytes
+    return (if scalar { checkI8(n) } else { checkVI8x16(n) }).toText().bytes
   }
   if work == 'float' && shape == 'f64x2' {
-    return (if scalar { floatF64(n) } else { floatVF64x2(n) }).text().bytes
+    return (if scalar { floatF64(n) } else { floatVF64x2(n) }).toText().bytes
   }
   if work == 'float' && shape == 'f32x4' {
-    return (if scalar { floatF32(n) } else { floatVF32x4(n) }).text().bytes
+    return (if scalar { floatF32(n) } else { floatVF32x4(n) }).toText().bytes
   }
   ''
 }

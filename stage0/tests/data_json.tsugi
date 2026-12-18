@@ -52,7 +52,7 @@ say(JSON::stringify(.array([.object([:]), .array([nil])]), space: 1))
 let three = '[1, 2.5, -3e2]'
 say(JSON(string: three) == JSON::parse(three))
 say(JSON::fromString(String('[1, 2.5, -3e2]')) == JSON::parse(three))
-say((JSON::parse(three).text(), JSON::stringify(JSON::parse(three))))
+say((JSON::parse(three).toText(), JSON::stringify(JSON::parse(three))))
 
 // Numbers are floats: the whole ones are written without a point.
 say(JSON::parse('[0, -0, 1.0, 1e3, 1E-2, 123456789012, 1e21, 0.1]'))

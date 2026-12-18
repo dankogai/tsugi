@@ -4,10 +4,10 @@
 
 let show(s:String) {
   say(s)
-  let parts = s.map { $0.codepoints.count.text().bytes }
-  say('  ' ++ s.count.text().bytes ++ ' characters, ' ++
-    s.codepoints.count.text().bytes ++ ' code points, ' ++
-    s.bytes.count.text().bytes ++ ' bytes: ' ++ parts.joined(separator: ' '))
+  let parts = s.map { $0.codepoints.count.toText().bytes }
+  say('  ' ++ s.count.toText().bytes ++ ' characters, ' ++
+    s.codepoints.count.toText().bytes ++ ' code points, ' ++
+    s.bytes.count.toText().bytes ++ ' bytes: ' ++ parts.joined(separator: ' '))
 }
 
 let main() {
@@ -51,7 +51,7 @@ let main() {
   say(cafe.bytes.escape())
   say(cafe.bytes.count)
   say(cafe.bytes.map { $0.u8 })
-  var mine = cafe.bytes.array()
+  var mine = cafe.bytes.toArray()
   mine[0] = Byte(67)
   say(bytes(mine).escape())
   say(cafe)
@@ -112,7 +112,7 @@ let main() {
   say(both.filter { $0.bytes.count > 1 })
   say(both.enumerated().prefix(2))
   say(both.reduce(0) { $0 + $1.bytes.count })
-  say(String(both.array().shift(5)))
+  say(String(both.toArray().shift(5)))
   var reversed = String('')
   for ch in both { reversed = ch.string ++ reversed }
   say(reversed)

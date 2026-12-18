@@ -473,7 +473,7 @@ let wild(pos:ast.Pos):ast.Pattern {
 // In what a struct or a union derives: `xs` hashed one after another,
 // from `seed`.
 let mixed(seed:I64, xs:[Bytes]):Bytes {
-  var h = seed.text().bytes
+  var h = seed.toText().bytes
   for x in xs {
     h = '((' ++ h ++ ' &+ ' ++ x ++ '.hashValue) &* 0x100000001b3)'
   }
@@ -510,7 +510,7 @@ let chosen(c:ast.CtorDecl, v:Bytes):Bytes {
   if c.name == 'nil' { return 'nil' }
   var out = '.' ++ c.name
   for k in 0 ..< c.fields.count {
-    out ++= (if k == 0 { '(' } else { ', ' }) ++ v ++ k.text().bytes
+    out ++= (if k == 0 { '(' } else { ', ' }) ++ v ++ k.toText().bytes
   }
   if c.fields.count > 0 { out ++= ')' }
   out
@@ -698,7 +698,7 @@ let isTupleExpr(e:ast.Expr):Bool {
 
 let member(of:Bytes, n:I64, pos:ast.Pos):ast.Expr {
   let e = expression(pos, .varExpr(name: of))
-  expression(pos, .fieldExpr(e: e, name: '_' ++ n.text().bytes, namePos: pos))
+  expression(pos, .fieldExpr(e: e, name: '_' ++ n.toText().bytes, namePos: pos))
 }
 
 // What a tuple of `n` members, of which `labels` are named, must be.
@@ -708,7 +708,7 @@ let tupleShape(pos:ast.Pos, n:I64, labels:[Bytes]) {
   }
   if n < 2 { ast.fail(pos, 'a tuple has two or more members') }
   if n > ast.maxTuple {
-    let most = ast.maxTuple.text().bytes
+    let most = ast.maxTuple.toText().bytes
     ast.fail(pos, 'a tuple has at most ' ++ most ++ ' members')
   }
   for k in 0 ..< labels.count {
@@ -885,7 +885,7 @@ extend Parser {
   }
 
   // An expression between brackets of some kind.
-  // A template: its pieces with the `text()` of each value between them,
+  // A template: its pieces with the `toText()` of each value between them,
   // one after another, as a `Text`.
   var .template():ast.Expr {
     let head = .next()
@@ -906,7 +906,7 @@ extend Parser {
       let at = value.pos
       let text = expression(
         at,
-        .fieldExpr(e: value, name: 'text', namePos: at),
+        .fieldExpr(e: value, name: 'toText', namePos: at),
       )
       let shown = expression(at, .callExpr(callee: text, args: []))
       let utf8 = expression(
@@ -1129,7 +1129,7 @@ extend Parser {
       tupleShape(pos, args.count, labels)
       return .namedType(
         pos: pos,
-        name: 'Tuple' ++ args.count.text().bytes,
+        name: 'Tuple' ++ args.count.toText().bytes,
         args: args,
         std: true,
         labels: labels,
@@ -1212,8 +1212,8 @@ extend Parser {
         }
         let value = .expr()
         // The place keeps apart the functions of one name that types have.
-        let short = owner ++ '%' ++ p.pos.line.text().bytes ++ '.' ++
-          p.pos.col.text().bytes ++ '%default.' ++ p.text
+        let short = owner ++ '%' ++ p.pos.line.toText().bytes ++ '.' ++
+          p.pos.col.toText().bytes ++ '%default.' ++ p.text
         let full = ast.qualify(.modName, short)
         .program.fns.push(ast.fnDecl(
           name: full,
@@ -1556,7 +1556,7 @@ extend Parser {
       var implied:[ast.LambdaParam] = []
       for n in 0 ..< top + 1 {
         implied.push(ast.LambdaParam {
-          name: '$' ++ n.text().bytes,
+          name: '$' ++ n.toText().bytes,
           pos: pos,
           ann: nil,
         })
@@ -2523,7 +2523,7 @@ extend Parser {
       let c = ctors[n].name
       let pat = if c == 'nil' { c } else { '.' ++ c }
       let comma = if n > 0 { ', ' } else { '' }
-      numbered ++= comma ++ pat ++ ' => ' ++ n.text().bytes
+      numbered ++= comma ++ pat ++ ' => ' ++ n.toText().bytes
       named ++= comma ++ pat ++ ' => \'' ++ c ++ '\''
     }
     let mine = '(match self { ' ++ numbered ++ ' })'
@@ -2534,7 +2534,7 @@ extend Parser {
       '):Bool { ' ++ mine ++ ' < ' ++ theirs ++ ' } } ' ++
       'extend ' ++ name ++ ':Hashable { let .hashValue:I64 { ' ++
       mine ++ '.hashValue } } ' ++
-      'extend ' ++ name ++ ':Printable { let .text():String { ' ++
+      'extend ' ++ name ++ ':Textable { let .toText():String { ' ++
       'String(match self { ' ++ named ++ ' }) } }'
     var made:[lexer.Tok] = []
     for t in lexer.lex(src, pos.file) {
@@ -2587,8 +2587,8 @@ extend Parser {
         var same = ''
         for k in 0 ..< c.fields.count {
           if k > 0 { same ++= ' && ' }
-          same ++= 'x' ++ k.text().bytes ++ ' == y' ++ k.text().bytes
-          xs.push('x' ++ k.text().bytes)
+          same ++= 'x' ++ k.toText().bytes ++ ' == y' ++ k.toText().bytes
+          xs.push('x' ++ k.toText().bytes)
         }
         if c.fields.count == 0 { same = 'true' }
         let comma = if n > 0 { ', ' } else { '' }
@@ -2610,7 +2610,7 @@ extend Parser {
       'let .equals(b:Self):Bool { ' ++ equal ++ ' } } extend ' ++ ty ++
       ':STD::Hashable { ' ++
       'let .hashValue:I64 { ' ++ hash ++ ' } } extend ' ++ ty ++
-      ':STD::Printable { let .text():STD::Text { STD::textOf(' ++ text ++
+      ':STD::Textable { let .toText():STD::Text { STD::textOf(' ++ text ++
       ') } }'
     var made:[lexer.Tok] = []
     for t in lexer.lex(src, pos.file) {
@@ -2990,7 +2990,7 @@ extend Parser {
       }
       _ => {}
     }
-    let tmp = '%t' ++ .temps.text().bytes
+    let tmp = '%t' ++ .temps.toText().bytes
     .temps += 1
     let first = ast.StmtNode.letStmt(
       name: tmp,
@@ -3088,7 +3088,7 @@ extend Parser {
       .tuple(_, parts) => parts,
       _ => [],
     }
-    let tmp = '%t' ++ .temps.text().bytes
+    let tmp = '%t' ++ .temps.toText().bytes
     .temps += 1
     let first = ast.StmtNode.letStmt(
       name: tmp,
@@ -3708,7 +3708,7 @@ extend Parser {
       if args.count == 1 && labels.count == 0 { return args[0] }
       tupleShape(pos, args.count, labels)
       return expression(pos, .ctorExpr(
-        name: 'Tuple' ++ args.count.text().bytes,
+        name: 'Tuple' ++ args.count.toText().bytes,
         mod: nil,
         args: args,
         labels: labels,
@@ -3980,7 +3980,7 @@ extend Parser {
   // body begins by naming them.
   var .forTuple(pos:ast.Pos, label:Bytes?, mut:Bool):ast.Expr {
     let members = .names()
-    let name = '%t' ++ .temps.text().bytes
+    let name = '%t' ++ .temps.toText().bytes
     .temps += 1
     .kw('in')
     let (iter, to, through) = ranged(.plain())
@@ -4075,11 +4075,11 @@ extend Parser {
     if t.text.count != 1 {
       ast.fail(
         t.pos,
-        'this literal has ' ++ t.text.count.text().bytes ++
+        'this literal has ' ++ t.text.count.toText().bytes ++
           ' bytes: a `Byte` is written with one',
       )
     }
-    .some(I64(t.text[0]).text().bytes)
+    .some(I64(t.text[0]).toText().bytes)
   }
 
   var .pattern():ast.Pattern {
@@ -4378,7 +4378,7 @@ extend Parser {
             'expected `;` or a new line, found ' ++ describe(.tok()),
           )
         }
-        let short = '%stmt' ++ .statements.text().bytes
+        let short = '%stmt' ++ .statements.toText().bytes
         .statements += 1
         .program.globals.push(ast.globalDecl(
           name: short,

@@ -7,10 +7,10 @@ let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
 // Every parameter may have one, and a type parameter may be in its type.
 let range(from:I64 = 0, to:I64 = 3):[I64] { array(to - from) { from + $0 } }
 
-let pad<T:Printable>(x:T, width:I64 = 5, with:[T] = []):Bytes {
-  var out = x.text().bytes
+let pad<T:Textable>(x:T, width:I64 = 5, with:[T] = []):Bytes {
+  var out = x.toText().bytes
   while out.count < width { out = ' ' ++ out }
-  out ++ with.count.text().bytes
+  out ++ with.count.toText().bytes
 }
 
 let orElse<T>(x:T?, other:T? = nil):T? {
@@ -52,7 +52,7 @@ extend Box<T> {
     if .items.count < n { or } else { .items.slice(0, n) }
   }
   let .fill(n:I64 = 2):Bytes { 'fill' }
-  let .fillBy(n:I64 = 3):Bytes { 'by ' ++ n.text().bytes }
+  let .fillBy(n:I64 = 3):Bytes { 'by ' ++ n.toText().bytes }
   let ::empty(size:I64 = 0):Box<T> { Box([]) }
 }
 
@@ -63,7 +63,7 @@ trait Named {
 }
 
 extend I64:Named {
-  let .named(prefix:Bytes = 'n'):Bytes { prefix ++ .text().bytes }
+  let .named(prefix:Bytes = 'n'):Bytes { prefix ++ .toText().bytes }
 }
 
 extend Named {
@@ -135,10 +135,10 @@ let main() {
   say(xs.shift(9))
   say(xs.shift(0 - 2))
   say('tsugi'.shift(2))
-  say(xs.lazy.shift().array())
-  say(xs.lazy.shift(2).array())
-  say(xs.lazy.shift(9).array())
-  say(xs.lazy.shift(0).array())
+  say(xs.lazy.shift().toArray())
+  say(xs.lazy.shift(2).toArray())
+  say(xs.lazy.shift(9).toArray())
+  say(xs.lazy.shift(0).toArray())
   let naturals = sequence(first: 1) { .some($0 + 1) }
-  say(naturals.lazy.shift(100).prefix(3).array())
+  say(naturals.lazy.shift(100).prefix(3).toArray())
 }

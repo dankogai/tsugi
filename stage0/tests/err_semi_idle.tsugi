@@ -1,7 +1,7 @@
 let main() {
   let a = 1
   let b = a
-  (a + b).text()
+  (a + b).toText()
   a
   -b
   say(a)

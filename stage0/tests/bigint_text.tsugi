@@ -1,14 +1,14 @@
 // The text of a BigInt ends in the `n` that its literal does, and is read
 // back as what it was.
-let back(x:BigInt):Bool { BigInt::parse(x.text().bytes) == .some(x) }
+let back(x:BigInt):Bool { BigInt::parse(x.toText().bytes) == .some(x) }
 
 let main() {
   let x = 2n ** 70n - 1
-  say((x, -x, 0n, x.text(), x.text(sign: true), [1n, -2n], (3n, 4)))
+  say((x, -x, 0n, x.toText(), x.toText(sign: true), [1n, -2n], (3n, 4)))
   // After `0x`, `0o` and `0b` too; the digits of another base alone
   // have none, `n` being a digit from base 24 up.
-  say((x.hex, 8n.oct, (-255n).bin, x.text(radix: 16, prefix: true)))
-  say((x.text(radix: 16), x.text(radix: 36), 23n.text(radix: 24)))
+  say((x.hex, 8n.oct, (-255n).bin, x.toText(radix: 16, prefix: true)))
+  say((x.toText(radix: 16), x.toText(radix: 36), 23n.toText(radix: 24)))
   // `parse` reads it with the `n` or without.
   say((BigInt::parse('42n'), BigInt::parse('42'), BigInt::parse('-0xffn')))
   say((BigInt::parse('+7n'), BigInt::parse('0n'), BigInt::parse('-0n')))
@@ -21,8 +21,8 @@ let main() {
   say(BigInt::parse(x.hex.bytes) == .some(x))
   say(BigInt::parse((-x).hex.bytes) == .some(-x))
   // `BigInt(text)` is the number itself, of a Text or Bytes.
-  say((BigInt(x.text()) == x, BigInt((-x).hex) == -x, BigInt('42')))
-  say((BigInt(Text('-0xffn')), BigInt(0n.text()), BigInt('+7n') + 1))
+  say((BigInt(x.toText()) == x, BigInt((-x).hex) == -x, BigInt('42')))
+  say((BigInt(Text('-0xffn')), BigInt(0n.toText()), BigInt('+7n') + 1))
   let o:BigInt? = .some(5n)
-  say((o, x.text().count, x.text().bytes.endsWith('n')))
+  say((o, x.toText().count, x.toText().bytes.endsWith('n')))
 }

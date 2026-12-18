@@ -72,12 +72,12 @@ let work(name:Bytes, n:I64):BigInt {
     // A number of n bits as decimal text, 5 times.
     let a = made(n, 3)
     var count = 0
-    for i in 0 ..< 5 { count += (a + BigInt(i)).text().bytes.count }
+    for i in 0 ..< 5 { count += (a + BigInt(i)).toText().bytes.count }
     return BigInt(count)
   }
   if name == 'parse' {
     // And read back from it, 5 times.
-    let digits = made(n, 3).text().bytes
+    let digits = made(n, 3).toText().bytes
     var sum = 0n
     for i in 0 ..< 5 {
       sum += (BigInt::parse(digits) ?? 0n) % modulus + BigInt(i)

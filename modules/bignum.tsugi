@@ -424,7 +424,7 @@ extend BigFloat:FloatingPoint {
   let ::fromF64(x:F64):BigFloat { ofF64(x) }
   // `+0x1.8p+1`, exactly.
   let .hex:Text {
-    .textRadix(16, sign: true, prefix: true, expsign: true)
+    .toTextRadix(16, sign: true, prefix: true, expsign: true)
   }
   // So that a Complex<BigFloat> has products that are exact, and quotients
   // and functions to `BigFloat::precision` bits.
@@ -454,16 +454,17 @@ extend BigFloat:RealNumber {}
 
 // The fewest digits that read back as the number, of `BigFloat::precision`
 // bits or of its own if it has more: `0.1`, `1e+100`.
-extend BigFloat:Printable {
-  let .text():Text { decimal(self) }
+extend BigFloat:Textable {
+  let .toText():Text { decimal(self) }
 }
 
-// `x.text(radix: r, sign: s, prefix: p, expsign: e)`, as a Float64 has it, the
-// arguments in any order: in base 10, the digits that `text()` writes, and in
-// base 16 the number exactly, `1.8p1`. `sign` writes the `+` of a number that
-// is not negative, `prefix` the `0x`, and `expsign` the `+` of the exponent.
+// `x.toText(radix: r, sign: s, prefix: p, expsign: e)`, as a Float64 has
+// it, the arguments in any order: in base 10, the digits that `toText()`
+// writes, and in base 16 the number exactly, `1.8p1`. `sign` writes the `+`
+// of a number that is not negative, `prefix` the `0x`, and `expsign` the `+`
+// of the exponent.
 export extend BigFloat {
-  let .textRadix(
+  let .toTextRadix(
     radix:I64,
     sign:Bool = false,
     prefix:Bool = false,
@@ -480,19 +481,19 @@ export extend BigFloat {
     let base = if prefix { "0x" } else { "" }
     plus ++ minus ++ base ++ hexDigits(.abs(), expsign)
   }
-  let .textSign(
+  let .toTextSign(
     sign:Bool,
     radix:I64 = 10,
     prefix:Bool = false,
     expsign:Bool = false,
     decimals:I64 = I64::min,
   ):Text {
-    if decimals != I64::min { return .textDecimals(decimals, sign: sign) }
-    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+    if decimals != I64::min { return .toTextDecimals(decimals, sign: sign) }
+    .toTextRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
   }
-  // `x.text(decimals: 2)`: so many digits after the point, of the number
+  // `x.toText(decimals: 2)`: so many digits after the point, of the number
   // exactly, the last one rounded and a half going away from zero.
-  let .textDecimals(decimals:I64, sign:Bool = false):Text {
+  let .toTextDecimals(decimals:I64, sign:Bool = false):Text {
     // A number too small to have any of them is not written out first.
     var x = self
     if .isFinite && decimals >= 0 && size(self) / 4 < -decimals - 1 {
@@ -500,18 +501,18 @@ export extend BigFloat {
     }
     fixedText(x.bigRat, decimals, sign)
   }
-  let .textPrefix(
+  let .toTextPrefix(
     prefix:Bool,
     radix:I64 = 10,
     sign:Bool = false,
     expsign:Bool = false,
-  ):Text { .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign) }
-  let .textExpsign(
+  ):Text { .toTextRadix(radix, sign: sign, prefix: prefix, expsign: expsign) }
+  let .toTextExpsign(
     expsign:Bool,
     radix:I64 = 10,
     sign:Bool = false,
     prefix:Bool = false,
-  ):Text { .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign) }
+  ):Text { .toTextRadix(radix, sign: sign, prefix: prefix, expsign: expsign) }
 }
 
 // ---- Complex numbers ----
@@ -1075,7 +1076,7 @@ let hexDigits(x:BigFloat, expsign:Bool):Text {
   let after = m.bitWidth - 1
   let pad = (4 - after % 4) % 4
   let twos = (m & -m).bitWidth - 1
-  let all = (m << pad).textRadix(16)
+  let all = (m << pad).toTextRadix(16)
   let digits = all._bytes.slice(1, 1 + (after + pad) / 4)
   var n = digits.count
   while n > 0 && digits[n - 1] == '0' { n -= 1 }

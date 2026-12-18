@@ -14,7 +14,7 @@ let fizzbuzz(n:I64):Text {
   var fb = "" // type is inferred as Text
   if n % 3 == 0 { fb = fb ++ "fizz" }
   if n % 5 == 0 { fb ++=     "buzz" }
-  fb.count != 0 ? fb : n.text()
+  fb.count != 0 ? fb : n.toText()
 }
 
 for s in (1...15).map(fizzbuzz) { say(s) }

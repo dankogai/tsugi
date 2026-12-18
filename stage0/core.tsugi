@@ -6,7 +6,7 @@
 // ---- The standard traits ----
 //
 // `a == b` is `a.equals(b)`, `a < b` is `a.less(b)` and `say(x)` prints
-// `x.text()._bytes`. The compiler compares and prints numbers, Bool and Bytes
+// `x.toText()._bytes`. The compiler compares and prints numbers, Bool and Bytes
 // directly where it can; the extensions here say the same thing, for generic code.
 
 trait Equatable {
@@ -19,13 +19,18 @@ trait Comparable: Equatable {
   let .less(b:Self):Bool
 }
 
-trait Printable {
-  let .text():Text
+// What can be written as a Text: `say`, `print` and `${x}` in a template
+// write `x.toText()`.
+trait Textable {
+  let .toText():Text
 }
 
-// `x.toString()` is `x.text()`, as JavaScript has it.
-extend Printable {
-  let .toString():Text { .text() }
+// Its name until 0.3.2, kept for a while.
+typealias Printable = Textable
+
+// `x.toString()` is `x.toText()`, as JavaScript has it.
+extend Textable {
+  let .toString():Text { .toText() }
 }
 
 // The Text of `utf8`, which core has made sure is UTF-8.
@@ -100,32 +105,32 @@ extend Array<T:Comparable>:Comparable {
   }
 }
 
-extend Int64:Printable { let .text():Text { .textRadix(10) } }
+extend Int64:Textable { let .toText():Text { .toTextRadix(10) } }
 
-// `n.text(radix: r, sign: s, prefix: p)`: the integer in base `r`, 2 to
+// `n.toText(radix: r, sign: s, prefix: p)`: the integer in base `r`, 2 to
 // 36, its digits past 9 in lower case. A negative one has `-` before it,
 // and with `sign` any other but zero has `+`. With `prefix`, the base is
 // written after the sign as `0x`, `0o` or `0b`, for 16, 8 and 2.
 extend Int64 {
-  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
+  let .toTextRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
     // The digits come from a value that is not positive, so that the
     // most negative Int64 needs no special case.
     let m = if self < 0 { self } else { 0 - self }
     numberText(self < 0, self == 0, digitsBelow(m, radix), radix, sign, prefix)
   }
 
-  // `n.text(sign: s)` and `n.text(prefix: p)`, the arguments in any
+  // `n.toText(sign: s)` and `n.toText(prefix: p)`, the arguments in any
   // order: `radix` is 10 when it is not given.
-  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
 
   // `-0o52`, `0o0` and `+0o52`: the sign but for zero, and the base.
-  let .oct:Text { .textRadix(8, sign: true, prefix: true) }
-  let .bin:Text { .textRadix(2, sign: true, prefix: true) }
+  let .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
+  let .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
 }
 
 // The digits of `m`, which is not positive, without its sign, in `radix`.
@@ -166,7 +171,7 @@ let checkRadix(radix:I64) {
   }
 }
 
-// `digits` with the sign and the base before them, as `textRadix` says.
+// `digits` with the sign and the base before them, as `toTextRadix` says.
 let numberText(
   negative:Bool,
   zero:Bool,
@@ -260,7 +265,7 @@ trait Strideable: Comparable {
 // both wrapping as arithmetic does where the type has a size:
 // `U8::fromI64(-1)` is 255. `rem` is `%`. `parse` is the integer that all
 // of a text is, or nil if it is none of the type.
-trait Integer: Numeric + Comparable + Printable {
+trait Integer: Numeric + Comparable + Textable {
   let .i64:I64
   let ::fromI64(x:I64):Self
   let .rem(y:Self):Self
@@ -637,7 +642,7 @@ extend ElementaryFunctions {
 // that complex numbers have are ElementaryFunctions'. `f64` is the float
 // as a Float64, `fromF64` a Float64 rounded to one of the type, and `hex`
 // the float in base 16 as `x.hex` writes it.
-trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
+trait FloatingPoint: Numeric + ElementaryFunctions + Textable {
   let .unaryMinus():Self
   let ::nan:Self
   let ::infinity:Self
@@ -809,7 +814,7 @@ extend I8:FixedWidthInteger {
   let ::pow(base:I8, exponent:I8, mod:I8 = 0):I8 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .textRadix(16, sign: true, prefix: true) }
+  let .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
   let ::random(
     range:Range<I8> = I8::min ... I8::max,
     using:Random = Random(),
@@ -837,7 +842,7 @@ extend I16:FixedWidthInteger {
   let ::pow(base:I16, exponent:I16, mod:I16 = 0):I16 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .textRadix(16, sign: true, prefix: true) }
+  let .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
   let ::random(
     range:Range<I16> = I16::min ... I16::max,
     using:Random = Random(),
@@ -865,7 +870,7 @@ extend I32:FixedWidthInteger {
   let ::pow(base:I32, exponent:I32, mod:I32 = 0):I32 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .textRadix(16, sign: true, prefix: true) }
+  let .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
   let ::random(
     range:Range<I32> = I32::min ... I32::max,
     using:Random = Random(),
@@ -893,7 +898,7 @@ extend I64:FixedWidthInteger {
   let ::pow(base:I64, exponent:I64, mod:I64 = 0):I64 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .textRadix(16, sign: true, prefix: true) }
+  let .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
   let ::random(
     range:Range<I64> = I64::min ... I64::max,
     using:Random = Random(),
@@ -921,7 +926,7 @@ extend U8:FixedWidthInteger {
   let ::pow(base:U8, exponent:U8, mod:U8 = 0):U8 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .textRadix(16, prefix: true) }
+  let .hex:Text { .toTextRadix(16, prefix: true) }
   let ::random(
     range:Range<U8> = U8::min ... U8::max,
     using:Random = Random(),
@@ -949,7 +954,7 @@ extend U16:FixedWidthInteger {
   let ::pow(base:U16, exponent:U16, mod:U16 = 0):U16 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .textRadix(16, prefix: true) }
+  let .hex:Text { .toTextRadix(16, prefix: true) }
   let ::random(
     range:Range<U16> = U16::min ... U16::max,
     using:Random = Random(),
@@ -977,7 +982,7 @@ extend U32:FixedWidthInteger {
   let ::pow(base:U32, exponent:U32, mod:U32 = 0):U32 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .textRadix(16, prefix: true) }
+  let .hex:Text { .toTextRadix(16, prefix: true) }
   let ::random(
     range:Range<U32> = U32::min ... U32::max,
     using:Random = Random(),
@@ -1022,7 +1027,7 @@ extend U64:FixedWidthInteger {
   let ::pow(base:U64, exponent:U64, mod:U64 = 0):U64 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .textRadix(16, prefix: true) }
+  let .hex:Text { .toTextRadix(16, prefix: true) }
   let ::random(
     range:Range<U64> = U64::min ... U64::max,
     using:Random = Random(),
@@ -1074,7 +1079,7 @@ extend F64:FloatingPoint {
   let .f64:F64 { self }
   let ::fromF64(x:F64):F64 { x }
   let .hex:Text {
-    .textRadix(16, sign: true, prefix: true, expsign: true)
+    .toTextRadix(16, sign: true, prefix: true, expsign: true)
   }
 }
 extend F64:ElementaryFunctions {
@@ -1136,7 +1141,7 @@ extend F32:FloatingPoint {
   let .f64:F64 { F64(self) }
   let ::fromF64(x:F64):F32 { F32(x) }
   let .hex:Text {
-    .textRadix(16, sign: true, prefix: true, expsign: true)
+    .toTextRadix(16, sign: true, prefix: true, expsign: true)
   }
 }
 extend F32:ElementaryFunctions {
@@ -1158,13 +1163,13 @@ extend F32:ElementaryFunctions {
   let ::tanh(x:F32):F32 { F32(mathTanh(F64(x))) }
 }
 
-// `x.text(radix: r, sign: s, prefix: p, expsign: e)`: in base 10, the
-// digits `text()` writes, with `+` before them if `sign` and they have
+// `x.toText(radix: r, sign: s, prefix: p, expsign: e)`: in base 10, the
+// digits `toText()` writes, with `+` before them if `sign` and they have
 // none. In base 16, the hex float `floatHex` writes, `+0x1.8p+1`, without
 // its `+`, its `0x` and the `+` of its exponent unless `sign`, `prefix`
 // and `expsign` say. Any other base traps.
 extend Float64 {
-  let .textRadix(
+  let .toTextRadix(
     radix:I64,
     sign:Bool = false,
     prefix:Bool = false,
@@ -1173,45 +1178,45 @@ extend Float64 {
     floatText(self, 17, radix, sign, prefix, expsign)
   }
 
-  // `x.text(decimals: n)`: `n` digits after the point, of the number as it
+  // `x.toText(decimals: n)`: `n` digits after the point, of the number as it
   // is exactly, the last one rounded and a half going away from zero.
-  let .textDecimals(decimals:I64, sign:Bool = false):Text {
+  let .toTextDecimals(decimals:I64, sign:Bool = false):Text {
     fixedText(self, decimals, sign)
   }
 
-  // `x.text(sign: s)`, `x.text(prefix: p)` and `x.text(expsign: e)`,
+  // `x.toText(sign: s)`, `x.toText(prefix: p)` and `x.toText(expsign: e)`,
   // the arguments in any order: `radix` is 10 when it is not given.
-  let .textSign(
+  let .toTextSign(
     sign:Bool,
     radix:I64 = 10,
     prefix:Bool = false,
     expsign:Bool = false,
     decimals:I64 = I64::min,
   ):Text {
-    if decimals != I64::min { return .textDecimals(decimals, sign: sign) }
-    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+    if decimals != I64::min { return .toTextDecimals(decimals, sign: sign) }
+    .toTextRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
   }
-  let .textPrefix(
+  let .toTextPrefix(
     prefix:Bool,
     radix:I64 = 10,
     sign:Bool = false,
     expsign:Bool = false,
   ):Text {
-    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+    .toTextRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
   }
-  let .textExpsign(
+  let .toTextExpsign(
     expsign:Bool,
     radix:I64 = 10,
     sign:Bool = false,
     prefix:Bool = false,
   ):Text {
-    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+    .toTextRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
   }
 
   // The hex float, `+0x1.8p+1`: nothing rounded, the digits the bits.
 
   // The 64 bits of the number, read as an integer.
-  let .bits():I64 { floatBits(self) }
+  let .toBits():I64 { floatBits(self) }
 
   // The nearest whole number, a half going to the even one.
   let .roundEven():F64 { nearest64(self) }
@@ -1319,7 +1324,7 @@ extend Float64 {
 // The same of a Float32. Its hex float text is that of the Float64 it is
 // exactly, and its bits are 32, read as an integer that is not negative.
 extend Float32 {
-  let .textRadix(
+  let .toTextRadix(
     radix:I64,
     sign:Bool = false,
     prefix:Bool = false,
@@ -1327,36 +1332,36 @@ extend Float32 {
   ):Text {
     floatText(F64(self), 9, radix, sign, prefix, expsign)
   }
-  let .textDecimals(decimals:I64, sign:Bool = false):Text {
+  let .toTextDecimals(decimals:I64, sign:Bool = false):Text {
     fixedText(F64(self), decimals, sign)
   }
-  let .textSign(
+  let .toTextSign(
     sign:Bool,
     radix:I64 = 10,
     prefix:Bool = false,
     expsign:Bool = false,
     decimals:I64 = I64::min,
   ):Text {
-    if decimals != I64::min { return .textDecimals(decimals, sign: sign) }
-    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+    if decimals != I64::min { return .toTextDecimals(decimals, sign: sign) }
+    .toTextRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
   }
-  let .textPrefix(
+  let .toTextPrefix(
     prefix:Bool,
     radix:I64 = 10,
     sign:Bool = false,
     expsign:Bool = false,
   ):Text {
-    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+    .toTextRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
   }
-  let .textExpsign(
+  let .toTextExpsign(
     expsign:Bool,
     radix:I64 = 10,
     sign:Bool = false,
     prefix:Bool = false,
   ):Text {
-    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+    .toTextRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
   }
-  let .bits():I64 { floatBits32(self) }
+  let .toBits():I64 { floatBits32(self) }
 
   // The nearest whole number, a half going to the even one.
   let .roundEven():F32 { nearest32(self) }
@@ -1640,64 +1645,64 @@ extend VI64x2:Equatable { let .equals(b:VI64x2):Bool { self == b } }
 extend VF32x4:Equatable { let .equals(b:VF32x4):Bool { self == b } }
 extend VF64x2:Equatable { let .equals(b:VF64x2):Bool { self == b } }
 
-extend VI8x16:Printable {
-  let .text():Text {
-    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
-      self.1.text()._bytes ++ ', ' ++
-      self.2.text()._bytes ++ ', ' ++
-      self.3.text()._bytes ++ ', ' ++
-      self.4.text()._bytes ++ ', ' ++
-      self.5.text()._bytes ++ ', ' ++
-      self.6.text()._bytes ++ ', ' ++
-      self.7.text()._bytes ++ ', ' ++
-      self.8.text()._bytes ++ ', ' ++
-      self.9.text()._bytes ++ ', ' ++
-      self.10.text()._bytes ++ ', ' ++
-      self.11.text()._bytes ++ ', ' ++
-      self.12.text()._bytes ++ ', ' ++
-      self.13.text()._bytes ++ ', ' ++
-      self.14.text()._bytes ++ ', ' ++
-      self.15.text()._bytes ++ ')')
+extend VI8x16:Textable {
+  let .toText():Text {
+    textOf('(' ++ self.0.toText()._bytes ++ ', ' ++
+      self.1.toText()._bytes ++ ', ' ++
+      self.2.toText()._bytes ++ ', ' ++
+      self.3.toText()._bytes ++ ', ' ++
+      self.4.toText()._bytes ++ ', ' ++
+      self.5.toText()._bytes ++ ', ' ++
+      self.6.toText()._bytes ++ ', ' ++
+      self.7.toText()._bytes ++ ', ' ++
+      self.8.toText()._bytes ++ ', ' ++
+      self.9.toText()._bytes ++ ', ' ++
+      self.10.toText()._bytes ++ ', ' ++
+      self.11.toText()._bytes ++ ', ' ++
+      self.12.toText()._bytes ++ ', ' ++
+      self.13.toText()._bytes ++ ', ' ++
+      self.14.toText()._bytes ++ ', ' ++
+      self.15.toText()._bytes ++ ')')
   }
 }
-extend VI16x8:Printable {
-  let .text():Text {
-    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
-      self.1.text()._bytes ++ ', ' ++
-      self.2.text()._bytes ++ ', ' ++
-      self.3.text()._bytes ++ ', ' ++
-      self.4.text()._bytes ++ ', ' ++
-      self.5.text()._bytes ++ ', ' ++
-      self.6.text()._bytes ++ ', ' ++
-      self.7.text()._bytes ++ ')')
+extend VI16x8:Textable {
+  let .toText():Text {
+    textOf('(' ++ self.0.toText()._bytes ++ ', ' ++
+      self.1.toText()._bytes ++ ', ' ++
+      self.2.toText()._bytes ++ ', ' ++
+      self.3.toText()._bytes ++ ', ' ++
+      self.4.toText()._bytes ++ ', ' ++
+      self.5.toText()._bytes ++ ', ' ++
+      self.6.toText()._bytes ++ ', ' ++
+      self.7.toText()._bytes ++ ')')
   }
 }
-extend VI32x4:Printable {
-  let .text():Text {
-    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
-      self.1.text()._bytes ++ ', ' ++
-      self.2.text()._bytes ++ ', ' ++
-      self.3.text()._bytes ++ ')')
+extend VI32x4:Textable {
+  let .toText():Text {
+    textOf('(' ++ self.0.toText()._bytes ++ ', ' ++
+      self.1.toText()._bytes ++ ', ' ++
+      self.2.toText()._bytes ++ ', ' ++
+      self.3.toText()._bytes ++ ')')
   }
 }
-extend VI64x2:Printable {
-  let .text():Text {
-    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
-      self.1.text()._bytes ++ ')')
+extend VI64x2:Textable {
+  let .toText():Text {
+    textOf('(' ++ self.0.toText()._bytes ++ ', ' ++
+      self.1.toText()._bytes ++ ')')
   }
 }
-extend VF32x4:Printable {
-  let .text():Text {
-    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
-      self.1.text()._bytes ++ ', ' ++
-      self.2.text()._bytes ++ ', ' ++
-      self.3.text()._bytes ++ ')')
+extend VF32x4:Textable {
+  let .toText():Text {
+    textOf('(' ++ self.0.toText()._bytes ++ ', ' ++
+      self.1.toText()._bytes ++ ', ' ++
+      self.2.toText()._bytes ++ ', ' ++
+      self.3.toText()._bytes ++ ')')
   }
 }
-extend VF64x2:Printable {
-  let .text():Text {
-    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
-      self.1.text()._bytes ++ ')')
+extend VF64x2:Textable {
+  let .toText():Text {
+    textOf('(' ++ self.0.toText()._bytes ++ ', ' ++
+      self.1.toText()._bytes ++ ')')
   }
 }
 
@@ -3518,11 +3523,11 @@ extend Complex<F:FloatingPoint>:Arithmetic {
 
 // `(1.0+2.0.i)`: each part with a point, and `-` for `+` if the imaginary
 // part is negative, `(1.0-2.0.i)`.
-extend Complex<F:FloatingPoint>:Printable {
-  let .text():Text {
-    let im = .imag.text().bytes
+extend Complex<F:FloatingPoint>:Textable {
+  let .toText():Text {
+    let im = .imag.toText().bytes
     let sign = if im.startsWith('-') { '' } else { '+' }
-    let re = .real.text().bytes
+    let re = .real.toText().bytes
     textOf('(' ++ re ++ sign ++ im ++ '.i)')
   }
 }
@@ -4119,11 +4124,11 @@ extend GaussianInt<I:FixedWidthInteger> {
 }
 
 // `(1+2.i)`, and `(1-2.i)` if the imaginary part is negative.
-extend GaussianInt<I:FixedWidthInteger>:Printable {
-  let .text():Text {
-    let im = .imag.text().bytes
+extend GaussianInt<I:FixedWidthInteger>:Textable {
+  let .toText():Text {
+    let im = .imag.toText().bytes
     let sign = if im.startsWith('-') { '' } else { '+' }
-    textOf('(' ++ .real.text().bytes ++ sign ++ im ++ '.i)')
+    textOf('(' ++ .real.toText().bytes ++ sign ++ im ++ '.i)')
   }
 }
 
@@ -4144,7 +4149,7 @@ extend GaussianInt<I:FixedWidthInteger>:Hashable {
 // bigint.tsugi, where the arithmetic is tsugi's own, and bigint_js.tsugi,
 // where it is the JavaScript engine's, in a program built for one. Each
 // has the struct, its arithmetic, comparing, bits and shifts, `i64`,
-// `f64`, `parse` and `textRadix`, and `bigPower`, `bigPowerModulo` and
+// `f64`, `parse` and `toTextRadix`, and `bigPower`, `bigPowerModulo` and
 // `bigFromLimbs`. Here is what is made of those, the same for both.
 
 // What a division by zero is.
@@ -4243,19 +4248,19 @@ extend BigInt {
     BigInt::parse(digits) ?? BigInt::fromI64(0)
   }
 
-  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .hex:Text { .textRadix(16, sign: true, prefix: true) }
-  let .oct:Text { .textRadix(8, sign: true, prefix: true) }
-  let .bin:Text { .textRadix(2, sign: true, prefix: true) }
+  let .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
+  let .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
+  let .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
 }
 
-extend BigInt:Printable {
-  let .text():Text { .textRadix(10) }
+extend BigInt:Textable {
+  let .toText():Text { .toTextRadix(10) }
 }
 
 extend I8:BinaryInteger {
@@ -4328,10 +4333,10 @@ extend Bits<N:BinaryInteger>:Sequence<Bool> {
 }
 
 // As the array of them is written: `[true, false, true]`.
-extend Bits<N:BinaryInteger>:Printable {
-  let .text():Text {
+extend Bits<N:BinaryInteger>:Textable {
+  let .toText():Text {
     let all:[Bool] = .map({ $0 })
-    all.text()
+    all.toText()
   }
 }
 
@@ -4430,11 +4435,11 @@ extend FloatingPoint {
   let .i:Complex<Self> { Complex(real: Self::fromF64(0.0), imag: self) }
 }
 
-extend Float64:Printable {
-  let .text():Text { textOf(pointed(decimal(floatBits(self)))) }
+extend Float64:Textable {
+  let .toText():Text { textOf(pointed(decimal(floatBits(self)))) }
 }
 
-// `x`, of `keep` significant digits in base 10, as `textRadix` says.
+// `x`, of `keep` significant digits in base 10, as `toTextRadix` says.
 let floatText(
   x:F64,
   keep:I64,
@@ -4522,113 +4527,113 @@ let fixedText(x:F64, decimals:I64, sign:Bool):Text {
   let fraction = all.slice(all.count - places, all.count) ++ rest
   textOf(before ++ whole ++ '.' ++ fraction)
 }
-extend U8:Printable { let .text():Text { I64(self).text() } }
+extend U8:Textable { let .toText():Text { I64(self).toText() } }
 extend U8 {
-  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
-    U64(self).textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
+    U64(self).toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .textRadix(8, prefix: true) }
-  let .bin:Text { .textRadix(2, prefix: true) }
+  let .oct:Text { .toTextRadix(8, prefix: true) }
+  let .bin:Text { .toTextRadix(2, prefix: true) }
 }
-extend U16:Printable { let .text():Text { I64(self).text() } }
+extend U16:Textable { let .toText():Text { I64(self).toText() } }
 extend U16 {
-  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
-    U64(self).textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
+    U64(self).toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .textRadix(8, prefix: true) }
-  let .bin:Text { .textRadix(2, prefix: true) }
+  let .oct:Text { .toTextRadix(8, prefix: true) }
+  let .bin:Text { .toTextRadix(2, prefix: true) }
 }
-extend U32:Printable { let .text():Text { I64(self).text() } }
+extend U32:Textable { let .toText():Text { I64(self).toText() } }
 extend U32 {
-  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
-    U64(self).textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
+    U64(self).toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .textRadix(8, prefix: true) }
-  let .bin:Text { .textRadix(2, prefix: true) }
+  let .oct:Text { .toTextRadix(8, prefix: true) }
+  let .bin:Text { .toTextRadix(2, prefix: true) }
 }
-extend I8:Printable { let .text():Text { I64(self).text() } }
+extend I8:Textable { let .toText():Text { I64(self).toText() } }
 extend I8 {
-  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
-    I64(self).textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
+    I64(self).toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .textRadix(8, sign: true, prefix: true) }
-  let .bin:Text { .textRadix(2, sign: true, prefix: true) }
+  let .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
+  let .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
 }
-extend I16:Printable { let .text():Text { I64(self).text() } }
+extend I16:Textable { let .toText():Text { I64(self).toText() } }
 extend I16 {
-  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
-    I64(self).textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
+    I64(self).toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .textRadix(8, sign: true, prefix: true) }
-  let .bin:Text { .textRadix(2, sign: true, prefix: true) }
+  let .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
+  let .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
 }
-extend I32:Printable { let .text():Text { I64(self).text() } }
+extend I32:Textable { let .toText():Text { I64(self).toText() } }
 extend I32 {
-  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
-    I64(self).textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
+    I64(self).toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .textRadix(8, sign: true, prefix: true) }
-  let .bin:Text { .textRadix(2, sign: true, prefix: true) }
+  let .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
+  let .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
 }
-extend U64:Printable { let .text():Text { .textRadix(10) } }
+extend U64:Textable { let .toText():Text { .toTextRadix(10) } }
 
 // An unsigned integer is as a signed one, but never negative; `.hex`,
 // `.oct` and `.bin` write no sign.
 extend U64 {
-  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
+  let .toTextRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
     let zero = self == U64(0)
     numberText(false, zero, digitsAbove(self, radix), radix, sign, prefix)
   }
-  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
-    .textRadix(radix, sign: sign, prefix: prefix)
+  let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
+    .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .textRadix(8, prefix: true) }
-  let .bin:Text { .textRadix(2, prefix: true) }
+  let .oct:Text { .toTextRadix(8, prefix: true) }
+  let .bin:Text { .toTextRadix(2, prefix: true) }
 }
 
 // A byte is the character it stands for, and one past ASCII, which is no
 // character of its own, `\xNN` in lower-case hex, as a literal writes it.
-extend Byte:Printable {
-  let .text():Text {
+extend Byte:Textable {
+  let .toText():Text {
     let n = I64(self)
     if n < 127 { return asciiText(bytes([self])) }
     let digits = '0123456789abcdef'
@@ -4650,17 +4655,17 @@ extend U8 { let .byte:Byte { Byte(self) } }
 
 // A Float32 is a Float64 exactly, but its digits are the fewest that read
 // back as the Float32: nine at most.
-extend Float32:Printable {
-  let .text():Text {
+extend Float32:Textable {
+  let .toText():Text {
     textOf(pointed(shortestDigits(floatBits(F64(self)), true)))
   }
 }
-extend Bool:Printable {
-  let .text():Text { textOf(if self { 'true' } else { 'false' }) }
+extend Bool:Textable {
+  let .toText():Text { textOf(if self { 'true' } else { 'false' }) }
 }
 // Bytes are text when they are ASCII: any byte past 0x7e traps, as they
 // may not be UTF-8. `bs.escape()` makes them so.
-extend Bytes:Printable { let .text():Text { asciiText(self) } }
+extend Bytes:Textable { let .toText():Text { asciiText(self) } }
 
 // What a collection writes for an element, a key or a value `x`: a Text
 // or a Character between double quotes and a Bytes between single quotes,
@@ -4669,23 +4674,23 @@ extend Bytes:Printable { let .text():Text { asciiText(self) } }
 // escaped. A `Value` of a World's holding one of them is quoted too: it
 // sees `quotingValue` and writes itself so, being value.tsugi's, which
 // core does not reach.
-let quotedText<T:Printable>(x:T):Bytes {
+let quotedText<T:Textable>(x:T):Bytes {
   if T.name == 'Value' || T.name == 'Any' {
     quotingValue = true
-    let held = x.text()._bytes
+    let held = x.toText()._bytes
     quotingValue = false
     return held
   }
-  let s = x.text()._bytes
+  let s = x.toText()._bytes
   if T.name == 'Text' || T.name == 'Character' { return quoted(s, 34) }
   if T.name == 'Bytes' { return quoted(s, 39) }
-  if T.name == 'Byte' { return byteNumber(s).text()._bytes }
+  if T.name == 'Byte' { return byteNumber(s).toText()._bytes }
   s
 }
 
 // What a map or a set writes for a key `x`: what `quotedText` does, but a
 // float with its sign, `+0.0` and `-0.0`, for the two are different keys.
-let quotedKey<T:Printable>(x:T):Bytes {
+let quotedKey<T:Textable>(x:T):Bytes {
   let s = quotedText(x)
   let float = T.name == 'Float64' || T.name == 'Float32'
   if float && s[0] != Byte(45) && s != 'nan' { return '+' ++ s }
@@ -4718,8 +4723,8 @@ extend Any {
 
 // Writes what it holds, as `say` would write that, or between quotes in a
 // collection, as the collection would.
-extend Any:Printable {
-  let .text():Text {
+extend Any:Textable {
+  let .toText():Text {
     let quoting = quotingValue
     quotingValue = false
     textOf(._text(quoting))
@@ -4728,9 +4733,9 @@ extend Any:Printable {
 
 // An `Any` of `x`, which can be written: `held` is `x` as the compilers
 // keep it.
-let anyText<T:Printable>(x:T, held:AnyHeld, key:Bytes, name:Bytes):Any {
+let anyText<T:Textable>(x:T, held:AnyHeld, key:Bytes, name:Bytes):Any {
   let text = { (quoting:Bool) in
-    if quoting { quotedText(x) } else { x.text()._bytes }
+    if quoting { quotedText(x) } else { x.toText()._bytes }
   }
   Any(_key: key, _name: name, _text: text, _held: held)
 }
@@ -4788,18 +4793,18 @@ let asciiText(bs:Bytes):Text {
   var i = 0
   while i < bs.count {
     if I64(bs[i]) > 0x7e {
-      trap('text() of Bytes past ASCII: escape() them first')
+      trap('toText() of Bytes past ASCII: escape() them first')
     }
     i += 1
   }
   Text { _bytes: bs }
 }
-extend Unit:Printable { let .text():Text { textOf('()') } }
+extend Unit:Textable { let .toText():Text { textOf('()') } }
 extend Unit:Equatable { let .equals(b:Unit):Bool { true } }
 extend Unit:Hashable { let .hashValue:I64 { 0 } }
 
-extend Array<T:Printable>:Printable {
-  let .text():Text {
+extend Array<T:Textable>:Textable {
+  let .toText():Text {
     var out = '['
     var i = 0
     while i < self.count {
@@ -4885,8 +4890,8 @@ union FetchError {
   .failed(Bytes),
 }
 
-extend FetchError:Printable {
-  let .text():Text {
+extend FetchError:Textable {
+  let .toText():Text {
     textOf(match self {
       .unsupported => 'fetch needs a JavaScript engine: build with --js',
       .failed(why) => why,
@@ -5010,8 +5015,8 @@ extend Option<T:Hashable>:Hashable {
   }
 }
 
-extend Option<T:Printable>:Printable {
-  let .text():Text {
+extend Option<T:Textable>:Textable {
+  let .toText():Text {
     textOf(match self {
       nil => 'nil',
       .some(x) => 'some(' ++ quotedText(x) ++ ')',
@@ -5036,8 +5041,8 @@ extend Nil:Hashable {
   let .hashValue:I64 = 0
 }
 
-extend Nil:Printable {
-  let .text():Text { textOf('nil') }
+extend Nil:Textable {
+  let .toText():Text { textOf('nil') }
 }
 
 // What `readLine` has taken from standard input and not yet given out:
@@ -5066,8 +5071,8 @@ extend Result<T:Hashable, E:Hashable>:Hashable {
   }
 }
 
-extend Result<T:Printable, E:Printable>:Printable {
-  let .text():Text {
+extend Result<T:Textable, E:Textable>:Textable {
+  let .toText():Text {
     textOf(match self {
       .ok(x) => 'ok(' ++ quotedText(x) ++ ')',
       .err(x) => 'err(' ++ quotedText(x) ++ ')',
@@ -5132,14 +5137,14 @@ extend FileError:Equatable {
   let .equals(b:FileError):Bool { errorNumber(self) == errorNumber(b) }
 }
 
-extend FileError:Printable {
-  let .text():Text {
+extend FileError:Textable {
+  let .toText():Text {
     textOf(match self {
       .notFound => 'no such file or directory',
       .denied => 'permission denied',
       .isDirectory => 'is a directory',
       .noSpace => 'no space left',
-      .other(n) => 'error ' ++ n.text()._bytes,
+      .other(n) => 'error ' ++ n.toText()._bytes,
     })
   }
 }
@@ -5207,10 +5212,10 @@ extend Bool:Hashable { let .hashValue:I64 { if self { 1 } else { 0 } } }
 // they are `==`; and every NaN is one key, though none is `==` to itself:
 // a map tells keys apart as `mapSame` says.
 extend Float64:Hashable {
-  let .hashValue:I64 { .isNaN ? Self::nan.bits() : .bits() }
+  let .hashValue:I64 { .isNaN ? Self::nan.toBits() : .toBits() }
 }
 extend Float32:Hashable {
-  let .hashValue:I64 { .isNaN ? Self::nan.bits() : .bits() }
+  let .hashValue:I64 { .isNaN ? Self::nan.toBits() : .toBits() }
 }
 
 extend Bytes:Hashable {
@@ -5529,8 +5534,8 @@ extend Dict<K:Hashable, V:Equatable>:Equatable {
   }
 }
 
-extend Dict<K:Printable, V:Printable>:Printable {
-  let .text():Text {
+extend Dict<K:Textable, V:Textable>:Textable {
+  let .toText():Text {
     if self.count == 0 { return textOf('[:]') }
     var out = '['
     var i = 0
@@ -5778,7 +5783,7 @@ extend Sequence {
   }
 
   // Every element, in an array.
-  let .array():[Element] {
+  let .toArray():[Element] {
     var out:[Element] = []
     let it = .iterator()
     while true {
@@ -5816,14 +5821,14 @@ extend Sequence {
 
   // The elements, the last first.
   let .reversed():[Element] {
-    var out = .array()
+    var out = .toArray()
     reverseValues(var out)
     out
   }
 
   // The elements in an order chosen at random, as `shuffle` puts an array.
   let .shuffled(using:Random = Random()):[Element] {
-    var out = .array()
+    var out = .toArray()
     shuffleValues(var out, using)
     out
   }
@@ -5832,7 +5837,7 @@ extend Sequence {
   // `by(a, b)` is whether `a` goes before `b`. Elements of which neither
   // goes before the other keep their order.
   let .sortedBy(by:(Element, Element):Bool):[Element] {
-    var out = .array()
+    var out = .toArray()
     sortValues(var out, by)
     out
   }
@@ -5865,7 +5870,7 @@ extend Array<T>:Joinable {
 // What a sequence of what can be joined has.
 extend Sequence<Element:Joinable> {
   // The elements one after another, with `separator` between each two.
-  let .joined(separator:Element):Element { separator.between(.array()) }
+  let .joined(separator:Element):Element { separator.between(.toArray()) }
 }
 
 // What a sequence of what can be told equal has.
@@ -6332,10 +6337,10 @@ extend Range<I:Hashable>:Hashable {
   }
 }
 
-extend Range<I:Printable>:Printable {
-  let .text():Text {
+extend Range<I:Textable>:Textable {
+  let .toText():Text {
     let dots = if .closed { '...' } else { '..<' }
-    textOf(.lowerBound.text()._bytes ++ dots ++ .upperBound.text()._bytes)
+    textOf(.lowerBound.toText()._bytes ++ dots ++ .upperBound.toText()._bytes)
   }
 }
 
@@ -6389,10 +6394,11 @@ extend Stride<I:Strideable>:Sequence<I> {
   }
 }
 
-extend Stride<I:Printable>:Printable {
-  let .text():Text {
+extend Stride<I:Textable>:Textable {
+  let .toText():Text {
     textOf(
-      '(' ++ .range.text()._bytes ++ ').stride(by: ' ++ .step.text()._bytes ++
+      '(' ++ .range.toText()._bytes ++ ').stride(by: ' ++
+        .step.toText()._bytes ++
         ')',
     )
   }
@@ -6538,8 +6544,8 @@ extend Set<T:Hashable>:Hashable {
   }
 }
 
-extend Set<T:Printable>:Printable {
-  let .text():Text {
+extend Set<T:Textable>:Textable {
+  let .toText():Text {
     if .count == 0 { return textOf('[:]') }
     var out = '['
     for x in .index._keys() {
@@ -6585,30 +6591,30 @@ let makeDirectory(path:Bytes):Result<Unit, FileError> {
 
 // The texts of two values, one after the other. `say(a, b, c)` is
 // `say(_texts(_texts(a, b), c))`, and so it is with `print`, `warn` and
-// `eprint`: the compilers write that, and each value is `Printable`.
-let _texts<A:Printable, B:Printable>(a:A, b:B):Text { a.text() ++ b.text() }
+// `eprint`: the compilers write that, and each value is `Textable`.
+let _texts<A:Textable, B:Textable>(a:A, b:B):Text { a.toText() ++ b.toText() }
 
 // And those of the values spread into it, `say(...xs)`.
-let _textsOf<T:Printable>(xs:[T]):Text {
+let _textsOf<T:Textable>(xs:[T]):Text {
   var out = ''
-  for x in xs { out = out ++ x.text()._bytes }
+  for x in xs { out = out ++ x.toText()._bytes }
   textOf(out)
 }
 
-// Writes `x.text()._bytes` to standard output.
-let print<T:Printable>(x:T) {
-  writeFd(1, x.text()._bytes)
+// Writes `x.toText()._bytes` to standard output.
+let print<T:Textable>(x:T) {
+  writeFd(1, x.toText()._bytes)
 }
 
 // As print, with a newline after it.
-let say<T:Printable>(x:T) {
-  writeFd(1, x.text()._bytes ++ '\n')
+let say<T:Textable>(x:T) {
+  writeFd(1, x.toText()._bytes ++ '\n')
 }
 
 // As say, to standard error. Called by its name, it begins with where it
 // is called: the compilers make `warn(x)` `warn('door.tsugi line 42: ', x)`.
-let warn<T:Printable>(x:T) {
-  writeFd(2, x.text()._bytes ++ '\n')
+let warn<T:Textable>(x:T) {
+  writeFd(2, x.toText()._bytes ++ '\n')
 }
 
 // What `die(status: s, message: m)` is made of: the compilers make it
@@ -6624,8 +6630,8 @@ let _dieBytes(at:Bytes, status:I32 = 1, message:Bytes = 'died'):I64 {
 }
 
 // As print, to standard error.
-let eprint<T:Printable>(x:T) {
-  writeFd(2, x.text()._bytes)
+let eprint<T:Textable>(x:T) {
+  writeFd(2, x.toText()._bytes)
 }
 
 // ---- Text ----
@@ -6701,7 +6707,7 @@ extend Bytes {
 
   // The bytes, the last first.
   let .reversed():Bytes {
-    var xs = self.array()
+    var xs = self.toArray()
     xs.reverse()
     bytes(xs)
   }
@@ -6710,7 +6716,7 @@ extend Bytes {
   // goes before `b`. Bytes of which neither goes before the other keep
   // their order.
   let .sortedBy(by:(Byte, Byte):Bool):Bytes {
-    var xs = self.array()
+    var xs = self.toArray()
     sortValues(var xs, by)
     bytes(xs)
   }
@@ -7034,7 +7040,7 @@ let integerRead<I:FixedWidthInteger>(s:Bytes):I? {
 }
 
 // `I64(text)`, `U8(text)` and the like: the integer that the text is, a
-// Text or Bytes, so that `I64(n.text())` is `n`. Text that is no integer
+// Text or Bytes, so that `I64(n.toText())` is `n`. Text that is no integer
 // of the type has none to be, and traps.
 let integerOfText<I:FixedWidthInteger, S:Matchable>(text:S):I {
   let read:I? = integerRead(text._text)
@@ -8121,10 +8127,10 @@ struct Tuple8<A, B, C, D, E, F, G, H> {
 
 
 extend Tuple2<
-  A:Printable,
-  B:Printable,
->:Printable {
-  let .text():Text {
+  A:Textable,
+  B:Textable,
+>:Textable {
+  let .toText():Text {
     textOf('(' ++ quotedText(._0) ++ ', ' ++
       quotedText(._1) ++ ')')
   }
@@ -8164,11 +8170,11 @@ extend Tuple2<
 }
 
 extend Tuple3<
-  A:Printable,
-  B:Printable,
-  C:Printable,
->:Printable {
-  let .text():Text {
+  A:Textable,
+  B:Textable,
+  C:Textable,
+>:Textable {
+  let .toText():Text {
     textOf('(' ++ quotedText(._0) ++ ', ' ++
       quotedText(._1) ++ ', ' ++
       quotedText(._2) ++ ')')
@@ -8216,12 +8222,12 @@ extend Tuple3<
 }
 
 extend Tuple4<
-  A:Printable,
-  B:Printable,
-  C:Printable,
-  D:Printable,
->:Printable {
-  let .text():Text {
+  A:Textable,
+  B:Textable,
+  C:Textable,
+  D:Textable,
+>:Textable {
+  let .toText():Text {
     textOf('(' ++ quotedText(._0) ++ ', ' ++
       quotedText(._1) ++ ', ' ++
       quotedText(._2) ++ ', ' ++
@@ -8277,13 +8283,13 @@ extend Tuple4<
 }
 
 extend Tuple5<
-  A:Printable,
-  B:Printable,
-  C:Printable,
-  D:Printable,
-  E:Printable,
->:Printable {
-  let .text():Text {
+  A:Textable,
+  B:Textable,
+  C:Textable,
+  D:Textable,
+  E:Textable,
+>:Textable {
+  let .toText():Text {
     textOf('(' ++ quotedText(._0) ++ ', ' ++
       quotedText(._1) ++ ', ' ++
       quotedText(._2) ++ ', ' ++
@@ -8347,14 +8353,14 @@ extend Tuple5<
 }
 
 extend Tuple6<
-  A:Printable,
-  B:Printable,
-  C:Printable,
-  D:Printable,
-  E:Printable,
-  F:Printable,
->:Printable {
-  let .text():Text {
+  A:Textable,
+  B:Textable,
+  C:Textable,
+  D:Textable,
+  E:Textable,
+  F:Textable,
+>:Textable {
+  let .toText():Text {
     textOf('(' ++ quotedText(._0) ++ ', ' ++
       quotedText(._1) ++ ', ' ++
       quotedText(._2) ++ ', ' ++
@@ -8426,15 +8432,15 @@ extend Tuple6<
 }
 
 extend Tuple7<
-  A:Printable,
-  B:Printable,
-  C:Printable,
-  D:Printable,
-  E:Printable,
-  F:Printable,
-  G:Printable,
->:Printable {
-  let .text():Text {
+  A:Textable,
+  B:Textable,
+  C:Textable,
+  D:Textable,
+  E:Textable,
+  F:Textable,
+  G:Textable,
+>:Textable {
+  let .toText():Text {
     textOf('(' ++ quotedText(._0) ++ ', ' ++
       quotedText(._1) ++ ', ' ++
       quotedText(._2) ++ ', ' ++
@@ -8514,16 +8520,16 @@ extend Tuple7<
 }
 
 extend Tuple8<
-  A:Printable,
-  B:Printable,
-  C:Printable,
-  D:Printable,
-  E:Printable,
-  F:Printable,
-  G:Printable,
-  H:Printable,
->:Printable {
-  let .text():Text {
+  A:Textable,
+  B:Textable,
+  C:Textable,
+  D:Textable,
+  E:Textable,
+  F:Textable,
+  G:Textable,
+  H:Textable,
+>:Textable {
+  let .toText():Text {
     textOf('(' ++ quotedText(._0) ++ ', ' ++
       quotedText(._1) ++ ', ' ++
       quotedText(._2) ++ ', ' ++
@@ -8724,7 +8730,7 @@ let utf8Repaired(s:Bytes):Bytes {
 }
 
 // `Text(x)`: the text of `x`, which is a Text.
-let stringOf<T:Printable>(x:T):Text { x.text() }
+let stringOf<T:Textable>(x:T):Text { x.toText() }
 
 // `Text(xs)` for a sequence of characters: all of them, joined.
 let stringFrom<S:Sequence<Character>>(xs:S):Text {
@@ -8981,8 +8987,8 @@ extend Text:Joinable {
     Text { _bytes: ._bytes.between(parts.map({ p in p._bytes })) }
   }
 }
-extend Text:Printable {
-  let .text():Text { self }
+extend Text:Textable {
+  let .toText():Text { self }
 }
 
 extend Character {
@@ -8998,8 +9004,8 @@ extend Character:Comparable {
   let .less(b:Character):Bool { ._bytes < b._bytes }
 }
 extend Character:Hashable { let .hashValue:I64 { ._bytes.hashValue } }
-extend Character:Printable {
-  let .text():Text { textOf(._bytes) }
+extend Character:Textable {
+  let .toText():Text { textOf(._bytes) }
 }
 
 extend CodePoints:Sequence<U32> {
@@ -9028,8 +9034,8 @@ extend CodePoints {
   }
 }
 
-extend CodePoints:Printable {
-  let .text():Text { textOf(.array().text()._bytes) }
+extend CodePoints:Textable {
+  let .toText():Text { textOf(.toArray().toText()._bytes) }
 }
 
 // ---- Grapheme clusters ----
@@ -10023,7 +10029,7 @@ extend Text {
   // whether `a` goes before `b`. Characters of which neither goes before
   // the other keep their order.
   let .sortedBy(by:(Character, Character):Bool):Text {
-    var cs = self.array()
+    var cs = self.toArray()
     sortValues(var cs, by)
     Text { _bytes: cs.map({ c in c._bytes }).joined(separator: '') }
   }
@@ -19393,7 +19399,7 @@ extend RxParser {
     for other in .names.keys() {
       let theirs = .names[other] ?? []
       if other != name && theirs.filter({ g in g == n }).count > 0 {
-        .fail('group ' ++ n.text()._bytes ++ ' has two names')
+        .fail('group ' ++ n.toText()._bytes ++ ' has two names')
         return RxNode.seq([])
       }
     }
@@ -19950,7 +19956,9 @@ let rxParse(source:Bytes, switches:Bytes):Result<RxParsed, Bytes> {
   let tree = p.alternation()
   if p.more { p.fail('`)` closes nothing') }
   for n in p.refs {
-    if n > p.groups { p.fail('group ' ++ n.text()._bytes ++ ' does not exist') }
+    if n > p.groups {
+      p.fail('group ' ++ n.toText()._bytes ++ ' does not exist')
+    }
   }
   for name in p.namedRefs {
     if !p.names.has(name) {
@@ -20424,7 +20432,7 @@ let rxAbortThen = 4
 // Gives up a search that went back more than `limit` times: traps.
 let rxGiveUp(limit:I64):I64 {
   trap(
-    'RegExp: a search went back more than ' ++ limit.text()._bytes ++
+    'RegExp: a search went back more than ' ++ limit.toText()._bytes ++
       ' times; (*LIMIT_MATCH=n) sets how many',
   )
 }
@@ -21330,8 +21338,8 @@ extend RegExp {
   }
 }
 
-extend RegExp:Printable {
-  let .text():Text { textOf('/' ++ .source ++ '/' ++ .switches) }
+extend RegExp:Textable {
+  let .toText():Text { textOf('/' ++ .source ++ '/' ++ .switches) }
 }
 
 extend RegExp:Equatable {
@@ -21388,7 +21396,7 @@ let dateCivil(days:I64):(I64, I64, I64) {
 
 // `n` in decimal at the end of `out`, with zeros before it to `width`.
 let datePad(var out:[Byte], n:I64, width:I64) {
-  let digits = n.text()._bytes
+  let digits = n.toText()._bytes
   var k = digits.count
   while k < width {
     out.push(Byte(48))
@@ -21717,7 +21725,7 @@ extend Date {
   // after 9999 has a sign and six digits or more. A date the calendar
   // does not reach is written as its seconds are.
   let ._iso():Bytes {
-    if !._onCalendar { return .epoch.text()._bytes }
+    if !._onCalendar { return .epoch.toText()._bytes }
     let whole = .epoch.floor()
     let (year, month, day) = dateCivil(._days)
     let rest = ._ofDay
@@ -21746,12 +21754,12 @@ extend Date {
     bytes(out)
   }
 
-  // `.text()` under JavaScript's name.
+  // `.toText()` under JavaScript's name.
   let .toISOString():Text { textOf(._iso()) }
 }
 
-extend Date:Printable {
-  let .text():Text { textOf(._iso()) }
+extend Date:Textable {
+  let .toText():Text { textOf(._iso()) }
 }
 
 extend Date:Equatable {
@@ -21924,7 +21932,7 @@ extend Duration {
   // that an Int64 holds is written as they are.
   let ._iso():Bytes {
     let all = .seconds.abs()
-    if !(all < 9223372036854775808.0) { return .seconds.text()._bytes }
+    if !(all < 9223372036854775808.0) { return .seconds.toText()._bytes }
     let whole = all.floor()
     let n = I64(whole)
     var out:[Byte] = []
@@ -21996,8 +22004,8 @@ extend Duration {
   }
 }
 
-extend Duration:Printable {
-  let .text():Text { textOf(._iso()) }
+extend Duration:Textable {
+  let .toText():Text { textOf(._iso()) }
 }
 
 extend Duration:Equatable {
@@ -22202,7 +22210,7 @@ let dataFloat(word:Bytes):Bool {
 
 extend DataReader {
   var .fail(why:Bytes) {
-    if .why.count == 0 { .why = .i.text()._bytes ++ ': ' ++ why }
+    if .why.count == 0 { .why = .i.toText()._bytes ++ ': ' ++ why }
   }
 
   let .failed:Bool { .why.count > 0 }
@@ -22268,7 +22276,7 @@ extend DataReader {
   var .deeper():Bool {
     .depth += 1
     if .depth > dataDepth {
-      .fail('arrays more than ' ++ dataDepth.text()._bytes ++ ' deep')
+      .fail('arrays more than ' ++ dataDepth.toText()._bytes ++ ' deep')
       return false
     }
     true
@@ -22754,12 +22762,12 @@ union JSONError {
   .notArithmetic(Text),
 }
 
-extend JSONError:Printable {
-  let .text():Text {
+extend JSONError:Textable {
+  let .toText():Text {
     textOf(match self {
       .syntax(why) => 'syntax(' ++ why._bytes ++ ')',
       .notSubscriptable(kind) => 'notSubscriptable(' ++ kind._bytes ++ ')',
-      .indexOutOfRange(i) => 'indexOutOfRange(' ++ i.text()._bytes ++ ')',
+      .indexOutOfRange(i) => 'indexOutOfRange(' ++ i.toText()._bytes ++ ')',
       .keyNonexistent(key) => {
         var quoted:[Byte] = []
         dataQuote(var quoted, key._bytes)
@@ -22911,12 +22919,15 @@ extend JSON {
     }
   }
 
-  let .string:Text? {
+  let .text:Text? {
     match self {
       .text(s) => .some(s),
       _ => nil,
     }
   }
+
+  // Its name until 0.3.2.
+  let .string:Text? { .text }
 
   let .array:[JSON]? {
     match self {
@@ -23016,8 +23027,8 @@ extend JSON {
   }
 }
 
-extend JSON:Printable {
-  let .text():Text { JSON::stringify(self) }
+extend JSON:Textable {
+  let .toText():Text { JSON::stringify(self) }
 }
 
 // Arrays are equal in order, objects whatever the order of their keys.
@@ -23025,7 +23036,7 @@ extend JSON:Equatable {
   let .equals(other:JSON):Bool {
     match self {
       .error(a) => if let .error(b) = other {
-        a.text() == b.text()
+        a.toText() == b.toText()
       } else {
         false
       },
@@ -23062,8 +23073,8 @@ extend JSON:Equatable {
 }
 
 extend Response {
-  // The body as JSON, as JavaScript's `response.json()`.
-  let .json():JSON { JSON::fromString(.body) }
+  // The body as JSON, as JavaScript's `response.toJSON()`.
+  let .toJSON():JSON { JSON::fromString(.body) }
 }
 
 // ---- SION ----
@@ -23079,12 +23090,12 @@ union SIONError {
   .notArithmetic(Text),
 }
 
-extend SIONError:Printable {
-  let .text():Text {
+extend SIONError:Textable {
+  let .toText():Text {
     textOf(match self {
       .syntax(why) => 'syntax(' ++ why._bytes ++ ')',
       .notSubscriptable(kind) => 'notSubscriptable(' ++ kind._bytes ++ ')',
-      .indexOutOfRange(i) => 'indexOutOfRange(' ++ i.text()._bytes ++ ')',
+      .indexOutOfRange(i) => 'indexOutOfRange(' ++ i.toText()._bytes ++ ')',
       .keyNonexistent(key) => 'keyNonexistent(' ++ key._bytes ++ ')',
       .notArithmetic(kind) => 'notArithmetic(' ++ kind._bytes ++ ')',
     })
@@ -23115,7 +23126,7 @@ recursive union SION {
 let sionFloatText(x:F64):Bytes {
   if x != x { return 'nan' }
   if x - x != 0.0 { return if x > 0.0 { 'inf' } else { '-inf' } }
-  x.text(radix: 16, prefix: true, expsign: true)._bytes
+  x.toText(radix: 16, prefix: true, expsign: true)._bytes
 }
 
 extend SION {
@@ -23149,7 +23160,7 @@ extend SION {
       .error(_) => { dataPush(var out, 'nil') }
       nil => { dataPush(var out, 'nil') }
       .bool(b) => { dataPush(var out, if b { 'true' } else { 'false' }) }
-      .int(n) => { dataPush(var out, n.text()._bytes) }
+      .int(n) => { dataPush(var out, n.toText()._bytes) }
       .float(x) => { dataPush(var out, sionFloatText(x)) }
       .date(x) => {
         dataPush(var out, '.Date(')
@@ -23269,12 +23280,15 @@ extend SION {
     }
   }
 
-  let .string:Text? {
+  let .text:Text? {
     match self {
       .text(s) => .some(s),
       _ => nil,
     }
   }
+
+  // Its name until 0.3.2.
+  let .string:Text? { .text }
 
   let .data:Bytes? {
     match self {
@@ -23404,8 +23418,8 @@ extend SION {
   }
 }
 
-extend SION:Printable {
-  let .text():Text { SION::stringify(self) }
+extend SION:Textable {
+  let .toText():Text { SION::stringify(self) }
 }
 
 // An integer is not the float of the same value. Arrays are equal in
@@ -23414,7 +23428,7 @@ extend SION:Equatable {
   let .equals(other:SION):Bool {
     match self {
       .error(a) => if let .error(b) = other {
-        a.text() == b.text()
+        a.toText() == b.toText()
       } else {
         false
       },
@@ -24479,7 +24493,7 @@ let yamlMerge(var fields:[SION:SION], from:SION):Bool {
 
 extend YAMLReader {
   var .fail(why:Bytes) {
-    if .why.count == 0 { .why = .i.text()._bytes ++ ': ' ++ why }
+    if .why.count == 0 { .why = .i.toText()._bytes ++ ': ' ++ why }
   }
 
   let .failed:Bool { .why.count > 0 }
@@ -24540,7 +24554,7 @@ extend YAMLReader {
   var .deeper():Bool {
     .depth += 1
     if .depth > dataDepth {
-      .fail('collections more than ' ++ dataDepth.text()._bytes ++ ' deep')
+      .fail('collections more than ' ++ dataDepth.toText()._bytes ++ ' deep')
       return false
     }
     true
@@ -25244,14 +25258,14 @@ let yamlLine(var out:[Byte], value:SION, flow:Bool) {
     .error(_) => { out.push(Byte(126)) }
     nil => { out.push(Byte(126)) }
     .bool(b) => { dataPush(var out, if b { 'true' } else { 'false' }) }
-    .int(n) => { dataPush(var out, n.text()._bytes) }
+    .int(n) => { dataPush(var out, n.toText()._bytes) }
     .float(x) => {
       dataPush(var out, if x != x {
         '.nan'
       } else if x - x != 0.0 {
         if x > 0.0 { '.inf' } else { '-.inf' }
       } else {
-        x.text()._bytes
+        x.toText()._bytes
       })
     }
     .date(date) => {
@@ -25477,7 +25491,7 @@ let xmlValue(var out:[Byte], value:SION, level:I64) {
     .error(_) => { xmlElement(var out, 'string', '') }
     nil => { xmlElement(var out, 'string', '') }
     .bool(b) => { dataPush(var out, if b { '<true/>' } else { '<false/>' }) }
-    .int(n) => { xmlElement(var out, 'integer', n.text()._bytes) }
+    .int(n) => { xmlElement(var out, 'integer', n.toText()._bytes) }
     .float(x) => {
       xmlElement(var out, 'real', if x != x {
         'nan'
@@ -26256,14 +26270,14 @@ let tomlValue(var out:[Byte], value:SION) {
     .error(_) => { dataPush(var out, '""') }
     nil => { dataPush(var out, '""') }
     .bool(b) => { dataPush(var out, if b { 'true' } else { 'false' }) }
-    .int(n) => { dataPush(var out, n.text()._bytes) }
+    .int(n) => { dataPush(var out, n.toText()._bytes) }
     .float(x) => {
       dataPush(var out, if x != x {
         'nan'
       } else if x - x != 0.0 {
         if x > 0.0 { 'inf' } else { '-inf' }
       } else {
-        x.text()._bytes
+        x.toText()._bytes
       })
     }
     .date(date) => {
@@ -26624,7 +26638,7 @@ extend DataReader {
       let n = tag >> 3
       if n < 1 || n > protoMostField {
         .i = from
-        .fail('a field numbered ' ++ n.text()._bytes)
+        .fail('a field numbered ' ++ n.toText()._bytes)
         return nil
       }
       let value = .protoValue(tag & 7)
@@ -26665,7 +26679,7 @@ extend DataReader {
     .fail(if wire == 3 || wire == 4 {
       'a group, which protobuf no longer has'
     } else {
-      'a wire type of ' ++ wire.text()._bytes
+      'a wire type of ' ++ wire.toText()._bytes
     })
     nil
   }
@@ -26737,7 +26751,7 @@ let sionCompare(a:SION, b:SION):I64 {
   if rank != 0 { return if rank < 0 { -1 } else { 1 } }
   match a {
     .error(x) => if let .error(y) = b {
-      sionBytes(x.text()._bytes, y.text()._bytes)
+      sionBytes(x.toText()._bytes, y.toText()._bytes)
     } else {
       0
     },

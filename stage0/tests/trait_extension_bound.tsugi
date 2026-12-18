@@ -11,15 +11,15 @@ extend Container {
 }
 
 // Under the trait's own name for the parameter.
-extend Container<Item:Printable> {
-  let .labels():[Bytes] { .items().map { $0.text().bytes } }
+extend Container<Item:Textable> {
+  let .labels():[Bytes] { .items().map { $0.toText().bytes } }
   // One of them calls another.
   let .label:Bytes { .labels().joined(separator: '+') }
 }
 
 // Under a name of the extension's own, with two traits, a function with
 // a type parameter of its own, and a subscript.
-extend Container<E:Comparable + Printable> {
+extend Container<E:Comparable + Textable> {
   let .largest:E? {
     var best:E? = nil
     for x in .items() {
@@ -27,10 +27,10 @@ extend Container<E:Comparable + Printable> {
     }
     best
   }
-  let .above<N:Printable>(floor:E, note:N):[Bytes] {
+  let .above<N:Textable>(floor:E, note:N):[Bytes] {
     var out:[Bytes] = []
     for x in .items() {
-      if x > floor { out.push(note.text().bytes ++ x.text().bytes) }
+      if x > floor { out.push(note.toText().bytes ++ x.toText().bytes) }
     }
     out
   }
@@ -60,15 +60,15 @@ extend Box<T>:Container<T> {
 
 // A generic function has them where it asks its type parameter for the
 // same.
-let biggest<C:Container<E>, E:Comparable + Printable>(c:C):E? { c.largest }
-let named<C:Container<E>, E:Printable>(c:C):Bytes { c.label }
+let biggest<C:Container<E>, E:Comparable + Textable>(c:C):E? { c.largest }
+let named<C:Container<E>, E:Textable>(c:C):Bytes { c.label }
 let count<C:Container<E>, E>(c:C):I64 { c.size }
 
 // Counted for another trait, where the extension asks for the same.
 trait Labelled {
   let .labels():[Bytes]
 }
-extend Box<T:Printable>:Labelled {}
+extend Box<T:Textable>:Labelled {}
 extend Pair:Labelled {}
 let all<L:Labelled>(x:L):I64 { x.labels().count }
 
@@ -76,8 +76,8 @@ let all<L:Labelled>(x:L):I64 { x.labels().count }
 trait Table<K, V> {
   let .rows():[(K, V)]
 }
-extend Table<K, V:Printable> {
-  let .values():[Bytes] { .rows().map { $0.1.text().bytes } }
+extend Table<K, V:Textable> {
+  let .values():[Bytes] { .rows().map { $0.1.toText().bytes } }
 }
 struct Ages { .held:[(Opaque, I64)] }
 extend Ages:Table<Opaque, I64> {

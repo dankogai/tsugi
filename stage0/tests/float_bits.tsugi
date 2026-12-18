@@ -1,7 +1,7 @@
 // The bits of a float, as an integer.
 let main() {
-  say((1.0).bits())
-  say((0.0).bits())
-  say((-0.0).bits() < 0)
-  say((0.1).bits())
+  say((1.0).toBits())
+  say((0.0).toBits())
+  say((-0.0).toBits() < 0)
+  say((0.1).toBits())
 }

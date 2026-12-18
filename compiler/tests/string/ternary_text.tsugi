@@ -21,7 +21,7 @@ let main() {
   say(w.eval("let o:I64? = .some(1); n > 2 ? 1 : o"))
   say(w.eval("match n { 3 => \"三\", _ => nil }"))
   say(w.eval("match n { 3 => 10n ** 20n, _ => nil }"))
-  say(w.eval("BigInt::parse((2n ** 70n).text().bytes)"))
+  say(w.eval("BigInt::parse((2n ** 70n).toText().bytes)"))
   say(w.eval("n > 2 ? 1"))
   say(w.eval("n ? 1 : 2"))
   say(w.eval("n > 2? 1 : 2"))

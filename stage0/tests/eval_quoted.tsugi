@@ -7,7 +7,7 @@ let main() {
   var w = World()
   say(w.eval(utf8('"a b"')))
   say(w.eval(utf8('\'x\\ty\'')))
-  say(w.eval(utf8('"tab\\t".array()[3]')))
+  say(w.eval(utf8('"tab\\t".toArray()[3]')))
   say(w.eval(utf8('["a", "b"]')))
   say(w.eval(utf8('42')))
   if let .ok(v) = w.eval(utf8('"a b"')) {
@@ -17,7 +17,7 @@ let main() {
     say([utf8('k'): v])
     say((v, 1))
   }
-  if let .ok(c) = w.eval(utf8('"q\\"".array()[1]')) {
+  if let .ok(c) = w.eval(utf8('"q\\"".toArray()[1]')) {
     say(c)
     say([c])
   }

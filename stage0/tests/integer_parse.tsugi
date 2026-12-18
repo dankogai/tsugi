@@ -20,17 +20,17 @@ let main() {
   // All of the text is the number, or there is none.
   say((U8::parse(''), U8::parse(' 1'), U8::parse('1 '), U8::parse('1.0')))
   say((U8::parse('one'), U8::parse('0x'), U8::parse('-'), U8::parse('1_0')))
-  // Text and Bytes alike, and `x.text()` is read back.
+  // Text and Bytes alike, and `x.toText()` is read back.
   let t = Text('42')
-  say((U8::parse(t.bytes), I32::parse((-7).text().bytes)))
+  say((U8::parse(t.bytes), I32::parse((-7).toText().bytes)))
   for x in [0, 1, 127, 128, 255] {
     let u = U8(x)
-    if U8::parse(u.text().bytes) != .some(u) { say(('lost', x)) }
+    if U8::parse(u.toText().bytes) != .some(u) { say(('lost', x)) }
   }
   // In a function of any integer type.
   say((read(U8(0), '12'), read(I16(0), '-12'), read(U8(0), '1000')))
 }
 
-let read<I:Integer + Printable>(like:I, s:Bytes):Text {
-  if let n = I::parse(s) { n.text() } else { Text('none') }
+let read<I:Integer + Textable>(like:I, s:Bytes):Text {
+  if let n = I::parse(s) { n.toText() } else { Text('none') }
 }

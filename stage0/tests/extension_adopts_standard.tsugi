@@ -10,14 +10,14 @@ extend Money {
   let .equals(b:Money):Bool { .cents == b.cents }
   let .less(b:Money):Bool { .cents < b.cents }
   let .hashValue:I64 { .cents }
-  let .text():Text { Text('$' ++ .cents.text().bytes) }
+  let .toText():Text { Text('$' ++ .cents.toText().bytes) }
 }
 extend Money:Arithmetic {}
 extend Money:Numeric {}
 extend Money:Equatable {}
 extend Money:Comparable {}
 extend Money:Hashable {}
-extend Money:Printable {}
+extend Money:Textable {}
 let size<T:Numeric>(x:T, y:T):T { (x - y).abs() }
 
 // A field named as the trait's property is.

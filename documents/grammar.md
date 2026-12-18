@@ -330,7 +330,7 @@ aliasDecl   = [ "recursive" ] "typealias" upperName [ typeParams ] "="
   making it and matching it.
 - An `enum` has a choice or more, and its choices hold nothing. The parser
   gives it four extensions, `Equatable`, `Comparable`, `Hashable` and
-  `Printable`.
+  `Textable`.
 
 See [struct.md](struct.md), [union.md](union.md) and [type.md](type.md).
 
@@ -506,7 +506,7 @@ spread      = "..." expr ;
   `for` or `match` a `{` begins the body, so a closure there is put in
   parentheses.
 - An `if`, `match`, `while`, `for` or block takes no suffix unless it is in
-  parentheses: `(if a { b } else { c }).text()`.
+  parentheses: `(if a { b } else { c }).toText()`.
 
 ### Primary expressions
 

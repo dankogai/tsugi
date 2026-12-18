@@ -230,10 +230,10 @@ say("52: ", BigFloat(BigRat::e) == BigFloat::e, ' ',
 
 // A complex number is read from text as its parts are.
 let root = sqrt(BigFloat(-2) + BigFloat(3).i)
-say("53: ", BigZ(root.text()) == root, ' ', BigZ(root.hex) == root, ' ',
+say("53: ", BigZ(root.toText()) == root, ' ', BigZ(root.hex) == root, ' ',
   BigZ("(0.1-2e-40.i)"), ' ', BigZ("(0x1e-0x1p-1.i)"))
 let thirds = aThird - (aThird * 2).i
-say("54: ", Complex<BigRat>(thirds.text()), ' ',
+say("54: ", Complex<BigRat>(thirds.toText()), ' ',
   Complex<BigRat>(thirds.hex) == thirds, ' ', Complex<BigRat>("(1.5+0.1.i)"))
 say("55: ", BigZ("1.5"), ' ', BigZ("(1.0++2.0.i)"), ' ', BigZ("()+().i)"), ' ',
   BigZ('(inf-inf.i)'))
@@ -246,17 +246,17 @@ let nextText():Text {
 say("56: ", fromHint, ' ', BigZ(nextText()), ' ', reads)
 
 // `text(radix:)` is that of a Float64.
-say("57: ", BigFloat(42.195).text(radix: 16), ' ',
-  BigFloat(0.75).text(radix: 16, prefix: true), ' ',
-  BigFloat(8).text(expsign: true, sign: true, radix: 16), ' ',
-  BigFloat(8).text(sign: true), ' ', BigFloat(-8).text(prefix: true))
+say("57: ", BigFloat(42.195).toText(radix: 16), ' ',
+  BigFloat(0.75).toText(radix: 16, prefix: true), ' ',
+  BigFloat(8).toText(expsign: true, sign: true, radix: 16), ' ',
+  BigFloat(8).toText(sign: true), ' ', BigFloat(-8).toText(prefix: true))
 let same = [0.0, 1.0, -42.195, 1e300, -1e-300, 0.1, 1.0 / 0.0, 0.0 / 0.0]
 BigFloat::precision = 53
 say("58: ", same.every {
   let b = BigFloat($0)
-  $0.text(radix: 16) == b.text(radix: 16) &&
-    $0.text(sign: true) == b.text(sign: true) &&
-    $0.text(expsign: true, radix: 16) == b.text(expsign: true, radix: 16) &&
+  $0.toText(radix: 16) == b.toText(radix: 16) &&
+    $0.toText(sign: true) == b.toText(sign: true) &&
+    $0.toText(expsign: true, radix: 16) == b.toText(expsign: true, radix: 16) &&
     $0.hex == b.hex
 })
 BigFloat::precision = kept
@@ -265,12 +265,12 @@ BigFloat::precision = kept
 let numbers = [0.1, 123.456, -5.5, 0.00048828125, 1e22, -0.001, 2.5]
 say("59: ", numbers.every { x in
   (0 ..< 12).every { n in
-    let t = x.text(decimals: n)
-    t == BigFloat(x).text(decimals: n) && t == BigRat(x).text(decimals: n)
+    let t = x.toText(decimals: n)
+    t == BigFloat(x).toText(decimals: n) && t == BigRat(x).toText(decimals: n)
   }
 })
-say("60: ", BigFloat::pi.text(decimals: 30), ' ',
-  BigFloat(0).text(sign: true, decimals: 1), ' ',
-  BigFloat(1).shifted(by: -1000000000000).text(decimals: 3), ' ',
-  (-BigFloat::infinity).text(decimals: 3), ' ',
-  BigFloat::nan.text(decimals: 3))
+say("60: ", BigFloat::pi.toText(decimals: 30), ' ',
+  BigFloat(0).toText(sign: true, decimals: 1), ' ',
+  BigFloat(1).shifted(by: -1000000000000).toText(decimals: 3), ' ',
+  (-BigFloat::infinity).toText(decimals: 3), ' ',
+  BigFloat::nan.toText(decimals: 3))

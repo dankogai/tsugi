@@ -198,13 +198,13 @@ after a label, a key or the name of a loop: `Point(x: 1)`, `['a': 1]`,
 
 `f` is a function and `f()` is what it returns, for every function there
 is: `print`, `Int64::parse`, `counter.bump`. A number's text takes work
-to make, so it is `n.text(radix: 16)`.
+to make, so it is `n.toText(radix: 16)`.
 
 What a value simply has is a property, read without parentheses. How many
 items a `Bytes`, an array or a map holds is `x.count`: the number is kept,
 not counted. A property that runs code, `let Point.norm:I64 { ... }`, is
 read the same way, and so is a fixed way of looking at a value:
-`n.hex` is short for `n.text(radix: 16, sign: true, prefix: true)`.
+`n.hex` is short for `n.toText(radix: 16, sign: true, prefix: true)`.
 
 - A reader can tell work from a stored value at a glance: `p.x` reads a
   field, `p.norm()` runs code.
@@ -224,19 +224,19 @@ nothing else about.
   a protocol is also a type whose values carry their functions with them at
   run time. tsugi's traits are not types: they only constrain type
   parameters, and every call is resolved while compiling.
-- A type takes on a trait with `extend Point:Printable { ... }`, which
+- A type takes on a trait with `extend Point:Textable { ... }`, which
   reads as what it does: the type gains something. The type's own parameters
-  carry the bounds, `extend List<T:Printable>:Printable`, so there is no
+  carry the bounds, `extend List<T:Textable>:Textable`, so there is no
   second parameter list to keep in step.
 - The standard traits are named for what a type becomes: `Equatable`,
-  `Comparable`, `Printable`, `Hashable`. The short names of other languages
+  `Comparable`, `Textable`, `Hashable`. The short names of other languages
   (`Eq`, `Ord`, `Show`) save letters at the cost of having to be learned.
 - That fits monomorphization exactly. A generic function is already copied
   for each type it is used at, so in each copy a trait's function is just a
   direct call to that type's extension. Nothing is passed along and nothing is
   looked up.
 - A trait's function becomes a function of each type that implements it,
-  called like any other of the type's functions, `x.text()`.
+  called like any other of the type's functions, `x.toText()`.
 - A trait is extended as a type is: `extend Sequence { ... }` gives every
   sequence `map` and `filter`, written once, as Swift's protocol
   extensions do. What it gives is a generic function over `Self`, copied
@@ -260,7 +260,7 @@ nothing else about.
 ## Operators are trait functions
 
 `==` is `equals` of the trait `Equatable`, `<` is `less` of `Comparable`,
-and `print` writes what `text` of `Printable` returns.
+and `print` writes what `text` of `Textable` returns.
 
 - One rule covers built-in and declared types, and generic code says what it
   needs in the usual way: `T:Comparable`.

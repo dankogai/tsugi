@@ -23,7 +23,7 @@ let map<A, B>(xs:[A], f:(A):B):[B] {
   array(xs.count, { i in f(xs[i]) })
 }
 
-let label<T:Printable>(x:T):():String { x.text }
+let label<T:Textable>(x:T):():String { x.toText }
 
 var calls = 0
 let made():Counter {

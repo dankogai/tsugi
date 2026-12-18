@@ -31,7 +31,7 @@ let line(depth:I64, text:Bytes) {
 }
 
 let at(pos:ast.Pos):Bytes {
-  pos.line.text().bytes ++ ':' ++ pos.col.text().bytes
+  pos.line.toText().bytes ++ ':' ++ pos.col.toText().bytes
 }
 
 // A name with the module written before it, if one was.
@@ -137,7 +137,7 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
       line(depth, label ++ 'range' ++ pos ++ ' ' ++ text)
     }
     .boolPat(value) => {
-      line(depth, label ++ 'bool' ++ pos ++ ' ' ++ value.text().bytes)
+      line(depth, label ++ 'bool' ++ pos ++ ' ' ++ value.toText().bytes)
     }
     .tuplePat(args) => {
       line(depth, label ++ 'tuple' ++ pos)
@@ -156,7 +156,7 @@ let stmt(s:ast.Stmt, depth:I64) {
   match s.node {
     .letStmt(name, ann, init, mut, local, arity, unique, global) => {
       let word = if mut { ' var' } else { ' let' }
-      let many = if arity > 0 { ' arity=' ++ arity.text().bytes } else { '' }
+      let many = if arity > 0 { ' arity=' ++ arity.toText().bytes } else { '' }
       let own = if unique { ' unique' } else { '' }
       line(depth, 'let ' ++ at(s.pos) ++ ' ' ++ name ++ word ++
         noted('local', local) ++ noted('global', global) ++ many ++ own)
@@ -182,7 +182,7 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
   match e.node {
     .intExpr(text) => head(e, depth, label, 'int', ' ' ++ text),
     .boolExpr(value) =>
-      head(e, depth, label, 'bool', ' ' ++ value.text().bytes),
+      head(e, depth, label, 'bool', ' ' ++ value.toText().bytes),
     .floatExpr(bits, _) => head(e, depth, label, 'float', ' ' ++ bits),
     .strExpr(value) => head(e, depth, label, 'str', ' ' ++ hex(value)),
     .typeNameExpr(of) => {
@@ -204,7 +204,7 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       let made = if id < 0 {
         ''
       } else {
-        ' id=' ++ id.text().bytes ++ ' captures=' ++
+        ' id=' ++ id.toText().bytes ++ ' captures=' ++
           shown.joined(separator: ',') ++ noted('self', nameLocal)
       }
       head(e, depth, label, 'lambda', made)
@@ -446,7 +446,7 @@ let given(args:[ast.Type]):Bytes {
   '<' ++ shown.joined(separator: ',') ++ '>'
 }
 
-// Type parameters and what each is bound by: `<T:core.Printable,U>`.
+// Type parameters and what each is bound by: `<T:core.Textable,U>`.
 let generic(
   tparams:[Bytes],
   bounds:[[Bytes]],

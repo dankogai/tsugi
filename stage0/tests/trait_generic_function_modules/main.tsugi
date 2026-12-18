@@ -15,8 +15,8 @@ extend Deck:shapes.Folds<Float64> {
 
 extend shapes.Bag:shapes.Folds<Bytes> {}
 
-let joined<S:shapes.Folds<E>, E:Printable>(s:S):Bytes {
-  s.fold('') { $0 ++ '<' ++ $1.text().bytes ++ '>' }
+let joined<S:shapes.Folds<E>, E:Textable>(s:S):Bytes {
+  s.fold('') { $0 ++ '<' ++ $1.toText().bytes ++ '>' }
 }
 let size<S:shapes.Folds<E>, E>(s:S):I64 { s.fold(0) { n, _ in n + 1 } }
 

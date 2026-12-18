@@ -148,7 +148,7 @@ extend Loader {
   var .writeLock() {
     if let .err(why) = .lock.write() {
       let file = .dir ++ remote.lockName
-      eprint(ast.shown(file ++ ': cannot write: ' ++ why.text().bytes), '\n')
+      eprint(ast.shown(file ++ ': cannot write: ' ++ why.toText().bytes), '\n')
       exit(1)
     }
   }

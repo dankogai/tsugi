@@ -15,7 +15,7 @@ let pick(b:Bool):Bytes {
     outer: while true {
       n += 1
       while n < 3 { continue outer }
-      return 'after ' ++ n.text().bytes
+      return 'after ' ++ n.toText().bytes
     }
   }
 }

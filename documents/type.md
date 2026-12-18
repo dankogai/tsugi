@@ -123,7 +123,7 @@ let main() {
 | `Equatable`  | two values are equal when they are the same one |
 | `Comparable` | in the order the choices are written            |
 | `Hashable`   | so it can be the key of a map                   |
-| `Printable`  | the choice's name, without the dot              |
+| `Textable`   | the choice's name, without the dot              |
 
 It is otherwise a union like any other: made as `Signal.red` or `.red`,
 taken apart with `match`, and extended with functions of its own. Since
@@ -133,7 +133,7 @@ holds something, `.box(I64)`, also needs a `union`.
 
 ## What a struct or a union is of
 
-A struct or a union is `Equatable`, `Hashable` and `Printable` without
+A struct or a union is `Equatable`, `Hashable` and `Textable` without
 being told, where all of its fields are. It is written as it is made,
 and equal to another that is made the same.
 
@@ -173,18 +173,18 @@ let main() {
 | ----------- | ---------------------------------------------------------- |
 | `Equatable` | equal when the fields are; of a union, of the same choice too |
 | `Hashable`  | from its fields, so it can be a key of a map or in a set   |
-| `Printable` | as it is made: `Point(x: 1, y: 2)`, a choice without the dot |
+| `Textable` | as it is made: `Point(x: 1, y: 2)`, a choice without the dot |
 
 - A field is written as `say` writes it in an array: `"pi"` in quotes.
   A choice that holds nothing is its name, `blank`, as `nil` is.
 - A generic one is of a trait where its type arguments make the fields
-  so: `Named<Float64>` is `Printable`, and a `Named<Handler>` would not
+  so: `Named<Float64>` is `Textable`, and a `Named<Handler>` would not
   be.
 - A field that is of none, a function most often, keeps the type out of
   that trait: `Handler` cannot be printed, compared or made a key, and
   saying so is an error, as before.
 - What the program writes itself is used instead: `extend
-  Point:Printable` with a `text` of its own, or a function `equals`,
+  Point:Textable` with a `text` of its own, or a function `equals`,
   `hashValue` or `text` in any `extend Point`.
 - `Comparable` is not among them: no order of the fields is the one
   every program wants. Say how with `extend Point:Comparable`.

@@ -2,7 +2,7 @@
 // array, a map or a set.
 
 let total(xs:I64...):I64 { xs.reduce(0) { $0 + $1 } }
-let shown<T:Printable>(head:Bytes, xs:T...):Text { head.text() ++ xs.text() }
+let shown<T:Textable>(head:Bytes, xs:T...):Text { head.toText() ++ xs.toText() }
 struct Bag { .name:Bytes, .items:I64... }
 extend Bag {
   let .more(xs:I64...):I64 { .items.count + xs.count }
@@ -39,7 +39,7 @@ let main() {
   say('14: ', bag.doubled(), bag.set())
   let f = { (a:I64, b:I64):I64 in a - b }
   say('15: ', [...xs.map { f($0, 1) }, ...xs.prefix(1)], [...[], 1])
-  let pairs = [...m.array(), (key: 'c', value: 3)]
+  let pairs = [...m.toArray(), (key: 'c', value: 3)]
   say('16: ', pairs.count, ' ', pairs[0].key, pairs[2].value)
   say('17: ', [xs.count > 2 ? 1 : 2:], [xs.count > 2 ? 1 : 2])
   say('18: ', (...3).has(-9), ' ', xs[...1], ' ', [(...3)].count)

@@ -2,7 +2,7 @@
 // extension gives, and one counted for what the type already has.
 let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
 let show(var w:World, src:Bytes) {
-  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).toText().bytes))
 }
 
 var w = World()
@@ -15,5 +15,5 @@ show(var w, 'both(P(1), both(P(2), true))')
 show(var w, 'trait Mapped<E> { let .map<U>(f:(E):U):[U] }')
 show(var w, 'extend Array<T>:Mapped<T> {}')
 show(var w, 'let sizes<S:Mapped<Bytes>>(s:S):[I64] { s.map { $0.count } }')
-show(var w, 'sizes([[1, 2].text().bytes, 7.text().bytes])')
+show(var w, 'sizes([[1, 2].toText().bytes, 7.toText().bytes])')
 show(var w, 'extend P:Wrap { let .wrap(v:I64):[I64] { [v] } }')

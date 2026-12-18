@@ -1838,7 +1838,7 @@ export function emit(program: Program, info: Info): string {
         const t = subst(e.targs![0], w.env);
         const key = stringLit(typeKey(folded(t))) + " " +
           stringLit(showType(t));
-        if (!implementsTrait("core.Printable", t)) {
+        if (!implementsTrait("core.Textable", t)) {
           return "(call " + fnRef("core.anyPlain", [], e.pos) + " " +
             hold(t, args.slice(1)) + " " + key + ")";
         }

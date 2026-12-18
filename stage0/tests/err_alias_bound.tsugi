@@ -1,2 +1,2 @@
-typealias Shown<T:Printable> = [T]
+typealias Shown<T:Textable> = [T]
 let main() { }

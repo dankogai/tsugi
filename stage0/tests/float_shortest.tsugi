@@ -12,7 +12,7 @@ let main() {
   say(F32(0.1), ' ', F32(1.0) / F32(3.0), ' ', F32(16777216.0))
   say(F32(1e-45), ' ', F32(3.4028234663852886e38), ' ', F32(1.17549435e-38))
   say(F32(0.3), ' ', F32(3.14159265), ' ', F32(2.0 ** 100.0))
-  say(0.1.text(sign: true), ' ', F32(0.1).text(sign: true))
+  say(0.1.toText(sign: true), ' ', F32(0.1).toText(sign: true))
   say(JSON::stringify(JSON::parse('[0.1, 1e23, 0.30000000000000004]')))
   // Each reads back as the same float.
   let g = Random::stream(seed: 7)
@@ -21,11 +21,11 @@ let main() {
   while i < 1000 {
     let m = F64((g.next() >> 11) & 0x1fffffffffffff) * 0x1p-52
     let x = m * 2.0 ** F64(I64::random(-1074 ... 1023, using: g))
-    same = same && F64(x.text()) == x
+    same = same && F64(x.toText()) == x
     let y = F32(F64::random(from: -1e30, to: 1e30, using: g))
-    same = same && F32(y.text()) == y
+    same = same && F32(y.toText()) == y
     let z = F64::random(using: g)
-    same = same && F64(z.text()) == z
+    same = same && F64(z.toText()) == z
     i += 1
   }
   say(same)

@@ -14,9 +14,9 @@ m[Text('k')] = String('v')
 let maybe:Text? = .some(b)
 let other:String? = maybe
 say((ys, m, other, m[String('abc')] ?? a))
-// What every value has, `.text()`, is one.
-let shown:Text = 42.text()
-let named:String = true.text()
+// What every value has, `.toText()`, is one.
+let shown:Text = 42.toText()
+let named:String = true.toText()
 say((shown.count, named, shown == String('42')))
 // A function of the one is a function of the other.
 extend Text {

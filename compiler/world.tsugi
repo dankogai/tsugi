@@ -172,7 +172,7 @@ extend World {
     if let .err(why) = lock.write() {
       ast.fail(
         piece.imports[0].pos,
-        'cannot write `' ++ remote.lockName ++ '`: ' ++ why.text()._bytes,
+        'cannot write `' ++ remote.lockName ++ '`: ' ++ why.toText()._bytes,
       )
     }
     // A piece may wait at its top, or for a module that does. Its value
@@ -180,7 +180,7 @@ extend World {
     var waiting = false
     for g in program.globals { if awaits.waits(g.init) { waiting = true } }
     for g in piece.globals { if awaits.waits(g.init) { waiting = true } }
-    let tag = '%eval' ++ s^.count.text().bytes ++ '.'
+    let tag = '%eval' ++ s^.count.toText().bytes ++ '.'
     var result = ''
     if piece.globals.count > 0 {
       let last = piece.globals.count - 1
@@ -198,7 +198,7 @@ extend World {
     var n = 0
     for i in 0 ..< program.globals.count {
       if program.globals[i].stmt {
-        let name = tag ++ n.text().bytes
+        let name = tag ++ n.toText().bytes
         program.globals[i].name = name
         program.globals[i].short = name
         n += 1
@@ -330,10 +330,10 @@ async let fetchLacking(source:Bytes, has:[Bytes]):Result<[Text], Text> {
             if answer.isOk {
               failed = kept(to, answer.body)
             } else {
-              failed = 'status ' ++ answer.status.text()._bytes
+              failed = 'status ' ++ answer.status.toText()._bytes
             }
           }
-          .err(why) => { failed = why.text()._bytes }
+          .err(why) => { failed = why.toText()._bytes }
         }
       }
       if failed != '' {
@@ -353,11 +353,11 @@ let kept(to:Bytes, text:Bytes):Bytes {
   while slash > 0 && to[slash - 1].u8 != 47 { slash -= 1 }
   if slash > 1 {
     if let .err(why) = makeDirectory(to.slice(0, slash - 1)) {
-      return 'cannot write ' ++ to ++ ': ' ++ why.text()._bytes
+      return 'cannot write ' ++ to ++ ': ' ++ why.toText()._bytes
     }
   }
   if let .err(why) = writeFile(to, text) {
-    return 'cannot write ' ++ to ++ ': ' ++ why.text()._bytes
+    return 'cannot write ' ++ to ++ ': ' ++ why.toText()._bytes
   }
   ''
 }

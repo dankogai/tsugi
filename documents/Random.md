@@ -15,7 +15,7 @@ let main() {
   cards.shuffle(using: dice)
   say("4: ", cards, ' ', cards.randomElement(using: dice))
   say("5: ", (1 ... 5).shuffled(using: Random::stream(seed: 1)))
-  say("6: ", Random::stream(seed: 1).lazy.prefix(2).array())
+  say("6: ", Random::stream(seed: 1).lazy.prefix(2).toArray())
   // Without a stream, from the host's random bytes.
   let roll = I64::random(1 ... 6)
   say("7: ", roll >= 1 && roll <= 6, ' ', random() < 1.0)

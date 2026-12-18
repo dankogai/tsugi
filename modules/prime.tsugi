@@ -6,7 +6,7 @@
 //   97.isPrime, 91.isPrime        // true, false
 //   100.nextPrime, 100.prevPrime  // 101, and .some(97)
 //   ((1n << 127) - 1).isPrime     // true
-//   I64::primes().prefix(5).array()
+//   I64::primes().prefix(5).toArray()
 //                                 // [2, 3, 5, 7, 11]
 //   I64::primes(from: 100)        // 101, 103, 107 and so on
 //   (1n << 200).nextPrime.isSurelyPrime
@@ -32,8 +32,8 @@ extend Primality:Equatable {
     .isPrime == p.isPrime && .isProbable == p.isProbable
   }
 }
-extend Primality:Printable {
-  let .text():Text { `(isPrime: ${.isPrime}, isProbable: ${.isProbable})` }
+extend Primality:Textable {
+  let .toText():Text { `(isPrime: ${.isPrime}, isProbable: ${.isProbable})` }
 }
 
 export extend Integer {

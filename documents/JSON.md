@@ -8,7 +8,7 @@ text, reached into with `[]`, changed the same way, and written back.
 let main() {
   var json = JSON::parse(`{"name": "tsugi", "tags": ["wasm"]}`)
   say("0: ", json["name"])
-  say("1: ", json["tags"][0].string ?? "none")
+  say("1: ", json["tags"][0].text ?? "none")
   json["tags"][1] = "wasi"
   json["stars"] = 42
   say("2: ", json)
@@ -26,12 +26,12 @@ let main() {
 It is part of the [standard library](Toplevel.md), with
 [`SION`](SION.md), which has more kinds of value. What
 [`fetch`](Promise.md) brings back is read with it:
-`answer.json()` is `JSON::parse(answer.body)`.
+`answer.toJSON()` is `JSON::parse(answer.body)`.
 
 ```typescript
 async let main() {
   match await fetch('https://example.com/data.json') {
-    .ok(answer) => say(answer.json()["title"].string ?? "untitled"),
+    .ok(answer) => say(answer.toJSON()["title"].text ?? "untitled"),
     .err(why) => say(why),
   }
 }
@@ -52,7 +52,8 @@ async let main() {
 | `.error(JSONError)` | what went wrong: see below       | `null`         |
 
 `.string` and `.object` are `.text` and `.dict` by their names until
-0.3.2, JSON's own: they make and match the same values.
+0.3.2, JSON's own: they make and match the same values. So are
+`json.string` and `json.object`, below.
 
 ```typescript
 let main() {
@@ -138,7 +139,7 @@ let main() {
 | `JSON(string: text)`    | the same                                     |
 | `JSON(text: text)`      | the same                                     |
 | `JSON::fromString(text)` | the same                                    |
-| `answer.json()`         | the body of a `Response`, read               |
+| `answer.toJSON()`       | the body of a `Response`, read               |
 
 - The text is a `Text` or [`Bytes`](Bytes.md).
 - It is JSON as [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)
@@ -221,7 +222,7 @@ of another kind:
 | `json.bool`    | `Bool?`           | the `Bool`                              |
 | `json.number`  | `Float64?`        | the number                              |
 | `json.int`     | `Int64?`          | the number, if it is whole and fits     |
-| `json.string`  | `Text?`           | the text                                |
+| `json.text`    | `Text?`           | the text                                |
 | `json.array`   | `[JSON]?`         | the values of an array                  |
 | `json.dict`    | `[Text:JSON]?`    | the keys and values of an object        |
 | `json.error`   | `JSONError?`      | what went wrong                         |
@@ -232,7 +233,7 @@ of another kind:
 ```typescript
 let main() {
   let json = JSON::parse(`{"n": 3, "x": 2.5, "list": [1, 2, 3]}`)
-  say("0: ", (json["n"].int, json["x"].int, json["x"].number, json["n"].string))
+  say("0: ", (json["n"].int, json["x"].int, json["x"].number, json["n"].text))
   say("1: ", (json.kind, json.count, json["list"].kind, json["list"].count))
   var sum = 0.0
   for item in json["list"].array ?? [] { sum += item.number ?? 0.0 }
@@ -333,10 +334,10 @@ let main() {
 | --------------------------------- | --------------------------------------- |
 | `JSON::stringify(json)`           | its text on one line, as a `Text`       |
 | `JSON::stringify(json, space: 2)` | spread out, two spaces a level          |
-| `json.text()`                     | `JSON::stringify(json)`                 |
+| `json.toText()`                   | `JSON::stringify(json)`                 |
 
 `say(json)` and `` `${json}` `` write the same text, as for every
-[`Printable`](trait.md#the-standard-traits) type. An `.error` is written
+[`Textable`](trait.md#the-standard-traits) type. An `.error` is written
 `null`: ask for `.error` to see it.
 
 ```typescript
@@ -418,7 +419,7 @@ let main() {
   let json = JSON::parse(`{"name": "tsugi", "tags": ["wasm", null]}`)
   for (key, value) in json { say("0: ", (key, value)) }
   for (key, value) in json["tags"] { say("1: ", (key.int ?? -1, value)) }
-  say("2: ", json.map({ $0.key.string ?? "" }))
+  say("2: ", json.map({ $0.key.text ?? "" }))
   say("3: ", json["tags"].filter({ !$0.value.isNil }).count)
 }
 ```

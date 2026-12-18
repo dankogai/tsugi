@@ -2060,3 +2060,21 @@ the documents, especially SION and JSON": their examples had their JSON
 in double quotes, every inner quote escaped, and now have it in
 backticks, in `"""` over several lines, or in `'''`; and assign
 `sion["name"] = "ada"` where they spelled out `.text("ada")`.
+
+"And probably the biggest one ever. rename all `.text()` to `toText()`
+in `Printable`. and rename it to `Textable` (`Printable` becomes its
+alias for the time being). converting methods should be name
+`.toTypeX()` and being a function to give room for options like
+`(spaces: 2)`." For `Printable` to stay a name of the trait, a
+`typealias` may now name a trait as it does a type. Dan chose the hard
+rename: `text()` itself is gone, so a type that gave it gives `toText()`.
+Of the other conversions Dan said that "anything that stays (computed)
+values stay so .hex, .oct, and .bin stay because they are NOT EXACTLY
+METHODS. They are ATTRIBUTES which take no arguments. Also unchanged is
+T::doSomething(). it is just about methods, no business with
+functions." So `n.text(radix: 16)` became `n.toText(radix: 16)`, and the
+methods that turned a value into another type, `.array()`, a float's
+`.bits()` and a response's `.json()`, became `.toArray()`, `.toBits()`
+and `.toJSON()`. With `text()` gone, `sion.text` and `json.text` can be
+the Text that they hold, matching the choice `.text`, with `.string`
+kept as its old name.

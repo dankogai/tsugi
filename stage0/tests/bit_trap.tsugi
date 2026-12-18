@@ -2,7 +2,7 @@
 // fit one traps, and a number has no bit before its first or past its
 // last.
 let show(var w:World, src:Bytes) {
-  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).toText().bytes))
 }
 let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
 

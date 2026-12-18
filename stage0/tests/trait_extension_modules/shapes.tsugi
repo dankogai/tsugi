@@ -6,8 +6,8 @@ export trait Container<Item> {
 export extend Container {
   let .first:Item? { if .items().count > 0 { .some(.items()[0]) } else { nil } }
   let .size():I64 { .items().count }
-  let .described<T:Printable>(label:T):Bytes {
-    label.text().bytes ++ ' of ' ++ .size().text().bytes
+  let .described<T:Textable>(label:T):Bytes {
+    label.toText().bytes ++ ' of ' ++ .size().toText().bytes
   }
 }
 

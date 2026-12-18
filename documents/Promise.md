@@ -328,7 +328,7 @@ async let main() {
 - A header's name is in any case, and its value is sent as the bytes it
   is.
 - An empty body is no body.
-- `answer.json()` is the body read as [`JSON`](JSON.md), and
+- `answer.toJSON()` is the body read as [`JSON`](JSON.md), and
   `JSON::stringify(value)` a body to send.
 - An answer with a status that is not of the 200s is an answer still:
   `.ok` of a `Response` whose `isOk` is false. `.err` is for no answer.

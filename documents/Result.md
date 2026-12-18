@@ -21,7 +21,7 @@ let main() {
   say("0: ", divide(7, 2))
   say("1: ", divide(7, 0))
   match divide(9, 3) {
-    .ok(n) => say("2: ", 'got ' ++ n.text().bytes),
+    .ok(n) => say("2: ", 'got ' ++ n.toText().bytes),
     .err(why) => say("3: ", 'failed: ' ++ why),
   }
   if let .err(why) = divide(1, 0) { say("4: ", why) }
@@ -38,7 +38,7 @@ let main() {
 ```
 
 - `Result<T, E>` is `Equatable` when both `T` and `E` are, `Hashable`
-  likewise, and `Printable`, as `ok(x)` or `err(e)`.
+  likewise, and `Textable`, as `ok(x)` or `err(e)`.
 - A `match` on one is covered by an `.ok` arm and an `.err` arm.
 - Where no `Result` is wanted yet, say whose choice it is:
   `Result.ok(1)`.
@@ -85,7 +85,7 @@ let main() {
   what its `T` is does not matter. Nothing is converted.
 - It applies to what follows it as a unary operator does: `try f(x) + 1`
   is `(try f(x)) + 1`, and each call that may fail gets its own `try`.
-- An `enum` implements `Equatable` and `Printable` from the start, which
+- An `enum` implements `Equatable` and `Textable` from the start, which
   is what lets the results above be printed.
 
 ## Nothing to return
@@ -133,7 +133,7 @@ union FileError { .notFound, .denied, .isDirectory, .noSpace, .other(I64) }
 | `.noSpace`     | `no space left`             |
 | `.other(n)`    | `error n`                   |
 
-`FileError` is `Equatable` and `Printable`, so
+`FileError` is `Equatable` and `Textable`, so
 `readFile(path) == .err(.notFound)` and `say(why)` work, and `match` tells
 the reasons apart. The [reference](reference.md#standard-library) says
 when each one is given.

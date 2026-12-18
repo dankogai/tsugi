@@ -4,8 +4,8 @@
 
 struct Point { .x:I64, .y:I64 }
 
-extend Point:Printable {
-  let .text():String { String('(' ++ .x.text().bytes ++ ', ' ++ .y.text().bytes ++ ')') }
+extend Point:Textable {
+  let .toText():String { String('(' ++ .x.toText().bytes ++ ', ' ++ .y.toText().bytes ++ ')') }
 }
 
 let greet(name:String, greeting:String = "こんにちは"):String {

@@ -1,1 +1,1 @@
-trait Shown { let .text():Bytes; let .text():Bytes }
+trait Shown { let .toText():Bytes; let .toText():Bytes }

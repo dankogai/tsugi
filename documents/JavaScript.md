@@ -127,7 +127,7 @@ let main() {
 }
 ```
 
-- `say(v)` and `v.text()` are what JavaScript's `String(v)` is.
+- `say(v)` and `v.toText()` are what JavaScript's `String(v)` is.
 - `v.kind` is what `typeof v` is, a `Text`, but `null` for null.
 - `a === b` is what `Object.is(a, b)` is. There is no `==`.
 - What a value is made of is JavaScript's to say, so a function of

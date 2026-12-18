@@ -98,4 +98,4 @@ let closure():I64 {
 }
 say(closure())
 '''))
-if r.text() != Text('ok(())') { say(r) }
+if r.toText() != Text('ok(())') { say(r) }

@@ -132,11 +132,11 @@ let main() {
   say(big.f64)
 
   // Text.
-  say(a.text())
-  say(a.text(radix: 16))
-  say(a.text(radix: 36))
-  say(b.text(radix: 2))
-  say(a.text(sign: true))
+  say(a.toText())
+  say(a.toText(radix: 16))
+  say(a.toText(radix: 36))
+  say(b.toText(radix: 2))
+  say(a.toText(sign: true))
   say(a.hex)
   say(b.hex)
   say((-255n).bin)

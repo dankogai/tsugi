@@ -5,7 +5,7 @@
 let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
 
 let show(var w:World, source:Bytes) {
-  say(source ++ ' => ' ++ w.eval(utf8(source)).text().bytes)
+  say(source ++ ' => ' ++ w.eval(utf8(source)).toText().bytes)
 }
 
 let site = '.tsugi/https/world.example/'

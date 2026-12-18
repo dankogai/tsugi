@@ -5,9 +5,9 @@ struct Point { .x:I64, .y:I64, .f:(I64):I64 = { $0 } }
 recursive typealias VI = [VI:]
 
 let describe(a:Any):Bytes {
-  if let n = a as I64 { return 'an integer ' ++ n.text().bytes }
+  if let n = a as I64 { return 'an integer ' ++ n.toText().bytes }
   if let s = a as Bytes { return 'bytes ' ++ s }
-  if let p = a as Point { return 'a point at ' ++ p.x.text().bytes }
+  if let p = a as Point { return 'a point at ' ++ p.x.toText().bytes }
   'something else: ' ++ a.typeName
 }
 

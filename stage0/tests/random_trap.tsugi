@@ -2,7 +2,7 @@
 // have none between them, or no end, trap. What a World works out with a
 // stream is what a compiled program does.
 let show(var w:World, src:Bytes) {
-  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).toText().bytes))
 }
 let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
 

@@ -13,8 +13,8 @@ let sum<T:Plus>(a:T, b:T):T { a + b }
 trait Bounded { let ::max:Self; let ::min:Self }
 extend I8:Bounded {}
 extend U16:Bounded {}
-let span<T:Bounded + Printable>(x:T):Bytes {
-  T::min.text().bytes ++ '...' ++ T::max.text().bytes
+let span<T:Bounded + Textable>(x:T):Bytes {
+  T::min.toText().bytes ++ '...' ++ T::max.toText().bytes
 }
 
 // A field is a property.
@@ -37,7 +37,7 @@ struct Square { .side:I64, .name:Bytes }
 extend Square { let .area():I64 { .side * .side } }
 extend Square:Shape { let .sides():I64 { 4 } }
 let about<T:Shape>(x:T):Bytes {
-  x.name ++ ' ' ++ x.sides().text().bytes ++ ' ' ++ x.area().text().bytes
+  x.name ++ ' ' ++ x.sides().toText().bytes ++ ' ' ++ x.area().toText().bytes
 }
 
 // A generic type's field and function.
@@ -56,7 +56,7 @@ extend Duck:Swimmer {}
 extend Duck:Walker { let .move():Bytes { 'waddle' } }
 let walk<T:Walker>(x:T):Bytes { x.move() }
 let swim<T:Swimmer>(x:T):Bytes {
-  x.move() ++ ' at ' ++ x.depth.text().bytes
+  x.move() ++ ' at ' ++ x.depth.toText().bytes
 }
 
 let main() {

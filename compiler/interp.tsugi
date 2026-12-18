@@ -595,7 +595,7 @@ let truncated(x:F64, toUnsigned:Bool):I64 {
   I64(x)
 }
 
-let notByte(n:I64):Bytes { 'a byte is from 0 to 255, not ' ++ n.text().bytes }
+let notByte(n:I64):Bytes { 'a byte is from 0 to 255, not ' ++ n.toText().bytes }
 
 let fits(n:I64, t:ast.Type) {
   let range = intRange(t)
@@ -802,7 +802,7 @@ export let placeOf(pos:ast.Pos):Bytes {
   if pos.line <= 0 { return '' }
   var place = ''
   if pos.file != 'eval' && pos.file != '' { place = pos.file ++ ':' }
-  place ++ pos.line.text().bytes ++ ':' ++ pos.col.text().bytes ++ ': '
+  place ++ pos.line.toText().bytes ++ ':' ++ pos.col.toText().bytes ++ ': '
 }
 
 export extend Machine {
@@ -1216,7 +1216,7 @@ export extend Machine {
       cell^ = .int(handle)
     }
     if handle >= .worlds.count {
-      raise('there is no World ' ++ handle.text().bytes)
+      raise('there is no World ' ++ handle.toText().bytes)
     }
     let source = Text { _bytes: bytesOf(fieldsOf(args[1])[0]) }
     .give(imported(.worlds[handle].eval(source)))
@@ -1921,7 +1921,7 @@ export extend Machine {
         captured: ['x': given[0]],
       }))
       var asking:[Bytes] = []
-      if check.implementsTrait(.info, 'core.Printable', t, var asking) {
+      if check.implementsTrait(.info, 'core.Textable', t, var asking) {
         let c = .callees['core.anyText'] ?? .callee('core.anyText')
         .callWith(c, [t], [given[0], held, key, name])
       } else {
@@ -1949,7 +1949,7 @@ export extend Machine {
     } else if d == 'array' {
       let n = intOf(given[0])
       if n < 0 || n > 2147483647 {
-        raise('cannot make an array of ' ++ n.text().bytes)
+        raise('cannot make an array of ' ++ n.toText().bytes)
       }
       .todo.push(Task.fill(given[1], 0, n))
     } else if d == 'bytes' {
@@ -1995,7 +1995,7 @@ export extend Machine {
     }
     if d == '%exit' {
       .exited = true
-      raise('exit(' ++ intOf(a).text().bytes ++ ')')
+      raise('exit(' ++ intOf(a).toText().bytes ++ ')')
     }
     if d == '%trap' { raise(bytesOf(a)) }
     if d == '%floatBits' { return .int(floatBits(floatOf(a))) }

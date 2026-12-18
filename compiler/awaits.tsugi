@@ -403,7 +403,7 @@ extend Rewriter {
   let .fresh():Bytes {
     let n = ._state^.count
     ._state^.count = n + 1
-    '%a' ++ n.text().bytes
+    '%a' ++ n.toText().bytes
   }
 
   let .declare(name:Bytes, mut:Bool) {
@@ -1184,7 +1184,7 @@ export let rewrite(
     lets[p] = true
     if p == 'self' { inMethod = true }
   }
-  let promise = '%a' ++ count.text().bytes
+  let promise = '%a' ++ count.toText().bytes
   let vars:[Bytes:Bool] = [:]
   let loops:[Loop] = []
   let state = State^(count + 1, loops, lets, vars)

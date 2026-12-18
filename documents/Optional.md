@@ -17,11 +17,11 @@ let main() {
   say("0: ", half(10))
   say("1: ", half(7))
   say("2: ", half(7) ?? -1)
-  if let h = half(10) { say("3: ", 'half is ' ++ h.text().bytes) }
+  if let h = half(10) { say("3: ", 'half is ' ++ h.toText().bytes) }
   if let .some(h) = half(7) { say("4: ", h) } else { say("5: ", 'odd') }
   let words = match half(4) {
     .some(2) => 'two',
-    .some(n) => n.text().bytes,
+    .some(n) => n.toText().bytes,
     nil => 'nothing',
   }
   say("6: ", words)
@@ -67,7 +67,7 @@ let main() {
 - An optional is never used as its value without one of these: `half(10) + 1`
   is an error. Nor is it a condition: write `x != nil`.
 - `T?` is `Equatable` when `T` is, `Hashable` likewise, so that `[I64?:]`
-  is a set, and `Printable`, as `nil` or `some(x)`.
+  is a set, and `Textable`, as `nil` or `some(x)`.
 - `?` applies to the type just before it, so `(A):R?` returns an
   optional `R`, and `[T]?` is an optional array where `[T?]` is an array
   of optionals.
@@ -89,7 +89,7 @@ let find(xs:[I64], x:I64):I64? {
 
 let show(x:I64?):Bytes {
   match x {
-    .some(v) => 'at ' ++ v.text().bytes,
+    .some(v) => 'at ' ++ v.toText().bytes,
     nil => 'nowhere',
   }
 }
@@ -122,7 +122,7 @@ makes a `Nil`, which is not an optional and does not become one later:
 give the variable its type, `let n:I64? = nil`, or say whose `nil` it
 is, `let n = Option.nil`.
 
-- `Nil` is `Equatable`, `Comparable`, `Hashable` and `Printable`: `nil`
+- `Nil` is `Equatable`, `Comparable`, `Hashable` and `Textable`: `nil`
   equals `nil`, and prints as `nil`.
 - A union of your own may have a `nil` among its choices too; `nil` is
   then that choice wherever the union is wanted. See [union.md](union.md).

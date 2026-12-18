@@ -1,0 +1,6 @@
+P1 P2!
+Q3
+Q4 Q5 [Q6]
+[1, 2, 3] +0x3ff8000000000000 0xff 0.3
+some("a") some("a") nil
+some("a") some("a") nil

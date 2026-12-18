@@ -1,8 +1,8 @@
 // What the extension gives is not there for a type that makes the
-// trait's parameter no Printable.
+// trait's parameter no Textable.
 trait Container<Item> { let .items():[Item] }
-extend Container<T:Printable> {
-  let .labels():[Bytes] { .items().map { $0.text().bytes } }
+extend Container<T:Textable> {
+  let .labels():[Bytes] { .items().map { $0.toText().bytes } }
 }
 struct Opaque { .n:I64, .f:(I64):I64 = { $0 } }
 struct Box<T> { .held:[T] }

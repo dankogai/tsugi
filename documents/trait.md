@@ -13,7 +13,7 @@ struct Point { .x:I64, .y:I64 }
 
 extend Point:Described {
   let .describe():Bytes {
-    'a point at ' ++ .x.text().bytes ++ ',' ++ .y.text().bytes
+    'a point at ' ++ .x.toText().bytes ++ ',' ++ .y.toText().bytes
   }
 }
 
@@ -372,7 +372,7 @@ trait Named {
   let .name():Bytes
 }
 
-trait Shape: Named + Printable {
+trait Shape: Named + Textable {
   let .area():I64
 }
 
@@ -382,8 +382,8 @@ extend Square:Named {
   let .name():Bytes { 'square' }
 }
 
-extend Square:Printable {
-  let .text():Text { Text('[]') }
+extend Square:Textable {
+  let .toText():Text { Text('[]') }
 }
 
 extend Square:Shape {
@@ -391,7 +391,7 @@ extend Square:Shape {
 }
 
 let describe<S:Shape>(s:S):Bytes {
-  s.name() ++ ' of ' ++ s.area().text().bytes ++ ' ' ++ s.text().bytes
+  s.name() ++ ' of ' ++ s.area().toText().bytes ++ ' ' ++ s.toText().bytes
 }
 
 let named<N:Named>(n:N):Bytes { n.name() }
@@ -407,9 +407,9 @@ let main() {
 1: square
 ```
 
-- A type that implements `Shape` must implement `Named` and `Printable`
+- A type that implements `Shape` must implement `Named` and `Textable`
   too, each in an `extend` of its own; it is an error if one is missing.
-- `S:Shape` is as `S:Shape + Named + Printable`, so `describe` may call
+- `S:Shape` is as `S:Shape + Named + Textable`, so `describe` may call
   `name` and `text`, and pass `s` to `named`.
 - A trait refines what the traits it names refine, too. It cannot refine
   itself, by any path, nor a trait with type parameters.
@@ -425,10 +425,10 @@ says what it needs of them.
 ```typescript
 recursive union List<T> { .cons(T, List<T>), nil }
 
-extend List<T:Printable>:Printable {
-  let .text():Text {
+extend List<T:Textable>:Textable {
+  let .toText():Text {
     match self {
-      .cons(head, nil) => head.text(),
+      .cons(head, nil) => head.toText(),
       .cons(head, rest) => `${head} then ${rest}`,
       nil => "nothing",
     }
@@ -463,7 +463,7 @@ trait Named {
 extend Named {
   let .greeting():Bytes { 'hello, ' ++ .name() }
   let .initial:Bytes { .name().slice(0, 1) }
-  let .tagged<T:Printable>(tag:T):Bytes { .name() ++ '#' ++ tag.text().bytes }
+  let .tagged<T:Textable>(tag:T):Bytes { .name() ++ '#' ++ tag.toText().bytes }
 }
 
 struct Person { .first:Bytes }
@@ -473,7 +473,7 @@ extend Person:Named {
 
 struct Robot { .serial:I64 }
 extend Robot:Named {
-  let .name():Bytes { 'unit ' ++ .serial.text().bytes }
+  let .name():Bytes { 'unit ' ++ .serial.toText().bytes }
   // A type's own function is used in place of the one given.
   let .greeting():Bytes { 'BEEP' }
 }
@@ -594,9 +594,9 @@ extend Container {
   let .size:I64 { .items().count }
 }
 
-// Only where the items are Printable.
-extend Container<Item:Printable> {
-  let .labels():[Text] { .items().map { $0.text() } }
+// Only where the items are Textable.
+extend Container<Item:Textable> {
+  let .labels():[Text] { .items().map { $0.toText() } }
 }
 
 // The parameter under another name, and another trait.
@@ -642,9 +642,9 @@ let main() {
 
 - It names every parameter of the trait, in order, under the trait's
   names or its own, `E` for `Item`, and follows each with the traits it
-  asks for, if any: `extend Table<K, V:Printable>`.
+  asks for, if any: `extend Table<K, V:Textable>`.
 - `Box([Opaque(1)])` has `size`, and `labels()` as well, since a struct
-  is `Printable` where its fields are; but not `largest`, which is
+  is `Textable` where its fields are; but not `largest`, which is
   refused: "`Opaque` does not implement `Comparable`".
 - A generic function has them where it asks its own type parameter for
   the same, as `top` does; without `E:Comparable` the answer is "`E` is
@@ -652,10 +652,10 @@ let main() {
 - Inside, the parameter is of those traits, and what another extension
   gives under the same bounds can be called.
 - A trait still has each name once, whatever its extensions ask for:
-  not one `labels` for `Printable` items and another for the rest.
+  not one `labels` for `Textable` items and another for the rest.
 - An extension that [counts](#what-the-type-already-has) such a
   function for another trait asks its type parameter for the same:
-  `extend Box<T:Printable>:Labelled {}`.
+  `extend Box<T:Textable>:Labelled {}`.
 - Core gives sequences `joined`, `splitted`, `sorted()`, `min` and
   `max` so: of one whose elements are `Joinable`, `Equatable` or
   `Comparable`. See [Sequence](Sequence.md#in-order).
@@ -669,20 +669,20 @@ each call settles them anew.
 ```typescript
 trait Mapped<E> {
   let .map<U>(f:(E):U):[U]
-  let .tagged<U:Printable>(tag:U):[Text]
+  let .tagged<U:Textable>(tag:U):[Text]
 }
 
 struct Pair<T> { .a:T, .b:T }
 
-extend Pair<T:Printable>:Mapped<T> {
+extend Pair<T:Textable>:Mapped<T> {
   let .map<R>(f:(T):R):[R] { [f(.a), f(.b)] }
-  let .tagged<L:Printable>(tag:L):[Text] {
-    .map { tag.text() ++ " " ++ $0.text() }
+  let .tagged<L:Textable>(tag:L):[Text] {
+    .map { tag.toText() ++ " " ++ $0.toText() }
   }
 }
 
 extend Array<T> {
-  let .tagged<L>(tag:L):[Text] { [.count.text() ++ " items"] }
+  let .tagged<L>(tag:L):[Text] { [.count.toText() ++ " items"] }
 }
 
 extend Array<T>:Mapped<T> {}
@@ -714,10 +714,10 @@ let main() {
   `s.map { Float64($0) / 2.0 }` a `Float64`, whatever `S` is.
 - The function that keeps the promise has as many type parameters, in
   the same places. Their names are its own: `R` for `U`, `L` for `U`.
-- A type parameter may have bounds, `U:Printable`, and a call must then
+- A type parameter may have bounds, `U:Textable`, and a call must then
   give it such a type. The function that keeps the promise asks for
   the same or for less, as the `tagged` of an Array does, never for
-  more: "`tagged` must be `let .tagged<U:Printable>(U):[Text]` to
+  more: "`tagged` must be `let .tagged<U:Textable>(U):[Text]` to
   implement `Mapped`".
 - What the type already has counts here as anywhere:
   `extend Array<T>:Mapped<T> {}` is enough, for `map` is what the
@@ -1023,7 +1023,7 @@ Four traits are known to every program, and stand behind operators,
 trait Equatable  { let .equals(b:Self):Bool }
 trait Comparable: Equatable { let .less(b:Self):Bool }
 trait Hashable: Equatable { let .hashValue:I64 }
-trait Printable  { let .text():Text }
+trait Textable   { let .toText():Text }
 ```
 
 | Trait        | Gives a type                                  |
@@ -1031,7 +1031,14 @@ trait Printable  { let .text():Text }
 | `Equatable`  | `==` and `!=`                                 |
 | `Comparable` | `<`, `<=`, `>` and `>=`; it refines `Equatable` |
 | `Hashable`   | use as the key of a map; it refines `Equatable` |
-| `Printable`  | `say`, `print`, `warn`, `x.text()` and `Text(x)` |
+| `Textable`   | `say`, `print`, `warn`, `x.toText()` and `Text(x)` |
+
+`Printable` is `Textable` by its name until 0.3.2:
+`typealias Printable = Textable` gives a trait another name, as it does a
+type, so `extend Version:Printable` and `<T:Printable>` still work. What
+it asks for is `toText()`, as a method that turns a value into another
+type is named `toX()`: `toText()`, `toArray()`, `toJSON()`. A property
+such as `.hex` takes no arguments and keeps its name.
 
 ```typescript
 struct Version { .major:I64, .minor:I64 }
@@ -1052,8 +1059,8 @@ extend Version:Hashable {
   let .hashValue:I64 { .major * 1000 + .minor }
 }
 
-extend Version:Printable {
-  let .text():Text { `${.major}.${.minor}` }
+extend Version:Textable {
+  let .toText():Text { `${.major}.${.minor}` }
 }
 
 let main() {
@@ -1078,10 +1085,10 @@ let main() {
 5: [1.10, 1.2]
 ```
 
-`x.text()` is a [`Text`](Text.md), and `x.toString()` is the same,
+`x.toText()` is a [`Text`](Text.md), and `x.toString()` is the same,
 as JavaScript has it; a template, `` `${x}` ``, takes it too. A type may
 give its `text` arguments of its own, each with a default:
-[`n.text(radix: 16)`](Integers.md#in-other-bases) is an integer in hex.
+[`n.toText(radix: 16)`](Integers.md#in-other-bases) is an integer in hex.
 The text of Bytes is only for ASCII; see [Bytes.md](Bytes.md#text-and-other-types).
 
 `Hashable` refines `Equatable`: equal values must have equal
@@ -1097,7 +1104,7 @@ made `Comparable` only once it is `Equatable`, and a `T:Comparable` has
 The numbers, `Bool` and `Bytes` implement all four. Arrays, tuples and
 optionals implement each when what they hold does, an
 [`enum`](type.md#enum) implements all four without being told, and a
-struct or a union implements `Equatable`, `Hashable` and `Printable`
+struct or a union implements `Equatable`, `Hashable` and `Textable`
 without being told where all its fields do: see
 [what is derived](type.md#what-a-struct-or-a-union-is-of).
 
@@ -1114,17 +1121,17 @@ Ten more traits say what kind of number a type is.
 | `Arithmetic`      | every integer and float type, `Bool`, `BigInt`, `Complex<F>` | `a.plus(b)`, `a.minus(b)`, `a.times(b)`, `a.div(b)` and `a.unaryPlus()`, which are `+`, `-`, `*`, `/` and `+a` |
 | `Numeric`         | every integer and float type, `Bool`, `BigInt` | `x.abs()`; and `Arithmetic` |
 | `Strideable`      | `I8` to `I64`, `U8` to `U64`, `Byte` | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`: what a [range](Range.md) is of; and `Comparable` |
-| `Integer`         | `I8` to `I64`, `U8` to `U64`, `BigInt` | `x.i64`, `T::fromI64(n)`, `T::parse(s)`, and `a.rem(b)`, which is `%`; and `Numeric`, `Comparable` and `Printable` |
+| `Integer`         | `I8` to `I64`, `U8` to `U64`, `BigInt` | `x.i64`, `T::fromI64(n)`, `T::parse(s)`, and `a.rem(b)`, which is `%`; and `Numeric`, `Comparable` and `Textable` |
 | `FixedWidthInteger` | `I8` to `I64`, `U8` to `U64`      | `x.hex`, `T::pow(base, exponent, mod)`, `T::random(range, using)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Integer` and `Strideable` |
 | `SignedInteger`   | `I8`, `I16`, `I32`, `I64`, `BigInt` | `a.unaryMinus()`, which is `-a`; and `Integer` |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing but `Integer`         |
 | `BinaryInteger`   | `I8` to `I64`, `U8` to `U64`, `BigInt` | what [`n.bits`](Integers.md#bits) shows; and `Integer` |
 | `ElementaryFunctions` | `F64`, `F32`, `Complex<F>`      | `T::exp(x)`, `T::log(x)`, `T::pow(x, y)`, `x.sqrt()`, and the trigonometric and hyperbolic functions and their inverses: `T::sin(x)` to `T::atanh(x)` |
-| `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`, `T::random(from, to, using)`, `a.unaryMinus()`, `a.rem(b)`; and `Numeric`, `ElementaryFunctions` and `Printable` |
+| `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`, `T::random(from, to, using)`, `a.unaryMinus()`, `a.rem(b)`; and `Numeric`, `ElementaryFunctions` and `Textable` |
 
 ```typescript
 let span<T:FixedWidthInteger>(x:T):Bytes {
-  T::min.text().bytes ++ ' to ' ++ T::max.text().bytes
+  T::min.toText().bytes ++ ' to ' ++ T::max.toText().bytes
 }
 
 let size<T:Numeric>(x:T):T { x.abs() }
@@ -1233,7 +1240,7 @@ graph LR
   Equatable(Equatable):::standardTrait
   Comparable(Comparable):::standardTrait
   Hashable(Hashable):::standardTrait
-  Printable(Printable):::standardTrait
+  Textable(Textable):::standardTrait
 
   Equatable --> Comparable
   Equatable --> Hashable
@@ -1254,7 +1261,7 @@ graph LR
   Comparable --> Strideable
   Numeric --> Integer
   Comparable --> Integer
-  Printable --> Integer
+  Textable --> Integer
   Integer --> FixedWidthInteger
   Strideable --> FixedWidthInteger
   Integer --> SignedInteger
@@ -1262,7 +1269,7 @@ graph LR
   Integer --> BinaryInteger
   Numeric --> FloatingPoint
   ElementaryFunctions --> FloatingPoint
-  Printable --> FloatingPoint
+  Textable --> FloatingPoint
 
   %% The traits of sequences and the rest
   Sequence("Sequence&lt;Element&gt;"):::otherTrait
@@ -1335,16 +1342,16 @@ graph LR
   Sequence --> Iterator
   Elapsing --> Duration
 
-  %% What is Printable: the table has the few that are not
+  %% What is Textable: the table has the few that are not
   ByDefault["nearly every type of the standard library"]:::someType
-  Printable --> ByDefault
+  Textable --> ByDefault
 ```
 
 The graph sums up the four gray traits: every number is `Hashable`, so
 one arrow goes to them all, and nearly every type of the standard
-library is `Printable`. What each type is of them is this table:
+library is `Textable`. What each type is of them is this table:
 
-| Type                           | `Equatable` | `Comparable` | `Hashable` | `Printable` |
+| Type                           | `Equatable` | `Comparable` | `Hashable` | `Textable`  |
 | ------------------------------ | ----------- | ------------ | ---------- | ----------- |
 | `I8` to `U64`, `BigInt`, `Bool`, `Byte` | yes | yes         | yes        | yes         |
 | `Float64`, `Float32`           | yes         | yes          | yes        | yes         |
@@ -1389,7 +1396,7 @@ library is `Printable`. What each type is of them is this table:
   the errors of the standard library, a `Link<T>` and an
   [`Any`](Any.md). An `enum` of the program's is of all four as the
   standard library's are; a struct and a union are of `Equatable`,
-  `Hashable` and `Printable` where their fields are, and of `Comparable`
+  `Hashable` and `Textable` where their fields are, and of `Comparable`
   once the program says how.
 - A type of the program's joins the tree with an
   [`extend`](#what-the-type-already-has), and a trait of the program's

@@ -1,2 +1,2 @@
-trait Box<T:Printable> { let .get():T }
+trait Box<T:Textable> { let .get():T }
 let main() {}

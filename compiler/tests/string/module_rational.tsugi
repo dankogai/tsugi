@@ -180,9 +180,11 @@ say("59: ", F32(nearly).hex, ' ', F32(F64(nearly)).hex)
 
 // In decimal, with so many digits after the point.
 let aThird = 1n.over(3)
-say("60: ", aThird.text(decimals: 5), ' ', (-aThird).text(decimals: 0), ' ',
-  (-2n.over(3)).text(decimals: 1), ' ', aThird.text(sign: true, decimals: 2))
-say("61: ", 5.over(2).text(decimals: 0), ' ',
-  5.over(2).text(decimals: 3, sign: true), ' ', BigRat::nan.text(decimals: 2),
-  ' ', (-BigRat::infinity).text(decimals: 2), ' ',
-  BigRat(text: "1.005").text(decimals: 2))
+say("60: ", aThird.toText(decimals: 5), ' ', (-aThird).toText(decimals: 0), ' ',
+  (-2n.over(3)).toText(decimals: 1), ' ',
+  aThird.toText(sign: true, decimals: 2))
+say("61: ", 5.over(2).toText(decimals: 0), ' ',
+  5.over(2).toText(decimals: 3, sign: true), ' ',
+  BigRat::nan.toText(decimals: 2),
+  ' ', (-BigRat::infinity).toText(decimals: 2), ' ',
+  BigRat(text: "1.005").toText(decimals: 2))

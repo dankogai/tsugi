@@ -2,7 +2,7 @@
 // is one in hex, and `parse` and `I64(text)` read them as text.
 let main() {
   say((0o17, 0b101, 0O17, 0B101, 0b1010_1010, 0o7_7, 0o0, 0b0))
-  say((-0b11, 0b11 + 0o11 + 0x11 + 11, 0o17.text(), 0b101.hex, [0b1, 0o2]))
+  say((-0b11, 0b11 + 0o11 + 0x11 + 11, 0o17.toText(), 0b101.hex, [0b1, 0o2]))
   // Of the type that is wanted, to its ends.
   let a:U8 = 0b1111_1111
   let b:U64 = 0o1777777777777777777777

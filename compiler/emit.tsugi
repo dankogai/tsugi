@@ -147,9 +147,9 @@ let wrapped(t:ast.Type, code:Bytes):Bytes {
       if bits == 64 { return code }
       if !signed {
         return '(i64.and ' ++ code ++ ' (i64.const ' ++
-          ((1 << bits) - 1).text().bytes ++ '))'
+          ((1 << bits) - 1).toText().bytes ++ '))'
       }
-      let by = ' (i64.const ' ++ (64 - bits).text().bytes ++ '))'
+      let by = ' (i64.const ' ++ (64 - bits).toText().bytes ++ '))'
       '(i64.shr_s (i64.shl ' ++ code ++ by ++ by
     }
     _ => code,
@@ -181,10 +181,10 @@ let fitted(t:ast.Type, code:Bytes, at:Bytes):Bytes {
   let range = intRange(t)
   if range.0 == 0 {
     return '(call $%rt.fitu ' ++ code ++ ' (i64.const ' ++
-      range.1.text().bytes ++ ')' ++ overflow ++ at ++ ')'
+      range.1.toText().bytes ++ ')' ++ overflow ++ at ++ ')'
   }
-  '(call $%rt.fit ' ++ code ++ ' (i64.const ' ++ range.0.text().bytes ++
-    ') (i64.const ' ++ range.1.text().bytes ++ ')' ++ overflow ++ at ++ ')'
+  '(call $%rt.fit ' ++ code ++ ' (i64.const ' ++ range.0.toText().bytes ++
+    ') (i64.const ' ++ range.1.toText().bytes ++ ')' ++ overflow ++ at ++ ')'
 }
 
 // Whether `code` is a number above 0 that is written out: dividing by it
@@ -211,7 +211,7 @@ let laneIn(shape:Bytes, code:Bytes):Bytes {
 
 // Lane `n` of the vector `code`, as tsugi keeps a number of its type.
 let laneOut(shape:Bytes, n:I64, code:Bytes):Bytes {
-  let at = n.text().bytes
+  let at = n.toText().bytes
   if shape[0] == 'f' || shape == 'i64x2' {
     return '(' ++ shape ++ '.extract_lane ' ++ at ++ ' ' ++ code ++ ')'
   }
@@ -225,7 +225,8 @@ let laneOut(shape:Bytes, n:I64, code:Bytes):Bytes {
 let vecMake(shape:Bytes, lanes:[Bytes]):Bytes {
   var code = '(' ++ shape ++ '.splat ' ++ laneIn(shape, lanes[0]) ++ ')'
   for n in 1 ..< lanes.count {
-    code = '(' ++ shape ++ '.replace_lane ' ++ n.text().bytes ++ ' ' ++ code ++
+    code = '(' ++ shape ++ '.replace_lane ' ++ n.toText().bytes ++ ' ' ++
+      code ++
       ' ' ++ laneIn(shape, lanes[n]) ++ ')'
   }
   code
@@ -285,7 +286,7 @@ let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes, at:Bytes):Bytes {
   let call = { (name:Bytes, more:Bytes):Bytes in
     '(call $%rt.' ++ name ++ ' ' ++ l ++ ' ' ++ r ++ more ++ ')'
   }
-  let width = ' (i64.const ' ++ bits.text().bytes ++ ')'
+  let width = ' (i64.const ' ++ bits.toText().bytes ++ ')'
   if op == '+' || op == '-' || op == '*' {
     if !word { return fitted(t, of(ast.sure(intOps[op])), at) }
     let name = if op == '+' { 'add' } else if op == '-' { 'sub' } else {
@@ -309,7 +310,7 @@ let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes, at:Bytes):Bytes {
   if op == '%' {
     if divides(r) { return of(if signed { 'i64.rem_s' } else { 'i64.rem_u' }) }
     if !signed { return call('remu', at) }
-    let low = intRange(t).0.text().bytes
+    let low = intRange(t).0.toText().bytes
     return call('rem', ' (i64.const ' ++ low ++ ')' ++ at)
   }
   if op == '<<' {
@@ -323,7 +324,7 @@ let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes, at:Bytes):Bytes {
     let by = if word {
       r
     } else {
-      '(i64.and ' ++ r ++ ' (i64.const ' ++ (bits - 1).text().bytes ++ '))'
+      '(i64.and ' ++ r ++ ' (i64.const ' ++ (bits - 1).toText().bytes ++ '))'
     }
     let code = if op == '&<<' {
       'i64.shl'
@@ -795,7 +796,7 @@ extend Places {
     (
       '  (data ' ++ name ++ '.data "' ++ bytes(data) ++ '")',
       '  (func ' ++ name ++ ' (result (ref $Bytes)) (array.new_data $Bytes ' ++
-        name ++ '.data (i32.const 0) (i32.const ' ++ n.text().bytes ++ ')))',
+        name ++ '.data (i32.const 0) (i32.const ' ++ n.toText().bytes ++ ')))',
     )
   }
 }
@@ -911,9 +912,9 @@ extend Emitter {
       } ++ '(call ' ++ target
       let given = passed(ty)
       for i in 0 ..< params.count {
-        header ++= ' (param $%' ++ i.text().bytes ++ ' ' ++
+        header ++= ' (param $%' ++ i.toText().bytes ++ ' ' ++
           .valType(given[i]) ++ ')'
-        call ++= ' (local.get $%' ++ i.text().bytes ++ ')'
+        call ++= ' (local.get $%' ++ i.toText().bytes ++ ')'
       }
       .wrappers[wrapper] = '  ' ++ header ++ .result(ret) ++ '\n    ' ++
         call ++ '))'
@@ -941,7 +942,7 @@ extend Emitter {
     var call = '(call ' ++ wasmName ++ '%js'
     for i in 0 ..< sig.params.count {
       let t = sig.params[i]
-      let n = i.text().bytes
+      let n = i.toText().bytes
       header ++= ' (param $p' ++ n ++ ' ' ++ .valType(t) ++ ')'
       let x = '(local.get $p' ++ n ++ ')'
       let name = jsHead(t)
@@ -1187,7 +1188,7 @@ extend Emitter {
     .helpers[name] = ''
     let ref = '(ref ' ++ h ++ ')'
     let a = '(local.get $a)'
-    let flag = .flagField(t).text().bytes
+    let flag = .flagField(t).toText().bytes
     let flagOf = '(struct.get ' ++ h ++ ' ' ++ flag ++ ' ' ++ a ++ ')'
     let head = '(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (result ' ++
       ref ++ ')'
@@ -1251,7 +1252,7 @@ extend Emitter {
       let all = .recordFields(t)
       for i in 0 ..< all.count {
         fields ++= ' ' ++ .shared(all[i].ty, '(struct.get ' ++ h ++ ' ' ++
-          i.text().bytes ++ ' ' ++ a ++ ')')
+          i.toText().bytes ++ ' ' ++ a ++ ')')
       }
       lines.push(head)
       lines.push('(struct.new ' ++ h ++ fields ++ ' (i32.const 0)))')
@@ -1262,7 +1263,7 @@ extend Emitter {
 
   // What an operation written out below does where it cannot be done.
   var .trap(why:Bytes):Bytes {
-    ' (then (call $%rt.trap (i32.const ' ++ .texts.of(why).text().bytes ++
+    ' (then (call $%rt.trap (i32.const ' ++ .texts.of(why).toText().bytes ++
       ') (local.get $at)) (unreachable)))'
   }
 
@@ -1489,14 +1490,14 @@ extend Emitter {
       var data:[Byte] = []
       for b in value { hexTo(var data, b) }
       .strings[value] = Str {
-        id: '$str.' ++ .strings.count.text().bytes,
+        id: '$str.' ++ .strings.count.toText().bytes,
         len: value.count,
         data: bytes(data),
       }
     }
     let s = ast.sure(.strings[value])
     '(array.new_data $Bytes ' ++ s.id ++ ' (i32.const 0) (i32.const ' ++
-      s.len.text().bytes ++ '))'
+      s.len.toText().bytes ++ '))'
   }
 }
 
@@ -1537,7 +1538,7 @@ extend Code {
   }
 
   var .at(pos:ast.Pos):Bytes {
-    ' (i32.const ' ++ .where(pos).text().bytes ++ ')'
+    ' (i32.const ' ++ .where(pos).toText().bytes ++ ')'
   }
 
   // What goes after the arguments of a call of `target`: a note of where
@@ -1557,7 +1558,7 @@ extend Code {
     let made = .label('made')
     let out = .em^.valType(t)
     let why = '`' ++ name ++ '` is used before it is given a value'
-    let n = .em^.texts.of(why).text().bytes
+    let n = .em^.texts.of(why).toText().bytes
     '(block ' ++ made ++ ' (result ' ++ out ++ ') (br_on_non_null ' ++ made ++
       ' (global.get $' ++ name ++ ')) (call $%rt.trap (i32.const ' ++ n ++
       ')' ++ .at(pos) ++ ') (unreachable))'
@@ -1570,7 +1571,7 @@ extend Code {
 
   // `%` cannot appear in a tsugi identifier, so these never collide.
   var .temp(t:ast.Type):Bytes {
-    let name = '$%' ++ .fresh.text().bytes
+    let name = '$%' ++ .fresh.toText().bytes
     .fresh += 1
     .locals.push('(local ' ++ name ++ ' ' ++ .em^.localType(t) ++ ')')
     name
@@ -1724,7 +1725,7 @@ extend Code {
   }
 
   var .label(base:Bytes):Bytes {
-    let name = '$' ++ base ++ '%' ++ .fresh.text().bytes
+    let name = '$' ++ base ++ '%' ++ .fresh.toText().bytes
     .fresh += 1
     name
   }
@@ -1844,7 +1845,7 @@ extend Code {
   // `by` added to the flag of what is in the local `name`, a `t`, or taken
   // from it.
   var .mark(name:Bytes, t:ast.Type, op:Bytes, by:Bytes):Bytes {
-    let at = .em^.heapType(t) ++ ' ' ++ .em^.flagField(t).text().bytes ++
+    let at = .em^.heapType(t) ++ ' ' ++ .em^.flagField(t).toText().bytes ++
       ' ' ++ localGet(name, t)
     ' (struct.set ' ++ at ++ ' (i32.' ++ op ++ ' (struct.get ' ++ at ++
       ') (i32.const ' ++ by ++ ')))'
@@ -1963,7 +1964,7 @@ extend Code {
         let ct = .typeOf(inner)
         let c = .temp(ct)
         let h = .em^.heapType(ct)
-        let at = .em^.fieldIndex(ct, name).text().bytes
+        let at = .em^.fieldIndex(ct, name).toText().bytes
         let read = '(struct.get ' ++ h ++ ' ' ++ at ++ ' ' ++ localGet(c, ct) ++
           ')'
         '(block (result ' ++ ref ++ ') (local.set ' ++ c ++ ' ' ++
@@ -2000,7 +2001,7 @@ extend Code {
           let m = .temp(mt)
           let i = .temp(.intTy)
           let path = .em^.heapType(mt) ++ ' ' ++
-            .em^.fieldIndex(mt, 'allValues').text().bytes ++ ' ' ++
+            .em^.fieldIndex(mt, 'allValues').toText().bytes ++ ' ' ++
             localGet(m, mt)
           let all = '(struct.get ' ++ path ++ ')'
           let old = '(call ' ++ .em^.helper(values, 'get') ++ ' ' ++ all ++
@@ -2023,7 +2024,7 @@ extend Code {
     let sure = '(call ' ++ .em^.helper(ot, 'sure') ++ ' ' ++
       localGet(o, ot) ++ .at(pos) ++ ')'
     let old = '(struct.get ' ++ some ++ ' ' ++
-      .em^.firstValue(ot).text().bytes ++ ' ' ++ sure ++ ')'
+      .em^.firstValue(ot).toText().bytes ++ ' ' ++ sure ++ ')'
     if .em^.cow(t) {
       let before = '(local.set ' ++ o ++ ' ' ++ .mutable(of) ++
         ') (struct.set ' ++ some ++ ' 1 ' ++ sure ++ ' '
@@ -2061,7 +2062,7 @@ extend Code {
         let c = .temp(ct)
         let whole = .mutable(inner)
         let path = .em^.heapType(ct) ++ ' ' ++
-          .em^.fieldIndex(ct, name).text().bytes ++ ' ' ++ localGet(c, ct)
+          .em^.fieldIndex(ct, name).toText().bytes ++ ' ' ++ localGet(c, ct)
         Spot {
           before: '(block (local.set ' ++ c ++ ' ' ++ whole ++
             ') (struct.set ' ++ path ++ ' ',
@@ -2146,7 +2147,7 @@ extend Code {
         // A UInt64 past the greatest Int64 is written as the Int64 of the
         // same bits.
         if unsigned64(ty) {
-          '(i64.const ' ++ wrapping(text).text().bytes ++ ')'
+          '(i64.const ' ++ wrapping(text).toText().bytes ++ ')'
         } else {
           '(i64.const ' ++ text ++ ')'
         }
@@ -2235,7 +2236,7 @@ extend Code {
                 let m = .temp(mt)
                 let (code, after) = .given([of, k], 0, .some('%get'))
                 let get = .em^.helper(valuesOf(mt), 'get')
-                let at = .em^.fieldIndex(mt, 'allValues').text().bytes
+                let at = .em^.fieldIndex(mt, 'allValues').toText().bytes
                 let got = read('(call ' ++ get ++ ' (struct.get ' ++
                   .em^.heapType(mt) ++ ' ' ++ at ++ ' (local.tee ' ++ m ++
                   ' ' ++ code ++ ')) ' ++
@@ -2246,7 +2247,7 @@ extend Code {
             _ => {}
           }
           return read('(struct.get ' ++ .em^.heapType(t) ++ '.some ' ++
-            .em^.firstValue(t).text().bytes ++ ' (call ' ++
+            .em^.firstValue(t).toText().bytes ++ ' (call ' ++
             .em^.helper(t, 'sure') ++ ' ' ++ .expr(inner) ++ .at(pos) ++ '))')
         }
         if ast.kind(t) == 'vec' {
@@ -2254,14 +2255,14 @@ extend Code {
           return laneOut(ast.vecShape(t), lane, .expr(inner))
         }
         let h = .em^.heapType(t)
-        let index = .em^.fieldIndex(t, name).text().bytes
+        let index = .em^.fieldIndex(t, name).toText().bytes
         read('(struct.get ' ++ h ++ ' ' ++ index ++ ' ' ++ .expr(inner) ++ ')')
       }
       .arrayExpr(elems: elems) => {
         let h = .em^.heapType(ty)
         var all = ''
         for x in elems { all ++= ' ' ++ .owned(x) }
-        let n = elems.count.text().bytes
+        let n = elems.count.toText().bytes
         '(struct.new ' ++ h ++ ' (array.new_fixed ' ++ h ++ '.data ' ++ n ++
           all ++ ') (i32.const ' ++ n ++ ') (i32.const 0))'
       }
@@ -2505,7 +2506,7 @@ extend Code {
       let key = .em^.stringLit(ast.typeKey(ast.folded(t))) ++ ' ' ++
         .em^.stringLit(ast.showType(t))
       var asking:[Bytes] = []
-      if !check.implementsTrait(.em^.info, 'core.Printable', t, var asking) {
+      if !check.implementsTrait(.em^.info, 'core.Textable', t, var asking) {
         return '(call ' ++ .em^.fnRef('core.anyPlain', [], e.pos) ++ ' ' ++
           .hold(t, given.slice(1, given.count)) ++ ' ' ++ key ++ ')'
       }
@@ -2557,7 +2558,7 @@ extend Code {
     nameLocal:Bytes,
   ):Bytes {
     let fnType = .em^.heapType(ty)
-    let name = .w.root ++ '%fn' ++ id.text().bytes
+    let name = .w.root ++ '%fn' ++ id.toText().bytes
     var caught:[ast.Capture] = []
     for c in captures {
       caught.push(ast.Capture { local: c.local, ty: ast.subst(c.ty, .w.env) })
@@ -2633,9 +2634,9 @@ extend Code {
       let from = .typeOf(args[0])
       let fk = ast.kind(from)
       let range = intRange(ty)
-      let const = { (n:I64):Bytes in '(i64.const ' ++ n.text().bytes ++ ')' }
+      let const = { (n:I64):Bytes in '(i64.const ' ++ n.toText().bytes ++ ')' }
       let fits = 'the number does not fit in ' ++ ast.showType(ty)
-      let why = ' (i32.const ' ++ .em^.texts.of(fits).text().bytes ++ ')' ++
+      let why = ' (i32.const ' ++ .em^.texts.of(fits).toText().bytes ++ ')' ++
         .at(e.pos) ++ ')'
       var code = .expr(args[0])
       var big = unsigned64(from)
@@ -2876,7 +2877,7 @@ extend Code {
     let target = .em^.fnRef('core.mapFind', adtArgs(mt), e.pos)
     let value = '(call ' ++ .em^.helper(valuesOf(mt), 'get') ++
       ' (struct.get ' ++ .em^.heapType(mt) ++ ' ' ++
-      .em^.fieldIndex(mt, 'allValues').text().bytes ++ ' ' ++
+      .em^.fieldIndex(mt, 'allValues').toText().bytes ++ ' ' ++
       localGet(m, mt) ++ ') (local.get ' ++ i ++ ')' ++ .at(e.pos) ++ ')'
     let find = '(local.set ' ++ i ++ ' (call ' ++ target ++
       ' (ref.as_non_null (local.tee ' ++ m ++ ' ' ++ code ++ ')) ' ++
@@ -2937,9 +2938,9 @@ extend Code {
           let n = .em^.flagField(t)
           var code = '(local.set ' ++ v ++ ' ' ++ .value(value) ++ ')'
           for i in 0 ..< n {
-            code ++= ' (struct.set ' ++ h ++ ' ' ++ i.text().bytes ++ ' ' ++
+            code ++= ' (struct.set ' ++ h ++ ' ' ++ i.toText().bytes ++ ' ' ++
               .readLocal(name, t) ++ ' (struct.get ' ++ h ++ ' ' ++
-              i.text().bytes ++ ' ' ++ localGet(v, t) ++ '))'
+              i.toText().bytes ++ ' ' ++ localGet(v, t) ++ '))'
           }
           return '(block ' ++ code ++ ')'
         }
@@ -2963,7 +2964,7 @@ extend Code {
         }
         let t = .typeOf(inner)
         let h = .em^.heapType(t)
-        let at = .em^.fieldIndex(t, name).text().bytes
+        let at = .em^.fieldIndex(t, name).toText().bytes
         let set = '(struct.set ' ++ h ++ ' ' ++ at ++ ' '
         if .early(inner, [value]) {
           let vt = .typeOf(value)
@@ -3106,7 +3107,7 @@ extend Code {
           if open0(sub) { continue }
           let tmp = .temp(fields[i].ty)
           out.push('(local.set ' ++ tmp ++ ' (struct.get ' ++
-            .em^.heapType(t) ++ ' ' ++ i.text().bytes ++ ' ' ++
+            .em^.heapType(t) ++ ' ' ++ i.toText().bytes ++ ' ' ++
             localGet(v, t) ++ '))')
           for x in .pattern(sub, tmp, fields[i].ty, next) { out.push(x) }
         }
@@ -3120,7 +3121,7 @@ extend Code {
         for i in 0 ..< args.count {
           let sub = args[i]
           let field = '(struct.get ' ++ shape ++ ' ' ++
-            (first + i).text().bytes ++ ' (ref.cast (ref ' ++ shape ++ ') ' ++
+            (first + i).toText().bytes ++ ' (ref.cast (ref ' ++ shape ++ ') ' ++
             localGet(v, t) ++ '))'
           match sub.node {
             .wildPat => { continue }
@@ -3162,7 +3163,7 @@ extend Code {
         }
         .locals.push('(local $' ++ cap.local ++ ' ' ++ kept ++ ')')
         prologue.push('(local.set $' ++ cap.local ++ ' (struct.get ' ++
-          c.shape ++ ' ' ++ (i + 1).text().bytes ++ ' (ref.cast (ref ' ++
+          c.shape ++ ' ' ++ (i + 1).toText().bytes ++ ' (ref.cast (ref ' ++
           c.shape ++ ') (local.get $%clo))))')
       }
       if c.named != '' {

@@ -1,4 +1,4 @@
-// A struct or a union is Equatable, Hashable and Printable where all its
+// A struct or a union is Equatable, Hashable and Textable where all its
 // fields are, printed as it is made; what the program writes itself is
 // used instead, and a field of a function type keeps the trait away.
 struct P<A, B> { .x:A, .y:B }
@@ -7,9 +7,9 @@ recursive union L { .cons(I64, L), .empty }
 struct E {}
 struct M<K, V> { .m:[K: V], .n:I64 }
 struct Mine { .v:I64 }
-extend Mine:Printable { let .text():Text { Text('mine') } }
+extend Mine:Textable { let .toText():Text { Text('mine') } }
 struct Own { .v:I64 }
-extend Own { let .text():Text { Text('own') } }
+extend Own { let .toText():Text { Text('own') } }
 struct F { .f:(I64):I64, .n:I64 }
 union One { .only(I64) }
 struct Deep { .ps:[P<I64, Bytes>], .u:U<I64>?, .t:(I64, Bytes) }
@@ -24,7 +24,7 @@ let main() {
   say(l, ' ', l == L.cons(1, L.cons(2, L.empty)), ' ', l == L.empty)
   say(E(), ' ', E() == E(), ' ', E().hashValue)
   say(M(m: ['a': 1], n: 2), ' ', M(m: ['a': 1], n: 2) == M(m: ['a': 1], n: 2))
-  say(Mine(v: 3), ' ', Mine(v: 3) == Mine(v: 3), ' ', Own(v: 4).text())
+  say(Mine(v: 3), ' ', Mine(v: 3) == Mine(v: 3), ' ', Own(v: 4).toText())
   let s = [P(x: 1, y: 'a'): 1, P(x: 1, y: 'a'): 2, P(x: 2, y: 'a'): 3]
   say(s.count, ' ', s[P(x: 1, y: 'a')], ' ', [p: 'p'])
   say(One.only(3), ' ', One.only(3) == One.only(3), ' ', F(f: { $0 }, n: 1).n)

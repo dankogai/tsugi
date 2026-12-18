@@ -5,7 +5,7 @@ extend Shape {
   let .area:I64 { .side * .side }
   var .double() { .scale(2) }
   let .addTo(var total:I64) { total += .area }
-  let .describe(unit:Bytes):Bytes { .area.text().bytes ++ ' ' ++ unit }
+  let .describe(unit:Bytes):Bytes { .area.toText().bytes ++ ' ' ++ unit }
 }
 struct Square { .side:I64 }
 extend Square:Shape { var .scale(by:I64) { .side *= by } }

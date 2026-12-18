@@ -48,7 +48,7 @@ let valueTexts(xs:[Value]):Bytes {
 let valueQuoted(v:Value):Bytes {
   match v {
     .string(s) => quoted(s._bytes, 34),
-    .bytes(b) => quoted(b.text().bytes, 39),
+    .bytes(b) => quoted(b.toText().bytes, 39),
     .record(of, fields) => {
       if of == 'core.Character' { return quoted(characterBytes(fields), 34) }
       valueText(v)
@@ -82,8 +82,8 @@ let characterBytes(fields:[Value]):Bytes {
 // struct as its name with its fields, `Point(1, 2)`; a BigInt, which is
 // one, as its number. In a collection, which core's `quotedText` tells it
 // by `quotingValue`, a Text, Bytes and a Character are quoted, `"a b"`.
-extend Value:Printable {
-  let .text():Text {
+extend Value:Textable {
+  let .toText():Text {
     if quotingValue {
       quotingValue = false
       return Text { _bytes: valueQuoted(self) }
@@ -92,14 +92,14 @@ extend Value:Printable {
   }
 }
 
-// The UTF-8 of `v.text()`: Bytes past ASCII trap, as they do in `say`.
+// The UTF-8 of `v.toText()`: Bytes past ASCII trap, as they do in `say`.
 let valueText(v:Value):Bytes {
   match v {
-    .int(n) => n.text().bytes,
-    .float(x) => x.text().bytes,
-    .float32(x) => x.text().bytes,
-    .bool(b) => b.text().bytes,
-    .bytes(b) => b.text().bytes,
+    .int(n) => n.toText().bytes,
+    .float(x) => x.toText().bytes,
+    .float32(x) => x.toText().bytes,
+    .bool(b) => b.toText().bytes,
+    .bytes(b) => b.toText().bytes,
     .string(s) => s._bytes,
     .unit => '()',
     .array(xs) => '[' ++ valueTexts(xs) ++ ']',
@@ -162,7 +162,7 @@ let bigValueText(fields:[Value]):Bytes {
     }
     _ => {}
   }
-  bigFromLimbs(negative, limbs).text().bytes
+  bigFromLimbs(negative, limbs).toText().bytes
 }
 
 // The same, element by element and field by field; a function is equal

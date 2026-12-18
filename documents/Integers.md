@@ -136,7 +136,7 @@ let main() {
   type is its sign. An index before the first or past the last
   **traps**.
 - `n.bits` is a [sequence](Sequence.md) of `Bool`: it goes in a `for`,
-  and has `map`, `filter` and the rest. It has `count`, and is `Printable`
+  and has `map`, `filter` and the rest. It has `count`, and is `Textable`
   as the array of them.
 - It is a view, a value of the type `Bits<Int64>` here, that holds the
   number as `of`: one kept in a variable changes by itself, and `n.bits =
@@ -146,7 +146,7 @@ let main() {
   them.
 - A [`BigInt`](BigInt.md#one-by-one) has them too. A
   [`Byte`](Bytes.md#byte) is no integer and has none; its number has,
-  `b.u8.bits`. A float has `x.bits()`,
+  `b.u8.bits`. A float has `x.toBits()`,
   which is its pattern as an `Int64`: see
   [FloatingPoint.md](FloatingPoint.md).
 
@@ -201,14 +201,14 @@ let main() {
 ```typescript
 let main() {
   let n = 42
-  say("0: ", n.text() ++ "!")
+  say("0: ", n.toText() ++ "!")
   say("1: ", F64(n) / 5.0)
   say("2: ", I64(8.75))
   say("3: ", I64(-8.75))
-  say("4: ", I64(n.text()) == n)
+  say("4: ", I64(n.toText()) == n)
   say("5: ", I64('-0x2a') + 1)
   say("6: ", I64(n.bin) == n)
-  say("7: ", U8(U8::max.text()))
+  say("7: ", U8(U8::max.toText()))
   say("8: ", Int64::parse('42'))
   say("9: ", Int64::parse('-0x2a'))
   say("10: ", Int64::parse('0b101010'))
@@ -242,11 +242,11 @@ let main() {
   fraction of a float, rounding toward zero, and takes an integer of
   another type or a `Byte` as it is. See
   [FloatingPoint.md](FloatingPoint.md).
-- `n.text()` is the integer in decimal, as a [`Text`](Text.md),
+- `n.toText()` is the integer in decimal, as a [`Text`](Text.md),
   which is also what `say(n)` writes. [In other bases](#in-other-bases)
   are below.
 - `I64(text)` is the integer that the text is, a `Text` or `Bytes`, so
-  `I64(n.text())` is `n` again, and so are `I64(n.hex)`, `I64(n.oct)`
+  `I64(n.toText())` is `n` again, and so are `I64(n.hex)`, `I64(n.oct)`
   and `I64(n.bin)`. `U8(text)` and [the other sizes](#other-sizes) read
   theirs. All of the text must be the integer: an optional `+` or `-`,
   then decimal digits, or `0x`, `0o` or `0b` and digits of that base.
@@ -268,10 +268,10 @@ let main() {
   say("2: ", 0.hex)
   say("3: ", 42.oct)
   say("4: ", 42.bin)
-  say("5: ", 255.text(radix: 16))
-  say("6: ", 255.text(radix: 36, sign: true))
-  say("7: ", 255.text(radix: 2, prefix: true))
-  say("8: ", 42.text(sign: true))
+  say("5: ", 255.toText(radix: 16))
+  say("6: ", 255.toText(radix: 36, sign: true))
+  say("7: ", 255.toText(radix: 2, prefix: true))
+  say("8: ", 42.toText(sign: true))
   say("9: ", U8(42).hex)
 }
 ```
@@ -289,16 +289,16 @@ let main() {
 9: 0x2a
 ```
 
-`n.text(radix: r, sign: s, prefix: p)` writes `n` in base `r`, from 2 to
+`n.toText(radix: r, sign: s, prefix: p)` writes `n` in base `r`, from 2 to
 36, with the digits past 9 in lower case. Each argument can be left
 out, and they come in any order: `radix:` is 10 unless it is given, and
-the others `false`. `42.text(sign: true)` is `+42`.
+the others `false`. `42.toText(sign: true)` is `+42`.
 
 - `sign: true` puts a `+` before a positive number. Zero has no sign,
   and a negative number always has its `-`.
 - `prefix: true` puts `0x`, `0o` or `0b` after the sign, for a radix of
   16, 8 or 2; other bases have none.
-- `n.hex`, `n.oct` and `n.bin` are short for `n.text(radix: 16, sign:
+- `n.hex`, `n.oct` and `n.bin` are short for `n.toText(radix: 16, sign:
   true, prefix: true)` and the same in 8 and 2: `+0x2a`, `-0x2a` and
   `0x0`. Of an unsigned integer they have no sign: `U8(42).hex` is
   `0x2a`.
@@ -374,7 +374,7 @@ let main() {
   out, and `&<<` and `&>>` shift by the amount modulo the number of bits.
 - There is no `-x` of an unsigned integer.
 - A `U64` divides, compares and shifts to the right without a sign.
-- All are `Equatable`, `Comparable`, `Hashable` and `Printable`, and an
+- All are `Equatable`, `Comparable`, `Hashable` and `Textable`, and an
   integer pattern in `match` matches any of them, as does a
   [range](Range.md#a-pattern) of them: `0...127`.
 - An index and a count are always `Int64`. The ends of a
@@ -623,6 +623,6 @@ tells whether an integer is prime.
 | `x.abs()`        | `x` is the least of a signed type                      |
 | `I64(x)`, `U8(x)` and the others | `x` does not fit the type, or is `nan` |
 | `I64(text)`, `U8(text)` and the others | the text is not an integer of the type |
-| `n.text(radix: r)` | `r` is not from 2 to 36                              |
+| `n.toText(radix: r)` | `r` is not from 2 to 36                              |
 
 `&+`, `&-` and `&*`, the shifts and the bitwise operators never trap.

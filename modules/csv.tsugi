@@ -19,8 +19,8 @@ export union CSVError {
   .textAfterQuote(line:I64),
 }
 
-extend CSVError:Printable {
-  let .text():Text {
+extend CSVError:Textable {
+  let .toText():Text {
     match self {
       .unclosedQuote(line) => `line ${line}: a quote is not closed`,
       .textAfterQuote(line) => `line ${line}: text after a closing quote`,
@@ -29,7 +29,7 @@ extend CSVError:Printable {
 }
 
 extend CSVError:Equatable {
-  let .equals(b:CSVError):Bool { self.text() == b.text() }
+  let .equals(b:CSVError):Bool { self.toText() == b.toText() }
 }
 
 // The functions of CSV, a namespace: it has no values.

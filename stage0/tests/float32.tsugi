@@ -60,9 +60,9 @@ let main() {
   say(name(0.0))
   // The bits, as hex float text and as an integer.
   say(x.hex.bytes)
-  say(x.bits())
-  say((-F32::zero).bits())
-  say(F32::infinity.bits())
+  say(x.toBits())
+  say((-F32::zero).toBits())
+  say(F32::infinity.toBits())
   // To and from the other number types.
   say(F64(x))
   say(F32(0.1) == x)

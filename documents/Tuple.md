@@ -51,7 +51,7 @@ let main() {
 ```typescript
 let main() {
   let (a, b) = (1, 'one')
-  say("0: ", b ++ ' is ' ++ a.text().bytes)
+  say("0: ", b ++ ' is ' ++ a.toText().bytes)
   let ((x, y), _) = ((3, 4), 'unused')
   say("1: ", x * y)
   var first = 'left'
@@ -59,7 +59,7 @@ let main() {
   (first, second) = (second, first)
   say("2: ", first ++ ' ' ++ second)
   let pairs = [('x', 1), ('y', 2)]
-  for (key, value) in pairs { say("3: ", key ++ '=' ++ value.text().bytes) }
+  for (key, value) in pairs { say("3: ", key ++ '=' ++ value.toText().bytes) }
 }
 ```
 
@@ -98,7 +98,9 @@ let main() {
   say("1: ", both(nil, .some(2)))
   say("2: ", both(nil, nil))
   let found:(I64, Bytes)? = .some((7, 'seven'))
-  if let .some((n, name)) = found { say("3: ", name ++ ': ' ++ n.text().bytes) }
+  if let .some((n, name)) = found {
+    say("3: ", name ++ ': ' ++ n.toText().bytes)
+  }
 }
 ```
 
@@ -139,6 +141,6 @@ let main() {
 6: (Int64, Bytes)
 ```
 
-A tuple is `Printable`, `Equatable`, `Comparable` and `Hashable` when all
+A tuple is `Textable`, `Equatable`, `Comparable` and `Hashable` when all
 its members are. It is printed as `(1, one)`, without names, and ordered
 by its first member, then its second, and so on.

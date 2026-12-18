@@ -184,12 +184,12 @@ export extend Rational<I:Integer> {
   // The same number of two BigInts.
   let .bigRat:BigRat { Rational(num: bigOf(.num), den: bigOf(.den)) }
 
-  // `x.text(decimals: 2)`: with so many digits after the point, as a Float64
+  // `x.toText(decimals: 2)`: with so many digits after the point, as a Float64
   // has it: the last one rounded, and a half going away from zero.
-  let .textDecimals(decimals:I64, sign:Bool = false):Text {
+  let .toTextDecimals(decimals:I64, sign:Bool = false):Text {
     fixedText(.bigRat, decimals, sign)
   }
-  let .textSign(sign:Bool, decimals:I64):Text {
+  let .toTextSign(sign:Bool, decimals:I64):Text {
     fixedText(.bigRat, decimals, sign)
   }
 
@@ -332,8 +332,8 @@ extend Rational<I:Integer + Hashable>:Hashable {
 }
 
 // `(1/3)`: each as it is written.
-extend Rational<I:Integer>:Printable {
-  let .text():Text { `(${.num}/${.den})` }
+extend Rational<I:Integer>:Textable {
+  let .toText():Text { `(${.num}/${.den})` }
 }
 
 let whole<I:Integer>(n:I):Rational<I> { Rational(num: n, den: I::fromI64(1)) }
@@ -470,7 +470,7 @@ export let fixedText(x:BigRat, decimals:I64, sign:Bool):Text {
   let den = x.den.abs()
   let n = (x.num.abs() * 10n ** BigInt(decimals) * 2n + den) / (den * 2n)
   // Without the `n` of a BigInt, and with a digit before the point.
-  var digits = n.textRadix(10).bytes
+  var digits = n.toTextRadix(10).bytes
   digits = digits.slice(0, digits.count - 1)
   while digits.count <= decimals { digits = '0' ++ digits }
   if decimals == 0 { return before ++ Text(digits) }
@@ -483,7 +483,7 @@ export let fixedText(x:BigRat, decimals:I64, sign:Bool):Text {
 let fitted<I:Integer>(n:BigInt):I {
   let x = I::fromI64(n.i64)
   if bigOf(x) == n { return x }
-  I::parse(n.textRadix(10).bytes) ?? die(`${n} does not fit in ${I.name}`)
+  I::parse(n.toTextRadix(10).bytes) ?? die(`${n} does not fit in ${I.name}`)
 }
 
 let sized<I:Integer>(x:I):Bool { I::fromI64(x.i64) == x }
@@ -499,7 +499,7 @@ export extend Rational<I:UnboundedInteger> {
   // nearest to a tenth, (3602879701896397n/36028797018963968n).
   let ::fromFloatLiteral(x:F64):Rational<I> { ::fromBigRat(ratOfF64(x)) }
 
-  // The number that all of `text` writes, or nil: what `x.text()` gives,
+  // The number that all of `text` writes, or nil: what `x.toText()` gives,
   // `(1n/3n)`, with the parentheses, or `/` and what follows, or neither;
   // and each part a whole number, a decimal such as `0.1` or `1.5e-3`, or a
   // hex float, read exactly. `inf` and `nan` are read too.
@@ -671,7 +671,7 @@ extend Rational<I:UnboundedInteger>:FloatingPoint {
   // `(+0x1n/0x3n)`.
   let .hex:Text {
     let x = upright(.bigRat)
-    `(${x.num.hex}/${x.den.textRadix(16, prefix: true)})`
+    `(${x.num.hex}/${x.den.toTextRadix(16, prefix: true)})`
   }
   // So that a Complex<BigRat> has exact products and quotients, and
   // functions to `precision` bits.

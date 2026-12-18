@@ -67,10 +67,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   where it has no fraction: `1.0` prints as `1.0`
 - `x.hex` is the float as hex float text. The value always has its sign,
   and so does the exponent unless it is zero: `+0x1.8p+1`, `-0x1p-3`,
-  `+0x1p0`, `-0x0p0`. It is short for `x.text(radix: 16, sign: true,
+  `+0x1p0`, `-0x0p0`. It is short for `x.toText(radix: 16, sign: true,
   prefix: true, expsign: true)`, each of which may be left out
-- `x.text(decimals: 2)` is the float with two digits after its point, `3.00`
-- `n.text(radix: 16)` is an integer in another base, 2 to 36, and `n.hex`,
+- `x.toText(decimals: 2)` is the float with two digits after its point, `3.00`
+- `n.toText(radix: 16)` is an integer in another base, 2 to 36, and `n.hex`,
   `n.oct` and `n.bin` are short for that with `sign: true, prefix: true`:
   `42.hex` is `+0x2a` and `0.hex` is `0x0`
 - `F64(sign: 1, exponent: -1, significand: 3)` makes a float of three
@@ -123,7 +123,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `print` or `.hex` reads back as the same number. Text with no number in it
   reads as `nan` (where `strtod` returns 0 and reports it another way)
 - Every number type is made of its text, a `Text` or `Bytes`, so that
-  `N(x.text())` is `x`: `I64(text)`, `U8(text)` and the other integers,
+  `N(x.toText())` is `x`: `I64(text)`, `U8(text)` and the other integers,
   `F64(text)` and `F32(text)`, `BigInt(text)`, `Complex(text)` and
   `GaussianInt(text)`. An integer's wants all of the text and traps on
   anything else, where `Int64::parse` and `BigInt::parse` give `nil`;
@@ -227,14 +227,14 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `Object.is`: numbers bit for bit (`F64::zero !== -F64::zero`,
   `F64::nan === F64::nan`), anything else when it is the same object
 - three standard traits: `Equatable` behind `==` and `!=`, `Comparable`,
-  which refines it, behind `<`, `>`, `<=` and `>=`, and `Printable`
+  which refines it, behind `<`, `>`, `<=` and `>=`, and `Textable`
   behind `print`. Numbers,
   `Bool`, `Bytes` and arrays of them implement all three
   (`'apple' < 'pear'`, `[1, 2] == [1, 2]`, `say([1.5, 2.5])`); a
   program's own types do once it writes
   `extend Point:Equatable { let .equals(b:Point):Bool { ... } }`,
-  and likewise `less` for `Comparable` and `text` for `Printable`.
-  `(42).text()` is `"42"`, a Text, and so is `x.toString()`. The text
+  and likewise `less` for `Comparable` and `text` for `Textable`.
+  `(42).toText()` is `"42"`, a Text, and so is `x.toString()`. The text
   of Bytes is only for ASCII: escape them first, `bs.escape()`
 - mutation: `var x = 0` declares a variable that `x = x + 1` can assign
   to, and `xs[i] = v` stores into an `Array`. Arrays are values: another
@@ -316,7 +316,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `let x:BigInt = 1` and `let z:Complex<F64> = 1.5` are of theirs,
   `json["user"]["langs"][0]` reaches in and `= value` there changes it,
   making what is on the way, and `JSON::stringify(json)` or
-  `json.text()` writes it. Nothing fails: text that is not JSON, and a
+  `json.toText()` writes it. Nothing fails: text that is not JSON, and a
   key that is not there, is an `.error` value that the next `[]` hands
   on. A `SION` has integers apart from floats, dates and bytes, and any
   value as a key, and is written and read as bytes too, in MessagePack,
@@ -326,11 +326,11 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `SION(toml: text)`, `sion.toXML()`; `value.sorted()` of either
   has its keys in order, `for (key, value) in value` walks it, and
   `value.walk(visit, collect)` walks it to the bottom;
-  `answer.json()` reads what `fetch` brought
+  `answer.toJSON()` reads what `fetch` brought
 - [`Date`](Date.md), a moment as seconds since 1970 in a `Float64`:
   `Date::now()`, `Date(year: 2026, month: 12, day: 11)`, `date.year`
   and the rest of the calendar in UTC, and ISO 8601 written by
-  `date.text()` and read by `Date::parse(text)`
+  `date.toText()` and read by `Date::parse(text)`
 - [`Duration`](Duration.md), a length of time as seconds in a
   `Float64`, and what lies between two dates: `Duration(hours: 1,
   minutes: 30)`, `date + duration`, `a.since(b)`, `d.hours`,
@@ -386,15 +386,15 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   is always the function and `()` always the call: `print` is a value,
   `Point::norm` is the function taking a point, and `p.norm` is that
   function already holding `p`
-- traits: `trait Printable { let .text():Text }` declares functions a
-  type may promise, `extend Point:Printable { ... }` keeps the promise, and
-  `let f<T:Printable + Zero>(x:T)` requires it of a type parameter, which
-  can then use `x.text()` and `T::zero()`. An extension for a generic type
-  covers all its arguments, `extend List<T:Printable>:Printable`. Which
+- traits: `trait Textable { let .toText():Text }` declares functions a
+  type may promise, `extend Point:Textable { ... }` keeps the promise, and
+  `let f<T:Textable + Zero>(x:T)` requires it of a type parameter, which
+  can then use `x.toText()` and `T::zero()`. An extension for a generic type
+  covers all its arguments, `extend List<T:Textable>:Textable`. Which
   extension runs is chosen at compile time. An extension leaves out what
   the type already has, a function or a field: `extend Int64:Plus {}`.
   A trait may refine others,
-  `trait FloatingPoint: ElementaryFunctions + Printable`, whose functions
+  `trait FloatingPoint: ElementaryFunctions + Textable`, whose functions
   a parameter bound by it then has too. A function it asks for may have
   type parameters of its own, `trait Mapped<E> { let .map<U>(f:(E):U):[U] }`,
   which each call settles
@@ -543,4 +543,4 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `replace`, `replaceAll`, `replaceWith` and `replaceAllWith` (with a
   function), `split` and `callout`
 - arithmetic, comparison and short-circuit boolean operators
-- `say(x)` for anything with `Printable`; `Bytes` are written out as they are
+- `say(x)` for anything with `Textable`; `Bytes` are written out as they are

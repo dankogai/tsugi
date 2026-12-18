@@ -14,7 +14,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
   if let re = rx(p, sw) {
     var found:[Bytes] = []
     for m in re.matchAll(s) {
-      var t = m.index.text().bytes ++ ':' ++ m.text
+      var t = m.index.toText().bytes ++ ':' ++ m.text
       var k = 1
       while k < m.captures.count {
         t = t ++ '|' ++ (m.captures[k] ?? '-')
@@ -22,7 +22,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
       }
       found.push(t)
     }
-    say(utf8(re.text().bytes ++ ' ' ++ found.joined(separator: ' ')))
+    say(utf8(re.toText().bytes ++ ' ' ++ found.joined(separator: ' ')))
   }
 }
 

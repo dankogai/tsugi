@@ -109,7 +109,7 @@ let main() {
   say(x)
   say(x.kind)
   say(number(x) + 1.0)
-  say(x.text().count)
+  say(x.toText().count)
   let many = [boxed(1.0), n, x]
   say(many.count)
   say(many[2] === x)

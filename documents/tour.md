@@ -344,7 +344,7 @@ let main() {
   search: for r in 0 ..< rows.count {
     for c in 0 ..< rows[r].count {
       if rows[r][c] == 5 {
-        found = r.text().bytes ++ ',' ++ c.text().bytes
+        found = r.toText().bytes ++ ',' ++ c.toText().bytes
         break search
       }
     }
@@ -450,8 +450,8 @@ recursive union Node {
 
 let describe(n:Node):Bytes {
   match n {
-    .leaf(value: v) => v.text().bytes
-    .call(name: f, args: a) => f ++ ' with ' ++ a.count.text().bytes
+    .leaf(value: v) => v.toText().bytes
+    .call(name: f, args: a) => f ++ ' with ' ++ a.count.toText().bytes
   }
 }
 
@@ -686,7 +686,7 @@ let main() {
   say("0: ", both(.some(1), .some(2)))
   say("1: ", both(nil, .some(2)))
   for (name, n) in [('a', 1), ('b', 2)] {
-    say("2: ", name ++ '=' ++ n.text().bytes)
+    say("2: ", name ++ '=' ++ n.toText().bytes)
   }
 }
 ```
@@ -1035,9 +1035,9 @@ in terms of them:
 
 | Trait        | Its function                      | Behind                  |
 | ------------ | --------------------------------- | ----------------------- |
-| `Equatable`  | `let .equals(b:Self):Bool`      | `==` and `!=`           |
-| `Comparable` | `let .less(b:Self):Bool`        | `<`, `>`, `<=` and `>=` |
-| `Printable`  | `let .text():Text`                | `say`, `print`          |
+| `Equatable`  | `let .equals(b:Self):Bool`        | `==` and `!=`           |
+| `Comparable` | `let .less(b:Self):Bool`          | `<`, `>`, `<=` and `>=` |
+| `Textable`   | `let .toText():Text`              | `say`, `print`          |
 
 Numbers, `Bool`, `Bytes` and arrays of them already implement all three.
 Implement them for a type of your own and the operators and `say` work on
@@ -1058,8 +1058,8 @@ extend Version:Comparable {
   }
 }
 
-extend Version:Printable {
-  let .text():Text { `${.major}.${.minor}` }
+extend Version:Textable {
+  let .toText():Text { `${.major}.${.minor}` }
 }
 
 let largest<T:Comparable>(xs:[T]):T {
@@ -1080,7 +1080,7 @@ let main() {
   say("2: ", [old, new] == [old, new])
   say("3: ", largest([old, new]))
   say("4: ", largest(['fig', 'pear', 'apple']))
-  say("5: ", 'v' ++ new.text().bytes)
+  say("5: ", 'v' ++ new.toText().bytes)
 }
 ```
 
@@ -1093,8 +1093,8 @@ let main() {
 5: v1.10
 ```
 
-`text` is also how a number becomes text: `(42).text()` is `"42"`, a
-[Text](Text.md), and `(42).text(radix: 16)` is `"2a"`. A type
+`text` is also how a number becomes text: `(42).toText()` is `"42"`, a
+[Text](Text.md), and `(42).toText(radix: 16)` is `"2a"`. A type
 can have only one function of a given name, so a trait of your own cannot
 ask `Int64` for another `text`.
 
@@ -1373,7 +1373,7 @@ let main() {
     say("2: ", 'no zoe')
   }
   say("3: ", ages['zoe'] ?? 0)
-  say("4: ", (ages['ann']?.text(), ages['zoe']?.text()))
+  say("4: ", (ages['ann']?.toText(), ages['zoe']?.toText()))
   say("5: ", ages['bob']! + 1)
 }
 ```
@@ -1481,8 +1481,8 @@ let main() {
   var i = 0
   while i < names.count {
     match readFile(names[i]) {
-      .ok(text) => say(names[i] ++ ': ' ++ countLines(text).text().bytes),
-      .err(why) => say(names[i] ++ ': ' ++ why.text().bytes),
+      .ok(text) => say(names[i] ++ ': ' ++ countLines(text).toText().bytes),
+      .err(why) => say(names[i] ++ ': ' ++ why.toText().bytes),
     }
     i = i + 1
   }
@@ -1519,7 +1519,7 @@ nothing.txt: no such file or directory
   `.err(why)` if the file cannot be read. `Result` is another standard type,
   `union Result<T, E> { .ok(T), .err(E) }`, of which [Failures](#failures)
   says more. A `FileError` is one of `.notFound`, `.denied`, `.isDirectory`,
-  `.noSpace` and `.other(n)`; its `text()` is the reason in words.
+  `.noSpace` and `.other(n)`; its `toText()` is the reason in words.
 
 ## Output
 
@@ -1540,7 +1540,8 @@ let main() {
   }
   let text = match readFile(names[0]) {
     .ok(t) => t,
-    .err(why) => die(status: 1, message: Text(names[0]) ++ ": " ++ why.text()),
+    .err(why) =>
+      die(status: 1, message: Text(names[0]) ++ ": " ++ why.toText()),
   }
   if let .err(why) = writeFile(names[1], text) {
     warn(names[1], ': ', why)

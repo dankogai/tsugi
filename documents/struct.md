@@ -294,7 +294,7 @@ A function that changes the value it is called on is declared `var`, as
 `let`, `self` is a `let`: nothing is changed through it. A function
 declared `var` is called only on a `var`, which is why `p` is one.
 
-A struct is `Equatable`, `Hashable` and `Printable` where its fields
+A struct is `Equatable`, `Hashable` and `Textable` where its fields
 are, written as it is made, `Point(x: 1, y: 2)`; see
 [type.md](type.md#what-a-struct-or-a-union-is-of). It is `Comparable`
 once the program says how, as [trait.md](trait.md) has it. Nor has it

@@ -1,13 +1,13 @@
 // A trait may refine others: every type of `Shape` is `Named` and
-// `Printable` too, and a `Shape` parameter has their functions.
+// `Textable` too, and a `Shape` parameter has their functions.
 trait Named { let .name():Bytes }
-trait Shape: Named + Printable { let .area():I64 }
+trait Shape: Named + Textable { let .area():I64 }
 struct Square { .side:I64 }
 extend Square:Named { let .name():Bytes { 'square' } }
-extend Square:Printable { let .text():String { String('[]') } }
+extend Square:Textable { let .toText():String { String('[]') } }
 extend Square:Shape { let .area():I64 { .side * .side } }
 let describe<S:Shape>(s:S):Bytes {
-  s.name() ++ ' ' ++ s.area().text().bytes ++ ' ' ++ s.text().bytes
+  s.name() ++ ' ' ++ s.area().toText().bytes ++ ' ' ++ s.toText().bytes
 }
 let named<N:Named>(n:N):Bytes { n.name() }
 let passed<S:Shape>(s:S):Bytes { named(s) }

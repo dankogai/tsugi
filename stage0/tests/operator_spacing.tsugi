@@ -14,7 +14,7 @@ let main() {
   for i in a... { if i > 7 { break } else { print(i) } }
   say('')
   say([1, 2, 3, 4][2...].count)
-  say((-1 ... +1).array())
+  say((-1 ... +1).toArray())
   let c = a +
     b
   say(c)

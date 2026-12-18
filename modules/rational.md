@@ -55,7 +55,7 @@ and of a `BigRat`:
 
 - What is read is a whole number, a decimal, `1.5e-3`, or a hex float,
   `0x1.8p1`; two of them with a `/` between; `inf` or `nan`; and any of
-  these in parentheses, so that `r.text()` reads back as `r`.
+  these in parentheses, so that `r.toText()` reads back as `r`.
 - `Rational<I64>(x)` is the same of any other integer type, and traps if a part
   does not fit.
 - [`BigFloat(r)`](bignum.md#making-one) is the nearest `BigFloat` to a `BigRat`,
@@ -87,7 +87,7 @@ and of a `BigRat`:
   the way are as small as can be. Those of a `BigRat` always fit.
 - `==` and `<` take two such fractions apart as continued fractions, and
   multiply nothing that might not fit.
-- A `Rational` is `Equatable`, `Comparable`, `Hashable` and `Printable`:
+- A `Rational` is `Equatable`, `Comparable`, `Hashable` and `Textable`:
   it can be sorted, and be a key of a map.
 
 ```typescript
@@ -247,18 +247,19 @@ say("3: ", length([x, x], 256).den.bitWidth)
 is `(+0x1n/0x3n)`. Both read back as the number, and so do those of a complex
 number: `Complex<BigRat>("((1n/3n)+(2n/3n).i)")`.
 
-`x.text(decimals: 2)` is the number in decimal, with so many digits after the
+`x.toText(decimals: 2)` is the number in decimal, with so many digits after the
 point, as [that of a
-`Float64`](../documents/FloatingPoint.md#so-many-decimals-xtextdecimals-n) is:
+`Float64`](../documents/FloatingPoint.md#so-many-decimals-xtotextdecimals-n) is:
 the last one rounded, and a half going away from zero.
 
 ```typescript
 use { BigRat } from './modules/rational.tsugi'
 
 let third = 1n.over(3)
-say("0: ", third, " ", third.text(decimals: 5), " ", (-third).text(decimals: 1))
+say("0: ", third, " ", third.toText(decimals: 5), " ",
+  (-third).toText(decimals: 1))
 let price = BigRat(text: "1.005")
-say("1: ", price.text(decimals: 2), " ", 1.005.text(decimals: 2))
+say("1: ", price.toText(decimals: 2), " ", 1.005.toText(decimals: 2))
 ```
 
 ```text

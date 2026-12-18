@@ -5,7 +5,7 @@
 let main() {
   let g = Random::stream(seed: 42)
   say(g.next(), ' ', g.next(), ' ', g.next())
-  say(Random::stream(seed: 42).lazy.prefix(3).array())
+  say(Random::stream(seed: 42).lazy.prefix(3).toArray())
   say(Random::stream(seed: 0).next(), ' ', Random::stream(seed: -1).next())
   // A copy draws what the other has not.
   let h = Random::stream(seed: 42)
@@ -27,9 +27,9 @@ let main() {
   say(F64::random(from: -1.0, to: 1.0, using: s))
   say(F32::random(from: 10.0, to: 20.0, using: s))
   // An array shuffled in place, or a new one; one of its elements.
-  var xs = (1 ... 10).array()
+  var xs = (1 ... 10).toArray()
   xs.shuffle(using: s)
-  say(xs, ' ', xs.sorted() == (1 ... 10).array())
+  say(xs, ' ', xs.sorted() == (1 ... 10).toArray())
   say((1 ... 5).shuffled(using: s), ' ', [7, 8, 9].randomElement(using: s))
   let none:[I64] = []
   var one = [1]

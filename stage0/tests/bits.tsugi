@@ -50,7 +50,7 @@ let main() {
   say((low, a.bits.filter({ $0 }).count))
   var text = ''
   for bit in a.bits { text = (if bit { '1' } else { '0' }) ++ text }
-  say((text, a.textRadix(2)))
+  say((text, a.toTextRadix(2)))
   for (i, bit) in U8(6).bits.enumerated() { if bit { say(i) } }
   // In an array, a field and a global, and through an index worked out
   // once.

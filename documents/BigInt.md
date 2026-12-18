@@ -284,16 +284,16 @@ let main() {
 let main() {
   let x = 2n ** 70n - 1
   say("0: ", x)
-  say("1: ", x.text(radix: 16))
-  say("2: ", x.text(radix: 36))
-  say("3: ", x.text(sign: true))
+  say("1: ", x.toText(radix: 16))
+  say("2: ", x.toText(radix: 36))
+  say("3: ", x.toText(sign: true))
   say("4: ", x.hex)
   say("5: ", (-255n).bin)
   say("6: ", BigInt::parse('1180591620717411303423n'))
   say("7: ", BigInt::parse('1180591620717411303423'))
   say("8: ", BigInt::parse('-0xffn'))
   say("9: ", BigInt::parse('12 apples'))
-  say("10: ", BigInt(x.text()) == x)
+  say("10: ", BigInt(x.toText()) == x)
   say("11: ", BigInt(x.hex) == x)
   say("12: ", BigInt(x.bin) == x)
   say("13: ", BigInt('42') + 1)
@@ -317,20 +317,20 @@ let main() {
 13: 43n
 ```
 
-- `x.text()` is the number in decimal with the `n` that its literal ends
+- `x.toText()` is the number in decimal with the `n` that its literal ends
   in, `42n`, and is what `say(x)` writes. So the text says that it is a
   `BigInt`, and read back it is the number it was.
-- `x.text(radix: r, sign: s, prefix: p)`, `x.hex`, `x.oct` and `x.bin`
+- `x.toText(radix: r, sign: s, prefix: p)`, `x.hex`, `x.oct` and `x.bin`
   are as they are [for an `Int64`](Integers.md#in-other-bases), and end
   in `n` too where the number is in decimal or after `0x`, `0o` or `0b`.
-  The digits of another base alone, `x.text(radix: 16)`, have none: from
+  The digits of another base alone, `x.toText(radix: 16)`, have none: from
   base 24 up `n` is a digit.
 - `BigInt::parse(s)` is the integer that all of `s` is, as a `BigInt?`:
   an optional sign, then decimal digits, or `0x`, `0o` or `0b` and
   digits of that base, however many, and then the `n` or none. Anything
   else gives `nil`.
 - `BigInt(text)` is the integer itself, of a `Text` or `Bytes`, read as
-  `parse` reads it: `BigInt(x.text())` is `x` for every `x`, and so are
+  `parse` reads it: `BigInt(x.toText())` is `x` for every `x`, and so are
   `BigInt(x.hex)`, `BigInt(x.oct)` and `BigInt(x.bin)`. Text that is no
   integer has none to be, and traps; `parse` is for text that may not be
   one.
@@ -358,14 +358,14 @@ let main() {
 | `I64(a)`, `U8(a)` and the others | that type | the same number, or a trap    |
 | `a.i64`                  | `Int64`   | its lowest 64 bits                    |
 | `F64(a)`, `a.f64`        | `Float64` | the nearest float                     |
-| `a.text()`, `a.text(radix: r)`, `a.hex`, `a.oct`, `a.bin` | `Text`    | as text                               |
+| `a.toText()`, `a.toText(radix: r)`, `a.hex`, `a.oct`, `a.bin` | `Text`    | as text                               |
 | `BigInt::parse(s)`       | `BigInt?` | the integer that `s`, a `Bytes`, is, with its `n` or without |
 | `a.hashValue`            | `Int64`   | what a map keeps it by                |
 
 ## Traits
 
 `BigInt` is `Arithmetic`, `Numeric`, `Integer`, `SignedInteger`,
-`BinaryInteger`, `Equatable`, `Comparable`, `Hashable` and `Printable`,
+`BinaryInteger`, `Equatable`, `Comparable`, `Hashable` and `Textable`,
 so a function of any of those takes one:
 
 ```typescript
@@ -415,7 +415,7 @@ prime, `n.isPrime`.
 | `BigInt(x)`             | `x`, a float, is `nan` or an infinity           |
 | `BigInt(text)`          | the text is not an integer                      |
 | `I64(a)`, `U8(a)` and the others | `a` does not fit the type              |
-| `a.text(radix: r)`      | `r` is not from 2 to 36                         |
+| `a.toText(radix: r)`    | `r` is not from 2 to 36                         |
 
 Nothing else does, short of running out of memory.
 

@@ -65,7 +65,7 @@ say(SION::stringify(.array([.dictionary([:]), .array([])]), space: 1))
 let three = '[1, 2.5, 0x10]'
 say(SION(string: three) == SION::parse(three))
 say(SION::fromString(String('[1 2.5 16]')) == SION::parse(three))
-say((SION::parse(three).text(), SION::stringify(SION::parse(three))))
+say((SION::parse(three).toText(), SION::stringify(SION::parse(three))))
 
 // Integers and floats are apart.
 say(SION::parse('[42, 0x2a, 0o52, 0b101010, -0x2a, +42]'))

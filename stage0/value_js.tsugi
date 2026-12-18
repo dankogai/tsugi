@@ -18,8 +18,8 @@ extend JSValue {
 }
 
 // As JavaScript's `Text(x)` has it.
-extend JSValue:Printable {
-  let .text():Text { Text { _bytes: jsShow(self) } }
+extend JSValue:Textable {
+  let .toText():Text { Text { _bytes: jsShow(self) } }
 }
 
 // `a === b` of two: what JavaScript's `Object.is` says.

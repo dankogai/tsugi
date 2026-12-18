@@ -258,4 +258,4 @@ run4()
 run5()
 run6()
 '''))
-if r.text() != Text('ok(())') { say(r) }
+if r.toText() != Text('ok(())') { say(r) }

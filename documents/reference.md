@@ -180,7 +180,7 @@ return, and it is what `T` becomes when a function that returns nothing is
 passed where `(A):T` is expected. A `Unit` can be bound to a local
 variable, passed and stored like any other value; it implements
 `Equatable`, every one being equal to every other, `Hashable`, and
-`Printable`, as `()`.
+`Textable`, as `()`.
 
 The integer types are told apart, and none converts to another unless
 it is written: `U16(n)`. Their arithmetic, bits and comparisons are those
@@ -188,7 +188,7 @@ of `Int64` at their own size, a `UInt64`'s division, ordering and `>>`
 being unsigned; there is no unary `-` on an unsigned type. An integer
 literal has the integer type its place wants, and must fit it. A `Byte`
 has `.u8`, its number as a `UInt8`, and a `UInt8` has `.byte`; a `Byte`
-is `Equatable`, `Comparable`, `Hashable` and `Printable`, as the byte
+is `Equatable`, `Comparable`, `Hashable` and `Textable`, as the byte
 itself, or `\xNN` past ASCII, and has no arithmetic. In an array, a map, a
 tuple or another of what holds values, a `Byte` is written as its number,
 `[116, 115]`.
@@ -363,7 +363,7 @@ four standard traits from the start:
 | `Equatable`  | two values are equal when they are the same one |
 | `Comparable` | in the order the choices are written            |
 | `Hashable`   | so it can be the key of a map                   |
-| `Printable`  | the choice's name, without the dot              |
+| `Textable`   | the choice's name, without the dot              |
 
 Because a type has one function of each name, an `enum` cannot be given its
 own `equals`, `less`, `hashValue` or `text`; declare a `union` to write them.
@@ -481,7 +481,7 @@ members or more, and at most eight.
   is worked out whole before anything is assigned, so `(x, y) = (y, x)`
   swaps `x` and `y`.
 - A member cannot be assigned to: `t.0 = 1` is an error.
-- A tuple is `Printable`, `Equatable`, `Comparable` and `Hashable` when
+- A tuple is `Textable`, `Equatable`, `Comparable` and `Hashable` when
   all its members are. It is printed as `(1, "one")`, without names, and
   ordered by its first member, then its second, and so on.
 - A tuple is a value, as a struct is.
@@ -492,7 +492,7 @@ members or more, and at most eight.
 ### Derived traits
 
 A struct, and a union that is not an `enum`, implements `Equatable`,
-`Hashable` and `Printable` without an `extend`, each where all of its
+`Hashable` and `Textable` without an `extend`, each where all of its
 fields do, unless the program gives the type that trait itself, or a
 function of the name the trait asks for (`equals`, `hashValue`,
 `text`). A type of the standard library is not given them so: it has
@@ -501,14 +501,14 @@ what it has.
 - `a == b` is true when the fields are equal, in the order declared; of
   a union, when the two are the same choice and its fields are equal.
 - `hashValue` mixes the fields' own, and of a union the choice's place.
-- `text()` writes the value as it is made: the name of the struct, or of
+- `toText()` writes the value as it is made: the name of the struct, or of
   the choice without its dot, then the fields in parentheses, each after
   its label where it has one, as a collection writes its elements:
   `Point(x: 1, y: 2)`, `line(from: Point(x: 1, y: 2), to: ...)`,
   `some("a")`. A choice with no fields is its name: `blank`.
 - A field of a type parameter asks the parameter for the trait, so a
   generic type has it where its type arguments do: `Named<T>` is
-  `Printable` where `T` is. A field of another type asks what that
+  `Textable` where `T` is. A field of another type asks what that
   type's own extension asks, `[K: V]` that `V` be `Equatable`.
 - A field of a function type, or of any type without the trait, leaves
   the type without it.
@@ -556,6 +556,11 @@ other, and error messages use the type's own name.
   `typealias Duo<A, B> = Pair<A, B>`, but not `extend Entry` after
   `typealias Entry = Pair<Bytes, I64>`.
 - It must differ from every type and trait of its module.
+- It may name a trait instead, neither of them with parameters:
+  `typealias Printable = Textable`. The name then stands for the trait
+  wherever a trait is named: in a bound, `<T:Printable>`, in
+  `extend Point:Printable`, and after the `:` of a trait that refines
+  it.
 - The word `type` is reserved but means nothing.
 
 ### Functions
@@ -797,8 +802,8 @@ means the same, and is needed only to implement a [trait](#traits).
   type parameters cannot be extended.
 - A generic type is extended for all its arguments at once: its arguments
   are written as type parameters, `List<T>` and not `List<I64>`, and what
-  the extension needs of them is stated on them, `extend List<T:Printable>`
-  or `let List<T:Printable>.name`. A function may add type parameters of
+  the extension needs of them is stated on them, `extend List<T:Textable>`
+  or `let List<T:Textable>.name`. A function may add type parameters of
   its own.
 - A function declared with a dot is called on a value: `value.name(args)`.
   In its body `self` is that value; it is not written among the
@@ -1110,7 +1115,7 @@ every type that implements the trait.
 ### Bounds
 
 A type parameter of a function or an extension may be followed by the traits it
-must implement: `<T:Printable>`, `<T:Printable + Zero>`, `<T: m.Printable>`,
+must implement: `<T:Textable>`, `<T:Textable + Zero>`, `<T: m.Textable>`,
 and `<S:Sequence<I64>>` or `<E, S:Sequence<E>>` for a trait with
 parameters, whose arguments must be what the type makes them. Inside, the
 traits' functions may be used on `T`. At each use of the function the type
@@ -1131,7 +1136,7 @@ Three traits stand behind operators and `print` (a fourth, `Hashable`, is for
 ```ts
 trait Equatable  { let .equals(b:Self):Bool }
 trait Comparable: Equatable { let .less(b:Self):Bool }
-trait Printable  { let .text():Text }
+trait Textable   { let .toText():Text }
 ```
 
 | Written    | Means                  |
@@ -1142,15 +1147,19 @@ trait Printable  { let .text():Text }
 | `a > b`    | `b.less(a)`            |
 | `a <= b`   | `!b.less(a)`           |
 | `a >= b`   | `!a.less(b)`           |
-| `say(x)` | writing out `x.text()` |
-| `x.toString()` `Text(x)` | `x.text()`             |
+| `say(x)` | writing out `x.toText()` |
+| `x.toString()` `Text(x)` | `x.toText()`             |
+
+`Printable` is `Textable` by its name until 0.3.2, a
+[trait alias](#type-aliases): `typealias Printable = Textable`. A type
+made `Printable` gives `toText()` all the same.
 
 In what an array, a map, a set, a tuple, an optional or a result
 writes, a `Text` or a `Character` is between double quotes and `Bytes`
 between single quotes, as a program writes them, with `\`, the quote and
 each control character escaped, and a `Byte` is its number:
 `say(["a b", "c\n"])` writes `["a b", "c\n"]`, `say(('x', 1))` writes
-`('x', 1)`, and `say('ab'.array())` writes `[97, 98]`. A `Text`, a
+`('x', 1)`, and `say('ab'.toArray())` writes `[97, 98]`. A `Text`, a
 `Character`, `Bytes` or a `Byte` of its own is written as it is. So is
 a [`Value`](World.md#value) that holds one, quoted in a collection and
 bare on its own.
@@ -1162,18 +1171,18 @@ told apart as well, so a type is made `Equatable` before it is
 
 These types implement them from the start:
 
-| Type                  | `Equatable`              | `Comparable`                                  | `Printable`                         |
+| Type                  | `Equatable`              | `Comparable`                                  | `Textable`                          |
 | --------------------- | ------------------------ | --------------------------------------------- | ----------------------------------- |
 | `Int64`               | yes                      | yes                                           | decimal                             |
 | `Float64`             | `nan` equals nothing     | `nan` is neither below nor above anything     | the fewest digits that read back, laid out as C's `%.17g`, with a point: `1.0` |
 | `Float32`             | `nan` equals nothing     | `nan` is neither below nor above anything     | the fewest digits that read back as the `Float32`      |
 | `Bool`                | yes                      | `false < true`                                | `true`, `false`                     |
 | `Bytes`               | same bytes               | byte by byte; a prefix comes first            | the bytes themselves; traps past ASCII |
-| `[T]`            | same length and elements | element by element; a prefix comes first      | `[a, b, c]`                         |
+| `[T]`                 | same length and elements | element by element; a prefix comes first      | `[a, b, c]`                         |
 
 `[T]` implements each trait when `T` does. An `enum` implements them all.
 Structs and other unions implement `Equatable`, `Hashable` and
-`Printable` where their fields do, as [derived](#derived-traits), and
+`Textable` where their fields do, as [derived](#derived-traits), and
 `Comparable` once the program says how.
 
 On `Int64`, `Float64` and `Float32` all six comparisons are the machine's own, in
@@ -1194,7 +1203,7 @@ trait Strideable: Comparable {
   let ::max:Self; let ::min:Self
   let .advanced(by:Int64):Self; let .distance(to:Self):Int64
 }
-trait Integer: Numeric + Comparable + Printable {
+trait Integer: Numeric + Comparable + Textable {
   let .i64:Int64; let ::fromI64(x:Int64):Self
   let .rem(y:Self):Self
   let ::parse(s:Bytes):Self?
@@ -1213,7 +1222,7 @@ trait ElementaryFunctions {
   let ::pow(x:Self, y:Self):Self; let .sqrt():Self
   let ::sin(x:Self):Self; let ::asinh(x:Self):Self  // and the rest
 }
-trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
+trait FloatingPoint: Numeric + ElementaryFunctions + Textable {
   let .unaryMinus():Self
   let ::nan:Self
   let ::infinity:Self
@@ -1396,7 +1405,7 @@ examples, and what to use instead, which is nearly always better.
   nothing. `as` of anything else, and `as Any`, are errors. A `?` that
   touches `T` is part of it, and one with space on both sides is not.
 - `a.typeName` is the name of the type of what it holds, as `T.name`.
-- It is `Printable`, as what it holds is written; a value that cannot be
+- It is `Textable`, as what it holds is written; a value that cannot be
   written, a function or a struct that holds one, as `<Handler>`. It is
   not `Equatable`, `Comparable` or `Hashable`.
 - What it holds is a copy, and so is what `as` gives.
@@ -1861,8 +1870,8 @@ with it whether that would have been a `Text` or `Bytes`.
 
 | Function            | Argument                | Result      | Does                                                         |
 | ------------------- | ----------------------- | ----------- | ------------------------------------------------------------ |
-| `array(n, f)`       | `Int64`, `(I64):T`     | `[T]`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
-| `bytes(xs)`         | `[Byte]`           | `Bytes`     | the bytes `xs`                                               |
+| `array(n, f)`       | `Int64`, `(I64):T`      | `[T]`       | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
+| `bytes(xs)`         | `[Byte]`                | `Bytes`     | the bytes `xs`                                               |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
 | `die(status: n, message: m)` | `Int32`, `Text` or `Bytes` | never returns | writes where it is called, `m` and a newline to standard error, and ends the program with status `n`; `n` is 1 and `m` `died` if left out |
 | `sequence(first: x, next: f)` | `T`, `(T):T?` | `Iterator<T>` | `x`, `f(x)`, `f(f(x))` and so on until `f` gives `nil`, each worked out when it is asked for |
@@ -1872,7 +1881,7 @@ with it whether that would have been a `Text` or `Bytes`.
 | `I64(b)` `U8(b)` and each other integer type | `Bool` | that type | 1 for `true` and 0 for `false` |
 | `Byte('a')`         | a `Bytes` literal of one byte | `Byte` | the byte it is; a literal of another length is an error |
 | `Bool(n)` `Bit(n)`  | any integer             | `Bool`      | `false` for 0 and `true` for 1; traps for any other, and `Bool(2)` written out is an error |
-| `I64(s)` `U8(s)` and each other integer type | `Text` or `Bytes` | that type | the integer that all of `s` is, as `Int64::parse` reads one; traps if it is none of the type, so `I64(n.text())` is `n` |
+| `I64(s)` `U8(s)` and each other integer type | `Text` or `Bytes` | that type | the integer that all of `s` is, as `Int64::parse` reads one; traps if it is none of the type, so `I64(n.toText())` is `n` |
 | `Byte(n)`           | any integer, or a `Byte` | `Byte`     | the byte with that number; traps unless 0 to 255             |
 | `F64(n)` `Float64(n)` | any integer           | `Float64`   | the nearest float to `n`                                     |
 | `F64(x)` `Float64(x)` | either float          | `Float64`   | the same number                                              |
@@ -1938,7 +1947,7 @@ and of any `FloatingPoint`.
 [Complex.md](Complex.md) has them in full. A `BigInt` is an integer of
 any size, written `42n`: [BigInt.md](BigInt.md).
 
-`T?` implements `Equatable` when `T` does, and `Hashable` and `Printable`
+`T?` implements `Equatable` when `T` does, and `Hashable` and `Textable`
 likewise, as `nil` or `some(x)`. `Result<T, E>` does when both `T` and `E`
 do, and prints as `ok(x)` or `err(e)`. An `Option` says that a value may be missing; a
 `Result` also says why, with an `E` of the program's choosing: a message, an
@@ -1974,7 +1983,7 @@ order its keys were first set, `Set<T>` a `Sequence<T>`, `Range<I>` a
 | `s.shift()` `s.shift(n)` | `Int64`, 1 if left out      | `[Element]` | every element but the first `n`; all of them if `n` is less than 1, none if there are no more than `n`; `s` is not changed |
 | `s.zip(other)`       | `S`, `S:Sequence<U>`            | `[(Element, U)]` | each element with the one at the same place in `other`, as many as the shorter has |
 | `s.enumerated()`     |                                 | `[(offset:I64, element:Element)]` | each element with the number of those before it |
-| `s.array()`          |                                 | `[Element]` | every element                                |
+| `s.toArray()`        |                                 | `[Element]` | every element                                |
 | `s.every(cond)`      | `(Element):Bool`                | `Bool`      | whether `cond` is `true` of every element; `true` if there are none |
 | `s.some(cond)`       | `(Element):Bool`                | `Bool`      | whether `cond` is `true` of an element; `false` if there are none |
 | `s.reversed()`       |                                 | `[Element]` | the elements, the last first                 |
@@ -2081,13 +2090,13 @@ where `"` and a backtick are errors:
   `` \` ``, `\$`, and `\u{H}` with one to six hex digits for the code
   point of that number, which must not be a surrogate nor past 10FFFF.
   There is no `\x`.
-- A template is the Text of its pieces with `e.text()` for each
-  `${e}` between them, so every `e` is `Printable`. Inside `${...}`
+- A template is the Text of its pieces with `e.toText()` for each
+  `${e}` between them, so every `e` is `Textable`. Inside `${...}`
   braces pair up, and the `}` that has no `{` ends it.
 
 | Function                         | Result       | Is                                              |
 | -------------------------------- | ------------ | ----------------------------------------------- |
-| `Text(x)`                        | `Text`       | of a `Printable` `x`, `x.text()`, which traps for Bytes past ASCII; of a `Sequence<Character>`, the characters joined |
+| `Text(x)`                        | `Text`       | of a `Textable` `x`, `x.toText()`, which traps for Bytes past ASCII; of a `Sequence<Character>`, the characters joined |
 | `Text::fromUTF8(utf8)`           | `Text?`      | the Text of those Bytes, `nil` unless they are well-formed UTF-8 |
 | `Text::fromCodePoints(us)`       | `Text?`      | of a `Sequence<U32>`, `nil` if one is a surrogate or past 0x10FFFF |
 | `s.count`                        | `Int64`      | how many characters; counted at each call       |
@@ -2108,9 +2117,9 @@ where `"` and a backtick are errors:
 | `c.string`                       | `Text`       | the Text of the one `Character`                 |
 
 - `Text` is a `Sequence<Character>`, and with `Character` is
-  `Equatable`, `Comparable`, `Hashable` and `Printable`. Equality and
+  `Equatable`, `Comparable`, `Hashable` and `Textable`. Equality and
   order are those of the UTF-8 bytes, which is the order of the code
-  points; nothing is normalized. `text()` is the Text itself.
+  points; nothing is normalized. `toText()` is the Text itself.
 - `a ++ b` on a value of any type that has a function `concat` is
   `a.concat(b)`.
 - A place is counted in characters from zero, and found by walking
@@ -2160,9 +2169,9 @@ to the other end. There is no `a..<`.
   `r` and each `x.advanced(by: n)` after it that is in `r`, if `n` is
   more than zero; if less, the last integer of `r` and each after it
   likewise, going down. It traps if `n` is zero. A `Stride` is
-  `Printable` where `I` is, as `(a..<b).stride(by: n)`.
+  `Textable` where `I` is, as `(a..<b).stride(by: n)`.
 - A `Range<I>` is `Equatable` where `I` is: equal are two with equal
-  bounds and the same `closed`. It is `Hashable` and `Printable` where `I`
+  bounds and the same `closed`. It is `Hashable` and `Textable` where `I`
   is, as
   `a..<b` or `a...b`.
 - `x[r]` on `Bytes` or an array, with `r` a `Range<Int64>`, is a
@@ -2200,7 +2209,7 @@ are arrays: it is `[xs:]`, the set of the one array, or `[...xs:]`.
 
 A set is a value, like an array. `[T:]` is `Equatable`, two sets
 being equal when they have the same elements in any order, and
-`Printable` when `T` is, as `[a:, b:]`, and `Hashable`, the hash
+`Textable` when `T` is, as `[a:, b:]`, and `Hashable`, the hash
 of its elements in any order, so that there are sets of sets.
 
 `a | b`, `a & b` and `a ~ b`, where `a` is not an `Int64`, are
@@ -2264,7 +2273,7 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
   that is there does not move it; removing it and setting it again does.
 - A key that is itself mutable, such as an array, must not be changed while
   it is in a map.
-- `[K:V]` implements `Printable` when `K` and `V` do, as `[k: v, k: v]`, and
+- `[K:V]` implements `Textable` when `K` and `V` do, as `[k: v, k: v]`, and
   `Equatable` when `V` does: two maps are equal if they have the same keys
   with equal values, in any order. It is `Hashable` when `V` is, its
   hash too taking the entries in any order.
@@ -2272,12 +2281,12 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
 | Function          | Result           | Does                                                              |
 | ----------------- | ---------------- | ----------------------------------------------------------------- |
 | `input()`         | `Bytes`          | reads standard input to its end; what had not been read before    |
-| `readLine()`      | `Bytes?`         | the next line of standard input, or `nil` when there is no more  |
-| `args()`          | `[Bytes]`   | the command line, without the program's name                      |
+| `readLine()`      | `Bytes?`         | the next line of standard input, or `nil` when there is no more   |
+| `args()`          | `[Bytes]`        | the command line, without the program's name                      |
 | `readFile(path)` | `Result<Bytes, FileError>` | the whole file at `path`, or why it cannot be read |
 | `writeFile(path, data)` | `Result<Unit, FileError>` | makes the file at `path` hold exactly `data`, creating or replacing it, or says why it cannot |
 | `makeDirectory(path)` | `Result<Unit, FileError>` | makes the directory at `path`, and those it is to be in that are not there; one that is there is left as it is |
-| `print(x)`        | nothing          | writes `x.text()` to standard output                              |
+| `print(x)`        | nothing          | writes `x.toText()` to standard output                            |
 | `say(x)`          | nothing          | as `print(x)`, with a newline after it                            |
 | `warn(x)`         | nothing          | as `say(x)`, to standard error, after where it is called          |
 | `eprint(x)`       | nothing          | as `print(x)`, to standard error                                  |
@@ -2306,12 +2315,12 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
   | `.noSpace`     | `no space left`             | there is no room for the data, or a quota or size limit would be passed |
   | `.other(n)`    | `error n`                   | anything else; `n` is WASI's number for the error |
 
-  It implements `Equatable` and `Printable`, so
+  It implements `Equatable` and `Textable`, so
   `readFile(path) == .err(.notFound)` and `say(why)` work, and `match`
   tells the reasons apart.
 - Nothing is decoded: input, arguments and files are the bytes they are.
 - `print`, `say`, `warn` and `eprint` take one value or several, each
-  of them `Printable`: `say(a, b, c)` writes their texts one after
+  of them `Textable`: `say(a, b, c)` writes their texts one after
   another with nothing between, and then the newline, so
   `say('x = ', x)` writes `x = 1`. The values are worked out from the
   first to the last. As a value, `xs.map(say)`, each is the function
@@ -2343,12 +2352,12 @@ knows about UTF-8 or about upper and lower case.
 
 | Function                | Result         | Does                                                        |
 | ----------------------- | -------------- | ----------------------------------------------------------- |
-| `s.startsWith(part)`   | `Bool`         | whether `s` begins with `part`                              |
-| `s.endsWith(part)`     | `Bool`         | whether `s` ends with `part`                                |
-| `s.find(part)`          | `I64?`  | the index where `part` first appears in `s`                 |
-| `s.findFrom(part, i)`  | `I64?`  | the same, looking only at index `i` and after               |
+| `s.startsWith(part)`    | `Bool`         | whether `s` begins with `part`                              |
+| `s.endsWith(part)`      | `Bool`         | whether `s` ends with `part`                                |
+| `s.find(part)`          | `I64?`         | the index where `part` first appears in `s`                 |
+| `s.findFrom(part, i)`   | `I64?`         | the same, looking only at index `i` and after               |
 | `s.splitted(separator: sep)` | `[Bytes]` | the pieces of `s` between each `sep`              |
-| `s.lines()`             | `[Bytes]` | the lines of `s`, without their line ends                   |
+| `s.lines()`             | `[Bytes]`      | the lines of `s`, without their line ends                   |
 | `parts.joined(separator: sep)` | `Bytes` | `parts` one after another with `sep` between them     |
 | `s.trim()`              | `Bytes`        | `s` without the white space at either end                   |
 | `s.toBase64(urlsafe: u, padding: p)` | `Bytes` | `s` in base64; `-` and `_` for `+` and `/` if `u`, and padded with `=` if `p`; both `false` if left out |
@@ -2358,25 +2367,25 @@ knows about UTF-8 or about upper and lower case.
 | `s.toPercent(keep: k)` | `Bytes` | `s` percent-encoded: letters, digits, `-`, `.`, `_`, `~` and the bytes of `k` as they are, every other byte `%` and two hex digits in upper case; `k` is `''` if left out |
 | `Bytes(percent: s)` `Bytes::fromPercent(s)` | `Bytes?` | the Bytes that `s` percent-encodes, each `%` and two hex digits the byte they are; `nil` if a `%` lacks its two digits |
 | `s.reversed()` `s.sorted(by: f)` | `Bytes` | the bytes the last first, or in the order `f` says |
-| `s.sorted()`            | `Bytes` | the bytes from the least up                                 |
+| `s.sorted()`            | `Bytes`        | the bytes from the least up                                 |
 | `s.escape()`            | `Bytes` | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\xNN` in lower-case hex for every other byte that is not |
 | `s.unescape()`          | `Bytes?` | the Bytes a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
-| `s.text()` `Text(s)`    | `Text`         | `s`, which must be ASCII: a byte past `~`, 0x7e, traps      |
-| `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
+| `s.toText()` `Text(s)`  | `Text`         | `s`, which must be ASCII: a byte past `~`, 0x7e, traps      |
+| `Int64::parse(s)`       | `I64?`         | the integer that `s` is; a function of `Int64`, not `Bytes` |
 | `U8::parse(s)` and each other integer type | that type, optional | the same, and `nil` too if the integer does not fit the type |
 | `n.bits`                | `Bits<Int64>`, or of the type of `n` | the bits of the integer `n` as a [sequence](#sequences) of `Bool`, the lowest first, with `count`; `n.bits[i]` is read, and set in a `var` `n`; a `BigInt` has it too; see [Integers.md](Integers.md#one-by-one) |
 | `b.flip()`              |         | turns the `Bool` `b` over where it is, a `var`, an element or a field: `n.bits[i].flip()` |
-| `n.text(radix: r, sign: s, prefix: p)` | `Text`         | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
-| `n.hex` `n.oct` `n.bin` | `Text`         | `n.text(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |
-| `x.text(radix: r, sign: s, prefix: p, expsign: e)` | `Text`         | the float `x` in decimal, as `say` writes it, or with `radix: 16` a hex float; see [FloatingPoint.md](FloatingPoint.md#choosing-the-form-xtext) |
-| `x.text(decimals: n, sign: s)` | `Text`    | the float `x` with `n` digits after its point; see [FloatingPoint.md](FloatingPoint.md#so-many-decimals-xtextdecimals-n) |
-| `x.hex`                 | `Text`         | the `Float64` `x` as hex float text, `x.text(radix: 16, sign: true, prefix: true, expsign: true)`; see [FloatingPoint.md](FloatingPoint.md) |
-| `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
+| `n.toText(radix: r, sign: s, prefix: p)` | `Text`         | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
+| `n.hex` `n.oct` `n.bin` | `Text`         | `n.toText(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |
+| `x.toText(radix: r, sign: s, prefix: p, expsign: e)` | `Text`         | the float `x` in decimal, as `say` writes it, or with `radix: 16` a hex float; see [FloatingPoint.md](FloatingPoint.md#choosing-the-form-xtext) |
+| `x.toText(decimals: n, sign: s)` | `Text`    | the float `x` with `n` digits after its point; see [FloatingPoint.md](FloatingPoint.md#so-many-decimals-xtotextdecimals-n) |
+| `x.hex`                 | `Text`         | the `Float64` `x` as hex float text, `x.toText(radix: 16, sign: true, prefix: true, expsign: true)`; see [FloatingPoint.md](FloatingPoint.md) |
+| `x.toBits()`            | `Int64`        | the 64 bits of the `Float64` `x`, read as an integer        |
 | `x.sqrt()` `x.abs()` `x.ceil()` `x.floor()` `x.trunc()` `x.round()` `x.roundEven()` | as `x` | of a float: the square root, the number without its sign, and the whole number above, below, toward zero and nearest; see [FloatingPoint.md](FloatingPoint.md#math) |
 | `x.min(y)` `x.max(y)` `x.copysign(y)` | as `x` | of two floats: the lesser, the greater, and `x` with the sign of `y` |
 | `F64::sin(x)` `F32::sin(x)` and so on | as `x` | the functions of JavaScript's `Math`: `sin` `cos` `tan` `asin` `acos` `atan` `atan2` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `exp` `expm1` `log` `log1p` `log2` `log10` `pow` `sqrt` `cbrt` `hypot` `abs` `sign` `ceil` `floor` `trunc` `round` `min` `max`, and `random()`; see [FloatingPoint.md](FloatingPoint.md#the-functions-of-math) |
 | `sin(x)` `pow(x, y)` and so on | as `x` | the same at the top, for either float type; `abs(x)` for any number |
-| `x.sign`                | `Int64` | 1 or -1 for the `Float64` `x`, and 0 for `nan`; no `()` |
+| `x.sign`                | `Int64`        | 1 or -1 for the `Float64` `x`, and 0 for `nan`; no `()`     |
 | `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [FloatingPoint.md](FloatingPoint.md) |
 | `x.isZero` `x.isFinite` `x.isInfinite` `x.isNaN` `x.isSignalingNaN` `x.isNormal` `x.isSubnormal` `x.isCanonical` | `Bool` | what kind of number the float `x` is, as Swift's; no `()`; see [FloatingPoint.md](FloatingPoint.md#what-kind-of-number-xisnan) |
 | `x.floatingPointClass` | `FloatingPointClassification` | the same as one of ten: `.quietNaN`, `.negativeZero` and so on |
@@ -2384,7 +2393,7 @@ knows about UTF-8 or about upper and lower case.
 | `x.exponentBitPattern` `x.significandBitPattern` `x.significandWidth` | `Int64` | the bits of its exponent and its significand, and how many of the latter count |
 | `F64::zero` `F64::nan` `F64::infinity` | `Float64` | positive zero, not a number, and what lies above every number |
 | `F64::pi` `F64::e` `F64::ln2` `F64::ln10` `F64::log2e` `F64::log10e` `F64::sqrt2` `F64::sqrt1_2` | `Float64` | the constants of JavaScript's `Math`; see [FloatingPoint.md](FloatingPoint.md) |
-| the same of `F32`       | as `F64` | `x.hex`, `x.bits()` (32 bits), `x.sign`, `x.exponent`, `x.significand`, and `F32::zero` to `F32::sqrt1_2`; see [FloatingPoint.md](FloatingPoint.md#float32) |
+| the same of `F32`       | as `F64` | `x.hex`, `x.toBits()` (32 bits), `x.sign`, `x.exponent`, `x.significand`, and `F32::zero` to `F32::sqrt1_2`; see [FloatingPoint.md](FloatingPoint.md#float32) |
 
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.
@@ -2479,12 +2488,12 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `.int(I64)`, `.float(F64)`, `.date(Date)`, `.text(Text)`,
   `.data(Bytes)`, `.ext(Bytes)`, `.array([SION])`,
   `.dict([SION:SION])` and `.error(SIONError)`. Both are
-  `Equatable`, `Hashable` and `Printable`. Their names until 0.3.2 are
+  `Equatable`, `Hashable` and `Textable`. Their names until 0.3.2 are
   [aliases](#choice-aliases) of the same choices: `.string` of `.text`
   in both, `.object` of a JSON's `.dict` and `.dictionary` of a SION's.
 - `JSON::parse(text)`, `JSON(string: text)`, `JSON(text: text)` and
   `JSON::fromString(text)` read a `Text` or `Bytes`;
-  `JSON::stringify(json, space: n)` and `json.text()` write a `Text`.
+  `JSON::stringify(json, space: n)` and `json.toText()` write a `Text`.
   `SION` has the same six.
 - Both read [JSON5](https://json5.org/) as well: comments, a comma
   after the last value, keys without quotes, strings in `'`, and
@@ -2501,11 +2510,12 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   and reading an `.error` gives it back. Assigning makes an array or an
   object of `nil` and of such an `.error`, fills an array with `nil` up
   to `i`, and leaves a value of another kind as it is.
-- `.bool`, `.number`, `.string`, `.array`, `.dict` and `.error`, and a
+- `.bool`, `.number`, `.text`, `.array`, `.dict` and `.error`, and a
   `SION`'s `.int`, `.float`, `.date`, `.data` and `.ext`, are the value
-  as an Option; `json.int` is the number if it is whole. `.string` is
-  the `Text` of a `.text`, since `.text()` writes the value, and
-  `json.object` and `sion.dictionary` are `.dict` by their old names.
+  as an Option; `json.int` is the number if it is whole. `.text` is the
+  `Text` of a `.text`, while `.toText()` writes the value; `.string`,
+  `json.object` and `sion.dictionary` are `.text` and `.dict` by their
+  old names.
   `.isNil`, `.kind`, `.count` and `.removing(key)` are for both.
 - `+`, `-`, `*`, `/`, `%` and `**`, and `-` and `+` before a value, of
   numbers: of two `.int`s of a `SION` as of two `Int64`s, but in floats
@@ -2513,7 +2523,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `.error(.notArithmetic(kind))`, with an `.error` handed on. A number
   beside one is made one, by `fromReal`: `sion + 1`, `json * x`.
 - `sion.toJSON()`, `JSON(sion: sion)`, `json.toSION()` and
-  `SION(json: json)` go between the two, and `response.json()` reads the
+  `SION(json: json)` go between the two, and `response.toJSON()` reads the
   body of what `fetch` answered.
 - `sion.toMsgPack()` and `sion.toCBOR()` are a `SION` as `Bytes` in
   MessagePack and in CBOR, and `SION(msgPack: bytes)` and
@@ -2566,7 +2576,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 
 - `struct Date { .epoch:F64 }` is a moment, the seconds since the start
   of 1970 in UTC. It is `Equatable`, `Comparable`, `Hashable` and
-  `Printable`.
+  `Textable`.
 - `Date(epoch: x)`; `Date(year: y, month: m, day: d, hour: h, minute: n,
   second: s, nanosecond: f)`, which is `Date::fromYear`, every name
   after the first with a value if it is not given, and what is past its
@@ -2578,11 +2588,11 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   an `Int64`, by
   the Gregorian calendar in UTC, with no leap seconds.
 - `date + duration` and `date - duration` are dates, `a.since(b)` is the
-  `Duration` between, and `date.text()` and `date.toISOString()` are
+  `Duration` between, and `date.toText()` and `date.toISOString()` are
   `2026-12-11T09:30:00Z`, with what is past the second after a point.
 - `struct Duration { .seconds:F64 }` is a length of time, below zero for
   one that goes back, and is `Equatable`, `Comparable`, `Hashable` and
-  `Printable`. `Duration(seconds: x)`; `Duration(days: d, hours: h,
+  `Textable`. `Duration(seconds: x)`; `Duration(days: d, hours: h,
   minutes: m, seconds: s)`, `Duration(hours: h, ...)` and
   `Duration(minutes: m, ...)`, which are `Duration::fromDays`,
   `::fromHours` and `::fromMinutes`, with whole days, hours and minutes;
@@ -2590,7 +2600,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `Duration?` from ISO 8601.
 - `.minutes`, `.hours` and `.days` are all of it in that unit, a
   `Float64`. `a + b`, `a - b`, `-a`, `d * x` and `d / x`, with `x` a
-  `Float64`, and `d.abs()` are durations. `d.text()` is `PT1H30M`.
+  `Float64`, and `d.abs()` are durations. `d.toText()` is `PT1H30M`.
 - `d.parts` is a `DurationParts`, a struct of `.days`, `.hours`,
   `.minutes`, `.seconds` and `.nanoseconds`, each an `Int64`: the whole
   days and what is left over of each smaller unit, all below zero in a
@@ -2615,7 +2625,7 @@ the details.
   (every integer type), `.float`, `.float32`, `.bool`, `.bytes`,
   `.string`, `.unit`, `.array`, `.map(keys:, values:)`, `.set`,
   `.record(of:, fields:, names:)` (structs and tuples), `.choice(of:,
-  name:, fields:, names:)` and `.function`; it is `Printable` and
+  name:, fields:, names:)` and `.function`; it is `Textable` and
   `Equatable`. `names` are the labels of the fields, where they have
   them, and a value is written with them: `Point(x: 1, y: 2)`.
 - What the source declares stays for the next `eval` of the same World,
@@ -2811,7 +2821,7 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
   of its own. That is how such a file reaches the standard one:
   `STD::say(x)`, `STD::log(STD::exp(1.0))`. It holds the types, traits and
   functions of [Toplevel.md](Toplevel.md) and the rest of the library:
-  `STD::Text`, `STD::Option<I64>`, `<T:STD::Printable>`, `STD::F64::pi`,
+  `STD::Text`, `STD::Option<I64>`, `<T:STD::Textable>`, `STD::F64::pi`,
   `STD::array(3, f)`.
 - `STD` is a namespace alone: `STD` by itself is an error, as are
   `use STD` and a type, trait or type parameter named `STD`. So nothing

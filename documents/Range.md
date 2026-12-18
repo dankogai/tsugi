@@ -11,8 +11,8 @@ let main() {
   let through = 1...5
   say("0: ", upTo)
   say("1: ", through)
-  say("2: ", upTo.array())
-  say("3: ", through.array())
+  say("2: ", upTo.toArray())
+  say("3: ", through.toArray())
   say("4: ", through.count)
   say("5: ", through.map { $0 * $0 })
   for i in -1 ... +1 { print(i) }
@@ -56,8 +56,8 @@ let main() {
 let main() {
   let n = 3
   say("0: ", -1 ... +1)
-  say("1: ", (-3 ..< -1).array())
-  say("2: ", (n - 1...n + 1).array())
+  say("1: ", (-3 ..< -1).toArray())
+  say("2: ", (n - 1...n + 1).toArray())
   say("3: ", 1..<n == 1..<3)
   say("4: ", 1..<3 == 1...2)
 }
@@ -83,12 +83,12 @@ A range is of integers, or of [`Byte`s](#bytes), and of nothing else:
 ```typescript
 let main() {
   let small = U8(250)...U8(255)
-  say("0: ", small.array())
+  say("0: ", small.toArray())
   let signed:Range<I8> = -128 ... -126
-  say("1: ", signed.array())
+  say("1: ", signed.toArray())
   let high:U8 = 3
-  say("2: ", (0..<high).array())
-  say("3: ", (I64::max - 1...I64::max).array())
+  say("2: ", (0..<high).toArray())
+  say("3: ", (I64::max - 1...I64::max).toArray())
   say("4: ", (U64::max - 2 ..< U64::max).count)
 }
 ```
@@ -131,7 +131,7 @@ let main() {
   say("5: ", r.has(2))
   say("6: ", (3..<3).isEmpty)
   say("7: ", (3...3).isEmpty)
-  say("8: ", (5..<1).array())
+  say("8: ", (5..<1).toArray())
   say("9: ", (5...1).count)
 }
 ```
@@ -152,7 +152,7 @@ let main() {
 - A range whose end comes before its start is empty. Writing one is not
   an error, and walking it does nothing.
 - `count` and `has` are worked out from the two ends, without a walk.
-- A range is `Printable`, as it is written, and `Equatable` and
+- A range is `Textable`, as it is written, and `Equatable` and
   `Hashable` where its integers are.
 - `Range(first, last, closed)` makes one as any struct is made, which is
   what the two literals do.
@@ -179,14 +179,14 @@ let main() {
   say("4: ", from.prefix(3))
   say("5: ", from.has(1000000))
   say("6: ", (...3).has(-1000000))
-  say("7: ", (1...).lazy.map { $0 * $0 }.prefix(4).array())
+  say("7: ", (1...).lazy.map { $0 * $0 }.prefix(4).toArray())
   for i in 7... {
     if i > 9 { break }
     print(i)
   }
   say('')
-  say("8: ", (U8(253)...).array())
-  say("9: ", (..<U8(3)).array())
+  say("8: ", (U8(253)...).toArray())
+  say("9: ", (..<U8(3)).toArray())
   say("10: ", (3...) == 3...I64::max)
   say("11: ", from)
 }
@@ -240,7 +240,7 @@ let main() {
   say("2: ", (1...3).first)
   say("3: ", (1...5).shift(2))
   say("4: ", (1...3).zip(4...6))
-  say("5: ", (1...1000000).lazy.map { $0 * 2 }.prefix(3).array())
+  say("5: ", (1...1000000).lazy.map { $0 * 2 }.prefix(3).toArray())
   let countdown = 0..<3
   for i in countdown { print(i) }
   say('')
@@ -271,11 +271,11 @@ begins at the last and goes down.
 
 ```typescript
 let main() {
-  say("0: ", (0..<10).stride(by: 2).array())
-  say("1: ", (0...10).stride(by: 5).array())
-  say("2: ", (0..<10).stride(by: 3).array())
-  say("3: ", (0..<10).stride(by: -2).array())
-  say("4: ", (1...10).stride(by: -1).array())
+  say("0: ", (0..<10).stride(by: 2).toArray())
+  say("1: ", (0...10).stride(by: 5).toArray())
+  say("2: ", (0..<10).stride(by: 3).toArray())
+  say("3: ", (0..<10).stride(by: -2).toArray())
+  say("4: ", (1...10).stride(by: -1).toArray())
   for i in (1...3).stride(by: -1) { print(i) }
   say('')
   let evens = (0..<10).stride(by: 2)
@@ -283,8 +283,8 @@ let main() {
   say("6: ", evens.count)
   say("7: ", evens.map { $0 * $0 })
   say("8: ", (0...).stride(by: 1000).prefix(3))
-  say("9: ", (U8(0)...).stride(by: 100).array())
-  say("10: ", (10...1).stride(by: -1).array())
+  say("9: ", (U8(0)...).stride(by: 100).toArray())
+  say("10: ", (10...1).stride(by: -1).toArray())
 }
 ```
 

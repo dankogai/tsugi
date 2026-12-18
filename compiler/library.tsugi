@@ -29,8 +29,8 @@ export let shown(b:Bytes):Text { Text::fromUTF8(b) ?? Text(b.escape()) }
 export let fail(pos:Pos, message:Bytes) {
   if let hook = failHook { hook(pos, message) }
   let file = if pos.file == \'\' { mainFile } else { pos.file }
-  eprint(shown(file ++ \':\' ++ pos.line.text().bytes ++ \':\' ++
-    pos.col.text().bytes ++ \': error: \' ++ message), \'\\n\')
+  eprint(shown(file ++ \':\' ++ pos.line.toText().bytes ++ \':\' ++
+    pos.col.toText().bytes ++ \': error: \' ++ message), \'\\n\')
   exit(1)
 }
 
@@ -641,7 +641,7 @@ let isFn(t:Type):Bool {
 export let intType(name:Bytes):Type? {
   if name == \'Int64\' || name == \'I64\' { return .some(.intTy) }
   for bits in [8, 16, 32, 64] {
-    let size = bits.text().bytes
+    let size = bits.toText().bytes
     if name == \'U\' ++ size || name == \'UInt\' ++ size {
       return .some(.sizedTy(bits: bits, signed: false))
     }
@@ -699,7 +699,7 @@ export let isInteger(t:Type):Bool {
 }
 
 let sizedName(bits:I64, signed:Bool):Bytes {
-  (if signed { \'Int\' } else { \'UInt\' }) ++ bits.text().bytes
+  (if signed { \'Int\' } else { \'UInt\' }) ++ bits.toText().bytes
 }
 
 export let showType(t:Type):Bytes {
@@ -1269,7 +1269,7 @@ export struct AliasDecl {
   .recursive:Bool = false,
 }
 
-// `T` or `T: Printable + Equatable`; bounds name the traits `T` must have.
+// `T` or `T: Textable + Equatable`; bounds name the traits `T` must have.
 export struct TypeParam { .name:Bytes, .pos:Pos, .bounds:[TraitRef] }
 
 // `args` are the types a trait with parameters is given:
@@ -1308,7 +1308,7 @@ export struct TraitDecl {
   .exported:Bool = false,
 }
 
-// `extend List<T: Printable>: Printable { fn text(self): Bytes { .. } }`,
+// `extend List<T: Textable>: Textable { fn text(self): Bytes { .. } }`,
 // or without a trait, `extend List<T> { .. }`. `globals` are the `let`s and
 // `var`s written inside, which are also among the program\'s globals.
 export struct ImplDecl {
@@ -1911,7 +1911,7 @@ let inDecimal(digits:Bytes, base:I64):Bytes {
   if digits.count * bits <= 60 {
     var n = 0
     for d in digits { n = n * base + hexDigit(I64(d)) }
-    return n.text().bytes
+    return n.toText().bytes
   }
   // The number so far in decimal, lowest digit first.
   var out = [0]
@@ -2265,7 +2265,8 @@ extend Lexer {
       // a Float32 holds is also the Float32 nearest the decimal.
       let single = F32(value)
       let near = if F64(single) == value { single } else { F32(text) }
-      let both = value.bits().text().bytes ++ \' \' ++ near.bits().text().bytes
+      let both = value.toBits().toText().bytes ++ \' \' ++
+        near.toBits().toText().bytes
       .push(.floatLit, both, pos)
     } else if hex {
       .push(.intLit, hexToDecimal(unscored(.src.slice(start, j))), pos)
@@ -2301,8 +2302,7 @@ extend Lexer {
     // long literal would take long to grow a Bytes at a time.
     var parts:[Bytes] = []
     while true {
-      // Printable ASCII but `\\` and `\'` is itself, as much of it as there is\
-.
+      // Textable ASCII but `\\` and `\'` is itself, as much of it as there is.
       var j = .i
       while j < .src.count {
         let b = I64(.src[j])
@@ -3103,7 +3103,7 @@ extend Rewriter {
   let .fresh():Bytes {
     let n = ._state^.count
     ._state^.count = n + 1
-    \'%a\' ++ n.text().bytes
+    \'%a\' ++ n.toText().bytes
   }
 
   let .declare(name:Bytes, mut:Bool) {
@@ -3887,7 +3887,7 @@ export let rewrite(
     lets[p] = true
     if p == \'self\' { inMethod = true }
   }
-  let promise = \'%a\' ++ count.text().bytes
+  let promise = \'%a\' ++ count.toText().bytes
   let vars:[Bytes:Bool] = [:]
   let loops:[Loop] = []
   let state = State^(count + 1, loops, lets, vars)
@@ -4505,7 +4505,7 @@ let wild(pos:ast.Pos):ast.Pattern {
 // In what a struct or a union derives: `xs` hashed one after another,
 // from `seed`.
 let mixed(seed:I64, xs:[Bytes]):Bytes {
-  var h = seed.text().bytes
+  var h = seed.toText().bytes
   for x in xs {
     h = \'((\' ++ h ++ \' &+ \' ++ x ++ \'.hashValue) &* 0x100000001b3)\'
   }
@@ -4542,7 +4542,7 @@ let chosen(c:ast.CtorDecl, v:Bytes):Bytes {
   if c.name == \'nil\' { return \'nil\' }
   var out = \'.\' ++ c.name
   for k in 0 ..< c.fields.count {
-    out ++= (if k == 0 { \'(\' } else { \', \' }) ++ v ++ k.text().bytes
+    out ++= (if k == 0 { \'(\' } else { \', \' }) ++ v ++ k.toText().bytes
   }
   if c.fields.count > 0 { out ++= \')\' }
   out
@@ -4732,8 +4732,8 @@ let isTupleExpr(e:ast.Expr):Bool {
 
 let member(of:Bytes, n:I64, pos:ast.Pos):ast.Expr {
   let e = expression(pos, .varExpr(name: of))
-  expression(pos, .fieldExpr(e: e, name: \'_\' ++ n.text().bytes, namePos: pos)\
-)
+  expression(pos, .fieldExpr(e: e, name: \'_\' ++ n.toText().bytes, namePos: po\
+s))
 }
 
 // What a tuple of `n` members, of which `labels` are named, must be.
@@ -4743,7 +4743,7 @@ let tupleShape(pos:ast.Pos, n:I64, labels:[Bytes]) {
   }
   if n < 2 { ast.fail(pos, \'a tuple has two or more members\') }
   if n > ast.maxTuple {
-    let most = ast.maxTuple.text().bytes
+    let most = ast.maxTuple.toText().bytes
     ast.fail(pos, \'a tuple has at most \' ++ most ++ \' members\')
   }
   for k in 0 ..< labels.count {
@@ -4920,7 +4920,7 @@ extend Parser {
   }
 
   // An expression between brackets of some kind.
-  // A template: its pieces with the `text()` of each value between them,
+  // A template: its pieces with the `toText()` of each value between them,
   // one after another, as a `Text`.
   var .template():ast.Expr {
     let head = .next()
@@ -4941,7 +4941,7 @@ extend Parser {
       let at = value.pos
       let text = expression(
         at,
-        .fieldExpr(e: value, name: \'text\', namePos: at),
+        .fieldExpr(e: value, name: \'toText\', namePos: at),
       )
       let shown = expression(at, .callExpr(callee: text, args: []))
       let utf8 = expression(
@@ -5166,7 +5166,7 @@ xt)
       tupleShape(pos, args.count, labels)
       return .namedType(
         pos: pos,
-        name: \'Tuple\' ++ args.count.text().bytes,
+        name: \'Tuple\' ++ args.count.toText().bytes,
         args: args,
         std: true,
         labels: labels,
@@ -5250,8 +5250,8 @@ xt)
         }
         let value = .expr()
         // The place keeps apart the functions of one name that types have.
-        let short = owner ++ \'%\' ++ p.pos.line.text().bytes ++ \'.\' ++
-          p.pos.col.text().bytes ++ \'%default.\' ++ p.text
+        let short = owner ++ \'%\' ++ p.pos.line.toText().bytes ++ \'.\' ++
+          p.pos.col.toText().bytes ++ \'%default.\' ++ p.text
         let full = ast.qualify(.modName, short)
         .program.fns.push(ast.fnDecl(
           name: full,
@@ -5601,7 +5601,7 @@ xt)
       var implied:[ast.LambdaParam] = []
       for n in 0 ..< top + 1 {
         implied.push(ast.LambdaParam {
-          name: \'$\' ++ n.text().bytes,
+          name: \'$\' ++ n.toText().bytes,
           pos: pos,
           ann: nil,
         })
@@ -6581,7 +6581,7 @@ ion
       let c = ctors[n].name
       let pat = if c == \'nil\' { c } else { \'.\' ++ c }
       let comma = if n > 0 { \', \' } else { \'\' }
-      numbered ++= comma ++ pat ++ \' => \' ++ n.text().bytes
+      numbered ++= comma ++ pat ++ \' => \' ++ n.toText().bytes
       named ++= comma ++ pat ++ \' => \\\'\' ++ c ++ \'\\\'\'
     }
     let mine = \'(match self { \' ++ numbered ++ \' })\'
@@ -6592,7 +6592,7 @@ ion
       \'):Bool { \' ++ mine ++ \' < \' ++ theirs ++ \' } } \' ++
       \'extend \' ++ name ++ \':Hashable { let .hashValue:I64 { \' ++
       mine ++ \'.hashValue } } \' ++
-      \'extend \' ++ name ++ \':Printable { let .text():String { \' ++
+      \'extend \' ++ name ++ \':Textable { let .toText():String { \' ++
       \'String(match self { \' ++ named ++ \' }) } }\'
     var made:[lexer.Tok] = []
     for t in lexer.lex(src, pos.file) {
@@ -6645,8 +6645,8 @@ ion
         var same = \'\'
         for k in 0 ..< c.fields.count {
           if k > 0 { same ++= \' && \' }
-          same ++= \'x\' ++ k.text().bytes ++ \' == y\' ++ k.text().bytes
-          xs.push(\'x\' ++ k.text().bytes)
+          same ++= \'x\' ++ k.toText().bytes ++ \' == y\' ++ k.toText().bytes
+          xs.push(\'x\' ++ k.toText().bytes)
         }
         if c.fields.count == 0 { same = \'true\' }
         let comma = if n > 0 { \', \' } else { \'\' }
@@ -6668,7 +6668,7 @@ ion
       \'let .equals(b:Self):Bool { \' ++ equal ++ \' } } extend \' ++ ty ++
       \':STD::Hashable { \' ++
       \'let .hashValue:I64 { \' ++ hash ++ \' } } extend \' ++ ty ++
-      \':STD::Printable { let .text():STD::Text { STD::textOf(\' ++ text ++
+      \':STD::Textable { let .toText():STD::Text { STD::textOf(\' ++ text ++
       \') } }\'
     var made:[lexer.Tok] = []
     for t in lexer.lex(src, pos.file) {
@@ -7049,7 +7049,7 @@ ion
       }
       _ => {}
     }
-    let tmp = \'%t\' ++ .temps.text().bytes
+    let tmp = \'%t\' ++ .temps.toText().bytes
     .temps += 1
     let first = ast.StmtNode.letStmt(
       name: tmp,
@@ -7147,7 +7147,7 @@ ion
       .tuple(_, parts) => parts,
       _ => [],
     }
-    let tmp = \'%t\' ++ .temps.text().bytes
+    let tmp = \'%t\' ++ .temps.toText().bytes
     .temps += 1
     let first = ast.StmtNode.letStmt(
       name: tmp,
@@ -7778,7 +7778,7 @@ prefix) {
       if args.count == 1 && labels.count == 0 { return args[0] }
       tupleShape(pos, args.count, labels)
       return expression(pos, .ctorExpr(
-        name: \'Tuple\' ++ args.count.text().bytes,
+        name: \'Tuple\' ++ args.count.toText().bytes,
         mod: nil,
         args: args,
         labels: labels,
@@ -8051,7 +8051,7 @@ prefix) {
   // body begins by naming them.
   var .forTuple(pos:ast.Pos, label:Bytes?, mut:Bool):ast.Expr {
     let members = .names()
-    let name = \'%t\' ++ .temps.text().bytes
+    let name = \'%t\' ++ .temps.toText().bytes
     .temps += 1
     .kw(\'in\')
     let (iter, to, through) = ranged(.plain())
@@ -8146,11 +8146,11 @@ prefix) {
     if t.text.count != 1 {
       ast.fail(
         t.pos,
-        \'this literal has \' ++ t.text.count.text().bytes ++
+        \'this literal has \' ++ t.text.count.toText().bytes ++
           \' bytes: a `Byte` is written with one\',
       )
     }
-    .some(I64(t.text[0]).text().bytes)
+    .some(I64(t.text[0]).toText().bytes)
   }
 
   var .pattern():ast.Pattern {
@@ -8455,7 +8455,7 @@ prefix) {
             \'expected `;` or a new line, found \' ++ describe(.tok()),
           )
         }
-        let short = \'%stmt\' ++ .statements.text().bytes
+        let short = \'%stmt\' ++ .statements.toText().bytes
         .statements += 1
         .program.globals.push(ast.globalDecl(
           name: short,
@@ -8812,6 +8812,8 @@ export struct Info {
   .fns:[Bytes:FnSig] = [:],
   .globals:[Bytes:GlobalInfo] = [:],
   .traits:[Bytes:TraitInfo] = [:],
+  // `typealias Textable = Textable`: the trait each other name is of.
+  .traitAliases:[Bytes:Bytes] = [:],
   .impls:[Bytes:ImplInfo] = [:],
   // The traits each type implements, by the type\'s head, in order.
   .conforms:[Bytes:[Bytes]] = [:],
@@ -8958,7 +8960,7 @@ let dieTakes = \'`die` takes `status:`, `message:`, or both in that order\'
 // writes: `door.tsugi line 42: `, a literal of the bytes of that.
 let located(pos:ast.Pos):ast.Expr {
   let file = if pos.file == \'\' { ast.mainFile } else { pos.file }
-  let where = file ++ \' line \' ++ pos.line.text().bytes ++ \': \'
+  let where = file ++ \' line \' ++ pos.line.toText().bytes ++ \': \'
   ast.expr(pos: pos, node: .strExpr(value: where))
 }
 
@@ -9265,13 +9267,13 @@ let keyText(key:I64, t:ast.Type):Bytes {
       if bits == 64 && !signed {
         // Moved back up by 2 to the 63rd.
         let n = key + (0 - intMost - 1)
-        if n >= 0 { return n.text().bytes }
-        return (U64(n + intMost + 1) + U64(intMost) + 1).text().bytes
+        if n >= 0 { return n.toText().bytes }
+        return (U64(n + intMost + 1) + U64(intMost) + 1).toText().bytes
       }
     }
     _ => {}
   }
-  key.text().bytes
+  key.toText().bytes
 }
 
 // Set while the literal after a `-` is looked at.
@@ -9770,9 +9772,10 @@ let mathIntrinsic(name:Bytes):Intrinsic? {
 }
 
 let traitName(info:Info, mod:ast.Module, ref:ast.TraitRef):Bytes {
-  let full = standard(info, mod, ref.mod, ref.name, ref.pos, { n in
-    info.traits.has(n)
+  let named = standard(info, mod, ref.mod, ref.name, ref.pos, { n in
+    info.traits.has(n) || info.traitAliases.has(n)
   })
+  let full = info.traitAliases[named] ?? named
   if !info.traits.has(full) {
     ast.fail(ref.pos, \'unknown trait `\' ++ ref.name ++ \'`\')
   }
@@ -9949,8 +9952,8 @@ let traitArgs(
   if ref.args.count != t.params.count {
     ast.fail(
       ref.pos,
-      \'`\' ++ ref.name ++ \'` takes \' ++ t.params.count.text().bytes ++
-        \' type argument(s), found \' ++ ref.args.count.text().bytes,
+      \'`\' ++ ref.name ++ \'` takes \' ++ t.params.count.toText().bytes ++
+        \' type argument(s), found \' ++ ref.args.count.toText().bytes,
     )
   }
   var out:[ast.Type] = []
@@ -10218,7 +10221,7 @@ let resolveNamed(
         ast.fail(
           pos,
           \'`\' ++ name ++ \'` takes 0 type argument(s), found \' ++
-            args.count.text().bytes,
+            args.count.toText().bytes,
         )
       }
       return simple
@@ -10235,8 +10238,9 @@ let resolveNamed(
       if args.count != alias.params.count {
         ast.fail(
           pos,
-          \'`\' ++ shown ++ \'` takes \' ++ alias.params.count.text().bytes ++
-            \' type argument(s), found \' ++ args.count.text().bytes,
+          \'`\' ++ shown ++ \'` takes \' ++ alias.params.count.toText().bytes +\
++
+            \' type argument(s), found \' ++ args.count.toText().bytes,
         )
       }
       let given = resolveAll(info, mod, tparams, args)
@@ -10292,8 +10296,8 @@ let resolveNamed(
   if args.count != arity {
     ast.fail(
       pos,
-      \'`\' ++ shown ++ \'` takes \' ++ arity.text().bytes ++
-        \' type argument(s), found \' ++ args.count.text().bytes,
+      \'`\' ++ shown ++ \'` takes \' ++ arity.toText().bytes ++
+        \' type argument(s), found \' ++ args.count.toText().bytes,
     )
   }
   ty
@@ -10513,7 +10517,7 @@ export let checkMore(
     exportable(info, d.short, d.pos, types)
   }
   for d in program.aliases {
-    if !d.exported { continue }
+    if !d.exported || info.traitAliases.has(d.name) { continue }
     var names:[Bytes] = []
     for p in d.tparams { names.push(p.name) }
     let target = resolveType(info, d.mod, names, d.target)
@@ -10694,7 +10698,28 @@ let declareTypes(program:ast.Program, var info:Info) {
       recursive: d.recursive,
     }
   }
+  // `typealias Textable = Textable` is another name for a trait, not
+  // for a type.
+  var traits:[Bytes:Bool] = [:]
+  for d in program.traits { traits[d.name] = true }
   for d in program.aliases {
+    if d.tparams.count > 0 { continue }
+    match d.target {
+      .namedType(pos, name, q, args, _, _) => {
+        if args.count > 0 { continue }
+        let full = standard(info, d.mod, q, name, pos, { n in traits.has(n) })
+        if traits.has(full) { info.traitAliases[d.name] = full }
+      }
+      _ => {}
+    }
+  }
+  for d in program.aliases {
+    if info.traitAliases.has(d.name) {
+      if traits.has(d.name) {
+        ast.fail(d.pos, \'`\' ++ d.name ++ \'` is defined twice\')
+      }
+      continue
+    }
     if let message = unsized(d.short) { ast.fail(d.pos, message) }
     if ast.has(builtinTypes, d.short) {
       ast.fail(d.pos, \'`\' ++ d.short ++ \'` is a built-in type\')
@@ -10724,6 +10749,7 @@ let declareTypes(program:ast.Program, var info:Info) {
     info.adts[d.name] = adt
   }
   for d in program.aliases {
+    if info.traitAliases.has(d.name) { continue }
     for p in d.tparams {
       if p.bounds.count > 0 {
         ast.fail(p.bounds[0].pos, \'a type\\\'s parameters cannot have bounds\'\
@@ -10930,7 +10956,7 @@ let declareTraits(program:ast.Program, var info:Info) {
       boundArgs.push(nothing)
     }
     for m in d.methods {
-      // A trait\'s functions are named after it: `Printable::text`.
+      // A trait\'s functions are named after it: `Textable::toText`.
       let full = d.name ++ \'::\' ++ m.name
       if info.fns.has(full) {
         ast.fail(m.pos, \'function `\' ++ m.name ++ \'` is defined twice\')
@@ -10998,9 +11024,10 @@ let extendedTrait(info:Info, d:ast.ImplDecl):Bytes {
         return \'\'
       }
       let full = standard(info, d.mod, q, name, pos, { n in
-        info.traits.has(n)
+        info.traits.has(n) || info.traitAliases.has(n)
       })
-      if info.traits.has(full) { full } else { \'\' }
+      let named = info.traitAliases[full] ?? full
+      if info.traits.has(named) { named } else { \'\' }
     }
     _ => \'\',
   }
@@ -11035,8 +11062,8 @@ let declareDefaults(
   if named && d.tparams.count != t.params.count {
     ast.fail(
       typePos(d.target),
-      \'`\' ++ t.short ++ \'` takes \' ++ t.params.count.text().bytes ++
-        \' type argument(s), found \' ++ d.tparams.count.text().bytes,
+      \'`\' ++ t.short ++ \'` takes \' ++ t.params.count.toText().bytes ++
+        \' type argument(s), found \' ++ d.tparams.count.toText().bytes,
     )
   }
   if d.globals.count > 0 {
@@ -11468,7 +11495,7 @@ let asked(
 }
 
 // The type parameters of `f`\'s own, those after its first `skip`, as they
-// are declared: `<U:Printable, V>`. `env` says what the ones before them
+// are declared: `<U:Textable, V>`. `env` says what the ones before them
 // are. A trait that another of the same parameter\'s refines goes unsaid.
 let generics(info:Info, f:FnSig, skip:I64, env:[Bytes:ast.Type]):Bytes {
   var all:[Bytes] = []
@@ -11502,8 +11529,8 @@ let generics(info:Info, f:FnSig, skip:I64, env:[Bytes:ast.Type]):Bytes {
 let placed(f:FnSig, skip:I64, env:[Bytes:ast.Type]):[Bytes:ast.Type] {
   var out = env
   for n in skip ..< f.tparams.count {
-    out[f.tparams[n]] = ast.Type.paramTy(name: \'%\' ++ (n - skip).text().bytes\
-)
+    out[f.tparams[n]] = ast.Type.paramTy(name: \'%\' ++ (n - skip).toText().byt\
+es)
   }
   out
 }
@@ -12144,7 +12171,7 @@ let forward(
     let mut = if i == 0 { w.changes || setter } else {
       i < w.vars.count && w.vars[i]
     }
-    let called = if i == 0 { \'self\' } else { \'%a\' ++ i.text().bytes }
+    let called = if i == 0 { \'self\' } else { \'%a\' ++ i.toText().bytes }
     params.push(ast.Param { name: called, pos: pos, ty: own, mut: mut })
   }
   let place = ast.expr(pos, .fieldExpr(
@@ -12191,7 +12218,7 @@ let forward(
   var bounds = made.bounds
   var boundArgs = made.boundArgs
   for n in outer ..< w.tparams.count {
-    let added = \'%\' ++ (n - outer).text().bytes
+    let added = \'%\' ++ (n - outer).toText().bytes
     tparams.push(added)
     declared.push(ast.TypeParam { name: added, pos: pos, bounds: [] })
     bounds.push(w.bounds[n])
@@ -12633,7 +12660,7 @@ let subscriptHead(t:ast.Type):Bytes {
   match ast.opened(t) {
     .paramTy => \'\',
     .sizedTy(bits, signed) => {
-      (if signed { \'Int\' } else { \'UInt\' }) ++ bits.text().bytes
+      (if signed { \'Int\' } else { \'UInt\' }) ++ bits.toText().bytes
     }
     .adtTy(name, _, _) => name,
     other => ast.kind(other),
@@ -12878,7 +12905,7 @@ extend Checker {
     .bound.push(Bound { ty: ty, pos: pos })
     let n = .used[name] ?? 0
     .used[name] = n + 1
-    let local = if n == 0 { name } else { name ++ \'.\' ++ n.text().bytes }
+    let local = if n == 0 { name } else { name ++ \'.\' ++ n.toText().bytes }
     let top = .scopes.count - 1
     .scopes[top].vars[name] = Binding {
       local: local,
@@ -13009,7 +13036,7 @@ extend Checker {
       }
       _ => {}
     }
-    let name = \'%v\' ++ .copies.text().bytes
+    let name = \'%v\' ++ .copies.toText().bytes
     .copies += 1
     let ty = ast.sure(init.ty)
     let local = .declare(name, ty, init.pos, false)
@@ -13531,7 +13558,7 @@ extend Checker {
 
   // `[a, ...xs, b]`, whose elements are of type `elem`: the arrays `[a]`, `xs`
   // and `[b]` joined, and of `xs` alone `xs`. A sequence of another type is
-  // its `array()`. Where nothing but maps is spread it is a map of theirs,
+  // its `toArray()`. Where nothing but maps is spread it is a map of theirs,
   // unless it is `rest`, what a call or a set takes.
   var .spreading(
     var e:ast.Expr,
@@ -13560,8 +13587,8 @@ extend Checker {
         }
         ast.fail(
           x.pos,
-          \'`...` of a map is its entries, for a map: `...m.array()` is the \' \
-++
+          \'`...` of a map is its entries, for a map: \' ++
+            \'`...m.toArray()` is the \' ++
             \'pairs of them\',
         )
       }
@@ -13581,7 +13608,7 @@ extend Checker {
           )
         }
         let on = ast.expr(pos: inner.pos, node: inner.node, ty: inner.ty)
-        inner.node = called(inner.pos, on, \'array\').node
+        inner.node = called(inner.pos, on, \'toArray\').node
         inner.ty = nil
       }
       .expect(var inner, whole, \'what is spread\')
@@ -13645,8 +13672,8 @@ extend Checker {
     if es.count != want.count {
       ast.fail(
         pos,
-        what ++ \' takes \' ++ (want.count - skip).text().bytes ++
-          \' argument(s), found \' ++ (es.count - skip).text().bytes,
+        what ++ \' takes \' ++ (want.count - skip).toText().bytes ++
+          \' argument(s), found \' ++ (es.count - skip).toText().bytes,
       )
     }
     // A number written out, or a literal of one byte, takes the type of
@@ -13680,7 +13707,7 @@ extend Checker {
       } else if what.startsWith(\'operand \') {
         what
       } else {
-        \'argument \' ++ (i + 1 - skip).text().bytes ++ \' of \' ++ what
+        \'argument \' ++ (i + 1 - skip).toText().bytes ++ \' of \' ++ what
       }
       let declared = vars.count > 0 && vars[i]
       var given = false
@@ -14199,7 +14226,7 @@ t),
     var params:[ast.LambdaParam] = []
     var passed:[ast.Expr] = []
     for i in 0 ..< n {
-      let name = \'%a\' ++ i.text().bytes
+      let name = \'%a\' ++ i.toText().bytes
       params.push(ast.LambdaParam { name: name, pos: pos, ann: nil })
       passed.push(variable(pos, name))
     }
@@ -14918,11 +14945,11 @@ e) {
             if value.count != 1 {
               ast.fail(
                 e.pos,
-                \'this literal has \' ++ value.count.text().bytes ++
+                \'this literal has \' ++ value.count.toText().bytes ++
                   \' bytes: a `Byte` is written with one\',
               )
             }
-            e.node = .intExpr(text: I64(value[0]).text().bytes)
+            e.node = .intExpr(text: I64(value[0]).toText().bytes)
             return .byteTy
           }
         }
@@ -15100,7 +15127,7 @@ e) {
         // An empty map, given each entry: `{ var %v = mapNew(); mapSet(var
         // %v, k, v); ... %v }`.
         let pos = e.pos
-        let m = \'%v\' ++ .copies.text().bytes
+        let m = \'%v\' ++ .copies.toText().bytes
         .copies += 1
         let made = ast.expr(
           pos: pos,
@@ -15763,7 +15790,7 @@ e) {
     at:ast.Pos,
     unique:Bool = false,
   ):Bytes {
-    let name = \'%v\' ++ .copies.text().bytes
+    let name = \'%v\' ++ .copies.toText().bytes
     .copies += 1
     stmts.push(ast.stmt(
       pos: at,
@@ -16015,7 +16042,7 @@ a
     let t = ast.opened(.infer(var base))
     if let at = tupleMember(t, name) {
       // A member of a tuple by its name is the member at its place.
-      let place = \'_\' ++ at.text().bytes
+      let place = \'_\' ++ at.toText().bytes
       e.node = .fieldExpr(e: base, name: place, namePos: namePos)
       return .field(t, place, namePos)
     }
@@ -16436,8 +16463,8 @@ a
       if args.count != n + 1 {
         ast.fail(
           e.pos,
-          \'`\' ++ short ++ \'` takes \' ++ n.text().bytes ++
-            \' argument(s), found \' ++ (args.count - 1).text().bytes,
+          \'`\' ++ short ++ \'` takes \' ++ n.toText().bytes ++
+            \' argument(s), found \' ++ (args.count - 1).toText().bytes,
         )
       }
       let t = ast.opened(.infer(var args[0]))
@@ -16473,7 +16500,7 @@ a
       if n > 2 {
         ast.fail(
           e.pos,
-          \'`die` takes 0 to 2 argument(s), found \' ++ n.text().bytes,
+          \'`die` takes 0 to 2 argument(s), found \' ++ n.toText().bytes,
         )
       }
       let first = if labels.count > 0 { labels[0] } else { \'\' }
@@ -16561,11 +16588,11 @@ a
       }
       var takes = \'`\' ++ shown ++ \'` takes \'
       if least < params.count {
-        takes ++= (least - skip).text().bytes ++ \' to \'
+        takes ++= (least - skip).toText().bytes ++ \' to \'
       }
-      takes ++= (params.count - skip).text().bytes ++ \' argument(s), found \' \
-++
-        (args.count - skip).text().bytes
+      takes ++= (params.count - skip).toText().bytes ++
+        \' argument(s), found \' ++
+        (args.count - skip).toText().bytes
       var byName = false
       for l in labels {
         if l != \'\' { byName = true }
@@ -16657,9 +16684,9 @@ a
         if args.count < own {
           ast.fail(
             e.pos,
-            \'`\' ++ shown ++ \'` takes \' ++ (own - skip).text().bytes ++
+            \'`\' ++ shown ++ \'` takes \' ++ (own - skip).toText().bytes ++
               \' or more argument(s), found \' ++
-              (args.count - skip).text().bytes,
+              (args.count - skip).toText().bytes,
           )
         }
         let rest = args.slice(own, args.count)
@@ -16757,7 +16784,7 @@ a
           if implicit {
             for n in written.count ..< ps.count {
               written.push(ast.LambdaParam {
-                name: \'$\' ++ n.text().bytes,
+                name: \'$\' ++ n.toText().bytes,
                 pos: e.pos,
                 ann: nil,
               })
@@ -17344,7 +17371,7 @@ a
     part:ast.Type,
   ):ast.Expr {
     let pos = x.pos
-    let hidden = \'%v\' ++ .copies.text().bytes
+    let hidden = \'%v\' ++ .copies.toText().bytes
     .copies += 1
     var args:[ast.Expr] = []
     for own in [\'real\', \'imag\'] {
@@ -17571,7 +17598,7 @@ a
         ast.fail(given[0].pos, \'cannot infer the type of this argument\')
       }
       if isTextual(t) && ast.kind(t) != \'bytes\' {
-        // A Text is read as its bytes are: `F64(x.text())`.
+        // A Text is read as its bytes are: `F64(x.toText())`.
         let of = given[0]
         given[0] = ast.expr(
           pos: of.pos,
@@ -17743,7 +17770,7 @@ a
       var fields:[ast.FieldInit] = []
       for n in 0 ..< given.count {
         fields.push(ast.FieldInit {
-          name: \'_\' ++ n.text().bytes,
+          name: \'_\' ++ n.toText().bytes,
           pos: given[n].pos,
           value: given[n],
         })
@@ -17992,8 +18019,8 @@ a
             }
             ast.fail(
               e.pos,
-              \'`\' ++ name ++ \'` has \' ++ count.text().bytes ++
-                \' field(s), found \' ++ given.count.text().bytes,
+              \'`\' ++ name ++ \'` has \' ++ count.toText().bytes ++
+                \' field(s), found \' ++ given.count.toText().bytes,
             )
           }
           var fields:[ast.FieldInit] = []
@@ -18062,8 +18089,8 @@ a
       if labels.count == 0 && given.count > c.names.count {
         ast.fail(
           e.pos,
-          \'`\' ++ shown ++ \'` has \' ++ c.names.count.text().bytes ++
-            \' field(s), found \' ++ given.count.text().bytes,
+          \'`\' ++ shown ++ \'` has \' ++ c.names.count.toText().bytes ++
+            \' field(s), found \' ++ given.count.toText().bytes,
         )
       }
       let labels = if labels.count == 0 {
@@ -18621,13 +18648,13 @@ t))
           let t = .expr(var init, wanted, false)
           if arity > 0 {
             let want = ast.Type.adtTy(
-              name: \'core.Tuple\' ++ arity.text().bytes,
+              name: \'core.Tuple\' ++ arity.toText().bytes,
               args: freshAll(arity),
             )
             if !unify(t, want) {
               ast.fail(
                 init.pos,
-                \'expected a tuple of \' ++ arity.text().bytes ++
+                \'expected a tuple of \' ++ arity.toText().bytes ++
                   \' members, found \' ++ ast.showType(t),
               )
             }
@@ -19141,11 +19168,11 @@ t))
           if value.count != 1 {
             ast.fail(
               p.pos,
-              \'this literal has \' ++ value.count.text().bytes ++
+              \'this literal has \' ++ value.count.toText().bytes ++
                 \' bytes: a `Byte` is written with one\',
             )
           }
-          let text = I64(value[0]).text().bytes
+          let text = I64(value[0]).toText().bytes
           p.node = .intPat(text: text, byte: true)
         } else if !unify(ty, .bytesTy) {
           ast.fail(p.pos, \'Bytes pattern cannot match \' ++ ast.showType(ty))
@@ -19196,13 +19223,13 @@ t))
       .tuplePat(var given) => {
         let args = freshAll(given.count)
         let want = ast.Type.adtTy(
-          name: \'core.Tuple\' ++ given.count.text().bytes,
+          name: \'core.Tuple\' ++ given.count.toText().bytes,
           args: args,
         )
         if !unify(ty, want) {
           ast.fail(
             p.pos,
-            \'a pattern of \' ++ given.count.text().bytes ++
+            \'a pattern of \' ++ given.count.toText().bytes ++
               \' members cannot match \' ++ ast.showType(ty),
           )
         }
@@ -19305,8 +19332,8 @@ t))
         if args.count != c.fields.count {
           ast.fail(
             p.pos,
-            \'`\' ++ shown ++ \'` has \' ++ c.fields.count.text().bytes ++
-              \' field(s), found \' ++ args.count.text().bytes,
+            \'`\' ++ shown ++ \'` has \' ++ c.fields.count.toText().bytes ++
+              \' field(s), found \' ++ args.count.toText().bytes,
           )
         }
         p.node = .ctorPat(
@@ -19374,8 +19401,8 @@ t))
             }
           }
           if !covered {
-            ast.fail(pos, \'`match` does not cover `\' ++ v.text().bytes ++ \'`\
-\')
+            ast.fail(pos, \'`match` does not cover `\' ++ v.toText().bytes ++ \
+\'`\')
           }
         }
       }
@@ -20254,8 +20281,8 @@ let truncated(x:F64, toUnsigned:Bool):I64 {
   I64(x)
 }
 
-let notByte(n:I64):Bytes { \'a byte is from 0 to 255, not \' ++ n.text().bytes \
-}
+let notByte(n:I64):Bytes { \'a byte is from 0 to 255, not \' ++ n.toText().byte\
+s }
 
 let fits(n:I64, t:ast.Type) {
   let range = intRange(t)
@@ -20462,7 +20489,7 @@ export let placeOf(pos:ast.Pos):Bytes {
   if pos.line <= 0 { return \'\' }
   var place = \'\'
   if pos.file != \'eval\' && pos.file != \'\' { place = pos.file ++ \':\' }
-  place ++ pos.line.text().bytes ++ \':\' ++ pos.col.text().bytes ++ \': \'
+  place ++ pos.line.toText().bytes ++ \':\' ++ pos.col.toText().bytes ++ \': \'
 }
 
 export extend Machine {
@@ -20876,7 +20903,7 @@ export extend Machine {
       cell^ = .int(handle)
     }
     if handle >= .worlds.count {
-      raise(\'there is no World \' ++ handle.text().bytes)
+      raise(\'there is no World \' ++ handle.toText().bytes)
     }
     let source = Text { _bytes: bytesOf(fieldsOf(args[1])[0]) }
     .give(imported(.worlds[handle].eval(source)))
@@ -21581,7 +21608,7 @@ export extend Machine {
         captured: [\'x\': given[0]],
       }))
       var asking:[Bytes] = []
-      if check.implementsTrait(.info, \'core.Printable\', t, var asking) {
+      if check.implementsTrait(.info, \'core.Textable\', t, var asking) {
         let c = .callees[\'core.anyText\'] ?? .callee(\'core.anyText\')
         .callWith(c, [t], [given[0], held, key, name])
       } else {
@@ -21609,7 +21636,7 @@ export extend Machine {
     } else if d == \'array\' {
       let n = intOf(given[0])
       if n < 0 || n > 2147483647 {
-        raise(\'cannot make an array of \' ++ n.text().bytes)
+        raise(\'cannot make an array of \' ++ n.toText().bytes)
       }
       .todo.push(Task.fill(given[1], 0, n))
     } else if d == \'bytes\' {
@@ -21655,7 +21682,7 @@ export extend Machine {
     }
     if d == \'%exit\' {
       .exited = true
-      raise(\'exit(\' ++ intOf(a).text().bytes ++ \')\')
+      raise(\'exit(\' ++ intOf(a).toText().bytes ++ \')\')
     }
     if d == \'%trap\' { raise(bytesOf(a)) }
     if d == \'%floatBits\' { return .int(floatBits(floatOf(a))) }
@@ -22837,7 +22864,8 @@ extend World {
     if let .err(why) = lock.write() {
       ast.fail(
         piece.imports[0].pos,
-        \'cannot write `\' ++ remote.lockName ++ \'`: \' ++ why.text()._bytes,
+        \'cannot write `\' ++ remote.lockName ++ \'`: \' ++ why.toText()._bytes\
+,
       )
     }
     // A piece may wait at its top, or for a module that does. Its value
@@ -22845,7 +22873,7 @@ extend World {
     var waiting = false
     for g in program.globals { if awaits.waits(g.init) { waiting = true } }
     for g in piece.globals { if awaits.waits(g.init) { waiting = true } }
-    let tag = \'%eval\' ++ s^.count.text().bytes ++ \'.\'
+    let tag = \'%eval\' ++ s^.count.toText().bytes ++ \'.\'
     var result = \'\'
     if piece.globals.count > 0 {
       let last = piece.globals.count - 1
@@ -22863,7 +22891,7 @@ extend World {
     var n = 0
     for i in 0 ..< program.globals.count {
       if program.globals[i].stmt {
-        let name = tag ++ n.text().bytes
+        let name = tag ++ n.toText().bytes
         program.globals[i].name = name
         program.globals[i].short = name
         n += 1
@@ -22995,10 +23023,10 @@ async let fetchLacking(source:Bytes, has:[Bytes]):Result<[Text], Text> {
             if answer.isOk {
               failed = kept(to, answer.body)
             } else {
-              failed = \'status \' ++ answer.status.text()._bytes
+              failed = \'status \' ++ answer.status.toText()._bytes
             }
           }
-          .err(why) => { failed = why.text()._bytes }
+          .err(why) => { failed = why.toText()._bytes }
         }
       }
       if failed != \'\' {
@@ -23018,11 +23046,11 @@ let kept(to:Bytes, text:Bytes):Bytes {
   while slash > 0 && to[slash - 1].u8 != 47 { slash -= 1 }
   if slash > 1 {
     if let .err(why) = makeDirectory(to.slice(0, slash - 1)) {
-      return \'cannot write \' ++ to ++ \': \' ++ why.text()._bytes
+      return \'cannot write \' ++ to ++ \': \' ++ why.toText()._bytes
     }
   }
   if let .err(why) = writeFile(to, text) {
-    return \'cannot write \' ++ to ++ \': \' ++ why.text()._bytes
+    return \'cannot write \' ++ to ++ \': \' ++ why.toText()._bytes
   }
   \'\'
 }
@@ -23355,7 +23383,7 @@ let valueTexts(xs:[Value]):Bytes {
 let valueQuoted(v:Value):Bytes {
   match v {
     .string(s) => quoted(s._bytes, 34),
-    .bytes(b) => quoted(b.text().bytes, 39),
+    .bytes(b) => quoted(b.toText().bytes, 39),
     .record(of, fields) => {
       if of == \'core.Character\' { return quoted(characterBytes(fields), 34) }
       valueText(v)
@@ -23389,8 +23417,8 @@ let characterBytes(fields:[Value]):Bytes {
 // struct as its name with its fields, `Point(1, 2)`; a BigInt, which is
 // one, as its number. In a collection, which core\'s `quotedText` tells it
 // by `quotingValue`, a Text, Bytes and a Character are quoted, `"a b"`.
-extend Value:Printable {
-  let .text():Text {
+extend Value:Textable {
+  let .toText():Text {
     if quotingValue {
       quotingValue = false
       return Text { _bytes: valueQuoted(self) }
@@ -23399,14 +23427,14 @@ extend Value:Printable {
   }
 }
 
-// The UTF-8 of `v.text()`: Bytes past ASCII trap, as they do in `say`.
+// The UTF-8 of `v.toText()`: Bytes past ASCII trap, as they do in `say`.
 let valueText(v:Value):Bytes {
   match v {
-    .int(n) => n.text().bytes,
-    .float(x) => x.text().bytes,
-    .float32(x) => x.text().bytes,
-    .bool(b) => b.text().bytes,
-    .bytes(b) => b.text().bytes,
+    .int(n) => n.toText().bytes,
+    .float(x) => x.toText().bytes,
+    .float32(x) => x.toText().bytes,
+    .bool(b) => b.toText().bytes,
+    .bytes(b) => b.toText().bytes,
     .string(s) => s._bytes,
     .unit => \'()\',
     .array(xs) => \'[\' ++ valueTexts(xs) ++ \']\',
@@ -23470,7 +23498,7 @@ let bigValueText(fields:[Value]):Bytes {
     }
     _ => {}
   }
-  bigFromLimbs(negative, limbs).text().bytes
+  bigFromLimbs(negative, limbs).toText().bytes
 }
 
 // The same, element by element and field by field; a function is equal

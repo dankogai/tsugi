@@ -114,7 +114,7 @@ let main() {
   [`FloatingPoint`](trait.md#the-number-traits) asks of a float type, so
   generic code reaches them as `T::pi`.
 - `nan` is a quiet NaN of positive sign, as Swift's is, the same on every
-  machine: `F64::nan.bits().hex` is `+0x7ff8000000000000`. One that
+  machine: `F64::nan.toBits().hex` is `+0x7ff8000000000000`. One that
   arithmetic makes, as `0.0 / 0.0`, may have either sign, as the machine
   has it: on x86 it has the minus.
 - `signalingNaN` is the NaN that a machine that signals would signal of.
@@ -179,7 +179,7 @@ let main() {
 - `x.sign`, `x.exponent` and `x.significand` are not Swift's: they are
   integers, as [below](#from-a-sign-an-exponent-and-a-significand).
 - With these the hash of a float, which makes every NaN one key, is
-  `.isNaN ? Self::nan.bits() : .bits()`.
+  `.isNaN ? Self::nan.toBits() : .toBits()`.
 
 ### The remainder
 
@@ -476,7 +476,7 @@ let main() {
   though it is the `Float64` 0.100000001490116119384765625.
 - `F32(text)` reads as `F64(text)` does, and rounds once, to a `Float32`.
 - `x.hex` is the hex float text of the number, the same as that of
-  `F64(x)`. `x.bits()` is its 32 bits as an integer from 0 to 2³² - 1.
+  `F64(x)`. `x.toBits()` is its 32 bits as an integer from 0 to 2³² - 1.
 - `F32(sign: s, exponent: e, significand: m)`, `x.sign`, `x.exponent`
   and `x.significand` are as for a `Float64`, except that an infinity's
   exponent is 128, one more than any a `Float32` has.
@@ -602,7 +602,7 @@ and `nan` included. They cannot be assigned to.
 ## Floats as text
 
 A float has two written forms: decimal, which is what `print` and
-`x.text()` give, and hexadecimal, which is what `x.hex` gives. Both are a
+`x.toText()` give, and hexadecimal, which is what `x.hex` gives. Both are a
 [`Text`](Text.md); `F64(text)` reads either from Bytes.
 
 ```typescript
@@ -695,8 +695,8 @@ the digits are the bits.
 
 ### Choosing the form: `x.text(...)`
 
-`x.hex` is short for `x.text(radix: 16, sign: true, prefix: true,
-expsign: true)`, and `x.text()` with no arguments is the decimal form.
+`x.hex` is short for `x.toText(radix: 16, sign: true, prefix: true,
+expsign: true)`, and `x.toText()` with no arguments is the decimal form.
 Each argument can be left out: `radix:` is 10 unless it is given, and
 the others `false`. They come in any order:
 
@@ -710,11 +710,11 @@ the others `false`. They come in any order:
 ```typescript
 let main() {
   let x = 42.195
-  say("0: ", x.text())
-  say("1: ", x.text(sign: true))
+  say("0: ", x.toText())
+  say("1: ", x.toText(sign: true))
   say("2: ", x.hex)
-  say("3: ", x.text(radix: 16))
-  say("4: ", x.text(radix: 16, prefix: true))
+  say("3: ", x.toText(radix: 16))
+  say("4: ", x.toText(radix: 16, prefix: true))
   say("5: ", (-0.0).hex)
 }
 ```
@@ -733,22 +733,22 @@ let main() {
 - A `Float32` takes the same arguments, with the fewest digits that read
   back as the `Float32` in decimal.
 
-`x.bits()` is the same 64 bits as an `Int64`: `(1.0).bits()` is
+`x.toBits()` is the same 64 bits as an `Int64`: `(1.0).toBits()` is
 `4607182418800017408`, which is `0x3ff0000000000000`.
 
-### So many decimals: `x.text(decimals: n)`
+### So many decimals: `x.toText(decimals: n)`
 
-`x.text(decimals: n)` has `n` digits after the point, the zeros at its end
+`x.toText(decimals: n)` has `n` digits after the point, the zeros at its end
 too, as prices and the columns of a table want it. `sign: true` writes a `+`
 here as well, and the two come in either order.
 
 ```typescript
 let main() {
-  say("0: ", 3.0.text(decimals: 2), " ", 3.14159.text(decimals: 2))
-  say("1: ", 2.5.text(decimals: 0), " ", (-2.5).text(decimals: 0))
-  say("2: ", 1.5.text(decimals: 1, sign: true))
-  say("3: ", 1.005.text(decimals: 2), " ", 1.005.text(decimals: 20))
-  say("4: ", 1e22.text(decimals: 0), " ", (-0.001).text(decimals: 2))
+  say("0: ", 3.0.toText(decimals: 2), " ", 3.14159.toText(decimals: 2))
+  say("1: ", 2.5.toText(decimals: 0), " ", (-2.5).toText(decimals: 0))
+  say("2: ", 1.5.toText(decimals: 1, sign: true))
+  say("3: ", 1.005.toText(decimals: 2), " ", 1.005.toText(decimals: 20))
+  say("4: ", 1e22.toText(decimals: 0), " ", (-0.001).toText(decimals: 2))
 }
 ```
 
@@ -825,6 +825,6 @@ let main() {
 
 Because both written forms identify one float and reading is exact, a float
 survives the trip to text and back unchanged, through either form:
-`F64(x.text())` and `F64(x.hex)` are `x`, and so it is with `F32` of a
+`F64(x.toText())` and `F64(x.hex)` are `x`, and so it is with `F32` of a
 `Float32`. [Every number type](Integers.md#to-and-from-other-types) is made
 of its text so.

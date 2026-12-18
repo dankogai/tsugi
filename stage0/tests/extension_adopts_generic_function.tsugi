@@ -18,18 +18,18 @@ extend Pair<T> {
 extend Pair<X>:Mapped<X> {}
 
 let lengths<S:Mapped<Bytes>>(s:S):[I64] { s.map { $0.count } }
-let shown<S:Mapped<E>, E:Printable>(s:S):[Bytes] { s.map { $0.text().bytes } }
+let shown<S:Mapped<E>, E:Textable>(s:S):[Bytes] { s.map { $0.toText().bytes } }
 
 // A function that asks its type parameter for less than the trait's
 // does is one the trait's can be.
 trait Tagged {
-  let .tag<U:Printable + Equatable>(u:U):Bytes
+  let .tag<U:Textable + Equatable>(u:U):Bytes
 }
 
 struct Item { .n:I64 }
 
 extend Item {
-  let .tag<V:Printable>(v:V):Bytes { 'item ' ++ v.text().bytes }
+  let .tag<V:Textable>(v:V):Bytes { 'item ' ++ v.toText().bytes }
 }
 
 extend Item:Tagged {}
@@ -42,11 +42,11 @@ trait Named {
 }
 
 extend Named {
-  let .labelled<U:Printable>(u:U):Bytes { .name ++ ': ' ++ u.text().bytes }
+  let .labelled<U:Textable>(u:U):Bytes { .name ++ ': ' ++ u.toText().bytes }
 }
 
 trait Labels {
-  let .labelled<V:Printable>(v:V):Bytes
+  let .labelled<V:Textable>(v:V):Bytes
 }
 
 extend Item:Named {

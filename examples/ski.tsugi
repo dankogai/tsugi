@@ -59,8 +59,8 @@ let read(text:Bytes):Term {
 
 // ---- Writing ----
 
-extend Term:Printable {
-  let .text():String {
+extend Term:Textable {
+  let .toText():String {
     String(match self {
       .s => 'S',
       .k => 'K',
@@ -68,10 +68,10 @@ extend Term:Printable {
       .atom(name) => name,
       .apply(f, a) => {
         let right = match a {
-          .apply(_, _) => '(' ++ a.text().bytes ++ ')',
-          _ => a.text().bytes,
+          .apply(_, _) => '(' ++ a.toText().bytes ++ ')',
+          _ => a.toText().bytes,
         }
-        f.text().bytes ++ ' ' ++ right
+        f.toText().bytes ++ ' ' ++ right
       }
     })
   }
@@ -180,10 +180,10 @@ let applied(f:Term, to:Bytes):Term {
   t
 }
 
-let show(text:Bytes) { say(text ++ ' = ' ++ normal(read(text)).text().bytes) }
+let show(text:Bytes) { say(text ++ ' = ' ++ normal(read(text)).toText().bytes) }
 
 say('Every step of S K K a:')
-for t in reductions(read('S K K a')) { say('  ' ++ t.text().bytes) }
+for t in reductions(read('S K K a')) { say('  ' ++ t.toText().bytes) }
 
 say('The three rules, and what follows from them:')
 show('I a')
@@ -196,11 +196,11 @@ show('K I a b')
 
 say('Functions, written without variables:')
 let swap = function('xy', 'y x')
-say('\\x y. y x = ' ++ swap.text().bytes)
-say('  applied to a b: ' ++ normal(applied(swap, 'ab')).text().bytes)
+say('\\x y. y x = ' ++ swap.toText().bytes)
+say('  applied to a b: ' ++ normal(applied(swap, 'ab')).toText().bytes)
 let compose = function('fgx', 'f (g x)')
-say('\\f g x. f (g x) = ' ++ compose.text().bytes)
-say('  applied to a b c: ' ++ normal(applied(compose, 'abc')).text().bytes)
+say('\\f g x. f (g x) = ' ++ compose.toText().bytes)
+say('  applied to a b c: ' ++ normal(applied(compose, 'abc')).toText().bytes)
 let twice = function('fx', 'f (f x)')
-say('\\f x. f (f x) = ' ++ twice.text().bytes)
-say('  twice twice f x: ' ++ normal(applied(.apply(twice, twice), 'fx')).text().bytes)
+say('\\f x. f (f x) = ' ++ twice.toText().bytes)
+say('  twice twice f x: ' ++ normal(applied(.apply(twice, twice), 'fx')).toText().bytes)

@@ -6,7 +6,7 @@ struct Pair<A, B> { .first:A, .second:B }
 extend Pair<A:Integer, B:Integer> {
   let ::zero:Pair<A, B> = Pair(A::fromI64(0), B::fromI64(0))
   let ::of(n:I64):Pair<A, B> { Pair(A::fromI64(n), B::fromI64(n + 1)) }
-  let .text():Text { Text(.first) ++ Text(' ') ++ Text(.second) }
+  let .toText():Text { Text(.first) ++ Text(' ') ++ Text(.second) }
 }
 
 typealias Both = Pair<I64, BigInt>
@@ -33,12 +33,12 @@ extend Halves:Arithmetic {
 }
 
 let main() {
-  say(Both::zero.text())
-  say(Both::of(3).text())
+  say(Both::zero.toText())
+  say(Both::of(3).toText())
   let s:Pair<U8, I64> = Swapped<I64, U8>::zero
-  say(s.text())
+  say(s.toText())
   let t:Swapped<I8, U8> = Swapped::of(4)
-  say(t.text())
+  say(t.toText())
   say(Z::origin)
   let half:Halves = 0.5
   say((half + 1).twice)

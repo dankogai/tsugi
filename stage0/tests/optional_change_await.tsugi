@@ -4,7 +4,7 @@ async let late<T>(x:T):T { await sleep(0.001); x }
 struct N { .n:I64, .xs:[I64], .in:[I64]? }
 extend N { let .plus(a:I64, b:I64):I64 { .n + a + b } var .put(x:I64):I64 { .xs.push(x); .xs.count } }
 var log:[Bytes] = []
-let said(x:I64):I64 { log.push(x.text().bytes); x }
+let said(x:I64):I64 { log.push(x.toText().bytes); x }
 async let w() {
   var a:[I64]? = .some([])
   a!.push(await late(1))

@@ -1,11 +1,13 @@
-// A trait, what its extension gives where the parameter is Printable,
+// A trait, what its extension gives where the parameter is Textable,
 // and something of the kind that the module keeps to itself.
 export trait Stored<E> {
   let .all():[E]
 }
 
-export extend Stored<E:Printable> {
-  let .listed():Bytes { .all().map { $0.text().bytes }.joined(separator: ' ') }
+export extend Stored<E:Textable> {
+  let .listed():Bytes {
+    .all().map { $0.toText().bytes }.joined(separator: ' ')
+  }
 }
 
 extend Stored<E:Comparable> {

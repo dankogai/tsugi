@@ -10,7 +10,7 @@ let main() {
 
   // Text longer than what crosses to the host at once, both ways.
   let huge = 7n ** 40000
-  let s = huge.text()
+  let s = huge.toText()
   say((s.count, huge.bitWidth, huge.hex.count))
   say((BigInt::parse(s.bytes) ?? 0n) == huge)
   say((BigInt::parse((-huge).hex.bytes) ?? 0n) == -huge)

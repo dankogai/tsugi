@@ -25,7 +25,7 @@ let main() {
   say("6: ", describe(a))
   say("7: ", true == false)
   say("8: ", false < true)
-  say("9: ", a.text().bytes ++ '!')
+  say("9: ", a.toText().bytes ++ '!')
 }
 ```
 
@@ -49,7 +49,7 @@ let main() {
   `x != nil` or `xs.count > 0`. Only the two integers written out, `0`
   and `1`, are Bools where one is wanted: see [below](#a-bit).
 - `true` and `false` are patterns, and the two together cover a `match`.
-- A `Bool` is `Equatable`, `Comparable` with `false < true`, `Printable`
+- A `Bool` is `Equatable`, `Comparable` with `false < true`, `Textable`
   as `true` or `false`, and `Hashable`, so it can be the key of a
   [map](Dict.md). `===` on it is the same as `==`.
 - `Bool::random()` is a coin tossed: `true` or `false`, alike. See

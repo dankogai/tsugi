@@ -39,9 +39,9 @@ let signOf<T:Signs>(x:T):T { T::sign(x) }
 trait Checked { let .plusChecked(y:Self):Result<Self, ArithmeticError> }
 extend I64:Checked {}
 extend U8:Checked {}
-let safe<T:Checked + Printable>(a:T, b:T):Bytes {
+let safe<T:Checked + Textable>(a:T, b:T):Bytes {
   match a.plusChecked(b) {
-    .ok(n) => n.text().bytes,
+    .ok(n) => n.toText().bytes,
     .err(_) => 'too large',
   }
 }

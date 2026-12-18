@@ -1,10 +1,10 @@
 // Date: a moment as seconds since 1970, with the calendar in UTC.
 let show = { (d:Date):Bytes in
   let parts = [d.year, d.month, d.day, d.hour, d.minute, d.second]
-  var out = d.text()._bytes ++ ' ='
-  for part in parts { out = out ++ ' ' ++ part.text()._bytes }
-  out ++ ' +' ++ d.nanosecond.text()._bytes ++ ' w' ++
-    d.weekday.text()._bytes
+  var out = d.toText()._bytes ++ ' ='
+  for part in parts { out = out ++ ' ' ++ part.toText()._bytes }
+  out ++ ' +' ++ d.nanosecond.toText()._bytes ++ ' w' ++
+    d.weekday.toText()._bytes
 }
 
 // Made from its seconds, and from the calendar.
@@ -48,7 +48,7 @@ for n in 0 ..< 150000 {
   let back = Date(year: d.year, month: d.month, day: d.day)
   if back != d || d.weekday != (last.weekday + 1) % 7 { bad += 1 }
   if d.since(last) != Duration(days: 1) || d.hour != 0 { bad += 1 }
-  if Date::parse(d.text()) ?? last != d { bad += 1 }
+  if Date::parse(d.toText()) ?? last != d { bad += 1 }
   // The day of the year, and the week, which is read back.
   let first = d.month == 1 && d.day == 1
   if d.dayOfYear != if first { 1 } else { last.dayOfYear + 1 } { bad += 1 }
@@ -56,9 +56,10 @@ for n in 0 ..< 150000 {
   let monday = d.dayOfWeek == 1
   if d.weekOfYear != last.weekOfYear && !monday { bad += 1 }
   if d.yearOfWeek != last.yearOfWeek && d.weekOfYear != 1 { bad += 1 }
-  var week = d.yearOfWeek.text()._bytes ++ '-W'
+  var week = d.yearOfWeek.toText()._bytes ++ '-W'
   if d.weekOfYear < 10 { week = week ++ '0' }
-  week = week ++ d.weekOfYear.text()._bytes ++ '-' ++ d.dayOfWeek.text()._bytes
+  week = week ++ d.weekOfYear.toText()._bytes ++ '-' ++
+    d.dayOfWeek.toText()._bytes
   if Date::parse(week) ?? last != d { bad += 1 }
   if d.month == 2 && d.day == 29 { leaps += 1 }
   last = d
@@ -71,7 +72,7 @@ for x in [
   1700000000.000001, 1796981400.75, -0.1, -1700000000.9, 4e9 + 0.3,
 ] {
   let d = Date(x)
-  say((d, d.nanosecond, (Date::parse(d.text()) ?? Date(0.0)) == d))
+  say((d, d.nanosecond, (Date::parse(d.toText()) ?? Date(0.0)) == d))
 }
 
 // Text, read.
@@ -111,9 +112,9 @@ for text in [
 
 // With nothing between the parts, of the year, and of a week.
 let ofYear = { (d:Date):Bytes in
-  var out = d.text()._bytes ++ ' day'
+  var out = d.toText()._bytes ++ ' day'
   for part in [d.dayOfYear, d.yearOfWeek, d.weekOfYear, d.dayOfWeek] {
-    out = out ++ ' ' ++ part.text()._bytes
+    out = out ++ ' ' ++ part.toText()._bytes
   }
   out
 }
@@ -162,7 +163,7 @@ names[a] = 'a'
 names[b] = 'b'
 names[Date(a.epoch)] = 'again'
 say((names.count, names[a] ?? '', names[b] ?? '', names.has(Date(0.0))))
-say((a.toISOString(), a.toString(), a.text() == a.toISOString()))
+say((a.toISOString(), a.toString(), a.toText() == a.toISOString()))
 
 // Dates that the calendar does not reach.
 for x in [F64::nan, F64::infinity, -F64::infinity, 1e300, -1e19] {

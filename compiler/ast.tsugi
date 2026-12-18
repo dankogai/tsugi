@@ -23,8 +23,8 @@ export let shown(b:Bytes):Text { Text::fromUTF8(b) ?? Text(b.escape()) }
 export let fail(pos:Pos, message:Bytes) {
   if let hook = failHook { hook(pos, message) }
   let file = if pos.file == '' { mainFile } else { pos.file }
-  eprint(shown(file ++ ':' ++ pos.line.text().bytes ++ ':' ++
-    pos.col.text().bytes ++ ': error: ' ++ message), '\n')
+  eprint(shown(file ++ ':' ++ pos.line.toText().bytes ++ ':' ++
+    pos.col.toText().bytes ++ ': error: ' ++ message), '\n')
   exit(1)
 }
 
@@ -635,7 +635,7 @@ let isFn(t:Type):Bool {
 export let intType(name:Bytes):Type? {
   if name == 'Int64' || name == 'I64' { return .some(.intTy) }
   for bits in [8, 16, 32, 64] {
-    let size = bits.text().bytes
+    let size = bits.toText().bytes
     if name == 'U' ++ size || name == 'UInt' ++ size {
       return .some(.sizedTy(bits: bits, signed: false))
     }
@@ -692,7 +692,7 @@ export let isInteger(t:Type):Bool {
 }
 
 let sizedName(bits:I64, signed:Bool):Bytes {
-  (if signed { 'Int' } else { 'UInt' }) ++ bits.text().bytes
+  (if signed { 'Int' } else { 'UInt' }) ++ bits.toText().bytes
 }
 
 export let showType(t:Type):Bytes {
@@ -1258,7 +1258,7 @@ export struct AliasDecl {
   .recursive:Bool = false,
 }
 
-// `T` or `T: Printable + Equatable`; bounds name the traits `T` must have.
+// `T` or `T: Textable + Equatable`; bounds name the traits `T` must have.
 export struct TypeParam { .name:Bytes, .pos:Pos, .bounds:[TraitRef] }
 
 // `args` are the types a trait with parameters is given:
@@ -1297,7 +1297,7 @@ export struct TraitDecl {
   .exported:Bool = false,
 }
 
-// `extend List<T: Printable>: Printable { fn text(self): Bytes { .. } }`,
+// `extend List<T: Textable>: Textable { fn text(self): Bytes { .. } }`,
 // or without a trait, `extend List<T> { .. }`. `globals` are the `let`s and
 // `var`s written inside, which are also among the program's globals.
 export struct ImplDecl {

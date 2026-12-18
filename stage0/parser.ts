@@ -2208,7 +2208,7 @@ export function parse(
       "):Bool { " + order("self") + " < " + order("b") + " } } " +
       "extend " + name + ":Hashable { let .hashValue:I64 { " +
       order("self") + ".hashValue } } " +
-      "extend " + name + ":Printable { let .text():String { String(match " +
+      "extend " + name + ":Textable { let .toText():String { String(match " +
       "self { " + names.map((c) => pat(c) + " => '" + c + "'").join(", ") +
       " }) } }";
     const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
@@ -2284,7 +2284,7 @@ export function parse(
     const src = "extend " + ty + ":STD::Equatable { let .equals(b:Self):Bool " +
       "{ " + equal + " } } extend " + ty + ":STD::Hashable { " +
       "let .hashValue:I64 { " + hash + " } } extend " + ty +
-      ":STD::Printable { let .text():STD::Text { STD::textOf(" + text +
+      ":STD::Textable { let .toText():STD::Text { STD::textOf(" + text +
       ") } }";
     const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
     toks.splice(i, 0, ...made);

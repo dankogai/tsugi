@@ -49,7 +49,7 @@ let main() {
 - A vector is a value, as a number is. It is kept in a variable, an
   array, a struct, an optional or a closure as any value is.
 - It is printed as a tuple of its lanes, `(222, 173, 190, 239)`. Every
-  vector is `Equatable` and `Printable`, and a vector of integers is
+  vector is `Equatable` and `Textable`, and a vector of integers is
   `Hashable` too, so it can be the key of a map. None is `Comparable`.
 
 ## Arithmetic

@@ -35,9 +35,9 @@ let I64::(infix ***)(lhs:I64, rhs:I64):I64 {
 let I64::(prefix +/)(n:I64):I64 { (1...n).reduce(0, { $0 + $1 }) }
 let I64::(postfix *!)(n:I64):I64 { (1...n).reduce(1, { $0 * $1 }) }
 
-extend Vec:Printable {
-  let .text():String {
-    String('(') ++ .x.text() ++ String(', ') ++ .y.text() ++ String(')')
+extend Vec:Textable {
+  let .toText():String {
+    String('(') ++ .x.toText() ++ String(', ') ++ .y.toText() ++ String(')')
   }
 }
 

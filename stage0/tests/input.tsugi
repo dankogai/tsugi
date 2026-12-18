@@ -35,7 +35,7 @@ let main() {
 
   match readFile('input.in') {
     .ok(data) => say(data == text),
-    .err(why) => say('cannot read input.in: ' ++ why.text().bytes),
+    .err(why) => say('cannot read input.in: ' ++ why.toText().bytes),
   }
   match readFile('no/such/file') {
     .ok(_) => say('found it?'),

@@ -191,6 +191,8 @@ export type Info = {
   fns: Map<string, FnSig>;
   globals: Map<string, GlobalInfo>;
   traits: Map<string, TraitInfo>;
+  // `typealias Textable = Textable`: the trait each other name is of.
+  traitAliases: Map<string, string>;
   impls: Map<string, ImplInfo>;
   // The traits each type implements, by the type's head, in order.
   conforms: Map<string, string[]>;
@@ -637,7 +639,7 @@ function asked(
 }
 
 // The type parameters of `f`'s own, those after its first `skip`, as they
-// are declared: `<U:Printable, V>`. `env` says what the ones before them
+// are declared: `<U:Textable, V>`. `env` says what the ones before them
 // are. A trait that another of the same parameter's refines goes unsaid.
 function generics(
   info: Info,
@@ -1043,14 +1045,15 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
 };
 
 function traitName(info: Info, mod: Module, ref: TraitRef): string {
-  const full = standard(
+  const named = standard(
     info,
     mod,
     ref.mod,
     ref.name,
     ref.pos,
-    (n) => info.traits.has(n),
+    (n) => info.traits.has(n) || info.traitAliases.has(n),
   );
+  const full = info.traitAliases.get(named) ?? named;
   if (!info.traits.has(full)) {
     fail(ref.pos, "unknown trait `" + ref.name + "`");
   }
@@ -1424,6 +1427,7 @@ export function check(program: Program): Info {
     fns: new Map(),
     globals: new Map(),
     traits: new Map(),
+    traitAliases: new Map(),
     impls: new Map(),
     conforms: new Map(),
     local: new Map(),
@@ -1507,7 +1511,29 @@ export function check(program: Program): Info {
       recursive: d.recursive,
     });
   }
+  // `typealias Textable = Textable` is another name for a trait, not
+  // for a type.
+  const traits = new Set(program.traits.map((d) => d.name));
   for (const d of program.aliases) {
+    const t = d.target;
+    if (d.tparams.length > 0 || t.k !== "name" || t.args.length > 0) continue;
+    const full = standard(
+      info,
+      d.mod,
+      t.mod,
+      t.name,
+      t.pos,
+      (n) => traits.has(n),
+    );
+    if (traits.has(full)) info.traitAliases.set(d.name, full);
+  }
+  for (const d of program.aliases) {
+    if (info.traitAliases.has(d.name)) {
+      if (traits.has(d.name)) {
+        fail(d.pos, "`" + d.name + "` is defined twice");
+      }
+      continue;
+    }
     if (UNSIZED[d.short] !== undefined) fail(d.pos, UNSIZED[d.short]);
     if (BUILTIN_TYPES.includes(d.short)) {
       fail(d.pos, "`" + d.short + "` is a built-in type");
@@ -1535,6 +1561,7 @@ export function check(program: Program): Info {
     info.adts.get(d.name)!.params = typeParams(d.tparams, info, d.mod);
   }
   for (const d of program.aliases) {
+    if (info.traitAliases.has(d.name)) continue;
     for (const p of d.tparams) {
       if (p.bounds.length > 0) {
         fail(p.bounds[0].pos, "a type's parameters cannot have bounds");
@@ -1662,7 +1689,7 @@ export function check(program: Program): Info {
     const outer = info.traits.get(d.name)!.params;
     const given = outer.map((name): Type => ({ k: "param", name }));
     for (const m of d.methods) {
-      // A trait's functions are named after it: `Printable::text`.
+      // A trait's functions are named after it: `Textable::toText`.
       const full = d.name + "::" + m.name;
       if (info.fns.has(full)) {
         fail(m.pos, "function `" + m.name + "` is defined twice");
@@ -1767,9 +1794,10 @@ export function check(program: Program): Info {
       t.mod,
       t.name,
       t.pos,
-      (n) => info.traits.has(n),
+      (n) => info.traits.has(n) || info.traitAliases.has(n),
     );
-    return info.traits.has(full) ? full : undefined;
+    const named = info.traitAliases.get(full) ?? full;
+    return info.traits.has(named) ? named : undefined;
   };
   for (const d of impls) {
     const full = extended(d);
@@ -2575,7 +2603,7 @@ export function check(program: Program): Info {
     exportable(info, d.short, d.pos, types);
   }
   for (const d of program.aliases) {
-    if (!d.exported) continue;
+    if (!d.exported || info.traitAliases.has(d.name)) continue;
     const names = d.tparams.map((p) => p.name);
     const target = resolveType(info, d.mod, names, d.target);
     exportable(info, d.short, d.pos, [target]);
@@ -3427,7 +3455,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // `[a, ...xs, b]`, whose elements are of type `elem`: the arrays `[a]`, `xs`
   // and `[b]` joined, and of `xs` alone `xs`. A sequence of another type is
-  // its `array()`. Where nothing but maps is spread it is a map of theirs,
+  // its `toArray()`. Where nothing but maps is spread it is a map of theirs,
   // unless it is what a call or a set takes.
   function spreading(
     e: Expr & { k: "array" },
@@ -3456,7 +3484,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         fail(
           x.pos,
-          "`...` of a map is its entries, for a map: `...m.array()` is the " +
+          "`...` of a map is its entries, for a map: `...m.toArray()` is the " +
             "pairs of them",
         );
       }
@@ -3482,7 +3510,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             k: "field",
             pos: x.e.pos,
             e: x.e,
-            name: "array",
+            name: "toArray",
             namePos: x.e.pos,
           },
           args: [],
@@ -6167,7 +6195,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(e.args[0].pos, "cannot infer the type of this argument");
           }
           if (t.k === "adt" && t.name === STRING) {
-            // A Text is read as its bytes are: `F64(x.text())`.
+            // A Text is read as its bytes are: `F64(x.toText())`.
             const of = e.args[0];
             e.args[0] = {
               k: "field",

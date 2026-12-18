@@ -138,7 +138,7 @@ let main() {
 2: <function>
 ```
 
-- `Value` is `Printable`, as `say` would show what it stands for: `42`,
+- `Value` is `Textable`, as `say` would show what it stands for: `42`,
   `[1, 2]`, `some(1)`, `(1, 2)`, `["a": 1]`, `[1:, 2:]`, and a struct
   as its name with its fields and their labels, `Point(x: 1, y: 2)`,
   as it is made in full. A [`BigInt`](BigInt.md) is

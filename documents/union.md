@@ -156,8 +156,8 @@ recursive union Node {
 
 let describe(n:Node):Bytes {
   match n {
-    .leaf(value: v) => v.text().bytes,
-    .call(name: f, args: a) => f ++ ' with ' ++ a.count.text().bytes,
+    .leaf(value: v) => v.toText().bytes,
+    .call(name: f, args: a) => f ++ ' with ' ++ a.count.toText().bytes,
   }
 }
 
@@ -314,7 +314,7 @@ let main() {
 ## Functions and traits
 
 A union is extended like any type. It is `Equatable`, `Hashable` and
-`Printable` where its fields are, written as it is made, `circle(1)`,
+`Textable` where its fields are, written as it is made, `circle(1)`,
 until it says otherwise, as `Shape` does here; see
 [type.md](type.md#what-a-struct-or-a-union-is-of). It is `Comparable`
 once it says how. `===` is there from the start: two values are
@@ -324,8 +324,8 @@ fields.
 ```typescript
 union Shape { .circle(I64), .square(I64) }
 
-extend Shape:Printable {
-  let .text():Text {
+extend Shape:Textable {
+  let .toText():Text {
     match self {
       .circle(r) => `circle of ${r}`,
       .square(s) => `square of ${s}`,

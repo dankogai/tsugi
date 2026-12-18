@@ -198,7 +198,7 @@ let main() {
 
 ## Text
 
-`date.text()`, which is what `say` writes, is the date in
+`date.toText()`, which is what `say` writes, is the date in
 [ISO 8601](https://www.rfc-editor.org/rfc/rfc3339), in UTC:
 `2026-12-11T09:30:00Z`. `date.toISOString()` is the same under
 JavaScript's name.
@@ -291,7 +291,7 @@ Read, by `Date::parse(text)` and `Date(string: text)`, which take a
 | `a < b`, `a == b`    | whether `a` is the earlier; the same moment      |
 | `date.hashValue`     | what makes it the key of a map                   |
 
-A `Date` is `Equatable`, `Comparable`, `Hashable` and `Printable`.
+A `Date` is `Equatable`, `Comparable`, `Hashable` and `Textable`.
 
 ```typescript
 let main() {

@@ -440,7 +440,7 @@ let ticket():I64 {
   served
 }
 
-let queue(number:I64 = ticket()):Bytes { 'number ' ++ number.text().bytes }
+let queue(number:I64 = ticket()):Bytes { 'number ' ++ number.toText().bytes }
 
 let Bytes.wrap(left:Bytes = '(', right:Bytes = ')'):Bytes {
   left ++ self ++ right
@@ -494,7 +494,8 @@ come in any order, and the ones not given take their defaults.
 
 ```typescript
 let box(width:I64, height:I64, depth:I64 = 1):Bytes {
-  width.text().bytes ++ 'x' ++ height.text().bytes ++ 'x' ++ depth.text().bytes
+  width.toText().bytes ++ 'x' ++ height.toText().bytes ++ 'x' ++
+    depth.toText().bytes
 }
 
 let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
@@ -573,7 +574,7 @@ let main() {
   else it is an error: `f(...xs)` of `let f(a:I64, b:I64)` too, since how many
   there are is known only when the program runs.
 - `xs` is any [sequence](Sequence.md). A map spreads into a map alone, and
-  `...m.array()` is its pairs.
+  `...m.toArray()` is its pairs.
 - `...` takes all that follows, up to the comma: `...a ++ b` is `...(a ++ b)`,
   and `...1 ... 3` is 1, 2 and 3.
 - `...3` is elsewhere the [range](Range.md#one-end) with no start. In

@@ -2,7 +2,7 @@
 // the integers of a fixed size; what only those have is asked of a
 // `FixedWidthInteger`.
 let odd<T:Integer>(x:T):Bool { x % T::fromI64(2) != T::fromI64(0) }
-let digits<T:Integer>(x:T):I64 { x.abs().text().bytes.count }
+let digits<T:Integer>(x:T):I64 { x.abs().toText().bytes.count }
 let read<T:Integer>(like:T, s:Bytes):T { T::parse(s) ?? like }
 
 // A signed integer is an integer: `%` and `fromI64` beside `-x`.

@@ -8,7 +8,7 @@ extend Pair:shapes.Container<I64> {
   let .size():I64 { 2 }
 }
 
-let show<T:Printable, C:shapes.Container<T>>(c:C) {
+let show<T:Textable, C:shapes.Container<T>>(c:C) {
   say(c.described('holds'))
   say(c.first)
 }

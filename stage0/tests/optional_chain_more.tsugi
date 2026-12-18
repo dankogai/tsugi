@@ -12,13 +12,13 @@ say(g?(5))
 say(log)
 let x:I64? = .some(6)
 f!(5)
-let y = if true { x?.text() } else { nil }
+let y = if true { x?.toText() } else { nil }
 say(y)
 say(x! / 2)
 let c = x!
 let d = x! % 4; say(c, d)
 if x! > 3 { say('big') }
-if x?.text() == .some(Text('6')) { say('six') }
+if x?.toText() == .some(Text('6')) { say('six') }
 let l = [1]^
 let q:[I64]^? = .some(l)
 q!^.push(2)
@@ -34,11 +34,11 @@ let u:U8? = .some(200)
 let v:U8 = u!
 say(v)
 async let later(n:I64):I64? { await sleep(0.001); .some(n) }
-say((await later(3))!, (await later(4))?.text())
+say((await later(3))!, (await later(4))?.toText())
 f?(await later(8) ?? 0)
 say(f?((await later(9))!))
 say(log)
-let word = match x { .some(_) => x!.text().bytes, nil => 'none' }
+let word = match x { .some(_) => x!.toText().bytes, nil => 'none' }
 say(word)
 say(!(x! == 6))
 for i in 0 ..< x! / 3 { print(i) }

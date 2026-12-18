@@ -1,8 +1,8 @@
 // A complex number is read from text as its parts are, if their type reads
 // any: here a Float64 in other clothes.
 struct Own { .x:F64 }
-extend Own:Printable {
-  let .text():Text { .x.text() }
+extend Own:Textable {
+  let .toText():Text { .x.toText() }
 }
 extend Own:Equatable { let .equals(y:Own):Bool { .x == y.x } }
 extend Own:Arithmetic {
@@ -72,7 +72,7 @@ extend Own {
 
 let main() {
   let z = Complex(real: Own(x: 1.5), imag: Own(x: -0.25))
-  say('0: ', Complex<Own>(z.text()) == z, ' ', Complex<Own>(z.hex) == z)
+  say('0: ', Complex<Own>(z.toText()) == z, ' ', Complex<Own>(z.hex) == z)
   say('1: ', Complex<Own>('((1.5)+(0.25).i)'))
   say('2: ', Complex<Own>('((1.5)(2).i)'))
   say('3: ', Complex<Own>('(1e+5-2e-3.i)'))

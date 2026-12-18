@@ -19,7 +19,7 @@ extend stores.Stored<E:Equatable> {
 trait Listed {
   let .listed():Bytes
 }
-extend Tape<T:Printable>:Listed {}
+extend Tape<T:Textable>:Listed {}
 extend stores.Shelf:Listed {}
 
 let shown<L:Listed>(x:L):Bytes { '<' ++ x.listed() ++ '>' }

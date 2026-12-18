@@ -2,4 +2,4 @@
 use config
 export let double = config.value * 2
 let third = config.note('other')
-export let describe():Bytes { 'other has ' ++ double.text().bytes }
+export let describe():Bytes { 'other has ' ++ double.toText().bytes }

@@ -30,7 +30,7 @@ let main() {
   say(s[0...0] ++ s[5...5])
 
   // Every place, by number.
-  for i in 0..<s.count { print(String('[') ++ s[i].text() ++ String(']')) }
+  for i in 0..<s.count { print(String('[') ++ s[i].toText() ++ String(']')) }
   say('')
 
   // Flags are one character each, of two code points.

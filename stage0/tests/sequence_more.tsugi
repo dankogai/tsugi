@@ -30,7 +30,7 @@ let main() {
   say(['k': 2].first)
   say(naturals().first)
   say(xs.first ?? 0)
-  if let pair = ['a': 1].first { say(pair.key ++ pair.value.text().bytes) }
+  if let pair = ['a': 1].first { say(pair.key ++ pair.value.toText().bytes) }
 
   // shift
   say(xs.shift())
@@ -78,7 +78,7 @@ let main() {
 
   // The same of a lazy sequence are lazy.
   let seen = xs.lazy.map { n in
-    print('<' ++ n.text().bytes ++ '>')
+    print('<' ++ n.toText().bytes ++ '>')
     n
   }
   let rest = seen.shift()
@@ -86,19 +86,19 @@ let main() {
   let pairs = seen.zip('ab')
   let counted = seen.enumerated()
   say('made')
-  say(rest.prefix(2).array())
-  say(low.array())
-  say(pairs.array())
-  say(counted.prefix(1).array())
+  say(rest.prefix(2).toArray())
+  say(low.toArray())
+  say(pairs.toArray())
+  say(counted.prefix(1).toArray())
   say(seen.first)
 
   // Without an end.
   let n = naturals().lazy
   say(n.shift().shift().first)
-  say(naturals().lazy.map { $0 * $0 }.prefix(while: { $0 < 30 }).array())
-  say(naturals().lazy.zip(naturals().lazy.shift()).prefix(3).array())
-  say(naturals().lazy.zip('xy').array())
-  say(naturals().lazy.filter { $0 % 5 == 0 }.enumerated().prefix(3).array())
+  say(naturals().lazy.map { $0 * $0 }.prefix(while: { $0 < 30 }).toArray())
+  say(naturals().lazy.zip(naturals().lazy.shift()).prefix(3).toArray())
+  say(naturals().lazy.zip('xy').toArray())
+  say(naturals().lazy.filter { $0 % 5 == 0 }.enumerated().prefix(3).toArray())
   let squares = naturals().lazy.map { $0 * $0 }
   for (i, sq) in squares.enumerated() {
     if i == 3 {

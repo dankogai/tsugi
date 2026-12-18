@@ -125,10 +125,10 @@ let main() {
 | `Byte(n)`  | `Byte`  | the same of any integer; traps unless 0 to 255      |
 | `Byte('a')` | `Byte` | the byte that a literal of one byte is              |
 | `I64(b)`   | `Int64` | the number as any integer type: `U8(b)`, `U32(b)`   |
-| `b.text()` | `Text`  | the one byte, which is also what `say(b)` writes; ASCII only |
+| `b.toText()` | `Text`  | the one byte, which is also what `say(b)` writes; ASCII only |
 | `b.u8.bits` | `Bits<UInt8>` | the eight bits of its number as Bools, the lowest first |
 
-- A `Byte` is `Equatable`, `Comparable`, `Hashable` and `Printable`, so
+- A `Byte` is `Equatable`, `Comparable`, `Hashable` and `Textable`, so
   bytes can be compared, sorted, and be the keys of a map or the
   elements of a set.
 - A literal of one byte is a `Byte` where one is wanted: in
@@ -285,9 +285,9 @@ let main() {
 ```typescript
 let main() {
   let n = 42
-  say("0: ", 'n is ' ++ n.text().bytes)
-  say("1: ", 'pi is about ' ++ 3.14.text().bytes)
-  say("2: ", 'ready: ' ++ true.text().bytes)
+  say("0: ", 'n is ' ++ n.toText().bytes)
+  say("1: ", 'pi is about ' ++ 3.14.toText().bytes)
+  say("2: ", 'ready: ' ++ true.toText().bytes)
   say("3: ", Int64::parse('42') ?? 0)
   say("4: ", F64('2.5e3'))
 }
@@ -301,14 +301,14 @@ let main() {
 4: 2500.0
 ```
 
-Everything `Printable` has `x.text()`, a [`Text`](Text.md), which is
-what `say(x)` writes; `x.text().bytes` is its UTF-8, to join to Bytes.
+Everything `Textable` has `x.toText()`, a [`Text`](Text.md), which is
+what `say(x)` writes; `x.toText().bytes` is its UTF-8, to join to Bytes.
 [`I64(text)`](Integers.md#to-and-from-other-types),
 [`F64(text)`](FloatingPoint.md#reading-f64text) and the like read numbers
 back, and [`Int64::parse`](Integers.md) one that may not be there.
 
 Bytes need not be UTF-8, so the text of Bytes is only for ASCII: `say`,
-`print`, `bs.text()` and `Text(bs)` trap on a byte past `~`, 0x7e.
+`print`, `bs.toText()` and `Text(bs)` trap on a byte past `~`, 0x7e.
 Write such Bytes as `bs.escape()`, or make a Text of their UTF-8 with
 `Text::fromUTF8(bs)`.
 
@@ -512,4 +512,4 @@ let main() {
 | --------------- | ------------------------------------------ |
 | `s[i]`          | `i` is negative or not less than `s.count` |
 | `s.slice(a, b)`, `s[a ..< b]` | not `0 <= a <= b <= s.count` |
-| `say(s)`, `s.text()`, `Text(s)` | a byte of `s` is past `~`, 0x7e            |
+| `say(s)`, `s.toText()`, `Text(s)` | a byte of `s` is past `~`, 0x7e            |

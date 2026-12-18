@@ -3,7 +3,7 @@
 // and `unshift` puts some before the first. An array is searched for an
 // element, or for one that a function is true of, from either end.
 let show(var w:World, src:Bytes) {
-  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).toText().bytes))
 }
 let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
 

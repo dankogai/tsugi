@@ -38,7 +38,7 @@ let main() {
 | `Any(x)`     | `Any`   | holds `x`, a value of any type, with its type  |
 | `a as T`     | `T?`    | what `a` holds, if it is a `T`; or else `nil`  |
 | `a.typeName` | `Bytes` | the name of its type, as `T.name` gives it     |
-| `a.text()`   | `Text`  | what `a` holds, as `say` writes it             |
+| `a.toText()` | `Text`  | what `a` holds, as `say` writes it             |
 
 - Nothing becomes an `Any` by itself: `Any(x)` is always written, as
   `.some(x)` is for an optional. `let xs:[Any] = [1, "a"]` is an error.
@@ -139,7 +139,7 @@ A function that takes a value of any type takes a `T`, and asks of it
 what it needs: here, that it can be written.
 
 ```typescript
-let shown<T:Printable>(label:Text, x:T):Text { `${label} = ${x}` }
+let shown<T:Textable>(label:Text, x:T):Text { `${label} = ${x}` }
 
 let main() {
   say(shown("n", 42))
@@ -162,7 +162,7 @@ is `nil` where it is asked for.
 ```typescript
 let main() {
   let settings = JSON::parse(`{"name": "tsugi", "port": 8080}`)
-  say("0: ", settings["name"].string ?? "none")
+  say("0: ", settings["name"].text ?? "none")
   say("1: ", settings["port"].number ?? 0.0)
   say("2: ", settings["debug"].bool ?? false)
 }

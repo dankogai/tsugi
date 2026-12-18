@@ -35,7 +35,7 @@ struct Duration { .seconds:Float64 }
 
 - A day is 24 hours, 86400 seconds, as it is to a `Date`. Nothing is
   larger: a month and a year are of no one length.
-- It is `Equatable`, `Comparable`, `Hashable` and `Printable`.
+- It is `Equatable`, `Comparable`, `Hashable` and `Textable`.
 
 ## Making one
 
@@ -200,7 +200,7 @@ let main() {
 
 ## Text
 
-`d.text()`, which is what `say` writes, is the duration as
+`d.toText()`, which is what `say` writes, is the duration as
 [ISO 8601](https://www.rfc-editor.org/rfc/rfc3339#appendix-A) has it:
 `P`, the days and `D` if there are any, and after `T` the hours with
 `H`, the minutes with `M` and the seconds with `S`.

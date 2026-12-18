@@ -125,9 +125,11 @@ let main() {
 let main() {
   let names = ['ada', 'bob']
   for name in names { say("0: ", name) }
-  for i in 0 ..< names.count { say("1: ", i.text().bytes ++ ': ' ++ names[i]) }
+  for i in 0 ..< names.count {
+    say("1: ", i.toText().bytes ++ ': ' ++ names[i])
+  }
   let pairs = [('x', 1), ('y', 2)]
-  for (key, value) in pairs { say("2: ", key ++ '=' ++ value.text().bytes) }
+  for (key, value) in pairs { say("2: ", key ++ '=' ++ value.toText().bytes) }
   var queue = [3]
   for n in queue {
     if n > 0 { queue.push(n - 1) }
@@ -201,7 +203,7 @@ let main() {
 4: some('first')
 ```
 
-`[T]` is `Equatable`, `Comparable`, `Printable` and `Hashable` when `T`
+`[T]` is `Equatable`, `Comparable`, `Textable` and `Hashable` when `T`
 is: equal when the length and elements are, ordered element by element
 with a prefix coming first, and printed as `[a, b, c]`. A `Text` in it is
 printed between double quotes and `Bytes` between single quotes, as a

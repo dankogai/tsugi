@@ -2,10 +2,10 @@
 // extension gives them: each call settles them anew.
 trait Wrap {
   let .wrap<U>(u:U):[U]
-  let .shown<U:Printable>(u:U):Bytes
+  let .shown<U:Textable>(u:U):Bytes
   let .pair<A, B>(a:A, b:B):(B, A)
   let ::made<U>(u:U):(Self, U)
-  var .keep<U:Printable>(u:U)
+  var .keep<U:Textable>(u:U)
 }
 
 // What the trait's extension gives calls what it asks for.
@@ -18,10 +18,10 @@ struct Note { .text:Bytes }
 // The names of the type parameters are the extension's to choose.
 extend Note:Wrap {
   let .wrap<V>(v:V):[V] { [v] }
-  let .shown<V:Printable>(v:V):Bytes { .text ++ '=' ++ v.text().bytes }
+  let .shown<V:Textable>(v:V):Bytes { .text ++ '=' ++ v.toText().bytes }
   let .pair<X, Y>(x:X, y:Y):(Y, X) { (y, x) }
   let ::made<V>(v:V):(Note, V) { (Note('made'), v) }
-  var .keep<V:Printable>(v:V) { .text = .text ++ '+' ++ v.text().bytes }
+  var .keep<V:Textable>(v:V) { .text = .text ++ '+' ++ v.toText().bytes }
 }
 
 // A generic type, whose own parameter is named as the trait's function
@@ -34,7 +34,7 @@ extend Box<U>:Wrap {
   let .shown<V>(v:V):Bytes { 'a box' }
   let .pair<X, Y>(x:X, y:Y):(Y, X) { (y, x) }
   let ::made<V>(v:V):(Box<U>, V) { (Box([]), v) }
-  var .keep<V:Printable>(v:V) { }
+  var .keep<V:Textable>(v:V) { }
 }
 
 let both<T:Wrap, U>(t:T, u:U):[U] { t.wrap(u) }
@@ -74,11 +74,11 @@ let beside<S:Source<E>, E>(s:S):[(E, Bool)] { s.with(Two(true, false)) }
 
 // A trait that refines one has its functions too.
 trait Loud: Wrap {
-  let .loud<U:Printable>(u:U):Bytes
+  let .loud<U:Textable>(u:U):Bytes
 }
 
 extend Note:Loud {
-  let .loud<U:Printable>(u:U):Bytes { .shown(u) ++ '!' }
+  let .loud<U:Textable>(u:U):Bytes { .shown(u) ++ '!' }
 }
 
 let heard<T:Loud>(t:T):Bytes { t.loud(7) ++ ' ' ++ t.shown(8) }

@@ -33,9 +33,9 @@ let showTok(t:lexer.Tok):Bytes {
   let quoted = t.kind == .strLit || t.kind == .textLit ||
     t.kind == .tmplHead || t.kind == .tmplMid || t.kind == .tmplTail
   let text = if quoted { dump.hex(t.text) } else { t.text }
-  let fix = if t.fix == .unset { '' } else { ' ' ++ t.fix.text().bytes }
-  t.pos.line.text().bytes ++ ':' ++ t.pos.col.text().bytes ++ ' ' ++
-    t.kind.text().bytes ++ ' ' ++ text ++ fix
+  let fix = if t.fix == .unset { '' } else { ' ' ++ t.fix.toText().bytes }
+  t.pos.line.toText().bytes ++ ':' ++ t.pos.col.toText().bytes ++ ' ' ++
+    t.kind.toText().bytes ++ ' ' ++ text ++ fix
 }
 
 // The version of tsugi, as Semantic Versioning has it: `-dev` until the
@@ -60,7 +60,7 @@ let build(file:Bytes, target:Bytes, js:Bool) {
   let info = check.check(var program)
   let wat = emit.emit(program, info)
   if let .err(why) = writeFile(target, assemble.assemble(wat)) {
-    eprint(ast.shown(target ++ ': cannot write: ' ++ why.text().bytes), '\n')
+    eprint(ast.shown(target ++ ': cannot write: ' ++ why.toText().bytes), '\n')
     exit(1)
   }
 }
@@ -128,7 +128,7 @@ let main() {
       }
     }
     .err(why) => {
-      eprint(ast.shown(file ++ ': cannot read: ' ++ why.text().bytes), '\n')
+      eprint(ast.shown(file ++ ': cannot read: ' ++ why.toText().bytes), '\n')
       exit(1)
     }
   }

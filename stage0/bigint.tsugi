@@ -502,7 +502,7 @@ extend BigInt {
     .some(bigMake(neg, limbs))
   }
 
-  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
+  let .toTextRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
     checkRadix(radix)
     let digits = bigDigits(._limbs, radix)
     bigNumberText(._negative, .isZero, digits, radix, sign, prefix)

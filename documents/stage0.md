@@ -402,7 +402,7 @@ types in place of its parameters.
 
 **Tuples.** A tuple of n members is a value of the generic struct
 `Tuple`n that core declares, for n from 2 to 8, with the fields `_0`,
-`_1` and so on, and core's extensions make it `Printable`, `Equatable`,
+`_1` and so on, and core's extensions make it `Textable`, `Equatable`,
 `Comparable` and `Hashable`. So nothing after the checker knows of
 tuples. The parser reads `(A, B)` as the type `Tuple2<A, B>` marked as
 the standard one, `(a, b)` as a constructor of that name, and `t.0` as
@@ -571,13 +571,13 @@ reads `[a:, b:]` as that constructor.
 
 **The spread** `...xs` is a unary node, `spread`, which the parser makes only
 among arguments and in brackets, and which the checker takes away:
-`[a, ...xs, b]` becomes `[a] ++ xs ++ [b]` in a block, and `xs.array()` stands
+`[a, ...xs, b]` becomes `[a] ++ xs ++ [b]` in a block, and `xs.toArray()` stands
 for a sequence that is no array. A variadic call is such an array already. A
 map that is spread into a map becomes a call of `mapSetAll`.
 
 **Operators and `print`** are duties too: `a == b` records that the operands'
 type must implement `core.Equatable`, an ordering `core.Comparable`, `say(x)`
-`core.Printable`. The emitter, which sees concrete types, emits an instruction
+`core.Textable`. The emitter, which sees concrete types, emits an instruction
 for numbers, `Bool` and `Bytes` and a call to the extension for everything else.
 A bare name that the module does not define itself falls back to a standard
 trait, type or function.
@@ -696,13 +696,13 @@ to that extension's function instead.
 | function `f`                       | `$f`                                     |
 | function `f` of module `m`         | `$m.f`                                   |
 | `length` at `Int64`                | `$length<Int64>`                         |
-| union, and its choice `.c`           | `$T`, `$T.c`                             |
+| union, and its choice `.c`         | `$T`, `$T.c`                             |
 | function type                      | `$fn<A\|B:R>`, code type `$fn<A\|B:R>.code` |
-| `text` of `Point`, of a `List<Bool>` | `$Point::text`, `$List::text<Bool>`    |
+| `text` of `Point`, of a `List<Bool>` | `$Point::toText`, `$List::toText<Bool>`    |
 | closure number 0 inside `$f`       | `$f%fn0`, and `$f%fn0.env` if it captures |
 | wrapper making `$f` a value        | `$f%clo`                                 |
 | top-level variable `x`             | global `$x`, initializer `$x%init`       |
-| array helpers                      | `$[Int64].get`, `.set`, `.slice`, ... |
+| array helpers                      | `$[Int64].get`, `.set`, `.slice`, ...    |
 | runtime functions                  | `$%rt.print_int`, ...                    |
 
 `%` cannot appear in a tsugi name, so the compiler's own names never collide
@@ -774,7 +774,7 @@ puts the 0 after an expression of type `Unit` whose value is stored or
 passed, and drops it where one is read back.
 
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Equatable`,
-`Comparable` and `Printable` with their extensions for the built-in types, `Option`, `Hashable` and `Dict`,
+`Comparable` and `Textable` with their extensions for the built-in types, `Option`, `Hashable` and `Dict`,
 `Result`, `FileError`,
 `input`, `args`, `readFile`, `writeFile`, `print`, `say`, `warn` and `eprint`,
 the text functions (`find`, `split`, `Int64::parse` and so on), printing a float

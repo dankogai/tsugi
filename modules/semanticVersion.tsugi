@@ -95,8 +95,8 @@ extend SemanticVersion {
 }
 
 // As it is written: `1.2.3-beta.2+build.7`.
-extend SemanticVersion:Printable {
-  let .text():Text {
+extend SemanticVersion:Textable {
+  let .toText():Text {
     var out = `${self.major}.${self.minor}.${self.patch}`
     if self.prerelease.count > 0 {
       out ++= "-" ++ semverJoined(self.prerelease)

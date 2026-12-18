@@ -2324,9 +2324,13 @@ export function emit(program: Program, info: Info): string {
           loops.push({ brk, cont, name: e.label });
           const inner = body(e.body);
           loops.pop();
-          return "(block " + brk + " (loop " + cont + " (br_if " + brk +
+          const code = "(block " + brk + " (loop " + cont + " (br_if " + brk +
             " (i32.eqz " + expr(e.cond) + ")) " + inner + " (br " + cont +
             ")))";
+          // A `while true` that is never left is whatever is wanted of it.
+          return ty.k === "unit"
+            ? code
+            : "(block" + result(ty) + " " + code + " (unreachable))";
         }
         case "break":
           return "(br " + loop(e.label).brk + ")";

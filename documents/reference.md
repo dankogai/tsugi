@@ -1521,6 +1521,7 @@ however they are written.
 | `if var p = e { a }`                   | the same, with each name `p` binds a `var`                   |
 | `match e { pattern => expr, ... }`     | the first arm whose pattern fits                             |
 | `while c { body }`                     | no value; repeats while `c` holds                            |
+| `while true { body }`                  | no value, or if no `break` leaves it, any: it never ends     |
 | `while let p = e { body }`             | no value; repeats while `e`, worked out each time, fits `p`  |
 | `for x in xs { body }`                 | no value; `x` is each item of an `Array` or `Bytes` in turn  |
 | `for (a, b) in xs { body }`            | no value; `a` and `b` are the members of each tuple in turn  |
@@ -1587,6 +1588,26 @@ About loops:
 
 `return`, `break` and `continue` never produce a value, so they fit wherever
 any type is expected: `let n = if ok { x } else { return 0 };`.
+
+Nor does a `while true` that no `break` leaves: it never goes on to what
+is after it, so a function may end in one, and a `return` is what leaves
+it. Only the literal `true` counts, and only a `break` that leaves this
+loop, as the innermost or by its name.
+
+```typescript
+let firstOver(xs:[I64], n:I64):I64 {
+  var i = 0
+  while true {
+    if xs[i] > n { return xs[i] }
+    i += 1
+  }
+}
+let main() { say(firstOver([1, 5, 9], 4)) }
+```
+
+```text
+5
+```
 
 `else if` chains as usual. After `=>` braces hold the statements of the arm,
 and the comma after them may be omitted; they are a function there only if

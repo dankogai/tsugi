@@ -2729,6 +2729,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // each enclosing lambda): its return type and how many loops deep we are.
   const rets: Type[] = [sig.ret];
   const loops: string[][] = [[]];
+  // Beside each loop of `loops`, whether a `break` leaves it.
+  const broken: boolean[][] = [[]];
   // Every binding, to reject the ones that turn out to hold no value.
   const bound: { ty: Type; pos: Pos }[] = [];
 
@@ -5848,6 +5850,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         selves.push(made);
         rets.push(ret);
         loops.push([]);
+        broken.push([]);
         pushScope();
         // A function declared in a body knows its own name.
         if (e.name !== undefined) {
@@ -5871,6 +5874,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         scopes.pop();
         rets.pop();
         loops.pop();
+        broken.pop();
         e.captures = [...capturing.pop()!.values()];
         selves.pop();
         e.id = lambdaCount++;
@@ -7213,6 +7217,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(e.pos, "a loop named `" + e.label + "` is already around this");
         }
         around.push(e.label ?? "");
+        const left = broken[broken.length - 1];
+        left.push(false);
         const t = expr(e.body, undefined, true);
         around.pop();
         if (!unify(t, UNIT)) {
@@ -7221,6 +7227,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             "loop body leaves an unused value of type " + showType(t) +
               "; add `;`",
           );
+        }
+        // `while true` that no `break` leaves never goes on to the next
+        // thing, as `return` does not.
+        if (!left.pop()! && e.cond.k === "bool" && e.cond.value) {
+          return diverge();
         }
         return UNIT;
       }
@@ -7233,6 +7244,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           e.label !== undefined && !loops[loops.length - 1].includes(e.label)
         ) {
           fail(e.pos, "no loop named `" + e.label + "` is around this");
+        }
+        if (e.k === "break") {
+          const around = loops[loops.length - 1];
+          const left = broken[broken.length - 1];
+          left[
+            e.label === undefined ? around.length - 1 : around.indexOf(e.label)
+          ] = true;
         }
         return diverge();
       case "for": {

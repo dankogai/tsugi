@@ -316,3 +316,7 @@ let main() {
 1: some("minus zero") some("the same NaN")
 2: [+1.5:, -1.5:, +0.0:, nan:]
 ```
+
+A float in a key is hashed so too: a `SION` or a `JSON` of a number, a
+`Date` and a `Duration` of `0.0` and of `-0.0` are two keys, and of any
+NaN one.

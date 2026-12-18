@@ -12326,6 +12326,8 @@ struct Checker {
   .rets:[ast.Type],
   .scopes:[Scope],
   .loops:[[Bytes]],
+  // Beside each loop of `.loops`, whether a `break` leaves it.
+  .broken:[[Bool]] = [[]],
   .duties:[Duty] = [],
   // Those whose trait has parameters and whose type is not yet known.
   // Once it is, the trait\'s arguments follow from it: the `Element` of a
@@ -14859,8 +14861,10 @@ e) {
           }
         }
         .loops[around].push(label ?? \'\')
+        .broken[around].push(false)
         let t = .expr(var body, nil, true)
         .loops[around].pop()
+        let left = .broken[around].pop()
         if !unify(t, .unitTy) {
           ast.fail(
             body.pos,
@@ -14868,7 +14872,13 @@ e) {
               \'; add `;`\',
           )
         }
-        .unitTy
+        // `while true` that no `break` leaves never goes on to the next
+        // thing, as `return` does not.
+        let always = match cond.node {
+          .boolExpr(value) => value,
+          _ => false,
+        }
+        if always && !left { diverge() } else { .unitTy }
       }
       .breakExpr(label) => .jump(e, \'break\', label),
       .continueExpr(label) => .jump(e, \'continue\', label),
@@ -16341,6 +16351,7 @@ a
     .selves.push(made)
     .rets.push(result)
     .loops.push([])
+    .broken.push([])
     .pushScope()
     // A function declared in a body knows its own name.
     let nameLocal = if name == \'\' {
@@ -16379,6 +16390,7 @@ a
     .scopes.pop()
     .rets.pop()
     .loops.pop()
+    .broken.pop()
     var captures:[ast.Capture] = []
     for b in .capturing.pop().values() {
       captures.push(ast.Capture { local: b.local, ty: b.ty })
@@ -18211,7 +18223,7 @@ t))
     t
   }
 
-  let .jump(e:ast.Expr, word:Bytes, label:Bytes?):ast.Type {
+  var .jump(e:ast.Expr, word:Bytes, label:Bytes?):ast.Type {
     let around = .loops[.loops.count - 1]
     if around.count == 0 {
       ast.fail(e.pos, \'`\' ++ word ++ \'` outside of a loop\')
@@ -18220,6 +18232,15 @@ t))
       if !ast.has(around, name) {
         ast.fail(e.pos, \'no loop named `\' ++ name ++ \'` is around this\')
       }
+    }
+    if word == \'break\' {
+      let at = .broken.count - 1
+      let i = if let name = label {
+        ast.indexOf(around, name)
+      } else {
+        around.count - 1
+      }
+      if i >= 0 { .broken[at][i] = true }
     }
     diverge()
   }

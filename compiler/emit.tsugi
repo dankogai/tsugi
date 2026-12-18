@@ -2335,9 +2335,12 @@ extend Code {
         .loops.push(Loop { brk: brk, cont: cont, name: label })
         let inner = .body(body)
         .loops.pop()
-        '(block ' ++ brk ++ ' (loop ' ++ cont ++ ' (br_if ' ++ brk ++
-          ' (i32.eqz ' ++ .expr(cond) ++ ')) ' ++ inner ++ ' (br ' ++ cont ++
-          ')))'
+        let code = '(block ' ++ brk ++ ' (loop ' ++ cont ++ ' (br_if ' ++
+          brk ++ ' (i32.eqz ' ++ .expr(cond) ++ ')) ' ++ inner ++ ' (br ' ++
+          cont ++ ')))'
+        // A `while true` that is never left is whatever is wanted of it.
+        if ast.isUnit(ty) { return code }
+        '(block' ++ .em^.result(ty) ++ ' ' ++ code ++ ' (unreachable))'
       }
       .breakExpr(label) => '(br ' ++ .loop(label).brk ++ ')',
       .continueExpr(label) => '(br ' ++ .loop(label).cont ++ ')',

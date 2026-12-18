@@ -282,7 +282,9 @@ let main() {
 Two values are `==` when they are of one kind and hold the same: arrays
 in the same order, dictionaries whatever the order of their keys. A
 `SION` is [`Hashable`](Map.md), which is what lets one be a key, of a
-dictionary of its own or of any [map](Map.md).
+dictionary of its own or of any [map](Map.md). A float of `0.0` and one of
+`-0.0` are two keys, though they are `==`, as
+[float keys](Map.md#float-keys) are.
 
 ```typescript
 let main() {

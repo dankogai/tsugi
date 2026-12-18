@@ -1,5 +1,7 @@
+// A loop that may end, as one on a condition may, goes on to what is
+// after it: here nothing, where an Int64 is wanted.
 let f(n:I64):I64 {
-  while true {
+  while n > 0 {
     return n;
   }
 }

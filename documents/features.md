@@ -344,7 +344,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   (`for (k, v) in m`), a set or any other `Sequence`, and over integers
   with `for i in 0 ..< n` (or `0 ... n` to include `n`), a
   [range](Range.md) like any other;
-  `while cond { ... }`;
+  `while cond { ... }`, and `while true { ... }`, which a function may end
+  in when no `break` leaves it;
   `break` and `continue`, which can name the loop they mean:
   `outer: for ... { ... break outer ... }`
 - `return` and `return value`, which leave the innermost function

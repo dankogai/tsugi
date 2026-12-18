@@ -1974,3 +1974,9 @@ in TODO.md, would change.
 `Bytes`, arrays of those", and now says floats and `Text` and tuples
 too, with `Dictionary` and `Hash` beside `Map`, and a line of Swift's
 names for what kind of number a float is.
+
+"Fix `what is left` first." Two things were: a `while true` that no
+`break` leaves now never goes on, as `return` does not, so a function may
+end in one with no dummy value after it; and a `SION`, a `JSON`, a `Date`
+and a `Duration` hash their float as a `Float64` does, the two zeros two
+keys and every NaN one, as Dan had it of floats: "`+0 !== -0`".

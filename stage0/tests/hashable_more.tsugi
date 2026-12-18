@@ -1,6 +1,7 @@
 // An optional, a result, a range, a JSON, a regular expression, a Gaussian
 // integer and `()` are Hashable, of Hashable parts, so each can be an
-// element of a set and a key of a map; equal ones hash alike.
+// element of a set and a key of a map; equal ones hash alike, but for a
+// JSON of 0.0 and one of -0.0, which are two keys as the floats are.
 let same<T:Hashable>(a:T, b:T):Bool { a == b && a.hashValue == b.hashValue }
 
 let main() {

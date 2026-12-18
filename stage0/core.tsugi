@@ -21760,10 +21760,9 @@ extend Date:Comparable {
   let .less(b:Date):Bool { .epoch < b.epoch }
 }
 
+// As a Float64's: the two zeros apart, and every NaN alike.
 extend Date:Hashable {
-  let .hashValue:I64 {
-    if .epoch == 0.0 { 0 } else { .epoch.bits() &* 0x100000001b3 }
-  }
+  let .hashValue:I64 { .epoch.hashValue &* 0x100000001b3 }
 }
 
 // ---- Duration ----
@@ -22007,10 +22006,9 @@ extend Duration:Comparable {
   let .less(b:Duration):Bool { .seconds < b.seconds }
 }
 
+// As a Float64's: the two zeros apart, and every NaN alike.
 extend Duration:Hashable {
-  let .hashValue:I64 {
-    if .seconds == 0.0 { 0 } else { .seconds.bits() &* 0x100000001b3 }
-  }
+  let .hashValue:I64 { .seconds.hashValue &* 0x100000001b3 }
 }
 
 // ---- JSON and SION ----
@@ -23262,11 +23260,6 @@ extend SION:Equatable {
   }
 }
 
-// The hash of a float: the two zeros are equal.
-let sionFloatHash(x:F64):I64 {
-  if x == 0.0 { 0 } else { x.bits() &* 0x100000001b3 }
-}
-
 extend SION:Hashable {
   let .hashValue:I64 {
     match self {
@@ -23274,7 +23267,7 @@ extend SION:Hashable {
       nil => 1,
       .bool(b) => if b { 3 } else { 2 },
       .int(n) => n &* 0x100000001b3 &+ 4,
-      .float(x) => sionFloatHash(x) &+ 5,
+      .float(x) => x.hashValue &* 0x100000001b3 &+ 5,
       .date(x) => x.hashValue &+ 6,
       .string(s) => s.hashValue &+ 7,
       .data(b) => b.hashValue &+ 8,
@@ -23296,15 +23289,15 @@ extend SION:Hashable {
   }
 }
 
-// As SION's: a number by its bits, the two zeros alike, and an object
-// whatever the order of its keys.
+// As SION's: a number as a Float64's, the two zeros apart and every NaN
+// alike, and an object whatever the order of its keys.
 extend JSON:Hashable {
   let .hashValue:I64 {
     match self {
       .error(_) => 0,
       nil => 1,
       .bool(b) => if b { 3 } else { 2 },
-      .number(x) => sionFloatHash(x) &+ 5,
+      .number(x) => x.hashValue &* 0x100000001b3 &+ 5,
       .string(s) => s.hashValue &+ 7,
       .array(items) => {
         var h = 10

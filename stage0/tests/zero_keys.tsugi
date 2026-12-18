@@ -1,0 +1,15 @@
+// The two zeros are two keys, and every NaN one, in whatever holds a float.
+let main() {
+  let s:[SION:I64] = [
+    SION.float(0.0): 1, SION.float(-0.0): 2,
+    SION.float(F64::nan): 3, SION.float(-F64::nan): 4,
+  ]
+  say(s.count)
+  let d:[Duration:I64] = [Duration(seconds: 0.0): 1, Duration(seconds: -0.0): 2]
+  say(d.count)
+  let t:[Date:I64] = [Date(epoch: 0.0): 1, Date(epoch: -0.0): 2]
+  say(t.count)
+  let j:[JSON:I64] = [JSON.number(0.0): 1, JSON.number(-0.0): 2]
+  say(j.count)
+  say([0.0:, -0.0:, F64::nan:, -F64::nan:].count)
+}

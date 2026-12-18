@@ -64,8 +64,6 @@ golden tests there. What is left before stage0 can go:
 - Struct patterns in `match`.
 - Full exhaustiveness checking. Nested patterns currently need a catch-all
   arm.
-- Knowing that `while true { ... }` never falls through, so a function ending
-  in one needs no dummy result.
 - More of [JavaScript modules](documents/JavaScript.md): `T?` for what
   may be `null` or `undefined`; a `Result` for a function that throws or
   a Promise that is rejected, which now end the program; a function of

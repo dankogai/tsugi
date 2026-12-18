@@ -14,6 +14,9 @@ that a program has to be changed too; this file will say how.
   `while let line = readLine() { ... }`, `while let .apply(f, a) = t`. As
   in `if let`, a bare name is `.some(name)`, `_` asks only whether there is
   a value, and `while var` binds a `var`.
+- A `while true` that no `break` leaves never goes on to what is after it,
+  as `return` does not, so a function may end in one with no value after
+  it for show.
 - A float says what kind of number it is, as Swift's `Double` does:
   `x.isZero`, `isFinite`, `isInfinite`, `isNaN`, `isSignalingNaN`,
   `isNormal`, `isSubnormal`, `isCanonical` and `floatingPointClass`; and
@@ -28,7 +31,8 @@ that a program has to be changed too; this file will say how.
   `0.0` and `-0.0` are two keys and every NaN is one: a map takes two keys
   for one when their hashes are the same and they are `==`, or neither is
   `==` to itself. A float key is written with its sign,
-  `[+0.0:, -0.0:, nan:]`.
+  `[+0.0:, -0.0:, nan:]`. A `SION` or a `JSON` of a number, a `Date` and
+  a `Duration` hash their float so too; they took the two zeros for one.
 
 ### Fixed
 

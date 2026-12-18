@@ -17,7 +17,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 |                                | `&+` `&-`                        | integers, any type with `plusNocheck`, `minusNocheck` | the same, wrapping around |
 |                                | `++`                             | `Bytes`, `[T]`        | one after the other                   |
 |                                | `\|` `~`                         | `Int64`, sets         | bitwise or, exclusive or              |
-|                                | `<\|` `\|>`                      | maps                  | both, and [whose value wins](Map.md#merging) |
+|                                | `<\|` `\|>`                      | maps                  | both, and [whose value wins](Dict.md#merging) |
 | `MultiplicationPrecedence`     | `*` `/`                          | numbers, any type with `times`, `div` | product, quotient     |
 |                                | `%`                              | numbers, any type with `rem` | remainder                      |
 |                                | `&*` `&/`                        | integers, any type with `timesNocheck`, `divNocheck` | the same, wrapping around |
@@ -368,7 +368,7 @@ or else `b`, which is worked out only then. After an optional, `a!` is its
 value for certain, and `a?.name` asks for more of it if there is one: both are
 in [Optional.md](Optional.md#asking-for-more-e).
 
-`a <| b` is a new [map](Map.md#merging) of the entries of both. Of a key that
+`a <| b` is a new [map](Dict.md#merging) of the entries of both. Of a key that
 both have, the value is that of `b`, and with `a |> b` that of `a`: the arrow
 comes from the map whose value it is.
 

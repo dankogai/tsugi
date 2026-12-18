@@ -739,7 +739,7 @@ export let showType(t:Type):Bytes {
         return if isFn(args[0]) { \'(\' ++ inner ++ \')^\' } else { inner ++ \'\
 ^\' }
       }
-      if name == \'core.Map\' {
+      if name == \'core.Dict\' {
         return \'[\' ++ showType(args[0]) ++ \':\' ++ showType(args[1]) ++ \']\
 \'
       }
@@ -1214,6 +1214,9 @@ export struct CtorDecl {
   .fields:[TypeExpr],
   .names:[Bytes] = [],
   .defaults:[Bytes?] = [],
+  // `.old = .new` in a union: another name for the choice `.new`, which
+  // makes it and matches it as `.new` does. Kept apart from the choices.
+  .aliasOf:Bytes = \'\',
 }
 
 // `default`: the hidden function that makes the field\'s default value.
@@ -1238,6 +1241,8 @@ export struct TypeDecl {
   .isStruct:Bool,
   .fields:[FieldDecl] = [],
   .ctors:[CtorDecl] = [],
+  // `.old = .new`: each with `aliasOf` set.
+  .aliases:[CtorDecl] = [],
   // Declared as an `enum`, whose equality is the one derived for it.
   .isEnum:Bool = false,
   // Declared `recursive struct` or `recursive union`: it may hold a value
@@ -5096,7 +5101,7 @@ xt)
   }
 
   var .typeAtom(key:Bool):ast.TypeExpr {
-    // `[T]` is `Array<T>`, `[K:V]` is `Map<K, V>` and `[T:]` is `Set<T>`.
+    // `[T]` is `Array<T>`, `[K:V]` is `Dict<K, V>` and `[T:]` is `Set<T>`.
     if .isOp(\'[\') {
       let pos = .next().pos
       let first = .typeIn(true)
@@ -5108,7 +5113,7 @@ xt)
         .op(\']\')
         return .namedType(
           pos: pos,
-          name: \'Map\',
+          name: \'Dict\',
           args: [first, value],
           std: true,
         )
@@ -6446,7 +6451,7 @@ ion
       ast.fail(.tok().pos, \'an `enum` has no type parameters; use `union`\')
     }
     let tparams:[ast.TypeParam] = if enumerated { [] } else { .typeParams() }
-    let ctors = .list(\'{\', \'}\', {
+    let all = .list(\'{\', \'}\', {
       // A choice is declared as it is matched: `.some(T)`, or `nil`.
       if .tok().kind == .upper || .tok().kind == .lower {
         ast.fail(
@@ -6466,6 +6471,17 @@ ion
           c.pos,
           \'a choice cannot be called `name`, which every type has\',
         )
+      }
+      if c.kind == .lower && .isOp(\'=\') {
+        .next()
+        .op(\'.\')
+        let of = .expect(.lower, \'the name of a choice\')
+        return ast.CtorDecl {
+          name: c.text,
+          pos: c.pos,
+          fields: [],
+          aliasOf: of.text,
+        }
       }
       if enumerated && .isOp(\'(\') {
         ast.fail(
@@ -6501,6 +6517,8 @@ ion
         defaults: defaults,
       }
     })
+    let ctors = all.filter { $0.aliasOf == \'\' }
+    let aliases = all.filter { $0.aliasOf != \'\' }
     if enumerated {
       if ctors.count == 0 {
         ast.fail(pos, \'an `enum` needs at least one value\')
@@ -6517,6 +6535,7 @@ ion
       tparams: tparams,
       isStruct: false,
       ctors: ctors,
+      aliases: aliases,
       isEnum: enumerated,
       recursive: recursive,
     }
@@ -8631,6 +8650,8 @@ export struct AdtInfo {
   .isEnum:Bool = false,
   // Declared `recursive struct` or `recursive union`.
   .recursive:Bool = false,
+  // `.old = .new`: the choice that each other name stands for.
+  .aliases:[Bytes:Bytes] = [:],
 }
 
 // A trait\'s function: the trait, and the function\'s name in it.
@@ -10762,6 +10783,18 @@ let declareTypes(program:ast.Program, var info:Info) {
       info.ctors[full] = ctor
       adt.ctors.push(ctor)
     }
+    for a in d.aliases {
+      if adt.ctors.some({ $0.short == a.name }) || adt.aliases.has(a.name) {
+        ast.fail(a.pos, \'choice `.\' ++ a.name ++ \'` is defined twice\')
+      }
+      if !adt.ctors.some({ $0.short == a.aliasOf }) {
+        ast.fail(
+          a.pos,
+          \'`\' ++ d.short ++ \'` has no choice `.\' ++ a.aliasOf ++ \'`\',
+        )
+      }
+      adt.aliases[a.name] = a.aliasOf
+    }
     info.adts[d.name] = adt
   }
   noLoops(program.types, info)
@@ -11203,7 +11236,7 @@ let declareImpl(
 \')
     }
     if m.short.startsWith(\'[\') &&
-      ast.has([\'Bytes\', \'Array\', \'core.Map\', stringName], head) {
+      ast.has([\'Bytes\', \'Array\', \'core.Dict\', stringName], head) {
       ast.fail(
         m.pos,
         \'`\' ++ shown ++ \'` has its own `[i]`: it is not given a subscript\',
@@ -11556,7 +11589,7 @@ let ownIndex(t:ast.Type):Bool {
   match ast.opened(t) {
     .bytesTy => true,
     .arrayTy(_) => true,
-    .adtTy(name, _, _) => name == \'core.Map\' || name == stringName,
+    .adtTy(name, _, _) => name == \'core.Dict\' || name == stringName,
     _ => false,
   }
 }
@@ -11570,7 +11603,7 @@ let builtInSubscript(t:ast.Type, at:ast.Type, sets:Bool):FnSig? {
   let places = ast.Type.adtTy(name: rangeName, args: [.intTy])
   match ast.opened(t) {
     .adtTy(name, args, _) => {
-      if name == \'core.Map\' {
+      if name == \'core.Dict\' {
         // A map may not have the key, and is given a value for it.
         let value = if sets { args[1] } else {
           ast.Type.adtTy(name: \'core.Option\', args: [args[1]])
@@ -13906,7 +13939,7 @@ r\')
     t
   }
 
-  // As sequence, but a Map will do too.
+  // As sequence, but a Dict will do too.
   var .container(var e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
     let t = ast.opened(.expr(var e, hint, false))
     let k = ast.kind(t)
@@ -13916,8 +13949,8 @@ r\')
     if k != \'bytes\' && k != \'array\' && !isMap(t) {
       ast.fail(
         e.pos,
-        what ++ \' must be Bytes, an Array or a Map, found \' ++ ast.showType(t\
-),
+        what ++ \' must be Bytes, an Array or a Dict, found \' ++ ast.showType(\
+t),
       )
     }
     t
@@ -14363,8 +14396,9 @@ e) {
     match ast.opened(known) {
       .adtTy(name: adt) => {
         if let found = .info.adts[adt] {
+          let short = found.aliases[name] ?? name
           for c in found.ctors {
-            if c.short == name { return .some(c) }
+            if c.short == short { return .some(c) }
           }
         }
         nil
@@ -14459,8 +14493,9 @@ e) {
           }
         }
         if present(of) {
+          let short = if let c = .choiceOf(of, name) { c.short } else { name }
           e.node = .ctorExpr(
-            name: name,
+            name: short,
             mod: nil,
             args: args,
             labels: labels,
@@ -15046,7 +15081,7 @@ e) {
             }
           }
         }
-        let mapTy = ast.Type.adtTy(name: \'core.Map\', args: [key, value])
+        let mapTy = ast.Type.adtTy(name: \'core.Dict\', args: [key, value])
         for var entry in entries {
           if let m = ast.spread(entry.key) {
             var more = m
@@ -15461,10 +15496,10 @@ e) {
   // name, if the type has any: the only one, or the one that takes what
   // `i` is. A type parameter has those its traits give.
   var .subscriptOf(on:ast.Type, var i:ast.Expr, pos:ast.Pos):Bytes? {
-    // Bytes, an Array, a Map and a Text have their own.
+    // Bytes, an Array, a Dict and a Text have their own.
     let k = ast.kind(on)
     if k == \'bytes\' || k == \'array\' || k == \'meta\' { return nil }
-    if isNamed(on, \'core.Map\') || isNamed(on, stringName) { return nil }
+    if isNamed(on, \'core.Dict\') || isNamed(on, stringName) { return nil }
     var found:[Bytes] = []
     for n in .subscriptNames() {
       if present(.subscriptSig(on, n)) { found.push(n) }
@@ -15507,8 +15542,8 @@ e) {
   let .noSubscript(on:ast.Type, pos:ast.Pos) {
     let k = ast.kind(on)
     if k == \'param\' ||
-      (k == \'adt\' && !isNamed(on, \'core.Map\') && !isNamed(on, stringName)) \
-{
+      (k == \'adt\' && !isNamed(on, \'core.Dict\') && !isNamed(on, stringName))\
+ {
       ast.fail(
         pos,
         \'`\' ++ ast.showType(on) ++ \'` declares no subscript: a value of \' +\
@@ -15875,7 +15910,7 @@ a
         let value = try .typeWritten(entries[0].value)
         .some(.namedType(
           pos: pos,
-          name: \'Map\',
+          name: \'Dict\',
           args: [key, value],
           std: true,
         ))
@@ -19567,7 +19602,7 @@ let entriesOf(e:ast.Expr):I64 {
 
 let isMap(t:ast.Type):Bool {
   match t {
-    .adtTy(name, _, _) => name == \'core.Map\',
+    .adtTy(name, _, _) => name == \'core.Dict\',
     _ => false,
   }
 }
@@ -20336,7 +20371,7 @@ let placeEntry = 2
 let getEntry = 3
 let setEntry = 4
 
-// The fields of core\'s `Map`, in order.
+// The fields of core\'s `Dict`, in order.
 let keysField = 0
 let valuesField = 1
 let liveField = 2
@@ -23112,7 +23147,7 @@ let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
   match t {
     .arrayTy(elem) => { for e in interp.arrayOf(v) { add(e, elem) } }
     .adtTy(name, args, _) => {
-      if name == \'core.Map\' {
+      if name == \'core.Dict\' {
         let (ks, vs) = liveOf(v)
         for k in ks { add(k, args[0]) }
         for e in vs { add(e, args[1]) }
@@ -23189,7 +23224,7 @@ let exportOne(m:interp.Machine, v:Value, t:ast.Type, inside:[Value]):Value {
   match t {
     .arrayTy(_) => .array(inside),
     .adtTy(name, _, _) => {
-      if name == \'core.Map\' {
+      if name == \'core.Dict\' {
         let half = inside.count / 2
         return .map(inside.slice(0, half), inside.slice(half, inside.count))
       }

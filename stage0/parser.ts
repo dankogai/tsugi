@@ -1,6 +1,7 @@
 import {
   type AliasDecl,
   type Arm,
+  type CtorAlias,
   type CtorDecl,
   type Expr,
   fail,
@@ -726,7 +727,7 @@ export function parse(
   }
 
   function typeAtom(key: boolean): TypeExpr {
-    // `[T]` is `Array<T>`, `[K:V]` is `Map<K, V>` and `[T:]` is `Set<T>`.
+    // `[T]` is `Array<T>`, `[K:V]` is `Dict<K, V>` and `[T:]` is `Set<T>`.
     if (at("op", "[")) {
       const pos = toks[i++].pos;
       const first = typeExpr(true);
@@ -736,7 +737,13 @@ export function parse(
         }
         const value = typeExpr();
         op("]");
-        return { k: "name", pos, name: "Map", args: [first, value], std: true };
+        return {
+          k: "name",
+          pos,
+          name: "Dict",
+          args: [first, value],
+          std: true,
+        };
       }
       op("]");
       return { k: "name", pos, name: "Array", args: [first] };
@@ -2078,7 +2085,8 @@ export function parse(
       fail(toks[i].pos, "an `enum` has no type parameters; use `union`");
     }
     const tparams = kind === "enum" ? [] : typeParams();
-    const ctors = list("{", "}", (): CtorDecl => {
+    const aliases: CtorAlias[] = [];
+    const all = list("{", "}", (): CtorDecl | undefined => {
       // A choice is declared as it is matched: `.some(T)`, or `nil`.
       if (toks[i].k === "upper" || toks[i].k === "lower") {
         const first = toks[i].text[0].toLowerCase() + toks[i].text.slice(1);
@@ -2092,6 +2100,13 @@ export function parse(
       }
       if (c.text === "name") {
         fail(c.pos, "a choice cannot be called `name`, which every type has");
+      }
+      if (c.k === "lower" && at("op", "=")) {
+        i++;
+        op(".");
+        const of = expect("lower", undefined, "the name of a choice");
+        aliases.push({ name: c.text, pos: c.pos, of: of.text });
+        return undefined;
       }
       if (kind === "enum" && at("op", "(")) {
         fail(
@@ -2121,6 +2136,7 @@ export function parse(
         ? { name: c.text, pos: c.pos, fields, names, defaults }
         : { name: c.text, pos: c.pos, fields };
     });
+    const ctors = all.filter((c) => c !== undefined);
     if (kind === "enum") {
       if (ctors.length === 0) fail(pos, "an `enum` needs at least one value");
       derive(name, ctors, pos);
@@ -2131,11 +2147,21 @@ export function parse(
         pos,
         tparams,
         ctors,
+        aliases,
         isEnum: true,
       };
     }
     deriveAll(name, full, tparams, undefined, ctors, pos);
-    return { name: full, short: name, mod, pos, tparams, ctors, recursive };
+    return {
+      name: full,
+      short: name,
+      mod,
+      pos,
+      tparams,
+      ctors,
+      aliases,
+      recursive,
+    };
   }
 
   // After a field's type, `= value` gives the field a default. It becomes a

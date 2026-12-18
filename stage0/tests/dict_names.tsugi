@@ -1,0 +1,27 @@
+// `Dict` is the name of `[K:V]`; `Map`, `Dictionary` and `Hash` are
+// others. A JSON and a SION hold a `.text` and a `.dict`, which their
+// old names, `.string`, `.object` and `.dictionary`, still make and match.
+let size(m:Map<Bytes, I64>):I64 { m.count }
+let main() {
+  var d:Dict<Bytes, I64> = ['a': 1]
+  let m:Map<Bytes, I64> = d
+  d['b'] = 2
+  say(d, ' ', size(d), ' ', size(m), ' ', Dict<Bytes, I64>.name)
+  let json = JSON.dict([String('k'): .text(String('v'))])
+  let old = JSON.object([String('k'): .string(String('v'))])
+  say(json, ' ', json == old, ' ', json[String('k')].kind, ' ', json.kind)
+  say(json.dict?.count ?? 0, ' ', old.object?.count ?? 0, ' ',
+    json[String('k')].string ?? String('-'))
+  let sion = SION.dict([1: .text(String('one'))])
+  let back = SION.dictionary([1: .string(String('one'))])
+  say(sion, ' ', sion == back, ' ', sion.dict?.count ?? 0, ' ',
+    back.dictionary?.count ?? 0)
+  match sion[1] {
+    .string(s) => say('string ', s),
+    _ => say('other'),
+  }
+  match json {
+    .dict(fields) => say('dict ', fields.count),
+    _ => say('other'),
+  }
+}

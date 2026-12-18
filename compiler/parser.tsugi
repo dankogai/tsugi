@@ -1065,7 +1065,7 @@ extend Parser {
   }
 
   var .typeAtom(key:Bool):ast.TypeExpr {
-    // `[T]` is `Array<T>`, `[K:V]` is `Map<K, V>` and `[T:]` is `Set<T>`.
+    // `[T]` is `Array<T>`, `[K:V]` is `Dict<K, V>` and `[T:]` is `Set<T>`.
     if .isOp('[') {
       let pos = .next().pos
       let first = .typeIn(true)
@@ -1077,7 +1077,7 @@ extend Parser {
         .op(']')
         return .namedType(
           pos: pos,
-          name: 'Map',
+          name: 'Dict',
           args: [first, value],
           std: true,
         )
@@ -2393,7 +2393,7 @@ extend Parser {
       ast.fail(.tok().pos, 'an `enum` has no type parameters; use `union`')
     }
     let tparams:[ast.TypeParam] = if enumerated { [] } else { .typeParams() }
-    let ctors = .list('{', '}', {
+    let all = .list('{', '}', {
       // A choice is declared as it is matched: `.some(T)`, or `nil`.
       if .tok().kind == .upper || .tok().kind == .lower {
         ast.fail(
@@ -2413,6 +2413,17 @@ extend Parser {
           c.pos,
           'a choice cannot be called `name`, which every type has',
         )
+      }
+      if c.kind == .lower && .isOp('=') {
+        .next()
+        .op('.')
+        let of = .expect(.lower, 'the name of a choice')
+        return ast.CtorDecl {
+          name: c.text,
+          pos: c.pos,
+          fields: [],
+          aliasOf: of.text,
+        }
       }
       if enumerated && .isOp('(') {
         ast.fail(
@@ -2448,6 +2459,8 @@ extend Parser {
         defaults: defaults,
       }
     })
+    let ctors = all.filter { $0.aliasOf == '' }
+    let aliases = all.filter { $0.aliasOf != '' }
     if enumerated {
       if ctors.count == 0 {
         ast.fail(pos, 'an `enum` needs at least one value')
@@ -2464,6 +2477,7 @@ extend Parser {
       tparams: tparams,
       isStruct: false,
       ctors: ctors,
+      aliases: aliases,
       isEnum: enumerated,
       recursive: recursive,
     }

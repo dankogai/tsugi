@@ -5198,9 +5198,9 @@ let readFile(path:Bytes):Result<Bytes, FileError> {
   .ok(data)
 }
 
-// ---- Map ----
+// ---- Dict ----
 
-// What a type needs to be the key of a Map: a number that is the same for
+// What a type needs to be the key of a Dict: a number that is the same for
 // equal values and, as far as possible, different for others. It means
 // nothing without `==`, so what is Hashable is Equatable.
 trait Hashable: Equatable {
@@ -5264,7 +5264,7 @@ extend Array<T:Hashable>:Hashable {
 // from the slot its hash names onward until an empty slot. At most half the
 // slots are ever taken, so there is always an empty one. Removed entries
 // keep their slots until the table is next rebuilt.
-struct Map<K, V> {
+struct Dict<K, V> {
   .allKeys:[K],
   .allValues:[V],
   .live:[Bool],
@@ -5274,16 +5274,18 @@ struct Map<K, V> {
 }
 
 // The same type by the names that other languages have for it, which
-// have puzzled many: Swift\'s `Dictionary`, and Perl\'s and Ruby\'s `Hash`.
-// `Map` is its name, and the one the compiler writes. JavaScript\'s
-// `Object` is not one: an object is more than a map.
-typealias Dictionary<K, V> = Map<K, V>
-typealias Hash<K, V> = Map<K, V>
+// have puzzled many: `Map`, its name until 0.3.2, Swift\'s `Dictionary`,
+// and Perl\'s and Ruby\'s `Hash`. `Dict` is its name, and the one the
+// compiler writes. JavaScript\'s `Object` is not one: an object is more
+// than a dictionary.
+typealias Map<K, V> = Dict<K, V>
+typealias Dictionary<K, V> = Dict<K, V>
+typealias Hash<K, V> = Dict<K, V>
 
 let mapNew<K, V>():[K:V] {
   // Eight free slots, written out: a new map is made often.
   let free = 0 - 1
-  Map {
+  Dict {
     allKeys: [],
     allValues: [],
     live: [],
@@ -5415,7 +5417,7 @@ let mapMerge<K:Hashable, V>(var m:[K:V], more:[K:V], resolver:(K, V, V):V) {
   }
 }
 
-extend Map<K:Hashable, V> {
+extend Dict<K:Hashable, V> {
   // The entries of both maps, the keys of `lhs` first. The arrow points from
   // the map whose value a key of both has: `<|` is for that of `rhs`, as in
   // `[...lhs, ...rhs]`, and `|>` for that of `lhs`.
@@ -5463,7 +5465,7 @@ extend Map<K:Hashable, V> {
   }
 }
 
-extend Map<K, V> {
+extend Dict<K, V> {
   // The keys, a set in the order they were first set. It is made of the
   // map\'s own table, and no key is hashed again.
   let .keys():[K:] {
@@ -5474,7 +5476,7 @@ extend Map<K, V> {
       i = i + 1
     }
     Set {
-      index: Map {
+      index: Dict {
         allKeys: .allKeys,
         allValues: marks,
         live: .live,
@@ -5510,7 +5512,7 @@ extend Map<K, V> {
 
 // Equal maps have the same entries in whatever order, so each adds its own,
 // scrambled, to the hash.
-extend Map<K:Hashable, V:Hashable>:Hashable {
+extend Dict<K:Hashable, V:Hashable>:Hashable {
   let .hashValue:I64 {
     var h = .count
     for i in 0 ..< .allKeys.count {
@@ -5533,7 +5535,7 @@ let hashScrambled(h:I64):I64 {
 
 // Maps are equal when they have the same keys with equal values, in whatever
 // order.
-extend Map<K:Hashable, V:Equatable>:Equatable {
+extend Dict<K:Hashable, V:Equatable>:Equatable {
   let .equals(b:[K:V]):Bool {
     if .count != b.count { return false }
     for i in 0 ..< .allKeys.count {
@@ -5546,7 +5548,7 @@ extend Map<K:Hashable, V:Equatable>:Equatable {
   }
 }
 
-extend Map<K:Printable, V:Printable>:Printable {
+extend Dict<K:Printable, V:Printable>:Printable {
   let .text():Text {
     if self.count == 0 { return textOf(\'[:]\') }
     var out = \'[\'
@@ -6247,7 +6249,7 @@ extend Array<T>:Sequence<T> {
 
 // A map is the sequence of its keys with their values, in the order the
 // keys were first set.
-extend Map<K, V>:Sequence<(key:K, value:V)> {
+extend Dict<K, V>:Sequence<(key:K, value:V)> {
   let .iterator():Iterator<(key:K, value:V)> {
     let m = self
     var at = [0]
@@ -22406,7 +22408,7 @@ extend DataReader {
     let c = .peek
     if c == 123 { return .jsonObject() }
     if c == 91 { return .jsonArray() }
-    if c == 34 { return JSON.string(textOf(.quoted())) }
+    if c == 34 { return JSON.text(textOf(.quoted())) }
     if .takes(\'true\') { return JSON.bool(true) }
     if .takes(\'false\') { return JSON.bool(false) }
     if .takes(\'null\') { return nil }
@@ -22478,7 +22480,7 @@ extend DataReader {
       }
     }
     .depth -= 1
-    JSON.object(fields)
+    JSON.dict(fields)
   }
 
   // An integer or a float of a SION: `42`, `0x2a`, `1.5`, `0x1.8p+1`,
@@ -22530,7 +22532,7 @@ extend DataReader {
     .skip()
     let c = .peek
     if c == 91 { return .sionList() }
-    if c == 34 { return SION.string(textOf(.quoted())) }
+    if c == 34 { return SION.text(textOf(.quoted())) }
     if .takes(\'true\') { return SION.bool(true) }
     if .takes(\'false\') { return SION.bool(false) }
     if .takes(\'nil\') { return nil }
@@ -22568,7 +22570,7 @@ extend DataReader {
       }
       .i += 1
       .depth -= 1
-      return SION.dictionary([:])
+      return SION.dict([:])
     }
     var items:[SION] = []
     var fields:[SION:SION] = [:]
@@ -22603,7 +22605,7 @@ extend DataReader {
       }
     }
     .depth -= 1
-    if keyed { SION.dictionary(fields) } else { SION.array(items) }
+    if keyed { SION.dict(fields) } else { SION.array(items) }
   }
 }
 
@@ -22642,10 +22644,13 @@ recursive union JSON {
   nil,
   .bool(Bool),
   .number(F64),
-  .string(Text),
+  .text(Text),
   .array([JSON]),
   // The keys stay in the order they were first set.
-  .object([Text:JSON]),
+  .dict([Text:JSON]),
+  // Their names until 0.3.2, as JSON\'s own names for them.
+  .string = .text,
+  .object = .dict,
 }
 
 // A number as JSON writes one: there is none that is not finite.
@@ -22685,7 +22690,7 @@ extend JSON {
       nil => { dataPush(var out, \'null\') }
       .bool(b) => { dataPush(var out, if b { \'true\' } else { \'false\' }) }
       .number(x) => { dataPush(var out, jsonNumberText(x)) }
-      .string(s) => { dataQuote(var out, s._bytes) }
+      .text(s) => { dataQuote(var out, s._bytes) }
       .array(items) => {
         out.push(Byte(91))
         var first = true
@@ -22698,7 +22703,7 @@ extend JSON {
         if !first { dataBreak(var out, space, level) }
         out.push(Byte(93))
       }
-      .object(fields) => {
+      .dict(fields) => {
         out.push(Byte(123))
         var first = true
         for (key, value) in fields {
@@ -22723,9 +22728,9 @@ extend JSON {
       nil => \'Null\',
       .bool(_) => \'Bool\',
       .number(_) => \'Number\',
-      .string(_) => \'String\',
+      .text(_) => \'String\',
       .array(_) => \'Array\',
-      .object(_) => \'Object\',
+      .dict(_) => \'Object\',
     })
   }
 
@@ -22776,7 +22781,7 @@ extend JSON {
 
   let .string:Text? {
     match self {
-      .string(s) => .some(s),
+      .text(s) => .some(s),
       _ => nil,
     }
   }
@@ -22788,18 +22793,21 @@ extend JSON {
     }
   }
 
-  let .object:[Text:JSON]? {
+  let .dict:[Text:JSON]? {
     match self {
-      .object(fields) => .some(fields),
+      .dict(fields) => .some(fields),
       _ => nil,
     }
   }
+
+  // Its name until 0.3.2.
+  let .object:[Text:JSON]? { .dict }
 
   // How many values an array or an object holds; 0 for any other.
   let .count:I64 {
     match self {
       .array(items) => items.count,
-      .object(fields) => fields.count,
+      .dict(fields) => fields.count,
       _ => 0,
     }
   }
@@ -22807,10 +22815,10 @@ extend JSON {
   // The object without `key`; any other value as it is.
   let .removing(key:Text):JSON {
     match self {
-      .object(fields) => {
+      .dict(fields) => {
         var rest = fields
         let _ = rest.remove(key)
-        .object(rest)
+        .dict(rest)
       }
       _ => self,
     }
@@ -22853,7 +22861,7 @@ extend JSON {
   var ([key:Text]):JSON {
     get {
       match self {
-        .object(fields) => if let found = fields[key] {
+        .dict(fields) => if let found = fields[key] {
           found
         } else {
           .error(.keyNonexistent(key))
@@ -22865,13 +22873,13 @@ extend JSON {
     set {
       var fields:[Text:JSON] = [:]
       match self {
-        .object(old) => { fields = old }
+        .dict(old) => { fields = old }
         nil => {}
         .error(_) => {}
         _ => { return }
       }
       fields[key] = newValue
-      self = .object(fields)
+      self = .dict(fields)
     }
   }
 }
@@ -22892,7 +22900,7 @@ extend JSON:Equatable {
       nil => other.isNil,
       .bool(a) => if let .bool(b) = other { a == b } else { false },
       .number(a) => if let .number(b) = other { a == b } else { false },
-      .string(a) => if let .string(b) = other { a == b } else { false },
+      .text(a) => if let .text(b) = other { a == b } else { false },
       .array(a) => {
         if let .array(b) = other {
           if a.count != b.count { return false }
@@ -22903,8 +22911,8 @@ extend JSON:Equatable {
         }
         false
       }
-      .object(a) => {
-        if let .object(b) = other {
+      .dict(a) => {
+        if let .dict(b) = other {
           if a.count != b.count { return false }
           for (key, value) in a {
             if let held = b[key] {
@@ -22956,13 +22964,16 @@ recursive union SION {
   .float(F64),
   // Seconds since the first moment of 1970, UTC.
   .date(Date),
-  .string(Text),
+  .text(Text),
   .data(Bytes),
   // Bytes that mean something to whoever wrote them: MessagePack\'s ext.
   .ext(Bytes),
   .array([SION]),
   // Any SION is a key. The keys stay in the order they were first set.
-  .dictionary([SION:SION]),
+  .dict([SION:SION]),
+  // Their names until 0.3.2, as SION\'s own names for them.
+  .string = .text,
+  .dictionary = .dict,
 }
 
 // A float as a SION writes one: in hexadecimal, which loses nothing.
@@ -23010,7 +23021,7 @@ extend SION {
         dataPush(var out, sionFloatText(x.epoch))
         out.push(Byte(41))
       }
-      .string(s) => { dataQuote(var out, s._bytes) }
+      .text(s) => { dataQuote(var out, s._bytes) }
       .data(b) => {
         dataPush(var out, \'.Data(\')
         dataQuote(var out, b.toBase64(padding: true))
@@ -23033,7 +23044,7 @@ extend SION {
         if !first { dataBreak(var out, space, level) }
         out.push(Byte(93))
       }
-      .dictionary(fields) => {
+      .dict(fields) => {
         out.push(Byte(91))
         var first = true
         for (key, value) in fields {
@@ -23062,11 +23073,11 @@ extend SION {
       .int(_) => \'Int\',
       .float(_) => \'Float\',
       .date(_) => \'Date\',
-      .string(_) => \'String\',
+      .text(_) => \'String\',
       .data(_) => \'Data\',
       .ext(_) => \'Ext\',
       .array(_) => \'Array\',
-      .dictionary(_) => \'Dictionary\',
+      .dict(_) => \'Dictionary\',
     })
   }
 
@@ -23125,7 +23136,7 @@ extend SION {
 
   let .string:Text? {
     match self {
-      .string(s) => .some(s),
+      .text(s) => .some(s),
       _ => nil,
     }
   }
@@ -23151,18 +23162,21 @@ extend SION {
     }
   }
 
-  let .dictionary:[SION:SION]? {
+  let .dict:[SION:SION]? {
     match self {
-      .dictionary(fields) => .some(fields),
+      .dict(fields) => .some(fields),
       _ => nil,
     }
   }
+
+  // Its name until 0.3.2.
+  let .dictionary:[SION:SION]? { .dict }
 
   // How many values an array or a dictionary holds; 0 for any other.
   let .count:I64 {
     match self {
       .array(items) => items.count,
-      .dictionary(fields) => fields.count,
+      .dict(fields) => fields.count,
       _ => 0,
     }
   }
@@ -23170,10 +23184,10 @@ extend SION {
   // The dictionary without `key`; any other value as it is.
   let .removing(key:SION):SION {
     match self {
-      .dictionary(fields) => {
+      .dict(fields) => {
         var rest = fields
         let _ = rest.remove(key)
-        .dictionary(rest)
+        .dict(rest)
       }
       _ => self,
     }
@@ -23188,7 +23202,7 @@ extend SION {
   var ([key:SION]):SION {
     get {
       match self {
-        .dictionary(fields) => if let found = fields[key] {
+        .dict(fields) => if let found = fields[key] {
           found
         } else {
           .error(.keyNonexistent(SION::stringify(key)))
@@ -23200,20 +23214,20 @@ extend SION {
     set {
       var fields:[SION:SION] = [:]
       match self {
-        .dictionary(old) => { fields = old }
+        .dict(old) => { fields = old }
         nil => {}
         .error(_) => {}
         _ => { return }
       }
       fields[key] = newValue
-      self = .dictionary(fields)
+      self = .dict(fields)
     }
   }
 
   // The same with a Text for a key.
   var ([key:Text]):SION {
-    get { self[SION.string(key)] }
-    set { self[SION.string(key)] = newValue }
+    get { self[SION.text(key)] }
+    set { self[SION.text(key)] = newValue }
   }
 
   // `sion[i]`: the value at `i` of an array, or of the key `i` in a
@@ -23230,7 +23244,7 @@ extend SION {
         } else {
           .error(.indexOutOfRange(i))
         },
-        .dictionary(_) => self[SION.int(i)],
+        .dict(_) => self[SION.int(i)],
         .error(_) => self,
         _ => .error(.notSubscriptable(.kind)),
       }
@@ -23239,7 +23253,7 @@ extend SION {
       var items:[SION] = []
       match self {
         .array(old) => { items = old }
-        .dictionary(_) => {
+        .dict(_) => {
           self[SION.int(i)] = newValue
           return
         }
@@ -23274,7 +23288,7 @@ extend SION:Equatable {
       .int(a) => if let .int(b) = other { a == b } else { false },
       .float(a) => if let .float(b) = other { a == b } else { false },
       .date(a) => if let .date(b) = other { a == b } else { false },
-      .string(a) => if let .string(b) = other { a == b } else { false },
+      .text(a) => if let .text(b) = other { a == b } else { false },
       .data(a) => if let .data(b) = other { a == b } else { false },
       .ext(a) => if let .ext(b) = other { a == b } else { false },
       .array(a) => {
@@ -23287,8 +23301,8 @@ extend SION:Equatable {
         }
         false
       }
-      .dictionary(a) => {
-        if let .dictionary(b) = other {
+      .dict(a) => {
+        if let .dict(b) = other {
           if a.count != b.count { return false }
           for (key, value) in a {
             if let held = b[key] {
@@ -23314,7 +23328,7 @@ extend SION:Hashable {
       .int(n) => n &* 0x100000001b3 &+ 4,
       .float(x) => x.hashValue &* 0x100000001b3 &+ 5,
       .date(x) => x.hashValue &+ 6,
-      .string(s) => s.hashValue &+ 7,
+      .text(s) => s.hashValue &+ 7,
       .data(b) => b.hashValue &+ 8,
       .ext(b) => b.hashValue &+ 9,
       .array(items) => {
@@ -23322,7 +23336,7 @@ extend SION:Hashable {
         for item in items { h = (h &+ item.hashValue) &* 0x100000001b3 }
         h
       }
-      .dictionary(fields) => {
+      .dict(fields) => {
         // Whatever the order of the keys.
         var h = 11
         for (key, value) in fields {
@@ -23343,13 +23357,13 @@ extend JSON:Hashable {
       nil => 1,
       .bool(b) => if b { 3 } else { 2 },
       .number(x) => x.hashValue &* 0x100000001b3 &+ 5,
-      .string(s) => s.hashValue &+ 7,
+      .text(s) => s.hashValue &+ 7,
       .array(items) => {
         var h = 10
         for item in items { h = (h &+ item.hashValue) &* 0x100000001b3 }
         h
       }
-      .object(fields) => {
+      .dict(fields) => {
         var h = 11
         for (key, value) in fields {
           h = h &+ hashScrambled(key.hashValue &* 31 &+ value.hashValue)
@@ -23379,23 +23393,23 @@ extend JSON {
       .int(n) => .number(F64(n)),
       .float(x) => .number(x),
       .date(x) => .number(x.epoch),
-      .string(s) => .string(s),
-      .data(b) => .string(textOf(b.toBase64(padding: true))),
-      .ext(b) => .string(textOf(b.toBase64(padding: true))),
+      .text(s) => .text(s),
+      .data(b) => .text(textOf(b.toBase64(padding: true))),
+      .ext(b) => .text(textOf(b.toBase64(padding: true))),
       .array(items) => {
         var all:[JSON] = []
         for item in items { all.push(JSON::fromSion(item)) }
         .array(all)
       }
-      .dictionary(fields) => {
+      .dict(fields) => {
         var all:[Text:JSON] = [:]
         for (key, value) in fields {
-          let name = if let .string(s) = key { s } else {
+          let name = if let .text(s) = key { s } else {
             SION::stringify(key)
           }
           all[name] = JSON::fromSion(value)
         }
-        .object(all)
+        .dict(all)
       }
     }
   }
@@ -23417,18 +23431,18 @@ extend SION {
       nil => nil,
       .bool(b) => .bool(b),
       .number(x) => if let n = json.int { .int(n) } else { .float(x) },
-      .string(s) => .string(s),
+      .text(s) => .text(s),
       .array(items) => {
         var all:[SION] = []
         for item in items { all.push(SION::fromJson(item)) }
         .array(all)
       }
-      .object(fields) => {
+      .dict(fields) => {
         var all:[SION:SION] = [:]
         for (key, value) in fields {
-          all[SION.string(key)] = SION::fromJson(value)
+          all[SION.text(key)] = SION::fromJson(value)
         }
-        .dictionary(all)
+        .dict(all)
       }
     }
   }
@@ -23705,7 +23719,7 @@ extend DataReader {
       return nil
     }
     .i += n
-    SION.string(textOf(text))
+    SION.text(textOf(text))
   }
 
   // An item of MessagePack.
@@ -23825,7 +23839,7 @@ extend DataReader {
       fields[key] = value
     }
     .depth -= 1
-    SION.dictionary(fields)
+    SION.dict(fields)
   }
 
   // Whether the item that is next is the `break` that ends what has no
@@ -23936,7 +23950,7 @@ extend DataReader {
         .fail(\'a string that is not UTF-8\')
         return nil
       }
-      return SION.string(textOf(text))
+      return SION.text(textOf(text))
     }
     if !.deeper() { return nil }
     if major == 4 {
@@ -23964,7 +23978,7 @@ extend DataReader {
       }
       if .failed { return nil }
       .depth -= 1
-      return SION.dictionary(fields)
+      return SION.dict(fields)
     }
     // A tag. The seconds since 1970 are a date, and so is a string that
     // is one in ISO 8601; what says only that CBOR follows is what
@@ -24015,7 +24029,7 @@ extend SION {
         dataBig(var out, floatBits(x), 8)
       }
       .date(date) => { dataPackDate(var out, date.epoch) }
-      .string(s) => {
+      .text(s) => {
         dataPackHead(var out, s._bytes.count, 0xa0, 32, 0xd9, true)
         dataPush(var out, s._bytes)
       }
@@ -24033,7 +24047,7 @@ extend SION {
         dataPackHead(var out, items.count, 0x90, 16, 0xdb, false)
         for item in items { item._pack(var out) }
       }
-      .dictionary(fields) => {
+      .dict(fields) => {
         dataPackHead(var out, fields.count, 0x80, 16, 0xdd, false)
         for (key, value) in fields {
           key._pack(var out)
@@ -24084,7 +24098,7 @@ extend SION {
           dataCborFloat(var out, x)
         }
       }
-      .string(s) => {
+      .text(s) => {
         dataCborHead(var out, 3, s._bytes.count)
         dataPush(var out, s._bytes)
       }
@@ -24100,7 +24114,7 @@ extend SION {
         dataCborHead(var out, 4, items.count)
         for item in items { item._cbor(var out) }
       }
-      .dictionary(fields) => {
+      .dict(fields) => {
         dataCborHead(var out, 5, fields.count)
         for (key, value) in fields {
           key._cbor(var out)
@@ -24234,7 +24248,7 @@ let yamlPlain(text:Bytes):SION {
       }
     }
   }
-  SION.string(textOf(text))
+  SION.text(textOf(text))
 }
 
 // Whether a string is something else to a reader of the YAML before
@@ -24282,7 +24296,7 @@ let yamlPlainOk(s:Bytes, flow:Bool):Bool {
   }
   if yamlOlder(s) { return false }
   match yamlPlain(s) {
-    .string(_) => true,
+    .text(_) => true,
     _ => false,
   }
 }
@@ -24309,7 +24323,7 @@ struct YAMLReader {
 // already. Whether `from` was such a value.
 let yamlMerge(var fields:[SION:SION], from:SION):Bool {
   match from {
-    .dictionary(more) => {
+    .dict(more) => {
       for (key, value) in more {
         if !fields.has(key) { fields[key] = value }
       }
@@ -24456,7 +24470,7 @@ extend YAMLReader {
     }
     if tag == \'!!str\' || tag == \'!\' || !plain && tag != \'!!float\' &&
       tag != \'!!int\' && tag != \'!!bool\' && tag != \'!!null\' {
-      return SION.string(textOf(text))
+      return SION.text(textOf(text))
     }
     let value = yamlPlain(text)
     if tag == \'!!float\' {
@@ -24806,7 +24820,7 @@ extend YAMLReader {
         var pair:[SION:SION] = [:]
         pair[item] = .flowNode()
         if .failed { return nil }
-        item = SION.dictionary(pair)
+        item = SION.dict(pair)
         let _ = .skipBlank()
       }
       items.push(item)
@@ -24871,7 +24885,7 @@ extend YAMLReader {
     .depth -= 1
     .flow -= 1
     .merging = false
-    SION.dictionary(fields)
+    SION.dict(fields)
   }
 
   // A key of a block mapping, with what is before it: all on its line.
@@ -25021,7 +25035,7 @@ extend YAMLReader {
           .i += 1
           key = .block(m, true, false, -1)
           if .failed { return nil }
-          if key != SION.string(Text(\'<<\')) { .merging = false }
+          if key != SION.text(Text(\'<<\')) { .merging = false }
           let _ = .skipBlank()
           valued = .i < .s.count && .column == m && .at(0) == 58 &&
             yamlBlank(.at(1))
@@ -25058,7 +25072,7 @@ extend YAMLReader {
       if column < m { break }
     }
     .depth -= 1
-    SION.dictionary(fields)
+    SION.dict(fields)
   }
 
   // A document: what may be before it, its one value, and nothing more.
@@ -25110,7 +25124,7 @@ let yamlLine(var out:[Byte], value:SION, flow:Bool) {
         out.push(Byte(126))
       }
     }
-    .string(s) => {
+    .text(s) => {
       if yamlPlainOk(s._bytes, flow) {
         dataPush(var out, s._bytes)
       } else {
@@ -25135,7 +25149,7 @@ let yamlLine(var out:[Byte], value:SION, flow:Bool) {
       }
       out.push(Byte(93))
     }
-    .dictionary(fields) => {
+    .dict(fields) => {
       out.push(Byte(123))
       var first = true
       for (key, item) in fields {
@@ -25155,7 +25169,7 @@ let yamlLine(var out:[Byte], value:SION, flow:Bool) {
 let yamlIsBlock(value:SION):Bool {
   match value {
     .array(items) => items.count > 0,
-    .dictionary(fields) => fields.count > 0,
+    .dict(fields) => fields.count > 0,
     _ => false,
   }
 }
@@ -25176,7 +25190,7 @@ let yamlBlock(var out:[Byte], value:SION, indent:I64, led:Bool) {
         return
       }
     }
-    .dictionary(fields) => {
+    .dict(fields) => {
       if fields.count > 0 {
         for (key, item) in fields {
           if !first { dataSpaces(var out, indent) }
@@ -25253,7 +25267,7 @@ let dataNotFinite(word:Bytes):F64 {
 // A key as text, where a key is nothing else: a string is itself, and
 // any other value is as a SION writes it.
 let dataKey(key:SION):Bytes {
-  if let .string(s) = key { s._bytes } else { SION::stringify(key)._bytes }
+  if let .text(s) = key { s._bytes } else { SION::stringify(key)._bytes }
 }
 
 // Whether a value has no place where there is no `nil`: `nil`, an
@@ -25270,7 +25284,7 @@ let dataAbsent(value:SION):Bool {
 // A dictionary with nothing in it.
 let dataEmpty():SION {
   var fields:[SION:SION] = [:]
-  SION.dictionary(fields)
+  SION.dict(fields)
 }
 
 // `s` in quotes as `dataQuote` writes it, with U+007F escaped as well.
@@ -25346,7 +25360,7 @@ let xmlValue(var out:[Byte], value:SION, level:I64) {
         xmlElement(var out, \'string\', \'\')
       }
     }
-    .string(s) => { xmlElement(var out, \'string\', s._bytes) }
+    .text(s) => { xmlElement(var out, \'string\', s._bytes) }
     .data(b) => { xmlElement(var out, \'data\', b.toBase64(padding: true)) }
     .ext(b) => { xmlElement(var out, \'data\', b.toBase64(padding: true)) }
     .array(items) => {
@@ -25359,7 +25373,7 @@ let xmlValue(var out:[Byte], value:SION, level:I64) {
         dataPush(var out, \'</array>\')
       }
     }
-    .dictionary(fields) => {
+    .dict(fields) => {
       var any = false
       for (key, item) in fields {
         if !dataAbsent(item) {
@@ -25532,7 +25546,7 @@ extend DataReader {
     if .failed { return nil }
     if name == \'dict\' {
       var fields:[SION:SION] = [:]
-      if closed { return SION.dictionary(fields) }
+      if closed { return SION.dict(fields) }
       if !.deeper() { return nil }
       while true {
         .xmlSkip()
@@ -25547,11 +25561,11 @@ extend DataReader {
         var value:SION = nil
         if !.failed { value = .xmlValue() }
         if .failed { return nil }
-        fields[SION.string(textOf(text))] = value
+        fields[SION.text(textOf(text))] = value
       }
       .xmlClose(\'dict\')
       .depth -= 1
-      return SION.dictionary(fields)
+      return SION.dict(fields)
     }
     if name == \'array\' {
       var items:[SION] = []
@@ -25576,7 +25590,7 @@ extend DataReader {
     }
     let text = if closed { \'\' } else { .xmlText(name) }
     if .failed { return nil }
-    if name == \'string\' { return SION.string(textOf(text)) }
+    if name == \'string\' { return SION.text(textOf(text)) }
     let word = dataTrim(text)
     if name == \'integer\' {
       if let n = dataInt(word) { return SION.int(n) }
@@ -25698,9 +25712,9 @@ let tomlNumber(word:Bytes):Bool {
 // it is its last table that is meant. What went wrong, if anything did.
 let tomlPut(var node:SION, names:[Text], k:I64, value:SION):Bytes {
   match node {
-    .dictionary(fields) => {
+    .dict(fields) => {
       var all = fields
-      let name = SION.string(names[k])
+      let name = SION.text(names[k])
       if k == names.count - 1 {
         if all.has(name) { return \'a key that is given twice\' }
         all[name] = value
@@ -25710,7 +25724,7 @@ let tomlPut(var node:SION, names:[Text], k:I64, value:SION):Bytes {
         if why.count > 0 { return why }
         all[name] = inner
       }
-      node = SION.dictionary(all)
+      node = SION.dict(all)
       \'\'
     }
     .array(items) => {
@@ -25743,9 +25757,9 @@ let tomlIsTables(value:SION):Bool {
 // `double`, one more table of the array that `[[names]]` is of.
 let tomlOpen(var node:SION, names:[Text], k:I64, double:Bool):Bytes {
   match node {
-    .dictionary(fields) => {
+    .dict(fields) => {
       var all = fields
-      let name = SION.string(names[k])
+      let name = SION.text(names[k])
       if k < names.count - 1 {
         var inner = all[name] ?? dataEmpty()
         let why = tomlOpen(var inner, names, k + 1, double)
@@ -25769,7 +25783,7 @@ let tomlOpen(var node:SION, names:[Text], k:I64, double:Bool):Bytes {
       } else {
         all[name] = dataEmpty()
       }
-      node = SION.dictionary(all)
+      node = SION.dict(all)
       \'\'
     }
     .array(items) => {
@@ -25954,7 +25968,7 @@ extend DataReader {
     let c = .peek
     if c == 34 || c == 39 {
       let text = .tomlString()
-      return SION.string(textOf(text))
+      return SION.text(textOf(text))
     }
     if c == 91 {
       if !.deeper() { return nil }
@@ -26024,7 +26038,7 @@ extend DataReader {
       I64(word[2]) == 58 {
       // A time of day with no day: kept as it is written.
       if dateParse(\'1970-01-01T\' ++ word) != nil {
-        return SION.string(textOf(word))
+        return SION.text(textOf(word))
       }
     } else if word.count > 0 {
       // A number, whose digits may have `_` between them.
@@ -26121,7 +26135,7 @@ let tomlValue(var out:[Byte], value:SION) {
     .date(date) => {
       dataPush(var out, if date._onCalendar { date._iso() } else { \'""\' })
     }
-    .string(s) => { dataQuoteAll(var out, s._bytes) }
+    .text(s) => { dataQuoteAll(var out, s._bytes) }
     .data(b) => { dataQuote(var out, b.toBase64(padding: true)) }
     .ext(b) => { dataQuote(var out, b.toBase64(padding: true)) }
     .array(items) => {
@@ -26134,7 +26148,7 @@ let tomlValue(var out:[Byte], value:SION) {
       }
       out.push(Byte(93))
     }
-    .dictionary(fields) => {
+    .dict(fields) => {
       out.push(Byte(123))
       var first = true
       for (key, item) in fields {
@@ -26170,7 +26184,7 @@ let tomlTable(var out:[Byte], fields:[SION:SION], path:Bytes) {
     tomlName(var name, key)
     let full = bytes(name)
     match item {
-      .dictionary(inner) => {
+      .dict(inner) => {
         if out.count > 0 { out.push(Byte(10)) }
         dataPush(var out, \'[\' ++ full ++ \']\\n\')
         tomlTable(var out, inner, full)
@@ -26178,7 +26192,7 @@ let tomlTable(var out:[Byte], fields:[SION:SION], path:Bytes) {
       .array(items) => {
         if tomlIsTables(item) {
           for one in items {
-            if let .dictionary(inner) = one {
+            if let .dict(inner) = one {
               if out.count > 0 { out.push(Byte(10)) }
               dataPush(var out, \'[[\' ++ full ++ \']]\\n\')
               tomlTable(var out, inner, full)
@@ -26206,7 +26220,7 @@ extend SION {
   // text is empty.
   let .toTOML():Text {
     var out:[Byte] = []
-    if let .dictionary(fields) = self { tomlTable(var out, fields, \'\') }
+    if let .dict(fields) = self { tomlTable(var out, fields, \'\') }
     textOf(bytes(out))
   }
 }
@@ -26269,10 +26283,10 @@ let protoWriteField(var out:[Byte], n:I64, value:SION) {
       protoLittle(var out, floatBits(x), 8)
     }
     .date(date) => { protoWriteBytes(var out, n, protoTimestamp(date.epoch)) }
-    .string(s) => { protoWriteBytes(var out, n, s._bytes) }
+    .text(s) => { protoWriteBytes(var out, n, s._bytes) }
     .data(b) => { protoWriteBytes(var out, n, b) }
     .ext(b) => { protoWriteBytes(var out, n, b) }
-    .dictionary(fields) => {
+    .dict(fields) => {
       var inner:[Byte] = []
       protoWriteMessage(var inner, fields)
       protoWriteBytes(var out, n, bytes(inner))
@@ -26383,7 +26397,7 @@ extend DataReader {
       }
     }
     .depth -= 1
-    SION.dictionary(fields)
+    SION.dict(fields)
   }
 
   // The value of a field of the wire type `wire`.
@@ -26414,7 +26428,7 @@ extend DataReader {
   // What the bytes of a field of wire type 2 are: a string where they are
   // text, else the message that they are whole, else data.
   let .protoBytes(b:Bytes):SION {
-    if protoText(b) { return SION.string(textOf(b)) }
+    if protoText(b) { return SION.text(textOf(b)) }
     var inner = DataReader { s: b, depth: .depth }
     let message = inner.protoMessage()
     if inner.failed { SION.data(b) } else { message }
@@ -26436,7 +26450,7 @@ extend SION {
   // any other, the bytes are empty.
   let .toProtobuf():Bytes {
     var out:[Byte] = []
-    if let .dictionary(fields) = self { protoWriteMessage(var out, fields) }
+    if let .dict(fields) = self { protoWriteMessage(var out, fields) }
     bytes(out)
   }
 }
@@ -26451,11 +26465,11 @@ let sionRank(x:SION):I64 {
     .int(_) => 2,
     .float(_) => 2,
     .date(_) => 3,
-    .string(_) => 4,
+    .text(_) => 4,
     .data(_) => 5,
     .ext(_) => 6,
     .array(_) => 7,
-    .dictionary(_) => 8,
+    .dict(_) => 8,
     .error(_) => 9,
   }
 }
@@ -26508,7 +26522,7 @@ let sionCompare(a:SION, b:SION):I64 {
     },
     .date(x) => if let .date(y) = b { sionFloats(x.epoch, y.epoch) } else { 0 }\
 ,
-    .string(x) => if let .string(y) = b {
+    .text(x) => if let .text(y) = b {
       sionBytes(x._bytes, y._bytes)
     } else {
       0
@@ -26519,8 +26533,8 @@ let sionCompare(a:SION, b:SION):I64 {
       if let .array(y) = b { return sionArrays(x, y) }
       0
     }
-    .dictionary(x) => {
-      if let .dictionary(y) = b {
+    .dict(x) => {
+      if let .dict(y) = b {
         // By their keys in order, and then by the values of those.
         let before = { (p:SION, q:SION):Bool in sionCompare(p, q) < 0 }
         let keys = x.keys().sorted(by: before)
@@ -26570,14 +26584,14 @@ extend SION {
         for item in items { out.push(item.sorted(by: by)) }
         .array(out)
       }
-      .dictionary(fields) => {
+      .dict(fields) => {
         var out:[SION:SION] = [:]
         for key in fields.keys().sorted(by: by) {
           if let value = fields[key] {
             out[key.sorted(by: by)] = value.sorted(by: by)
           }
         }
-        .dictionary(out)
+        .dict(out)
       }
       _ => self,
     }
@@ -26597,12 +26611,12 @@ extend JSON {
         for item in items { out.push(item.sorted(by: by)) }
         .array(out)
       }
-      .object(fields) => {
+      .dict(fields) => {
         var out:[Text:JSON] = [:]
         for key in fields.keys().sorted(by: by) {
           if let value = fields[key] { out[key] = value.sorted(by: by) }
         }
-        .object(out)
+        .dict(out)
       }
       _ => self,
     }
@@ -26625,7 +26639,7 @@ extend SION:Sequence<(key:SION, value:SION)> {
           .some((key: SION.int(at[0] - 1), value: items[at[0] - 1]))
         })
       }
-      .dictionary(fields) => fields.iterator(),
+      .dict(fields) => fields.iterator(),
       _ => Iterator({ nil }),
     }
   }
@@ -26644,11 +26658,11 @@ extend JSON:Sequence<(key:JSON, value:JSON)> {
           .some((key: JSON.number(F64(at[0] - 1)), value: items[at[0] - 1]))
         })
       }
-      .object(fields) => {
+      .dict(fields) => {
         let inner = fields.iterator()
         Iterator({
           if let pair = inner.next() {
-            .some((key: JSON.string(pair.key), value: pair.value))
+            .some((key: JSON.text(pair.key), value: pair.value))
           } else {
             nil
           }
@@ -26666,7 +26680,7 @@ extend SION {
   let .isIterable:Bool {
     match self {
       .array(_) => true,
-      .dictionary(_) => true,
+      .dict(_) => true,
       _ => false,
     }
   }
@@ -26681,10 +26695,10 @@ extend SION {
         for pair in pairs { items.push(pair.value) }
         .array(items)
       }
-      .dictionary(_) => {
+      .dict(_) => {
         var fields:[SION:SION] = [:]
         for pair in pairs { fields[pair.key] = pair.value }
-        .dictionary(fields)
+        .dict(fields)
       }
       _ => self,
     }
@@ -26728,7 +26742,7 @@ extend JSON {
   let .isIterable:Bool {
     match self {
       .array(_) => true,
-      .object(_) => true,
+      .dict(_) => true,
       _ => false,
     }
   }
@@ -26744,12 +26758,12 @@ extend JSON {
         for pair in pairs { items.push(pair.value) }
         .array(items)
       }
-      .object(_) => {
+      .dict(_) => {
         var fields:[Text:JSON] = [:]
         for pair in pairs {
           fields[pair.key.string ?? JSON::stringify(pair.key)] = pair.value
         }
-        .object(fields)
+        .dict(fields)
       }
       _ => self,
     }
@@ -26794,9 +26808,9 @@ extend JSON {
   let ::fromIntegerLiteral(n:I64):JSON { .number(F64(n)) }
   let ::fromFloatLiteral(x:F64):JSON { .number(x) }
   let ::fromBoolLiteral(b:Bool):JSON { .bool(b) }
-  let ::fromTextLiteral(text:Text):JSON { .string(text) }
+  let ::fromTextLiteral(text:Text):JSON { .text(text) }
   let ::fromArrayLiteral(items:[JSON]):JSON { .array(items) }
-  let ::fromMapLiteral(fields:[Text:JSON]):JSON { .object(fields) }
+  let ::fromMapLiteral(fields:[Text:JSON]):JSON { .dict(fields) }
 }
 
 // The same of a SION, where an integer stays one, Bytes written out are
@@ -26805,10 +26819,10 @@ extend SION {
   let ::fromIntegerLiteral(n:I64):SION { .int(n) }
   let ::fromFloatLiteral(x:F64):SION { .float(x) }
   let ::fromBoolLiteral(b:Bool):SION { .bool(b) }
-  let ::fromTextLiteral(text:Text):SION { .string(text) }
+  let ::fromTextLiteral(text:Text):SION { .text(text) }
   let ::fromBytesLiteral(bytes:Bytes):SION { .data(bytes) }
   let ::fromArrayLiteral(items:[SION]):SION { .array(items) }
-  let ::fromMapLiteral(fields:[SION:SION]):SION { .dictionary(fields) }
+  let ::fromMapLiteral(fields:[SION:SION]):SION { .dict(fields) }
 }
 '''
 

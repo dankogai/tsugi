@@ -194,7 +194,7 @@ let main() {
   [range](Range.md#a-pattern) of them. A `match` on an integer needs a
   catch-all arm, unless its ranges and integers leave none of the type
   out.
-- An `Int64` is `Hashable`, so it can be the key of a [map](Map.md).
+- An `Int64` is `Hashable`, so it can be the key of a [map](Dict.md).
 
 ## To and from other types
 

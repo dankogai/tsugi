@@ -416,7 +416,7 @@ Every standard type is known by its bare name, and several by two:
 | `Byte`, `Bytes`                                   | [Bytes.md](Bytes.md)                 |
 | `Text`, `Character`, `CodePoints`                 | [Text.md](Text.md)                   |
 | `[T]`, `Array<T>`                                 | [Array.md](Array.md)                 |
-| `[K:V]`, `Map<K, V>`                              | [Map.md](Map.md)                     |
+| `[K:V]`, `Dict<K, V>`                              | [Dict.md](Dict.md)                     |
 | `[T:]`, `Set<T>`                                  | [Set.md](Set.md)                     |
 | `Range<I>`, `Stride<I>`                           | [Range.md](Range.md)                 |
 | `RegExp`, `Match<T>`, `Matchable`                 | [RegExp.md](RegExp.md)               |

@@ -496,7 +496,7 @@ let isOption(given:ast.Type):Bool {
 
 let isMap(given:ast.Type):Bool {
   let t = ast.opened(given)
-  ast.kind(t) == 'adt' && adtName(t) == 'core.Map'
+  ast.kind(t) == 'adt' && adtName(t) == 'core.Dict'
 }
 
 // The array that a map, a `t`, keeps its values in.

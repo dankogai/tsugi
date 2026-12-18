@@ -26,7 +26,7 @@ Each standard type has a page of its own:
 | [Bytes.md](Bytes.md)                 | `Bytes`, which is also text                  |
 | [Text.md](Text.md)                   | `Text`, `Character`, literals and templates  |
 | [Array.md](Array.md)                 | `[T]`                                        |
-| [Map.md](Map.md)                     | `[K:V]`                                     |
+| [Dict.md](Dict.md)                     | `[K:V]`                                     |
 | [Range.md](Range.md)                 | `Range<I>`, `a ..< b`, `a ... b` and slices  |
 | [RegExp.md](RegExp.md)               | `RegExp`, `/pattern/` and `Match<T>`         |
 | [Optional.md](Optional.md)           | `T?`                                         |

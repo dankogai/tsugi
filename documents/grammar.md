@@ -280,7 +280,7 @@ label       = lowerName | (a keyword but "nil") ;
 | `T?`              | `Option<T>`, and `T??` is `Option<Option<T>>`   |
 | `T^`              | `Link<T>`                                       |
 | `[T]`             | `Array<T>`                                      |
-| `[K:V]`           | `Map<K, V>`                                     |
+| `[K:V]`           | `Dict<K, V>`                                     |
 | `[T:]`            | `Set<T>`                                        |
 | `()`              | `Unit`                                          |
 | `(T)`             | `T`                                             |
@@ -308,10 +308,11 @@ traitRef    = [ qualifier ] upperName [ typeArgs ] ;
 typeDecl    = [ "recursive" ] "struct" upperName [ typeParams ]
               "{" commas(field) "}"
             | [ "recursive" ] "union" upperName [ typeParams ]
-              "{" commas(choice) "}"
-            | "enum" upperName "{" commas(choiceName) "}" ;
+              "{" commas(choice | choiceAlias) "}"
+            | "enum" upperName "{" commas(choiceName | choiceAlias) "}" ;
 field       = "." label ":" type [ "=" expr | "..." ] ;
 choice      = choiceName [ "(" commas(choiceField) ")" ] ;
+choiceAlias = "." lowerName "=" "." lowerName ;
 choiceName  = "." lowerName | "nil" ;
 choiceField = lowerName ":" type [ "=" expr ]
             | type ;
@@ -325,6 +326,8 @@ aliasDecl   = [ "recursive" ] "typealias" upperName [ typeParams ] "="
   variadic, a `[T]` of the values that follow the others.
 - The fields of a choice are all named or none. A named one may have a
   default. No choice is called `name`.
+- `.other = .choice` is another name for a choice of the same union, for
+  making it and matching it.
 - An `enum` has a choice or more, and its choices hold nothing. The parser
   gives it four extensions, `Equatable`, `Comparable`, `Hashable` and
   `Printable`.

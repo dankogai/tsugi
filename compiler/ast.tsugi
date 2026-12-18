@@ -730,7 +730,7 @@ export let showType(t:Type):Bytes {
         let inner = showType(args[0])
         return if isFn(args[0]) { '(' ++ inner ++ ')^' } else { inner ++ '^' }
       }
-      if name == 'core.Map' {
+      if name == 'core.Dict' {
         return '[' ++ showType(args[0]) ++ ':' ++ showType(args[1]) ++ ']'
       }
       if name == 'core.Set' { return '[' ++ showType(args[0]) ++ ':]' }
@@ -1203,6 +1203,9 @@ export struct CtorDecl {
   .fields:[TypeExpr],
   .names:[Bytes] = [],
   .defaults:[Bytes?] = [],
+  // `.old = .new` in a union: another name for the choice `.new`, which
+  // makes it and matches it as `.new` does. Kept apart from the choices.
+  .aliasOf:Bytes = '',
 }
 
 // `default`: the hidden function that makes the field's default value.
@@ -1227,6 +1230,8 @@ export struct TypeDecl {
   .isStruct:Bool,
   .fields:[FieldDecl] = [],
   .ctors:[CtorDecl] = [],
+  // `.old = .new`: each with `aliasOf` set.
+  .aliases:[CtorDecl] = [],
   // Declared as an `enum`, whose equality is the one derived for it.
   .isEnum:Bool = false,
   // Declared `recursive struct` or `recursive union`: it may hold a value

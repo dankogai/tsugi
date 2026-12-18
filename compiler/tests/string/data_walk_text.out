@@ -4,7 +4,7 @@
 ("名前", "次")
 ("数", [1,2])
 3.0
-ok([string("a"), string("b")])
+ok([text("a"), text("b")])
 ok(())
 ok(())
 ok(11)

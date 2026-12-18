@@ -2031,3 +2031,14 @@ but not what it is, so Dan chose to read and write it without a schema,
 as `protoc --decode_raw` does: a dictionary keyed by the numbers of the
 fields. What has a length is the one guess: text where it reads as
 text, else a message, else bytes. A `.proto` schema waits in TODO.
+
+"rename `Map` to `Dict`. `Map` remains as a typealias like `Hash` and
+`Dictionary`." The reason was SION's `.dictionary`, which wanted a
+shorter name: `.map` would have been read beside `.map()`, which a SION
+has as a `Sequence`. So `[K:V]` is a `Dict`, and a JSON and a SION hold
+a `.dict` and a `.text`, "keeping the old names as aliases". tsugi had
+no way to give a choice a second name, so Dan chose to add one,
+`.object = .dict` among the choices, which makes and matches the same
+value. A property `.text` cannot sit beside `.text()`, which writes the
+value, so `.string` stays the text as an Option, and `.kind` keeps the
+names of SION's and JSON's own kinds.

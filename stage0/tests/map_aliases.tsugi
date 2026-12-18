@@ -1,4 +1,4 @@
-// Dictionary and Hash are Map by other names.
+// Map, Dictionary and Hash are Dict by other names.
 let total(m:Dictionary<Bytes, I64>):I64 {
   m.values().reduce(0, { a, b in a + b })
 }

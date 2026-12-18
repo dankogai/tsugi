@@ -100,6 +100,8 @@ export type AdtInfo = {
   isEnum?: boolean;
   // Declared `recursive struct` or `recursive union`.
   recursive?: boolean;
+  // `.old = .new`: the choice that each other name stands for.
+  aliases?: Map<string, string>;
 };
 // bounds[i] lists the traits (full names) that type parameter i must
 // implement. `method` is set on a trait's method: a function generic in
@@ -314,7 +316,7 @@ function isBig(t: Type | undefined): boolean {
   return t?.k === "adt" && t.name === "core.BigInt";
 }
 function isMap(t: Type): boolean {
-  return t.k === "adt" && t.name === "core.Map";
+  return t.k === "adt" && t.name === "core.Dict";
 }
 // Whether `t` is what a number is read from: a Text or Bytes.
 function isTextual(t: Type): boolean {
@@ -559,7 +561,7 @@ function builtIn(t: Type, name: string): FnSig | undefined {
 // map and a Text.
 function ownIndex(t: Type): boolean {
   return t.k === "bytes" || t.k === "array" ||
-    (t.k === "adt" && (t.name === "core.Map" || t.name === STRING));
+    (t.k === "adt" && (t.name === "core.Dict" || t.name === STRING));
 }
 
 // What `value[i]` is of such a value, as a subscript would be declared,
@@ -582,7 +584,7 @@ function builtInSubscript(
         vars: [true, false, false],
       }
       : { ...base, params: [t, index], ret: value, self: true };
-  if (t.k === "adt" && t.name === "core.Map") {
+  if (t.k === "adt" && t.name === "core.Dict") {
     // A map may not have the key, and is given a value for it.
     return got(
       t.args[0],
@@ -1592,6 +1594,17 @@ export function check(program: Program): Info {
       info.ctors.set(full, ctor);
       adt.ctors.push(ctor);
     }
+    for (const a of d.aliases ?? []) {
+      if (
+        adt.ctors.some((c) => c.short === a.name) || adt.aliases?.has(a.name)
+      ) {
+        fail(a.pos, "choice `." + a.name + "` is defined twice");
+      }
+      if (!adt.ctors.some((c) => c.short === a.of)) {
+        fail(a.pos, "`" + d.short + "` has no choice `." + a.of + "`");
+      }
+      (adt.aliases ??= new Map()).set(a.name, a.of);
+    }
   }
   noLoops(program.types, info);
   // Traits, and the functions their methods are.
@@ -1956,7 +1969,7 @@ export function check(program: Program): Info {
       }
       if (
         m.short.startsWith("[") &&
-        ["Bytes", "Array", "core.Map", STRING].includes(head)
+        ["Bytes", "Array", "core.Dict", STRING].includes(head)
       ) {
         fail(
           m.pos,
@@ -3121,11 +3134,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // name, if the type has any: the only one, or the one that takes what
   // `i` is. A type parameter has those its traits give.
   function subscriptOf(on: Type, i: Expr, pos: Pos): string | undefined {
-    // Bytes, an Array, a Map and a Text have their own.
+    // Bytes, an Array, a Dict and a Text have their own.
     if (on.k === "bytes" || on.k === "array" || on.k === "meta") {
       return undefined;
     }
-    if (on.k === "adt" && (on.name === "core.Map" || on.name === STRING)) {
+    if (on.k === "adt" && (on.name === "core.Dict" || on.name === STRING)) {
       return undefined;
     }
     const found = subscriptNames().filter((n) => onValue(on, n)?.self);
@@ -3165,7 +3178,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function noSubscript(on: Type, pos: Pos) {
     if (
       on.k === "param" ||
-      (on.k === "adt" && on.name !== "core.Map" && on.name !== STRING)
+      (on.k === "adt" && on.name !== "core.Dict" && on.name !== STRING)
     ) {
       fail(
         pos,
@@ -3425,7 +3438,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const whole: Type = { k: "array", elem };
     const first = opened(hint ?? whole);
     const map = (t: Type | undefined) =>
-      t?.k === "adt" && t.name === "core.Map";
+      t?.k === "adt" && t.name === "core.Dict";
     const only = !e.rest && e.elems.every(spreads);
     // The elements that are spread come first, as one written out takes
     // their type: `[0, ...bytes]`.
@@ -4391,7 +4404,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return t;
   }
 
-  // As sequence, but a Map will do too.
+  // As sequence, but a Dict will do too.
   function container(e: Expr, what: string, hint?: Type): Type {
     const t = opened(expr(e, hint));
     if (t.k === "meta") {
@@ -4399,11 +4412,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     if (
       t.k !== "bytes" && t.k !== "array" &&
-      !(t.k === "adt" && t.name === "core.Map")
+      !(t.k === "adt" && t.name === "core.Dict")
     ) {
       fail(
         e.pos,
-        what + " must be Bytes, an Array or a Map, found " + showType(t),
+        what + " must be Bytes, an Array or a Dict, found " + showType(t),
       );
     }
     return t;
@@ -4770,7 +4783,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const key = typeWritten(e.entries[0].key);
       const value = typeWritten(e.entries[0].value);
       if (key === undefined || value === undefined) return undefined;
-      return { k: "name", pos, name: "Map", args: [key, value], std: true };
+      return { k: "name", pos, name: "Dict", args: [key, value], std: true };
     }
     if (e.k === "ctor" && e.std && e.name === "Set") {
       const elem = e.args.length === 1 ? typeWritten(e.args[0]) : undefined;
@@ -4857,7 +4870,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (t === undefined) return undefined;
     const u = opened(t);
     if (u.k !== "adt") return undefined;
-    return info.adts.get(u.name)?.ctors.find((c) => c.short === name);
+    const adt = info.adts.get(u.name);
+    const short = adt?.aliases?.get(name) ?? name;
+    return adt?.ctors.find((c) => c.short === short);
   }
 
   // The union that is written as `e`, with new type arguments if it has
@@ -4926,7 +4941,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
     }
     if (of === undefined) return;
-    const made: Expr = { k: "ctor", pos: e.pos, name, args, labels, of };
+    const made: Expr = {
+      k: "ctor",
+      pos: e.pos,
+      name: choiceOf(of, name)!.short,
+      args,
+      labels,
+      of,
+    };
     for (const key of Object.keys(e)) {
       delete (e as Record<string, unknown>)[key];
     }
@@ -6655,10 +6677,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return exprInner(e, hint, drop);
         }
         const known = want !== undefined && want.k === "adt" &&
-          want.name === "core.Map";
+          want.name === "core.Dict";
         const key = known ? want.args[0] : fresh();
         const value = known ? want.args[1] : fresh();
-        const whole: Type = { k: "adt", name: "core.Map", args: [key, value] };
+        const whole: Type = { k: "adt", name: "core.Dict", args: [key, value] };
         for (const entry of e.entries) {
           if (spreads(entry.key)) {
             expect(entry.key.e, whole, "what is spread into a map");

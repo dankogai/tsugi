@@ -91,7 +91,7 @@ The [documents](documents/) folder has the full story:
   [Complex](documents/Complex.md),
   [Bool](documents/Bool.md), [Bytes](documents/Bytes.md),
   [Text](documents/Text.md),
-  [Array](documents/Array.md), [Map](documents/Map.md),
+  [Array](documents/Array.md), [Dict](documents/Dict.md),
   [Set](documents/Set.md), [Range](documents/Range.md),
   [RegExp](documents/RegExp.md),
   [Sequence](documents/Sequence.md),

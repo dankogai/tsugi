@@ -134,7 +134,7 @@ own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 | `Nil`                    | `nil` and nothing else; see [Optional.md](Optional.md#nil) |
 | `Bytes`                  | a sequence of `Byte`                                      |
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
-| `[K:V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
+| `[K:V]`, or `Dict<K, V>` | keys of type `K`, each with a value of type `V`           |
 | `[T:]`, or `Set<T>`      | values of type `T`, each at most once; see [Set.md](Set.md) |
 | `T?`, or `Option<T>`     | `.some(x)` with an `x` of type `T`, or `nil`, also written `nil` |
 | `T^`, or `Link<T>`       | a [link](#links) to a `var` that holds a `T`              |
@@ -151,7 +151,7 @@ own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 Each of the standard types has a page of its own, with examples:
 [Integers](Integers.md), [BigInt](BigInt.md),
 [FloatingPoint](FloatingPoint.md), [Bool](Bool.md), [Bytes](Bytes.md),
-[Array](Array.md), [Map](Map.md), [Set](Set.md),
+[Array](Array.md), [Dict](Dict.md), [Set](Set.md),
 [Optional](Optional.md), [Link](Link.md), [Result](Result.md),
 [Promise](Promise.md), [Tuple](Tuple.md) and [Vector](Vector.md).
 [type.md](type.md) maps them all, and [Function.md](Function.md),
@@ -161,12 +161,12 @@ through what a program declares.
 literal and operator at work.
 
 `[T]`, `[K:V]`, `[T:]`, `T?` and `T^` are short forms of `Array<T>`,
-`Map<K, V>`, `Set<T>`, `Option<T>` and `Link<T>`. Either may be written and
+`Dict<K, V>`, `Set<T>`, `Option<T>` and `Link<T>`. Either may be written and
 error messages use the short ones. `?` and `^` apply to the type just before them, so `(A):R?`
 returns an optional `R`, `[T]?` is an optional array where `[T?]` is an
 array of optionals, and `T^?` is an optional link.
 The long names are still what `extend` and `::` take: `extend Array<T>`,
-`Map<K, V>`, `Int64::parse`. The short forms always mean the standard types,
+`Dict<K, V>`, `Int64::parse`. The short forms always mean the standard types,
 even in a file that declares an `Option` of its own.
 
 `I64` and `Int64` are one type under two names, as are `F64` and `Float64`,
@@ -332,6 +332,21 @@ union, or with the dot alone where that union is already what is wanted:
   `Option<I64>.nil`.
 - `nil` is the choice `nil` of the union that is wanted, and the value of
   [`Nil`](Optional.md#nil) where none is.
+
+#### Choice aliases
+
+```ts
+union Name { .choice(Type), .other = .choice, ... }
+```
+
+`.other = .choice` among the choices of a union or an `enum` is another
+name for `.choice`: `.other(x)` makes the same value as `.choice(x)`,
+and a pattern `.other(x)` matches it. It is no choice of its own: a
+value is written, and counted by `match`, as the choice it stands for.
+The name must not be one of the union's choices or other aliases, and
+`.choice` must be one of its choices. It keeps an old name working: the
+`.string`, `.object` and `.dictionary` of a [`JSON` and a
+`SION`](#json-and-sion) are such aliases.
 
 ### Enums
 
@@ -1111,7 +1126,7 @@ is compiled, from the type `T` turns out to be.
 ### Standard traits
 
 Three traits stand behind operators and `print` (a fourth, `Hashable`, is for
-[map](#maps) keys). They are used without a module name, in every file:
+[map](#dictionaries) keys). They are used without a module name, in every file:
 
 ```ts
 trait Equatable  { let .equals(b:Self):Bool }
@@ -1263,7 +1278,7 @@ between its braces, optionally followed by a final expression.
 | `let name(p:T):R { body }`   | binds a [function](#functions): `let name = { (p:T):R in body }` |
 | `var name = expr`            | binds a variable that can be assigned to                  |
 | `name = expr`                | assigns to a `var`                                        |
-| `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
+| `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Dict`  |
 | `expr.field = expr`          | stores into a struct                                      |
 | `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `~=` `<<=` `>>=` `&<<=` `&>>=` `**=` `&+=` `&-=` `&*=` `&/=` `&**=` `<\|=` `\|>=` |
 | `expr`                       | evaluates `expr` and discards the value                   |
@@ -1410,7 +1425,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `+` `-`                     | numbers, a `Bool`, or a type with `plus`, `minus` | see below; a `Bool` is an integer of [one bit](Bool.md#a-bit) in these and in `*` `/` `%` `&+` `&-` `&*` |
 | `&+` `&-`                   | integers, or a type with `plusNocheck`, `minusNocheck` | wrapping around; level of `+` |
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
-| `<\|` `\|>`                 | `[K:V]`                         | [both maps](#maps), the right or the left value of a key of both; level of `+` |
+| `<\|` `\|>`                 | `[K:V]`                         | [both maps](#dictionaries), the right or the left value of a key of both; level of `+` |
 | `\|` `~`                    | integers, a `Bool`, or a type with `union`, `symmetricDifference` | bitwise or, exclusive or; level of `+` |
 | `*` `/`                     | numbers, or a type with `times`, `div` | see below                   |
 | `%`                         | numbers, or a type with `rem`        | remainder, with the sign of the left side; of floats it is C's [`fmod`](FloatingPoint.md#the-remainder); level of `*` |
@@ -1541,7 +1556,7 @@ however they are written.
 | `Name(a, b)`                           | a [struct](#structs), by the name of its type                |
 | `Name { field: a, field: b }`          | a struct; every field, in any order                          |
 | `[a, b, c]`                            | an array                                                     |
-| `[k: v, k: v]` `[:]`                   | a map; see [Maps](#maps)                                     |
+| `[k: v, k: v]` `[:]`                   | a map; see [Dictionaries](#dictionaries)                             |
 | `{ x, y in body }` `{ $0 + $1 }`       | a function value; see [Function values](#function-values)    |
 | `$` `$(a, b)`                          | the function it is written in, and a call of it              |
 | `( expr )`                             | grouping                                                     |
@@ -2193,16 +2208,18 @@ of its elements in any order, so that there are sets of sets.
 type `a` has: an error if it has no such function. A set's `plus` and
 `minus`, which `a + b` and `a - b` are, are its union and difference.
 
-### Maps
+### Dictionaries
 
 ```ts
-typealias Dictionary<K, V> = Map<K, V>
-typealias Hash<K, V> = Map<K, V>
+typealias Map<K, V> = Dict<K, V>
+typealias Dictionary<K, V> = Dict<K, V>
+typealias Hash<K, V> = Dict<K, V>
 ```
 
-`Dictionary` and `Hash` are `Map` by other names, Swift's and Perl's and
-Ruby's: either is written wherever a type is, and a message of the
-compiler's names the type `[K:V]`. `Object` is not one.
+`Map`, `Dictionary` and `Hash` are `Dict` by other names: its own until
+0.3.2, Swift's, and Perl's and Ruby's. Any of them is written wherever a
+type is, and a message of the compiler's names the type `[K:V]`.
+`Object` is not one.
 
 `[K:V]` is a standard type. Its keys must implement the standard trait
 `Hashable`, which refines `Equatable`:
@@ -2457,12 +2474,14 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 ### JSON and SION
 
 - `JSON` is a union of `nil`, `.bool(Bool)`, `.number(F64)`,
-  `.string(Text)`, `.array([JSON])`, `.object([Text:JSON])` and
+  `.text(Text)`, `.array([JSON])`, `.dict([Text:JSON])` and
   `.error(JSONError)`. `SION` is one of `nil`, `.bool(Bool)`,
-  `.int(I64)`, `.float(F64)`, `.date(Date)`, `.string(Text)`,
+  `.int(I64)`, `.float(F64)`, `.date(Date)`, `.text(Text)`,
   `.data(Bytes)`, `.ext(Bytes)`, `.array([SION])`,
-  `.dictionary([SION:SION])` and `.error(SIONError)`. Both are
-  `Equatable`, `Hashable` and `Printable`.
+  `.dict([SION:SION])` and `.error(SIONError)`. Both are
+  `Equatable`, `Hashable` and `Printable`. Their names until 0.3.2 are
+  [aliases](#choice-aliases) of the same choices: `.string` of `.text`
+  in both, `.object` of a JSON's `.dict` and `.dictionary` of a SION's.
 - `JSON::parse(text)`, `JSON(string: text)`, `JSON(text: text)` and
   `JSON::fromString(text)` read a `Text` or `Bytes`;
   `JSON::stringify(json, space: n)` and `json.text()` write a `Text`.
@@ -2477,9 +2496,11 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   and reading an `.error` gives it back. Assigning makes an array or an
   object of `nil` and of such an `.error`, fills an array with `nil` up
   to `i`, and leaves a value of another kind as it is.
-- `.bool`, `.number`, `.string`, `.array`, `.object` and `.error`, and a
-  `SION`'s `.int`, `.float`, `.date`, `.data`, `.ext` and `.dictionary`,
-  are the value as an Option; `json.int` is the number if it is whole.
+- `.bool`, `.number`, `.string`, `.array`, `.dict` and `.error`, and a
+  `SION`'s `.int`, `.float`, `.date`, `.data` and `.ext`, are the value
+  as an Option; `json.int` is the number if it is whole. `.string` is
+  the `Text` of a `.text`, since `.text()` writes the value, and
+  `json.object` and `sion.dictionary` are `.dict` by their old names.
   `.isNil`, `.kind`, `.count` and `.removing(key)` are for both.
 - `sion.toJSON()`, `JSON(sion: sion)`, `json.toSION()` and
   `SION(json: json)` go between the two, and `response.json()` reads the
@@ -2494,7 +2515,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   with no schema: its keys are the numbers of the fields, an array is
   its field repeated, and a dictionary in it a message in it.
   `SION(protobuf: bytes)` reads one back: a varint is an `.int`, 32 or
-  64 bits a `.float`, and what has a length a `.string` where it is
+  64 bits a `.float`, and what has a length a `.text` where it is
   text, else a message where it is one, else `.data`; a field that
   comes again makes an `.array`.
 - `sion.sorted()` and `json.sorted()` are the value with the keys of
@@ -2510,8 +2531,8 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - What is written out where a `JSON` or a `SION` is wanted is one:
   `let j:JSON = ["a": [1, true, nil]]`. A number is a `.number`, or in a
   `SION` an `.int` or a `.float`; `true` and `false` a `.bool`; a `Text`
-  a `.string`; `[a, b]` an `.array` and `[key: value]` an `.object` or
-  a `.dictionary`, of what is made of their items in turn; and in a
+  a `.text`; `[a, b]` an `.array` and `[key: value]` a `.dict`, of
+  what is made of their items in turn; and in a
   `SION`, `'bytes'` is a `.data`.
 - `sion.walk(visit, collect)` walks it to the bottom and makes one
   value of any type: `visit` of what is no array and no dictionary, and

@@ -1,0 +1,28 @@
+// `.old = .new` in a union: another name for a choice, to make it and to
+// match it, written as the choice itself.
+union Shape {
+  .circle(r:I64),
+  .rect(w:I64, h:I64),
+  .round = .circle,
+  .box = .rect,
+}
+enum Light {
+  .red,
+  .green,
+  .go = .green,
+}
+let area(s:Shape):I64 {
+  match s {
+    .round(r) => 3 * r * r,
+    .box(w, h) => w * h,
+  }
+}
+let main() {
+  let a = Shape.round(r: 2)
+  let b:Shape = .box(w: 2, h: 3)
+  say(a, ' ', area(a), ' ', b, ' ', area(b))
+  say(a == Shape.circle(r: 2), ' ', b == .rect(w: 2, h: 3))
+  if let .round(r) = a { say('r ', r) }
+  let l = Light.go
+  say(l, ' ', l == .green, ' ', match l { .go => 'go', .red => 'stop' })
+}

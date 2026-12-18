@@ -774,7 +774,7 @@ puts the 0 after an expression of type `Unit` whose value is stored or
 passed, and drops it where one is read back.
 
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Equatable`,
-`Comparable` and `Printable` with their extensions for the built-in types, `Option`, `Hashable` and `Map`,
+`Comparable` and `Printable` with their extensions for the built-in types, `Option`, `Hashable` and `Dict`,
 `Result`, `FileError`,
 `input`, `args`, `readFile`, `writeFile`, `print`, `say`, `warn` and `eprint`,
 the text functions (`find`, `split`, `Int64::parse` and so on), printing a float
@@ -862,7 +862,7 @@ tsugi, build a program whose [`BigInt`](BigInt.md) is the engine's.
   that tsugi's own `BigInt` ends in.
 - The host's side is `jsBigInt` in `host/tsugi.js`: a function of JavaScript
   for each import. An `i64` is a `BigInt` there already. `hash` gives
-  what `bigint.tsugi` makes of the same number, so that a `Map` keeps
+  what `bigint.tsugi` makes of the same number, so that a `Dict` keeps
   its order.
 - The assembler in tsugi writes `extern` as the type number WebAssembly
   gives it, and `(ref null extern)` in the short form of one byte, as
@@ -934,7 +934,7 @@ the engine runs what waits:
   is `extern` as the engine's `BigInt` is: the host's record of an
   engine's Promise and what resolves it. The value itself never leaves
   the module.
-- A function that waits is kept in a `Map` of core under a number, and
+- A function that waits is kept in a `Dict` of core under a number, and
   the number is what the host is given: `jsThen(p, id)`, `jsLater(id)`,
   `jsAfter(seconds, id)`. When its time has come the host calls
   `asyncCall(id)`, which the module exports if the program can wait at

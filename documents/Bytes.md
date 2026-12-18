@@ -446,7 +446,7 @@ let main() {
   a prefix coming first.
 - `Bytes` is never changed, so binding one to another name needs no
   copy: `a` and `c` are the very same object, which is what `===` asks.
-- `Bytes` is `Hashable`, so it can be the key of a [map](Map.md).
+- `Bytes` is `Hashable`, so it can be the key of a [map](Dict.md).
 
 ## A pattern
 

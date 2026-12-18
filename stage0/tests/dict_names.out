@@ -1,0 +1,6 @@
+['a': 1, 'b': 2] 2 1 [Bytes:Int64]
+{"k":"v"} true String Object
+1 1 v
+[1:"one"] true 1 1
+string one
+dict 1

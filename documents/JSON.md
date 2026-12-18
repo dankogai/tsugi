@@ -9,7 +9,7 @@ let main() {
   var json = JSON::parse("{\"name\": \"tsugi\", \"tags\": [\"wasm\"]}")
   say("0: ", json["name"])
   say("1: ", json["tags"][0].string ?? "none")
-  json["tags"][1] = .string("wasi")
+  json["tags"][1] = .text("wasi")
   json["stars"] = .number(42.0)
   say("2: ", json)
   say("3: ", json["tags"][5].error)
@@ -46,16 +46,19 @@ async let main() {
 | `nil`              | nothing                           | `null`         |
 | `.bool(Bool)`      | `true` or `false`                 | `true`         |
 | `.number(F64)`     | a number                          | `1.5`          |
-| `.string(Text)`    | text                              | `"text"`       |
+| `.text(Text)`      | text                              | `"text"`       |
 | `.array([JSON])`   | values in a row                   | `[1, 2]`       |
-| `.object([Text:JSON])` | a value for each key              | `{"a": 1}`     |
+| `.dict([Text:JSON])` | a value for each key              | `{"a": 1}`     |
 | `.error(JSONError)` | what went wrong: see below       | `null`         |
+
+`.string` and `.object` are `.text` and `.dict` by their names until
+0.3.2, JSON's own: they make and match the same values.
 
 ```typescript
 let main() {
-  let json:JSON = .object([
+  let json:JSON = .dict([
     "id": .number(7.0),
-    "tags": .array([.string("a"), nil, .bool(true)]),
+    "tags": .array([.text("a"), nil, .bool(true)]),
   ])
   say("0: ", json)
   match json["id"] {
@@ -86,9 +89,9 @@ named:
 | ----------------------- | ------------------------------------------ |
 | a number, `7` or `-2.5` | a `.number`, an integer as the float it is |
 | `true`, `false`         | a `.bool`                                  |
-| `"text"`, or a template | a `.string`                                |
+| `"text"`, or a template | a `.text`                                  |
 | `[a, b]`, `[]`          | an `.array`, of each item as a JSON        |
-| `[key: value]`, `[:]`   | an `.object`, of each value as a JSON      |
+| `[key: value]`, `[:]`   | a `.dict`, of each value as a JSON         |
 | `nil`                   | `nil`                                      |
 
 ```typescript
@@ -99,7 +102,7 @@ let main() {
   var json:JSON = [
     "id": 7,
     "tags": ["a", nil, true],
-    "about": ["name": .string(name), "note": `made of ${name}`],
+    "about": ["name": .text(name), "note": `made of ${name}`],
   ]
   say("0: ", json)
   json["id"] = 8
@@ -119,7 +122,7 @@ let main() {
   declared `JSON`, a parameter, what a function returns, an item of a
   `[JSON]`, what is assigned to `json[key]`, and the other side of `==`.
 - Only what is written out is made one. `name` above is a variable that
-  holds a Text, so its choice is named, `.string(name)`; the template
+  holds a Text, so its choice is named, `.text(name)`; the template
   beside it is written out, and needs none.
 - A `JSON?` does not want a JSON: `let j:JSON? = 1` is an error, and
   `.some(1)` is written.
@@ -202,7 +205,7 @@ of another kind:
 | `json.int`     | `Int64?`          | the number, if it is whole and fits     |
 | `json.string`  | `Text?`           | the text                                |
 | `json.array`   | `[JSON]?`         | the values of an array                  |
-| `json.object`  | `[Text:JSON]?`    | the keys and values of an object        |
+| `json.dict`    | `[Text:JSON]?`    | the keys and values of an object        |
 | `json.error`   | `JSONError?`      | what went wrong                         |
 | `json.isNil`   | `Bool`            | whether it is `null`                    |
 | `json.kind`    | `Text`            | `Null`, `Bool`, `Number`, `String`, `Array`, `Object` or `Error` |
@@ -216,7 +219,7 @@ let main() {
   var sum = 0.0
   for item in json["list"].array ?? [] { sum += item.number ?? 0.0 }
   say("2: ", sum)
-  for (key, value) in json.object ?? [:] { say("3: ", (key, value.kind)) }
+  for (key, value) in json.dict ?? [:] { say("3: ", (key, value.kind)) }
 }
 ```
 
@@ -257,8 +260,8 @@ A `JSONError` is one of four:
 ```typescript
 let main() {
   var json:JSON = nil
-  json["user"]["name"] = .string("ada")
-  json["user"]["langs"][1] = .string("tsugi")
+  json["user"]["name"] = .text("ada")
+  json["user"]["langs"][1] = .text("tsugi")
   json["count"] = .number((json["count"].number ?? 0.0) + 1.0)
   say("0: ", json)
   json["count"]["x"] = .bool(true)
@@ -310,9 +313,9 @@ let main() {
 
 Two values are `==` when they are of one kind and hold the same: arrays
 in the same order, objects whatever the order of their keys. A `JSON` is
-[`Hashable`](Map.md#keys) as well, so one can be the key of a map or an
+[`Hashable`](Dict.md#keys) as well, so one can be the key of a map or an
 element of a set: equal ones are one key, but for a number of `0.0` and
-one of `-0.0`, which are two, as [float keys](Map.md#float-keys) are.
+one of `-0.0`, which are two, as [float keys](Dict.md#float-keys) are.
 
 ```typescript
 let main() {
@@ -356,7 +359,7 @@ let main() {
 
 A JSON is a [sequence](Sequence.md) of its keys with their values. Of
 an array each `key` is the place of an item, as a `.number`, and of an
-object it is the name, as a `.string`, in the order they were set. Any
+object it is the name, as a `.text`, in the order they were set. Any
 other value is an empty one.
 
 ```typescript

@@ -487,7 +487,7 @@ let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
   match t {
     .arrayTy(elem) => { for e in interp.arrayOf(v) { add(e, elem) } }
     .adtTy(name, args, _) => {
-      if name == 'core.Map' {
+      if name == 'core.Dict' {
         let (ks, vs) = liveOf(v)
         for k in ks { add(k, args[0]) }
         for e in vs { add(e, args[1]) }
@@ -564,7 +564,7 @@ let exportOne(m:interp.Machine, v:Value, t:ast.Type, inside:[Value]):Value {
   match t {
     .arrayTy(_) => .array(inside),
     .adtTy(name, _, _) => {
-      if name == 'core.Map' {
+      if name == 'core.Dict' {
         let half = inside.count / 2
         return .map(inside.slice(0, half), inside.slice(half, inside.count))
       }

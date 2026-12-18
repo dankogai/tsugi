@@ -1305,7 +1305,7 @@ and read and written with `[ ]`.
 The types are written the way their values are: `[Bytes]` is an array of
 `Bytes` and `[Bytes:I64]` a map from `Bytes` to `I64`. In the same spirit
 `I64?` is an `I64` that may be missing, `.some(n)` or `nil`. Their full
-names are `Array<Bytes>`, `Map<Bytes, I64>` and `Option<I64>`.
+names are `Array<Bytes>`, `Dict<Bytes, I64>` and `Option<I64>`.
 
 ```typescript
 let main() {
@@ -1820,7 +1820,7 @@ and `export`.
 - Each standard type has a page of its own: [Integers.md](Integers.md),
   [BigInt.md](BigInt.md), [FloatingPoint.md](FloatingPoint.md),
   [Bool.md](Bool.md),
-  [Bytes.md](Bytes.md), [Array.md](Array.md), [Map.md](Map.md),
+  [Bytes.md](Bytes.md), [Array.md](Array.md), [Dict.md](Dict.md),
   [Set.md](Set.md), [Sequence.md](Sequence.md),
   [Optional.md](Optional.md), [Result.md](Result.md),
   [Promise.md](Promise.md) and [Tuple.md](Tuple.md).

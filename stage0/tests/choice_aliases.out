@@ -1,0 +1,4 @@
+circle(r: 2) 12 rect(w: 2, h: 3) 6
+true true
+r 2
+green true go

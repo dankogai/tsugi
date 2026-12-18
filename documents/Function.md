@@ -253,7 +253,7 @@ let typeOf<T>(x:T):Bytes { T.name }
 ```
 
 Inside brackets a colon is a map's, and `[(A, B):R]` is the
-[map](Map.md) whose key is the tuple `(A, B)`. So an array of functions
+[map](Dict.md) whose key is the tuple `(A, B)`. So an array of functions
 of two parameters or more takes parentheses of its own, `[((A, B):R)]`.
 One type in parentheses, or none, is no key that anyone writes, so
 `[(A):R]` and `[():R]` are arrays of functions as they stand. The
@@ -569,7 +569,7 @@ let main() {
 
 - It goes where any number of values may: among the arguments of a variadic
   parameter or field, those of `say` and `Set`, and in the brackets of an
-  [array](Array.md#spreading), a [map](Map.md) or a [set](Set.md). Anywhere
+  [array](Array.md#spreading), a [map](Dict.md) or a [set](Set.md). Anywhere
   else it is an error: `f(...xs)` of `let f(a:I64, b:I64)` too, since how many
   there are is known only when the program runs.
 - `xs` is any [sequence](Sequence.md). A map spreads into a map alone, and

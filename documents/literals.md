@@ -13,7 +13,7 @@ page for each type says what can be done with the value.
 | one byte | `'a'` `'\t'` `'\x9f'`          | [`Byte`](Bytes.md#byte), where one is wanted |
 | Text     | `"text"` `"""text"""` `` `n is ${n}` `` | [`Text`](Text.md)                           |
 | array    | `[1, 2, 3]` `[]` `[...xs, 4]`  | [`[T]`](Array.md)                           |
-| map      | `['a': 1, 'b': 2]` `[:]` `[...m, 'c': 3]` | [`[K:V]`](Map.md)                          |
+| map      | `['a': 1, 'b': 2]` `[:]` `[...m, 'c': 3]` | [`[K:V]`](Dict.md)                          |
 | set      | `[3:, 1:]` `[:]`               | [`[T:]`](Set.md)                            |
 | tuple    | `(1, 'one')` `(x: 1, y: 2)`    | [`(A, B)`](Tuple.md)                        |
 | unit     | `()`                           | `Unit`                                      |

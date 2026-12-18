@@ -463,7 +463,7 @@ export function showType(t: Type): string {
         const inner = showType(t.args[0]);
         return (prune(t.args[0]).k === "fn" ? "(" + inner + ")" : inner) + "^";
       }
-      if (t.name === "core.Map") {
+      if (t.name === "core.Dict") {
         return "[" + showType(t.args[0]) + ":" + showType(t.args[1]) + "]";
       }
       if (t.name === "core.Set") return "[" + showType(t.args[0]) + ":]";
@@ -768,6 +768,9 @@ export type CtorDecl = {
   names?: string[];
   defaults?: (string | undefined)[];
 };
+// `.old = .new` in a union: another name for the choice `.new`, which
+// makes it and matches it as `.new` does.
+export type CtorAlias = { name: string; pos: Pos; of: string };
 // `default`: the hidden function that makes the field's default value.
 export type FieldDecl = {
   name: string;
@@ -791,6 +794,7 @@ export type TypeDecl = {
   pos: Pos;
   tparams: TypeParam[];
   ctors: CtorDecl[];
+  aliases?: CtorAlias[];
   // Declared as an `enum`, whose equality is the one derived for it.
   isEnum?: boolean;
   // Declared `recursive struct` or `recursive union`: it may hold a value

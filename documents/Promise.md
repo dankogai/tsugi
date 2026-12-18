@@ -316,7 +316,7 @@ async let main() {
 | --------- | -------- | ------------------------------------------ |
 | `url`     |          | where to ask                               |
 | `method`  | `'GET'`  | how: `'POST'`, `'PUT'`, `'DELETE'`...      |
-| `headers` | `[:]`    | a [map](Map.md), of each name to its value |
+| `headers` | `[:]`    | a [map](Dict.md), of each name to its value |
 | `body`    | `''`     | what to send, if it is not empty           |
 
 - Each is a [`Text`](Text.md) or [`Bytes`](Bytes.md), whichever the others

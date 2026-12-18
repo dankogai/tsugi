@@ -972,7 +972,7 @@ extend Array<T>:Slots<T> {}
 
 trait Lookup<K, V> { let ([key:K]):V? }
 
-extend Map<K:Hashable, V>:Lookup<K, V> {}
+extend Dict<K:Hashable, V>:Lookup<K, V> {}
 
 let last<E, S:Indexed<E>>(xs:S):E { xs[xs.count - 1] }
 
@@ -1008,7 +1008,7 @@ let main() {
   `Text` are only read, and meet `let`: a `Byte` and a `Character`.
 - A map's `[key]` gives a `V?`, since the key may not be there, and is
   given a `V`: it meets `let ([key:K]):V?` and no `var`. A key is
-  `Hashable`, which the extension says: `Map<K:Hashable, V>`.
+  `Hashable`, which the extension says: `Dict<K:Hashable, V>`.
 - A range of places counts too: `let ([places:Range<I64>]):Self` is met
   by arrays, `Bytes` and a `Text`, and is only read.
 - These types are still given no subscript of their own: where a trait
@@ -1304,7 +1304,7 @@ graph LR
   Array["Array&lt;T&gt;"]:::someType
   Range["Range&lt;I&gt;"]:::someType
   Set["Set&lt;T&gt;"]:::someType
-  Map["Map&lt;K, V&gt;"]:::someType
+  Dict["Dict&lt;K, V&gt;"]:::someType
   Stride["Stride&lt;I&gt;"]:::someType
   JSON[JSON]:::someType
   SION[SION]:::someType
@@ -1325,7 +1325,7 @@ graph LR
   Joinable --> Array
   Sequence -.-> Range
   Sequence --> Set
-  Sequence --> Map
+  Sequence --> Dict
   Sequence -.-> Stride
   Sequence --> JSON
   Sequence --> SION
@@ -1356,7 +1356,7 @@ library is `Printable`. What each type is of them is this table:
 | `Array<T>`, a tuple            | if `T` is   | if `T` is    | if `T` is  | if `T` is   |
 | `Range<I>`                     | if `I` is   |              | if `I` is  | if `I` is   |
 | `Set<T>`                       | yes         |              | if `T` is  | if `T` is   |
-| `Map<K, V>`                    | if `V` is   |              | if `V` is  | if `K` and `V` are |
+| `Dict<K, V>`                    | if `V` is   |              | if `V` is  | if `K` and `V` are |
 | `T?`, `Result<T, E>`           | if `T` and `E` are |       | if `T` and `E` are | if `T` and `E` are |
 | `()`, `JSON`, `RegExp`, `GaussianInt<I>` | yes |            | yes        | yes         |
 | the vectors of integers        | yes         |              | yes        | yes         |

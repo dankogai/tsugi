@@ -51,7 +51,7 @@ let main() {
 - `true` and `false` are patterns, and the two together cover a `match`.
 - A `Bool` is `Equatable`, `Comparable` with `false < true`, `Printable`
   as `true` or `false`, and `Hashable`, so it can be the key of a
-  [map](Map.md). `===` on it is the same as `==`.
+  [map](Dict.md). `===` on it is the same as `==`.
 - `Bool::random()` is a coin tossed: `true` or `false`, alike. See
   [Random.md](Random.md).
 

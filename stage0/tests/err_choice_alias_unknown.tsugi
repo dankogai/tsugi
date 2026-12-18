@@ -1,0 +1,2 @@
+union U { .a(I64), .b = .c }
+let main() { say(U.a(1)) }

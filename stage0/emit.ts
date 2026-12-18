@@ -765,7 +765,7 @@ export function emit(program: Program, info: Info): string {
 
   function isMap(t: Type): t is Type & { k: "adt" } {
     t = opened(t);
-    return t.k === "adt" && t.name === "core.Map";
+    return t.k === "adt" && t.name === "core.Dict";
   }
 
   // Where the first value of a choice of the union `t` is: after the flag.

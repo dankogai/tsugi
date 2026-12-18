@@ -716,7 +716,7 @@ let placeEntry = 2
 let getEntry = 3
 let setEntry = 4
 
-// The fields of core's `Map`, in order.
+// The fields of core's `Dict`, in order.
 let keysField = 0
 let valuesField = 1
 let liveField = 2

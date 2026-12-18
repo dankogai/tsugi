@@ -38,6 +38,26 @@ that a program has to be changed too; this file will say how.
   read as a string, a message or data, whichever it can be first.
 - `SION(text: text)` and `JSON(text: text)` read text as
   `SION(string:)` and `JSON(string:)` do.
+- `.other = .choice` among the choices of a union or an `enum` gives a
+  choice another name, which makes and matches the same value: a choice
+  can be renamed and the name it had kept.
+
+### Changed
+
+- `[K:V]` is `Dict<K, V>`, where it was `Map<K, V>`: `Map` would be
+  read beside `.map()`, which every sequence has. `Map` stays, a
+  `typealias` as `Dictionary` and `Hash` are, so no program has to
+  change; `extend Map<K, V>` and `STD::Map` still work. A message of the
+  compiler names one `[K:V]` as before, and says `Dict` where it said
+  `Map`. `documents/Map.md` is now
+  [Dict.md](documents/Dict.md).
+- A `JSON` and a `SION` hold a `.text` where they held a `.string`, and
+  a `.dict` where a JSON held an `.object` and a SION a `.dictionary`.
+  The old names are aliases of the new ones, so `.string("a")` and a
+  pattern `.object(fields)` work as before. `json.dict` and `sion.dict`
+  are the dictionary as an Option, beside `json.object` and
+  `sion.dictionary`; `.string` is still the text, and `.kind` still
+  says `String`, `Object` and `Dictionary`.
 
 ## 0.3.1, 2026-12-18
 

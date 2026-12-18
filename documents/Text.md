@@ -322,7 +322,7 @@ let main() {
   look alike and are not equal, but their
   [`.normalize()`](#normalization-and-case) are.
 - `<` orders by code point, which is the order of the UTF-8 bytes.
-- A Text is `Hashable`: a key of a [map](Map.md), an element of a
+- A Text is `Hashable`: a key of a [map](Dict.md), an element of a
   [set](Set.md).
 
 ## A pattern

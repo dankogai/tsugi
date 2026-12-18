@@ -1,7 +1,7 @@
 # Set
 
 `[T:]`, or `Set<T>`, holds values of type `T`, each at most once. It is
-written as a [map](Map.md) whose values are left out: `[3:, 1:]`.
+written as a [map](Dict.md) whose values are left out: `[3:, 1:]`.
 
 ```typescript
 let main() {
@@ -51,7 +51,7 @@ let main() {
 | `s.mapped(v)`        | `[T:V]`   | a new [map](#a-map-of-the-elements) of each element to `v` |
 | `s.mapped { f }`     | `[T:V]`   | a new map of each element `x` to `f(x)`           |
 
-- The elements are what the keys of a [map](Map.md) may be: types that
+- The elements are what the keys of a [map](Dict.md) may be: types that
   are `Hashable`, and so `Equatable`.
 - A set keeps the order its elements were first put in, which is the
   order it prints them and hands them out.
@@ -131,7 +131,7 @@ they were put in.
 
 ## A map of the elements
 
-`s.mapped(v)` is a [map](Map.md) whose keys are the elements, in their
+`s.mapped(v)` is a [map](Dict.md) whose keys are the elements, in their
 order, each with the value `v`: a count of each to begin with, or a flag.
 Given a function, it is called with each element, and the value is what it
 gives.
@@ -204,7 +204,7 @@ or a `symmetricDifference`, and `+` and `-` on one that has a `plus` or a
 
 ## Sets of sets
 
-A set is [`Hashable`](Map.md#keys) when its elements are, and so is a map
+A set is [`Hashable`](Dict.md#keys) when its elements are, and so is a map
 when its keys and values are, as an array is when its elements are. Equal
 sets have equal hashes, in whatever order their elements were put in, so a
 set of sets holds each set once:

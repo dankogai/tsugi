@@ -17,7 +17,7 @@ a program declares, and how types are written.
 | `Bool`                   | `true` or `false`                    | [Bool.md](Bool.md)                   |
 | `Bytes`                  | bytes, which is also text            | [Bytes.md](Bytes.md)                 |
 | `[T]`, or `Array<T>`     | values of `T` in a row               | [Array.md](Array.md)                 |
-| `[K:V]`, or `Map<K, V>` | a `V` for each key `K`               | [Map.md](Map.md)                     |
+| `[K:V]`, or `Dict<K, V>` | a `V` for each key `K`               | [Dict.md](Dict.md)                     |
 | `[T:]`, or `Set<T>`      | values of `T`, each at most once     | [Set.md](Set.md)                     |
 | `T?`, or `Option<T>`     | a `T`, or `nil`                      | [Optional.md](Optional.md)           |
 | `T^`, or `Link<T>`       | a link to a `var` of a `T`           | [Link.md](Link.md)                   |
@@ -308,7 +308,7 @@ let main() {
 | `Name<A, B>`             | a generic type with its arguments                  |
 | `module.Name`            | a type declared in an imported module              |
 | `[T]`                    | `Array<T>`                                         |
-| `[K:V]`                 | `Map<K, V>`                                        |
+| `[K:V]`                 | `Dict<K, V>`                                        |
 | `[T:]`                   | `Set<T>`                                           |
 | `T?`                     | `Option<T>`; applies to the type just before it    |
 | `(A, B)` `(a:A, b:B)`  | a tuple, two members to eight                      |

@@ -170,11 +170,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `xs.unshift(ys...)`, and searched with `xs.indexOf(x)`,
   `xs.lastIndexOf(x)`, `xs.includes(x)`, `xs.find(f)`, `xs.findIndex(f)`,
   `xs.findLast(f)` and `xs.findLastIndex(f)`, as JavaScript's are
-- maps: `[K:V]` (or `Map<K, V>`, which `Dictionary<K, V>` and
-  `Hash<K, V>` are other names of), written `['a': 1, 'b': 2]` or `[:]`
-  when empty. `m[k]` is an `V?`, `m[k] = v` sets a key, and there are
-  `m.count`, `m.has(k)`, `m.remove(k)`, `m.keys()` and `m.values()`. Keys
-  stay in the order they were first set, and may be of any type with the
+- dictionaries: `[K:V]` (or `Dict<K, V>`, which `Map<K, V>`,
+  `Dictionary<K, V>` and `Hash<K, V>` are other names of), written
+  `['a': 1, 'b': 2]` or `[:]` when empty. `m[k]` is an `V?`, `m[k] = v`
+  sets a key, and there are `m.count`, `m.has(k)`, `m.remove(k)`,
+  `m.keys()` and `m.values()`. Keys stay in the order they were first
+  set, and may be of any type with the
   standard trait `Hashable`, which refines `Equatable`: integers, floats,
   `Bool`, `Bytes`, `Text`, arrays and tuples of those, or your own. A
   float key is its bits, so `0.0` and `-0.0` are two keys and every NaN

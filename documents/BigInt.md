@@ -74,7 +74,7 @@ let main() {
   both at once, `(quot:, rem:)`.
 - Nothing overflows, so there is no `&+`, `&-`, `&*` or `&**`.
 - `==`, `!=`, `<`, `<=`, `>` and `>=` compare, and a `BigInt` is a key of
-  a [map](Map.md) and an element of a [set](Set.md). `===` is `==`: the
+  a [map](Dict.md) and an element of a [set](Set.md). `===` is `==`: the
   same number, as it is of the other numbers.
 - `x.signum` is -1, 0 or 1, and `x.isZero` whether it is 0.
 
@@ -443,7 +443,7 @@ bin/tsugi run --js program.tsugi     # or both at once, writing nothing
 
 - Nothing in the program changes. Every operation gives what it gives
   with tsugi's own `BigInt`, traps where it traps, and hashes to the
-  same number, so a `Map` is in the same order. The tests of `BigInt`
+  same number, so a `Dict` is in the same order. The tests of `BigInt`
   are run both ways and must print the same.
 - A `BigInt` is then a value of the engine's, held as it is, with
   nothing of tsugi's around it; and its arithmetic,

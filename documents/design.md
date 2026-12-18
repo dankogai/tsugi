@@ -379,7 +379,7 @@ round-trip its own numbers cannot be trusted with them. See
 - The types met most often have short forms that look like their
   values: `[T]` beside `[1, 2]`, `[K:V]` beside `['a': 1]`, `[T:]` beside
   `[1:, 2:]`, and `T?` for a `T` that may be missing. They are spellings and
-  nothing more: the types are still `Array`, `Map`, `Set` and `Option`,
+  nothing more: the types are still `Array`, `Dict`, `Set` and `Option`,
   declared and extended by name.
 - A set is in practice a `[T:Bool]` whose values say nothing, so they are left
   out: `[1:, 2:]`. It is a type of its own all the same, since `s[x]` and
@@ -392,7 +392,7 @@ round-trip its own numbers cannot be trusted with them. See
   not alike, and the operator shows which one gives it.
 - A map keeps its keys in the order they were set. Output that depends on a
   hash function's whim makes programs, and compilers above all, hard to test.
-- `Map` is written in tsugi, in `core.tsugi`, on top of arrays and the trait
+- `Dict` is written in tsugi, in `core.tsugi`, on top of arrays and the trait
   `Hashable`, which refines `Equatable`. Only its literal and its brackets are known to the compiler.
 - There is no shared notion of sequence yet. `Bytes`, arrays and maps each
   answer `count` and brackets because the compiler knows the three of them;

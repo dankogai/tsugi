@@ -283,6 +283,34 @@ let main() {
 2: notes.txt
 ```
 
+## Another name for a choice
+
+`.other = .choice` among the choices gives a choice a second name. It
+makes and matches the same value, which is written by its first name: so
+a choice can be renamed without breaking what was written before.
+
+```typescript
+union Shape {
+  .circle(r:I64),
+  .rect(w:I64, h:I64),
+  .round = .circle,
+}
+
+let main() {
+  let s = Shape.round(r: 2)
+  say("0: ", s)
+  match s {
+    .round(r) => say("1: ", r),
+    .rect(w, h) => say("2: ", w * h),
+  }
+}
+```
+
+```text
+0: circle(r: 2)
+1: 2
+```
+
 ## Functions and traits
 
 A union is extended like any type. It is `Equatable`, `Hashable` and

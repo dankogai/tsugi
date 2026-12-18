@@ -11,7 +11,7 @@ let main() {
   var sion = SION::parse("[\"name\": \"tsugi\", \"pi\": 0x1.921fb54442d18p+1]")
   say("0: ", sion["name"])
   say("1: ", sion["pi"].float ?? 0.0)
-  sion["tags"][0] = .string("wasm")
+  sion["tags"][0] = .text("wasm")
   sion[42] = .bool(true)
   say("2: ", sion)
   say("3: ", sion["tags"][5].error)
@@ -40,17 +40,20 @@ It is part of the [standard library](Toplevel.md), and works as
 | `.int(I64)`           | an integer                      | `42`                 |
 | `.float(F64)`         | a float                         | `0x1.8p+1`           |
 | `.date(Date)`         | a [`Date`](Date.md), written as its seconds | `.Date(0x1p+30)` |
-| `.string(Text)`       | text                            | `"text"`             |
+| `.text(Text)`         | text                            | `"text"`             |
 | `.data(Bytes)`        | bytes                           | `.Data("aGk=")`      |
 | `.ext(Bytes)`         | an item of MessagePack's or CBOR's, as it was | `.Ext("1AEC")` |
 | `.array([SION])`      | values in a row                 | `[1, 2]`             |
-| `.dictionary([SION:SION])` | a value for each key       | `["a": 1]`, `[:]`    |
+| `.dict([SION:SION])`  | a value for each key            | `["a": 1]`, `[:]`    |
 | `.error(SIONError)`   | what went wrong                 | `nil`                |
+
+`.string` and `.dictionary` are `.text` and `.dict` by their names until
+0.3.2, SION's own: they make and match the same values.
 
 ```typescript
 let main() {
-  let sion:SION = .dictionary([
-    .string("id"): .int(7),
+  let sion:SION = .dict([
+    .text("id"): .int(7),
     .int(7): .array([.float(1.5), nil, .data('hi')]),
     nil: .date(Date(0.0)),
   ])
@@ -86,10 +89,10 @@ named:
 | a number with no point  | an `.int`                                        |
 | a number with one       | a `.float`                                       |
 | `true`, `false`         | a `.bool`                                        |
-| `"text"`, or a template | a `.string`                                      |
+| `"text"`, or a template | a `.text`                                        |
 | `'bytes'`               | a `.data`                                        |
 | `[a, b]`, `[]`          | an `.array`, of each item as a SION              |
-| `[key: value]`, `[:]`   | a `.dictionary`, of each key and value as a SION |
+| `[key: value]`, `[:]`   | a `.dict`, of each key and value as a SION       |
 | `nil`                   | `nil`                                            |
 
 ```typescript
@@ -206,7 +209,7 @@ of another kind:
 | `sion.data`       | `Bytes?`        | the bytes of a `.data`                |
 | `sion.ext`        | `Bytes?`        | the bytes of an `.ext`                |
 | `sion.array`      | `[SION]?`       | the values of an array                |
-| `sion.dictionary` | `[SION:SION]?`  | the keys and values of a dictionary   |
+| `sion.dict`       | `[SION:SION]?`  | the keys and values of a dictionary   |
 | `sion.error`      | `SIONError?`    | what went wrong                       |
 | `sion.isNil`      | `Bool`          | whether it is `nil`                   |
 | `sion.kind`       | `Text`          | the name of its kind, `Int` or `Dictionary` |
@@ -234,11 +237,11 @@ key as SION writes it, and `.notSubscriptable`.
 ```typescript
 let main() {
   var sion:SION = nil
-  sion["user"]["name"] = .string("ada")
+  sion["user"]["name"] = .text("ada")
   sion["user"]["born"] = .date(Date(year: 1815, month: 12, day: 10))
   sion["primes"][2] = .int(5)
   say("0: ", sion)
-  let user:SION = .string("user")
+  let user:SION = .text("user")
   say("1: ", sion.removing(user))
 }
 ```
@@ -282,10 +285,10 @@ let main() {
 
 Two values are `==` when they are of one kind and hold the same: arrays
 in the same order, dictionaries whatever the order of their keys. A
-`SION` is [`Hashable`](Map.md), which is what lets one be a key, of a
-dictionary of its own or of any [map](Map.md). A float of `0.0` and one of
+`SION` is [`Hashable`](Dict.md), which is what lets one be a key, of a
+dictionary of its own or of any [map](Dict.md). A float of `0.0` and one of
 `-0.0` are two keys, though they are `==`, as
-[float keys](Map.md#float-keys) are.
+[float keys](Dict.md#float-keys) are.
 
 ```typescript
 let main() {
@@ -448,7 +451,7 @@ let main() {
   }))
   // No deeper than one level.
   say("4: ", sion.walked(collect: { node, pairs, depth in
-    if depth < 1 { node.rebuilt(pairs) } else { .string("...") }
+    if depth < 1 { node.rebuilt(pairs) } else { .text("...") }
   }))
 }
 ```
@@ -541,10 +544,10 @@ Each kind has its place in both:
 | `.int`          | the shortest integer           | the shortest integer           |
 | `.float`        | float 64                       | the shortest float that loses nothing |
 | `.date`         | timestamp, the ext of type -1  | tag 1 and the seconds          |
-| `.string`       | str                            | text string                    |
+| `.text`         | str                            | text string                    |
 | `.data`         | bin                            | byte string                    |
 | `.array`        | array                          | array                          |
-| `.dictionary`   | map, in the order of its keys  | map, in the order of its keys  |
+| `.dict`         | map, in the order of its keys  | map, in the order of its keys  |
 | `.error`        | nil                            | null                           |
 
 What a format has and a SION has no kind for is read as an `.ext`, which
@@ -644,17 +647,17 @@ is written one way, and read back as the wire allows:
 | `.int`          | a varint, as `int64`: a negative one in ten bytes | `.int` |
 | `.float`        | 64 bits, as `double`                | `.float`         |
 | `.date`         | a message, as Google's `Timestamp`: field 1 the seconds, field 2 the nanoseconds | a dictionary |
-| `.string`       | its bytes, with their length        | see below        |
+| `.text`         | its bytes, with their length        | see below        |
 | `.data`, `.ext` | its bytes, with their length        | see below        |
 | `.array`        | its field, once for each item       | `.array`         |
-| `.dictionary`   | a message, with its length          | see below        |
+| `.dict`         | a message, with its length          | see below        |
 | `.error`        | nothing                             |                  |
 
 - Only a dictionary is a message. `toProtobuf()` of any other value is
   empty bytes, and in a dictionary a key that is not an `.int` from 1 to
   536,870,911 is left out, with its value. So are `nil` and an array in
   an array, which the wire has no way to hold.
-- What has a length is read as a `.string` where it is UTF-8 with no
+- What has a length is read as a `.text` where it is UTF-8 with no
   control characters but tabs and line breaks; else as a message, where
   it is one whole; else as `.data`. A message whose bytes are text too
   is read as a string, as `3:` shows, and empty bytes as `""`.
@@ -739,11 +742,11 @@ Each kind has its place in the three, or the nearest there is:
 | `.int`        | an integer              | `<integer>`           | an integer               |
 | `.float`      | a float, `.inf`, `.nan` | `<real>`              | a float, `inf`, `nan`    |
 | `.date`       | a timestamp             | `<date>`, in whole seconds | a date-time in UTC  |
-| `.string`     | plain, or in `"`        | `<string>`            | a string in `"`          |
+| `.text`       | plain, or in `"`        | `<string>`            | a string in `"`          |
 | `.data`       | `!!binary`, in Base64   | `<data>`              | a string of its Base64   |
 | `.ext`        | `!ext`, in Base64       | `<data>`              | a string of its Base64   |
 | `.array`      | a sequence, in lines    | `<array>`             | an array, or `[[tables]]` |
-| `.dictionary` | a mapping, in lines     | `<dict>`              | a table                  |
+| `.dict`       | a mapping, in lines     | `<dict>`              | a table                  |
 | `.error`      | `~`                     | left out              | left out                 |
 
 - YAML keeps every kind, and a key of any kind, so what is written is
@@ -781,7 +784,7 @@ A plain scalar is `nil` if it is `~`, `null` or nothing; a `.bool` if it
 is `true` or `false`; an `.int` in decimal, or after `0x` or `0o`; a
 `.float` with a point or an exponent, and `.inf` and `.nan`; a `.date`
 if it is a day of the calendar in ISO 8601, with a time or not; and a
-`.string` otherwise. `yes`, `no`, `on` and `off` are strings, as YAML
+`.text` otherwise. `yes`, `no`, `on` and `off` are strings, as YAML
 1.2 has them, though they are written in quotes for the readers that
 still take them for truths.
 
@@ -792,7 +795,7 @@ let main() {
   var sion = SION(yaml: yaml)
   say(sion["test"])
   sion["test"]["when"] = .date(Date(year: 2026, month: 12, day: 11))
-  sion["test"]["yes"] = .string("yes")
+  sion["test"]["yes"] = .text("yes")
   sion["test"][1] = .data('\x01\x02')
   print(sion["test"].toYAML())
 }
@@ -850,7 +853,7 @@ let main() {
 
 A date-time is a `.date`: one with no offset, and a date with no time,
 are taken to be in UTC. A time with no date, `07:32:00`, has no kind in
-a SION, and is kept as a `.string`. A key given twice is an `.error`.
+a SION, and is kept as a `.text`. A key given twice is an `.error`.
 
 ## What it does not have
 

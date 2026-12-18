@@ -1,25 +1,28 @@
-# Map
+# Dict
 
-`[K:V]`, or `Map<K, V>`, holds keys of type `K`, each with a value of
+`[K:V]`, or `Dict<K, V>`, holds keys of type `K`, each with a value of
 type `V`.
 
-`Dictionary<K, V>` and `Hash<K, V>` are other names of the same type,
-for those who know it by Swift's name or by Perl's and Ruby's. `Map` is
-its name, and the one the compiler writes. JavaScript's `Object` is not
-one: an object is more than a map.
+`Map<K, V>`, `Dictionary<K, V>` and `Hash<K, V>` are other names of the
+same type: `Map` was its name until 0.3.2, and the others are for those
+who know it by Swift's name or by Perl's and Ruby's. `Dict` is its name,
+and the one the compiler writes; `Map` would be read beside `.map()`,
+which every sequence has, as `Dict` is not. JavaScript's `Object` is not
+one: an object is more than a dictionary.
 
 ```typescript
 let main() {
   var d:Dictionary<Text, I64> = ["ada": 36]
   let h:Hash<Text, I64> = d
+  let m:Map<Text, I64> = d
   d["bob"] = 41
-  say("0: ", d, " ", h)
+  say("0: ", d, " ", h, " ", m)
   say("1: ", Hash<Text, I64>.name)
 }
 ```
 
 ```text
-0: ["ada": 36, "bob": 41] ["ada": 36]
+0: ["ada": 36, "bob": 41] ["ada": 36] ["ada": 36]
 1: [Text:Int64]
 ```
 

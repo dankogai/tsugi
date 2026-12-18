@@ -161,6 +161,9 @@ scratch.tsugi
 scratch.tsg
 scratch.wasm
 
+# What is built and tried out by tools, as Swift keeps in .build
+.build/
+
 # What Claude Code keeps for itself
 .claude/
 

@@ -26,7 +26,7 @@ let main() {
 ```
 
 ```text
-0: [42, "forty-two", <Point>]
+0: [42, "forty-two", Point(x: 4, y: 2)]
 1: some(42) nil
 2: 43
 3: Point
@@ -54,8 +54,8 @@ let main() {
   else.
 - An `Any` writes what it holds as `say` would, and between quotes in a
   collection as the collection would. A value that cannot be written, a
-  struct that is not `Printable` or a function, is written as the name of
-  its type between angle brackets: `<Point>`.
+  function or a struct with one in it, is written as the name of its type
+  between angle brackets: `<Handler>`.
 - An `Any` is not `Equatable`, `Comparable` or `Hashable`: two cannot be
   compared, sorted, kept in a set or made the keys of a map.
 - A [World](World.md) hands back an `Any` as what it holds.

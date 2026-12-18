@@ -470,6 +470,52 @@ let wild(pos:ast.Pos):ast.Pattern {
 }
 
 // A name with its first letter in lower case.
+// In what a struct or a union derives: `xs` hashed one after another,
+// from `seed`.
+let mixed(seed:I64, xs:[Bytes]):Bytes {
+  var h = seed.text().bytes
+  for x in xs {
+    h = '((' ++ h ++ ' &+ ' ++ x ++ '.hashValue) &* 0x100000001b3)'
+  }
+  h
+}
+
+// What a value with the fields `xs` is printed as, `head(...)`, each field
+// after its label if it has one.
+let printedAs(head:Bytes, labels:[Bytes], xs:[Bytes]):Bytes {
+  var out = '\'' ++ ascii(head) ++ '('
+  for n in 0 ..< xs.count {
+    if n > 0 { out ++= ', ' }
+    if n < labels.count { out ++= ascii(labels[n]) ++ ': ' }
+    out ++= '\' ++ STD::quotedText(' ++ xs[n] ++ ') ++ \''
+  }
+  out ++ ')\''
+}
+
+// A name in a Bytes literal: each byte past ASCII as `\xce`.
+let ascii(name:Bytes):Bytes {
+  var out = ''
+  for i in 0 ..< name.count {
+    let b = I64(name[i])
+    out ++= if b < 0x80 { name.slice(i, i + 1) } else {
+      '\\x' ++ '0123456789abcdef'.slice(b / 16, b / 16 + 1) ++
+        '0123456789abcdef'.slice(b % 16, b % 16 + 1)
+    }
+  }
+  out
+}
+
+// The pattern of the choice `c`, its fields named `v0`, `v1` and on.
+let chosen(c:ast.CtorDecl, v:Bytes):Bytes {
+  if c.name == 'nil' { return 'nil' }
+  var out = '.' ++ c.name
+  for k in 0 ..< c.fields.count {
+    out ++= (if k == 0 { '(' } else { ', ' }) ++ v ++ k.text().bytes
+  }
+  if c.fields.count > 0 { out ++= ')' }
+  out
+}
+
 let lowerFirst(name:Bytes):Bytes {
   let c = name[0].u8
   if c < 65 || c > 90 { return name }
@@ -593,6 +639,10 @@ struct Parser {
   .closures:[I64] = [],
   // The type parameters of the extension we are in.
   .extending:[ast.TypeParam] = [],
+  // The type whose derived extensions are read next, and how many of
+  // them are left.
+  .deriving:Bytes = '',
+  .derivations:I64 = 0,
   // Where `export` is, before the declaration being read.
   .exportAt:ast.Pos? = nil,
   // Counts the hidden variables made for tuples.
@@ -2183,6 +2233,8 @@ extend Parser {
   // `exported`: where `export` is before it, which every function in it
   // then has; one of them may have its own instead.
   var .implDecl(exported:ast.Pos? = nil):ast.ImplDecl {
+    let derived = if .derivations > 0 { .deriving } else { '' }
+    if .derivations > 0 { .derivations -= 1 }
     let pos = .kw('extend').pos
     let of = .extended()
     let named = .accept(':')
@@ -2220,6 +2272,7 @@ extend Parser {
       target: of.target,
       methods: methods,
       globals: globals,
+      derived: derived,
     }
   }
 
@@ -2323,6 +2376,7 @@ extend Parser {
           ast.fail(fields[n].pos, 'a variadic field must be the last one')
         }
       }
+      .deriveAll(name, full, tparams, true, fields, [], pos)
       return ast.TypeDecl {
         name: full,
         short: name,
@@ -2399,6 +2453,8 @@ extend Parser {
         ast.fail(pos, 'an `enum` needs at least one value')
       }
       .derive(name, ctors, pos)
+    } else {
+      .deriveAll(name, full, tparams, false, [], ctors, pos)
     }
     ast.TypeDecl {
       name: full,
@@ -2473,6 +2529,84 @@ extend Parser {
       }
     }
     .toks = .toks.slice(0, .i) ++ made ++ .toks.slice(.i, .toks.count)
+  }
+
+  // A struct or a union of a program's is equal, hashed and printed as
+  // its fields are, written as it is made: `P(x: 1, y: 2)`, `some(41)`.
+  // The extensions that say so are written as for an enum, and the
+  // checker keeps those that the fields allow and the program has not
+  // written itself. `fields` is a struct's.
+  var .deriveAll(
+    name:Bytes,
+    full:Bytes,
+    tparams:[ast.TypeParam],
+    isStruct:Bool,
+    fields:[ast.FieldDecl],
+    ctors:[ast.CtorDecl],
+    pos:ast.Pos,
+  ) {
+    if .mod.name == 'core' || .mod.library { return }
+    var ty = name
+    for n in 0 ..< tparams.count {
+      ty ++= (if n == 0 { '<' } else { ', ' }) ++ tparams[n].name
+    }
+    if tparams.count > 0 { ty ++= '>' }
+    var equal = ''
+    var hash = ''
+    var text = ''
+    if isStruct {
+      var xs:[Bytes] = []
+      var labels:[Bytes] = []
+      for f in fields {
+        if xs.count > 0 { equal ++= ' && ' }
+        equal ++= '.' ++ f.name ++ ' == b.' ++ f.name
+        xs.push('.' ++ f.name)
+        labels.push(f.name)
+      }
+      if fields.count == 0 { equal = 'true' }
+      hash = mixed(fields.count, xs)
+      text = printedAs(name, labels, xs)
+    } else {
+      for n in 0 ..< ctors.count {
+        let c = ctors[n]
+        var xs:[Bytes] = []
+        var same = ''
+        for k in 0 ..< c.fields.count {
+          if k > 0 { same ++= ' && ' }
+          same ++= 'x' ++ k.text().bytes ++ ' == y' ++ k.text().bytes
+          xs.push('x' ++ k.text().bytes)
+        }
+        if c.fields.count == 0 { same = 'true' }
+        let comma = if n > 0 { ', ' } else { '' }
+        let mine = chosen(c, 'x')
+        equal ++= comma ++ mine ++ ' => match b { ' ++ chosen(c, 'y') ++
+          ' => ' ++ same ++ ', _ => false }'
+        hash ++= comma ++ mine ++ ' => ' ++ mixed(n, xs)
+        text ++= comma ++ mine ++ ' => ' ++ if c.fields.count == 0 {
+          '\'' ++ ascii(c.name) ++ '\''
+        } else {
+          printedAs(c.name, c.names, xs)
+        }
+      }
+      equal = 'match self { ' ++ equal ++ ' }'
+      hash = 'match self { ' ++ hash ++ ' }'
+      text = 'match self { ' ++ text ++ ' }'
+    }
+    let src = 'extend ' ++ ty ++ ':STD::Equatable { ' ++
+      'let .equals(b:Self):Bool { ' ++ equal ++ ' } } extend ' ++ ty ++
+      ':STD::Hashable { ' ++
+      'let .hashValue:I64 { ' ++ hash ++ ' } } extend ' ++ ty ++
+      ':STD::Printable { let .text():STD::Text { STD::textOf(' ++ text ++
+      ') } }'
+    var made:[lexer.Tok] = []
+    for t in lexer.lex(src, pos.file) {
+      if t.kind != .eof {
+        made.push(lexer.Tok { kind: t.kind, text: t.text, pos: pos })
+      }
+    }
+    .toks = .toks.slice(0, .i) ++ made ++ .toks.slice(.i, .toks.count)
+    .deriving = full
+    .derivations = 3
   }
 
   // `let .name: Type { ... }` or `let .name: Type = value`, in an

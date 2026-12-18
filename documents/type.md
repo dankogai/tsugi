@@ -131,6 +131,64 @@ it already has `equals`, `less`, `hashValue` and `text`, it cannot be
 given others; declare a `union` to write them yourself. A choice that
 holds something, `.box(I64)`, also needs a `union`.
 
+## What a struct or a union is of
+
+A struct or a union is `Equatable`, `Hashable` and `Printable` without
+being told, where all of its fields are. It is written as it is made,
+and equal to another that is made the same.
+
+```typescript
+struct Point { .x:I64, .y:I64 }
+
+union Shape { .dot(Point), .line(from:Point, to:Point), .blank }
+
+struct Named<T> { .name:Text, .value:T }
+
+struct Handler { .run:(I64):I64 }
+
+let main() {
+  let p = Point(x: 1, y: 2)
+  say("0: ", p)
+  say("1: ", p == Point(x: 1, y: 2), " ", p == Point(x: 2, y: 1))
+  say("2: ", Shape.line(from: p, to: Point(x: 3, y: 4)))
+  say("3: ", [Shape.dot(p), .blank])
+  let seen = [p: "start"]
+  say("4: ", seen[Point(x: 1, y: 2)])
+  say("5: ", [Named(name: "pi", value: 3.14)])
+  say("6: ", Handler(run: { $0 + 1 }).run(41))
+}
+```
+
+```text
+0: Point(x: 1, y: 2)
+1: true false
+2: line(from: Point(x: 1, y: 2), to: Point(x: 3, y: 4))
+3: [dot(Point(x: 1, y: 2)), blank]
+4: some("start")
+5: [Named(name: "pi", value: 3.14)]
+6: 42
+```
+
+| Trait       | For a struct or a union                                    |
+| ----------- | ---------------------------------------------------------- |
+| `Equatable` | equal when the fields are; of a union, of the same choice too |
+| `Hashable`  | from its fields, so it can be a key of a map or in a set   |
+| `Printable` | as it is made: `Point(x: 1, y: 2)`, a choice without the dot |
+
+- A field is written as `say` writes it in an array: `"pi"` in quotes.
+  A choice that holds nothing is its name, `blank`, as `nil` is.
+- A generic one is of a trait where its type arguments make the fields
+  so: `Named<Float64>` is `Printable`, and a `Named<Handler>` would not
+  be.
+- A field that is of none, a function most often, keeps the type out of
+  that trait: `Handler` cannot be printed, compared or made a key, and
+  saying so is an error, as before.
+- What the program writes itself is used instead: `extend
+  Point:Printable` with a `text` of its own, or a function `equals`,
+  `hashValue` or `text` in any `extend Point`.
+- `Comparable` is not among them: no order of the fields is the one
+  every program wants. Say how with `extend Point:Comparable`.
+
 ## `typealias`
 
 `typealias` gives a type that exists another name. It makes no new type:

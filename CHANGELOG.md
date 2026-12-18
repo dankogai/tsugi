@@ -16,6 +16,14 @@ that a program has to be changed too; this file will say how.
   an integer beside a `GaussianInt`, and the number that the `fromReal`
   of a type of the program's takes. It was an error but for a number
   written out, `z == 1.0`.
+- A struct or a union is `Equatable`, `Hashable` and `Printable` without
+  being told, each where all of its fields are, as an `enum` has been:
+  equal when its fields are, and written as it is made,
+  `Point(x: 1, y: 2)` or `line(from: ..., to: ...)`. A generic one is so
+  where its type arguments are. What the program gives the type itself
+  is used instead, and a field of a function type keeps the trait away.
+  An `Any` that holds such a value now writes it, not `<Point>`.
+  `Comparable` is not derived.
 
 ## 0.3.1, 2026-12-18
 

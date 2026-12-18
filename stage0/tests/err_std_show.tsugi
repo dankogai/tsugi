@@ -1,2 +1,2 @@
-struct P { .x:I64 }
+struct P { .x:I64, .f:(I64):I64 = { $0 } }
 let main() { say([P { x: 1 }]); }

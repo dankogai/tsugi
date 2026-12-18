@@ -861,6 +861,9 @@ export type ImplDecl = {
   target: TypeExpr;
   methods: FnDecl[];
   globals: GlobalDecl[];
+  // Written by the compiler for the struct or union of this full name,
+  // which has it where its fields allow.
+  derived?: string;
 };
 
 // `variadic` for one declared `name: T...`: the last parameter, a `[T]` of

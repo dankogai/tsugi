@@ -1,13 +1,13 @@
 // An `Any` that holds a Text quotes it in a collection, as a Text is; and
 // one in a World, which hands it back as what it holds.
-struct P { .x:I64 }
+struct P { .x:I64, .f:(I64):I64 = { $0 } }
 
 let main() {
   let xs = [Any("a b"), Any('c'), Any(["e": [Any("f")]]), Any(P(x: 1))]
   say(xs)
   say(xs[0], ' ', xs[0] as Text, ' ', xs[0] as Bytes)
   var w = World()
-  say(w.eval("struct P { .x:I64 }"))
+  say(w.eval("struct P { .x:I64, .f:(I64):I64 = { $0 } }"))
   say(w.eval("let a = Any(\"hi\"); let b = Any(3)"))
   say(w.eval("[a, b, Any([1:])]"))
   say(w.eval("(b as I64 ?? 0) + 1"))

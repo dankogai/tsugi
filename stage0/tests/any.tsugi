@@ -1,6 +1,6 @@
 // `Any(x)` holds a value of any type with its type, and `a as T` gives it
 // back as a `T?`: `nil` if it is not one.
-struct Point { .x:I64, .y:I64 }
+struct Point { .x:I64, .y:I64, .f:(I64):I64 = { $0 } }
 
 recursive typealias VI = [VI:]
 

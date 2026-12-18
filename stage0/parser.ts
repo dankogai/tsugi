@@ -1927,6 +1927,7 @@ export function parse(
   // then has; one of them may have its own instead.
   function implDecl(exported?: Pos): ImplDecl {
     const pos = expect("kw", "extend", "`extend`").pos;
+    const derived = deriving.shift();
     const { tparams, target } = extended();
     const trait = accept(":") ? traitRef() : undefined;
     if (trait !== undefined && exported !== undefined) noExport(exported);
@@ -1957,7 +1958,7 @@ export function parse(
     }
     extending = [];
     op("}");
-    return { mod, pos, tparams, trait, target, methods, globals };
+    return { mod, pos, tparams, trait, target, methods, globals, derived };
   }
 
   // `let Type.name(...) { }`, `let Type::name = value` and the like, at
@@ -2061,6 +2062,7 @@ export function parse(
       for (const f of fields.slice(0, -1)) {
         if (f.variadic) fail(f.pos, "a variadic field must be the last one");
       }
+      deriveAll(name, full, tparams, fields, [], pos);
       return {
         name: full,
         short: name,
@@ -2132,6 +2134,7 @@ export function parse(
         isEnum: true,
       };
     }
+    deriveAll(name, full, tparams, undefined, ctors, pos);
     return { name: full, short: name, mod, pos, tparams, ctors, recursive };
   }
 
@@ -2185,6 +2188,84 @@ export function parse(
     const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
     toks.splice(i, 0, ...made);
   }
+
+  // A struct or a union of a program's is equal, hashed and printed as
+  // its fields are, written as it is made: `P(x: 1, y: 2)`, `some(41)`.
+  // The extensions that say so are written as for an enum, and the
+  // checker keeps those that the fields allow and the program has not
+  // written itself. `fields` is a struct's.
+  function deriveAll(
+    name: string,
+    full: string,
+    tparams: TypeParam[],
+    fields: FieldDecl[] | undefined,
+    ctors: CtorDecl[],
+    pos: Tok["pos"],
+  ) {
+    if (mod.name === "core" || library) return;
+    const ty = name +
+      (tparams.length > 0
+        ? "<" + tparams.map((p) => p.name).join(", ") + ">"
+        : "");
+    const mix = (h: string, x: string) =>
+      "((" + h + " &+ " + x + ".hashValue) &* 0x100000001b3)";
+    // A name in a Bytes literal: each byte past ASCII as `\xce`.
+    const ascii = (s: string) =>
+      [...new TextEncoder().encode(s)].map((b) =>
+        b < 0x80 ? String.fromCharCode(b) : "\\x" + b.toString(16)
+      ).join("");
+    // What a value with these fields is printed as.
+    const shown = (head: string, labels: string[], xs: string[]) =>
+      "'" + ascii(head) + "(" + xs.map((x, n) =>
+        (n > 0 ? ", " : "") +
+        (labels[n] !== undefined ? ascii(labels[n]) + ": " : "") +
+        "' ++ STD::quotedText(" + x + ") ++ '"
+      ).join("") + ")'";
+    let equal: string, hash: string, text: string;
+    if (fields !== undefined) {
+      const xs = fields.map((f) => "." + f.name);
+      equal = fields.length === 0
+        ? "true"
+        : fields.map((f) => "." + f.name + " == b." + f.name).join(" && ");
+      hash = xs.reduce(mix, String(fields.length));
+      text = shown(name, fields.map((f) => f.name), xs);
+    } else {
+      const pat = (c: CtorDecl, v: string) =>
+        c.name === "nil"
+          ? "nil"
+          : "." + c.name + (c.fields.length > 0
+            ? "(" + c.fields.map((_, k) => v + k).join(", ") + ")"
+            : "");
+      const xs = (c: CtorDecl, v: string) => c.fields.map((_, k) => v + k);
+      const arms = (f: (c: CtorDecl, n: number) => string) =>
+        "match self { " +
+        ctors.map((c, n) => pat(c, "x") + " => " + f(c, n)).join(", ") + " }";
+      equal = arms((c) =>
+        "match b { " + pat(c, "y") + " => " + (c.fields.length === 0
+          ? "true"
+          : c.fields.map((_, k) =>
+            "x" + k + " == y" + k
+          ).join(" && ")) +
+        ", _ => false }"
+      );
+      hash = arms((c, n) => xs(c, "x").reduce(mix, String(n)));
+      text = arms((c) =>
+        c.fields.length === 0
+          ? "'" + ascii(c.name) + "'"
+          : shown(c.name, c.names ?? [], xs(c, "x"))
+      );
+    }
+    const src = "extend " + ty + ":STD::Equatable { let .equals(b:Self):Bool " +
+      "{ " + equal + " } } extend " + ty + ":STD::Hashable { " +
+      "let .hashValue:I64 { " + hash + " } } extend " + ty +
+      ":STD::Printable { let .text():STD::Text { STD::textOf(" + text +
+      ") } }";
+    const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
+    toks.splice(i, 0, ...made);
+    deriving.push(full, full, full);
+  }
+  // The types whose derived extensions are read next, one for each.
+  const deriving: string[] = [];
 
   // The rest of `let name = value` or `var name:Type = value`, in a
   // block or at the top of a file.

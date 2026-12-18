@@ -2004,3 +2004,12 @@ write it `z == 0.0+0.0.i`." So a float beside a complex number is made
 one in `==`, `!=` and `**`, written out or in a variable, on either side,
 as `+` has done. `===` is left: of a complex number it asks whether the
 two are one object, and `z === 1.0` would only ever be false.
+
+"'Deriving `Printable`, `Equatable` and `Hashable` for structs and
+unions.' let's get this one done." Asked whether a type should ask for
+them, Dan chose to have them as an `enum` does, without being told, and
+to have a value written as it is made, `P(x: 3.14, y: 2.718)`. So the
+parser writes the three extensions for each struct and union, and the
+checker keeps those that all the fields allow and the program has not
+written itself. `Comparable` is left out, since no order of the fields
+is the one every program wants.

@@ -1,5 +1,5 @@
 // What is put in order must be told apart too.
-struct Version { .major:I64 }
+struct Version { .major:I64, .f:(I64):I64 = { $0 } }
 extend Version:Comparable {
   let .less(b:Version):Bool { .major < b.major }
 }

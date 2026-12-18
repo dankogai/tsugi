@@ -285,8 +285,11 @@ let main() {
 
 ## Functions and traits
 
-A union is extended like any type, and is `Equatable`, `Printable` and
-the rest once it says how. `===` is there from the start: two values are
+A union is extended like any type. It is `Equatable`, `Hashable` and
+`Printable` where its fields are, written as it is made, `circle(1)`,
+until it says otherwise, as `Shape` does here; see
+[type.md](type.md#what-a-struct-or-a-union-is-of). It is `Comparable`
+once it says how. `===` is there from the start: two values are
 identical when they are the same object, or the same choice without
 fields.
 
@@ -323,7 +326,7 @@ let main() {
 ```
 
 A union whose choices hold nothing is better declared an `enum`, which
-has all of that without being told; see [type.md](type.md#enum).
+is `Comparable` too without being told; see [type.md](type.md#enum).
 
 ## Subscripts
 

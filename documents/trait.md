@@ -643,9 +643,9 @@ let main() {
 - It names every parameter of the trait, in order, under the trait's
   names or its own, `E` for `Item`, and follows each with the traits it
   asks for, if any: `extend Table<K, V:Printable>`.
-- `Box([Opaque(1)])` has `size` and neither of the others:
-  `.labels()` on it is refused, "`Opaque` does not implement
-  `Printable`".
+- `Box([Opaque(1)])` has `size`, and `labels()` as well, since a struct
+  is `Printable` where its fields are; but not `largest`, which is
+  refused: "`Opaque` does not implement `Comparable`".
 - A generic function has them where it asks its own type parameter for
   the same, as `top` does; without `E:Comparable` the answer is "`E` is
   not known to implement `Comparable`; declare it `E:Comparable`".
@@ -1097,7 +1097,9 @@ made `Comparable` only once it is `Equatable`, and a `T:Comparable` has
 The numbers, `Bool` and `Bytes` implement all four. Arrays, tuples and
 optionals implement each when what they hold does, an
 [`enum`](type.md#enum) implements all four without being told, and a
-struct or union none until the program says how.
+struct or a union implements `Equatable`, `Hashable` and `Printable`
+without being told where all its fields do: see
+[what is derived](type.md#what-a-struct-or-a-union-is-of).
 
 A fifth, [`Sequence<Element>`](Sequence.md), is what arrays, maps and
 sets have in common, and gives them `map`, `filter`, `reduce` and
@@ -1350,6 +1352,7 @@ library is `Printable`. What each type is of them is this table:
 | `Bytes`, `Text`, `Character`   | yes         | yes          | yes        | yes         |
 | `Duration`, `Date`, `SION`, `nil` | yes      | yes          | yes        | yes         |
 | an `enum`                      | yes         | yes          | yes        | yes         |
+| a struct or a union            | if its fields are |        | if its fields are | if its fields are |
 | `Array<T>`, a tuple            | if `T` is   | if `T` is    | if `T` is  | if `T` is   |
 | `Range<I>`                     | if `I` is   |              | if `I` is  | if `I` is   |
 | `Set<T>`                       | yes         |              | if `T` is  | if `T` is   |
@@ -1385,8 +1388,9 @@ library is `Printable`. What each type is of them is this table:
   `RegExp`, a `GaussianInt<I>`, the [vectors](Vector.md), the enums and
   the errors of the standard library, a `Link<T>` and an
   [`Any`](Any.md). An `enum` of the program's is of all four as the
-  standard library's are; a struct and a union are of none until the
-  program says so.
+  standard library's are; a struct and a union are of `Equatable`,
+  `Hashable` and `Printable` where their fields are, and of `Comparable`
+  once the program says how.
 - A type of the program's joins the tree with an
   [`extend`](#what-the-type-already-has), and a trait of the program's
   with what it [refines](#refining-a-trait).

@@ -1055,6 +1055,99 @@ function traitName(info: Info, mod: Module, ref: TraitRef): string {
   return full;
 }
 
+// Of the extensions derived for structs and unions, those kept: each for
+// a trait that the type has not been given otherwise, and that all of its
+// fields are of. What that asks of a type parameter becomes the bound of
+// the extension's. A field of a type derived for is of the trait while
+// that extension is kept, so that a type may hold itself.
+function derivable(info: Info, derived: ImplDecl[]): Set<ImplDecl> {
+  type Wish = {
+    d: ImplDecl;
+    trait: string;
+    adt: AdtInfo;
+    types: Type[];
+    // What the fields ask of the type parameters: `A core.Hashable`.
+    asks: string[];
+    kept: boolean;
+  };
+  const wishes: Wish[] = derived.map((d) => {
+    const trait = traitName(info, d.mod, d.trait!);
+    const adt = info.adts.get(d.derived!)!;
+    const named = (adt.fields ?? []).map((f) => f.name);
+    // A function of the type's own, or a field, of the name it would give.
+    const taken = d.methods.some((m) =>
+      info.fns.has(adt.name + "::" + m.short) || named.includes(m.short)
+    );
+    return {
+      d,
+      trait,
+      adt,
+      types: adt.fields?.map((f) => f.ty) ??
+        adt.ctors.flatMap((c) => c.fields),
+      asks: [],
+      kept: !taken && !info.impls.has(implKey(trait, adt.name)),
+    };
+  });
+  const wish = (trait: string, head: string) =>
+    wishes.find((w) => w.kept && w.trait === trait && w.adt.name === head);
+  // Whether `t` is of `trait`, given what is added to `asks`.
+  const of = (trait: string, t: Type, asks: string[]): boolean => {
+    if (t.k === "param") {
+      if (!trait.startsWith("core.")) return false;
+      const ask = t.name + " " + trait;
+      if (!asks.includes(ask)) asks.push(ask);
+      return true;
+    }
+    const head = typeHead(t);
+    if (head === undefined) return false;
+    const args = t.k === "adt" ? t.args : t.k === "array" ? [t.elem] : [];
+    const impl = info.impls.get(implKey(trait, head));
+    if (impl !== undefined) {
+      return impl.tparams.every((p, i) =>
+        impl.bounds[i].every((b, j) =>
+          impl.boundArgs[i][j].length === 0 &&
+          of(b, args[impl.args.indexOf(p)], asks)
+        )
+      );
+    }
+    const w = wish(trait, head);
+    return w !== undefined &&
+      w.adt.params.every((p, i) =>
+        w.asks.every((ask) =>
+          !ask.startsWith(p + " ") || of(ask.slice(p.length + 1), args[i], asks)
+        )
+      );
+  };
+  for (let again = true; again;) {
+    again = false;
+    for (const w of wishes) {
+      if (!w.kept) continue;
+      const asks: string[] = [];
+      w.kept = w.types.every((t) => of(w.trait, t, asks)) &&
+        refined(info, w.trait).every((s) =>
+          info.impls.has(implKey(s, w.adt.name)) ||
+          wish(s, w.adt.name) !== undefined
+        );
+      asks.sort();
+      if (!w.kept || asks.join() !== w.asks.join()) again = true;
+      w.asks = asks;
+    }
+  }
+  const kept = new Set<ImplDecl>();
+  for (const w of wishes) {
+    if (!w.kept) continue;
+    for (const p of w.d.tparams) {
+      for (const ask of w.asks) {
+        if (!ask.startsWith(p.name + " ")) continue;
+        const short = ask.slice(p.name.length + 1 + "core.".length);
+        p.bounds.push({ name: short, mod: "STD", pos: p.pos, args: [] });
+      }
+    }
+    kept.add(w.d);
+  }
+  return kept;
+}
+
 function boundsOf(tparams: TypeParam[], info: Info, mod: Module): string[][] {
   return tparams.map((p) => bounded(p, info, mod).map(([name]) => name));
 }
@@ -1638,8 +1731,13 @@ export function check(program: Program): Info {
   // generic in the impl's type parameters.
   // core's come first, so that a second impl of a standard trait is
   // reported where the program wrote it.
+  // Those the compiler derived for structs and unions come last, kept
+  // where what the others give allows.
   const impls = program.impls.filter((d) => d.mod.name === "core").concat(
-    program.impls.filter((d) => d.mod.name !== "core"),
+    program.impls.filter((d) =>
+      d.mod.name !== "core" && d.derived === undefined
+    ),
+    program.impls.filter((d) => d.derived !== undefined),
   );
   // An extension of a trait gives functions to every type of the trait.
   // Each is a function generic in `Self`, the trait's parameters and its
@@ -1788,8 +1886,13 @@ export function check(program: Program): Info {
     impl: ImplInfo;
     target: Type;
   }[] = [];
+  let kept: Set<ImplDecl> | undefined = undefined;
   for (const d of impls) {
     if (extended(d) !== undefined) continue;
+    if (d.derived !== undefined) {
+      kept ??= derivable(info, impls.filter((x) => x.derived !== undefined));
+      if (!kept.has(d)) continue;
+    }
     const tparams = typeParams(d.tparams, info, d.mod);
     const bounds = boundsOf(d.tparams, info, d.mod);
     const target = resolveType(info, d.mod, tparams, d.target);

@@ -1157,6 +1157,163 @@ let traitName(info:Info, mod:ast.Module, ref:ast.TraitRef):Bytes {
   full
 }
 
+// An extension derived for a struct or a union, while `derivable` looks
+// at it: the `at`th of those in order. `asks` is what the fields ask of
+// the type parameters: `A core.Hashable`.
+struct Wish {
+  .at:I64,
+  .forTrait:Bytes,
+  .adt:AdtInfo,
+  .types:[ast.Type],
+  .asks:[Bytes] = [],
+  .kept:Bool,
+}
+
+// Of the extensions derived for structs and unions, those kept: each for
+// a trait that the type has not been given otherwise, and that all of its
+// fields are of. What that asks of a type parameter becomes the bound of
+// the extension's. A field of a type derived for is of the trait while
+// that extension is kept, so that a type may hold itself.
+let derivable(info:Info, var ordered:[ast.ImplDecl]):[Bool] {
+  var wishes:[Wish] = []
+  for n in 0 ..< ordered.count {
+    let d = ordered[n]
+    if d.derived == '' { continue }
+    let forTrait = traitName(info, d.mod, ast.sure(d.forTrait))
+    let adt = ast.sure(info.adts[d.derived])
+    var named:[Bytes] = []
+    var types:[ast.Type] = []
+    for f in adt.fields {
+      named.push(f.name)
+      types.push(f.ty)
+    }
+    for c in adt.ctors { for t in c.fields { types.push(t) } }
+    // A function of the type's own, or a field, of the name it would give.
+    var taken = false
+    for m in d.methods {
+      if info.fns.has(adt.name ++ '::' ++ m.short) || ast.has(named, m.short) {
+        taken = true
+      }
+    }
+    wishes.push(Wish {
+      at: n,
+      forTrait: forTrait,
+      adt: adt,
+      types: types,
+      kept: !taken && !info.impls.has(implKey(forTrait, adt.name)),
+    })
+  }
+  var again = true
+  while again {
+    again = false
+    for k in 0 ..< wishes.count {
+      if !wishes[k].kept { continue }
+      var asks:[Bytes] = []
+      var kept = true
+      for t in wishes[k].types {
+        if !derives(info, wishes, wishes[k].forTrait, t, var asks) {
+          kept = false
+          break
+        }
+      }
+      if kept {
+        for s in refined(info, wishes[k].forTrait) {
+          let head = wishes[k].adt.name
+          if !info.impls.has(implKey(s, head)) && !wished(wishes, s, head) {
+            kept = false
+            break
+          }
+        }
+      }
+      asks.sort()
+      if !kept || asks != wishes[k].asks { again = true }
+      wishes[k].kept = kept
+      wishes[k].asks = asks
+    }
+  }
+  var kept:[Bool] = []
+  for _ in ordered { kept.push(false) }
+  for w in wishes {
+    if !w.kept { continue }
+    var tparams = ordered[w.at].tparams
+    for i in 0 ..< tparams.count {
+      let p = tparams[i]
+      for ask in w.asks {
+        if !ask.startsWith(p.name ++ ' ') { continue }
+        let short = ask.slice(p.name.count + 1 + 'core.'.count, ask.count)
+        tparams[i].bounds.push(ast.TraitRef {
+          name: short,
+          mod: .some('STD'),
+          pos: p.pos,
+        })
+      }
+    }
+    ordered[w.at].tparams = tparams
+    kept[w.at] = true
+  }
+  kept
+}
+
+// Whether a derived extension for `forTrait` and the type `head` is kept.
+let wished(wishes:[Wish], forTrait:Bytes, head:Bytes):Bool {
+  for w in wishes {
+    if w.kept && w.forTrait == forTrait && w.adt.name == head { return true }
+  }
+  false
+}
+
+// Whether `t` is of `forTrait`, given what is added to `asks`; see
+// `derivable`.
+let derives(
+  info:Info,
+  wishes:[Wish],
+  forTrait:Bytes,
+  t:ast.Type,
+  var asks:[Bytes],
+):Bool {
+  var args:[ast.Type] = []
+  match t {
+    .paramTy(name) => {
+      if !forTrait.startsWith('core.') { return false }
+      let ask = name ++ ' ' ++ forTrait
+      if !ast.has(asks, ask) { asks.push(ask) }
+      return true
+    }
+    .adtTy(_, given, _) => { args = given }
+    .arrayTy(elem) => { args = [elem] }
+    _ => {}
+  }
+  let head = ast.typeHead(t) ?? ''
+  if head == '' { return false }
+  if let impl = info.impls[implKey(forTrait, head)] {
+    for i in 0 ..< impl.tparams.count {
+      let arg = args[ast.indexOf(impl.args, impl.tparams[i])]
+      for j in 0 ..< impl.bounds[i].count {
+        if impl.boundArgs[i][j].count > 0 ||
+            !derives(info, wishes, impl.bounds[i][j], arg, var asks) {
+          return false
+        }
+      }
+    }
+    return true
+  }
+  for w in wishes {
+    if !w.kept || w.forTrait != forTrait || w.adt.name != head { continue }
+    for i in 0 ..< w.adt.params.count {
+      let p = w.adt.params[i]
+      for ask in w.asks {
+        if ask.startsWith(p ++ ' ') &&
+            !derives(info, wishes, ask.slice(p.count + 1, ask.count), args[i],
+              var asks) {
+          return false
+        }
+      }
+    }
+    return true
+  }
+  false
+}
+
 // The types a trait is given where it is named, `Sequence<E>`; `names` are
 // the type parameters in scope.
 let traitArgs(
@@ -1666,9 +1823,14 @@ export let checkMore(
   // generic in the extension's type parameters. core's come first, so that
   // a second extension for a standard trait is reported where the program
   // wrote it.
+  // Those the compiler derived for structs and unions come last, kept
+  // where what the others give allows.
   var ordered:[ast.ImplDecl] = []
   for d in program.impls { if d.mod.name == 'core' { ordered.push(d) } }
-  for d in program.impls { if d.mod.name != 'core' { ordered.push(d) } }
+  for d in program.impls {
+    if d.mod.name != 'core' && d.derived == '' { ordered.push(d) }
+  }
+  for d in program.impls { if d.derived != '' { ordered.push(d) } }
   // An extension of a trait gives functions to every type of the trait.
   // They are known before the types' own extensions are looked at.
   var ofTrait:[Bytes] = []
@@ -1678,8 +1840,23 @@ export let checkMore(
     if full != '' { declareDefaults(var program, var info, d, full) }
   }
   var refines:[Refines] = []
+  var kept:[Bool] = []
   for n in 0 ..< ordered.count {
     if ofTrait[n] == '' {
+      if ordered[n].derived != '' {
+        if kept.count == 0 {
+          kept = derivable(info, var ordered)
+          // The bounds given are the program's too, which is dumped so.
+          var k = n
+          for m in 0 ..< program.impls.count {
+            if program.impls[m].derived != '' {
+              program.impls[m].tparams = ordered[k].tparams
+              k += 1
+            }
+          }
+        }
+        if !kept[n] { continue }
+      }
       declareImpl(var program, var info, ordered[n], var refines)
     }
   }

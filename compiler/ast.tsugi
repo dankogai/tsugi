@@ -1303,6 +1303,10 @@ export struct ImplDecl {
   .target:TypeExpr,
   .methods:[FnDecl],
   .globals:[GlobalDecl],
+  // Written by the compiler for the struct or union of this full name,
+  // which has it where its fields allow; '' for one written in the
+  // program.
+  .derived:Bytes = '',
 }
 
 // `local` comes from the checker.

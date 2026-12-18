@@ -1,4 +1,4 @@
-struct Opaque { .n:I64 }
+struct Opaque { .n:I64, .f:(I64):I64 = { $0 } }
 
 let main() {
   say([1:, 2:].map { Opaque($0) }.lazy.splitted(separator: Opaque(1)).count)

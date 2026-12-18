@@ -4,7 +4,7 @@ trait Container<Item> { let .items():[Item] }
 extend Container<T:Printable> {
   let .labels():[Bytes] { .items().map { $0.text().bytes } }
 }
-struct Opaque { .n:I64 }
+struct Opaque { .n:I64, .f:(I64):I64 = { $0 } }
 struct Box<T> { .held:[T] }
 extend Box<T>:Container<T> { let .items():[T] { .held } }
 let main() { say(Box([Opaque(1)]).labels()) }

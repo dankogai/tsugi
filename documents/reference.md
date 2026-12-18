@@ -474,6 +474,33 @@ members or more, and at most eight.
   In `for (a, b) in xs` the parentheses hold names, `_` and parentheses
   again, as after `let`.
 
+### Derived traits
+
+A struct, and a union that is not an `enum`, implements `Equatable`,
+`Hashable` and `Printable` without an `extend`, each where all of its
+fields do, unless the program gives the type that trait itself, or a
+function of the name the trait asks for (`equals`, `hashValue`,
+`text`). A type of the standard library is not given them so: it has
+what it has.
+
+- `a == b` is true when the fields are equal, in the order declared; of
+  a union, when the two are the same choice and its fields are equal.
+- `hashValue` mixes the fields' own, and of a union the choice's place.
+- `text()` writes the value as it is made: the name of the struct, or of
+  the choice without its dot, then the fields in parentheses, each after
+  its label where it has one, as a collection writes its elements:
+  `Point(x: 1, y: 2)`, `line(from: Point(x: 1, y: 2), to: ...)`,
+  `some("a")`. A choice with no fields is its name: `blank`.
+- A field of a type parameter asks the parameter for the trait, so a
+  generic type has it where its type arguments do: `Named<T>` is
+  `Printable` where `T` is. A field of another type asks what that
+  type's own extension asks, `[K: V]` that `V` be `Equatable`.
+- A field of a function type, or of any type without the trait, leaves
+  the type without it.
+- A type that holds itself, `recursive union List { .cons(I64, List),
+  .empty }`, has them where its other fields allow.
+- `Comparable` is never derived.
+
 ### Type aliases
 
 ```ts
@@ -1130,7 +1157,9 @@ These types implement them from the start:
 | `[T]`            | same length and elements | element by element; a prefix comes first      | `[a, b, c]`                         |
 
 `[T]` implements each trait when `T` does. An `enum` implements them all.
-Structs and other unions implement none until the program says how.
+Structs and other unions implement `Equatable`, `Hashable` and
+`Printable` where their fields do, as [derived](#derived-traits), and
+`Comparable` once the program says how.
 
 On `Int64`, `Float64` and `Float32` all six comparisons are the machine's own, in
 generic code too, so `nan <= nan` is false as IEEE 754 has it. For every
@@ -1353,8 +1382,8 @@ examples, and what to use instead, which is nearly always better.
   touches `T` is part of it, and one with space on both sides is not.
 - `a.typeName` is the name of the type of what it holds, as `T.name`.
 - It is `Printable`, as what it holds is written; a value that cannot be
-  written, as `<Point>`. It is not `Equatable`, `Comparable` or
-  `Hashable`.
+  written, a function or a struct that holds one, as `<Handler>`. It is
+  not `Equatable`, `Comparable` or `Hashable`.
 - What it holds is a copy, and so is what `as` gives.
 
 ## Expressions

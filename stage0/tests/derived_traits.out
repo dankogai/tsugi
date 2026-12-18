@@ -1,0 +1,14 @@
+P(x: 1, y: 's') true false
+true true
+[a(1.5), b(x: 2, y: 'q'), c, nil]
+true false
+true false
+cons(1, cons(2, empty)) true false
+E() true 0
+M(m: ['a': 1], n: 2) true
+mine true own
+2 some(2) [P(x: 1, y: 's'): 'p']
+only(3) true 1
+Deep(ps: [P(x: 1, y: 's')], u: some(a(1)), t: (1, 'z'))
+true 1
+P(x: 1, y: 's') <F>

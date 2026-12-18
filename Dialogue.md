@@ -1969,3 +1969,8 @@ is. Dan thought a struct printed by default, as `P{x:3.14, y:2.718}`;
 only the interpreter of a World prints one so, and a compiled program
 says that the struct does not implement `Printable`, which deriving it,
 in TODO.md, would change.
+
+"Update features.md": its map line said a key may be "integers, `Bool`,
+`Bytes`, arrays of those", and now says floats and `Text` and tuples
+too, with `Dictionary` and `Hash` beside `Map`, and a line of Swift's
+names for what kind of number a float is.

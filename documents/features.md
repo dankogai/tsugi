@@ -78,7 +78,13 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   nearest, `inf` when too large, and `nan` when `sign` is 0
 - `x.sign`, `x.exponent` and `x.significand` take a float apart into
   those integers, the significand odd: `1.5` is 1, -1 and 3
-- `F64::zero`, `F64::nan`, `F64::infinity`, and the constants of JavaScript's `Math`:
+- what kind of number a float is, as Swift's `Double` says it, with its
+  names: `x.isZero`, `isFinite`, `isInfinite`, `isNaN`,
+  `isSignalingNaN`, `isNormal`, `isSubnormal` and `floatingPointClass`;
+  and `x.magnitude`, `ulp`, `binade`, `nextUp`, `nextDown`,
+  `significandWidth`, `exponentBitPattern` and `significandBitPattern`
+- `F64::zero`, `F64::nan`, `F64::signalingNaN`, `F64::infinity`, and
+  the constants of JavaScript's `Math`:
   `F64::pi`, `F64::e`, `F64::ln2`, `F64::ln10`, `F64::log2e`,
   `F64::log10e`, `F64::sqrt2` and `F64::sqrt1_2`
 - `Float32` has all that `Float64` has: a float literal is one where one
@@ -164,12 +170,15 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `xs.unshift(ys...)`, and searched with `xs.indexOf(x)`,
   `xs.lastIndexOf(x)`, `xs.includes(x)`, `xs.find(f)`, `xs.findIndex(f)`,
   `xs.findLast(f)` and `xs.findLastIndex(f)`, as JavaScript's are
-- maps: `[K:V]` (or `Map<K, V>`), written `['a': 1, 'b': 2]` or `[:]` when
-  empty. `m[k]` is an
-  `V?`, `m[k] = v` sets a key, and there are `m.count`, `m.has(k)`,
-  `m.remove(k)`, `m.keys()` and `m.values()`. Keys stay in the order they
-  were first set, and may be of any type with the standard trait `Hashable`,
-  which refines `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own.
+- maps: `[K:V]` (or `Map<K, V>`, which `Dictionary<K, V>` and
+  `Hash<K, V>` are other names of), written `['a': 1, 'b': 2]` or `[:]`
+  when empty. `m[k]` is an `V?`, `m[k] = v` sets a key, and there are
+  `m.count`, `m.has(k)`, `m.remove(k)`, `m.keys()` and `m.values()`. Keys
+  stay in the order they were first set, and may be of any type with the
+  standard trait `Hashable`, which refines `Equatable`: integers, floats,
+  `Bool`, `Bytes`, `Text`, arrays and tuples of those, or your own. A
+  float key is its bits, so `0.0` and `-0.0` are two keys and every NaN
+  is one, written with its sign: `[+0.0:, -0.0:, nan:]`.
   `a <| b` is both, with the value of `b` for a key of both, `a |> b` with that
   of `a`, and `a.merged(b) { k, v, w in v + w }` with one that is worked out
 - on both `Bytes` and arrays: `x.count`, `x[i]` (a `Byte` for

@@ -1944,3 +1944,12 @@ GitHub's runs failed where the Mac had passed: on x86, `0.0 / 0.0` is
 a NaN with the minus, and `F64::nan` was `0.0 / 0.0`, so the hash of a
 NaN, `Self::nan.bits()`, was another number there. `nan` is now made of
 its bits, a quiet NaN of positive sign, as Swift's is.
+
+"Then fix the trait table. Don't forget to update the mermaid graph in
+trait.md." The graph had left the four standard traits' arrows to a
+table under it, so floats being `Hashable` changed no arrow; asked, Dan
+had every one drawn. The graph now has them all, dotted where they hold
+only when what a type is of is so, and the types that are of the
+standard traits only, from `Character` and `Date` to the enums, the
+errors and `Any`. The table, which had left out a `Hashable` here and
+there, is whole again beside it.

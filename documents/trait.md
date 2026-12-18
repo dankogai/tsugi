@@ -1216,7 +1216,7 @@ them. Traits are rounded and types are square. An arrow runs from a
 trait to a trait that refines it, or to a type that implements it, so
 what is at the head of an arrow has everything behind it. A dotted arrow
 holds for some of the type only: a range is a sequence where what it is
-of steps. Gray are the four [standard traits](#the-standard-traits),
+of steps, and an array is `Equatable` where its elements are. Gray are the four [standard traits](#the-standard-traits),
 blue the [number traits](#the-number-traits), green the other traits and
 orange the types.
 
@@ -1329,24 +1329,133 @@ graph LR
   Sequence --> Lazy
   Sequence --> Iterator
   Elapsing --> Duration
+
+  %% The types that are of the standard traits only
+  Character[Character]:::someType
+  Date[Date]:::someType
+  NilType[nil]:::someType
+  UnitType["()"]:::someType
+  OptionType["T?"]:::someType
+  ResultType["Result&lt;T, E&gt;"]:::someType
+  TupleType["(A, B) to (A, ..., H)"]:::someType
+  RegExp[RegExp]:::someType
+  GaussianInt["GaussianInt&lt;I&gt;"]:::someType
+  VectorInt["VI8x16, VI16x8, VI32x4, VI64x2"]:::someType
+  VectorFloat["VF32x4, VF64x2"]:::someType
+  Enums["ArithmeticError, FloatingPointClassification, NormalForm"]:::someType
+  LinkType["Link&lt;T&gt;"]:::someType
+  FileError[FileError]:::someType
+  Errors["FetchError, JSONError, SIONError"]:::someType
+  AnyType[Any]:::someType
+
+  %% Arrows from the standard traits: a type that is Comparable or
+  %% Hashable is Equatable too, and a number trait may give Comparable
+  %% and Printable already.
+  Hashable --> Signed
+  Hashable --> Unsigned
+  Hashable --> BigInt
+  Comparable --> Bool
+  Hashable --> Bool
+  Printable --> Bool
+  Comparable --> Float64
+  Hashable --> Float64
+  Comparable --> Float32
+  Hashable --> Float32
+  Equatable --> Complex
+  Printable --> Complex
+  Hashable --> Byte
+  Printable --> Byte
+  Comparable --> Bytes
+  Hashable --> Bytes
+  Printable --> Bytes
+  Comparable --> Text
+  Hashable --> Text
+  Printable --> Text
+  Equatable -.-> Array
+  Comparable -.-> Array
+  Hashable -.-> Array
+  Printable -.-> Array
+  Equatable -.-> Range
+  Hashable -.-> Range
+  Printable -.-> Range
+  Equatable --> Set
+  Hashable -.-> Set
+  Printable -.-> Set
+  Equatable -.-> Map
+  Hashable -.-> Map
+  Printable -.-> Map
+  Printable -.-> Stride
+  Hashable --> JSON
+  Printable --> JSON
+  Comparable --> SION
+  Hashable --> SION
+  Printable --> SION
+  Printable --> Bits
+  Printable --> CodePoints
+  Comparable --> Duration
+  Hashable --> Duration
+  Printable --> Duration
+  Comparable --> Character
+  Hashable --> Character
+  Printable --> Character
+  Comparable --> Date
+  Hashable --> Date
+  Printable --> Date
+  Comparable --> NilType
+  Hashable --> NilType
+  Printable --> NilType
+  Hashable --> UnitType
+  Printable --> UnitType
+  Equatable -.-> OptionType
+  Hashable -.-> OptionType
+  Printable -.-> OptionType
+  Equatable -.-> ResultType
+  Hashable -.-> ResultType
+  Printable -.-> ResultType
+  Equatable -.-> TupleType
+  Comparable -.-> TupleType
+  Hashable -.-> TupleType
+  Printable -.-> TupleType
+  Hashable --> RegExp
+  Printable --> RegExp
+  Hashable --> GaussianInt
+  Printable --> GaussianInt
+  Hashable --> VectorInt
+  Printable --> VectorInt
+  Equatable --> VectorFloat
+  Printable --> VectorFloat
+  Comparable --> Enums
+  Hashable --> Enums
+  Printable --> Enums
+  Equatable --> LinkType
+  Equatable --> FileError
+  Printable --> FileError
+  Printable --> Errors
+  Printable --> AnyType
 ```
 
-Nearly every type is of the four gray traits, so their arrows to the
-types are a table instead:
+The arrows of the four gray traits are many, so here they are as a
+table too:
 
 | Type                           | `Equatable` | `Comparable` | `Hashable` | `Printable` |
 | ------------------------------ | ----------- | ------------ | ---------- | ----------- |
 | `I8` to `U64`, `BigInt`, `Bool`, `Byte` | yes | yes         | yes        | yes         |
-| `Float64`, `Float32`           | yes         | yes          |            | yes         |
+| `Float64`, `Float32`           | yes         | yes          | yes        | yes         |
 | `Complex<F>`                   | yes         |              |            | yes         |
-| `Bytes`, `Text`, `Duration`, `SION` | yes    | yes          | yes        | yes         |
-| `Array<T>`                     | if `T` is   | if `T` is    | if `T` is  | if `T` is   |
-| `Range<I>`                     | if `I` is   |              |            | if `I` is   |
-| `Set<T>`                       | yes         |              |            | if `T` is   |
-| `Map<K, V>`                    | if `V` is   |              |            | if `K` and `V` are |
+| `Bytes`, `Text`, `Character`   | yes         | yes          | yes        | yes         |
+| `Duration`, `Date`, `SION`, `nil` | yes      | yes          | yes        | yes         |
+| an `enum`                      | yes         | yes          | yes        | yes         |
+| `Array<T>`, a tuple            | if `T` is   | if `T` is    | if `T` is  | if `T` is   |
+| `Range<I>`                     | if `I` is   |              | if `I` is  | if `I` is   |
+| `Set<T>`                       | yes         |              | if `T` is  | if `T` is   |
+| `Map<K, V>`                    | if `V` is   |              | if `V` is  | if `K` and `V` are |
+| `T?`, `Result<T, E>`           | if `T` and `E` are |       | if `T` and `E` are | if `T` and `E` are |
+| `()`, `JSON`, `RegExp`, `GaussianInt<I>` | yes |            | yes        | yes         |
+| the vectors of integers        | yes         |              | yes        | yes         |
+| the vectors of floats, `FileError` | yes     |              |            | yes         |
+| `Link<T>`                      | yes         |              |            |             |
 | `Stride<I>`                    |             |              |            | if `I` is   |
-| `JSON`                         | yes         |              |            | yes         |
-| `Bits<N>`, `CodePoints`        |             |              |            | yes         |
+| `Bits<N>`, `CodePoints`, `Any`, the other errors |  |       |            | yes         |
 | `Lazy<Element>`, `Iterator<Element>` |       |              |            |             |
 
 - The arrows between traits are the declarations:
@@ -1366,12 +1475,14 @@ types are a table instead:
   [`fetch`](Promise.md#in-a-javascript-engine---js-and-fetch) is given; and
   `Elapsing` is what `sleep` takes, a [`Duration`](Duration.md) or
   seconds as a `Float64`.
-- A type that is of the gray traits only is not drawn. `Character`,
-  `Date` and `nil` are of all four; an optional, a `Result`, a `RegExp`
-  and a `GaussianInt<I>` are `Equatable` and `Printable`; the
-  [vectors](Vector.md) of integers, `VI8x16` to `VI64x2`, are
-  `Equatable`, `Hashable` and `Printable`, and those of floats, `VF32x4`
-  and `VF64x2`, `Equatable` and `Printable`.
+- A type that is of the gray traits only is drawn too: `Character`,
+  `Date`, `nil`, `()`, an optional, a `Result`, a tuple, a `RegExp`, a
+  `GaussianInt<I>`, the [vectors](Vector.md), the enums and the errors of
+  the standard library, a `Link<T>` and an [`Any`](Any.md). An `enum` of
+  the program's is of all four as the standard library's are.
+- An arrow from `Equatable` is left out where one from `Comparable` or
+  `Hashable` says it already, and one from `Comparable` or `Printable`
+  where `Integer` or `FloatingPoint` does.
 - A type of the program's joins the tree with an
   [`extend`](#what-the-type-already-has), and a trait of the program's
   with what it [refines](#refining-a-trait).

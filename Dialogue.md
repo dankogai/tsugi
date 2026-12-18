@@ -1889,3 +1889,17 @@ become their symmetric difference, and an alias that names itself had to
 say `recursive`. So 0.2.2 became 0.3.0, in both compilers, in
 `Sys::version`, in the extension and in the documents and slides that
 quote it; the slide on sets now writes `seen.push(3)`.
+
+"One more thing before 0.3.0. Add examples/vonNeumannInt.tsugi to show
+how to implement ones, both in Array and Set." The example keeps nothing
+but the collection: `recursive typealias VI = [VI:]` and
+`recursive typealias VA = [VA]`, the next number `n | [n:]` or
+`n ++ [n]`, the one before the union of what a set holds or the last of
+an array, and sums and products by counting down. An array keeps order
+and repeats, so it asks whether `[1, 0]` is a number at all; a set needs
+no such question.
+The first draft had printers of its own, writing `{{}, {{}}}`. "Don't
+fancy the output. Just let it `say()` and see how it looks like", Dan
+wrote: "No fancy trick required and THAT IS EXACTLY THE POINT OF
+EXAMPLE." So it says the values: `[[:]:, [[:]:]:]` is two as a set, and
+`[[], [[]]]` two as an array.

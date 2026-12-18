@@ -1,0 +1,126 @@
+// Von Neumann's natural numbers: each number is the collection of the
+// numbers before it, and is nothing else.
+//
+//   0 = {}
+//   1 = {0}          = {{}}
+//   2 = {0, 1}       = {{}, {{}}}
+//   n + 1 = n with n itself added
+//
+// A number then holds numbers, so its type names itself, and is declared
+// `recursive typealias`. It is written twice here: as a set, which is how
+// von Neumann wrote it, and as an array, which keeps the numbers in
+// order. Nothing but the collection is kept: no integer is hidden inside.
+
+// ---- As a set ----
+
+recursive typealias VI = [VI:]
+
+let setZero():VI { [:] }
+
+let setNext(n:VI):VI { n | [n:] }
+
+// The one before `n` is the union of what `n` holds.
+let setPrev(n:VI):VI {
+  var p:VI = [:]
+  for m in n { p = p | m }
+  p
+}
+
+let setFrom(k:I64):VI {
+  var n = setZero()
+  var i = 0
+  while i < k {
+    n = setNext(n)
+    i += 1
+  }
+  n
+}
+
+// `a < b` is that `b` holds `a`, and `a <= b` that `b` holds all of `a`.
+let setLess(a:VI, b:VI):Bool { b.has(a) }
+let setLessOrEqual(a:VI, b:VI):Bool { a.isSubset(b) }
+
+let setPlus(a:VI, b:VI):VI {
+  if b.count == 0 { a } else { setNext(setPlus(a, setPrev(b))) }
+}
+
+let setTimes(a:VI, b:VI):VI {
+  if b.count == 0 { setZero() } else { setPlus(setTimes(a, setPrev(b)), a) }
+}
+
+// ---- As an array ----
+
+recursive typealias VA = [VA]
+
+let arrayZero():VA { [] }
+
+let arrayNext(n:VA):VA { n ++ [n] }
+
+// In order, the one before `n` is its last.
+let arrayPrev(n:VA):VA { n[n.count - 1] }
+
+let arrayFrom(k:I64):VA {
+  var n = arrayZero()
+  while n.count < k { n = arrayNext(n) }
+  n
+}
+
+let arrayLess(a:VA, b:VA):Bool { b.includes(a) }
+
+let arrayPlus(a:VA, b:VA):VA {
+  if b.count == 0 { a } else { arrayNext(arrayPlus(a, arrayPrev(b))) }
+}
+
+let arrayTimes(a:VA, b:VA):VA {
+  if b.count == 0 { arrayZero() } else {
+    arrayPlus(arrayTimes(a, arrayPrev(b)), a)
+  }
+}
+
+// An array keeps order and repeats, which a set does not: `[1, 0]` and
+// `[0, 0]` are arrays of numbers, but neither is a number. One is when
+// each element is the array of those before it.
+let isNumber(n:VA):Bool {
+  var i = 0
+  while i < n.count {
+    if n[i] != n.slice(0, i) { return false }
+    i += 1
+  }
+  true
+}
+
+// ---- From one to the other ----
+
+let toSet(n:VA):VI {
+  var s = setZero()
+  for m in n { s.push(toSet(m)) }
+  s
+}
+
+let toArray(n:VI):VA {
+  n.sorted(by: { $0.count < $1.count }).map { toArray($0) }
+}
+
+let main() {
+  let zero = setZero()
+  let one = setNext(zero)
+  let two = setNext(one)
+  let three = setFrom(3)
+  say('0: ', zero, ' ', one, ' ', two)
+  say('1: ', three, ' has ', three.count)
+  say('2: ', setPlus(two, three).count, ' ', setTimes(two, three).count)
+  say('3: ', setLess(two, three), ' ', setLess(three, two), ' ',
+      setLessOrEqual(two, two), ' ', setPrev(three) == two)
+  let a3 = arrayFrom(3)
+  say('4: ', arrayZero(), ' ', arrayFrom(1), ' ', arrayFrom(2))
+  say('5: ', a3, ' has ', a3.count)
+  say('6: ', arrayPlus(arrayFrom(2), a3).count, ' ',
+      arrayTimes(arrayFrom(2), a3).count, ' ', arrayPrev(a3) == arrayFrom(2))
+  say('7: ', arrayLess(arrayFrom(2), a3), ' ', arrayLess(a3, arrayFrom(2)))
+  let unordered:VA = [arrayFrom(1), arrayFrom(0)]
+  say('8: ', isNumber(a3), ' ', isNumber(unordered), ' ',
+      isNumber([arrayZero(), arrayZero()]))
+  say('9: ', unordered == arrayFrom(2), ' ', toSet(unordered) == two)
+  say('10: ', toSet(a3) == three, ' ', toArray(three) == a3)
+  say('11: ', VI.name, ' ', VA.name)
+}

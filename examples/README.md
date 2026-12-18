@@ -9,6 +9,7 @@ Whole programs in tsugi, each with what it prints beside it in `NAME.out`.
 | [ski.tsugi](ski.tsugi)       | the SKI combinator calculus: a reducer, and lambda terms compiled to combinators by bracket abstraction |
 | [bfi.tsugi](bfi.tsugi)       | a Brainf*ck interpreter: `bfi FILE` runs a program, and with no file it runs Hello World |
 | [bfc.tsugi](bfc.tsugi)       | a Brainf*ck compiler to WebAssembly: `bfc FILE` writes a WASI module as text, which `wasmtime` runs |
+| [vonNeumannInt.tsugi](vonNeumannInt.tsugi) | von Neumann's natural numbers, each the collection of those before it: as a set and as an array, with `recursive typealias` |
 
 ## Running one
 

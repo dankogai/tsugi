@@ -32,6 +32,8 @@ One thing a program may have to be changed for:
   array, a map, a set or another type with arguments, not an optional, a
   link or a function, and has no type parameters. One that names itself
   without `recursive` is an error, as `typealias Loop = [Loop]` was.
+  [examples/vonNeumannInt.tsugi](examples/vonNeumannInt.tsugi) writes
+  von Neumann numbers as sets and as arrays.
 - `s.symmetricDifference(t)` of a set, `s - t` for its difference and
   `s + t` for its union, the same as `s | t`; and `-=` and `+=` of them.
 - A set is `Hashable` when its elements are, and a map when its values

@@ -207,6 +207,7 @@ let main() {
 - An array names itself as well as a set does,
   `recursive typealias VA = [VA]`, but an array keeps order and repeats:
   `[one, zero]` is not the `two` that `[zero, one]` is.
+  [vonNeumannInt.tsugi](../examples/vonNeumannInt.tsugi) does both.
 
 ## Generic types
 

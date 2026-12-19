@@ -22156,6 +22156,8 @@ struct DataReader {
   .why:Bytes = \'\',
   // A SION has `//` comments, and more escapes in a string.
   .sion:Bool = false,
+  // JSON alone, as RFC 8259 has it, and none of JSON5.
+  .strict:Bool = false,
 }
 
 // As deep as arrays and objects may be, one in another.
@@ -22338,6 +22340,12 @@ extend DataReader {
   // which JSON5 has. Its spaces are JavaScript\'s: a tab, a vertical tab,
   // a form feed, the breaks of lines, and the spaces of Unicode.
   var .skip() {
+    while .strict && .i < .s.count {
+      // JSON\'s own spaces alone: a space, a tab and the breaks of lines.
+      let c = I64(.s[.i])
+      if !(c == 32 || c == 9 || c == 10 || c == 13) { return }
+      .i += 1
+    }
     while .i < .s.count {
       let c = I64(.s[.i])
       let n = dataSpace(.s, .i)
@@ -22489,6 +22497,10 @@ extend DataReader {
         .fail(\'a line break in a string\')
         return \'\'
       }
+      if c < 32 && .strict {
+        .fail(\'a control character in a string\')
+        return \'\'
+      }
       .i += 1
       if c != 92 {
         out.push(Byte(c))
@@ -22498,6 +22510,11 @@ extend DataReader {
       .i += 1
       if e < 0 {
         .fail(\'a string without its closing quote\')
+        return \'\'
+      } else if .strict && !(e == 34 || e == 92 || e == 47 || e == 98 ||
+        e == 102 || e == 110 || e == 114 || e == 116 || e == 117) {
+        .i -= 2
+        .fail(\'an escape that JSON has not\')
         return \'\'
       } else if e == 10 {
       } else if e == 13 {
@@ -22547,6 +22564,7 @@ extend DataReader {
   // hexadecimal after `0x`, with nothing before or after its point,
   // `.5` and `5.`, and `Infinity` and `NaN`.
   var .jsonNumber():F64 {
+    if .strict { return .strictNumber() }
     let from = .i
     var sign = 1.0
     if .peek == 45 || .peek == 43 {
@@ -22591,16 +22609,53 @@ extend DataReader {
     F64(.s.slice(from, .i))
   }
 
+  // A number as JSON alone writes one: `-` or nothing, `0` or digits
+  // that do not begin with it, then a point and digits, and then an
+  // exponent, each if it is there.
+  var .strictNumber():F64 {
+    let from = .i
+    if .peek == 45 { .i += 1 }
+    if .peek == 48 {
+      .i += 1
+      if isDigit(.peek) {
+        .fail(\'a number that begins with 0\')
+        return 0.0
+      }
+    } else if .digits() == 0 {
+      .fail(\'expected a digit\')
+      return 0.0
+    }
+    if .peek == 46 {
+      .i += 1
+      if .digits() == 0 {
+        .fail(\'expected a digit after the point\')
+        return 0.0
+      }
+    }
+    if .peek == 101 || .peek == 69 {
+      .i += 1
+      if .peek == 43 || .peek == 45 { .i += 1 }
+      if .digits() == 0 {
+        .fail(\'expected a digit in the exponent\')
+        return 0.0
+      }
+    }
+    F64(.s.slice(from, .i))
+  }
+
   var .jsonValue():JSON {
     .skip()
     let c = .peek
     if c == 123 { return .jsonObject() }
     if c == 91 { return .jsonArray() }
-    if c == 34 || c == 39 { return JSON.text(textOf(.quoted())) }
+    if c == 34 || (c == 39 && !.strict) {
+      return JSON.text(textOf(.quoted()))
+    }
     if .takes(\'true\') { return JSON.bool(true) }
     if .takes(\'false\') { return JSON.bool(false) }
     if .takes(\'null\') { return nil }
-    if c == 45 || c == 43 || c == 46 || c == 73 || c == 78 || isDigit(c) {
+    if c == 45 || isDigit(c) ||
+      (!.strict && (c == 43 || c == 46 || c == 73 || c == 78)) {
       return JSON.number(.jsonNumber())
     }
     .fail(if c < 0 { \'the text ends where a value is due\' } else {
@@ -22630,7 +22685,7 @@ extend DataReader {
         if c == 93 { break }
         // JSON5 has a comma after the last.
         .skip()
-        if .peek == 93 {
+        if .peek == 93 && !.strict {
           .i += 1
           break
         }
@@ -22651,9 +22706,13 @@ extend DataReader {
       while true {
         .skip()
         // JSON5 has a comma after the last, and keys without quotes.
-        if .peek == 125 {
+        if .peek == 125 && !.strict {
           .i += 1
           break
+        }
+        if .strict && .peek != 34 {
+          .fail(\'expected a key in `"`\')
+          return nil
         }
         let key = textOf(if .peek == 34 || .peek == 39 {
           .quoted()
@@ -22910,6 +22969,22 @@ recursive union JSON {
   .object = .dict,
 }
 
+// The value that `s` is, as JSON5 has it, or as JSON alone where
+// `strict`, which may begin with a byte order mark; or an `.error` that
+// says why it is none.
+let jsonRead(s:Bytes, strict:Bool):JSON {
+  var r = DataReader { s: s, strict: strict }
+  if strict && s.count >= 3 && I64(s[0]) == 0xef && I64(s[1]) == 0xbb &&
+    I64(s[2]) == 0xbf {
+    r.i = 3
+  }
+  let value = r.jsonValue()
+  r.skip()
+  if !r.failed && r.i < r.s.count { r.fail(\'more text after the value\') }
+  if r.failed { return .error(.syntax(textOf(r.why))) }
+  value
+}
+
 // A number as JSON writes one: there is none that is not finite.
 let jsonNumberText(x:F64):Bytes {
   if x - x != 0.0 { \'null\' } else { decimal(floatBits(x)) }
@@ -22919,16 +22994,14 @@ extend JSON {
   // `JSON(string: text)`: the value that the text is, or an `.error` that
   // says why it is none. The text is a Text or Bytes.
   let ::fromString<S:Matchable>(string:S):JSON {
-    var r = DataReader { s: string._text }
-    let value = r.jsonValue()
-    r.skip()
-    if !r.failed && r.i < r.s.count { r.fail(\'more text after the value\') }
-    if r.failed { return .error(.syntax(textOf(r.why))) }
-    value
+    jsonRead(string._text, false)
   }
 
-  // As JavaScript has them.
-  let ::parse<S:Matchable>(text:S):JSON { JSON::fromString(text) }
+  // As JavaScript has them, but JSON5 too, unless `strict` says JSON
+  // alone.
+  let ::parse<S:Matchable>(text:S, strict:Bool = false):JSON {
+    jsonRead(text._text, strict)
+  }
 
   // `JSON(text: text)`: as `JSON(string:)`.
   let ::fromText<S:Matchable>(text:S):JSON { JSON::fromString(text) }

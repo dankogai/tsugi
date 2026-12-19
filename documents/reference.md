@@ -2498,7 +2498,9 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `json.toText(space: n)` write a `Text`. `SION` has the same seven.
 - Both read [JSON5](https://json5.org/) as well: comments, a comma
   after the last value, keys without quotes, strings in `'`, and
-  numbers such as `+1`, `.5`, `0x1F`, `Infinity` and `NaN`. A `SION`
+  numbers such as `+1`, `.5`, `0x1F`, `Infinity` and `NaN`;
+  `JSON::parse(text, strict: true)` reads JSON alone, and says that
+  those are syntax errors. A `SION`
   reads JSON's objects as dictionaries, and `null` as `nil`. What is
   written is strict JSON, or SION.
 - Reading does not fail. Text that is neither is

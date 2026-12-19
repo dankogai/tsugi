@@ -1,0 +1,55 @@
+// JSON alone: `JSON::parse(text, strict: true)` takes what RFC 8259 has
+// and none of JSON5, which it says is a syntax error, and where.
+let check(text:Bytes) {
+  let strict = JSON::parse(text, strict: true)
+  if let why = strict.error {
+    let five = JSON::parse(text)
+    if let not = five.error {
+      say(why, '  JSON5 too: ', not)
+    } else {
+      say(why, '  JSON5: ', five)
+    }
+  } else {
+    say(strict, '  the same: ', strict == JSON::parse(text))
+  }
+}
+
+// What both take.
+check('{"a": [1, 2.5, -0, 1e400, "x\\u00e9\\ud83d\\ude00"], "b": {"c": null}}')
+check('{"b": 1, "1": 2, "b": 3}')
+check('\xef\xbb\xbf [true, false] ')
+check(' \t\r\n"\\"\\\\\\/\\b\\f\\n\\r\\t" ')
+check('"\\ud800\\ud800x\\udc00"')
+check('-1.5e-3')
+check('-1e-400')
+check('0')
+check('[]')
+check('{}')
+
+// JSON5's, which JSON alone has not.
+check('[1, 2,]')
+check('{"a": 1,}')
+check('{a: 1}')
+check('{\'a\': 1}')
+check('\'x\'')
+check('// a comment\n1')
+check('/* a comment */ 1')
+check('01')
+check('1.')
+check('.5')
+check('+1')
+check('0x10')
+check('Infinity')
+check('NaN')
+check('"a\tb"')
+check('"\\x41"')
+check('"\\v"')
+check('"\\\'"')
+check('[1,\xc2\xa02]')
+
+// And what neither takes.
+check('-')
+check('1e')
+check('[1] 2')
+check('')
+check('"x')

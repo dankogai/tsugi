@@ -1,0 +1,34 @@
+{"a":[1,2.5,-0,null,"xé😀"],"b":{"c":null}}  the same: true
+{"b":3,"1":2}  the same: true
+[true,false]  the same: true
+"\"\\/\b\f\n\r\t"  the same: true
+"��x�"  the same: true
+-0.0015  the same: true
+-0  the same: true
+0  the same: true
+[]  the same: true
+{}  the same: true
+syntax(6: expected a value)  JSON5: [1,2]
+syntax(8: expected a key in `"`)  JSON5: {"a":1}
+syntax(1: expected a key in `"`)  JSON5: {"a":1}
+syntax(1: expected a key in `"`)  JSON5: {"a":1}
+syntax(0: expected a value)  JSON5: "x"
+syntax(0: expected a value)  JSON5: 1
+syntax(0: expected a value)  JSON5: 1
+syntax(1: a number that begins with 0)  JSON5: 1
+syntax(2: expected a digit after the point)  JSON5: 1
+syntax(0: expected a value)  JSON5: 0.5
+syntax(0: expected a value)  JSON5: 1
+syntax(1: more text after the value)  JSON5: 16
+syntax(0: expected a value)  JSON5: null
+syntax(0: expected a value)  JSON5: null
+syntax(2: a control character in a string)  JSON5: "a\tb"
+syntax(1: an escape that JSON has not)  JSON5: "A"
+syntax(1: an escape that JSON has not)  JSON5: "\u000b"
+syntax(1: an escape that JSON has not)  JSON5: "'"
+syntax(3: expected a value)  JSON5: [1,2]
+syntax(1: expected a digit)  JSON5 too: syntax(1: expected a digit)
+syntax(2: expected a digit in the exponent)  JSON5 too: syntax(2: expected a digit in the exponent)
+syntax(4: more text after the value)  JSON5 too: syntax(4: more text after the value)
+syntax(0: the text ends where a value is due)  JSON5 too: syntax(0: the text ends where a value is due)
+syntax(2: a string without its closing quote)  JSON5 too: syntax(2: a string without its closing quote)

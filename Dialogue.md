@@ -2163,3 +2163,14 @@ integer divided by 10^s is x again, the division being exact but for
 one rounding, as the reader's is. Each 2^e of the long way is kept once
 made. A float as text takes a ninth of the time it did, `JSON::stringify`
 of numbers a tenth; one of 17 digits, as 1/3, still takes the long way.
+
+"Add `JSON::parse(strict:Bool)` to toggle which and if `strict` is
+`true`, we can shamelessly use host's `JSON`": with `--js`, the engine's
+`JSON.parse` read the text, and handed its value back on a tape of bytes
+that tsugi made its own of. It was no faster: of a third of a second for
+ten megabytes, `JSON.parse` took a twenty-fifth, and the rest was making
+tsugi's arrays, dictionaries and texts, which either way must be made.
+A BigInt of the engine's stays the engine's, where a JSON is matched
+on. "Strict checking only": so `strict: true` is JSON alone, read by
+tsugi's own reader in every build, and JSON5's comments, commas, keys,
+quotes, numbers and escapes are syntax errors there.

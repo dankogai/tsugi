@@ -133,13 +133,14 @@ let main() {
 
 ## Reading
 
-| Written                 | Is                                           |
-| ----------------------- | -------------------------------------------- |
-| `JSON::parse(text)`     | the value that `text` is, as in JavaScript   |
-| `JSON(string: text)`    | the same                                     |
-| `JSON(text: text)`      | the same                                     |
-| `JSON::fromString(text)` | the same                                    |
-| `answer.toJSON()`       | the body of a `Response`, read               |
+| Written                           | Is                                         |
+| --------------------------------- | ------------------------------------------ |
+| `JSON::parse(text)`               | the value that `text` is, as in JavaScript |
+| `JSON::parse(text, strict: true)` | the same, of JSON alone                    |
+| `JSON(string: text)`              | the same                                   |
+| `JSON(text: text)`                | the same                                   |
+| `JSON::fromString(text)`          | the same                                   |
+| `answer.toJSON()`                 | the body of a `Response`, read             |
 
 - The text is a `Text` or [`Bytes`](Bytes.md).
 - It is JSON as [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)
@@ -150,6 +151,11 @@ let main() {
   `{name: 1}`; a string may be in `'`, with JSON5's escapes; and a
   number may begin with `+` or a point, end with a point, be in
   hexadecimal after `0x`, or be `Infinity` or `NaN`.
+- `strict: true` takes JSON alone, as JavaScript's `JSON.parse` does,
+  for a program that must turn away what is not: what is JSON5's is a
+  syntax error. Its spaces are a space, a tab and the breaks of lines;
+  a number may not begin with `0` but for `0` itself, nor a string have
+  a control character in it. A byte order mark at the start is passed.
 - What is written is JSON alone, whatever was read: be conservative in
   what you give.
 - Reading does not fail: text that is not JSON is an `.error` whose
@@ -176,6 +182,7 @@ let main() {
 }
 '''
   say("4: ", JSON(text: five))
+  say("5: ", JSON::parse(five, strict: true).error)
 }
 ```
 
@@ -185,6 +192,7 @@ let main() {
 2: some(syntax(5: expected `,` or `]`))
 3: some(syntax(1: expected a key))
 4: {"name":"tsugi","version":0.3,"mask":255,"tags":["wasm","wasi"]}
+5: some(syntax(1: expected a value))
 ```
 
 ## Reaching in

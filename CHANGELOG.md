@@ -5,6 +5,16 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.4.3, not released yet
+
+### Added
+
+- `JSON::parse(text, strict: true)` reads JSON alone, as RFC 8259 has
+  it, where `JSON::parse(text)` reads JSON5 too: a comment, a comma
+  after the last value, a key without quotes, a string in `'`, a number
+  such as `+1`, `.5`, `01` or `0x1F`, and an escape such as `\x41` are
+  each a syntax error that says where it is.
+
 ## 0.4.2, 2026-12-19
 
 ### Clearer errors

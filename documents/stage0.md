@@ -1067,4 +1067,7 @@ These tests run programs inside Deno's own WebAssembly engine, with the
 small WASI host in `host/tsugi.js`. `bootstrap/test.sh` puts the same golden
 tests through the compiler in tsugi under wasmtime, a standalone WASI
 runtime: there a program's files are real ones, in a copy of `tests/` that
-is thrown away afterwards.
+is thrown away afterwards. It takes `TSUGI_SHARD=K/N` as `deno task test`
+does: a run has every Nth of the golden tests and of those built with
+`--js`, and the first has as well the checks that are not shared out. The
+`CI (Ubuntu)` workflow has eight machines share them so.

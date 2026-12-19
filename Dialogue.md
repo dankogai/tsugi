@@ -2126,3 +2126,7 @@ and of those built with `--js`, and the first run has as well the checks
 that are not shared out. `ci-ubuntu.yml` has eight machines run it. The
 run was some eight and a half minutes; the golden tests were most of it,
 and the three JavaScript engines two minutes more.
+
+"Add the sentence": `documents/stage0.md`, where it tells of
+`bootstrap/test.sh`, says that it takes `TSUGI_SHARD` too, and that the
+CI on Ubuntu has eight machines share it.

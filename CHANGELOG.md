@@ -5,6 +5,21 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.4.1, not released yet
+
+### Fixed
+
+- A trait alias may name another trait alias, written before it or after
+  it: `typealias Viewed = Seen` after `typealias Seen = Shown`. It said
+  ``unknown type `Seen` ``.
+
+### Clearer errors
+
+- A module that exports a trait alias but not the trait it names is told
+  so at the alias: ``error: `Seen` is exported, but the trait
+  `seen.Shown` it names is not``. The error came later, in the file that
+  used the alias, and was about a function of the trait.
+
 ## 0.4.0, 2026-12-19
 
 What a program may have to be changed for is names, of methods that turn

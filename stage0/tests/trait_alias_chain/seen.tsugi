@@ -1,0 +1,5 @@
+export trait Shown { let .shown():Bytes }
+export typealias Viewed = Seen
+export typealias Seen = Shown
+
+export let both<A:Viewed, B:Seen>(a:A, b:B):Bytes { a.shown() ++ b.shown() }

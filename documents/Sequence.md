@@ -435,8 +435,8 @@ nothing yet
 | `l.lazy`             | `Lazy<Element>`   | `l` itself                                |
 
 - A `Lazy<Element>` is a `Sequence<Element>`: `for` walks it, and
-  `reduce`, `flatMap` and `array` end the chain with a value. `toArray()`
-  is how a lazy sequence becomes an array.
+  `reduce`, `flatMap` and `toArray` end the chain with a value.
+  `toArray()` is how a lazy sequence becomes an array.
 - Laziness is what lets a chain begin with a sequence that has no end:
 
   ```typescript

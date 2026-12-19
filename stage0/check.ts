@@ -1526,19 +1526,30 @@ export function check(program: Program): Info {
   }
   // `typealias Textable = Textable` is another name for a trait, not
   // for a type.
+  // One may name another, in any order.
   const traits = new Set(program.traits.map((d) => d.name));
-  for (const d of program.aliases) {
-    const t = d.target;
-    if (d.tparams.length > 0 || t.k !== "name" || t.args.length > 0) continue;
-    const full = standard(
-      info,
-      d.mod,
-      t.mod,
-      t.name,
-      t.pos,
-      (n) => traits.has(n),
-    );
-    if (traits.has(full)) info.traitAliases.set(d.name, full);
+  for (let more = true; more;) {
+    more = false;
+    for (const d of program.aliases) {
+      const t = d.target;
+      if (
+        info.traitAliases.has(d.name) || d.tparams.length > 0 ||
+        t.k !== "name" || t.args.length > 0
+      ) continue;
+      const full = standard(
+        info,
+        d.mod,
+        t.mod,
+        t.name,
+        t.pos,
+        (n) => traits.has(n) || info.traitAliases.has(n),
+      );
+      const trait = traits.has(full) ? full : info.traitAliases.get(full);
+      if (trait !== undefined) {
+        info.traitAliases.set(d.name, trait);
+        more = true;
+      }
+    }
   }
   for (const d of program.aliases) {
     if (info.traitAliases.has(d.name)) {
@@ -2617,7 +2628,18 @@ export function check(program: Program): Info {
     exportable(info, d.short, d.pos, types);
   }
   for (const d of program.aliases) {
-    if (!d.exported || info.traitAliases.has(d.name)) continue;
+    if (!d.exported) continue;
+    const trait = info.traitAliases.get(d.name);
+    if (trait !== undefined) {
+      if (info.local.has(trait)) {
+        fail(
+          d.pos,
+          "`" + d.short + "` is exported, but the trait `" +
+            shownName(trait) + "` it names is not",
+        );
+      }
+      continue;
+    }
     const names = d.tparams.map((p) => p.name);
     const target = resolveType(info, d.mod, names, d.target);
     exportable(info, d.short, d.pos, [target]);

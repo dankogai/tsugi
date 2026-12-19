@@ -1906,7 +1906,17 @@ export let checkMore(
     exportable(info, d.short, d.pos, types)
   }
   for d in program.aliases {
-    if !d.exported || info.traitAliases.has(d.name) { continue }
+    if !d.exported { continue }
+    if let named = info.traitAliases[d.name] {
+      if info.local.has(named) {
+        ast.fail(
+          d.pos,
+          '`' ++ d.short ++ '` is exported, but the trait `' ++
+            shownName(named) ++ '` it names is not',
+        )
+      }
+      continue
+    }
     var names:[Bytes] = []
     for p in d.tparams { names.push(p.name) }
     let target = resolveType(info, d.mod, names, d.target)
@@ -2087,17 +2097,31 @@ let declareTypes(program:ast.Program, var info:Info) {
   }
   // `typealias Textable = Textable` is another name for a trait, not
   // for a type.
+  // One may name another, in any order.
   var traits:[Bytes:Bool] = [:]
   for d in program.traits { traits[d.name] = true }
-  for d in program.aliases {
-    if d.tparams.count > 0 { continue }
-    match d.target {
-      .namedType(pos, name, q, args, _, _) => {
-        if args.count > 0 { continue }
-        let full = standard(info, d.mod, q, name, pos, { n in traits.has(n) })
-        if traits.has(full) { info.traitAliases[d.name] = full }
+  var more = true
+  while more {
+    more = false
+    for d in program.aliases {
+      if info.traitAliases.has(d.name) || d.tparams.count > 0 { continue }
+      match d.target {
+        .namedType(pos, name, q, args, _, _) => {
+          if args.count > 0 { continue }
+          let known = info.traitAliases
+          let full = standard(info, d.mod, q, name, pos, { n in
+            traits.has(n) || known.has(n)
+          })
+          let found:Bytes? = if traits.has(full) { .some(full) } else {
+            known[full]
+          }
+          if let named = found {
+            info.traitAliases[d.name] = named
+            more = true
+          }
+        }
+        _ => {}
       }
-      _ => {}
     }
   }
   for d in program.aliases {

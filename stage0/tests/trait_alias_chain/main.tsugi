@@ -1,0 +1,17 @@
+// A trait alias may name another trait alias, written before it or after
+// it, and a module may export one, as it exports the trait.
+use seen
+use { Viewed } from './seen.tsugi'
+
+typealias Watched = Glimpsed
+typealias Glimpsed = seen.Seen
+
+struct P { .x:I64 }
+extend P:Watched { let .shown():Bytes { 'P' ++ .x.toText().bytes } }
+struct Q { .n:I64 }
+extend Q:Viewed { let .shown():Bytes { 'Q' ++ .n.toText().bytes } }
+let show<T:Glimpsed>(x:T):Bytes { x.shown() }
+
+let main() {
+  say(show(P(1)), ' ', show(Q(2)), ' ', seen.both(P(3), Q(4)))
+}

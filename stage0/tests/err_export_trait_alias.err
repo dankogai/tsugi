@@ -1,0 +1,1 @@
+err_export_trait_alias/seen.tsugi:2:8: error: `Seen` is exported, but the trait `seen.Shown` it names is not

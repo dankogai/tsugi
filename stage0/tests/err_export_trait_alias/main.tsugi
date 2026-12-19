@@ -1,0 +1,3 @@
+use seen
+
+let main() { say(seen.Seen.name) }

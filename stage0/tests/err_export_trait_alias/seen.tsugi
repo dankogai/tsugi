@@ -1,0 +1,2 @@
+trait Shown { let .shown():Bytes }
+export typealias Seen = Shown

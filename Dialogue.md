@@ -2095,3 +2095,10 @@ The version is 0.4.0 wherever 0.3.1 was.
 becomes text, and that a trait cannot ask `Int64` for another `text`.
 It says `toText` now, and so do seven other places in the documents
 that named the method by its name until 0.3.1.
+
+"Do 1, 3, 4 then 5": Sequence.md and reference.md said that `array` ends
+a lazy chain; they say `toArray`. A trait alias may name another, as
+`typealias Viewed = Seen` after `typealias Seen = Shown`, which said
+"unknown type `Seen`". And a module that exports a trait alias of a
+trait it keeps is told so at the alias, not later, in the file that used
+it, with an error about a function of the trait. Then 0.4.1.

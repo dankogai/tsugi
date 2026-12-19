@@ -557,11 +557,11 @@ other, and error messages use the type's own name.
   `typealias Duo<A, B> = Pair<A, B>`, but not `extend Entry` after
   `typealias Entry = Pair<Bytes, I64>`.
 - It must differ from every type and trait of its module.
-- It may name a trait instead, neither of them with parameters:
-  `typealias Printable = Textable`. The name then stands for the trait
-  wherever a trait is named: in a bound, `<T:Printable>`, in
-  `extend Point:Printable`, and after the `:` of a trait that refines
-  it.
+- It may name a trait instead, or another name of one, neither of them
+  with parameters: `typealias Printable = Textable`. The name then
+  stands for the trait wherever a trait is named: in a bound,
+  `<T:Printable>`, in `extend Point:Printable`, and after the `:` of a
+  trait that refines it. An exported one names an exported trait.
 - The word `type` is reserved but means nothing.
 
 ### Functions
@@ -2055,7 +2055,7 @@ trait:
 None of them walks anything. A walk over the result walks what it was
 made from, calling `f` or `keep` for each element as it comes to it, and
 after `n` elements `prefix` asks for no more. Nothing is remembered from
-one walk to the next. `reduce`, `flatMap`, `array` and `for` are those of
+one walk to the next. `reduce`, `flatMap`, `toArray` and `for` are those of
 every sequence, and walk it.
 
 ### Texts

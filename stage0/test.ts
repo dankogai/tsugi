@@ -20,12 +20,16 @@
 // A test whose name begins with `js` is built for a JavaScript engine
 // alone: it uses the functions of a JavaScript module, a file beside it.
 //
+// With TSUGI_SHARD=K/N this run is one of N that share the tests: see
+// shard.ts.
+//
 // No test reaches a server. What a program built for a JavaScript engine
 // fetches from `echo:` is answered here, with what it was asked: see
 // `echo` below.
 
 import { CompileError } from "./ast.ts";
 import { compileToWasm, errno, formatError, run, runAsync } from "./compile.ts";
+import { lead, mine } from "./shard.ts";
 
 const tests = new URL("./tests/", import.meta.url);
 const examples = new URL("../examples/", import.meta.url);
@@ -61,7 +65,7 @@ function echo(url: string, how: RequestInit = {}): Response {
 // Each of the mistakes that stop a program says why and at which line, and
 // ends it with the status 70: tests/trap/main.tsugi makes the one whose
 // number it is given, and tests/trap.cases is what they all write.
-Deno.test("trap: what stops a program", () => {
+Deno.test({ name: "trap: what stops a program", ignore: !lead }, () => {
   dir = tests;
   const wasm = compileToWasm("trap/main.tsugi", read);
   let said = "";
@@ -108,7 +112,7 @@ const runs = all.flatMap((t) =>
     ? [{ ...t, js: false }, { ...t, js: true }]
     : [{ ...t, js: false }]
 );
-for (const { name, from, js } of runs) {
+for (const { name, from, js } of runs.filter((_, at) => mine(at))) {
   const title = (from === examples ? "examples/" + name : name) +
     (js ? " --js" : "");
   Deno.test(title, async () => {

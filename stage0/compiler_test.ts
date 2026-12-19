@@ -9,6 +9,7 @@
 import { compileToWasm } from "./compile.ts";
 import { read, root, tsugi } from "./agree.ts";
 import { corelibTsugi, libraryTsugi, runtimeTsugi } from "./embed.ts";
+import { lead, mine, part } from "./shard.ts";
 
 // Every .tsugi file under `dir`, as a path from the root of the repository.
 function sources(dir: string): string[] {
@@ -92,13 +93,17 @@ async function checking(wasm: Uint8Array, next: () => string | undefined) {
 }
 
 // As many processes as there are processors share the files. They stop at
-// the first that differs.
+// the first that differs. A run that is one of several, as shard.ts has it,
+// takes its part of them, and only the one that leads has the tests after
+// this one.
+const all = [...files, ...forJs.map((file) => file + " --js")];
+const jobs = all.filter((_, at) => mine(at));
+const plain = jobs.filter((job) => !job.endsWith(" --js")).length;
 Deno.test(
-  "compiler: agrees with stage0 on " + files.length + " files, and on " +
-    forJs.length + " built with --js",
+  "compiler: agrees with stage0 on " + plain + " files, and on " +
+    (jobs.length - plain) + " built with --js" + part,
   async () => {
     if (forJs.length < 2) throw new Error("no programs with a BigInt");
-    const jobs = [...files, ...forJs.map((file) => file + " --js")];
     const wasm = compiler();
     let at = 0;
     let wrong: unknown = undefined;
@@ -115,7 +120,7 @@ Deno.test(
 
 // The compiler that stage0 made builds the compiler, and what it built
 // builds the compiler again: the two must be the same module.
-Deno.test("compiler: builds itself", () => {
+Deno.test({ name: "compiler: builds itself", ignore: !lead }, () => {
   const build = ["build", "compiler/main.tsugi", "out.wasm"];
   const second = tsugi(compiler(), build).file;
   if (second === undefined) throw new Error("no module written");
@@ -130,7 +135,10 @@ Deno.test("compiler: builds itself", () => {
 
 // The text the compiler carries inside itself is written by `deno task
 // embed`, which has to be run again when what it is made from changes.
-Deno.test("compiler: the embedded files are up to date", () => {
+Deno.test({
+  name: "compiler: the embedded files are up to date",
+  ignore: !lead,
+}, () => {
   for (
     const [name, text] of [
       ["runtime.tsugi", runtimeTsugi()],
@@ -148,7 +156,10 @@ Deno.test("compiler: the embedded files are up to date", () => {
 // compiler can be built without stage0. It need not be the newest, but it
 // must still build today's compiler, and that one must build itself into
 // what stage0 makes of it. `deno task bootstrap` writes it anew.
-Deno.test("compiler: the bootstrap module builds the compiler", () => {
+Deno.test({
+  name: "compiler: the bootstrap module builds the compiler",
+  ignore: !lead,
+}, () => {
   const build = ["build", "compiler/main.tsugi", "out.wasm"];
   const kept = Deno.readFileSync(new URL("bootstrap/tsugi.wasm", root));
   const first = tsugi(kept, build);

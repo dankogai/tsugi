@@ -38,6 +38,22 @@ function bigintSource(js: boolean, file?: string): string {
   return bigints.get(name)!;
 }
 
+// The tokens of the files of core, which are the same for every program
+// that one run of stage0 compiles, as the tests compile them by the
+// thousand: each file is read into tokens once. The parser changes no
+// token, but puts more among them, where a type derives its extensions: so
+// it is given an array of its own each time. The syntax tree it makes is
+// not kept so, as the checker writes in it.
+const coreLexed = new Map<string, Tok[]>();
+function coreTokens(file: string, src: string): Tok[] {
+  let toks = coreLexed.get(file);
+  if (toks === undefined) {
+    toks = lex(src, file);
+    coreLexed.set(file, toks);
+  }
+  return toks.slice();
+}
+
 // How a program is built. `js`: for a JavaScript engine, whose BigInt is
 // then the program's.
 // `write`: how `tsugi.lock` is written, when it has more to say.
@@ -210,7 +226,11 @@ export function load(path: string, read: Read, options: Options = {}): Program {
   function add(file: string, mod: string, src: string, hidden = false) {
     // What the compiler carries is not a file of the program's, though
     // one of those may have its name.
-    const toks = hidden || mod === "core" ? lex(src, file) : tokens(file, src);
+    const toks = mod === "core" && !hidden
+      ? coreTokens(file, src)
+      : hidden
+      ? lex(src, file)
+      : tokens(file, src);
     // The operators that the modules it uses declare, which it may use.
     const imported: Operators[] = [];
     for (let j = 0; j + 1 < toks.length && !hidden; j++) {

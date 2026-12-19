@@ -1,9 +1,10 @@
 # stage0, the compiler in TypeScript that tsugi was first built with, and its
-# golden tests, which take some minutes. It runs on Ubuntu for each push to
-# main and each pull request that changes a file in stage0/, or in
-# compiler/core/, which is embedded with core.tsugi, and when asked,
-# from the Actions tab or by `gh workflow run stage0.yml`, on Ubuntu unless
-# asked for macOS or both.
+# golden tests. The tests are some twenty minutes of one machine's work, so
+# eight machines share them, each taking every eighth: see stage0/shard.ts.
+# It runs on Ubuntu for each push to main and each pull request that
+# changes a file in stage0/, or in compiler/core/, which is embedded with
+# core.tsugi, and when asked, from the Actions tab or by
+# `gh workflow run stage0.yml`, on Ubuntu unless asked for macOS or both.
 name: stage0
 
 on:
@@ -23,9 +24,15 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request stops the run before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  stage0:
-    name: stage0 (${{ matrix.os }})
+  # What is quick: the format, the types, and the files made from others.
+  made:
+    name: made (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -35,7 +42,7 @@ jobs:
           '["ubuntu-latest", "macos-latest"]' ||
           format('["{0}"]', inputs.os || 'ubuntu-latest')) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 240
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: stage0
@@ -55,5 +62,30 @@ jobs:
       # stage0 builds the compiler into the module kept in bootstrap/.
       - name: stage0 builds bootstrap/tsugi.wasm
         run: deno task bootstrap && git diff --exit-code
+
+  # The golden tests, and the compiler in tsugi against stage0 on every
+  # source: one part of them on each machine.
+  tests:
+    name: tests ${{ matrix.part }}/8 (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: >-
+          ${{ fromJSON(inputs.os == 'both' &&
+          '["ubuntu-latest", "macos-latest"]' ||
+          format('["{0}"]', inputs.os || 'ubuntu-latest')) }}
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: stage0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: The golden tests
         run: deno task test
+        env:
+          TSUGI_SHARD: ${{ matrix.part }}/8

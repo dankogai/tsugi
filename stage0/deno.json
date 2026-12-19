@@ -4,7 +4,7 @@
   },
   "tasks": {
     "tsugi0": "deno run --allow-read --allow-write --allow-run=git main.ts",
-    "test": "deno test --allow-read --allow-run=deno",
+    "test": "deno test --allow-read --allow-run=deno --allow-env=TSUGI_SHARD",
     "check": "deno check main.ts test.ts compiler_test.ts agree.ts agree_child.ts embed.ts ../host/tsugi.js ../host/deno.js ../host/node.js",
     "embed": "deno run --allow-read=.,../compiler --allow-write=../compiler embed.ts",
     "unicode": "deno run --allow-read --allow-write unicode.ts",

@@ -2109,3 +2109,9 @@ trait where a type is asked for, `let x:Textable`, says that it is a
 trait, not a type, where it said "unknown type". And the grammar for
 Visual Studio Code colors `Text`, the rest of core's types and its traits
 as it does `Int64`. No release.
+
+"Apply the patch another instance of you have come up with during the
+chat": the one that shares stage0's tests among eight machines, as
+`TSUGI_SHARD=K/N` tells a run which part is its own, and reads the files
+of core into tokens once a run. The tests were some twenty minutes on one
+machine.

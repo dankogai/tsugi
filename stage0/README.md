@@ -17,7 +17,13 @@ deno task tsugi0 --version                # tsugi0, the version and the commit
 tsugi builds itself, and `bootstrap/test.sh` tests that. These take some
 minutes, the more the fewer processors there are: the `stage0` workflow runs
 them, with the format, the types and the files made from core, for each push
-that changes a file here, and when asked: `gh workflow run stage0.yml`.
+that changes a file here, and when asked: `gh workflow run stage0.yml`. Eight
+machines share the tests there, each taking every eighth, and any runs can share
+them so:
+
+```bash
+TSUGI_SHARD=1/4 deno task test            # the first of four parts of them
+```
 
 | File                                | Role                                                                            |
 | ----------------------------------- | ------------------------------------------------------------------------------- |
@@ -35,6 +41,7 @@ that changes a file here, and when asked: `gh workflow run stage0.yml`.
 | `compile.ts`                        | module loading, the pipeline                                                    |
 | `compiler_test.ts`                  | compares the compiler in `../compiler` with stage0, on every source here        |
 | `agree.ts`                          | how it compares one; `agree_child.ts` is a process that compares some           |
+| `shard.ts`                          | which of the tests a run takes, when several share them                         |
 
 `tsugi0 run` runs what it compiled with the host in
 [`../host`](../host/README.md). The standard library and the golden tests are

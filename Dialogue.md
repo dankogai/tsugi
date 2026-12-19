@@ -2119,3 +2119,10 @@ machine.
 "Fix and release": `documents/stage0.md` tells of `TSUGI_SHARD`, and the
 README that `stage0.yml` runs for a change in `compiler/core/` too. Then
 0.4.2.
+
+"Split CI (Ubuntu) like stage0": `bootstrap/test.sh` takes
+`TSUGI_SHARD=K/N` as stage0's tests do, every Nth of the golden tests
+and of those built with `--js`, and the first run has as well the checks
+that are not shared out. `ci-ubuntu.yml` has eight machines run it. The
+run was some eight and a half minutes; the golden tests were most of it,
+and the three JavaScript engines two minutes more.

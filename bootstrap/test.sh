@@ -7,26 +7,30 @@
 #   3. that compiler is put through the golden tests in stage0/tests, which
 #      stage0/test.ts describes, the examples, and the tests of `String`
 #      literals in compiler/tests/string;
-#   4. a program reads files by paths that begin with `..` and with `/`;
-#   5. each of the mistakes that stop a program says why and where;
-#      `bin/tsugi run` builds a program and runs it, with the environment,
-#      also by a link to it,
-#      `--version` says the version that stage0 does and the commit of the
-#      checkout, and `Sys::version` says the same version; and it says how
-#      it is used, and what to do where there is no wasmtime, and what
-#      stopped a program whose calls nest too deeply;
-#   6. where there is Deno, Node or Bun, the tests of BigInt and of Promise
+#   4. where there is Deno, Node or Bun, the tests of BigInt and of Promise
 #      are built with `--js` and run by bin/tsugi-js, a JavaScript engine's
 #      BigInt and Promise in place of tsugi's own, and must print the same;
 #      and `fetch`, which only such an engine has, what fetch.js.out says,
 #      and `Sys`, what sys.js.out says; and the tests whose names begin
 #      with `js`, which use the functions of JavaScript modules and are
-#      built no other way.
+#      built no other way;
+#   5. a program reads files by paths that begin with `..` and with `/`;
+#   6. each of the mistakes that stop a program says why and where;
+#      `bin/tsugi run` builds a program and runs it, with the environment,
+#      also by a link to it,
+#      `--version` says the version that stage0 does and the commit of the
+#      checkout, and `Sys::version` says the same version; and it says how
+#      it is used, and what to do where there is no wasmtime, and what
+#      stopped a program whose calls nest too deeply.
 #
 # Run it from anywhere: sh bootstrap/test.sh
 #
 # The golden tests run side by side, as many at once as the machine has
-# processors, or as TSUGI_JOBS says.
+# processors, or as TSUGI_JOBS says. Several runs can share the tests, as
+# stage0's do: with TSUGI_SHARD=K/N in the environment a run is the Kth of
+# N, counted from 1, and takes every Nth of the golden tests and of those
+# built with `--js`, and the first takes as well those that are not shared
+# out. Without it a run takes them all. Each builds the compiler.
 set -eu
 
 # The compiler makes much and keeps little. wasmtime begins with a small
@@ -102,6 +106,23 @@ if [ "${1:-}" = --golden ]; then
   exit 0
 fi
 
+shard=${TSUGI_SHARD:-1/1}
+k=${shard%%/*}
+n=${shard#*/}
+case $shard in
+*[!0-9/]* | */*/* | /* | */) k=0 ;;
+*/*) ;;
+*) k=0 ;;
+esac
+if [ "$k" -lt 1 ] || [ "$k" -gt "$n" ]; then
+  echo "TSUGI_SHARD is \`$shard\`: expected K/N, K from 1 to N" >&2
+  exit 2
+fi
+# Whether the test at $1, counted from 1 in its list, is this run's.
+mine() {
+  [ $((($1 - 1) % n)) -eq $((k - 1)) ]
+}
+
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -143,15 +164,20 @@ mkdir "$work/results"
 # One that uses a JavaScript module is for a JavaScript engine, below.
 # world_url.tsugi writes .tsugi/ and tsugi.lock where the others are
 # compiled, so it runs alone, after them.
+at=0
 for source in *.tsugi */main.tsugi; do
-  case $source in js* | world_url.tsugi) ;; *) echo "$source" ;; esac
+  case $source in js* | world_url.tsugi) continue ;; esac
+  at=$((at + 1))
+  if mine "$at"; then echo "$source"; fi
 done >"$work/golden"
 jobs=${TSUGI_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 # One that ends otherwise than by a result is counted below as without one.
 TSUGI_TEST_WORK=$work xargs -n 1 -P "$jobs" \
   sh "$root/bootstrap/test.sh" --golden <"$work/golden" || true
-echo world_url.tsugi >>"$work/golden"
-golden world_url.tsugi
+if [ "$k" -eq 1 ]; then
+  echo world_url.tsugi >>"$work/golden"
+  golden world_url.tsugi
+fi
 passed=0
 failed=0
 while IFS= read -r source; do
@@ -168,11 +194,69 @@ while IFS= read -r source; do
     fi
   fi
 done <"$work/golden"
-echo "$passed passed, $failed failed"
+part=
+if [ "$n" -gt 1 ]; then part=" ($k/$n)"; fi
+echo "$passed passed, $failed failed$part"
 [ "$failed" -eq 0 ]
+
+# A program built with `--js` has the BigInt and the Promise of a
+# JavaScript engine, and prints what it does with tsugi's own; with a
+# NAME.js.out, it prints that instead. It needs such an engine to run: each
+# that is here is tried, by way of bin/tsugi-js, with the module that
+# `tsugi build --js` wrote and with the program built in memory.
+#
+# A test whose name begins with `js` uses the functions of a JavaScript
+# module, a file it names by its path from its own, so its module is
+# written beside its source. With a NAME.err, it must not compile.
+ran=0
+for engine in deno node bun; do
+  command -v "$engine" >/dev/null 2>&1 || continue
+  ran=$((ran + 1))
+  at=0
+  for source in bigint*.tsugi async*.tsugi promise*.tsugi fetch.tsugi \
+    sys.tsugi js*.tsugi js*/main.tsugi; do
+    at=$((at + 1))
+    if ! mine "$at"; then continue; fi
+    base=${source%.tsugi}
+    name=${base%/main}
+    if [ -f "$name.err" ]; then
+      status=0
+      tsugi build --js "$source" "$base.js.wasm" 2>"$work/err" || status=$?
+      if [ "$status" -ne 1 ] || ! cmp -s "$work/err" "$name.err"; then
+        echo "FAIL $source: built with --js, the error differs" >&2
+        exit 1
+      fi
+      continue
+    fi
+    want=$name.out
+    if [ -f "$name.js.out" ]; then want=$name.js.out; fi
+    tsugi build --js "$source" "$base.js.wasm"
+    for program in "$base.js.wasm" "--js $source"; do
+      # shellcheck disable=SC2086
+      TSUGI_JS=$engine TSUGI_WASM="$work/build/3.wasm" \
+        "$root/bin/tsugi-js" $program >"$work/out" 2>"$work/err" || true
+      if ! cmp -s "$work/out" "$want" || [ -s "$work/err" ]; then
+        echo "FAIL $source: built with --js, $engine prints something else" >&2
+        diff "$want" "$work/out" | head -20 >&2 || true
+        head -20 "$work/err" >&2
+        exit 1
+      fi
+    done
+  done
+  echo "ok   BigInt, Promise and modules of a JavaScript engine: $engine"
+done
+if [ "$ran" -eq 0 ]; then
+  echo "skip what needs a JavaScript engine: no deno, node or bun"
+fi
+
+# The rest is not shared out: the first run has it.
+if [ "$k" -ne 1 ]; then exit 0; fi
 
 # A program is given directories by name, and finds a file in the one whose
 # name its path begins with: here `.`, `..` and the whole path of $work.
+# The golden tests built paths.wasm and trap.wasm, where this run had them.
+if [ ! -f paths.wasm ]; then tsugi build paths.tsugi paths.wasm; fi
+if [ ! -f trap.wasm ]; then tsugi build trap/main.tsugi trap.wasm; fi
 mkdir "$work/tests/inner"
 cd "$work/tests/inner"
 got=$(wasmtime run --dir . --dir .. --dir "$work" ../paths.wasm \
@@ -335,50 +419,3 @@ for engine in deno node bun; do
     env TSUGI_JS="$engine" "$root/bin/tsugi" run --js deep.tsugi
 done
 echo "ok   calls that nest too deeply"
-
-# A program built with `--js` has the BigInt and the Promise of a
-# JavaScript engine, and prints what it does with tsugi's own; with a
-# NAME.js.out, it prints that instead. It needs such an engine to run: each
-# that is here is tried, by way of bin/tsugi-js, with the module that
-# `tsugi build --js` wrote and with the program built in memory.
-#
-# A test whose name begins with `js` uses the functions of a JavaScript
-# module, a file it names by its path from its own, so its module is
-# written beside its source. With a NAME.err, it must not compile.
-ran=0
-for engine in deno node bun; do
-  command -v "$engine" >/dev/null 2>&1 || continue
-  ran=$((ran + 1))
-  for source in bigint*.tsugi async*.tsugi promise*.tsugi fetch.tsugi \
-    sys.tsugi js*.tsugi js*/main.tsugi; do
-    base=${source%.tsugi}
-    name=${base%/main}
-    if [ -f "$name.err" ]; then
-      status=0
-      tsugi build --js "$source" "$base.js.wasm" 2>"$work/err" || status=$?
-      if [ "$status" -ne 1 ] || ! cmp -s "$work/err" "$name.err"; then
-        echo "FAIL $source: built with --js, the error differs" >&2
-        exit 1
-      fi
-      continue
-    fi
-    want=$name.out
-    if [ -f "$name.js.out" ]; then want=$name.js.out; fi
-    tsugi build --js "$source" "$base.js.wasm"
-    for program in "$base.js.wasm" "--js $source"; do
-      # shellcheck disable=SC2086
-      TSUGI_JS=$engine TSUGI_WASM="$work/build/3.wasm" \
-        "$root/bin/tsugi-js" $program >"$work/out" 2>"$work/err" || true
-      if ! cmp -s "$work/out" "$want" || [ -s "$work/err" ]; then
-        echo "FAIL $source: built with --js, $engine prints something else" >&2
-        diff "$want" "$work/out" | head -20 >&2 || true
-        head -20 "$work/err" >&2
-        exit 1
-      fi
-    done
-  done
-  echo "ok   BigInt, Promise and modules of a JavaScript engine: $engine"
-done
-if [ "$ran" -eq 0 ]; then
-  echo "skip what needs a JavaScript engine: no deno, node or bun"
-fi

@@ -7315,6 +7315,11 @@ let shortestDigits(bits:I64, single:Bool):Bytes {
   }
   let sign = if neg { '-' } else { '' }
   if exp == 0 && frac == 0 { return sign ++ '0' }
+  if !single {
+    if let d = quickDigits(floatFromBits(rest)) {
+      return sign ++ laidOut(d, 17)
+    }
+  }
   var m = frac
   var e = 0 - 1074
   if exp != 0 {
@@ -7341,7 +7346,7 @@ let shortestDigits(bits:I64, single:Bool):Bytes {
   // The float below is nearer when m is the least of its exponent, but
   // for the least exponent of all.
   let gap = if m == top && e > least { 1 } else { 2 }
-  let power = PowerLimbs::of(e - 2)
+  let power = keptPower(e - 2)
   let v = power.times(4 * m)
   let low = power.times(4 * m - gap)
   let high = power.times(4 * m + 2)
@@ -7366,6 +7371,45 @@ let shortestDigits(bits:I64, single:Bool):Bytes {
     k = k + 1
   }
   sign ++ laidOut(sig, keep)
+}
+
+// The digits of a Float64 above 0, if 15 significant ones or fewer, 22 or
+// fewer of them after the point, write it, as they do most that programs
+// have: 0.1, 2.5, 1500.0. nil if not, and the long way is taken.
+//
+// For s = 0, 1 and on, d is x * 10^s rounded to an integer, and the first
+// d that, divided by 10^s, is x again is the text. Below 10^15 d is a
+// float exactly, and 10^s is one up to 10^22, so the quotient is rounded
+// once, as the reader of the text d * 10^-s rounds it: the text reads back
+// as x. No two decimals of 15 digits or fewer read back as one Float64,
+// so it is the only one of so few, and the shortest. And it is found: a
+// decimal of s places that reads back as x is less than a fifth from x *
+// 10^s, as a float is less than 10^15, so that x * 10^s rounds to it.
+let quickDigits(x:F64):DecimalDigits? {
+  var scale = 1.0
+  var s = 0
+  while s <= 22 {
+    let y = x * scale
+    if y >= 1e15 { return nil }
+    let d = y.round()
+    if d >= 1.0 && d / scale == x { return .some(integerDigits(I64(d), s)) }
+    scale = scale * 10.0
+    s = s + 1
+  }
+  nil
+}
+
+// The digits of `n`, above 0, with the point `places` digits from the
+// right.
+let integerDigits(n:I64, places:I64):DecimalDigits {
+  var ds:[I64] = []
+  var v = n
+  while v > 0 {
+    ds.push(v % 10)
+    v = v / 10
+  }
+  ds.reverse()
+  DecimalDigits { ds: ds, point: ds.count - 1 - places, more: false }
 }
 
 // The count of digits to try first: those `low` and `high` share. No
@@ -7443,6 +7487,18 @@ let compareDigits(a:DecimalDigits, b:DecimalDigits):I64 {
     i = i + 1
   }
   if a.more == b.more { 0 } else if a.more { 1 } else { 0 - 1 }
+}
+
+// What `PowerLimbs::of(e)` gives, made once for each exponent: the floats
+// that a program writes mostly have few exponents, and 2^e of one far from
+// 0 is long in the making, 5^700 for 1e-200.
+var keptPowers:[I64:PowerLimbs] = [:]
+
+let keptPower(e:I64):PowerLimbs {
+  if let p = keptPowers[e] { return p }
+  let p = PowerLimbs::of(e)
+  keptPowers[e] = p
+  p
 }
 
 // 2^e as a long integer of limbs, each nine decimal digits, the lowest

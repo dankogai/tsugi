@@ -2152,3 +2152,14 @@ for each separator with `findFrom`, which gave an optional each time and
 compared through a function at every byte; it now walks the text once,
 comparing the rest of the separator only where its first byte is, and
 takes as long as a loop written by hand, four times faster than it did.
+
+"Fix the slow float to text": a Float64 was written by the long way of
+exact decimal digits each time, 2^e made of nine-digit limbs, and the
+value and the halfways on either side multiplied out in them, some 3
+microseconds even for `1.0`. Now a float that 15 digits or fewer write,
+with 22 or fewer of them after the point, as `0.1`, `2.5` and `1500.0`
+are, takes a quicker way: x times 10^s, rounded, for s from 0, until the
+integer divided by 10^s is x again, the division being exact but for
+one rounding, as the reader's is. Each 2^e of the long way is kept once
+made. A float as text takes a ninth of the time it did, `JSON::stringify`
+of numbers a tenth; one of 17 digits, as 1/3, still takes the long way.

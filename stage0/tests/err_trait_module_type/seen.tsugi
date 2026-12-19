@@ -1,0 +1,1 @@
+export trait Shown { let .shown():Bytes }

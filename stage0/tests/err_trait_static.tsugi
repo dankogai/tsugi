@@ -1,0 +1,2 @@
+// A trait has no functions of its own to call by its name.
+say(Textable::toText(5))

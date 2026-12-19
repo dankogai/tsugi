@@ -1,0 +1,1 @@
+err_trait_as_type.tsugi:1:7: error: `Textable` is a trait, not a type

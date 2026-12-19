@@ -2102,3 +2102,10 @@ a lazy chain; they say `toArray`. A trait alias may name another, as
 "unknown type `Seen`". And a module that exports a trait alias of a
 trait it keeps is told so at the alias, not later, in the file that used
 it, with an error about a function of the trait. Then 0.4.1.
+
+"Fix only, no release": `5.text`, a method by its name before 0.4.0
+taken as a value, says that `text` is `toText`, as `5.text()` does. A
+trait where a type is asked for, `let x:Textable`, says that it is a
+trait, not a type, where it said "unknown type". And the grammar for
+Visual Studio Code colors `Text`, the rest of core's types and its traits
+as it does `Int64`. No release.

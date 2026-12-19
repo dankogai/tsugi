@@ -878,6 +878,19 @@ let standard(
 
 // Fails unless `full`, named at `pos` in a file of `mod`, is that module's
 // own or one that its module exports.
+// Fails if `name`, written where a type is asked for, is a trait or another
+// name of one: "`Textable` is a trait, not a type".
+let notTrait(info:Info, mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos) {
+  let isTrait:(Bytes):Bool = { n in
+    info.traits.has(n) || info.traitAliases.has(n)
+  }
+  let full = standard(info, mod, q, name, pos, isTrait)
+  if isTrait(full) {
+    let shown = if present(q) { shownName(full) } else { name }
+    ast.fail(pos, '`' ++ shown ++ '` is a trait, not a type')
+  }
+}
+
 let reach(info:Info, mod:ast.Module, full:Bytes, pos:ast.Pos) {
   if let home = info.local[full] {
     if home != mod.name {
@@ -1642,6 +1655,7 @@ let resolveNamed(
   var arity = 0
   var ty = ast.Type.bytesTy
   if qualified || std {
+    if !std && !info.adts.has(full) { notTrait(info, mod, q, name, pos) }
     let adt = info.adts[full] ?? ast.failAs(
       pos,
       'unknown type `' ++ shownName(full) ++ '`',
@@ -1677,6 +1691,7 @@ let resolveNamed(
       ty = .arrayTy(elem: resolveType(info, mod, tparams, args[0]))
     }
   } else {
+    if !info.adts.has(full) { notTrait(info, mod, q, name, pos) }
     let adt = info.adts[full] ?? ast.failAs(
       pos,
       'unknown type `' ++ name ++ '`',
@@ -5291,7 +5306,8 @@ extend Checker {
 
   // The type of field `name` in a value of type `t`, which must be a struct
   // that is already known.
-  let .field(t:ast.Type, name:Bytes, pos:ast.Pos):ast.Type {
+  // `also` is said after that there is no such field.
+  let .field(t:ast.Type, name:Bytes, pos:ast.Pos, also:Bytes):ast.Type {
     if ast.kind(t) == 'meta' {
       ast.fail(
         pos,
@@ -5318,7 +5334,7 @@ extend Checker {
     }
     let adt = .structOf(t) ?? ast.failAs(
       pos,
-      'a value of type ' ++ ast.showType(t) ++ ' has no fields',
+      'a value of type ' ++ ast.showType(t) ++ ' has no fields' ++ also,
     )
     let args = match t {
       .adtTy(_, args, _) => args,
@@ -5340,7 +5356,7 @@ extend Checker {
     }
     ast.failAs(
       pos,
-      '`' ++ ast.showType(t) ++ '` has no field `' ++ name ++ '`',
+      '`' ++ ast.showType(t) ++ '` has no field `' ++ name ++ '`' ++ also,
     )
   }
 
@@ -5766,6 +5782,7 @@ extend Checker {
         let args = freshAll(adt.params.count)
         itself = .some(.adtTy(name: head, args: args))
       } else {
+        notTrait(info, .mod, q, tyName, pos)
         ast.fail(pos, 'unknown type `' ++ tyName ++ '`')
       }
     }
@@ -7427,7 +7444,7 @@ extend Checker {
       // A member of a tuple by its name is the member at its place.
       let place = '_' ++ at.toText().bytes
       e.node = .fieldExpr(e: base, name: place, namePos: namePos)
-      return .field(t, place, namePos)
+      return .field(t, place, namePos, '')
     }
     let k = ast.kind(t)
     if (k == 'bytes' || k == 'array') && name == count {
@@ -7463,7 +7480,18 @@ extend Checker {
     if n >= 0 && !.hasField(t, name) {
       return .boundFn(var e, base, name, namePos, n, hint)
     }
-    .field(t, name, namePos)
+    // `x.text` was its function before 0.4.0, as `x.toText` is: "; it
+    // is `toText` since 0.4.0" says "`text` is" instead of "it is".
+    let now = match t {
+      .metaTy(_) => '',
+      _ => renamed(name, { m in .methodArity(t, m) >= 0 }),
+    }
+    let also = if now.count == 0 {
+      ''
+    } else {
+      '; `' ++ name ++ '`' ++ now.slice(4, now.count)
+    }
+    .field(t, name, namePos, also)
   }
 
   var .record(
@@ -7510,6 +7538,7 @@ extend Checker {
         _ => {}
       }
     }
+    if !std && !info.adts.has(full) { notTrait(info, .mod, q, name, e.pos) }
     let adt = .info.adts[full] ?? ast.failAs(
       e.pos,
       'unknown type `' ++ name ++ '`',
@@ -9436,6 +9465,7 @@ extend Checker {
         )
       }
     }
+    if !present(found) { notTrait(.info, .mod, q, name, e.pos) }
     let c = found ?? ast.failAs(
       e.pos,
       'unknown constructor `' ++ name ++
@@ -10474,7 +10504,7 @@ extend Checker {
         if k == 'vec' {
           ast.fail(namePos, 'a lane of a vector cannot be assigned to')
         }
-        let fieldTy = .field(t, name, namePos)
+        let fieldTy = .field(t, name, namePos, '')
         if k != 'adt' {
           ast.fail(namePos, '`' ++ name ++ '` cannot be assigned to')
         }

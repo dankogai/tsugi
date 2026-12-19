@@ -5,6 +5,25 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.4.2, not released yet
+
+### Clearer errors
+
+- A method by its name before 0.4.0, taken as a value without a call,
+  says what it is now, as a call of it does: `5.text` says ``a value of
+  type Int64 has no fields; `text` is `toText` since 0.4.0``.
+- A trait written where a type is asked for says so: `let x:Textable`,
+  `Textable::toText(5)` and `Textable(1)` say ``error: `Textable` is a
+  trait, not a type``. They said ``unknown type `Textable` `` or
+  ``unknown constructor `Textable` ``.
+
+### Changed
+
+- The grammar of the extension for Visual Studio Code colors `Text`, the
+  other types of core, such as `JSON`, `Date` and `Complex`, and its
+  traits, such as `Equatable` and `Textable`, as standard types, as it
+  did `Int64` and `Dict`.
+
 ## 0.4.1, 2026-12-19
 
 ### Fixed

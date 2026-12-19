@@ -1,0 +1,2 @@
+// `x.text` was the function before 0.4.0, as `x.toText` is.
+let f = 5.text

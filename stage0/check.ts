@@ -827,6 +827,26 @@ function standard(
   return full;
 }
 
+// Fails if `name`, written where a type is asked for, is a trait or another
+// name of one: "`Textable` is a trait, not a type".
+function notTrait(
+  info: Info,
+  mod: Module,
+  q: string | undefined,
+  name: string,
+  pos: Pos,
+) {
+  const trait = (n: string) => info.traits.has(n) || info.traitAliases.has(n);
+  const full = standard(info, mod, q, name, pos, trait);
+  if (trait(full)) {
+    fail(
+      pos,
+      "`" + (q === undefined ? name : shownName(full)) +
+        "` is a trait, not a type",
+    );
+  }
+}
+
 // Fails unless `full`, named at `pos` in a file of `mod`, is that module's
 // own or one that its module exports.
 function reach(info: Info, mod: Module, full: string, pos: Pos) {
@@ -1358,6 +1378,7 @@ function resolveType(
   if (t.mod !== undefined || t.std) {
     const adt = info.adts.get(full);
     if (adt === undefined) {
+      if (!t.std) notTrait(info, mod, t.mod, t.name, t.pos);
       fail(t.pos, "unknown type `" + shownName(full) + "`");
     }
     arity = adt.params.length;
@@ -1380,7 +1401,10 @@ function resolveType(
     } else ty = BYTES; // replaced by the arity error below
   } else {
     const adt = info.adts.get(full);
-    if (adt === undefined) fail(t.pos, "unknown type `" + t.name + "`");
+    if (adt === undefined) {
+      notTrait(info, mod, t.mod, t.name, t.pos);
+      fail(t.pos, "unknown type `" + t.name + "`");
+    }
     arity = adt.params.length;
     const args = t.args.map((a) => resolveType(info, mod, tparams, a));
     ty = { k: "adt", name: full, args };
@@ -4438,7 +4462,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // The type of field `name` in a value of type `t`, which must be a record
   // type that is already known.
-  function field(t: Type, name: string, pos: Pos): Type {
+  // `also` is said after that there is no such field.
+  function field(t: Type, name: string, pos: Pos, also = ""): Type {
     if (t.k === "meta") {
       fail(pos, "cannot infer the type of the value before `." + name + "`");
     }
@@ -4453,7 +4478,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const adt = t.k === "adt" ? info.adts.get(t.name)! : undefined;
     if (adt === undefined || t.k !== "adt" || adt.fields === undefined) {
-      fail(pos, "a value of type " + showType(t) + " has no fields");
+      fail(pos, "a value of type " + showType(t) + " has no fields" + also);
     }
     const f = adt.fields.find((d) => d.name === name);
     if (f === undefined && isTupleName(t.name)) {
@@ -4461,7 +4486,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       fail(pos, "`" + showType(t) + "` has no member `" + shown + "`");
     }
     if (f === undefined) {
-      fail(pos, "`" + showType(t) + "` has no field `" + name + "`");
+      fail(pos, "`" + showType(t) + "` has no field `" + name + "`" + also);
     }
     return subst(f.ty, bind(adt.params, t.args));
   }
@@ -4823,6 +4848,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(e.namePos, "`" + e.tyName + "` has no `" + e.name + "`");
         owner = subst(meant, bind(alias.params, alias.params.map(fresh)));
       } else if (!info.adts.has(head)) {
+        notTrait(info, mod, e.mod, e.tyName, e.pos);
         fail(e.pos, "unknown type `" + e.tyName + "`");
       } else {
         self = {
@@ -5487,7 +5513,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (n >= 0 && !adt?.fields?.some((f) => f.name === e.name)) {
           return boundFn(e, e.e, e.name, e.namePos, n, hint);
         }
-        return field(t, e.name, e.namePos);
+        // `x.text` was its function before 0.4.0, as `x.toText` is: "; it
+        // is `toText` since 0.4.0" says "`text` is" instead of "it is".
+        const now = t.k === "meta"
+          ? ""
+          : renamed(e.name, (m) => methodArity(t, m) >= 0);
+        return field(
+          t,
+          e.name,
+          e.namePos,
+          now === "" ? "" : "; `" + e.name + "`" + now.slice("; it".length),
+        );
       }
       case "static": {
         const s = typeMember(e);
@@ -5541,7 +5577,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           );
         const full = meant?.k === "adt" ? meant.name : named;
         const adt = info.adts.get(full);
-        if (adt === undefined) fail(e.pos, "unknown type `" + e.name + "`");
+        if (adt === undefined) {
+          if (!e.std) notTrait(info, mod, e.mod, e.name, e.pos);
+          fail(e.pos, "unknown type `" + e.name + "`");
+        }
         const decl = adt.fields;
         if (decl === undefined) {
           fail(e.pos, "`" + e.name + "` is not a record type");
@@ -6675,6 +6714,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 "` is not one",
             );
           }
+          notTrait(info, mod, e.mod, e.name, e.pos);
           fail(
             e.pos,
             "unknown constructor `" + e.name +

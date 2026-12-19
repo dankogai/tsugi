@@ -1,0 +1,1 @@
+err_renamed_field.tsugi:2:14: error: `P` has no field `text`; `text` is `toText` since 0.4.0

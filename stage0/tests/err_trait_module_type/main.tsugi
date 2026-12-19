@@ -1,0 +1,3 @@
+use seen
+
+let show(x:seen.Shown):Bytes { x.shown() }

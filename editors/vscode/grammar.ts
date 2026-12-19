@@ -113,7 +113,10 @@ const KW_ALL = KW_OPENS + "|self|true|false|nil";
 const RX_REST = r`(?=(?:[^/\\\[\n]|\\.|\[\^?\]?(?:[^\]\\\n]|\\.)*\])+/)`;
 
 const BUILTIN_TYPES =
-  "Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|I8|I16|I32|I64|U8|U16|U32|U64|Float32|Float64|F32|F64|VI8x16|VI16x8|VI32x4|VI64x2|VF32x4|VF64x2|BigInt|Byte|Bytes|Bool|Nil|Unit|String|Character|Array|Dict|Map|Option|Link|Result|Set|Range|Iterator";
+  "Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|I8|I16|I32|I64|U8|U16|U32|U64|Float32|Float64|F32|F64|VI8x16|VI16x8|VI32x4|VI64x2|VF32x4|VF64x2|BigInt|Byte|Bytes|Bool|Nil|Unit|Text|String|Character|Array|Dict|Dictionary|Map|Hash|Option|Link|Result|Set|Range|Stride|Iterator|Lazy|Any|Complex|GaussianInt|Date|Duration|JSON|SION|RegExp|Match|Random|Response|Promise|ArithmeticError|JSONError|SIONError|FileError|FetchError|FloatingPointClassification|NormalForm";
+// The traits of core, and `Printable`, another name of `Textable`.
+const CORE_TRAITS =
+  "Equatable|Comparable|Hashable|Textable|Printable|Sequence|Joinable|Matchable|Strideable|Elapsing|Numeric|Arithmetic|Integer|BinaryInteger|SignedInteger|UnsignedInteger|FixedWidthInteger|FloatingPoint|ElementaryFunctions";
 const CORE_FUNCS =
   "say|print|warn|eprint|input|readLine|args|readFile|writeFile|makeDirectory|exit|die|array|bytes|sequence|eval|typenameOf";
 const MATH_FUNCS =
@@ -813,7 +816,10 @@ const grammar = {
     "type-name": {
       patterns: [
         { name: "support.type.self.tsugi", match: `${NB}Self${NA}` },
-        { name: "support.type.tsugi", match: `${NB}(?:${BUILTIN_TYPES})${NA}` },
+        {
+          name: "support.type.tsugi",
+          match: `${NB}(?:${BUILTIN_TYPES}|${CORE_TRAITS})${NA}`,
+        },
         { name: "entity.name.type.tsugi", match: UPPER },
       ],
     },

@@ -1044,6 +1044,19 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   ...jsIntrinsics(),
 };
 
+// The functions renamed in 0.4.0, a method that makes another type being
+// `toX()`: where the new name is there, a message says it.
+const RENAMED: Record<string, string> = {
+  text: "toText",
+  array: "toArray",
+  bits: "toBits",
+  json: "toJSON",
+};
+function renamed(m: string, has: (now: string) => boolean): string {
+  if (!Object.hasOwn(RENAMED, m) || !has(RENAMED[m])) return "";
+  return "; it is `" + RENAMED[m] + "` since 0.4.0";
+}
+
 function traitName(info: Info, mod: Module, ref: TraitRef): string {
   const named = standard(
     info,
@@ -2034,7 +2047,8 @@ export function check(program: Program): Info {
         if (wanted === undefined && !extra && !given) {
           fail(
             m.pos,
-            "`" + d.trait.name + "` has no function `" + m.short + "`",
+            "`" + d.trait.name + "` has no function `" + m.short + "`" +
+              renamed(m.short, (n) => info.fns.has(trait + "::" + n)),
           );
         }
       }
@@ -4503,8 +4517,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       fail(
         pos,
-        "`" + t.name + "` is not known to have a function `" + m +
-          "`; give it a trait that does",
+        "`" + t.name + "` is not known to have a function `" + m + "`" +
+          (renamed(
+            m,
+            (n) =>
+              (i >= 0 ? sig.bounds[i] : []).some((b) =>
+                info.fns.get(b + "::" + n)?.self === true
+              ),
+          ) || "; give it a trait that does"),
       );
     }
     if (t.k === "bytes" && (m === "push" || m === "pop")) {
@@ -4530,7 +4550,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             ? "; the number of items is `." + COUNT + "`, without `()`"
             : m === "plus"
             ? joins(t)
-            : ""),
+            : renamed(m, (n) =>
+              head !== undefined &&
+              (info.fns.has(head + "::" + n) ||
+                inherited(info, head, n) !== undefined))),
       );
     }
     if (!f.self) {

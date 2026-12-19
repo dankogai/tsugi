@@ -8,7 +8,7 @@ trait Loud: Seen { let .loud():Bytes }
 extend P:Loud { let .loud():Bytes { .shown() ++ '!' } }
 let show<T:Seen>(x:T):Bytes { x.shown() }
 
-// Printable is Textable by its name until 0.3.2.
+// Printable is Textable by its name until 0.3.1.
 struct Q { .n:I64 }
 extend Q:Printable { let .toText():Text { String('Q') ++ .n.toText() } }
 let write<T:Printable>(x:T) { say(x) }

@@ -5,7 +5,22 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## 0.3.2, not released yet
+## 0.4.0, 2026-12-19
+
+What a program may have to be changed for is names, of methods that turn
+a value into another type, which are now `toX()`:
+
+- **`text()` is `toText()`.** A type of the program's own gives
+  `let .toText():Text` in `extend T:Textable`, or in
+  `extend T:Printable`, the same trait by its old name; and `x.text()`,
+  `n.text(radix: 16)` and the like are `x.toText()` and
+  `n.toText(radix: 16)`.
+- **`.array()`, `.bits()` and `.json()` are `.toArray()`, `.toBits()`
+  and `.toJSON()`**, of a sequence, a float and a `Response`.
+
+The compiler says what each is now where it meets the old name. `Map`,
+`Printable` and the old names of the choices of `JSON` and `SION` are
+still there, as other names of the new ones.
 
 ### Added
 
@@ -59,6 +74,8 @@ that a program has to be changed too; this file will say how.
   by `\`, numbers such as `+1`, `.5`, `5.` and `0x1F`, `Infinity` and
   `NaN`, and the spaces of Unicode. A SION reads JSON's objects and
   `null` as well. What is written is JSON, or SION, as before.
+- `json.toText(space: n)` and `sion.toText(space: n)`, as
+  `JSON::stringify(json, space: n)` and `SION::stringify` are.
 - A `typealias` may name a trait: `typealias Printable = Textable`.
   The name stands for the trait in a bound, in `extend P:Printable`, and
   after the `:` of a trait that refines it.
@@ -87,7 +104,10 @@ that a program has to be changed too; this file will say how.
   `Printable` stays, a `typealias` of the trait, so `extend P:Printable`
   and `<T:Printable>` still work; but `text()` itself is gone, and a
   type of a program's own that gives `text()` has to give `toText()`.
-  A message of the compiler says `Textable`.
+  A message of the compiler says `Textable`, and where a program asks
+  for `text`, `array`, `bits` or `json` that a type now has by its new
+  name, it says that name: "`Int64` has no function `text`; it is
+  `toText` since 0.4.0".
 - The others that a method turned into another type are renamed the same
   way: `.array()` of a sequence is `.toArray()`, the `.bits()` of a
   float `.toBits()`, and `answer.json()` of a `Response`

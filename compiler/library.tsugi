@@ -9771,6 +9771,21 @@ let mathIntrinsic(name:Bytes):Intrinsic? {
   nil
 }
 
+// The functions renamed in 0.4.0, a method that makes another type being
+// `toX()`: where the new name is there, a message says it.
+let renamedTo:[Bytes:Bytes] = [
+  \'text\': \'toText\',
+  \'array\': \'toArray\',
+  \'bits\': \'toBits\',
+  \'json\': \'toJSON\',
+]
+let renamed(m:Bytes, has:(Bytes):Bool):Bytes {
+  if let now = renamedTo[m] {
+    if has(now) { return \'; it is `\' ++ now ++ \'` since 0.4.0\' }
+  }
+  \'\'
+}
+
 let traitName(info:Info, mod:ast.Module, ref:ast.TraitRef):Bytes {
   let named = standard(info, mod, ref.mod, ref.name, ref.pos, { n in
     info.traits.has(n) || info.traitAliases.has(n)
@@ -11302,7 +11317,8 @@ let declareImpl(
       if !present(wanted) && !extra && !given {
         ast.fail(
           m.pos,
-          \'`\' ++ written ++ \'` has no function `\' ++ m.short ++ \'`\',
+          \'`\' ++ written ++ \'` has no function `\' ++ m.short ++ \'`\' ++
+            renamed(m.short, { n in info.fns.has(t ++ \'::\' ++ n) }),
         )
       }
     }
@@ -14052,10 +14068,15 @@ t),
         for b in .boundsFor(name) {
           if present(.onValue(b ++ \'::\' ++ m)) { return b ++ \'::\' ++ m }
         }
+        let bounds = .boundsFor(name)
+        let now = renamed(m, { n in
+          bounds.some({ present(.onValue($0 ++ \'::\' ++ n)) })
+        })
         ast.fail(
           pos,
-          \'`\' ++ name ++ \'` is not known to have a function `\' ++ m ++
-            \'`; give it a trait that does\',
+          \'`\' ++ name ++ \'` is not known to have a function `\' ++ m ++ \'`\
+\' ++
+            (if now == \'\' { \'; give it a trait that does\' } else { now }),
         )
       }
       _ => {}
@@ -14079,7 +14100,13 @@ t),
     } else if m == \'plus\' {
       joins(t)
     } else {
-      \'\'
+      renamed(m, { n in
+        if let h = head {
+          .info.fns.has(h ++ \'::\' ++ n) || present(inherited(.info, h, n))
+        } else {
+          false
+        }
+      })
     }
     if m == \'await\' && !present(found) {
       ast.fail(pos, \'`await` needs a Promise, found \' ++ ast.showType(t))

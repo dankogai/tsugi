@@ -25,7 +25,7 @@ trait Textable {
   let .toText():Text
 }
 
-// Its name until 0.3.2, kept for a while.
+// Its name until 0.3.1, kept for a while.
 typealias Printable = Textable
 
 // `x.toString()` is `x.toText()`, as JavaScript has it.
@@ -5260,7 +5260,7 @@ struct Dict<K, V> {
 }
 
 // The same type by the names that other languages have for it, which
-// have puzzled many: `Map`, its name until 0.3.2, Swift's `Dictionary`,
+// have puzzled many: `Map`, its name until 0.3.1, Swift's `Dictionary`,
 // and Perl's and Ruby's `Hash`. `Dict` is its name, and the one the
 // compiler writes. JavaScript's `Object` is not one: an object is more
 // than a dictionary.
@@ -22788,7 +22788,7 @@ recursive union JSON {
   .array([JSON]),
   // The keys stay in the order they were first set.
   .dict([Text:JSON]),
-  // Their names until 0.3.2, as JSON's own names for them.
+  // Their names until 0.3.1, as JSON's own names for them.
   .string = .text,
   .object = .dict,
 }
@@ -22926,7 +22926,7 @@ extend JSON {
     }
   }
 
-  // Its name until 0.3.2.
+  // Its name until 0.3.1.
   let .string:Text? { .text }
 
   let .array:[JSON]? {
@@ -22943,7 +22943,7 @@ extend JSON {
     }
   }
 
-  // Its name until 0.3.2.
+  // Its name until 0.3.1.
   let .object:[Text:JSON]? { .dict }
 
   // How many values an array or an object holds; 0 for any other.
@@ -23029,6 +23029,12 @@ extend JSON {
 
 extend JSON:Textable {
   let .toText():Text { JSON::stringify(self) }
+}
+
+// `json.toText(space: n)`: as `JSON::stringify(json, space: n)`, each
+// value on a line of its own, `n` spaces in for each level.
+extend JSON {
+  let .toTextSpace(space:I64):Text { JSON::stringify(self, space: space) }
 }
 
 // Arrays are equal in order, objects whatever the order of their keys.
@@ -23117,7 +23123,7 @@ recursive union SION {
   .array([SION]),
   // Any SION is a key. The keys stay in the order they were first set.
   .dict([SION:SION]),
-  // Their names until 0.3.2, as SION's own names for them.
+  // Their names until 0.3.1, as SION's own names for them.
   .string = .text,
   .dictionary = .dict,
 }
@@ -23287,7 +23293,7 @@ extend SION {
     }
   }
 
-  // Its name until 0.3.2.
+  // Its name until 0.3.1.
   let .string:Text? { .text }
 
   let .data:Bytes? {
@@ -23318,7 +23324,7 @@ extend SION {
     }
   }
 
-  // Its name until 0.3.2.
+  // Its name until 0.3.1.
   let .dictionary:[SION:SION]? { .dict }
 
   // How many values an array or a dictionary holds; 0 for any other.
@@ -23420,6 +23426,12 @@ extend SION {
 
 extend SION:Textable {
   let .toText():Text { SION::stringify(self) }
+}
+
+// `sion.toText(space: n)`: as `SION::stringify(sion, space: n)`, each
+// value on a line of its own, `n` spaces in for each level.
+extend SION {
+  let .toTextSpace(space:I64):Text { SION::stringify(self, space: space) }
 }
 
 // An integer is not the float of the same value. Arrays are equal in

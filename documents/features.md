@@ -233,9 +233,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   (`'apple' < 'pear'`, `[1, 2] == [1, 2]`, `say([1.5, 2.5])`); a
   program's own types do once it writes
   `extend Point:Equatable { let .equals(b:Point):Bool { ... } }`,
-  and likewise `less` for `Comparable` and `text` for `Textable`.
-  `(42).toText()` is `"42"`, a Text, and so is `x.toString()`. The text
-  of Bytes is only for ASCII: escape them first, `bs.escape()`
+  and likewise `less` for `Comparable` and `toText` for `Textable`, which
+  was `Printable` and is still by that name. `(42).toText()` is `"42"`, a
+  Text, and so is `x.toString()`: a method that turns a value into
+  another type is `toX()`, `xs.toArray()`, `answer.toJSON()`, and may
+  take arguments, `n.toText(radix: 16)`. The text of Bytes is only for
+  ASCII: escape them first, `bs.escape()`
 - mutation: `var x = 0` declares a variable that `x = x + 1` can assign
   to, and `xs[i] = v` stores into an `Array`. Arrays are values: another
   name for one is a copy, made only when one of them is changed, so a
@@ -311,12 +314,14 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   the library's. `STD` is a namespace and nothing else: no value, no
   module to `use`, and no name a file can declare
 - [`JSON`](JSON.md) and [`SION`](SION.md), data that comes as text:
-  `JSON::parse(text)` or `JSON(string: text)` reads it,
+  `JSON::parse(text)` or `JSON(text: text)` reads it, and
+  [JSON5](https://json5.org/) as well, comments and all,
   `let j:JSON = ["a": [1, true]]` is one written in the program, as
   `let x:BigInt = 1` and `let z:Complex<F64> = 1.5` are of theirs,
   `json["user"]["langs"][0]` reaches in and `= value` there changes it,
-  making what is on the way, and `JSON::stringify(json)` or
-  `json.toText()` writes it. Nothing fails: text that is not JSON, and a
+  making what is on the way, `json["count"] += 1` works out numbers
+  where they are, and `JSON::stringify(json)` or
+  `json.toText(space: 2)` writes it. Nothing fails: text that is not JSON, and a
   key that is not there, is an `.error` value that the next `[]` hands
   on. A `SION` has integers apart from floats, dates and bytes, and any
   value as a key, and is written and read as bytes too, in MessagePack,
@@ -492,7 +497,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - three kinds of type: `struct Point { .x:I64, .y:I64 }` has all of its
   fields, `union Shape { .dot, .box(I64, I64) }` is one of its choices,
   and `enum Signal { .red, .yellow, .green }` is one of a list of names. An
-  `enum` has `==`, `<`, `print` and use as a map key without being told
+  `enum` has `==`, `<`, `print` and use as a map key without being told,
+  and a struct or a union `==`, `print` and use as a key wherever its
+  fields have them. `.other = .choice` gives a choice another name
 - a choice is written with a dot: `.box(2, 3)` and `.red` where the type
   is already known (a declared type, a parameter, the other side of `==`),
   `Shape.box(2, 3)` and `Signal.red` anywhere, and `.box(w, h)` in a
@@ -501,7 +508,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   can be used wherever the type can; with type parameters,
   `typealias Try<T> = Result<T, Bytes>` names one type for each `T`; and
   one may name itself in what it holds, `recursive typealias VI = [VI:]`,
-  a set of sets of its own kind
+  a set of sets of its own kind. One may name a trait too:
+  `typealias Printable = Textable`
 - `Type.name` is the name of a type as `Bytes`: `I64.name` is `'Int64'`,
   `[I64].name` is `'[Int64]'`, `[Bytes:I64].name` is `'[Bytes:Int64]'`,
   `Pair<Bytes, I64>.name` is `'Pair<Bytes, Int64>'`, `I64?.name` is

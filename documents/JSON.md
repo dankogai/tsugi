@@ -52,7 +52,7 @@ async let main() {
 | `.error(JSONError)` | what went wrong: see below       | `null`         |
 
 `.string` and `.object` are `.text` and `.dict` by their names until
-0.3.2, JSON's own: they make and match the same values. So are
+0.3.1, JSON's own: they make and match the same values. So are
 `json.string` and `json.object`, below.
 
 ```typescript
@@ -335,6 +335,7 @@ let main() {
 | `JSON::stringify(json)`           | its text on one line, as a `Text`       |
 | `JSON::stringify(json, space: 2)` | spread out, two spaces a level          |
 | `json.toText()`                   | `JSON::stringify(json)`                 |
+| `json.toText(space: 2)`           | `JSON::stringify(json, space: 2)`       |
 
 `say(json)` and `` `${json}` `` write the same text, as for every
 [`Textable`](trait.md#the-standard-traits) type. An `.error` is written
@@ -344,7 +345,7 @@ let main() {
 let main() {
   let json = JSON::parse(`{"a": [1, {"b": null}], "c": "\\u00e9\\n"}`)
   say("0: ", JSON::stringify(json))
-  say("1: ", JSON::stringify(json, space: 2))
+  say("1: ", json.toText(space: 2))
 }
 ```
 

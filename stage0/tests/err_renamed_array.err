@@ -1,0 +1,1 @@
+err_renamed_array.tsugi:1:28: error: `Range<Int64>` has no function `array`; it is `toArray` since 0.4.0

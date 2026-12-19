@@ -48,7 +48,7 @@ It is part of the [standard library](Toplevel.md), and works as
 | `.error(SIONError)`   | what went wrong                 | `nil`                |
 
 `.string` and `.dictionary` are `.text` and `.dict` by their names until
-0.3.2, SION's own: they make and match the same values. So are
+0.3.1, SION's own: they make and match the same values. So are
 `sion.string` and `sion.dictionary`, below.
 
 ```typescript
@@ -313,6 +313,7 @@ let main() {
 | `SION::stringify(sion)`           | its text on one line, as a `Text`     |
 | `SION::stringify(sion, space: 2)` | spread out, two spaces a level        |
 | `sion.toText()`                   | `SION::stringify(sion)`               |
+| `sion.toText(space: 2)`           | `SION::stringify(sion, space: 2)`     |
 
 `say(sion)` writes the same text. An `.error` is written `nil`.
 
@@ -320,7 +321,7 @@ let main() {
 let main() {
   let sion = SION::parse(`["a": [1, 1.0, [:]], 2: .Data("aGk=")]`)
   say("0: ", SION::stringify(sion))
-  say("1: ", SION::stringify(sion, space: 2))
+  say("1: ", sion.toText(space: 2))
 }
 ```
 

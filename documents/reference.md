@@ -1150,7 +1150,7 @@ trait Textable   { let .toText():Text }
 | `say(x)` | writing out `x.toText()` |
 | `x.toString()` `Text(x)` | `x.toText()`             |
 
-`Printable` is `Textable` by its name until 0.3.2, a
+`Printable` is `Textable` by its name until 0.3.1, a
 [trait alias](#type-aliases): `typealias Printable = Textable`. A type
 made `Printable` gives `toText()` all the same.
 
@@ -2226,7 +2226,7 @@ typealias Hash<K, V> = Dict<K, V>
 ```
 
 `Map`, `Dictionary` and `Hash` are `Dict` by other names: its own until
-0.3.2, Swift's, and Perl's and Ruby's. Any of them is written wherever a
+0.3.1, Swift's, and Perl's and Ruby's. Any of them is written wherever a
 type is, and a message of the compiler's names the type `[K:V]`.
 `Object` is not one.
 
@@ -2488,13 +2488,13 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `.int(I64)`, `.float(F64)`, `.date(Date)`, `.text(Text)`,
   `.data(Bytes)`, `.ext(Bytes)`, `.array([SION])`,
   `.dict([SION:SION])` and `.error(SIONError)`. Both are
-  `Equatable`, `Hashable` and `Textable`. Their names until 0.3.2 are
+  `Equatable`, `Hashable` and `Textable`. Their names until 0.3.1 are
   [aliases](#choice-aliases) of the same choices: `.string` of `.text`
   in both, `.object` of a JSON's `.dict` and `.dictionary` of a SION's.
 - `JSON::parse(text)`, `JSON(string: text)`, `JSON(text: text)` and
   `JSON::fromString(text)` read a `Text` or `Bytes`;
-  `JSON::stringify(json, space: n)` and `json.toText()` write a `Text`.
-  `SION` has the same six.
+  `JSON::stringify(json, space: n)`, `json.toText()` and
+  `json.toText(space: n)` write a `Text`. `SION` has the same seven.
 - Both read [JSON5](https://json5.org/) as well: comments, a comma
   after the last value, keys without quotes, strings in `'`, and
   numbers such as `+1`, `.5`, `0x1F`, `Infinity` and `NaN`. A `SION`
@@ -2927,7 +2927,7 @@ bin/tsugi check FILE.tsugi                 # say what is wrong, or nothing
 bin/tsugi fetch FILE.tsugi                 # fetch the modules it uses by URL
 bin/tsugi wat   FILE.tsugi                 # print the WebAssembly text
 bin/tsugi help                             # say all this
-bin/tsugi --version                        # tsugi 0.3.1 (118e367)
+bin/tsugi --version                        # tsugi 0.4.0 (118e367)
 ```
 
 `run`, `build`, `check` and `wat` take `--js` before the file, for a
@@ -2940,7 +2940,7 @@ stage0, the compiler in TypeScript, from the `stage0` directory:
 deno task tsugi0 run   FILE.tsugi [ARG...] # compile and run, with arguments
 deno task tsugi0 wat   FILE.tsugi          # print the WebAssembly text
 deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
-deno task tsugi0 --version                 # tsugi0 0.3.1 (118e367)
+deno task tsugi0 --version                 # tsugi0 0.4.0 (118e367)
 ```
 
 The version is as Semantic Versioning has it, the same of

@@ -28,7 +28,7 @@ let fizzbuzz(n:I64):Text {
   var fb = "" // type is inferred as Text
   if n % 3 == 0 { fb = fb ++ "fizz" }
   if n % 5 == 0 { fb ++=     "buzz" }
-  fb.count != 0 ? fb : n.text()
+  fb.count != 0 ? fb : n.toText()
 }
 
 for s in (1...15).map(fizzbuzz) { say(s) }
@@ -668,7 +668,7 @@ sh bootstrap/test.sh
 ```
 
 - **Needs**: wasmtime; Deno, Node or Bun for `--js`
-- **Status**: 0.3.1, so anything may still change
+- **Status**: 0.4.0, so anything may still change
 - **To read first**: `documents/tour.md`
 - **In VS Code**: `editors/vscode`, syntax coloring
 - **License**: MIT

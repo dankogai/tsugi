@@ -1033,7 +1033,7 @@ trait Textable   { let .toText():Text }
 | `Hashable`   | use as the key of a map; it refines `Equatable` |
 | `Textable`   | `say`, `print`, `warn`, `x.toText()` and `Text(x)` |
 
-`Printable` is `Textable` by its name until 0.3.2:
+`Printable` is `Textable` by its name until 0.3.1:
 `typealias Printable = Textable` gives a trait another name, as it does a
 type, so `extend Version:Printable` and `<T:Printable>` still work. What
 it asks for is `toText()`, as a method that turns a value into another

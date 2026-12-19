@@ -1,0 +1,2 @@
+let f<T:Textable>(x:T):Text { x.text() }
+let main() { say(f(1)) }

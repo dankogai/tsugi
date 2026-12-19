@@ -4,7 +4,7 @@
 type `V`.
 
 `Map<K, V>`, `Dictionary<K, V>` and `Hash<K, V>` are other names of the
-same type: `Map` was its name until 0.3.2, and the others are for those
+same type: `Map` was its name until 0.3.1, and the others are for those
 who know it by Swift's name or by Perl's and Ruby's. `Dict` is its name,
 and the one the compiler writes; `Map` would be read beside `.map()`,
 which every sequence has, as `Dict` is not. JavaScript's `Object` is not

@@ -1,0 +1,11 @@
+// `json.toText(space: n)` and `sion.toText(space: n)` are what
+// `stringify` with `space: n` writes; `toText()` writes them on one line.
+let main() {
+  let j = JSON::parse('{"a": [1, 2], "b": null}')
+  say(j.toText(space: 2))
+  say(j.toText(space: 2) == JSON::stringify(j, space: 2), ' ', j.toText(),
+    ' ', j.toText(space: 0))
+  let s = SION::parse('["a": [1, 2.5], 3: nil]')
+  say(s.toText(space: 1))
+  say(s.toText(space: 1) == SION::stringify(s, space: 1), ' ', s.toText())
+}

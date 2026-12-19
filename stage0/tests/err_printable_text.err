@@ -1,1 +1,1 @@
-err_printable_text.tsugi:2:27: error: `Printable` has no function `text`
+err_printable_text.tsugi:2:27: error: `Printable` has no function `text`; it is `toText` since 0.4.0

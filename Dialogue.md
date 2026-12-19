@@ -2078,3 +2078,15 @@ methods that turned a value into another type, `.array()`, a float's
 and `.toJSON()`. With `text()` gone, `sion.text` and `json.text` can be
 the Text that they hold, matching the choice `.text`, with `.string`
 kept as its old name.
+
+"Check what is left to do for 0.3.2, I mean, 0.4.0 since we've done some
+major renamings." With `text()` gone, a program has to change, and a
+release that may ask that raises the middle number. Of what Claude found
+left, Dan said "Do 1–4, 6 and 7": the names said to be in use "until
+0.3.2" are those until 0.3.1, as there is no 0.3.2; the changelog of
+0.4.0 begins with what a program may have to be changed for, as 0.2.0's
+did; `features.md` has the renamings, JSON5, the operators of a JSON and
+a SION and the aliases of traits; where a program asks for `text`,
+`array`, `bits` or `json`, the compiler says what it is now; and
+`json.toText(space: 2)` writes as `JSON::stringify(json, space: 2)`.
+The version is 0.4.0 wherever 0.3.1 was.

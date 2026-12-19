@@ -2201,3 +2201,11 @@ and read `a[i]` where it is, its bounds checked as before, rather than
 by a call of `$Array<T>.get`. wasmtime's own inlining, `-C inlining=y`,
 was tried first and made `nbody` take twice as long. `nbody` takes 0.49
 s in wasmtime for 1.09, `sort` 0.71 for 0.79.
+
+"Run the remaining tasks and add it to general.md. Just tasks, keep the
+choice of languages": the tasks the first round left for later, `sieve`,
+`spectralnorm`, `mandelbrot`, `fannkuch`, `stringbuild` and `regex`, are
+written in the same five languages and run the same six ways. Writing
+them found two things slow in tsugi: `for j in r.stride(by: i)` makes
+`sieve` take 6 s in wasmtime where a `while` loop takes 0.85, and `s ++=
+part` copies the whole of `s`, so `stringbuild` joins its parts once.

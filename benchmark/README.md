@@ -9,7 +9,7 @@ How fast tsugi is at something, measured against something else.
 | [run.ts](run.ts)             | runs both, the first with each `BigInt`, checks that they say the same, and prints the table below |
 | [simd.tsugi](simd.tsugi)     | work for the [vectors](../documents/Vector.md): `simd.wasm WORK SHAPE WAY N` does the work `WORK` on as many numbers as a vector of `SHAPE` holds, one at a time or in the vector |
 | [simd.ts](simd.ts)           | runs it both ways, checks that they say the same, and prints the table under [SIMD](#simd) |
-| [general/](general/)         | six general tasks, each in tsugi, C, Swift, JavaScript and Python: `TASK.tsugi`, `TASK.c`, `TASK.swift`, `TASK.js` and `TASK.py`, and `empty.*`, which does nothing |
+| [general/](general/)         | twelve general tasks, each in tsugi, C, Swift, JavaScript and Python: `TASK.tsugi`, `TASK.c`, `TASK.swift`, `TASK.js` and `TASK.py`, and `empty.*`, which does nothing |
 | [general.ts](general.ts)     | builds and runs them all, checks that they say the same, and prints the table of [general.md](general.md) |
 | [general.md](general.md)     | how tsugi does at [general tasks](#general-tasks) against those languages |
 
@@ -170,11 +170,13 @@ deno run --config ../stage0/deno.json --allow-read --allow-write \
   --allow-run --allow-env general.ts
 ```
 
-Six tasks that programs do every day, `fib`, `nbody`, `binarytrees`,
-`sort`, `wordcount` and `json`, each written in tsugi, C, Swift,
+Twelve tasks that programs do every day, `fib`, `nbody`, `binarytrees`,
+`sort`, `wordcount`, `json`, `sieve`, `spectralnorm`, `mandelbrot`,
+`fannkuch`, `stringbuild` and `regex`, each written in tsugi, C, Swift,
 JavaScript and Python, and tsugi run both in wasmtime and in V8. It takes
-about three and a half minutes. [general.md](general.md) has the table,
+about five and a half minutes. [general.md](general.md) has the table,
 the machine, and what the numbers say: in V8, tsugi takes about 2 times
-C's time at calls and sorting, less than C at making trees, 3.3 times at
-JSON, 4 at floats in structs and 8.4 at words; wasmtime takes 1.7 to 5
-times as long as V8.
+C's time at calls and sorting, less than C at making trees, 1.1 to 2.1
+at floats in loops, 3.3 at JSON, 4.1 at floats in structs and at
+regular expressions, 4.8 at a sieve and 8.3 at words; wasmtime takes 1.2
+to 5 times as long as V8.

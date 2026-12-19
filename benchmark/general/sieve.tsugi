@@ -1,0 +1,21 @@
+// sieve: the primes below 5 * 10^7 by the sieve of Eratosthenes, over an
+// array of flags: loops over memory. How many there are, and the greatest.
+let n = 50000000
+
+var composite = array(n, { _ in false })
+var i = 2
+while i * i < n {
+  if !composite[i] {
+    for j in (i * i ..< n).stride(by: i) { composite[j] = true }
+  }
+  i += 1
+}
+var count = 0
+var last = 0
+for k in 2 ..< n {
+  if !composite[k] {
+    count += 1
+    last = k
+  }
+}
+say(`${count} ${last}`)

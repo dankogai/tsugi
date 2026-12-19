@@ -1,0 +1,34 @@
+// regex: a text of 2 * 10^5 words, made as wordcount's is, searched by
+// tsugi's RegExp: how many matches three patterns have, and the text with
+// each `(su|me)(no|ha)` written as its second group, a `-` and its first:
+// its length and first 40 bytes.
+let words = 200000
+
+let syllables = [
+  'ka', 'ri', 'to', 'su', 'me', 'no', 'ha', 'yu',
+  'ze', 'po', 'la', 'mi', 'do', 'ne', 'fu', 'wo',
+]
+
+var seed:U32 = 42
+
+// The next number of the generator: x * 1664525 + 1013904223, modulo 2^32.
+let next():U32 {
+  seed = seed &* 1664525 &+ 1013904223
+  seed
+}
+
+// The text.
+var made:[Bytes] = []
+for _ in 0 ..< words {
+  let n = 1 + I64(next() >> 16) % 3
+  var word = ''
+  for _ in 0 ..< n { word ++= syllables[I64(next() >> 28)] }
+  made.push(word)
+}
+let text = made.joined(separator: ' ')
+
+say(/ka(ri|to)+su/.matchAll(text).count)
+say(/[mn][eo] [mn][eo]/.matchAll(text).count)
+say(/(ze|po)[a-z]*la/.matchAll(text).count)
+let swapped = /(su|me)(no|ha)/.replaceAll(text, with: '$2-$1')
+say(`${swapped.count} ${swapped[0 ..< 40]}`)

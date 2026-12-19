@@ -34,6 +34,12 @@ const TASKS: [string, string][] = [
   ["sort", "10^6 integers of 32 bits sorted by the standard sort"],
   ["wordcount", "2 * 10^6 words joined, split and counted in a map"],
   ["json", "10^5 records written as JSON, read, walked, written again"],
+  ["sieve", "primes below 5 * 10^7 by the sieve of Eratosthenes: loops"],
+  ["spectralnorm", "a matrix of 1000 by 1000, ten steps: floats in arrays"],
+  ["mandelbrot", "10^6 points, up to 50 steps of z * z + c: floats"],
+  ["fannkuch", "every permutation of 10 numbers flipped: small arrays"],
+  ["stringbuild", "10^6 numbers written as text into one string"],
+  ["regex", "1 MB of words: three patterns counted, one replaced"],
 ];
 
 const here = new URL(".", import.meta.url).pathname;

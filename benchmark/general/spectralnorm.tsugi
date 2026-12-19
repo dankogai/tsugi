@@ -1,0 +1,42 @@
+// spectralnorm: the spectral norm of an infinite matrix cut to 1000 by
+// 1000, by ten steps of the power method, as in the Computer Language
+// Benchmarks Game: float arithmetic in loops over arrays.
+let n = 1000
+
+// The element of the matrix at i, j.
+let a(i:I64, j:I64):F64 { 1.0 / F64((i + j) * (i + j + 1) / 2 + i + 1) }
+
+// A u.
+let times(u:[F64]):[F64] {
+  array(n, { i in
+    var sum = 0.0
+    for j in 0 ..< n { sum += a(i, j) * u[j] }
+    sum
+  })
+}
+
+// A^T u.
+let timesTransposed(u:[F64]):[F64] {
+  array(n, { i in
+    var sum = 0.0
+    for j in 0 ..< n { sum += a(j, i) * u[j] }
+    sum
+  })
+}
+
+// A^T A u.
+let timesBoth(u:[F64]):[F64] { timesTransposed(times(u)) }
+
+var u = array(n, { _ in 1.0 })
+var v = u
+for _ in 0 ..< 10 {
+  v = timesBoth(u)
+  u = timesBoth(v)
+}
+var vbv = 0.0
+var vv = 0.0
+for i in 0 ..< n {
+  vbv += u[i] * v[i]
+  vv += v[i] * v[i]
+}
+say((vbv / vv).sqrt().toText(decimals: 9))

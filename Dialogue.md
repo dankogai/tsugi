@@ -2130,3 +2130,14 @@ and the three JavaScript engines two minutes more.
 "Add the sentence": `documents/stage0.md`, where it tells of
 `bootstrap/test.sh`, says that it takes `TSUGI_SHARD` too, and that the
 CI on Ubuntu has eight machines share it.
+
+"I want to see the benchmark of general tasks": `benchmark/general.ts`
+builds and runs six tasks, `fib`, `nbody`, `binarytrees`, `sort`,
+`wordcount` and `json`, each in `benchmark/general/` in tsugi, C, Swift,
+JavaScript and Python, with tsugi run in wasmtime and in V8; checks that
+all print the same bytes; and prints the table that
+`benchmark/general.md` has, with what it says. In V8 tsugi is within 2
+times of C at calls and sorting, faster at making trees, and 6 to 11
+times at the rest; wasmtime takes 2 to 5 times as long. Writing the tsugi
+versions found three things slow in the standard library, `splitted`,
+`joined` and a float written as text, and they were left as they are.

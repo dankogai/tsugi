@@ -1,0 +1,40 @@
+// word-count: a text of two million words, each of one to three syllables
+// from a generator, split at its spaces and counted in a Dict. Then the
+// number of words, of different words, and the ten most frequent, the more
+// frequent first and those as frequent in the order of their bytes.
+let words = 2000000
+
+let syllables = [
+  'ka', 'ri', 'to', 'su', 'me', 'no', 'ha', 'yu',
+  'ze', 'po', 'la', 'mi', 'do', 'ne', 'fu', 'wo',
+]
+
+var seed:U32 = 42
+
+// The next number of the generator: x * 1664525 + 1013904223, modulo 2^32.
+let next():U32 {
+  seed = seed &* 1664525 &+ 1013904223
+  seed
+}
+
+// The text.
+var made:[Bytes] = []
+for _ in 0 ..< words {
+  let n = 1 + I64(next() >> 16) % 3
+  var word = ''
+  for _ in 0 ..< n { word ++= syllables[I64(next() >> 28)] }
+  made.push(word)
+}
+let text = made.joined(separator: ' ')
+
+// Its words, counted.
+let split = text.splitted(' ')
+var counts:[Bytes:I64] = [:]
+for w in split { counts[w] = (counts[w] ?? 0) + 1 }
+
+// The most frequent.
+var entries:[(Bytes, I64)] = []
+for (w, n) in counts { entries.push((w, n)) }
+entries.sort(by: { a, b in a.1 != b.1 ? a.1 > b.1 : a.0 < b.0 })
+say(`${split.count} ${counts.count}`)
+for (w, n) in entries[0 ..< 10] { say(`${w} ${n}`) }

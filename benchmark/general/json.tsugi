@@ -1,0 +1,83 @@
+// json: a document of 100000 items made from a generator, written as JSON,
+// read back by the standard library's JSON, walked all the way down, and
+// written again. Then the lengths of the two texts, and what the walk
+// counted: objects, arrays, keys, strings and their characters, numbers
+// and their sum.
+let items = 100000
+
+let syllables = [
+  "ka", "ri", "to", "su", "me", "no", "ha", "yu",
+  "ze", "po", "la", "mi", "do", "ne", "fu", "wo",
+]
+
+var seed:U32 = 42
+
+// The next number of the generator: x * 1664525 + 1013904223, modulo 2^32.
+let next():U32 {
+  seed = seed &* 1664525 &+ 1013904223
+  seed
+}
+
+let syllable(n:U32):Text { syllables[I64(n & 15)] }
+
+let item(i:I64):JSON {
+  let a = next()
+  let name = syllable(a >> 28) ++ syllable(a >> 24) ++ syllable(a >> 20)
+  let b = next()
+  var tags:[JSON] = []
+  for k in 0 ..< b >> 30 { tags.push(.text(syllable(b >> (16 + 4 * k)))) }
+  let score = next() >> 22
+  let d = next()
+  let pos:JSON = [
+    "x": .number(F64(d >> 22)),
+    "y": .number(F64((d >> 12) & 1023)),
+  ]
+  [
+    "id": .number(F64(i)),
+    "name": .text(name),
+    "tags": .array(tags),
+    "score": .number(F64(score)),
+    "pos": pos,
+  ]
+}
+
+var objects = 0
+var arrays = 0
+var keys = 0
+var strings = 0
+var chars = 0
+var numbers = 0
+var sum = 0
+
+let visit(v:JSON) {
+  match v {
+    .dict(d) => {
+      objects += 1
+      keys += d.count
+      for (_, x) in d { visit(x) }
+    }
+    .array(a) => {
+      arrays += 1
+      for x in a { visit(x) }
+    }
+    .text(s) => {
+      strings += 1
+      chars += s.bytes.count
+    }
+    .number(n) => {
+      numbers += 1
+      sum += I64(n)
+    }
+    _ => {}
+  }
+}
+
+var all:[JSON] = []
+for i in 0 ..< items { all.push(item(i)) }
+let doc:JSON = ["count": .number(F64(items)), "items": .array(all)]
+let text = JSON::stringify(doc)
+let parsed = JSON::parse(text)
+visit(parsed)
+let back = JSON::stringify(parsed)
+say(`${text.bytes.count} ${back.bytes.count}`)
+say(`${objects} ${arrays} ${keys} ${strings} ${chars} ${numbers} ${sum}`)

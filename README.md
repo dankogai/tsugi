@@ -160,7 +160,7 @@ numbers](modules/semanticVersion.md).
 | [documents](documents/README.md) | the tour, the reference and a page for each type |
 | [examples](examples/)    | whole programs                                         |
 | [modules](modules/README.md) | modules to `use`: `CSV`, `SemanticVersion`, `Rational`, `BigFloat` and primes |
-| [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own, and vectors against numbers one at a time |
+| [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own, vectors against numbers one at a time, and general tasks against C, Swift, JavaScript and Python |
 | `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu, on eight machines, for each push and pull request that changes `bootstrap/tsugi.wasm`, `bootstrap/test.sh`, `bin/tsugi` or `modules/`, and `stage0.yml` stage0's tests, on eight machines, for each that changes `stage0/` or `compiler/core/`; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
 
 ## Past and future

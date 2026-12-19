@@ -1,0 +1,33 @@
+// binary-trees: complete binary trees made and walked and thrown away, to
+// a depth of 16: allocation and the garbage collector.
+let depthWanted = 16
+
+recursive union Tree {
+  .leaf,
+  .node(Tree, Tree),
+}
+
+let make(depth:I64):Tree {
+  depth > 0 ? .node(make(depth - 1), make(depth - 1)) : .leaf
+}
+
+let check(t:Tree):I64 {
+  match t {
+    .node(left, right) => 1 + check(left) + check(right),
+    .leaf => 1,
+  }
+}
+
+let maxDepth = depthWanted
+let stretch = maxDepth + 1
+say(`stretch tree of depth ${stretch}\t check: ${check(make(stretch))}`)
+let longLived = make(maxDepth)
+var depth = 4
+while depth <= maxDepth {
+  let iterations = 1 << (maxDepth - depth + 4)
+  var sum = 0
+  for _ in 0 ..< iterations { sum += check(make(depth)) }
+  say(`${iterations}\t trees of depth ${depth}\t check: ${sum}`)
+  depth += 2
+}
+say(`long lived tree of depth ${maxDepth}\t check: ${check(longLived)}`)

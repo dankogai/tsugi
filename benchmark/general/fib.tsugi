@@ -1,0 +1,4 @@
+// fib: the 38th Fibonacci number, by two calls for each: function calls.
+let fib(n:I64):I64 { n < 2 ? n : fib(n - 1) + fib(n - 2) }
+
+say(fib(38))

@@ -9,6 +9,9 @@ How fast tsugi is at something, measured against something else.
 | [run.ts](run.ts)             | runs both, the first with each `BigInt`, checks that they say the same, and prints the table below |
 | [simd.tsugi](simd.tsugi)     | work for the [vectors](../documents/Vector.md): `simd.wasm WORK SHAPE WAY N` does the work `WORK` on as many numbers as a vector of `SHAPE` holds, one at a time or in the vector |
 | [simd.ts](simd.ts)           | runs it both ways, checks that they say the same, and prints the table under [SIMD](#simd) |
+| [general/](general/)         | six general tasks, each in tsugi, C, Swift, JavaScript and Python: `TASK.tsugi`, `TASK.c`, `TASK.swift`, `TASK.js` and `TASK.py`, and `empty.*`, which does nothing |
+| [general.ts](general.ts)     | builds and runs them all, checks that they say the same, and prints the table of [general.md](general.md) |
+| [general.md](general.md)     | how tsugi does at [general tasks](#general-tasks) against those languages |
 
 ```sh
 cd benchmark
@@ -158,3 +161,21 @@ What the numbers say:
   is measured is how long a multiplication and an addition take, not
   how many can be done at once. Work on many numbers at once, such as
   arrays of them, is where a vector of floats would tell.
+
+## General tasks
+
+```sh
+cd benchmark
+deno run --config ../stage0/deno.json --allow-read --allow-write \
+  --allow-run --allow-env general.ts
+```
+
+Six tasks that programs do every day, `fib`, `nbody`, `binarytrees`,
+`sort`, `wordcount` and `json`, each written in tsugi, C, Swift,
+JavaScript and Python, and tsugi run both in wasmtime and in V8. It takes
+about three and a half minutes. [general.md](general.md) has the table,
+the machine, and what the numbers say: in V8, tsugi is within 2 times of
+C at calls and sorting and faster than it at making trees, and 6 to 11
+times at floats in structs, words and JSON, most of the last two being
+the standard library's `splitted`, `joined` and floats as text; wasmtime
+takes 2 to 5 times as long as V8.

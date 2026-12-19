@@ -50,6 +50,24 @@ const granted = (what) => Deno.permissions.querySync(what).state === "granted";
  */
 export function shellHost(args) {
   const streams = [Deno.stdin, Deno.stdout, Deno.stderr];
+  // writeSync may write less than it is given, when a pipe takes no more
+  // for now: what is left is written again until it is all written.
+  /**
+   * @param {{ writeSync(p: Uint8Array): number }} to
+   * @param {Uint8Array} bytes
+   */
+  const all = (to, bytes) => {
+    let at = 0;
+    while (at < bytes.length) {
+      try {
+        at += to.writeSync(bytes.subarray(at));
+      } catch (e) {
+        // A pipe that is full for now is tried again.
+        if (e instanceof Deno.errors.WouldBlock) continue;
+        throw e;
+      }
+    }
+  };
   return {
     env: granted({ name: "env" }) ? Deno.env.toObject() : {},
     terminal: (fd) => streams[fd]?.isTerminal() ?? false,
@@ -63,7 +81,7 @@ export function shellHost(args) {
     },
     write: (bytes) => {
       try {
-        Deno.stdout.writeSync(bytes);
+        all(Deno.stdout, bytes);
       } catch (e) {
         // Nobody reads any more: the program is done, as a signal would
         // have it.
@@ -71,7 +89,7 @@ export function shellHost(args) {
         throw e;
       }
     },
-    error: (bytes) => Deno.stderr.writeSync(bytes),
+    error: (bytes) => all(Deno.stderr, bytes),
     writeFile: (path, data) => {
       try {
         Deno.writeFileSync(path, data);

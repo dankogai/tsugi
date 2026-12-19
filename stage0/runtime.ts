@@ -460,6 +460,17 @@ export const RUNTIME_FUNCS = `
     (drop (call $%wasi.poll_oneoff
       (i32.const 16) (i32.const 64) (i32.const 1) (i32.const 96))))
 
+  ;; Bytes of $n zeros, which core alone fills in, with $%rt.bytesCopy,
+  ;; before anything else sees them: what joined is made in at once.
+  (func $%rt.bytesNew (param $n i64) (result (ref $Bytes))
+    (array.new_default $Bytes (i32.wrap_i64 (local.get $n))))
+
+  ;; All of $src copied into $dst from place $at on.
+  (func $%rt.bytesCopy (param $dst (ref $Bytes)) (param $at i64)
+      (param $src (ref $Bytes))
+    (array.copy $Bytes $Bytes (local.get $dst) (i32.wrap_i64 (local.get $at))
+      (local.get $src) (i32.const 0) (array.len (local.get $src))))
+
   ;; Ends the program with a status, of which the host sees the low bits.
   (func $%rt.exit (param $status i64)
     (call $%wasi.proc_exit (i32.wrap_i64 (local.get $status))))

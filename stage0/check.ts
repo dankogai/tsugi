@@ -1054,6 +1054,11 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   clockNow: { params: [], ret: INT },
   clockTime: { params: [], ret: INT },
   clockSleep: { params: [INT], ret: UNIT },
+  // New Bytes of so many zeros, and Bytes copied into them at a place:
+  // what `joined` makes its result in, at once. Nothing else is let change
+  // Bytes, and these only Bytes that nothing else has seen.
+  bytesNew: { params: [INT], ret: BYTES },
+  bytesCopy: { params: [BYTES, INT, BYTES], ret: UNIT },
   // What the eval library unwinds with: `raise(why)` leaves every function
   // up to the nearest `catching(f)`, which hands back `why`, or '' if `f`
   // finished.

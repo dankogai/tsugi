@@ -2141,3 +2141,14 @@ times of C at calls and sorting, faster at making trees, and 6 to 11
 times at the rest; wasmtime takes 2 to 5 times as long. Writing the tsugi
 versions found three things slow in the standard library, `splitted`,
 `joined` and a float written as text, and they were left as they are.
+
+"Fix the slow splitted and joined": `joined` of Bytes, and of Text, which
+is made of them, put the parts together by halves, each a `++` of its
+own, so that two million parts were four million small Bytes made and
+thrown away. It now makes Bytes of the whole length once and copies each
+part into them, with two functions of the runtime that core alone may
+call, `bytesNew` and `bytesCopy`: five times as fast. `splitted` looked
+for each separator with `findFrom`, which gave an optional each time and
+compared through a function at every byte; it now walks the text once,
+comparing the rest of the separator only where its first byte is, and
+takes as long as a loop written by hand, four times faster than it did.

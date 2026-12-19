@@ -9691,6 +9691,14 @@ let intrinsics:[Bytes:Intrinsic] = [
   \'clockNow\': Intrinsic { params: [], ret: .intTy },
   \'clockTime\': Intrinsic { params: [], ret: .intTy },
   \'clockSleep\': Intrinsic { params: [.intTy], ret: .unitTy },
+  // New Bytes of so many zeros, and Bytes copied into them at a place:
+  // what `joined` makes its result in, at once. Nothing else is let change
+  // Bytes, and these only Bytes that nothing else has seen.
+  \'bytesNew\': Intrinsic { params: [.intTy], ret: .bytesTy },
+  \'bytesCopy\': Intrinsic {
+    params: [.bytesTy, .intTy, .bytesTy],
+    ret: .unitTy,
+  },
   // What core\'s `Sys` calls, which stage0 has not: the environment, the
   // directories the program is let into, and what kind of thing a file
   // descriptor is.
@@ -21789,6 +21797,11 @@ export extend Machine {
     if d == \'%clockTime\' { return .int(clockTime()) }
     if d == \'%clockSleep\' {
       clockSleep(intOf(a))
+      return .unit
+    }
+    if d == \'%bytesNew\' { return .bytes(bytesNew(intOf(a))) }
+    if d == \'%bytesCopy\' {
+      bytesCopy(bytesOf(a), intOf(given[1]), bytesOf(given[2]))
       return .unit
     }
     let size = d.slice(d.count - 2, d.count)

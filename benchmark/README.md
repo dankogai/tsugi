@@ -174,8 +174,8 @@ Six tasks that programs do every day, `fib`, `nbody`, `binarytrees`,
 `sort`, `wordcount` and `json`, each written in tsugi, C, Swift,
 JavaScript and Python, and tsugi run both in wasmtime and in V8. It takes
 about three and a half minutes. [general.md](general.md) has the table,
-the machine, and what the numbers say: in V8, tsugi is within 2 times of
-C at calls and sorting and faster than it at making trees, and 6 to 11
-times at floats in structs, words and JSON, most of the last two being
-the standard library's `splitted`, `joined` and floats as text; wasmtime
-takes 2 to 5 times as long as V8.
+the machine, and what the numbers say: in V8, tsugi takes about 2 times
+C's time at calls and sorting, less than C at making trees, and 6 to 8
+times at floats in structs, words and JSON, most of the last being the
+standard library's floats as text; wasmtime takes 1.6 to 5 times as long
+as V8.

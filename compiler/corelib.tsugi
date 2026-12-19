@@ -6667,13 +6667,26 @@ let partAt(s:Bytes, i:I64, part:Bytes):Bool {
   true
 }
 
-// `parts[from ..< to]` joined with `sep` between them. Halving, each byte
-// is copied about log2(count) times rather than once for every part.
-let joinRange(parts:[Bytes], from:I64, to:I64, sep:Bytes):Bytes {
-  if to - from == 0 { return \'\' }
-  if to - from == 1 { return parts[from] }
-  let mid = from + (to - from) / 2
-  joinRange(parts, from, mid, sep) ++ sep ++ joinRange(parts, mid, to, sep)
+// `parts` joined with `sep` between them: Bytes of the whole length made
+// once, and each part and separator copied into them once.
+let joinAll(parts:[Bytes], sep:Bytes):Bytes {
+  if parts.count == 0 { return \'\' }
+  if parts.count == 1 { return parts[0] }
+  var n = sep.count * (parts.count - 1)
+  for p in parts { n = n + p.count }
+  let out = bytesNew(n)
+  var at = 0
+  var i = 0
+  while i < parts.count {
+    if i > 0 && sep.count > 0 {
+      bytesCopy(out, at, sep)
+      at = at + sep.count
+    }
+    bytesCopy(out, at, parts[i])
+    at = at + parts[i].count
+    i = i + 1
+  }
+  out
 }
 
 // Space, and the tab, newline and other controls 9 to 13.
@@ -6709,19 +6722,28 @@ extend Bytes {
   // The pieces of the text between each `separator`: always one more piece
   // than there are separators, so some may be empty. An empty `separator`
   // separates nothing.
+  //
+  // One walk along the text: only where its first byte is found is the
+  // rest of the separator compared.
   let .splitted(separator:Bytes):[Bytes] {
     var parts:[Bytes] = []
     var start = 0
-    while separator.count > 0 {
-      match self.findFrom(separator, start) {
-        .some(i) => {
+    let n = self.count
+    let m = separator.count
+    if m > 0 {
+      let first = separator[0]
+      var i = 0
+      while i + m <= n {
+        if self[i] == first && (m == 1 || partAt(self, i, separator)) {
           parts.push(self.slice(start, i))
-          start = i + separator.count
+          i = i + m
+          start = i
+        } else {
+          i = i + 1
         }
-        nil => { break }
       }
     }
-    parts.push(self.slice(start, self.count))
+    parts.push(self.slice(start, n))
     parts
   }
 
@@ -7029,7 +7051,7 @@ let base64Value(b:Byte):I64 {
 
 extend Bytes:Joinable {
   let .between(parts:[Bytes]):Bytes {
-    joinRange(parts, 0, parts.count, self)
+    joinAll(parts, self)
   }
 }
 

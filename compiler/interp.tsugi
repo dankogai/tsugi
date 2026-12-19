@@ -2022,6 +2022,11 @@ export extend Machine {
       clockSleep(intOf(a))
       return .unit
     }
+    if d == '%bytesNew' { return .bytes(bytesNew(intOf(a))) }
+    if d == '%bytesCopy' {
+      bytesCopy(bytesOf(a), intOf(given[1]), bytesOf(given[2]))
+      return .unit
+    }
     let size = d.slice(d.count - 2, d.count)
     let op = d.slice(1, d.count - 2)
     if size == '64' { return .float(math64(op, given)) }

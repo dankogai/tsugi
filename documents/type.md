@@ -127,7 +127,7 @@ let main() {
 
 It is otherwise a union like any other: made as `Signal.red` or `.red`,
 taken apart with `match`, and extended with functions of its own. Since
-it already has `equals`, `less`, `hashValue` and `text`, it cannot be
+it already has `equals`, `less`, `hashValue` and `toText`, it cannot be
 given others; declare a `union` to write them yourself. A choice that
 holds something, `.box(I64)`, also needs a `union`.
 
@@ -184,8 +184,8 @@ let main() {
   that trait: `Handler` cannot be printed, compared or made a key, and
   saying so is an error, as before.
 - What the program writes itself is used instead: `extend
-  Point:Textable` with a `text` of its own, or a function `equals`,
-  `hashValue` or `text` in any `extend Point`.
+  Point:Textable` with a `toText` of its own, or a function `equals`,
+  `hashValue` or `toText` in any `extend Point`.
 - `Comparable` is not among them: no order of the fields is the one
   every program wants. Say how with `extend Point:Comparable`.
 

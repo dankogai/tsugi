@@ -698,7 +698,7 @@ to that extension's function instead.
 | `length` at `Int64`                | `$length<Int64>`                         |
 | union, and its choice `.c`         | `$T`, `$T.c`                             |
 | function type                      | `$fn<A\|B:R>`, code type `$fn<A\|B:R>.code` |
-| `text` of `Point`, of a `List<Bool>` | `$Point::toText`, `$List::toText<Bool>`    |
+| `toText` of `Point`, of a `List<Bool>` | `$Point::toText`, `$List::toText<Bool>` |
 | closure number 0 inside `$f`       | `$f%fn0`, and `$f%fn0.env` if it captures |
 | wrapper making `$f` a value        | `$f%clo`                                 |
 | top-level variable `x`             | global `$x`, initializer `$x%init`       |

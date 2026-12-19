@@ -1093,10 +1093,10 @@ let main() {
 5: v1.10
 ```
 
-`text` is also how a number becomes text: `(42).toText()` is `"42"`, a
+`toText` is also how a number becomes text: `(42).toText()` is `"42"`, a
 [Text](Text.md), and `(42).toText(radix: 16)` is `"2a"`. A type
 can have only one function of a given name, so a trait of your own cannot
-ask `Int64` for another `text`.
+ask `Int64` for another `toText`.
 
 `==` asks a type's `equals`. `===` asks nothing of the type: it says
 whether two values are identical, the same number bit for bit or the very

@@ -260,7 +260,7 @@ nothing else about.
 ## Operators are trait functions
 
 `==` is `equals` of the trait `Equatable`, `<` is `less` of `Comparable`,
-and `print` writes what `text` of `Textable` returns.
+and `print` writes what `toText` of `Textable` returns.
 
 - One rule covers built-in and declared types, and generic code says what it
   needs in the usual way: `T:Comparable`.

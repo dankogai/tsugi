@@ -366,7 +366,8 @@ four standard traits from the start:
 | `Textable`   | the choice's name, without the dot              |
 
 Because a type has one function of each name, an `enum` cannot be given its
-own `equals`, `less`, `hashValue` or `text`; declare a `union` to write them.
+own `equals`, `less`, `hashValue` or `toText`; declare a `union` to write
+them.
 
 ### Structs
 
@@ -1273,7 +1274,7 @@ which is `T::pow(a, b)`.
 
 A file may declare a trait of its own with one of these names; within that
 file the name then means the file's own. Its functions cannot be called
-`equals`, `less`, `text` or `hashValue` on a type that already has one.
+`equals`, `less`, `toText` or `hashValue` on a type that already has one.
 
 ## Statements
 

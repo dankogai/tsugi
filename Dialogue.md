@@ -2090,3 +2090,8 @@ a SION and the aliases of traits; where a program asks for `text`,
 `array`, `bits` or `json`, the compiler says what it is now; and
 `json.toText(space: 2)` writes as `JSON::stringify(json, space: 2)`.
 The version is 0.4.0 wherever 0.3.1 was.
+
+"Fix the sentence": the tour still said that `text` is how a number
+becomes text, and that a trait cannot ask `Int64` for another `text`.
+It says `toText` now, and so do seven other places in the documents
+that named the method by its name until 0.3.1.

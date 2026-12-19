@@ -410,7 +410,7 @@ let main() {
 - A type that implements `Shape` must implement `Named` and `Textable`
   too, each in an `extend` of its own; it is an error if one is missing.
 - `S:Shape` is as `S:Shape + Named + Textable`, so `describe` may call
-  `name` and `text`, and pass `s` to `named`.
+  `name` and `toText`, and pass `s` to `named`.
 - A trait refines what the traits it names refine, too. It cannot refine
   itself, by any path, nor a trait with type parameters.
 - The standard number traits are built this way: `FloatingPoint` refines
@@ -1087,7 +1087,7 @@ let main() {
 
 `x.toText()` is a [`Text`](Text.md), and `x.toString()` is the same,
 as JavaScript has it; a template, `` `${x}` ``, takes it too. A type may
-give its `text` arguments of its own, each with a default:
+give its `toText` arguments of its own, each with a default:
 [`n.toText(radix: 16)`](Integers.md#in-other-bases) is an integer in hex.
 The text of Bytes is only for ASCII; see [Bytes.md](Bytes.md#text-and-other-types).
 

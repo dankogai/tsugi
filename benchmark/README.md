@@ -176,5 +176,5 @@ JavaScript and Python, and tsugi run both in wasmtime and in V8. It takes
 about three and a half minutes. [general.md](general.md) has the table,
 the machine, and what the numbers say: in V8, tsugi takes about 2 times
 C's time at calls and sorting, less than C at making trees, 3.3 times at
-JSON, and 6 to 8 times at floats in structs and at words; wasmtime takes
-1.6 to 5 times as long as V8.
+JSON, 4 at floats in structs and 8.4 at words; wasmtime takes 1.7 to 5
+times as long as V8.

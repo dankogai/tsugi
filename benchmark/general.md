@@ -74,21 +74,21 @@ way took.
 
 | Task | What | C | tsugi in wasmtime | tsugi in V8 | Swift | JS | Python |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| fib | `fib(38)`, by two calls for each: function calls | 122 ms | 3.5x | 2.2x | 1.3x | 3.2x | 25x |
-| nbody | five bodies, 10^6 steps: float arithmetic, struct fields | 49 ms | 22x | 6.3x | 2.3x | 1.5x | 75x |
-| binarytrees | trees of depth 16 made and thrown away: allocation | 291 ms | 0.5x | 0.2x | 1.7x | 0.4x | 7.4x |
-| sort | 10^6 integers of 32 bits sorted by the standard sort | 92 ms | 8.9x | 1.8x | 1.2x | 4.5x | 6.5x |
-| wordcount | 2 * 10^6 words joined, split and counted in a map | 51 ms | 15x | 8.5x | 9.1x | 8.5x | 34x |
-| json | 10^5 records written as JSON, read, walked, written again | 227 ms | 16x | 3.4x | 4.2x | 0.4x | 3.7x |
+| fib | `fib(38)`, by two calls for each: function calls | 120 ms | 3.5x | 2.1x | 1.3x | 3.2x | 25x |
+| nbody | five bodies, 10^6 steps: float arithmetic, struct fields | 48 ms | 9.9x | 4.0x | 2.3x | 1.5x | 75x |
+| binarytrees | trees of depth 16 made and thrown away: allocation | 289 ms | 0.5x | 0.2x | 1.7x | 0.4x | 7.3x |
+| sort | 10^6 integers of 32 bits sorted by the standard sort | 91 ms | 7.6x | 1.8x | 1.2x | 4.1x | 6.0x |
+| wordcount | 2 * 10^6 words joined, split and counted in a map | 46 ms | 15x | 8.4x | 9.6x | 8.8x | 37x |
+| json | 10^5 records written as JSON, read, walked, written again | 217 ms | 16x | 3.3x | 4.3x | 0.4x | 3.8x |
 
-Starting a program that does nothing: 1.74 ms C, 4.81 ms tsugi in
-wasmtime, 0.12 ms tsugi in V8, 2.10 ms Swift, 31 ms JS, 14 ms Python.
+Starting a program that does nothing: 1.86 ms C, 4.58 ms tsugi in
+wasmtime, 0.11 ms tsugi in V8, 2.37 ms Swift, 32 ms JS, 14 ms Python.
 
 Measured on an Apple M1 with:
 
 - C: Apple clang version 21.0.0 (clang-2100.5.3.3)
-- tsugi in wasmtime: tsugi 0.4.2 (adf9a26, with a float of 17 digits
-  as text made faster), wasmtime 51.0.0
+- tsugi in wasmtime: tsugi 0.4.2 (d6621fa, with fewer calls for
+  arrays), wasmtime 51.0.0
 - tsugi in V8: Deno 2.9.9 (V8 15.8.62.23-rusty)
 - Swift: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
 - JS: Node v26.15.0
@@ -99,28 +99,30 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
 
 ## What the numbers say
 
-- The same wasm runs 1.6 to 5 times faster in V8 than in wasmtime. V8
+- The same wasm runs 1.7 to 5 times faster in V8 than in wasmtime. V8
   puts small functions in place where they are called, and wasmtime
   calls them, as the [SIMD](README.md#simd) numbers show: in tsugi `+`
   and `-` of integers, which check for overflow, are such functions,
   and so is the function that `sort` compares with. wasmtime's other
   collector, `-C collector=copying`, changes nothing: it is not the
-  garbage collector.
+  garbage collector. Nor does its own inlining, `-C inlining=y`, help:
+  `nbody` takes twice as long with it.
 - In V8, tsugi is about 2 times C's time at calls and sorting, `fib`
   and `sort`, and faster than Node at both: its types are known before
-  it runs. In wasmtime it is 3.5 and 8.9 times.
-- `nbody` is 6 times C's time in V8 and 22 in wasmtime, where JS is 1.5
-  and Swift 2.3. Each body is a struct, a value, in an array of the
-  collector's, and each `bodies[i].vx -= ...` goes through both; why
-  that is so much slower than a field of a JavaScript object is not
-  measured here.
+  it runs. In wasmtime it is 3.5 and 7.6 times.
+- `nbody` is 4 times C's time in V8 and 9.9 in wasmtime, where JS is
+  1.5 and Swift 2.3. Each body is a struct, a value, in an array of the
+  collector's, and each `bodies[i].vx -= ...` goes through both. It was
+  6.3 and 22 until that took fewer calls: it was six, making the array
+  and the Body ones that nothing else holds and getting the Body three
+  times, and is one now, and reading `a[i]` is no call at all.
 - `binarytrees` is where tsugi is fastest of all, at half C's time in
   wasmtime and a fifth in V8. It makes half as many objects, see above,
   and a collector that drops a young tree all at once costs less than
   `malloc` and `free` a node at a time. A tree of a `recursive struct`
   with two optional children, which makes every node as the others do,
   takes 0.37 s in wasmtime, 1.3 times C's.
-- `wordcount` is 8.5 times C's time in V8, as Swift and Node are, and
+- `wordcount` is 8.4 times C's time in V8, as Swift and Node are, and
   15 in wasmtime. It was 11 and 39 until `Bytes.splitted` and `joined`
   were made faster. `splitted` looked for each separator with
   `findFrom`, which gave an optional for each piece and compared a byte
@@ -129,7 +131,7 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
   the parts together by halves, a `++` for each, and took 0.23 s; it
   makes Bytes of the whole length once now and copies each part into
   them, in 0.04.
-- `json` is 3.4 times C's time in V8, less than Swift's 4.2, and 16 in
+- `json` is 3.3 times C's time in V8, less than Swift's 4.3, and 16 in
   wasmtime. It was 7.4 and 36 until a float as text was made faster.
   Each was written by the long way, of exact decimal digits of 2^e
   multiplied out in limbs, some 3 microseconds for `1.0` too, and the
@@ -145,7 +147,7 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
   `wordcount` takes 2.2 s rather than 0.74, `json` 4.3 rather than 3.8,
   `binarytrees` 0.21 rather than 0.14.
 - Starting a program costs wasmtime 5 ms and V8, in the process that is
-  already running, an eighth of a millisecond. Node takes 32 ms and
+  already running, a ninth of a millisecond. Node takes 32 ms and
   Python 14 to start, which the times above leave out.
-- Python is 3.7 to 75 times C's time; its own JSON and sort are C, which
+- Python is 3.8 to 75 times C's time; its own JSON and sort are C, which
   is why those two are its nearest.

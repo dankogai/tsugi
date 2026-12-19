@@ -1309,6 +1309,26 @@ extend Emitter {
         s.size(a) ++ '))' ++ .trap('index out of range'))
       lines.push('(array.set ' ++ d ++ ' ' ++ s.data(a) ++
         ' (i32.wrap_i64 (local.get $i)) (local.get $v)))')
+    } else if op == 'uniqueAt' {
+      // Only an Array of a `cow` type: the element at $i made one that
+      // nothing else holds, a copy of it put in its place if need be. What
+      // `$T.get`, `$T.unique` and `$T.set` would do, in one call.
+      let e = ast.opened(elemOf(t))
+      let he = .heapType(e)
+      let v = '(ref.as_non_null (local.get $v))'
+      lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
+        ') (param $i i64)' ++ at ++ ' (result (ref ' ++ he ++ '))')
+      lines.push('(local $v (ref null ' ++ he ++ '))')
+      lines.push('(if (i64.ge_u (local.get $i) (i64.extend_i32_u ' ++
+        s.size(a) ++ '))' ++ .trap('index out of range'))
+      lines.push('(local.set $v ' ++
+        s.at(a, '(i32.wrap_i64 (local.get $i))') ++ ')')
+      lines.push('(if (i32.and (struct.get ' ++ he ++ ' ' ++
+        .flagField(e).toText().bytes ++ ' ' ++ v ++
+        ') (i32.const -65535)) (then (local.set $v (call ' ++
+        .cowHelper(e, 'copy') ++ ' ' ++ v ++ ')) (array.set ' ++ d ++ ' ' ++
+        s.data(a) ++ ' (i32.wrap_i64 (local.get $i)) ' ++ v ++ ')))')
+      lines.push(v ++ ')')
     } else if op == 'get' {
       let elem = s.at(a, '(i32.wrap_i64 (local.get $i))')
       let out = if isArray { .valType(elemOf(t)) } else { 'i64' }
@@ -1924,6 +1944,20 @@ extend Code {
     '(call ' ++ .em^.cowHelper(t, 'unique') ++ ' ' ++ code ++ ')'
   }
 
+  // What `$T.unique` does to `code`, where it is: a copy only if it is
+  // flagged.
+  var .uniqueHere(t:ast.Type, code:Bytes):Bytes {
+    let h = .em^.heapType(t)
+    let ref = '(ref ' ++ h ++ ')'
+    let u = .temp(t)
+    let v = localGet(u, t)
+    '(block (result ' ++ ref ++ ') (local.set ' ++ u ++ ' ' ++ code ++
+      ') (if (result ' ++ ref ++ ') (i32.and (struct.get ' ++ h ++ ' ' ++
+      .em^.flagField(t).toText().bytes ++ ' ' ++ v ++
+      ') (i32.const -65535)) (then (call ' ++ .em^.cowHelper(t, 'copy') ++
+      ' ' ++ v ++ ')) (else ' ++ v ++ ')))'
+  }
+
   // The value at the place `e`, about to be changed: one that nothing
   // else holds, copied first if need be and put back where it was. Each
   // part of the place on the way is made so first.
@@ -1935,7 +1969,7 @@ extend Code {
       .varExpr(local: local, function: nil, global: g) => {
         if let name = g {
           return '(block (result ' ++ ref ++ ') (global.set $' ++ name ++
-            ' ' ++ .unique(t, .readGlobal(name, t, e.pos)) ++ ') ' ++
+            ' ' ++ .uniqueHere(t, .readGlobal(name, t, e.pos)) ++ ') ' ++
             globalGet(name, t) ++ ')'
         }
         let l = ast.sure(local)
@@ -1943,23 +1977,23 @@ extend Code {
         if .w.boxed.has(l) {
           let tmp = .temp(t)
           return '(block (result ' ++ ref ++ ') (local.set ' ++ tmp ++ ' ' ++
-            .unique(t, .readLocal(l, t)) ++ ') (struct.set ' ++
+            .uniqueHere(t, .readLocal(l, t)) ++ ') (struct.set ' ++
             .em^.boxType(t) ++ ' 0 (local.get $' ++ l ++ ') ' ++
             localGet(tmp, t) ++ ') ' ++ localGet(tmp, t) ++ ')'
         }
         '(ref.as_non_null (local.tee $' ++ l ++ ' ' ++
-          .unique(t, localGet('$' ++ l, t)) ++ '))'
+          .uniqueHere(t, localGet('$' ++ l, t)) ++ '))'
       }
       .fieldExpr(e: inner, name: name, function: nil, global: g) => {
         if let gname = g {
           return '(block (result ' ++ ref ++ ') (global.set $' ++ gname ++
-            ' ' ++ .unique(t, .readGlobal(gname, t, e.pos)) ++ ') ' ++
+            ' ' ++ .uniqueHere(t, .readGlobal(gname, t, e.pos)) ++ ') ' ++
             globalGet(gname, t) ++ ')'
         }
         if name == '%some' {
           let s = .someSpot(e, inner)
           return '(block (result ' ++ ref ++ ') ' ++ s.before ++
-            .unique(t, s.old) ++ s.after ++ ' ' ++ s.old ++ ')'
+            .uniqueHere(t, s.old) ++ s.after ++ ' ' ++ s.old ++ ')'
         }
         let ct = .typeOf(inner)
         let c = .temp(ct)
@@ -1969,23 +2003,52 @@ extend Code {
           ')'
         '(block (result ' ++ ref ++ ') (local.set ' ++ c ++ ' ' ++
           .mutable(inner) ++ ') (struct.set ' ++ h ++ ' ' ++ at ++ ' ' ++
-          localGet(c, ct) ++ ' ' ++ .unique(t, read) ++ ') ' ++ read ++ ')'
+          localGet(c, ct) ++ ' ' ++ .uniqueHere(t, read) ++ ') ' ++ read ++ ')'
       }
       .indexExpr(e: inner, i: i) => {
         let ct = .typeOf(inner)
-        if ast.kind(ct) != 'array' { return .unique(t, .expr(e)) }
-        let c = .temp(ct)
-        let n = .temp(.intTy)
-        let read = '(call ' ++ .em^.helper(ct, 'get') ++ ' ' ++
-          localGet(c, ct) ++ ' (local.get ' ++ n ++ ')' ++ .at(e.pos) ++ ')'
-        '(block (result ' ++ ref ++ ') (local.set ' ++ c ++ ' ' ++
-          .mutable(inner) ++ ') (local.set ' ++ n ++ ' ' ++ .expr(i) ++
-          ') (call ' ++ .em^.helper(ct, 'set') ++ ' ' ++ localGet(c, ct) ++
-          ' (local.get ' ++ n ++ ') ' ++ .unique(t, read) ++ .at(e.pos) ++
-          ') ' ++ read ++ ')'
+        if ast.kind(ct) != 'array' { return .uniqueHere(t, .expr(e)) }
+        let c = .mutable(inner)
+        let n = .expr(i)
+        '(call ' ++ .em^.helper(ct, 'uniqueAt') ++ ' ' ++ c ++ ' ' ++ n ++
+          .at(e.pos) ++ ')'
       }
-      _ => .unique(t, .expr(e)),
+      _ => .uniqueHere(t, .expr(e)),
     }
+  }
+
+  // The element at `i` of `from`, an Array or Bytes `t`, read where it is
+  // rather than by a call of `$T.get`, which wasmtime does not put in
+  // place: the same bounds checked, the same trap.
+  var .element(t:ast.Type, from:Bytes, i:Bytes, pos:ast.Pos):Bytes {
+    let kind = ast.kind(t)
+    if kind != 'array' && kind != 'bytes' {
+      return '(call ' ++ .em^.helper(t, 'get') ++ ' ' ++ from ++ ' ' ++ i ++
+        .at(pos) ++ ')'
+    }
+    let c = .temp(t)
+    let k = .temp(.intTy)
+    let arr = localGet(c, t)
+    let h = .em^.heapType(t)
+    let n = '(i32.wrap_i64 (local.get ' ++ k ++ '))'
+    let size = if kind == 'array' {
+      '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ ')'
+    } else {
+      '(array.len ' ++ arr ++ ')'
+    }
+    let elem = if kind == 'array' {
+      '(array.get ' ++ h ++ '.data (struct.get ' ++ h ++ ' 0 ' ++ arr ++ ') ' ++
+        n ++ ')'
+    } else {
+      '(i64.extend_i32_u (array.get_u ' ++ h ++ ' ' ++ arr ++ ' ' ++ n ++ '))'
+    }
+    let out = if kind == 'array' { .em^.valType(elemOf(t)) } else { 'i64' }
+    let why = .em^.texts.of('index out of range').toText().bytes
+    '(block (result ' ++ out ++ ') (local.set ' ++ c ++ ' ' ++ from ++
+      ') (local.set ' ++ k ++ ' ' ++ i ++ ') (if (i64.ge_u (local.get ' ++ k ++
+      ') (i64.extend_i32_u ' ++ size ++
+      ')) (then (call $%rt.trap (i32.const ' ++ why ++ ')' ++ .at(pos) ++
+      ') (unreachable))) ' ++ elem ++ ')'
   }
 
   // The place `e`, which is `of!`: that of what the optional `of` holds.
@@ -2275,9 +2338,8 @@ extend Code {
           let code = '(call ' ++ f ++ ' ' ++ target ++ ' ' ++ .expr(i) ++ ')'
           return .followed(ty, code, after)
         }
-        let f = .em^.helper(t, 'get')
-        let code = read('(call ' ++ f ++ ' ' ++ target ++ ' ' ++ .expr(i) ++
-          .at(e.pos) ++ ')')
+        let n = .expr(i)
+        let code = read(.element(t, target, n, e.pos))
         .followed(ty, code, after)
       }
       .unaryExpr(op, inner) => {

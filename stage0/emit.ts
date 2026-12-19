@@ -938,6 +938,28 @@ export function emit(program: Program, info: Info): string {
         "(array.set " + d + " " + data(a) + " (i32.wrap_i64 (local.get $i)) " +
           "(local.get $v)))",
       );
+    } else if (op === "uniqueAt") {
+      // Only an Array of a `cow` type: the element at $i made one that
+      // nothing else holds, a copy of it put in its place if need be. What
+      // `$T.get`, `$T.unique` and `$T.set` would do, in one call.
+      const e = opened((t as Type & { k: "array" }).elem);
+      const he = heapType(e);
+      const v = "(ref.as_non_null (local.get $v))";
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (param $i i64)" + given +
+          " (result (ref " + he + "))",
+        "(local $v (ref null " + he + "))",
+        "(if (i64.ge_u (local.get $i) (i64.extend_i32_u " + size(a) +
+          "))" + trap("index out of range"),
+      );
+      lines.push(
+        "(local.set $v " + at(a, "(i32.wrap_i64 (local.get $i))") + ")",
+        "(if (i32.and (struct.get " + he + " " + flagField(e) + " " + v +
+          ") (i32.const -65535)) (then (local.set $v (call " +
+          cowHelper(e, "copy") + " " + v + ")) (array.set " + d + " " +
+          data(a) + " (i32.wrap_i64 (local.get $i)) " + v + ")))",
+        v + ")",
+      );
     } else if (op === "get") {
       const elem = at(a, "(i32.wrap_i64 (local.get $i))");
       lines.push(
@@ -1590,9 +1612,16 @@ export function emit(program: Program, info: Info): string {
     function mutable(e: Expr): string {
       const t = typeOf(e);
       if (!cow(t)) return expr(e);
-      const unique = (code: string) =>
-        "(call " + cowHelper(t, "unique") + " " + code + ")";
       const ref = "(ref " + heapType(t) + ")";
+      // What `$T.unique` does, where it is: a copy only if it is flagged.
+      const unique = (code: string) => {
+        const u = temp(t);
+        const v = get(u, t);
+        return "(block (result " + ref + ") (local.set " + u + " " + code +
+          ") (if (result " + ref + ") (i32.and (struct.get " + heapType(t) +
+          " " + flagField(t) + " " + v + ") (i32.const -65535)) (then (call " +
+          cowHelper(t, "copy") + " " + v + ")) (else " + v + ")))";
+      };
       if (e.k === "var" && e.fn === undefined) {
         if (e.global !== undefined) {
           return "(block (result " + ref + ") (global.set $" + e.global +
@@ -1635,16 +1664,40 @@ export function emit(program: Program, info: Info): string {
       }
       if (e.k === "index" && typeOf(e.e).k === "array") {
         const ct = typeOf(e.e);
-        const c = temp(ct);
-        const i = temp({ k: "int" });
-        const read = "(call " + helper(ct, "get") + " " + get(c, ct) + " " +
-          "(local.get " + i + ")" + at(e.pos) + ")";
-        return "(block (result " + ref + ") (local.set " + c + " " +
-          mutable(e.e) + ") (local.set " + i + " " + expr(e.i) + ") (call " +
-          helper(ct, "set") + " " + get(c, ct) + " (local.get " + i + ") " +
-          unique(read) + at(e.pos) + ") " + read + ")";
+        const c = mutable(e.e);
+        const i = expr(e.i);
+        return "(call " + helper(ct, "uniqueAt") + " " + c + " " + i +
+          at(e.pos) + ")";
       }
       return unique(expr(e));
+    }
+
+    // The element at `i` of `from`, an Array or Bytes `t`, read where it
+    // is rather than by a call of `$T.get`, which wasmtime does not put in
+    // place: the same bounds checked, the same trap.
+    function element(t: Type, from: string, i: string, pos: Pos): string {
+      if (t.k !== "array" && t.k !== "bytes") {
+        return "(call " + helper(t, "get") + " " + from + " " + i + at(pos) +
+          ")";
+      }
+      const c = temp(t);
+      const k = temp({ k: "int" });
+      const arr = get(c, t);
+      const h = heapType(t);
+      const n = "(i32.wrap_i64 (local.get " + k + "))";
+      const size = t.k === "array"
+        ? "(struct.get " + h + " 1 " + arr + ")"
+        : "(array.len " + arr + ")";
+      const elem = t.k === "array"
+        ? "(array.get " + h + ".data (struct.get " + h + " 0 " + arr + ") " +
+          n + ")"
+        : "(i64.extend_i32_u (array.get_u " + h + " " + arr + " " + n + "))";
+      const out = t.k === "array" ? valType(t.elem) : "i64";
+      return "(block (result " + out + ") (local.set " + c + " " + from +
+        ") (local.set " + k + " " + i + ") (if (i64.ge_u (local.get " + k +
+        ") (i64.extend_i32_u " + size + ")) (then (call $%rt.trap (i32.const " +
+        text("index out of range") + ")" + at(pos) + ") (unreachable))) " +
+        elem + ")";
     }
 
     // Puts in place of what the optional of `e`, which is `a!`, holds what
@@ -2234,14 +2287,7 @@ export function emit(program: Program, info: Info): string {
               after,
             );
           }
-          return followed(
-            ty,
-            read(
-              "(call " + helper(t, "get") + " " + from + " " + expr(e.i) +
-                at(e.pos) + ")",
-            ),
-            after,
-          );
+          return followed(ty, read(element(t, from, expr(e.i), e.pos)), after);
         }
         case "unary":
           if (e.op === "+") return expr(e.e);

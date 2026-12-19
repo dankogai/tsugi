@@ -2190,3 +2190,14 @@ as they were.
 "There are too many columns in benchmark/general.md": its table had a
 time and a multiple of C's for each way. It has C's time and, of each
 other way, the multiple alone, which is what a reader compares.
+
+"Make wasmtime faster at nbody": wasmtime calls each small function that
+V8 would put in place, and `bodies[i].vx -= dx * mj * mag` was six such
+calls: the array made unique, the Body got, made unique and set back,
+got again, and got once more for the old value. Both compilers now make
+an element of an array as a place with one call, `$Array<T>.uniqueAt`,
+make `unique` a test of the flag where it is, with a call only to copy,
+and read `a[i]` where it is, its bounds checked as before, rather than
+by a call of `$Array<T>.get`. wasmtime's own inlining, `-C inlining=y`,
+was tried first and made `nbody` take twice as long. `nbody` takes 0.49
+s in wasmtime for 1.09, `sort` 0.71 for 0.79.

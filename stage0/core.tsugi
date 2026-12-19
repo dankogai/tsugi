@@ -7257,19 +7257,6 @@ let trimLimbs(limbs:[I64], n:I64):I64 {
   used
 }
 
-// Digits `from` up to `to` of `ds` as text; digits past the end are zeros.
-let text(ds:[I64], from:I64, to:I64):Bytes {
-  bytes(array(to - from, { i in
-    Byte(if from + i < ds.count { 48 + ds[from + i] } else { 48 })
-  }))
-}
-
-// A non-negative integer as text.
-let natural(n:I64):Bytes {
-  let last = bytes([Byte(48 + n % 10)])
-  if n < 10 { last } else { natural(n / 10) ++ last }
-}
-
 // The digits of a Float64, given its bits: the fewest significant ones that
 // read back as the same number, as JavaScript, Swift and Python write it,
 // `0.1` and not `0.10000000000000001`, laid out as C's printf("%.17g") lays
@@ -7346,6 +7333,9 @@ let shortestDigits(bits:I64, single:Bool):Bytes {
   // The float below is nearer when m is the least of its exponent, but
   // for the least exponent of all.
   let gap = if m == top && e > least { 1 } else { 2 }
+  if let d = grisuDigits(m, e, gap == 1) {
+    return sign ++ laidOut(d, keep)
+  }
   let power = keptPower(e - 2)
   let v = power.times(4 * m)
   let low = power.times(4 * m - gap)
@@ -7411,6 +7401,198 @@ let integerDigits(n:I64, places:I64):DecimalDigits {
   ds.reverse()
   DecimalDigits { ds: ds, point: ds.count - 1 - places, more: false }
 }
+
+// The same digits of m * 2^e, m above 0 and below 2^53, by Grisu3, of
+// Florian Loitsch's "Printing Floating-Point Numbers Quickly and
+// Accurately with Integers" (2010), as V8 and Google's double-conversion
+// have it: in integers of 64 bits, and nil for the few, some one in two
+// hundred, of which it cannot be sure, which the long way takes. `closer`
+// if the float below is nearer than the one above.
+//
+// The value and the halfways to the floats on either side, each as an
+// integer of 64 bits times 2^e, are multiplied by a power of ten that puts
+// the point 32 to 60 bits up: some 3 to 9 digits before it. The digits of
+// the halfway above are taken, as of 1234.5678, until the number they
+// make is within the interval made a unit wider either way, where any
+// error of the multiplying is; the last digit is then brought down while
+// that comes nearer to the value. It is the text if it is in the interval
+// made a unit narrower either way, and none nearer could be.
+let grisuDigits(m:I64, e:I64, closer:Bool):DecimalDigits? {
+  let top = U64(1) << 63
+  // The halfway above, with its top bit set, and the value and the
+  // halfway below of the same exponent.
+  var hi = U64(2 * m + 1)
+  var shift = 0
+  while hi < top {
+    hi = hi << 1
+    shift = shift + 1
+  }
+  let ex = e - 1 - shift
+  let w = U64(m) << U64(shift + 1)
+  let lo = if closer {
+    U64(4 * m - 1) << U64(shift - 1)
+  } else {
+    U64(2 * m - 1) << U64(shift)
+  }
+  // The power of ten, of those kept, whose 2^ puts the value's between
+  // 2^-60 and 2^-32.
+  let least = 0 - 60 - (ex + 64)
+  let k = I64((F64(least + 63) * 0.30102999566398114).ceil())
+  var i = (348 + k - 1) / 8 + 1
+  if i < 0 { i = 0 }
+  if i > 86 { i = 86 }
+  while i < 86 && grisuTwos[i] < least {
+    i = i + 1
+  }
+  while i > 0 && grisuTwos[i] > least + 28 {
+    i = i - 1
+  }
+  let ten = grisuTens[i]
+  let tenK = 0 - 348 + 8 * i
+  let bits = 0 - (ex + grisuTwos[i] + 64)
+  if bits < 32 || bits > 60 { return nil }
+  let sw = timesHigh(w, ten)
+  let tooLow = timesHigh(lo, ten) &- U64(1)
+  let tooHigh = timesHigh(hi, ten) &+ U64(1)
+  var unsafe = tooHigh &- tooLow
+  let b = U64(bits)
+  let one = U64(1) << b
+  var integrals = tooHigh >> b
+  var fractionals = tooHigh & (one &- U64(1))
+  // integrals is below 2^32, and the digits below 10, so that none of
+  // what follows can overflow but where & says that it may, as in C.
+  var divisor = U64(1)
+  var kappa = 1
+  while divisor &* U64(10) <= integrals {
+    divisor = divisor &* U64(10)
+    kappa = kappa + 1
+  }
+  var ds:[I64] = []
+  while kappa > 0 {
+    ds.push(I64(integrals / divisor))
+    integrals = integrals % divisor
+    kappa = kappa - 1
+    let rest = (integrals << b) &+ fractionals
+    if rest < unsafe {
+      let weeded = roundWeed(var ds, tooHigh &- sw, unsafe, rest,
+        divisor << b, U64(1))
+      return grisuResult(ds, weeded, kappa - tenK)
+    }
+    divisor = divisor / U64(10)
+  }
+  var unit = U64(1)
+  while true {
+    fractionals = fractionals &* U64(10)
+    unit = unit &* U64(10)
+    unsafe = unsafe &* U64(10)
+    ds.push(I64(fractionals >> b))
+    fractionals = fractionals & (one &- U64(1))
+    kappa = kappa - 1
+    if fractionals < unsafe {
+      let weeded = roundWeed(var ds, (tooHigh &- sw) &* unit, unsafe,
+        fractionals, one, unit)
+      return grisuResult(ds, weeded, kappa - tenK)
+    }
+  }
+  nil
+}
+
+// The digits Grisu3 made, the last of them 10^`exponent`, if `sure`.
+let grisuResult(ds:[I64], sure:Bool, exponent:I64):DecimalDigits? {
+  if !sure || ds[0] == 0 { return nil }
+  .some(DecimalDigits { ds: ds, point: ds.count - 1 + exponent,
+    more: false })
+}
+
+// The top 64 bits of the 128 of `a` times `b`, rounded.
+let timesHigh(a:U64, b:U64):U64 {
+  let mask = U64(0xffffffff)
+  let ah = a >> 32
+  let al = a & mask
+  let bh = b >> 32
+  let bl = b & mask
+  // None of these can overflow: & says only that it need not be checked.
+  let hh = ah &* bh
+  let lh = al &* bh
+  let hl = ah &* bl
+  let ll = al &* bl
+  let mid = (ll >> 32) &+ (hl & mask) &+ (lh & mask) &+ (U64(1) << 31)
+  hh &+ (hl >> 32) &+ (lh >> 32) &+ (mid >> 32)
+}
+
+// Grisu3's last step: `ds`, `rest` below the halfway above, where each
+// step of the last digit is `ten`, and `unit` is as far as the halfways
+// and the value may be from where they are taken to be. The last digit
+// is brought down while that is nearer the value, which is `toValue`
+// below the halfway above, and still in the interval, `unsafe` wide; then
+// whether the digits are sure: that no other in the interval is as near,
+// and that they are in it however far the error took the halfways.
+let roundWeed(
+  var ds:[I64],
+  toValue:U64,
+  unsafe:U64,
+  rest:U64,
+  ten:U64,
+  unit:U64,
+):Bool {
+  let small = toValue &- unit
+  let big = toValue &+ unit
+  var r = rest
+  while r < small && unsafe &- r >= ten
+    && (r &+ ten < small || small &- r >= r &+ ten &- small) {
+    ds[ds.count - 1] = ds[ds.count - 1] - 1
+    r = r &+ ten
+  }
+  if r < big && unsafe &- r >= ten
+    && (r &+ ten < big || big &- r > r &+ ten &- big) {
+    return false
+  }
+  unit &* U64(2) <= r && r <= unsafe &- unit &* U64(4)
+}
+
+// Grisu3's powers of ten, 10^-348, 10^-340 and on by 8 to 10^340: the
+// first 64 bits of each, rounded, in grisuTens, and the power of 2 they
+// are times in grisuTwos.
+let grisuTens:[U64] = [
+  0xfa8fd5a0081c0288, 0xbaaee17fa23ebf76, 0x8b16fb203055ac76,
+  0xcf42894a5dce35ea, 0x9a6bb0aa55653b2d, 0xe61acf033d1a45df,
+  0xab70fe17c79ac6ca, 0xff77b1fcbebcdc4f, 0xbe5691ef416bd60c,
+  0x8dd01fad907ffc3c, 0xd3515c2831559a83, 0x9d71ac8fada6c9b5,
+  0xea9c227723ee8bcb, 0xaecc49914078536d, 0x823c12795db6ce57,
+  0xc21094364dfb5637, 0x9096ea6f3848984f, 0xd77485cb25823ac7,
+  0xa086cfcd97bf97f4, 0xef340a98172aace5, 0xb23867fb2a35b28e,
+  0x84c8d4dfd2c63f3b, 0xc5dd44271ad3cdba, 0x936b9fcebb25c996,
+  0xdbac6c247d62a584, 0xa3ab66580d5fdaf6, 0xf3e2f893dec3f126,
+  0xb5b5ada8aaff80b8, 0x87625f056c7c4a8b, 0xc9bcff6034c13053,
+  0x964e858c91ba2655, 0xdff9772470297ebd, 0xa6dfbd9fb8e5b88f,
+  0xf8a95fcf88747d94, 0xb94470938fa89bcf, 0x8a08f0f8bf0f156b,
+  0xcdb02555653131b6, 0x993fe2c6d07b7fac, 0xe45c10c42a2b3b06,
+  0xaa242499697392d3, 0xfd87b5f28300ca0e, 0xbce5086492111aeb,
+  0x8cbccc096f5088cc, 0xd1b71758e219652c, 0x9c40000000000000,
+  0xe8d4a51000000000, 0xad78ebc5ac620000, 0x813f3978f8940984,
+  0xc097ce7bc90715b3, 0x8f7e32ce7bea5c70, 0xd5d238a4abe98068,
+  0x9f4f2726179a2245, 0xed63a231d4c4fb27, 0xb0de65388cc8ada8,
+  0x83c7088e1aab65db, 0xc45d1df942711d9a, 0x924d692ca61be758,
+  0xda01ee641a708dea, 0xa26da3999aef774a, 0xf209787bb47d6b85,
+  0xb454e4a179dd1877, 0x865b86925b9bc5c2, 0xc83553c5c8965d3d,
+  0x952ab45cfa97a0b3, 0xde469fbd99a05fe3, 0xa59bc234db398c25,
+  0xf6c69a72a3989f5c, 0xb7dcbf5354e9bece, 0x88fcf317f22241e2,
+  0xcc20ce9bd35c78a5, 0x98165af37b2153df, 0xe2a0b5dc971f303a,
+  0xa8d9d1535ce3b396, 0xfb9b7cd9a4a7443c, 0xbb764c4ca7a44410,
+  0x8bab8eefb6409c1a, 0xd01fef10a657842c, 0x9b10a4e5e9913129,
+  0xe7109bfba19c0c9d, 0xac2820d9623bf429, 0x80444b5e7aa7cf85,
+  0xbf21e44003acdd2d, 0x8e679c2f5e44ff8f, 0xd433179d9c8cb841,
+  0x9e19db92b4e31ba9, 0xeb96bf6ebadf77d9, 0xaf87023b9bf0ee6b,
+]
+let grisuTwos:[I64] = [
+  -1220, -1193, -1166, -1140, -1113, -1087, -1060, -1034, -1007, -980, -954,
+  -927, -901, -874, -847, -821, -794, -768, -741, -715, -688, -661, -635, -608,
+  -582, -555, -529, -502, -475, -449, -422, -396, -369, -343, -316, -289, -263,
+  -236, -210, -183, -157, -130, -103, -77, -50, -24, 3, 30, 56, 83, 109, 136,
+  162, 189, 216, 242, 269, 295, 322, 348, 375, 402, 428, 455, 481, 508, 534,
+  561, 588, 614, 641, 667, 694, 720, 747, 774, 800, 827, 853, 880, 907, 933,
+  960, 986, 1013, 1039, 1066,
+]
 
 // The count of digits to try first: those `low` and `high` share. No
 // number of fewer is between them, but for `low` itself when it has no
@@ -7618,21 +7800,46 @@ let laidOut(d:DecimalDigits, keep:I64):Bytes {
   while used > 1 && sig[used - 1] == 0 {
     used = used - 1
   }
+  var out:[Byte] = []
   if x < 0 - 4 || x >= keep {
-    let point = if used > 1 { '.' ++ text(sig, 1, used) } else { '' }
-    let mark = if x < 0 { 'e-' } else { 'e+' }
+    digitsInto(var out, sig, 0, 1)
+    if used > 1 {
+      out.push(Byte(46))
+      digitsInto(var out, sig, 1, used)
+    }
+    out.push(Byte(101))
+    out.push(Byte(if x < 0 { 45 } else { 43 }))
     let size = if x < 0 { 0 - x } else { x }
-    let pad = if size < 10 { '0' } else { '' }
-    return text(sig, 0, 1) ++ point ++ mark ++ pad ++ natural(size)
+    if size >= 100 { out.push(Byte(48 + size / 100)) }
+    out.push(Byte(48 + size / 10 % 10))
+    out.push(Byte(48 + size % 10))
+  } else if x < 0 {
+    out.push(Byte(48))
+    out.push(Byte(46))
+    var zeros = 0 - x - 1
+    while zeros > 0 {
+      out.push(Byte(48))
+      zeros = zeros - 1
+    }
+    digitsInto(var out, sig, 0, used)
+  } else {
+    digitsInto(var out, sig, 0, x + 1)
+    if used > x + 1 {
+      out.push(Byte(46))
+      digitsInto(var out, sig, x + 1, used)
+    }
   }
-  if x < 0 {
-    let zeros = '0.000'.slice(0, 1 - x)
-    return zeros ++ text(sig, 0, used)
+  bytes(out)
+}
+
+// Digits `from` up to `to` of `ds` put at the end of `out`; digits past
+// the end of `ds` are zeros.
+let digitsInto(var out:[Byte], ds:[I64], from:I64, to:I64) {
+  var i = from
+  while i < to {
+    out.push(Byte(48 + (if i < ds.count { ds[i] } else { 0 })))
+    i = i + 1
   }
-  if used <= x + 1 {
-    return text(sig, 0, x + 1)
-  }
-  text(sig, 0, x + 1) ++ '.' ++ text(sig, x + 1, used)
 }
 
 // ---- Reading a Float64 from text ----

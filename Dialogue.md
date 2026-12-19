@@ -2174,3 +2174,19 @@ A BigInt of the engine's stays the engine's, where a JSON is matched
 on. "Strict checking only": so `strict: true` is JSON alone, read by
 tsugi's own reader in every build, and JSON5's comments, commas, keys,
 quotes, numbers and escapes are syntax errors there.
+
+"Make the 17-digit float to text fast": a Float64 that the quick way
+could not write, as 1/3, took the long way of exact decimal digits, now
+it takes Grisu3, Florian Loitsch's, as V8 and Google's double-conversion
+have it: the value and the halfways on either side multiplied by a power
+of ten in integers of 64 bits, the digits taken off the top, and nil for
+the one in two hundred or so of which it cannot be sure, which take the
+long way still. Its 87 powers of ten are in core. And the digits are put
+in one array of bytes, not in small Bytes put together with `++`. 1/3
+and the like take a fifth of the time they did, a float near 1e-200 a
+fortieth, and 5,600,000 floats of every sort, Float32s too, are written
+as they were.
+
+"There are too many columns in benchmark/general.md": its table had a
+time and a multiple of C's for each way. It has C's time and, of each
+other way, the multiple alone, which is what a reader compares.

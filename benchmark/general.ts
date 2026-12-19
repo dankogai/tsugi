@@ -18,8 +18,8 @@
 // Every way must print the very same bytes. Each is run a few times and
 // the quickest counts, less the quickest of a program that does nothing,
 // general/empty.*, in the same way: what starting a program costs, which
-// is printed too. The table that is printed is Markdown, with each time
-// and how many times C's it is.
+// is printed too. The table that is printed is Markdown: the first way's
+// time, C's, and of each other way how many times that it took.
 //
 // A language is a `Way` below, and a task a name in TASKS and a file for
 // each way; more of either is a few lines.
@@ -218,12 +218,9 @@ const times = (t: number, c: number) =>
 // A program that does nothing: what starting one costs.
 const start = ways.map((way) => timed(way.prepare("empty"))[1]);
 
-const head = ["Task", "What"];
-for (const way of ways) head.push(way.name, "");
+const head = ["Task", "What", ...ways.map((way) => way.name)];
 console.log("| " + head.join(" | ") + " |");
-console.log(
-  "| --- | --- |" + " ---: | ---: |".repeat(ways.length),
-);
+console.log("| --- | --- |" + " ---: |".repeat(ways.length));
 for (const [task, what] of tasks) {
   const said: string[] = [];
   const took: number[] = [];
@@ -240,7 +237,7 @@ for (const [task, what] of tasks) {
     }
   });
   const row = [task, what];
-  took.forEach((t) => row.push(ms(t), times(t, took[0])));
+  took.forEach((t, k) => row.push(k === 0 ? ms(t) : times(t, took[0])));
   console.log("| " + row.join(" | ") + " |");
 }
 console.log();

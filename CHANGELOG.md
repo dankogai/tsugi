@@ -5,13 +5,16 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## 0.4.1, not released yet
+## 0.4.1, 2026-12-19
 
 ### Fixed
 
 - A trait alias may name another trait alias, written before it or after
   it: `typealias Viewed = Seen` after `typealias Seen = Shown`. It said
   ``unknown type `Seen` ``.
+- The tour and seven other places in the documents named the method
+  `text` and two named `array`, as before 0.4.0; they say `toText` and
+  `toArray`.
 
 ### Clearer errors
 

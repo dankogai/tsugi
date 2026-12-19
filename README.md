@@ -37,7 +37,7 @@ wasmtime run --dir . hello.wasm   # and run that
 bin/tsugi check hello.tsugi       # only say what is wrong with it
 sh bootstrap/test.sh              # build the compiler with itself and test it
 bin/tsugi help                    # every command
-bin/tsugi --version               # tsugi 0.4.1 (118e367)
+bin/tsugi --version               # tsugi 0.4.2 (118e367)
 ```
 
 To have `tsugi` as a command, link to it from a directory of your `PATH`:
@@ -161,7 +161,7 @@ numbers](modules/semanticVersion.md).
 | [examples](examples/)    | whole programs                                         |
 | [modules](modules/README.md) | modules to `use`: `CSV`, `SemanticVersion`, `Rational`, `BigFloat` and primes |
 | [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own, and vectors against numbers one at a time |
-| `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu for each push and pull request that changes `bootstrap/tsugi.wasm`, `bootstrap/test.sh`, `bin/tsugi` or `modules/`, and `stage0.yml` stage0's tests for each that changes `stage0/`; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
+| `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu for each push and pull request that changes `bootstrap/tsugi.wasm`, `bootstrap/test.sh`, `bin/tsugi` or `modules/`, and `stage0.yml` stage0's tests, on eight machines, for each that changes `stage0/` or `compiler/core/`; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
 
 ## Past and future
 

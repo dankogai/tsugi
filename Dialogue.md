@@ -2115,3 +2115,7 @@ chat": the one that shares stage0's tests among eight machines, as
 `TSUGI_SHARD=K/N` tells a run which part is its own, and reads the files
 of core into tokens once a run. The tests were some twenty minutes on one
 machine.
+
+"Fix and release": `documents/stage0.md` tells of `TSUGI_SHARD`, and the
+README that `stage0.yml` runs for a change in `compiler/core/` too. Then
+0.4.2.

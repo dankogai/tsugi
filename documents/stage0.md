@@ -1034,7 +1034,10 @@ Text makes of it and `NormalizationTest.txt` against `normalize`.
 compilers on every source in the repository. That is most of the work, and
 is shared by as many processes as the machine has processors. They are not
 workers of one process: V8 has one lock for the WebAssembly of all of them,
-and eight together take longer than one alone.
+and eight together take longer than one alone. Several runs can share them
+too: with `TSUGI_SHARD=K/N` in the environment a run is the Kth of N and
+takes every Nth of the tests, and the first takes as well those that are not
+shared out. The `stage0` workflow has eight machines share them so.
 
 | Files                                | Meaning                                         |
 | ------------------------------------ | ----------------------------------------------- |

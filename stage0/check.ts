@@ -329,6 +329,13 @@ function isBig(t: Type | undefined): boolean {
 function isMap(t: Type): boolean {
   return t.k === "adt" && t.name === "core.Dict";
 }
+// Whether a key of type `t` is hashed and compared by core alone, and not
+// by a function of a program's.
+function coreHashed(t: Type): boolean {
+  const p = prune(t);
+  return ["int", "sized", "byte", "bool", "float", "bytes"].includes(p.k) ||
+    (p.k === "adt" && p.name === "core.Text");
+}
 // Whether a key of a map literal is written out, as it was parsed: a
 // number, `true` or `false`, Bytes or a Text, none of which does anything
 // when it is made.
@@ -3364,6 +3371,168 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       ],
       tail: undefined,
     };
+  }
+
+  // `m[k] = v` that finds the entry of `k` once, as `m[k] = (m[k] ?? 0) +
+  // 1` would have it found twice: `{ let %e = mapFind(m, k); mapPut(var m,
+  // k, %e, v) }`, where each `m[k]` that `v` reads is `mapValueAt(m, %e)`,
+  // and each `m[k] ?? d` whose `d` is a variable or written out, which is
+  // then worked out to no harm, `mapValueOr(m, %e, d)`.
+  // That is when `m` is a variable, `k` a variable or a number, Bytes or
+  // `true` or `false` written out, a key that core hashes and compares,
+  // and `v` reads `m[k]` and surely changes neither: it calls nothing.
+  // Otherwise undefined.
+  function mapUpdate(pos: Pos, m: Expr, k: Expr, v: Expr): Expr | undefined {
+    if (m.k !== "var" || m.fn !== undefined || m.ty === undefined) {
+      return undefined;
+    }
+    const map = prune(m.ty);
+    if (map.k !== "adt" || !coreHashed(map.args[0])) return undefined;
+    if (
+      !(k.k === "var" && k.fn === undefined) && k.k !== "int" &&
+      k.k !== "str" && k.k !== "bool"
+    ) return undefined;
+    const reads: Expr[] = [];
+    const seen: Expr[] = [];
+    if (!still(v, m, k, reads, seen) || reads.length === 0) return undefined;
+    // What has been checked is not checked again, and so what `v` is
+    // made of is checked anew, with the reads it now has.
+    for (const x of seen) delete x.ty;
+    const entry = "%e" + copies++;
+    // A copy of a variable or a key, to be checked.
+    const copy = (x: Expr): Expr => {
+      const c = { ...x };
+      delete c.ty;
+      return c;
+    };
+    for (const read of reads) {
+      const at: Expr = { k: "var", pos: read.pos, name: entry };
+      replace(
+        read,
+        read.k === "match"
+          ? {
+            k: "call",
+            pos: read.pos,
+            callee: std(read.pos, "mapValueOr"),
+            args: [copy(m), at, read.arms[1].body],
+          }
+          : {
+            k: "call",
+            pos: read.pos,
+            callee: std(read.pos, "mapValueAt"),
+            args: [copy(m), at],
+          },
+      );
+    }
+    const find: Expr = {
+      k: "call",
+      pos,
+      callee: std(pos, "mapFind"),
+      args: [copy(m), copy(k)],
+    };
+    const put: Expr = {
+      k: "call",
+      pos,
+      callee: std(pos, "mapPut"),
+      args: [
+        { k: "inout", pos: m.pos, e: m },
+        k,
+        { k: "var", pos, name: entry },
+        v,
+      ],
+    };
+    return {
+      k: "block",
+      pos,
+      stmts: [
+        { k: "let", pos, name: entry, init: find, mut: false },
+        { k: "expr", pos, e: put, semi: true },
+      ],
+      tail: undefined,
+    };
+  }
+
+  // Whether working out `e`, which has been checked, surely changes no
+  // variable and calls no function of a program's, gathering in `reads`
+  // each `m[k]` it reads and in `seen` all it is made of.
+  function still(
+    e: Expr,
+    m: Expr,
+    k: Expr,
+    reads: Expr[],
+    seen: Expr[],
+  ): boolean {
+    seen.push(e);
+    const all = (es: Expr[]) => es.every((x) => still(x, m, k, reads, seen));
+    const plain = (x: Expr) =>
+      x.ty !== undefined && ["int", "sized", "byte", "bool", "float",
+        "float32", "bytes"].includes(prune(x.ty).k);
+    switch (e.k) {
+      case "int":
+      case "float":
+      case "bool":
+      case "str":
+        return true;
+      case "var":
+        return e.fn === undefined;
+      case "unary":
+        return plain(e) && plain(e.e) && all([e.e]);
+      case "binary":
+        return plain(e.l) && plain(e.r) && all([e.l, e.r]);
+      case "if":
+        return all(e.else === undefined ? [e.cond, e.then] : [
+          e.cond,
+          e.then,
+          e.else,
+        ]);
+      case "match": {
+        const scrut = e.scrut;
+        const or = e.arms.length === 2 && e.arms[1].pat.k === "wild" &&
+            e.arms[0].body.k === "var" && e.arms[0].body.name === "%value"
+          ? e.arms[1].body
+          : undefined;
+        if (
+          or !== undefined && scrut.k === "index" && sameVar(scrut.e, m) &&
+          sameKey(scrut.i, k) &&
+          (["int", "float", "bool", "str"].includes(or.k) ||
+            (or.k === "var" && or.fn === undefined))
+        ) {
+          reads.push(e);
+          return true;
+        }
+        return all([e.scrut, ...e.arms.map((a) => a.body)]);
+      }
+      case "index": {
+        if (sameVar(e.e, m) && sameKey(e.i, k)) {
+          reads.push(e);
+          return true;
+        }
+        // What core reads: an element, or a key it hashes and compares.
+        const on = e.e.ty === undefined ? undefined : prune(e.e.ty);
+        if (on === undefined) return false;
+        const read = on.k === "array" || on.k === "bytes" ||
+          (on.k === "adt" && isMap(on) && coreHashed(on.args[0]));
+        return read && all([e.e, e.i]);
+      }
+      default:
+        return false;
+    }
+  }
+
+  // Whether `a` and `b` are the same variable, or the same key written
+  // out.
+  function sameVar(a: Expr, b: Expr): boolean {
+    return a.k === "var" && b.k === "var" && a.fn === undefined &&
+      b.fn === undefined &&
+      (a.local !== undefined
+        ? a.local === b.local
+        : a.global !== undefined && a.global === b.global);
+  }
+  function sameKey(a: Expr, b: Expr): boolean {
+    if (a.k === "int" && b.k === "int") return a.text === b.text;
+    if (a.k === "str" && b.k === "str") return a.value === b.value;
+    if (a.k === "bool" && b.k === "bool") return a.value === b.value;
+    return sameVar(a, b);
   }
 
   // `mapSet(var m, k, v)`. A map that is not a variable, as what a call
@@ -8250,7 +8419,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             keyDuties(t.args[0], e.pos);
             // `m[k] = v` is `mapSet(var m, k, v)` of core.tsugi, which is
             // given the map to change.
-            replace(e, mapSetCall(e.pos, target.e, target.i, e.value));
+            replace(
+              e,
+              mapUpdate(e.pos, target.e, target.i, e.value) ??
+                mapSetCall(e.pos, target.e, target.i, e.value),
+            );
             return exprInner(e, hint, drop);
           } else {
             expect(target.i, INT, "index");

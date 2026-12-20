@@ -2285,3 +2285,15 @@ the same run, and the others' columns kept. Where the work is a library
 written in C they are near C, Ruby's JSON at 1.7 times its time; where
 it is loops, calls and arithmetic, Ruby takes 25 to 133 times and Perl
 63 to 175.
+
+"Make wasmtime faster at wordcount": half of its time was counting the
+words, `counts[w] = (counts[w] ?? 0) + 1`, which looked for `w` twice,
+hashing it and comparing its bytes each time, and made an optional to
+take apart. Both checkers now make an assignment to `m[k]` whose value
+reads `m[k]` and calls nothing look for `k` once, and `m[k] ?? 0` there
+make no optional; and both emitters make a shift by a count written out
+one instruction, not a call of the runtime's. `wordcount` went from 10
+times C's time in wasmtime to 7.9, and in V8 from 8.8 to 7.6. What is
+left is mostly making two million words of Bytes and splitting them out
+again: a copy in a loop rather than by `array.copy`, and room for more
+in a word when it first grows, gave nothing.

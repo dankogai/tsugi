@@ -33,6 +33,15 @@ that a program has to be changed too; this file will say how.
   and values at the end; `JSON::stringify` writes a whole number by its
   digits. The json task of benchmark/general took 3.5 s as `tsugi run`
   ran it, and takes 1.1 now; in V8, 0.76 s and 0.45 now.
+- **`m[k] = (m[k] ?? 0) + 1` looks for `k` once**, not twice: so does
+  any `m[k] = v` whose `v` reads `m[k]` and calls nothing, where `m` is
+  a variable, `k` a variable or written out, and a key of a type that
+  core hashes. `m[k] ?? d` there makes no optional, where `d` is a
+  variable or written out. A map's table finds its slot by a shift and
+  a mask, not a division.
+- **`x >> 16` and `x << 3` are one instruction** where the count is
+  written out and less than the width of `x`, rather than a call that
+  works out Swift's smart shift.
 
 ## 0.4.2, 2026-12-19
 

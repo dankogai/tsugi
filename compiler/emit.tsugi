@@ -225,6 +225,23 @@ let divides(code:Bytes):Bool {
   code.startsWith('(i64.const ') && code[11].u8 > 48 && code[11].u8 < 58
 }
 
+// The count of a shift by a number that is written out, from 0 to one less
+// than the width `bits`: such a shift is one instruction, and needs nothing
+// of the runtime's. Otherwise -1.
+let shiftCount(code:Bytes, bits:I64):I64 {
+  if !code.startsWith('(i64.const ') || code.count < 13 || code.count > 14 {
+    return -1
+  }
+  if code[code.count - 1].u8 != 41 { return -1 }
+  var n = 0
+  for i in 11 ..< code.count - 1 {
+    let c = I64(code[i].u8)
+    if c < 48 || c > 57 { return -1 }
+    n = n * 10 + c - 48
+  }
+  if n < bits { n } else { -1 }
+}
+
 // `l op r` on two integers of type `t`. `+`, `-` and `*` trap where the
 // result does not fit, as `/` and `%` do on the least signed value by -1,
 // and their forms with `&` wrap around. A UInt64 has its own division,
@@ -346,9 +363,13 @@ let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes, at:Bytes):Bytes {
     return call('rem', ' (i64.const ' ++ low ++ ')' ++ at)
   }
   if op == '<<' {
+    if shiftCount(r, bits) >= 0 { return wrapped(t, of('i64.shl')) }
     return wrapped(t, call(if signed { 'shl' } else { 'shlu' }, width))
   }
   if op == '>>' {
+    if shiftCount(r, bits) >= 0 {
+      return of(if signed { 'i64.shr_s' } else { 'i64.shr_u' })
+    }
     if !signed { return call('shru', width) }
     return wrapped(t, call('shr', width))
   }

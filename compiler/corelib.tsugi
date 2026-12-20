@@ -5304,11 +5304,11 @@ let mapNew<K, V>():[K:V] {
   }
 }
 
-// Where in a table of n slots to start looking for a key whose hash is `h`.
-// The high bits of the product depend on every bit of the hash.
+// Where in a table of n slots, a power of two, to start looking for a key
+// whose hash is `h`. The high bits of the product depend on every bit of
+// the hash. The slot after `s` is `s + 1 & n - 1`.
 let mapSlot(h:I64, n:I64):I64 {
-  let r = h &* 0x1e3779b97f4a7c15 / 4294967296 % n
-  if r < 0 { r + n } else { r }
+  ((h &* 0x1e3779b97f4a7c15) >> 32) & (n - 1)
 }
 
 // Whether two keys of one hash are one key: they are `==`, or neither is
@@ -5342,7 +5342,7 @@ let mapFindHashed<K:Hashable, V>(m:[K:V], k:K, h:I64):I64 {
     if m.live[e] && m.hashes[e] == h && mapSame(m.allKeys[e], k) {
       return e
     }
-    s = (s + 1) % n
+    s = (s + 1) & (n - 1)
     e = m.slots[s]
   }
   0 - 1
@@ -5352,7 +5352,7 @@ let mapFindHashed<K:Hashable, V>(m:[K:V], k:K, h:I64):I64 {
 let mapPlace<K:Hashable, V>(var m:[K:V], h:I64, e:I64) {
   let n = m.slots.count
   var s = mapSlot(h, n)
-  while m.slots[s] >= 0 { s = (s + 1) % n }
+  while m.slots[s] >= 0 { s = (s + 1) & (n - 1) }
   m.slots[s] = e
 }
 
@@ -5414,6 +5414,32 @@ let mapSet<K:Hashable, V>(var m:[K:V], k:K, v:V) {
     m.allValues[e] = v
     return
   }
+  mapAdd(var m, k, h, v)
+}
+
+// `m[k] = v` where `e` is `mapFind(m, k)`: what the compiler makes of
+// `m[k] = v` when `v` reads `m[k]`, as `m[k] = (m[k] ?? 0) + 1` does, so
+// that the entry is found once.
+let mapPut<K:Hashable, V>(var m:[K:V], k:K, e:I64, v:V) {
+  if e >= 0 {
+    m.allValues[e] = v
+  } else {
+    mapAdd(var m, k, k.hashValue, v)
+  }
+}
+
+// `m[k]` where `e` is `mapFind(m, k)`.
+let mapValueAt<K, V>(m:[K:V], e:I64):V? {
+  if e < 0 { nil } else { .some(m.allValues[e]) }
+}
+
+// `m[k] ?? d` where `e` is `mapFind(m, k)`, and `d` is no harm to work out.
+let mapValueOr<K, V>(m:[K:V], e:I64, d:V):V {
+  if e < 0 { d } else { m.allValues[e] }
+}
+
+// A new key `k`, whose hash is `h`, given the value `v`.
+let mapAdd<K:Hashable, V>(var m:[K:V], k:K, h:I64, v:V) {
   let n = m.slots.count
   if n == 0 && m.allKeys.count >= mapSmall ||
     n > 0 && (m.allKeys.count + 1) * 2 > n {
@@ -5462,7 +5488,7 @@ let mapOf<K:Hashable, V>(keys:[K], values:[V]):[K:V] {
         if m.hashes[o] == h && mapSame(keys[o], keys[e]) {
           return mapOne(keys, values)
         }
-        s = (s + 1) % size
+        s = (s + 1) & (size - 1)
       }
       m.slots[s] = e
     }

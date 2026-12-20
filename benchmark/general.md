@@ -154,7 +154,7 @@ way took.
 | nbody | 46 ms | 9.9x | 4.1x | 2.4x | 1.1x | 0.5x | 1.6x | 79x | 133x | 161x |
 | binarytrees | 287 ms | 0.4x | 0.2x | 1.8x | 0.6x | 1.2x | 0.4x | 7.4x | 6.5x | 14x |
 | sort | 89 ms | 7.2x | 1.9x | 1.2x | 0.8x | 0.1x | 4.5x | 6.3x | 2.6x | 4.4x |
-| wordcount | 44 ms | 10x | 8.8x | 10x | 2.0x | 1.3x | 9.8x | 39x | 33x | 33x |
+| wordcount | 46 ms | 7.9x | 7.6x | 10x | 2.0x | 1.3x | 9.8x | 39x | 33x | 33x |
 | json | 216 ms | 4.8x | 2.1x | 4.3x | 1.8x | 0.7x | 0.4x | 3.8x | 1.7x | 37x |
 | sieve | 202 ms | 3.5x | 2.6x | 1.8x | 1.0x | 1.0x | 1.3x | 1.1x | 25x | 66x |
 | spectralnorm | 46 ms | 3.8x | 1.7x | 1.2x | 1.0x | 0.7x | 1.6x | 81x | 99x | 175x |
@@ -185,10 +185,15 @@ Measured on an Apple M1 with:
 C, tsugi, Ruby and Perl were timed in a run of their own, after `json`
 was made faster; Swift, JS and Python are of the run before, and Go and
 Rust of one of their own. Each time is divided by C's in its own run,
-and C's times were within a tenth of one run and the next.
+and C's times were within a tenth of one run and the next. C and tsugi
+were timed at `wordcount` again after `m[k] = (m[k] ?? 0) + 1` was made
+to look for `k` once.
 
 Times of one run and the next differ by as much as a fifth: an earlier
-run had `fib` at 150 ms in C and 540 ms in wasmtime.
+run had `fib` at 150 ms in C and 540 ms in wasmtime. V8 runs every task
+in one process, and what one leaves behind can slow the next: `sieve`
+takes 4.7 times C's time in V8 right after `json`, when no other way
+runs between them, and 2.6 otherwise.
 
 ## What the numbers say
 
@@ -224,15 +229,22 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
   `malloc` and `free` a node at a time. A tree of a `recursive struct`
   with two optional children, which makes every node as the others do,
   takes 0.37 s in wasmtime, 1.3 times C's.
-- `wordcount` is 8.8 times C's time in V8, as Node is, and 10 in
-  wasmtime, as Swift is; Go is 2.0 and Rust 1.3. It was 11 and 39 until
+- `wordcount` is 7.6 times C's time in V8 and 7.9 in wasmtime, where
+  Node is 9.8 and Swift 10, Go 2.0 and Rust 1.3. It was 11 and 39 until
   `Bytes.splitted` and `joined` were made faster. `splitted` looked for
   each separator with `findFrom`, which gave an optional for each piece
   and compared a byte at a time through a function: 0.98 s in wasmtime
   for these two million words, and 0.24 now, as long as a loop written
   by hand. `joined` put the parts together by halves, a `++` for each,
   and took 0.23 s; it makes Bytes of the whole length once now and
-  copies each part into them, in 0.04.
+  copies each part into them, in 0.04. It was then 8.8 and 10 until
+  `counts[w] = (counts[w] ?? 0) + 1` was made to look for `w` once
+  rather than twice, hashing it and comparing its bytes each time, and
+  `counts[w] ?? 0` to make no optional there; and `next() >> 16`, a
+  shift by a count written out, made one instruction rather than a call
+  that works out Swift's smart shift. Counting the words took 0.19 s in
+  wasmtime, and takes 0.11. The rest is making two million words of
+  Bytes and splitting them out again, each piece an array of its own.
 - `json` is 2.1 times C's time in V8, half of Swift's 4.3, and 4.8 in
   wasmtime. It was 7.4 and 36 until a float as text was made faster.
   Each was written by the long way, of exact decimal digits of 2^e

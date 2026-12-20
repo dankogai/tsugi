@@ -1,0 +1,71 @@
+// `m[k] = v` where `v` reads `m[k]` finds the entry of `k` once: the map
+// is a global, a local, a variable a closure holds, or a parameter; the key
+// a variable or written out; a new key and one already there.
+var counts:[Bytes:I64] = [:]
+for w in ['a', 'b', 'a', 'c', 'a', 'b'] { counts[w] = (counts[w] ?? 0) + 1 }
+print(counts['a']!, ' ', counts['b']!, ' ', counts['c']!, ' ')
+print(counts.count, '\n')
+
+let local() {
+  var m:[I64:I64] = [:]
+  for i in 0 ..< 100 {
+    let k = i % 7
+    m[k] = (m[k] ?? 0) + i
+    // `!` is a call, and so this finds the entry twice.
+    m[k] = m[k]! * 2 - (m[k] ?? 1)
+  }
+  for (k, v) in m { print(' ', k, ':', v) }
+  print('\n')
+  // Written keys, one new; `if` and other reads of the map.
+  m[3] = (m[3] ?? 0) + 1
+  m[99] = (m[99] ?? 0) + m.count
+  m[99] = if m[99] == nil { 5 } else { m[99]! + 10 }
+  m[98] = (m[98] ?? -1) * (m[3] ?? 0)
+  print(m[3]!, ' ', m[99]!, ' ', m[98]!, ' ', m.count, '\n')
+}
+local()
+
+// A map more than eight keys long, so that it has a table, and one that
+// grows while it is counted into.
+let many() {
+  var m:[I64:I64] = [:]
+  var x:I64 = 7
+  for _ in 0 ..< 10000 {
+    x = (x * 1103515245 + 12345) % 2147483648
+    let k = x % 1000
+    m[k] = (m[k] ?? 0) + 1
+  }
+  var total = 0
+  for (_, v) in m { total += v }
+  print(m.count, ' ', total, ' ', m[0] ?? 0, '\n')
+}
+many()
+
+// A closure's variable, and a value of another variable read by default.
+let held() {
+  var m:[Bytes:I64] = [:]
+  let start = 10
+  let add = { (w:Bytes) in m[w] = (m[w] ?? start) + 1 }
+  add('x')
+  add('x')
+  add('y')
+  print(m['x']!, ' ', m['y']!, '\n')
+}
+held()
+
+// A map given to a function as `var`.
+let bump(var m:[Bytes:I64], k:Bytes) { m[k] = (m[k] ?? 0) + 1 }
+var given:[Bytes:I64] = [:]
+bump(var given, 'p')
+bump(var given, 'p')
+print(given['p']!, '\n')
+
+// Not a variable, and not the same key: found twice, as before.
+struct Box { .m:[Bytes:I64] }
+var box = Box(m: [:])
+box.m['q'] = (box.m['q'] ?? 0) + 1
+box.m['q'] = (box.m['q'] ?? 0) + 1
+var other:[Bytes:I64] = ['r': 5]
+let j = 'r'
+other['s'] = (other[j] ?? 0) + 1
+print(box.m['q']!, ' ', other['s']!, '\n')

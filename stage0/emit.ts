@@ -160,6 +160,14 @@ function divides(code: string): boolean {
   return /^\(i64\.const [1-9]\d*\)$/.test(code);
 }
 
+// The count of a shift by a number that is written out, from 0 to one less
+// than the width `bits`: such a shift is one instruction, and needs nothing
+// of the runtime's. Otherwise -1.
+function shiftCount(code: string, bits: number): number {
+  const m = /^\(i64\.const (\d{1,2})\)$/.exec(code);
+  return m !== null && Number(m[1]) < bits ? Number(m[1]) : -1;
+}
+
 // `l op r` on two integers of type `t`. `+`, `-` and `*` trap where the
 // result does not fit, as `/` and `%` do on the least signed value by -1,
 // and their forms with `&` wrap around. A UInt64 has its own division,
@@ -206,8 +214,12 @@ function intBinary(
       if (!signed) return call("remu", at);
       return call("rem", " (i64.const " + intRange(t)[0] + ")", at);
     case "<<":
+      if (shiftCount(r, bits) >= 0) return wrapped(t, of("i64.shl"));
       return wrapped(t, call(signed ? "shl" : "shlu", width));
     case ">>":
+      if (shiftCount(r, bits) >= 0) {
+        return of(signed ? "i64.shr_s" : "i64.shr_u");
+      }
       if (!signed) return call("shru", width);
       return wrapped(t, call("shr", width));
     case "&<<":

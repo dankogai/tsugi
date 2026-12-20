@@ -748,11 +748,10 @@ let hashOf(v:Value, t:ast.Type):I64? {
   }
 }
 
-// Where in a table of `n` slots to start looking for a key of hash `h`:
-// core's `mapSlot`.
+// Where in a table of `n` slots, a power of two, to start looking for a
+// key of hash `h`: core's `mapSlot`.
 let slotOf(h:I64, n:I64):I64 {
-  let r = h &* 0x1e3779b97f4a7c15 / 4294967296 % n
-  if r < 0 { r + n } else { r }
+  ((h &* 0x1e3779b97f4a7c15) >> 32) & (n - 1)
 }
 
 // The machine: the checked program, its top-level variables as they stand,
@@ -1153,7 +1152,7 @@ export extend Machine {
     if n == 0 && what == placeEntry { return false }
     var s = if n == 0 { 0 } else { slotOf(h, n) }
     if what == placeEntry {
-      while intOf(slots^.xs[s]) >= 0 { s = (s + 1) % n }
+      while intOf(slots^.xs[s]) >= 0 { s = (s + 1) & (n - 1) }
       .mine(at, slotsField)^.xs[s] = args[2]
       .give(nothing)
       return true
@@ -1175,7 +1174,7 @@ export extend Machine {
       e = intOf(slots^.xs[s])
       while e >= 0 {
         if boolOf(live^.xs[e]) && keys^.xs[e] == args[1] { break }
-        s = (s + 1) % n
+        s = (s + 1) & (n - 1)
         e = intOf(slots^.xs[s])
       }
     }

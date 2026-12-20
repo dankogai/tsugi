@@ -1252,6 +1252,10 @@ export function emit(program: Program, info: Info): string {
     let fresh = 0;
     // Labels of the loops around the code being emitted, innermost last.
     const loops: { brk: string; cont: string; name?: string }[] = [];
+    // The local Arrays that a loop around the code only indexes, made
+    // before it ones that nothing else holds: `a[i] = v` in it changes
+    // them without asking that again.
+    const ownArrays = new Set<string>();
     // The loop a `break` or `continue` means: the innermost, or the one named.
     const loop = (name?: string) =>
       name === undefined
@@ -1745,19 +1749,122 @@ export function emit(program: Program, info: Info): string {
     // The value at the place `e`, about to be changed: one that nothing
     // else holds, copied first if need be and put back where it was. Each
     // part of the place on the way is made so first.
+    // What `$T.unique` does, where it is: a copy only if it is flagged.
+    function uniqueHere(t: Type, code: string): string {
+      const ref = "(ref " + heapType(t) + ")";
+      const u = temp(t);
+      const v = get(u, t);
+      return "(block (result " + ref + ") (local.set " + u + " " + code +
+        ") (if (result " + ref + ") (i32.and (struct.get " + heapType(t) +
+        " " + flagField(t) + " " + v + ") (i32.const -65535)) (then (call " +
+        cowHelper(t, "copy") + " " + v + ")) (else " + v + ")))";
+    }
+
+    // The local Arrays, with their types, that `loop` changes by `a[i] = v`
+    // and does nothing else with but read by `a[i]`: no `a` alone, which
+    // could give it to something else to hold, and no new value. Those
+    // that a lambda captures, or that are made in the loop, are left out,
+    // and all are if the loop has anything not looked into here.
+    function indexedOnly(loop: Expr): [string, Type][] {
+      const written = new Map<string, Type>();
+      const other = new Set<string>();
+      let unknown = false;
+      const plain = (e: Expr) =>
+        e.k === "var" && e.fn === undefined && e.global === undefined &&
+        e.local !== undefined;
+      const bound = (p: Pattern): void => {
+        if (p.k === "bind") other.add(p.local!);
+        if (p.k === "tuple" || p.k === "ctor") p.args.forEach(bound);
+      };
+      const walk = (e: Expr | undefined): void => {
+        if (e === undefined || unknown) return;
+        switch (e.k) {
+          case "int":
+          case "bool":
+          case "float":
+          case "str":
+          case "type":
+          case "typename":
+          case "callee":
+          case "break":
+          case "continue":
+            return;
+          case "var":
+            if (e.local !== undefined) other.add(e.local);
+            return;
+          case "index":
+            if (!plain(e.e)) walk(e.e);
+            return walk(e.i);
+          case "assign": {
+            const to = e.target;
+            if (to.k === "index" && plain(to.e)) {
+              const t = typeOf(to.e);
+              const local = (to.e as Expr & { k: "var" }).local!;
+              if (t.k === "array") written.set(local, t);
+            }
+            walk(to);
+            return walk(e.value);
+          }
+          case "unary":
+          case "optional":
+          case "try":
+          case "inout":
+          case "caret":
+          case "field":
+            return walk(e.e);
+          case "binary":
+            walk(e.l);
+            return walk(e.r);
+          case "if":
+            walk(e.cond);
+            walk(e.then);
+            return walk(e.else);
+          case "while":
+            walk(e.cond);
+            return walk(e.body);
+          case "block":
+            for (const s of e.stmts) {
+              if (s.k === "let") {
+                other.add(s.local ?? s.name);
+                walk(s.init);
+              } else walk(s.e);
+            }
+            return walk(e.tail);
+          case "match":
+            walk(e.scrut);
+            for (const a of e.arms) {
+              bound(a.pat);
+              walk(a.body);
+            }
+            return;
+          case "return":
+            return walk(e.value);
+          case "call":
+            walk(e.callee);
+            return e.args.forEach(walk);
+          case "ctor":
+            return e.args.forEach(walk);
+          case "record":
+            return e.fields.forEach((f) => walk(f.value));
+          case "array":
+            return e.elems.forEach(walk);
+          default:
+            unknown = true;
+        }
+      };
+      walk(loop);
+      if (unknown) return [];
+      return [...written].filter(([l, t]) =>
+        cow(t) && !other.has(l) && !w.boxed.has(l) && l !== w.self &&
+        !ownArrays.has(l)
+      );
+    }
+
     function mutable(e: Expr): string {
       const t = typeOf(e);
       if (!cow(t)) return expr(e);
       const ref = "(ref " + heapType(t) + ")";
-      // What `$T.unique` does, where it is: a copy only if it is flagged.
-      const unique = (code: string) => {
-        const u = temp(t);
-        const v = get(u, t);
-        return "(block (result " + ref + ") (local.set " + u + " " + code +
-          ") (if (result " + ref + ") (i32.and (struct.get " + heapType(t) +
-          " " + flagField(t) + " " + v + ") (i32.const -65535)) (then (call " +
-          cowHelper(t, "copy") + " " + v + ")) (else " + v + ")))";
-      };
+      const unique = (code: string) => uniqueHere(t, code);
       if (e.k === "var" && e.fn === undefined) {
         if (e.global !== undefined) {
           return "(block (result " + ref + ") (global.set $" + e.global +
@@ -1765,7 +1872,7 @@ export function emit(program: Program, info: Info): string {
             globalGet(e.global, t) + ")";
         }
         const local = e.local!;
-        if (local === w.self) return readLocal(local, t);
+        if (local === w.self || ownArrays.has(local)) return readLocal(local, t);
         if (w.boxed.has(local)) {
           const tmp = temp(t);
           return "(block (result " + ref + ") (local.set " + tmp + " " +
@@ -1834,6 +1941,32 @@ export function emit(program: Program, info: Info): string {
         ") (i64.extend_i32_u " + size + ")) (then (call $%rt.trap (i32.const " +
         text("index out of range") + ")" + at(pos) + ") (unreachable))) " +
         elem + ")";
+    }
+
+    // `a[i] = v`, for `a` an Array, put in place rather than by a call of
+    // `$T.set`, which wasmtime does not put in place: `a`, `i` and `v`
+    // worked out in that order, then the same bounds checked, the same
+    // trap.
+    function putElement(
+      t: Type,
+      to: string,
+      i: string,
+      v: string,
+      pos: Pos,
+    ): string {
+      const c = temp(t);
+      const k = temp({ k: "int" });
+      const elem = (t as Type & { k: "array" }).elem;
+      const x = temp(elem);
+      const arr = get(c, t);
+      const h = heapType(t);
+      return "(block (local.set " + c + " " + to + ") (local.set " + k + " " +
+        i + ") (local.set " + x + " " + v + ") (if (i64.ge_u (local.get " +
+        k + ") (i64.extend_i32_u (struct.get " + h + " 1 " + arr +
+        "))) (then (call $%rt.trap (i32.const " + text("index out of range") +
+        ")" + at(pos) + ") (unreachable))) (array.set " + h +
+        ".data (struct.get " + h + " 0 " + arr + ") (i32.wrap_i64 (local.get " +
+        k + ")) " + get(x, elem) + "))";
     }
 
     // Puts in place of what the optional of `e`, which is `a!`, holds what
@@ -2515,8 +2648,9 @@ export function emit(program: Program, info: Info): string {
           }
           if (e.op === "-") {
             const [low] = intRange(ty);
+            // `-x` of an Int64 is `0 - x`, checked where it is worked out.
             return low === -(1n << 63n)
-              ? "(call $%rt.neg " + expr(e.e) + at(e.pos) + ")"
+              ? checkedHere("-", "(i64.const 0)", expr(e.e), at(e.pos))
               : fitted(
                 ty,
                 "(i64.sub (i64.const 0) " + expr(e.e) + ")",
@@ -2577,12 +2711,21 @@ export function emit(program: Program, info: Info): string {
         case "while": {
           const brk = label("break");
           const cont = label("continue");
+          // The Arrays the loop only indexes are made ones that nothing
+          // else holds once, before it, rather than at each `a[i] = v`.
+          const own = indexedOnly(e);
+          const before = own.map(([l, t]) =>
+            "(local.set $" + l + " " + uniqueHere(t, readLocal(l, t)) + ") "
+          ).join("");
+          for (const [l] of own) ownArrays.add(l);
           loops.push({ brk, cont, name: e.label });
           const inner = body(e.body);
           loops.pop();
-          const code = "(block " + brk + " (loop " + cont + " (br_if " + brk +
-            " (i32.eqz " + expr(e.cond) + ")) " + inner + " (br " + cont +
-            ")))";
+          const cond = expr(e.cond);
+          for (const [l] of own) ownArrays.delete(l);
+          const code = (before === "" ? "" : "(block " + before) + "(block " +
+            brk + " (loop " + cont + " (br_if " + brk + " (i32.eqz " + cond +
+            ")) " + inner + " (br " + cont + ")))" + (before === "" ? "" : ")");
           // A `while true` that is never left is whatever is wanted of it.
           return ty.k === "unit"
             ? code
@@ -2624,17 +2767,26 @@ export function emit(program: Program, info: Info): string {
             if (t.k === "adt") {
               throw new Error("the checker replaces `m[k] = v`");
             }
-            const set = "(call " + helper(t, "set") + " ";
             if (early(target.e, [e.value])) {
               const i = temp({ k: "int" });
               const v = temp(typeOf(e.value));
               return "(block (local.set " + i + " " + expr(target.i) +
-                ") (local.set " + v + " " + stored + ") " + set +
-                mutable(target.e) + " (local.get " + i + ") " +
-                get(v, typeOf(e.value)) + at(target.pos) + "))";
+                ") (local.set " + v + " " + stored + ") " +
+                putElement(
+                  t,
+                  mutable(target.e),
+                  "(local.get " + i + ")",
+                  get(v, typeOf(e.value)),
+                  target.pos,
+                ) + ")";
             }
-            return set + mutable(target.e) + " " + expr(target.i) + " " +
-              stored + at(target.pos) + ")";
+            return putElement(
+              t,
+              mutable(target.e),
+              expr(target.i),
+              stored,
+              target.pos,
+            );
           }
           if (
             (target.k === "var" || target.k === "field") &&

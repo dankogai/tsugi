@@ -2297,3 +2297,12 @@ times C's time in wasmtime to 7.9, and in V8 from 8.8 to 7.6. What is
 left is mostly making two million words of Bytes and splitting them out
 again: a copy in a loop rather than by `array.copy`, and room for more
 in a word when it first grows, gave nothing.
+
+"Make wasmtime faster at fannkuch": each `a[i] = v` was a call of the
+runtime's, which wasmtime does not put in place, and before it a test
+of whether anything else held `a`, which made wasmtime read the array
+again after it. Both emitters now put the element in place, and before
+a loop that does nothing with a local Array but read and change its
+elements, they make it one that nothing else holds once, so that the
+loop asks no more. `-x` of an Int64 is checked in place too.
+`fannkuch` took 0.84 s in wasmtime and takes 0.37.

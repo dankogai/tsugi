@@ -1650,6 +1650,40 @@ struct Code {
   .locals:[Bytes] = [],
   .fresh:I64 = 0,
   .loops:[Loop] = [],
+  // The local Arrays that a loop around the code only indexes, made before
+  // it ones that nothing else holds: `a[i] = v` in it changes them without
+  // asking that again.
+  .ownArrays:[Bytes:Bool] = [:],
+}
+
+// The locals that the pattern `p` makes, put among `found.other`.
+let bound(p:ast.Pattern, var found:Indexed) {
+  match p.node {
+    .bindPat(local: local) => { found.other[local] = true }
+    .tuplePat(args: args) => { for a in args { bound(a, var found) } }
+    .ctorPat(args: args) => { for a in args { bound(a, var found) } }
+    _ => {}
+  }
+}
+
+// The local that `e` is, if it is one and nothing else: no function, no
+// top-level variable.
+let plainLocal(e:ast.Expr):Bytes? {
+  match e.node {
+    .varExpr(local: local, function: nil, global: nil) => local,
+    _ => nil,
+  }
+}
+
+// What `indexedOnly` finds in a loop: the local Arrays it changes by
+// `a[i] = v`, in the order they are met, with their types; and the locals
+// it does anything else with, or makes.
+struct Indexed {
+  .names:[Bytes] = [],
+  .types:[ast.Type] = [],
+  .written:[Bytes:Bool] = [:],
+  .other:[Bytes:Bool] = [:],
+  .unknown:Bool = false,
 }
 
 extend Code {
@@ -2092,6 +2126,125 @@ extend Code {
       ' ' ++ v ++ ')) (else ' ++ v ++ ')))'
   }
 
+  // The local Arrays, with their types, that `loop` changes by `a[i] = v`
+  // and does nothing else with but read by `a[i]`: no `a` alone, which
+  // could give it to something else to hold, and no new value. Those that
+  // a lambda captures, or that are made in the loop, are left out, and all
+  // are if the loop has anything not looked into here.
+  let .indexedOnly(loop:ast.Expr):Indexed {
+    var found = Indexed { names: [] }
+    .walkIndexed(loop, var found)
+    var own = Indexed { names: [] }
+    if found.unknown { return own }
+    for k in 0 ..< found.names.count {
+      let l = found.names[k]
+      let t = found.types[k]
+      let me = if let s = .w.selfLocal { s == l } else { false }
+      if .em^.cow(t) && !found.other.has(l) && !.w.boxed.has(l) && !me &&
+        !.ownArrays.has(l) {
+        own.names.push(l)
+        own.types.push(t)
+      }
+    }
+    own
+  }
+
+  let .walkSome(e:ast.Expr?, var found:Indexed) {
+    if let x = e { .walkIndexed(x, var found) }
+  }
+
+  let .walkAll(es:[ast.Expr], var found:Indexed) {
+    for x in es { .walkIndexed(x, var found) }
+  }
+
+  let .walkIndexed(e:ast.Expr, var found:Indexed) {
+    if found.unknown { return }
+    match e.node {
+      .intExpr => {}
+      .boolExpr => {}
+      .floatExpr => {}
+      .strExpr => {}
+      .writtenType => {}
+      .typeNameExpr => {}
+      .calleeExpr => {}
+      .breakExpr => {}
+      .continueExpr => {}
+      .varExpr(local: local) => {
+        if let l = local { found.other[l] = true }
+      }
+      .indexExpr(e: inner, i: i) => {
+        if plainLocal(inner) == nil { .walkIndexed(inner, var found) }
+        .walkIndexed(i, var found)
+      }
+      .assignExpr(target: target, value: value) => {
+        match target.node {
+          .indexExpr(e: inner) => {
+            if let l = plainLocal(inner) {
+              let t = .typeOf(inner)
+              if ast.kind(t) == 'array' && !found.written.has(l) {
+                found.written[l] = true
+                found.names.push(l)
+                found.types.push(t)
+              }
+            }
+          }
+          _ => {}
+        }
+        .walkIndexed(target, var found)
+        .walkIndexed(value, var found)
+      }
+      .unaryExpr(e: inner) => .walkIndexed(inner, var found),
+      .optionalExpr(e: inner) => .walkIndexed(inner, var found),
+      .tryExpr(e: inner) => .walkIndexed(inner, var found),
+      .inoutExpr(e: inner) => .walkIndexed(inner, var found),
+      .caretExpr(e: inner) => .walkIndexed(inner, var found),
+      .fieldExpr(e: inner) => .walkIndexed(inner, var found),
+      .binaryExpr(l: l, r: r) => {
+        .walkIndexed(l, var found)
+        .walkIndexed(r, var found)
+      }
+      .ifExpr(cond: cond, then: then, otherwise: otherwise) => {
+        .walkIndexed(cond, var found)
+        .walkIndexed(then, var found)
+        .walkSome(otherwise, var found)
+      }
+      .whileExpr(cond: cond, body: body) => {
+        .walkIndexed(cond, var found)
+        .walkIndexed(body, var found)
+      }
+      .blockExpr(stmts: stmts, tail: tail) => {
+        for s in stmts {
+          match s.node {
+            .letStmt(name: name, init: init, local: local) => {
+              found.other[if local == '' { name } else { local }] = true
+              .walkIndexed(init, var found)
+            }
+            .exprStmt(e: x) => .walkIndexed(x, var found),
+          }
+        }
+        .walkSome(tail, var found)
+      }
+      .matchExpr(scrut: scrut, arms: arms) => {
+        .walkIndexed(scrut, var found)
+        for a in arms {
+          bound(a.pat, var found)
+          .walkIndexed(a.body, var found)
+        }
+      }
+      .returnExpr(value: value) => .walkSome(value, var found),
+      .callExpr(callee: callee, args: args) => {
+        .walkIndexed(callee, var found)
+        .walkAll(args, var found)
+      }
+      .ctorExpr(args: args) => .walkAll(args, var found),
+      .recordExpr(fields: fields) => {
+        for f in fields { .walkIndexed(f.value, var found) }
+      }
+      .arrayExpr(elems: elems) => .walkAll(elems, var found),
+      _ => { found.unknown = true }
+    }
+  }
+
   // The value at the place `e`, about to be changed: one that nothing
   // else holds, copied first if need be and put back where it was. Each
   // part of the place on the way is made so first.
@@ -2107,7 +2260,7 @@ extend Code {
             globalGet(name, t) ++ ')'
         }
         let l = ast.sure(local)
-        if .isSelf(e) { return .readLocal(l, t) }
+        if .isSelf(e) || .ownArrays.has(l) { return .readLocal(l, t) }
         if .w.boxed.has(l) {
           let tmp = .temp(t)
           return '(block (result ' ++ ref ++ ') (local.set ' ++ tmp ++ ' ' ++
@@ -2183,6 +2336,26 @@ extend Code {
       ') (i64.extend_i32_u ' ++ size ++
       ')) (then (call $%rt.trap (i32.const ' ++ why ++ ')' ++ .at(pos) ++
       ') (unreachable))) ' ++ elem ++ ')'
+  }
+
+  // `a[i] = v`, for `a` an Array, put in place rather than by a call of
+  // `$T.set`, which wasmtime does not put in place: `a`, `i` and `v` worked
+  // out in that order, then the same bounds checked, the same trap.
+  var .putElement(t:ast.Type, to:Bytes, i:Bytes, v:Bytes, pos:ast.Pos):Bytes {
+    let c = .temp(t)
+    let k = .temp(.intTy)
+    let elem = elemOf(t)
+    let x = .temp(elem)
+    let arr = localGet(c, t)
+    let h = .em^.heapType(t)
+    let why = .em^.texts.of('index out of range').toText().bytes
+    '(block (local.set ' ++ c ++ ' ' ++ to ++ ') (local.set ' ++ k ++ ' ' ++
+      i ++ ') (local.set ' ++ x ++ ' ' ++ v ++ ') (if (i64.ge_u (local.get ' ++
+      k ++ ') (i64.extend_i32_u (struct.get ' ++ h ++ ' 1 ' ++ arr ++
+      '))) (then (call $%rt.trap (i32.const ' ++ why ++ ')' ++ .at(pos) ++
+      ') (unreachable))) (array.set ' ++ h ++ '.data (struct.get ' ++ h ++
+      ' 0 ' ++ arr ++ ') (i32.wrap_i64 (local.get ' ++ k ++ ')) ' ++
+      localGet(x, elem) ++ '))'
   }
 
   // The place `e`, which is `of!`: that of what the optional `of` holds.
@@ -2499,8 +2672,9 @@ extend Code {
         }
         if op == '-' {
           let code = .expr(inner)
+          // `-x` of an Int64 is `0 - x`, checked where it is worked out.
           if ast.kind(ty) == 'int' {
-            return '(call $%rt.neg ' ++ code ++ .at(e.pos) ++ ')'
+            return .checkedHere('-', '(i64.const 0)', code, .at(e.pos))
           }
           return fitted(
             ty,
@@ -2536,12 +2710,28 @@ extend Code {
       .whileExpr(cond, body, label) => {
         let brk = .label('break')
         let cont = .label('continue')
+        // The Arrays the loop only indexes are made ones that nothing else
+        // holds once, before it, rather than at each `a[i] = v`.
+        let own = .indexedOnly(e)
+        var before:Bytes = ''
+        for k in 0 ..< own.names.count {
+          let l = own.names[k]
+          let t = own.types[k]
+          before ++= '(local.set $' ++ l ++ ' ' ++
+            .uniqueHere(t, .readLocal(l, t)) ++ ') '
+        }
+        for l in own.names { .ownArrays[l] = true }
         .loops.push(Loop { brk: brk, cont: cont, name: label })
         let inner = .body(body)
         .loops.pop()
-        let code = '(block ' ++ brk ++ ' (loop ' ++ cont ++ ' (br_if ' ++
-          brk ++ ' (i32.eqz ' ++ .expr(cond) ++ ')) ' ++ inner ++ ' (br ' ++
+        let test = .expr(cond)
+        for l in own.names { let _ = .ownArrays.remove(l) }
+        let loop = '(block ' ++ brk ++ ' (loop ' ++ cont ++ ' (br_if ' ++
+          brk ++ ' (i32.eqz ' ++ test ++ ')) ' ++ inner ++ ' (br ' ++
           cont ++ ')))'
+        let code = if before == '' { loop } else {
+          '(block ' ++ before ++ loop ++ ')'
+        }
         // A `while true` that is never left is whatever is wanted of it.
         if ast.isUnit(ty) { return code }
         '(block' ++ .em^.result(ty) ++ ' ' ++ code ++ ' (unreachable))'
@@ -3203,20 +3393,25 @@ extend Code {
         if ast.kind(t) == 'adt' {
           return bug('the checker replaces `m[k] = v`')
         }
-        let set = '(call ' ++ .em^.helper(t, 'set') ++ ' '
         if .early(inner, [value]) {
           let n = .temp(.intTy)
           let vt = .typeOf(value)
           let v = .temp(vt)
           let at = .expr(i)
-          return '(block (local.set ' ++ n ++ ' ' ++ at ++ ') (local.set ' ++
-            v ++ ' ' ++ stored ++ ') ' ++ set ++ .mutable(inner) ++
-            ' (local.get ' ++ n ++ ') ' ++ localGet(v, vt) ++
-            .at(target.pos) ++ '))'
+          let first = '(block (local.set ' ++ n ++ ' ' ++ at ++
+            ') (local.set ' ++ v ++ ' ' ++ stored ++ ') '
+          let whole = .mutable(inner)
+          return first ++ .putElement(
+            t,
+            whole,
+            '(local.get ' ++ n ++ ')',
+            localGet(v, vt),
+            target.pos,
+          ) ++ ')'
         }
         let whole = .mutable(inner)
         let at = .expr(i)
-        set ++ whole ++ ' ' ++ at ++ ' ' ++ stored ++ .at(target.pos) ++ ')'
+        .putElement(t, whole, at, stored, target.pos)
       }
       .varExpr(local: local, global: glob) => {
         if let g = glob {

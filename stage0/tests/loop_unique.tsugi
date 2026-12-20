@@ -1,0 +1,93 @@
+// A loop that only indexes a local Array, `a[i]` and `a[i] = v`, makes it
+// one that nothing else holds once, before it: what else held it before
+// keeps what it had. One that the loop gives to something else, makes, or
+// gives a new value is made so at each `a[i] = v`, as before.
+let show(xs:[I64]) {
+  for x in xs { print(x, ' ') }
+  print('\n')
+}
+
+// In a function, where they are locals: at the top of a file they are
+// not.
+let locals() {
+  // Held by another variable before the loop.
+  var a = [1, 2, 3]
+  let b = a
+  var i = 0
+  while i < 3 {
+    a[i] = a[i] * 10
+    i += 1
+  }
+  show(a)
+  show(b)
+
+  // Kept by another array in the loop, each time as it is then.
+  var c = [0, 0]
+  var kept:[[I64]] = []
+  for j in 0 ..< 2 {
+    c[j] = j + 1
+    kept.push(c)
+  }
+  show(kept[0])
+  show(kept[1])
+
+  // Made in the loop from one held outside it.
+  let d = [5, 6]
+  for j in 0 ..< 2 {
+    var e = d
+    e[j] = 0
+    show(e)
+  }
+  show(d)
+
+  // Given a new value in the loop.
+  var f = [1, 1]
+  let g = f
+  for j in 0 ..< 2 {
+    f[j] = 7
+    if j == 0 { f = g }
+  }
+  show(f)
+  show(g)
+
+  // Loops in loops, and an Array of Arrays.
+  var rows = [[1, 2], [3, 4]]
+  let before = rows
+  for r in 0 ..< 2 {
+    var k = 0
+    while k < 2 {
+      rows[r] = [rows[r][1], rows[r][0] + k]
+      k += 1
+    }
+  }
+  show(rows[0])
+  show(rows[1])
+  show(before[0])
+  show(before[1])
+}
+locals()
+
+// A parameter declared `var`, in a function, and one a lambda captures.
+let fill(var xs:[I64], n:I64) {
+  for j in 0 ..< 2 { xs[j] = n }
+}
+var h = [0, 0, 0]
+let h0 = h
+fill(var h, 9)
+show(h)
+show(h0)
+
+let captured():[I64] {
+  var xs = [1, 2]
+  let ys = xs
+  let get = { xs[0] }
+  for j in 0 ..< 2 { xs[j] = get() + j }
+  show(ys)
+  xs
+}
+show(captured())
+
+// `-x` of an Int64.
+var s = 1
+for _ in 0 ..< 3 { s = -s }
+print(s, ' ', -(I64::min + 1), '\n')

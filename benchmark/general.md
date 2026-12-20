@@ -159,7 +159,7 @@ way took.
 | sieve | 202 ms | 3.5x | 2.6x | 1.8x | 1.0x | 1.0x | 1.3x | 1.1x | 25x | 66x |
 | spectralnorm | 46 ms | 3.8x | 1.7x | 1.2x | 1.0x | 0.7x | 1.6x | 81x | 99x | 175x |
 | mandelbrot | 56 ms | 1.1x | 1.1x | 1.0x | 1.0x | 1.0x | 1.1x | 102x | 53x | 67x |
-| fannkuch | 147 ms | 5.7x | 2.1x | 1.2x | 1.1x | 1.1x | 1.4x | 23x | 53x | 63x |
+| fannkuch | 147 ms | 2.5x | 1.4x | 1.2x | 1.1x | 1.1x | 1.4x | 23x | 53x | 63x |
 | stringbuild | 49 ms | 5.9x | 4.2x | 1.0x | 0.5x | 0.3x | 2.3x | 4.1x | 3.8x | 3.1x |
 | regex | 73 ms | 8.2x | 4.2x | 3.4x | 1.3x | 1.0x | 0.3x | 2.4x | 1.7x | 1.9x |
 
@@ -187,7 +187,8 @@ was made faster; Swift, JS and Python are of the run before, and Go and
 Rust of one of their own. Each time is divided by C's in its own run,
 and C's times were within a tenth of one run and the next. C and tsugi
 were timed at `wordcount` again after `m[k] = (m[k] ?? 0) + 1` was made
-to look for `k` once.
+to look for `k` once, and at `fannkuch` after `a[i] = v` in a loop was
+made to ask no more whether anything else holds `a`.
 
 Times of one run and the next differ by as much as a fifth: an earlier
 run had `fib` at 150 ms in C and 540 ms in wasmtime. V8 runs every task
@@ -272,8 +273,13 @@ runs between them, and 2.6 otherwise.
   3.8 in wasmtime, where Node is 1.6. `spectralnorm` calls `a(i, j)`
   4 * 10^7 times, which works out the element with integer `+` and `*`,
   and wasmtime makes a call of each.
-- `fannkuch`, small arrays read and written in place, is 2.1 times C's
-  time in V8, where Node is 1.4 and Swift 1.2, and 5.7 in wasmtime.
+- `fannkuch`, small arrays read and written in place, is 1.4 times C's
+  time in V8, as Node is, where Swift is 1.2, and 2.5 in wasmtime. It
+  was 2.1 and 5.7 until `a[i] = v` was put in place, not a call of the
+  runtime's, and a loop that only indexes a local Array was made to ask
+  once, before it, whether anything else holds it, not at each
+  `a[i] = v`. That test, and the copy it may make, kept wasmtime from
+  keeping the array where it was from one write to the next.
 - `sieve` is 2.6 times C's time in V8 and 3.5 in wasmtime. It was 4.8
   and 23 until `for` over a stride was made faster:
   `for j in (i * i ..< n).stride(by: i)` called the stride's iterator, a

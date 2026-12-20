@@ -42,6 +42,14 @@ that a program has to be changed too; this file will say how.
 - **`x >> 16` and `x << 3` are one instruction** where the count is
   written out and less than the width of `x`, rather than a call that
   works out Swift's smart shift.
+- **A loop that only indexes a local Array asks once whether anything
+  else holds it**, before the loop, and copies it there if need be,
+  rather than at each `a[i] = v` in it. That is a loop in which `a` is
+  only read by `a[i]` and changed by `a[i] = v`: given to nothing else,
+  given no new value, captured by no lambda and not made in the loop.
+  `a[i] = v` puts the element in place rather than calling a function
+  of the runtime's, and so does `-x` of an Int64. fannkuch of
+  benchmark/general took 0.84 s in wasmtime and takes 0.37.
 
 ## 0.4.2, 2026-12-19
 

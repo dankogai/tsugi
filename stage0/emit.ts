@@ -1820,7 +1820,8 @@ export function emit(program: Program, info: Info): string {
     // the program's.
     function mapReader(direct: string | undefined, t: Type): boolean {
       return (direct === "core.mapFind" || direct === "core.mapValueOr" ||
-        direct === "core.mapValueAt") && t.k === "adt" &&
+        direct === "core.mapValueAt") &&
+        t.k === "adt" &&
         t.name === "core.Dict" && plainTy(opened(t.args[0]));
     }
 
@@ -2144,7 +2145,9 @@ export function emit(program: Program, info: Info): string {
             globalGet(e.global, t) + ")";
         }
         const local = e.local!;
-        if (local === w.self || ownArrays.has(local)) return readLocal(local, t);
+        if (local === w.self || ownArrays.has(local)) {
+          return readLocal(local, t);
+        }
         if (w.boxed.has(local)) {
           const tmp = temp(t);
           return "(block (result " + ref + ") (local.set " + tmp + " " +

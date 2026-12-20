@@ -3514,8 +3514,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     seen.push(e);
     const all = (es: Expr[]) => es.every((x) => still(x, m, k, reads, seen));
     const plain = (x: Expr) =>
-      x.ty !== undefined && ["int", "sized", "byte", "bool", "float",
-        "float32", "bytes"].includes(prune(x.ty).k);
+      x.ty !== undefined &&
+      ["int", "sized", "byte", "bool", "float", "float32", "bytes"].includes(
+        prune(x.ty).k,
+      );
     switch (e.k) {
       case "int":
       case "float":
@@ -3529,11 +3531,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "binary":
         return plain(e.l) && plain(e.r) && all([e.l, e.r]);
       case "if":
-        return all(e.else === undefined ? [e.cond, e.then] : [
-          e.cond,
-          e.then,
-          e.else,
-        ]);
+        return all(
+          e.else === undefined ? [e.cond, e.then] : [
+            e.cond,
+            e.then,
+            e.else,
+          ],
+        );
       case "match": {
         const scrut = e.scrut;
         const or = e.arms.length === 2 && e.arms[1].pat.k === "wild" &&

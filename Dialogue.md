@@ -2368,3 +2368,21 @@ sign before every number and one without after them. A float key of a
 crit-bit tree now has one set of bits for every NaN, the greatest, so
 that every NaN is one key and the last, as every NaN is one key of a
 `[K:V]`, and the test puts in `-nan` beside `nan` to say so.
+
+"Make wasmtime faster at regex": core's RegExp is a backtracking engine,
+and for each of the four patterns it tried every one of the million
+places in the text, each time setting up anew, though each pattern can
+only begin with one of a few letters. Before that, it made a table of
+where each of the million characters begins, though each was a byte.
+Now a pattern, as it is compiled, gets the bytes that a match can begin
+with, when every way from its start takes a literal or a set first, and
+a search skips the rest; text that is ASCII with no CR before a LF is
+read a byte a character, with no table; and a place tried makes no new
+arrays. It is all in core, which both compilers take as it is. regex
+took 8.2 times C's time in wasmtime and takes 1.5, and 0.7 in V8, less
+than C's `regex.h`.
+
+Then, from the session that started this one, Dan asked that stage0's
+formatting be fixed: GitHub's check of it had failed on every push since
+the wordcount change. `deno fmt` changed only how 25 lines of `check.ts`
+and `emit.ts` are laid out, and the check is now run before each push.

@@ -161,7 +161,7 @@ way took.
 | mandelbrot | 56 ms | 1.1x | 1.1x | 1.0x | 1.0x | 1.0x | 1.1x | 102x | 53x | 67x |
 | fannkuch | 147 ms | 2.5x | 1.4x | 1.2x | 1.1x | 1.1x | 1.4x | 23x | 53x | 63x |
 | stringbuild | 49 ms | 5.9x | 4.2x | 1.0x | 0.5x | 0.3x | 2.3x | 4.1x | 3.8x | 3.1x |
-| regex | 73 ms | 8.2x | 4.2x | 3.4x | 1.3x | 1.0x | 0.3x | 2.4x | 1.7x | 1.9x |
+| regex | 72 ms | 1.5x | 0.7x | 3.4x | 1.3x | 1.0x | 0.3x | 2.4x | 1.7x | 1.9x |
 
 Starting a program that does nothing: 3.53 ms C, 4.52 ms tsugi in
 wasmtime, 0.12 ms tsugi in V8, 3.25 ms Swift, 4.36 ms Go, 4.08 ms Rust,
@@ -190,8 +190,9 @@ were timed at `wordcount` again after `m[k] = (m[k] ?? 0) + 1` was made
 to look for `k` once, at `fannkuch` after `a[i] = v` in a loop was
 made to ask no more whether anything else holds `a`, at `nbody` after
 `a[k].f = v` was made to ask no more of `a` and `a[k]` either, at
-`sort` after a lambda given to core was made to be called by name, and
-at `wordcount` after a count found was put in place.
+`sort` after a lambda given to core was made to be called by name, at
+`wordcount` after a count found was put in place, and at `regex` after
+a search was made to try only where a match can begin.
 
 Times of one run and the next differ by as much as a fifth: an earlier
 run had `fib` at 150 ms in C and 540 ms in wasmtime. V8 runs every task
@@ -310,10 +311,15 @@ runs between them, and 2.6 otherwise.
   whole each time, and 400,000 numbers took 24 s, until a variable given
   more by `++=` was made to keep room at the end of its bytes to grow
   into: 0.10 s now.
-- `regex` is 4.2 times C's time in V8 and 8.2 in wasmtime, near Swift's
-  `Regex`, 3.4. tsugi's `RegExp` backtracks and in its default mode
-  reads characters, not bytes. Node, whose engine compiles a pattern to
-  machine code, takes a third of the time of C with `regex.h`.
+- `regex` is 0.7 times C's time in V8 and 1.5 in wasmtime, where Swift's
+  `Regex` is 3.4. tsugi's `RegExp` backtracks and in its default mode
+  reads characters, not bytes. It was 4.2 and 8.2 until a search was
+  made to try only where the first byte is one that a match can begin
+  with, which most patterns say, and to read text that is ASCII with no
+  CR before a LF a byte a unit, with no table of where each of a million
+  units begins made for each search; and to make no new arrays for each
+  place it tries. Node, whose engine compiles a pattern to machine code,
+  takes a third of the time of C with `regex.h`.
 - Go takes from half of C's time to twice it, and Rust from a tenth to
   1.3 times. Rust's `sort_unstable` takes a tenth of the time of C's
   `qsort`, which calls a function to compare each pair; its `nbody` and
@@ -336,8 +342,9 @@ runs between them, and 2.6 otherwise.
   `re` are C, which is why those are its nearest.
 - Ruby is 1.7 to 133 times C's time, and Perl 1.9 to 175. Where the
   work is the library's, written in C, they are near C and faster than
-  tsugi in wasmtime: Ruby's `json` 1.7, both at `regex` and
-  `stringbuild` from 1.7 to 3.8, and Ruby's `sort` 2.6. Where it is the
+  tsugi in wasmtime: Ruby's `json` 1.7, both at `stringbuild`, 3.8 and
+  3.1, and Ruby's `sort` 2.6; at `regex`, 1.7 and 1.9, they are near
+  it. Where it is the
   language's own, calls and arithmetic, they are as slow as Python or
   slower: Ruby 28 at `fib` and 133 at `nbody`, Perl 123 and 161. Perl's
   `JSON::PP`, written in Perl, takes 37 times C's time.

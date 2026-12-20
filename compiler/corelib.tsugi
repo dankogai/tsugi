@@ -17643,6 +17643,9 @@ struct RxProgram {
   .newline:I64,
   .notEmpty:I64,
   .limit:I64,
+  // The bytes that a unit where a match begins can begin with, by byte;
+  // empty if it could be any.
+  .firsts:[Bool] = [],
 }
 
 // A pattern as a tree. A set is pairs of the first and the last code
@@ -20768,7 +20771,72 @@ let rxCompile(p:RxParsed):RxProgram {
     newline: p.parser.newline,
     notEmpty: p.parser.notEmpty,
     limit: p.parser.limit,
+    firsts: rxFirsts(c.op, c.x, c.y, c.lits, c.sets, p.bytesMode),
   }
+}
+
+// The bytes that a match can begin with, by byte: what the first unit of
+// each way from the start takes, where each takes one by a literal or a
+// set; or none, if one of them could take anything, or could take none,
+// or does anything else first but save where it is or choose a way.
+let rxFirsts(
+  op:[I64],
+  x:[I64],
+  y:[I64],
+  lits:[Bytes],
+  sets:[[I64]],
+  bytesMode:Bool,
+):[Bool] {
+  var firsts = array(256, { _ in false })
+  var seen = array(op.count, { _ in false })
+  var ways = [0]
+  while ways.count > 0 {
+    let pc = ways.pop()
+    if seen[pc] { continue }
+    seen[pc] = true
+    let o = op[pc]
+    if o == rxSplit {
+      ways.push(x[pc])
+      ways.push(y[pc])
+    } else if o == rxCheck {
+      ways.push(y[pc])
+      ways.push(pc + 1)
+    } else if o == rxJump {
+      ways.push(x[pc])
+    } else if o == rxSave || o == rxMark || o == rxKeep || o == rxDepth {
+      ways.push(pc + 1)
+    } else if o == rxLit && y[pc] <= 1 {
+      let g = lits[x[pc]]
+      if g.count == 0 { return [] }
+      let b = I64(g[0])
+      firsts[b] = true
+      // In any case: the text\'s A to Z are taken as a to z.
+      if y[pc] == 1 && b >= 97 && b <= 122 { firsts[b - 32] = true }
+    } else if o == rxSet && y[pc] == 0 {
+      let r = sets[x[pc]]
+      var k = 0
+      while k < r.count {
+        var b = r[k]
+        let last = r[k + 1]
+        while b <= last && b < 256 && (bytesMode || b < 128) {
+          firsts[b] = true
+          b += 1
+        }
+        // A code point past ASCII begins with one of these.
+        if !bytesMode && last >= 128 {
+          var lead = 0xC0
+          while lead < 256 {
+            firsts[lead] = true
+            lead += 1
+          }
+        }
+        k += 2
+      }
+    } else {
+      return []
+    }
+  }
+  firsts
 }
 
 // `RegExp(source, switches)`: `source` compiled, or why it cannot be.
@@ -20835,7 +20903,10 @@ let regexpLiteral(source:Bytes, switches:Bytes):RegExp {
 struct RxRun {
   .program:RxProgram,
   .text:Bytes,
+  // Where each unit begins, and then where the last ends; none if `plain`,
+  // where each is a byte.
   .starts:[I64],
+  .plain:Bool = false,
   .n:I64,
   .regs:[I64],
   .trail:[I64] = [],
@@ -20887,12 +20958,12 @@ let rxGiveUp(limit:I64):I64 {
 }
 
 // Where each unit of `text` begins, and then where the last ends.
-let rxStarts(text:Bytes, bytesMode:Bool):[I64] {
+let rxStarts(text:Bytes):[I64] {
   var out:[I64] = []
   var i = 0
   while i < text.count {
     out.push(i)
-    i = if bytesMode { i + 1 } else { graphemeEnd(text, i) }
+    i = graphemeEnd(text, i)
   }
   out.push(text.count)
   out
@@ -20903,19 +20974,41 @@ let rxStarts(text:Bytes, bytesMode:Bool):[I64] {
 let rxRunOf<T:Matchable>(re:RegExp, s:T):RxRun {
   let p = re._program
   var text = s._text
-  if !p.bytesMode && !utf8AllValid(text) { text = utf8Repaired(text) }
-  let starts = rxStarts(text, p.bytesMode)
+  let plain = p.bytesMode || rxPlain(text)
+  if !plain && !utf8AllValid(text) { text = utf8Repaired(text) }
+  let starts = if plain { [] } else { rxStarts(text) }
   RxRun {
     program: p,
     text: text,
     starts: starts,
-    n: starts.count - 1,
+    plain: plain,
+    n: if plain { text.count } else { starts.count - 1 },
     regs: array(p.registers, { k in 0 - 1 }),
     callout: re._callout,
   }
 }
 
+// Whether each character of `text` is a byte: it is ASCII, with no CR
+// before a LF.
+let rxPlain(text:Bytes):Bool {
+  var i = 0
+  while i < text.count {
+    let b = I64(text[i])
+    if b >= 0x80 || b == 13 && i + 1 < text.count && I64(text[i + 1]) == 10 {
+      return false
+    }
+    i += 1
+  }
+  true
+}
+
 extend RxRun {
+  // Where unit `k` begins.
+  let .at(k:I64):I64 { if .plain { k } else { .starts[k] } }
+
+  // How many units the text is.
+  let .units():I64 { if .plain { .text.count } else { .starts.count - 1 } }
+
   var .set(r:I64, v:I64) {
     .trail.push(r)
     .trail.push(.regs[r])
@@ -21011,7 +21104,7 @@ extend RxRun {
 
   // The code point unit `k` begins with.
   let .first(k:I64):I64 {
-    let i = .starts[k]
+    let i = .at(k)
     if .program.bytesMode { I64(.text[i]) } else { utf8At(.text, i) }
   }
 
@@ -21019,8 +21112,8 @@ extend RxRun {
   // by default "\\n", and "\\r\\n" as one character.
   let .lineEnd(k:I64):I64 {
     let nl = .program.newline
-    let i = .starts[k]
-    let j = .starts[k + 1]
+    let i = .at(k)
+    let j = .at(k + 1)
     if nl == 0 { return if I64(.text[j - 1]) == 10 { 1 } else { 0 } }
     let c = I64(.text[i])
     var crlf = false
@@ -21065,8 +21158,8 @@ extend RxRun {
     var u = k
     while j < g.count {
       if u >= .n { return 0 - 1 }
-      let a = .starts[u]
-      let b = .starts[u + 1]
+      let a = .at(u)
+      let b = .at(u + 1)
       let c = I64(.text[a])
       if b - a == 1 && c < 128 && !(how == 2 && c == 73) {
         let low = if c >= 65 && c <= 90 { c + 32 } else { c }
@@ -21090,8 +21183,15 @@ extend RxRun {
   // Whether unit `k` is `g`, or, if `fold`, `g` but for the case of ASCII
   // letters; `g` then has none that are capitals.
   let .unitIs(k:I64, g:Bytes, fold:Bool):Bool {
-    let i = .starts[k]
-    if .starts[k + 1] - i != g.count { return false }
+    if .plain {
+      // Each unit a byte.
+      if g.count != 1 { return false }
+      var b = I64(.text[k])
+      if fold && b >= 65 && b <= 90 { b += 32 }
+      return b == I64(g[0])
+    }
+    let i = .at(k)
+    if .at(k + 1) - i != g.count { return false }
     var j = 0
     while j < g.count {
       var b = I64(.text[i + j])
@@ -21105,10 +21205,10 @@ extend RxRun {
   // Whether the `len` units at `b` are those at `a`.
   let .same(a:I64, b:I64, len:I64, fold:Bool):Bool {
     if b + len > .n { return false }
-    let i = .starts[a]
-    let j = .starts[b]
-    let size = .starts[a + len] - i
-    if .starts[b + len] - j != size { return false }
+    let i = .at(a)
+    let j = .at(b)
+    let size = .at(a + len) - i
+    if .at(b + len) - j != size { return false }
     var k = 0
     while k < size {
       var c = I64(.text[i + k])
@@ -21469,15 +21569,24 @@ extend RxRun {
     let size = (.program.groups + 1) * 2
     .backtracks = 0
     .lastMark = nil
+    let firsts = .program.firsts
     while start <= .n {
+      if firsts.count > 0 {
+        // No match begins where the first byte is none it can begin with.
+        while start < .n && !firsts[I64(.text[.at(start)])] {
+          start += 1
+        }
+        if start == .n { return nil }
+      }
       .from = from
       var k = 0
       while k < .regs.count {
         .regs[k] = 0 - 1
         k += 1
       }
-      .trail = []
-      .stack = []
+      // What a try that failed leaves of these is none, as a rule.
+      if .trail.count > 0 { .trail = [] }
+      if .stack.count > 0 { .stack = [] }
       if .frameGroup.count > 0 {
         .calls = []
         .frameGroup = []
@@ -21492,7 +21601,7 @@ extend RxRun {
         .acceptCalls = []
         .accepted = []
       }
-      .n = .starts.count - 1
+      .n = .units()
       if .markName.count > 0 {
         .markName = []
         .markPos = []
@@ -21505,7 +21614,7 @@ extend RxRun {
       let end = .run(0, start, 0)
       if end >= 0 {
         .regs[1] = end
-        .n = .starts.count - 1
+        .n = .units()
         let k = .markName.count
         if k > 0 { .lastMark = .some(.markName[k - 1]) }
         return .some(.regs.slice(0, size))
@@ -21522,7 +21631,7 @@ extend RxRun {
 
   // The text of units `a` up to `b`.
   let .piece(a:I64, b:I64):Bytes {
-    .text.slice(.starts[a], .starts[b])
+    .text.slice(.at(a), .at(b))
   }
 }
 

@@ -1,0 +1,56 @@
+// A search tries only where the first byte is one a match can begin with,
+// when each way from the start takes a unit by a literal or a set first;
+// and text that is ASCII with no CR before a LF is read a byte a unit,
+// with no table of where each unit begins. What is found is as before.
+
+// Every match of `p` in `s`, where each begins, or why it is not a
+// pattern.
+let all(p:Bytes, sw:Bytes, s:Bytes) {
+  match RegExp(p, sw) {
+    .ok(re) => {
+      var found:[Bytes] = []
+      for m in re.matchAll(s) {
+        found.push(m.index.toText().bytes ++ ':' ++ m.text)
+      }
+      say((p ++ ' ' ++ found.joined(separator: ' ')).escape())
+    }
+    .err(why) => say('error: ' ++ why),
+  }
+}
+
+let main() {
+  let text = 'karisu katosu kaka mene nomo zelapo pola kakarito su'
+  // Literals, alternations, sets and repeats first.
+  all('ka(ri|to)+su', '', text)
+  all('[mn][eo] [mn][eo]', '', text)
+  all('(ze|po)[a-z]*la', '', text)
+  all('(su|me)(no|ha)', '', 'sumeno meha suha')
+  all('a*b', '', 'aab b cab')
+  all('(?:x|y)?z', '', 'xz yz z w')
+  // What can be empty, or begins with anything, is tried everywhere.
+  all('a?', '', 'bab')
+  all('.o', '', 'go to')
+  all('[^a]b', '', 'ab cb')
+  all('\\bto', '', 'to toto')
+  all('(?=k)ka', '', 'kaka')
+  // In any case.
+  all('KA', 'i', 'ka Ka kA KA')
+  all('[K]a', 'i', 'ka Ka')
+  // Past ASCII: a set, a literal, and text read by its characters.
+  all('[\xce\xb1-\xcf\x89]+', '', 'abc \xce\xb1\xce\xb2 \xce\xb4')
+  all('\xc3\xa9', '', 'caf\xc3\xa9 \xc3\xa9')
+  all('e\xcc\x81', '', 'cafe\xcc\x81 e')
+  all('o', '', 'a\r\no\r\nob')
+  all('\\R', '', 'a\r\nb\nc')
+  // Bytes, not characters.
+  all('\xc3\xa9', 'b', 'caf\xc3\xa9 \xc3\xa9')
+  all('[\\x80-\\xff]', 'b', 'a\xc3\xa9')
+  // Where it ends, and at the end.
+  all('b$', '', 'ab ab')
+  all('x', '', '')
+  match RegExp('(su|me)(no|ha)', '') {
+    .ok(re) => say(re.replaceAll('sumeno meha suha', with: '$2-$1')),
+    .err(why) => say('error: ' ++ why),
+  }
+}
+main()

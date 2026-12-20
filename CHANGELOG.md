@@ -91,6 +91,14 @@ that a program has to be changed too; this file will say how.
   that byte, with `bytesFill`, a new function of the runtime's, and
   copies only the parts. wordcount of benchmark/general took 0.37 s in
   wasmtime and takes 0.34.
+- **A RegExp search tries only where a match can begin**: when each way
+  from the start of a pattern takes a unit by a literal or a set first,
+  the bytes a match can begin with are found as it is compiled, and a
+  search skips any other. Text that is ASCII with no CR before a LF, and
+  any text in bytes mode, is read a byte a unit, with no table of where
+  each unit begins; and a search makes no new arrays for each place it
+  tries. regex of benchmark/general took 8.2 times C's time in wasmtime
+  and takes 1.5; in V8, 0.7 rather than 4.2.
 
 ## 0.4.2, 2026-12-19
 

@@ -1,0 +1,23 @@
+ka(ri|to)+su 0:karisu 7:katosu
+[mn][eo] [mn][eo] 21:ne no
+(ze|po)[a-z]*la 29:zela 36:pola
+(su|me)(no|ha) 2:meno 7:meha 12:suha
+a*b 0:aab 4:b 7:ab
+(?:x|y)?z 0:xz 3:yz 6:z
+a? 0: 1:a 2: 3:
+.o 0:go 3:to
+[^a]b 3:cb
+\\bto 0:to 3:to
+(?=k)ka 0:ka 2:ka
+KA 0:ka 3:Ka 6:kA 9:KA
+[K]a 0:ka 3:Ka
+[\xce\xb1-\xcf\x89]+ 4:\xce\xb1\xce\xb2 7:\xce\xb4
+\xc3\xa9 3:\xc3\xa9 5:\xc3\xa9
+e\xcc\x81 3:e\xcc\x81
+o 2:o 4:o
+\\R 1:\r\n 3:\n
+\xc3\xa9 3:\xc3\xa9 6:\xc3\xa9
+[\\x80-\\xff] 1:\xc3 2:\xa9
+b$ 4:b
+x 
+suno-me ha-me ha-su

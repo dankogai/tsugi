@@ -154,7 +154,7 @@ way took.
 | nbody | 46 ms | 3.7x | 1.8x | 2.4x | 1.1x | 0.5x | 1.6x | 79x | 133x | 161x |
 | binarytrees | 287 ms | 0.4x | 0.2x | 1.8x | 0.6x | 1.2x | 0.4x | 7.4x | 6.5x | 14x |
 | sort | 89 ms | 3.0x | 1.6x | 1.2x | 0.8x | 0.1x | 4.5x | 6.3x | 2.6x | 4.4x |
-| wordcount | 46 ms | 7.9x | 7.6x | 10x | 2.0x | 1.3x | 9.8x | 39x | 33x | 33x |
+| wordcount | 45 ms | 7.4x | 7.5x | 10x | 2.0x | 1.3x | 9.8x | 39x | 33x | 33x |
 | json | 216 ms | 4.8x | 2.1x | 4.3x | 1.8x | 0.7x | 0.4x | 3.8x | 1.7x | 37x |
 | sieve | 202 ms | 3.5x | 2.6x | 1.8x | 1.0x | 1.0x | 1.3x | 1.1x | 25x | 66x |
 | spectralnorm | 46 ms | 3.8x | 1.7x | 1.2x | 1.0x | 0.7x | 1.6x | 81x | 99x | 175x |
@@ -189,8 +189,9 @@ and C's times were within a tenth of one run and the next. C and tsugi
 were timed at `wordcount` again after `m[k] = (m[k] ?? 0) + 1` was made
 to look for `k` once, at `fannkuch` after `a[i] = v` in a loop was
 made to ask no more whether anything else holds `a`, at `nbody` after
-`a[k].f = v` was made to ask no more of `a` and `a[k]` either, and at
-`sort` after a lambda given to core was made to be called by name.
+`a[k].f = v` was made to ask no more of `a` and `a[k]` either, at
+`sort` after a lambda given to core was made to be called by name, and
+at `wordcount` after a count found was put in place.
 
 Times of one run and the next differ by as much as a fifth: an earlier
 run had `fib` at 150 ms in C and 540 ms in wasmtime. V8 runs every task
@@ -240,7 +241,7 @@ runs between them, and 2.6 otherwise.
   `malloc` and `free` a node at a time. A tree of a `recursive struct`
   with two optional children, which makes every node as the others do,
   takes 0.37 s in wasmtime, 1.3 times C's.
-- `wordcount` is 7.6 times C's time in V8 and 7.9 in wasmtime, where
+- `wordcount` is 7.5 times C's time in V8 and 7.4 in wasmtime, where
   Node is 9.8 and Swift 10, Go 2.0 and Rust 1.3. It was 11 and 39 until
   `Bytes.splitted` and `joined` were made faster. `splitted` looked for
   each separator with `findFrom`, which gave an optional for each piece
@@ -254,8 +255,14 @@ runs between them, and 2.6 otherwise.
   `counts[w] ?? 0` to make no optional there; and `next() >> 16`, a
   shift by a count written out, made one instruction rather than a call
   that works out Swift's smart shift. Counting the words took 0.19 s in
-  wasmtime, and takes 0.11. The rest is making two million words of
-  Bytes and splitting them out again, each piece an array of its own.
+  wasmtime, and takes 0.11. It was then 7.6 and 7.9 until a word found
+  again had its count put where it is, `counts` no longer given to
+  `mapPut` in a box made for each, and `joined` made its Bytes full of
+  a separator of one byte, which then needs no copying: 0.37 s in
+  wasmtime, and 0.34 now. The rest is making two million words of Bytes
+  and splitting them out again, each piece an array of its own, which
+  wasmtime takes some 5 ns to make: no one thing costs much more than
+  another.
 - `json` is 2.1 times C's time in V8, half of Swift's 4.3, and 4.8 in
   wasmtime. It was 7.4 and 36 until a float as text was made faster.
   Each was written by the long way, of exact decimal digits of 2^e

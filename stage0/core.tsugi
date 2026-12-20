@@ -6771,6 +6771,16 @@ let joinAll(parts:[Bytes], sep:Bytes):Bytes {
   if parts.count == 1 { return parts[0] }
   var n = sep.count * (parts.count - 1)
   for p in parts { n = n + p.count }
+  // A separator of one byte is in place already, everywhere it goes.
+  if sep.count == 1 {
+    let out = bytesFill(n, sep[0])
+    var at = 0
+    for p in parts {
+      bytesCopy(out, at, p)
+      at = at + p.count + 1
+    }
+    return out
+  }
   let out = bytesNew(n)
   var at = 0
   var i = 0

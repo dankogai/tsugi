@@ -68,6 +68,16 @@ that a program has to be changed too; this file will say how.
   wasmtime takes much longer over a call through a closure than over
   one by name. sort of benchmark/general took 0.65 s in wasmtime and
   takes 0.27; the compiler builds itself 6% faster.
+- **`m[k] = (m[k] ?? 0) + 1` puts a count found where it is**: when the
+  map holds numbers, the new value is worked out first, an entry that
+  is there takes it in place, and only a new key goes to `mapPut`, so a
+  map that is a top-level variable is no longer put in a box for each.
+  `mapFind` and `mapValueOr` are no longer lent a map whose key core
+  hashes, as they reach nothing of the program's.
+- **`joined` with a separator of one byte** makes its Bytes full of
+  that byte, with `bytesFill`, a new function of the runtime's, and
+  copies only the parts. wordcount of benchmark/general took 0.37 s in
+  wasmtime and takes 0.34.
 
 ## 0.4.2, 2026-12-19
 

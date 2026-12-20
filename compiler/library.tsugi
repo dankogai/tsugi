@@ -9741,6 +9741,7 @@ let intrinsics:[Bytes:Intrinsic] = [
   // what `joined` makes its result in, at once. Nothing else is let change
   // Bytes, and these only Bytes that nothing else has seen.
   \'bytesNew\': Intrinsic { params: [.intTy], ret: .bytesTy },
+  \'bytesFill\': Intrinsic { params: [.intTy, .byteTy], ret: .bytesTy },
   \'bytesCopy\': Intrinsic {
     params: [.bytesTy, .intTy, .bytesTy],
     ret: .unitTy,
@@ -15848,9 +15849,10 @@ e) {
       _ => { return nil }
     }
     let mapTy = m.ty ?? return nil
-    match ast.prune(mapTy) {
+    let value = match ast.prune(mapTy) {
       .adtTy(name, args, _) => {
         if name != \'core.Dict\' || !coreHashed(args[0]) { return nil }
+        ast.prune(args[1])
       }
       _ => { return nil }
     }
@@ -15890,24 +15892,64 @@ e) {
       callee: std(pos, \'mapFind\'),
       args: [copy(m), copy(k)],
     )
+    let kind = ast.kind(value)
+    var given:Bytes? = nil
+    if kind == \'int\' || kind == \'sized\' || kind == \'float\' ||
+      kind == \'float32\' {
+      given = .some(\'%n\' ++ .copies.toText().bytes)
+      .copies += 1
+    }
     let put = ast.Node.callExpr(
       callee: std(pos, \'mapPut\'),
       args: [
         ast.expr(pos: m.pos, node: .inoutExpr(e: m)),
         k,
         variable(pos, entry),
-        v,
+        if let n = given { variable(pos, n) } else { v },
       ],
     )
-    .some(
-      .blockExpr(
-        stmts: [
-          letStmt(pos, entry, ast.expr(pos: pos, node: find), false),
-          exprStmt(pos, ast.expr(pos: pos, node: put)),
-        ],
-        tail: nil,
+    var stmts = [letStmt(pos, entry, ast.expr(pos: pos, node: find), false)]
+    if given == nil {
+      stmts.push(exprStmt(pos, ast.expr(pos: pos, node: put)))
+      return .some(.blockExpr(stmts: stmts, tail: nil))
+    }
+    let n = given ?? \'\'
+    // A number, which is worked out first: the entry that is there takes it
+    // where it is, and `m` is given to `mapPut` only for a new one.
+    stmts.push(
+      ast.stmt(
+        pos: pos,
+        node: .letStmt(
+          name: n,
+          ann: .some(.namedType(pos: pos, name: ast.showType(value))),
+          init: v,
+          mut: false,
+        ),
       ),
     )
+    let values = ast.expr(
+      pos: pos,
+      node: .fieldExpr(e: copy(m), name: \'allValues\', namePos: pos),
+    )
+    let there = ast.Node.assignExpr(
+      target: ast.expr(
+        pos: pos,
+        node: .indexExpr(e: values, i: variable(pos, entry)),
+      ),
+      value: variable(pos, n),
+    )
+    let found = ast.Node.binaryExpr(
+      op: \'>=\',
+      l: variable(pos, entry),
+      r: ast.expr(pos: pos, node: .intExpr(text: \'0\')),
+    )
+    let choose = ast.Node.ifExpr(
+      cond: ast.expr(pos: pos, node: found),
+      then: ast.expr(pos: pos, node: there),
+      otherwise: .some(ast.expr(pos: pos, node: put)),
+    )
+    stmts.push(exprStmt(pos, ast.expr(pos: pos, node: choose)))
+    .some(.blockExpr(stmts: stmts, tail: nil))
   }
 
   // `mapSet(var m, k, v)`. A map that is not a variable, as what a call
@@ -22355,6 +22397,9 @@ export extend Machine {
       return .unit
     }
     if d == \'%bytesNew\' { return .bytes(bytesNew(intOf(a))) }
+    if d == \'%bytesFill\' {
+      return .bytes(bytesFill(intOf(a), Byte(intOf(given[1]))))
+    }
     if d == \'%bytesCopy\' {
       bytesCopy(bytesOf(a), intOf(given[1]), bytesOf(given[2]))
       return .unit

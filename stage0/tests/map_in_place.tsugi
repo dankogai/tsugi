@@ -1,0 +1,39 @@
+// `m[k] = v` that reads `m[k]`, where `m` holds numbers: `v` is worked out
+// first, and an entry that is there takes it where it is; only a new key
+// is given to `mapPut`. A map of anything else is as before. And `joined`
+// with a separator of one byte, which is in place before the parts are.
+var counts:[Bytes:I64] = [:]
+for w in ['a', 'b', 'a', 'c', 'a', 'b'] { counts[w] = (counts[w] ?? 0) + 1 }
+print(counts['a'] ?? 0, ' ', counts['b'] ?? 0, ' ', counts['c'] ?? 0, '\n')
+
+// A value whose type is that of the map's, not of what is written.
+var small:[Bytes:U8] = [:]
+for w in ['x', 'y', 'x'] { small[w] = small[w] == nil ? 1 : 200 }
+print(small['x'] ?? 0, ' ', small['y'] ?? 0, '\n')
+
+var halves:[I64:F64] = [:]
+for i in 0 ..< 6 { halves[i % 2] = (halves[i % 2] ?? 0.5) * 2.0 }
+print(halves[0] ?? 0.0, ' ', halves[1] ?? 0.0, '\n')
+
+// A copy taken before keeps what it held.
+let before = counts
+counts['a'] = (counts['a'] ?? 0) + 10
+print(before['a'] ?? 0, ' ', counts['a'] ?? 0, '\n')
+
+// In a function, and a map of Bytes.
+let local() {
+  var m:[I64:I64] = [:]
+  for i in 0 ..< 10 { m[i % 3] = (m[i % 3] ?? 0) + i }
+  print(m[0] ?? 0, ' ', m[1] ?? 0, ' ', m[2] ?? 0, '\n')
+  var names:[I64:Bytes] = [:]
+  for i in 0 ..< 4 { names[i % 2] = (names[i % 2] ?? '') ++ 'z' }
+  print(names[0] ?? '', ' ', names[1] ?? '', '\n')
+}
+local()
+
+let parts = ['ka', '', 'ri', 'to']
+print('[', parts.joined(separator: ' '), ']\n')
+print('[', parts.joined(separator: ', '), ']\n')
+print('[', parts.joined(separator: ''), ']\n')
+print('[', ['solo'].joined(separator: '-'), ']\n')
+print('[', ['', ''].joined(separator: '-'), ']\n')

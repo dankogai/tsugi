@@ -1085,6 +1085,7 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   // what `joined` makes its result in, at once. Nothing else is let change
   // Bytes, and these only Bytes that nothing else has seen.
   bytesNew: { params: [INT], ret: BYTES },
+  bytesFill: { params: [INT, BYTE], ret: BYTES },
   bytesCopy: { params: [BYTES, INT, BYTES], ret: UNIT },
   // What the eval library unwinds with: `raise(why)` leaves every function
   // up to the nearest `catching(f)`, which hands back `why`, or '' if `f`
@@ -3430,6 +3431,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       callee: std(pos, "mapFind"),
       args: [copy(m), copy(k)],
     };
+    const value = prune(map.args[1]);
+    const given = ["int", "sized", "float", "float32"].includes(value.k)
+      ? "%n" + copies++
+      : undefined;
     const put: Expr = {
       k: "call",
       pos,
@@ -3438,18 +3443,62 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         { k: "inout", pos: m.pos, e: m },
         k,
         { k: "var", pos, name: entry },
-        v,
+        given === undefined ? v : { k: "var", pos, name: given },
       ],
     };
-    return {
-      k: "block",
+    const stmts: Stmt[] = [
+      { k: "let", pos, name: entry, init: find, mut: false },
+    ];
+    if (given === undefined) {
+      stmts.push({ k: "expr", pos, e: put, semi: true });
+      return { k: "block", pos, stmts, tail: undefined };
+    }
+    // A number, which is worked out first: the entry that is there takes
+    // it where it is, and `m` is given to `mapPut` only for a new one.
+    stmts.push({
+      k: "let",
       pos,
-      stmts: [
-        { k: "let", pos, name: entry, init: find, mut: false },
-        { k: "expr", pos, e: put, semi: true },
-      ],
-      tail: undefined,
+      name: given,
+      ann: { k: "name", pos, name: showType(value), args: [] },
+      init: v,
+      mut: false,
+    });
+    const there: Expr = {
+      k: "assign",
+      pos,
+      target: {
+        k: "index",
+        pos,
+        e: {
+          k: "field",
+          pos,
+          e: copy(m),
+          name: "allValues",
+          namePos: pos,
+        },
+        i: { k: "var", pos, name: entry },
+      },
+      value: { k: "var", pos, name: given },
     };
+    stmts.push({
+      k: "expr",
+      pos,
+      e: {
+        k: "if",
+        pos,
+        cond: {
+          k: "binary",
+          pos,
+          op: ">=",
+          l: { k: "var", pos, name: entry },
+          r: { k: "int", pos, text: "0" },
+        },
+        then: there,
+        else: put,
+      },
+      semi: true,
+    });
+    return { k: "block", pos, stmts, tail: undefined };
   }
 
   // Whether working out `e`, which has been checked, surely changes no

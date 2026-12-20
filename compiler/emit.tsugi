@@ -1797,6 +1797,22 @@ let plainTy(t:ast.Type):Bool {
     k == 'float' || k == 'float32' || k == 'bytes'
 }
 
+// Whether `direct` is one of core's that read a map, given the map `t`,
+// whose key core hashes and compares: it then reaches nothing of the
+// program's.
+let mapReader(direct:Bytes, t:ast.Type):Bool {
+  if direct != 'core.mapFind' && direct != 'core.mapValueOr' &&
+    direct != 'core.mapValueAt' {
+    return false
+  }
+  match t {
+    .adtTy(name, args, _) => {
+      name == 'core.Dict' && plainTy(ast.opened(args[0]))
+    }
+    _ => false,
+  }
+}
+
 // The place `e` is in, under the fields it reads, and how many fields.
 let underFields(e:ast.Expr):(ast.Expr, I64) {
   var to = e
@@ -2229,7 +2245,9 @@ extend Code {
       }
       return .lent(e, t)
     }
-    if still && !.reachable(e) { return (.value(e), '') }
+    if still && (!.reachable(e) || mapReader(name, t)) {
+      return (.value(e), '')
+    }
     if mine { return (.owned(e), '') }
     .during(.value(e), t, '65536')
   }

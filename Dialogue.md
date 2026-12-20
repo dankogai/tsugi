@@ -2331,3 +2331,16 @@ parameter is a call of the lambda's function by name; `sortValues`,
 given `by` in turn, has one too. `sort` took 0.65 s in wasmtime and
 takes 0.27, and the compiler, which has 16 such instances, builds
 itself 6% faster.
+
+"Make wasmtime faster at wordcount": this time no one thing cost much
+more than another. Timed phase by phase, making the words took 121 ms,
+joining them 60, splitting them 71 and counting them 123. Neither the
+checks, nor calls, nor `array.copy`, nor the collector was the cost;
+making a small array was, some 5 ns each, of which a word needs four.
+Three fixes came to about 5%, and "take the 5% fixes" had them made: a
+count found again is put where it is, and only a new word goes to
+`mapPut`, so `counts` is no longer put in a box for each word; `mapFind`
+and `mapValueOr` are no longer lent `counts`; and `joined` with a
+separator of one byte makes Bytes full of it, with a new function of
+the runtime's, `bytesFill`, and copies only the words. wordcount took
+0.37 s in wasmtime and takes 0.34.

@@ -358,6 +358,12 @@ ose
   (func $%rt.bytesNew (param $n i64) (result (ref $Bytes))
     (array.new_default $Bytes (i32.wrap_i64 (local.get $n))))
 
+  ;; Bytes of $n, each $b: what joined is made in when its separator is a
+  ;; single byte, which is then in place already.
+  (func $%rt.bytesFill (param $n i64) (param $b i64) (result (ref $Bytes))
+    (array.new $Bytes (i32.wrap_i64 (local.get $b))
+      (i32.wrap_i64 (local.get $n))))
+
   ;; All of $src copied into $dst from place $at on.
   (func $%rt.bytesCopy (param $dst (ref $Bytes)) (param $at i64)
       (param $src (ref $Bytes))

@@ -2045,6 +2045,9 @@ export extend Machine {
       return .unit
     }
     if d == '%bytesNew' { return .bytes(bytesNew(intOf(a))) }
+    if d == '%bytesFill' {
+      return .bytes(bytesFill(intOf(a), Byte(intOf(given[1]))))
+    }
     if d == '%bytesCopy' {
       bytesCopy(bytesOf(a), intOf(given[1]), bytesOf(given[2]))
       return .unit

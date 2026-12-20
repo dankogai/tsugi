@@ -1808,9 +1808,20 @@ export function emit(program: Program, info: Info): string {
         }
         return lent();
       }
-      if (still && !reachable(e)) return [value(e), ""];
+      if (still && (!reachable(e) || mapReader(direct, t))) {
+        return [value(e), ""];
+      }
       if (self) return [owned(e), ""];
       return during(value(e), t, 65536);
+    }
+
+    // Whether `direct` is one of core's that read a map, given the map
+    // `t`, whose key core hashes and compares: it then reaches nothing of
+    // the program's.
+    function mapReader(direct: string | undefined, t: Type): boolean {
+      return (direct === "core.mapFind" || direct === "core.mapValueOr" ||
+        direct === "core.mapValueAt") && t.k === "adt" &&
+        t.name === "core.Dict" && plainTy(opened(t.args[0]));
     }
 
     // The value at the place `e`, about to be changed: one that nothing

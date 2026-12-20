@@ -26,4 +26,12 @@ let main() {
   say(evens.step)
   for i in evens { print(i) }
   say('')
+  // Ranges wider than the greatest Int64, and the step of the least.
+  say((I64::min..<0).stride(by: I64::min).toArray())
+  say((I64::min...I64::max).stride(by: I64::min).toArray())
+  say((I64::min...I64::max).stride(by: I64::max).count)
+  say((0...I64::max).stride(by: I64::max).toArray())
+  say((I64::min...I64::max).stride(by: 1).count)
+  for i in (I64::min...I64::max).stride(by: I64::min) { print(i, ' ') }
+  say('')
 }

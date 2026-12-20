@@ -2229,3 +2229,12 @@ reading the variable makes its array as long as its value, if it is
 not, and keeps that. Both checkers mark such variables and both
 emitters give them the room. The 400,000 take 0.10 s, and `stringbuild`
 uses `++=` again, as Swift and JS use `+=`.
+
+"Fix the stride trap on I64::min": `Stride.count` took the size of a
+step as `0 - step`, which traps for the least Int64, and counted from
+`Range.count`, which stops at the greatest Int64, so that
+`(0...I64::max).stride(by: I64::max)` came to one integer rather than
+two. It counts now in UInt64s, from how far the last of the range is
+from the first and how far a step goes, 2^63 for the least Int64:
+`(I64::min..<0).stride(by: I64::min)` is `[-1]`, and
+`(I64::min...I64::max).stride(by: I64::min)` is `[I64::max, -1]`.

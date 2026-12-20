@@ -6377,13 +6377,20 @@ extend Range<I:Strideable> {
 }
 
 extend Stride<I:Strideable> {
-  // How many integers a walk comes to.
+  // How many integers a walk comes to: `Int64::max`, if there are more.
+  // How far the last is from the first, and how far a step goes, are
+  // UInt64s: a range of Int64 can be wider than the greatest Int64, and
+  // the step of the least Int64 goes 2^63.
   let .count:I64 {
-    let n = .range.count
-    if n == 0 { return 0 }
-    let size = if .step < 0 { 0 - .step } else { .step }
-    // The step of the least Int64 has no size, and is past any range.
-    if size < 0 { 1 } else { (n - 1) / size + 1 }
+    let r = .range
+    if r.isEmpty { return 0 }
+    let last = if r.closed { r.upperBound } else {
+      r.upperBound.advanced(by: -1)
+    }
+    let span = U64::fromI64(r.lowerBound.distance(to: last))
+    let size = U64::fromI64(if .step < 0 { 0 &- .step } else { .step })
+    let steps = span / size
+    if steps >= U64::fromI64(I64::max) { I64::max } else { steps.i64 + 1 }
   }
 
   let .isEmpty:Bool { .range.isEmpty }

@@ -1,0 +1,951 @@
+// Crit-bit trees: maps and sets whose keys are kept in the order of their
+// bits, after Dan Kogai's swift-critbittree.
+//
+//   use { CBTDict, CBTSet, CBADict, CBASet } from './modules/critBitTree.tsugi'
+//
+//   var t = CBTDict<Text, I64>()
+//   t["pear"] = .some(3)
+//   t.set("apple", 5)
+//   t                          // ["apple": 5, "pear": 3], in order
+//   t.withPrefix("ap")         // ["apple": 5], sharing t's nodes
+//
+// A crit-bit tree is a binary tree with a key at each leaf. Each branch holds
+// the first bit at which the keys of its two sides differ, its critical bit:
+// those whose bit there is 0 go left and those whose bit is 1 right. A
+// lookup follows the key's own bits down to one leaf, and compares once.
+//
+// There are two of each:
+//
+// - `CBTDict` and `CBTSet` are trees of nodes, which nothing changes once
+//   they are made. A change makes the nodes from the root to its leaf anew
+//   and shares the rest, so a copy costs nothing and two copies that are
+//   changed apart still share all they have in common.
+// - `CBADict` and `CBASet` hold the same tree in arrays: the keys and values
+//   in the order they were put in, and the branches beside them. A copy
+//   that is changed copies them whole, as an array is copied, and they
+//   remember the order the keys came in, `insertionOrder()`.
+//
+// A key is a `CritBitKey`: every integer and float type, `Bool`, `Bytes`
+// and `Text` are, and a type of one's own can be.
+
+// What the key of a crit-bit tree has: its bits, the first the most
+// significant, and where two keys first differ. Two keys are one key when
+// no bit of them differs.
+export trait CritBitKey: Equatable {
+  // How many bits it has. Past them every bit is 0.
+  let .critBitCount:I64
+  // The bit at the place `at`, from 0.
+  let .critBit(at:I64):Bool
+  // The first place where its bits and those of `b` differ, or `nil` where
+  // none does.
+  let .firstDifferingBit(b:Self):I64?
+}
+
+// ---- Keys ----
+
+// The zeros above the highest bit that is set: 0 for a negative x, 64 for
+// 0.
+let leadingZeros(x:I64):I64 {
+  if x == 0 { return 64 }
+  var y = x
+  var n = 0
+  if y & ~0xffffffff == 0 {
+    n += 32
+    y = y << 32
+  }
+  if y & ~0xffffffffffff == 0 {
+    n += 16
+    y = y << 16
+  }
+  if y & ~0xffffffffffffff == 0 {
+    n += 8
+    y = y << 8
+  }
+  if y & ~0xfffffffffffffff == 0 {
+    n += 4
+    y = y << 4
+  }
+  if y & ~0x3fffffffffffffff == 0 {
+    n += 2
+    y = y << 2
+  }
+  if y & ~0x7fffffffffffffff == 0 { n += 1 }
+  n
+}
+
+// Bit `at` of the 64 of `k`, the first the highest, taken without a sign.
+let bitOf(k:I64, at:I64):Bool {
+  at >= 0 && at < 64 && (k >> (63 - at)) & 1 == 1
+}
+
+let differingBit(a:I64, b:I64):I64? {
+  if a == b { return nil }
+  .some(leadingZeros(a ~ b))
+}
+
+// An Int64 as 64 bits in the order of the numbers: the sign bit turned
+// over puts the negative ones first.
+let signedBits(x:I64):I64 { x ~ (1 << 63) }
+
+// A float as 64 bits in IEEE 754's total order: -nan, -inf, ..., -0.0, +0.0,
+// ..., +inf, +nan.
+let floatBits(bits:I64):I64 { if bits < 0 { ~bits } else { bits ~ (1 << 63) } }
+
+extend I64:CritBitKey {
+  let .critBitCount:I64 { 64 }
+  let .critBit(at:I64):Bool { bitOf(signedBits(self), at) }
+  let .firstDifferingBit(b:I64):I64? { differingBit(self, b) }
+}
+
+extend I32:CritBitKey {
+  let .critBitCount:I64 { 64 }
+  let .critBit(at:I64):Bool { bitOf(signedBits(I64(self)), at) }
+  let .firstDifferingBit(b:I32):I64? { differingBit(I64(self), I64(b)) }
+}
+
+extend I16:CritBitKey {
+  let .critBitCount:I64 { 64 }
+  let .critBit(at:I64):Bool { bitOf(signedBits(I64(self)), at) }
+  let .firstDifferingBit(b:I16):I64? { differingBit(I64(self), I64(b)) }
+}
+
+extend I8:CritBitKey {
+  let .critBitCount:I64 { 64 }
+  let .critBit(at:I64):Bool { bitOf(signedBits(I64(self)), at) }
+  let .firstDifferingBit(b:I8):I64? { differingBit(I64(self), I64(b)) }
+}
+
+extend U64:CritBitKey {
+  let .critBitCount:I64 { 64 }
+  let .critBit(at:I64):Bool { bitOf(.i64, at) }
+  let .firstDifferingBit(b:U64):I64? { differingBit(.i64, b.i64) }
+}
+
+extend U32:CritBitKey {
+  let .critBitCount:I64 { 64 }
+  let .critBit(at:I64):Bool { bitOf(.i64, at) }
+  let .firstDifferingBit(b:U32):I64? { differingBit(.i64, b.i64) }
+}
+
+extend U16:CritBitKey {
+  let .critBitCount:I64 { 64 }
+  let .critBit(at:I64):Bool { bitOf(.i64, at) }
+  let .firstDifferingBit(b:U16):I64? { differingBit(.i64, b.i64) }
+}
+
+extend U8:CritBitKey {
+  let .critBitCount:I64 { 64 }
+  let .critBit(at:I64):Bool { bitOf(.i64, at) }
+  let .firstDifferingBit(b:U8):I64? { differingBit(.i64, b.i64) }
+}
+
+extend F64:CritBitKey {
+  let .critBitCount:I64 { 64 }
+  let .critBit(at:I64):Bool { bitOf(floatBits(.toBits()), at) }
+  let .firstDifferingBit(b:F64):I64? {
+    differingBit(floatBits(.toBits()), floatBits(b.toBits()))
+  }
+}
+
+extend F32:CritBitKey {
+  let .critBitCount:I64 { 64 }
+  let .critBit(at:I64):Bool { bitOf(floatBits(F64(self).toBits()), at) }
+  let .firstDifferingBit(b:F32):I64? {
+    differingBit(floatBits(F64(self).toBits()), floatBits(F64(b).toBits()))
+  }
+}
+
+extend Bool:CritBitKey {
+  let .critBitCount:I64 { 1 }
+  let .critBit(at:I64):Bool { at == 0 && self }
+  let .firstDifferingBit(b:Bool):I64? { if self == b { nil } else { .some(0) } }
+}
+
+// Bytes have 9 bits a byte: one that says a byte is there, then its 8. So
+// 'ab' comes before 'abc', and 'a' and 'a\0' are two keys.
+let bytesBit(s:Bytes, at:I64):Bool {
+  let i = at / 9
+  if at < 0 || i >= s.count { return false }
+  let r = at % 9
+  r == 0 || (I64(s[i].u8) >> (8 - r)) & 1 == 1
+}
+
+let bytesDifferingBit(a:Bytes, b:Bytes):I64? {
+  let n = if a.count < b.count { a.count } else { b.count }
+  var i = 0
+  while i < n {
+    let x = I64(a[i].u8) ~ I64(b[i].u8)
+    if x != 0 { return .some(i * 9 + 1 + leadingZeros(x) - 56) }
+    i += 1
+  }
+  if a.count == b.count { return nil }
+  .some(n * 9)
+}
+
+extend Bytes:CritBitKey {
+  let .critBitCount:I64 { .count * 9 }
+  let .critBit(at:I64):Bool { bytesBit(self, at) }
+  let .firstDifferingBit(b:Bytes):I64? { bytesDifferingBit(self, b) }
+}
+
+// A Text has the bits of its UTF-8, so its order is that of the code
+// points.
+extend Text:CritBitKey {
+  let .critBitCount:I64 { .bytes.count * 9 }
+  let .critBit(at:I64):Bool { bytesBit(.bytes, at) }
+  let .firstDifferingBit(b:Text):I64? { bytesDifferingBit(.bytes, b.bytes) }
+}
+
+// Whether `k` begins with the bits of `p`: whether they differ nowhere
+// before the end of `p`.
+let hasPrefix<K:CritBitKey>(k:K, p:K):Bool {
+  if let d = k.firstDifferingBit(p) { return d >= p.critBitCount }
+  true
+}
+
+// ---- What every map and set of the module has ----
+
+// `x` as it is written inside an array: a Text in quotes.
+let quoted<T:Textable>(x:T):Bytes {
+  let b = [x].toText().bytes
+  b.slice(1, b.count - 1)
+}
+
+// `[k: v, k: v]`, as a `[K:V]` is written.
+let entriesText<K:Textable, V:Textable, S:Sequence<(key:K, value:V)>>(
+  s:S,
+):Text {
+  var out = '['
+  for (k, v) in s {
+    if out.count > 1 { out = out ++ ', ' }
+    out = out ++ quoted(k) ++ ': ' ++ quoted(v)
+  }
+  Text::fromUTF8(if out.count == 1 { '[:]' } else { out ++ ']' })!
+}
+
+// `[x:, y:]`, as a `[T:]` is written.
+let elementsText<T:Textable, S:Sequence<T>>(s:S):Text {
+  var out = '['
+  for x in s {
+    if out.count > 1 { out = out ++ ', ' }
+    out = out ++ quoted(x) ++ ':'
+  }
+  Text::fromUTF8(if out.count == 1 { '[:]' } else { out ++ ']' })!
+}
+
+let dictOf<K:Hashable, V, S:Sequence<(key:K, value:V)>>(s:S):[K:V] {
+  var d:[K:V] = [:]
+  for (k, v) in s { d[k] = v }
+  d
+}
+
+let setOf<T:Hashable, S:Sequence<T>>(s:S):[T:] {
+  var out:[T:] = [:]
+  for x in s { out.push(x) }
+  out
+}
+
+// ---- CBT: a tree of nodes ----
+
+// A tree of `.leaf`s and `.branch`es, or `nil`, the empty one. A branch
+// holds its critical bit, how many leaves are under it, and its two sides:
+// that of the keys whose bit is 0, and that of those whose bit is 1.
+export recursive union CBTNode<K, V> {
+  .leaf(K, V),
+  .branch(I64, I64, CBTNode<K, V>, CBTNode<K, V>),
+  nil,
+}
+
+let cbtCount<K, V>(n:CBTNode<K, V>):I64 {
+  match n {
+    .leaf(_, _) => 1,
+    .branch(_, c, _, _) => c,
+    nil => 0,
+  }
+}
+
+let cbtBranch<K, V>(
+  bit:I64,
+  zero:CBTNode<K, V>,
+  one:CBTNode<K, V>,
+):CBTNode<K, V> {
+  .branch(bit, cbtCount(zero) + cbtCount(one), zero, one)
+}
+
+// The leaf that the bits of `k` lead to from `n`.
+let cbtNearest<K:CritBitKey, V>(n:CBTNode<K, V>, k:K):CBTNode<K, V> {
+  var at = n
+  while true {
+    if let .branch(bit, _, zero, one) = at {
+      at = if k.critBit(at: bit) { one } else { zero }
+    } else {
+      return at
+    }
+  }
+  at
+}
+
+// `n` with `k` given the value `v`, where `k` differs first from the key
+// that it leads to at `bit`, or is that key where `bit` is -1.
+let cbtPut<K:CritBitKey, V>(
+  n:CBTNode<K, V>,
+  k:K,
+  v:V,
+  bit:I64,
+):CBTNode<K, V> {
+  if let .branch(b, c, zero, one) = n {
+    if bit < 0 || b < bit {
+      let n = if bit < 0 { c } else { c + 1 }
+      if k.critBit(at: b) {
+        return .branch(b, n, zero, cbtPut(one, k, v, bit))
+      }
+      return .branch(b, n, cbtPut(zero, k, v, bit), one)
+    }
+  }
+  if bit < 0 { return .leaf(k, v) }
+  let leaf:CBTNode<K, V> = .leaf(k, v)
+  if k.critBit(at: bit) {
+    cbtBranch(bit, n, leaf)
+  } else {
+    cbtBranch(bit, leaf, n)
+  }
+}
+
+// `n` without the leaf that `k` leads to, which is there.
+let cbtTake<K:CritBitKey, V>(n:CBTNode<K, V>, k:K):CBTNode<K, V> {
+  if let .branch(b, c, zero, one) = n {
+    if k.critBit(at: b) {
+      if let .leaf(_, _) = one { return zero }
+      return .branch(b, c - 1, zero, cbtTake(one, k))
+    }
+    if let .leaf(_, _) = zero { return one }
+    return .branch(b, c - 1, cbtTake(zero, k), one)
+  }
+  nil
+}
+
+// The node under which every key begins with `p`.
+let cbtPrefixed<K:CritBitKey, V>(n:CBTNode<K, V>, p:K):CBTNode<K, V> {
+  let width = p.critBitCount
+  var at = n
+  while true {
+    if let .branch(bit, _, zero, one) = at {
+      if bit >= width { break }
+      at = if p.critBit(at: bit) { one } else { zero }
+    } else {
+      break
+    }
+  }
+  if let .leaf(k, _) = cbtNearest(at, p) {
+    if hasPrefix(k, p) { return at }
+  }
+  nil
+}
+
+let cbtFirst<K, V>(n:CBTNode<K, V>, last:Bool):(key:K, value:V)? {
+  var at = n
+  while true {
+    match at {
+      .branch(_, _, zero, one) => {
+        at = if last { one } else { zero }
+      },
+      .leaf(k, v) => return .some((key: k, value: v)),
+      nil => return nil,
+    }
+  }
+  nil
+}
+
+// The entries under `n` in the order of their keys.
+let cbtIterator<K, V>(n:CBTNode<K, V>):Iterator<(key:K, value:V)> {
+  var stack:[CBTNode<K, V>] = [n]
+  Iterator({
+    while stack.count > 0 {
+      match stack.pop() {
+        .branch(_, _, zero, one) => {
+          stack.push(one)
+          stack.push(zero)
+        },
+        .leaf(k, v) => return .some((key: k, value: v)),
+        nil => {},
+      }
+    }
+    nil
+  })
+}
+
+// A map whose keys are kept in the order of their bits:
+// `CBTDict<Text, I64>()`, or `CBTDict(entries: ["b": 2, "a": 1])`.
+export struct CBTDict<K, V> { .root:CBTNode<K, V> = nil }
+
+export extend CBTDict<K:CritBitKey, V> {
+  // `CBTDict(entries: ["b": 2, "a": 1])`, of any sequence of keys with their
+  // values: a `[K:V]` or another map.
+  let ::fromEntries<S:Sequence<(key:K, value:V)>>(entries:S):CBTDict<K, V> {
+    var t = CBTDict<K, V>()
+    for (k, v) in entries { t.set(k, v) }
+    t
+  }
+
+  // How many keys it has.
+  let .count:I64 { cbtCount(.root) }
+  let .isEmpty:Bool { cbtCount(.root) == 0 }
+
+  // `t[k]`, `.some(v)` or `nil`; `t[k] = v` sets it, and `t[k] = nil` takes
+  // the key out.
+  var ([k:K]):V? {
+    get {
+      if let .leaf(key, v) = cbtNearest(.root, k) {
+        if key.firstDifferingBit(k) == nil { return .some(v) }
+      }
+      nil
+    }
+    set {
+      if let v = newValue {
+        .set(k, v)
+      } else {
+        .remove(k)
+      }
+    }
+  }
+
+  // Sets the value of `k`, and says whether the key is new.
+  var .set(k:K, v:V):Bool {
+    if let .leaf(key, _) = cbtNearest(.root, k) {
+      if let bit = key.firstDifferingBit(k) {
+        .root = cbtPut(.root, k, v, bit)
+        return true
+      }
+      .root = cbtPut(.root, k, v, -1)
+      return false
+    }
+    .root = .leaf(k, v)
+    true
+  }
+
+  let .has(k:K):Bool {
+    if let .leaf(key, _) = cbtNearest(.root, k) {
+      return key.firstDifferingBit(k) == nil
+    }
+    false
+  }
+
+  // Takes the key out, and says whether it was there.
+  var .remove(k:K):Bool {
+    if !.has(k) { return false }
+    .root = cbtTake(.root, k)
+    true
+  }
+
+  // The entry of the least key and that of the greatest.
+  let .first:(key:K, value:V)? { cbtFirst(.root, false) }
+  let .last:(key:K, value:V)? { cbtFirst(.root, true) }
+
+  // The entries whose keys begin with `p`, which share the nodes of this
+  // one: `t.withPrefix("ap")` of Text keys.
+  let .withPrefix(p:K):CBTDict<K, V> { CBTDict(cbtPrefixed(.root, p)) }
+
+  // The keys, as a set in the same order.
+  let .keys():CBTSet<K> {
+    var s = CBTSet<K>()
+    for (k, _) in self { s.push(k) }
+    s
+  }
+  let .values():[V] { self.map { $0.value } }
+
+  // Both, with `f(k, v, w)` for a key of both.
+  let .merged(n:CBTDict<K, V>, resolver:(K, V, V):V):CBTDict<K, V> {
+    var t = self
+    t.merge(n, resolver)
+    t
+  }
+  var .merge(n:CBTDict<K, V>, resolver:(K, V, V):V) {
+    for (k, w) in n {
+      if let v = self[k] {
+        .set(k, resolver(k, v, w))
+      } else {
+        .set(k, w)
+      }
+    }
+  }
+  let ::(infix <|)(lhs:CBTDict<K, V>, rhs:CBTDict<K, V>):CBTDict<K, V> {
+    lhs.merged(rhs) { k, v, w in w }
+  }
+  let ::(infix |>)(lhs:CBTDict<K, V>, rhs:CBTDict<K, V>):CBTDict<K, V> {
+    lhs.merged(rhs) { k, v, w in v }
+  }
+}
+
+export extend CBTDict<K:CritBitKey + Hashable, V> {
+  // The same entries in a `[K:V]`, in the order of the keys.
+  let .toDict():[K:V] { dictOf(self) }
+}
+
+extend CBTDict<K:CritBitKey, V>:Sequence<(key:K, value:V)> {
+  let .iterator():Iterator<(key:K, value:V)> { cbtIterator(.root) }
+}
+
+extend CBTDict<K:CritBitKey, V:Equatable>:Equatable {
+  let .equals(b:CBTDict<K, V>):Bool {
+    if .count != b.count { return false }
+    let i = b.iterator()
+    for (k, v) in self {
+      if let e = i.next() {
+        if k.firstDifferingBit(e.key) != nil || v != e.value { return false }
+      }
+    }
+    true
+  }
+}
+
+extend CBTDict<K:CritBitKey + Textable, V:Textable>:Textable {
+  let .toText():Text { entriesText(self) }
+}
+
+// A set whose elements are kept in the order of their bits:
+// `CBTSet<I64>()`, or `CBTSet(elements: [3, 1, 2])`.
+export struct CBTSet<T> { .dict:CBTDict<T, ()> = CBTDict<T, ()>() }
+
+export extend CBTSet<T:CritBitKey> {
+  // `CBTSet(elements: [3, 1, 2])`, of any sequence.
+  let ::fromElements<S:Sequence<T>>(elements:S):CBTSet<T> {
+    var s = CBTSet<T>()
+    for x in elements { s.push(x) }
+    s
+  }
+
+  let .count:I64 { .dict.count }
+  let .isEmpty:Bool { .dict.isEmpty }
+  let .has(x:T):Bool { .dict.has(x) }
+  // Puts `x` in, and says whether it was not there.
+  var .push(x:T):Bool { .dict.set(x, ()) }
+  var .insert(x:T):Bool { .dict.set(x, ()) }
+  var .remove(x:T):Bool { .dict.remove(x) }
+  let .first:T? { .dict.first?.key }
+  let .last:T? { .dict.last?.key }
+  let .withPrefix(p:T):CBTSet<T> { CBTSet(.dict.withPrefix(p)) }
+
+  let .union(t:CBTSet<T>):CBTSet<T> {
+    var s = self
+    for x in t { s.push(x) }
+    s
+  }
+  let .intersection(t:CBTSet<T>):CBTSet<T> {
+    var s = CBTSet<T>()
+    for x in self {
+      if t.has(x) { s.push(x) }
+    }
+    s
+  }
+  let .difference(t:CBTSet<T>):CBTSet<T> {
+    var s = self
+    for x in t { s.remove(x) }
+    s
+  }
+  let .symmetricDifference(t:CBTSet<T>):CBTSet<T> {
+    var s = self
+    for x in t {
+      if !s.remove(x) { s.push(x) }
+    }
+    s
+  }
+  let .isSubset(t:CBTSet<T>):Bool { self.every { t.has($0) } }
+  // `s + t` and `s - t`, as of a `[T:]`.
+  let .plus(t:CBTSet<T>):CBTSet<T> { .union(t) }
+  let .minus(t:CBTSet<T>):CBTSet<T> { .difference(t) }
+}
+
+export extend CBTSet<T:CritBitKey + Hashable> {
+  // The same elements in a `[T:]`, in their order.
+  let .toSet():[T:] { setOf(self) }
+}
+
+extend CBTSet<T:CritBitKey>:Sequence<T> {
+  let .iterator():Iterator<T> {
+    let i = cbtIterator(.dict.root)
+    Iterator({ i.next()?.key })
+  }
+}
+
+extend CBTSet<T:CritBitKey>:Equatable {
+  let .equals(b:CBTSet<T>):Bool {
+    if .count != b.count { return false }
+    let i = b.iterator()
+    for x in self {
+      if let y = i.next() {
+        if x.firstDifferingBit(y) != nil { return false }
+      }
+    }
+    true
+  }
+}
+
+extend CBTSet<T:CritBitKey + Hashable>:Hashable {
+  let .hashValue:I64 { setOf(self).hashValue }
+}
+
+extend CBTSet<T:CritBitKey + Textable>:Textable {
+  let .toText():Text { elementsText(self) }
+}
+
+// ---- CBA: the tree in arrays ----
+
+// A map whose keys are kept in the order of their bits, in arrays:
+// `CBADict<Text, I64>()`, or `CBADict(entries: ["b": 2, "a": 1])`.
+//
+// The keys and the values are in slots, in the order they came in; a key
+// that is taken out leaves its slot empty, `live` false. The branches are
+// at the same place in `bits`, `zeros` and `ones`: the critical bit, and
+// what is on each side. What is on a side, and `root`, is a branch where it
+// is 0 or more, and the slot `~p` where it is less: a leaf.
+export struct CBADict<K, V> {
+  .slotKeys:[K] = [],
+  .slotValues:[V] = [],
+  .live:[Bool] = [],
+  .bits:[I64] = [],
+  .zeros:[I64] = [],
+  .ones:[I64] = [],
+  .root:I64 = -1,
+  .count:I64 = 0,
+}
+
+export extend CBADict<K:CritBitKey, V> {
+  let ::fromEntries<S:Sequence<(key:K, value:V)>>(entries:S):CBADict<K, V> {
+    var t = CBADict<K, V>()
+    for (k, v) in entries { t.set(k, v) }
+    t
+  }
+
+  let .isEmpty:Bool { .count == 0 }
+
+  // The slot that the bits of `k` lead to; there is a key.
+  let .nearest(k:K):I64 {
+    var p = .root
+    while p >= 0 {
+      p = if k.critBit(at: .bits[p]) { .ones[p] } else { .zeros[p] }
+    }
+    ~p
+  }
+
+  // The slot of `k`, or -1.
+  let .slot(k:K):I64 {
+    if .count == 0 { return -1 }
+    let i = .nearest(k)
+    if .slotKeys[i].firstDifferingBit(k) == nil { i } else { -1 }
+  }
+
+  var ([k:K]):V? {
+    get {
+      let i = .slot(k)
+      if i < 0 { nil } else { .some(.slotValues[i]) }
+    }
+    set {
+      if let v = newValue {
+        .set(k, v)
+      } else {
+        .remove(k)
+      }
+    }
+  }
+
+  let .has(k:K):Bool { .slot(k) >= 0 }
+
+  // Sets the value of `k`, and says whether the key is new. A key that is
+  // there keeps its slot.
+  var .set(k:K, v:V):Bool {
+    if .count == 0 {
+      .clear()
+      .push(k, v)
+      .root = ~0
+      return true
+    }
+    let i = .nearest(k)
+    if let bit = .slotKeys[i].firstDifferingBit(k) {
+      .push(k, v)
+      let leaf = ~(.slotKeys.count - 1)
+      // The link to change: from `parent`, on its side `one`, or the root.
+      var parent = -1
+      var one = false
+      var p = .root
+      while p >= 0 && .bits[p] < bit {
+        parent = p
+        one = k.critBit(at: .bits[p])
+        p = if one { .ones[p] } else { .zeros[p] }
+      }
+      let b = .bits.count
+      .bits.push(bit)
+      if k.critBit(at: bit) {
+        .zeros.push(p)
+        .ones.push(leaf)
+      } else {
+        .zeros.push(leaf)
+        .ones.push(p)
+      }
+      .link(parent, one, b)
+      return true
+    }
+    .slotValues[i] = v
+    false
+  }
+
+  var .push(k:K, v:V) {
+    .slotKeys.push(k)
+    .slotValues.push(v)
+    .live.push(true)
+    .count += 1
+  }
+
+  var .link(parent:I64, one:Bool, to:I64) {
+    if parent < 0 {
+      .root = to
+    } else if one {
+      .ones[parent] = to
+    } else {
+      .zeros[parent] = to
+    }
+  }
+
+  var .clear() {
+    .slotKeys = []
+    .slotValues = []
+    .live = []
+    .bits = []
+    .zeros = []
+    .ones = []
+    .root = -1
+    .count = 0
+  }
+
+  // Takes the key out, and says whether it was there. The slot is left
+  // empty, and its branch unused, until they outnumber the keys; then the
+  // arrays are made anew of the keys that are left, in their order.
+  var .remove(k:K):Bool {
+    if .count == 0 { return false }
+    var grand = -1
+    var grandOne = false
+    var parent = -1
+    var one = false
+    var p = .root
+    while p >= 0 {
+      grand = parent
+      grandOne = one
+      parent = p
+      one = k.critBit(at: .bits[p])
+      p = if one { .ones[p] } else { .zeros[p] }
+    }
+    let i = ~p
+    if .slotKeys[i].firstDifferingBit(k) != nil { return false }
+    .live[i] = false
+    .count -= 1
+    if .count == 0 {
+      .clear()
+      return true
+    }
+    let other = if one { .zeros[parent] } else { .ones[parent] }
+    .link(grand, grandOne, other)
+    if .slotKeys.count > 2 * .count + 8 {
+      let c = .compacted()
+      .slotKeys = c.slotKeys
+      .slotValues = c.slotValues
+      .live = c.live
+      .bits = c.bits
+      .zeros = c.zeros
+      .ones = c.ones
+      .root = c.root
+    }
+    true
+  }
+
+  // The same entries with no empty slot, in their order.
+  let .compacted():CBADict<K, V> {
+    var t = CBADict<K, V>()
+    var i = 0
+    while i < .slotKeys.count {
+      if .live[i] { t.set(.slotKeys[i], .slotValues[i]) }
+      i += 1
+    }
+    t
+  }
+
+  // The entries in the order their keys were first put in.
+  let .insertionOrder():[(key:K, value:V)] {
+    var out:[(key:K, value:V)] = []
+    var i = 0
+    while i < .slotKeys.count {
+      if .live[i] { out.push((key: .slotKeys[i], value: .slotValues[i])) }
+      i += 1
+    }
+    out
+  }
+
+  // The entry of the least key and that of the greatest.
+  let .first:(key:K, value:V)? { .end(false) }
+  let .last:(key:K, value:V)? { .end(true) }
+  let .end(last:Bool):(key:K, value:V)? {
+    if .count == 0 { return nil }
+    var p = .root
+    while p >= 0 { p = if last { .ones[p] } else { .zeros[p] } }
+    .some((key: .slotKeys[~p], value: .slotValues[~p]))
+  }
+
+  // The entries under `p`, in order.
+  let .walk(from:I64):Iterator<(key:K, value:V)> {
+    let t = self
+    var stack:[I64] = if .count == 0 { [] } else { [from] }
+    Iterator({
+      while stack.count > 0 {
+        let p = stack.pop()
+        if p < 0 {
+          return .some((key: t.slotKeys[~p], value: t.slotValues[~p]))
+        }
+        stack.push(t.ones[p])
+        stack.push(t.zeros[p])
+      }
+      nil
+    })
+  }
+
+  // The entries whose keys begin with `p`, in a new one.
+  let .withPrefix(prefix:K):CBADict<K, V> {
+    var out = CBADict<K, V>()
+    if .count == 0 { return out }
+    let width = prefix.critBitCount
+    var p = .root
+    while p >= 0 && .bits[p] < width {
+      p = if prefix.critBit(at: .bits[p]) { .ones[p] } else { .zeros[p] }
+    }
+    var q = p
+    while q >= 0 { q = .zeros[q] }
+    if !hasPrefix(.slotKeys[~q], prefix) { return out }
+    let i = .walk(p)
+    while let e = i.next() { out.set(e.key, e.value) }
+    out
+  }
+
+  let .keys():CBASet<K> {
+    var s = CBASet<K>()
+    for (k, _) in self { s.push(k) }
+    s
+  }
+  let .values():[V] { self.map { $0.value } }
+
+  let .merged(n:CBADict<K, V>, resolver:(K, V, V):V):CBADict<K, V> {
+    var t = self
+    t.merge(n, resolver)
+    t
+  }
+  var .merge(n:CBADict<K, V>, resolver:(K, V, V):V) {
+    for (k, w) in n {
+      if let v = self[k] {
+        .set(k, resolver(k, v, w))
+      } else {
+        .set(k, w)
+      }
+    }
+  }
+  let ::(infix <|)(lhs:CBADict<K, V>, rhs:CBADict<K, V>):CBADict<K, V> {
+    lhs.merged(rhs) { k, v, w in w }
+  }
+  let ::(infix |>)(lhs:CBADict<K, V>, rhs:CBADict<K, V>):CBADict<K, V> {
+    lhs.merged(rhs) { k, v, w in v }
+  }
+}
+
+export extend CBADict<K:CritBitKey + Hashable, V> {
+  let .toDict():[K:V] { dictOf(self) }
+}
+
+extend CBADict<K:CritBitKey, V>:Sequence<(key:K, value:V)> {
+  let .iterator():Iterator<(key:K, value:V)> { .walk(.root) }
+}
+
+extend CBADict<K:CritBitKey, V:Equatable>:Equatable {
+  let .equals(b:CBADict<K, V>):Bool {
+    if .count != b.count { return false }
+    let i = b.iterator()
+    for (k, v) in self {
+      if let e = i.next() {
+        if k.firstDifferingBit(e.key) != nil || v != e.value { return false }
+      }
+    }
+    true
+  }
+}
+
+extend CBADict<K:CritBitKey + Textable, V:Textable>:Textable {
+  let .toText():Text { entriesText(self) }
+}
+
+// A set whose elements are kept in the order of their bits, in arrays:
+// `CBASet<I64>()`, or `CBASet(elements: [3, 1, 2])`.
+export struct CBASet<T> { .dict:CBADict<T, ()> = CBADict<T, ()>() }
+
+export extend CBASet<T:CritBitKey> {
+  let ::fromElements<S:Sequence<T>>(elements:S):CBASet<T> {
+    var s = CBASet<T>()
+    for x in elements { s.push(x) }
+    s
+  }
+
+  let .count:I64 { .dict.count }
+  let .isEmpty:Bool { .dict.isEmpty }
+  let .has(x:T):Bool { .dict.has(x) }
+  var .push(x:T):Bool { .dict.set(x, ()) }
+  var .insert(x:T):Bool { .dict.set(x, ()) }
+  var .remove(x:T):Bool { .dict.remove(x) }
+  let .first:T? { .dict.first?.key }
+  let .last:T? { .dict.last?.key }
+  let .withPrefix(p:T):CBASet<T> { CBASet(.dict.withPrefix(p)) }
+  let .insertionOrder():[T] { .dict.insertionOrder().map { $0.key } }
+
+  let .union(t:CBASet<T>):CBASet<T> {
+    var s = self
+    for x in t { s.push(x) }
+    s
+  }
+  let .intersection(t:CBASet<T>):CBASet<T> {
+    var s = CBASet<T>()
+    for x in self {
+      if t.has(x) { s.push(x) }
+    }
+    s
+  }
+  let .difference(t:CBASet<T>):CBASet<T> {
+    var s = self
+    for x in t { s.remove(x) }
+    s
+  }
+  let .symmetricDifference(t:CBASet<T>):CBASet<T> {
+    var s = self
+    for x in t {
+      if !s.remove(x) { s.push(x) }
+    }
+    s
+  }
+  let .isSubset(t:CBASet<T>):Bool { self.every { t.has($0) } }
+  let .plus(t:CBASet<T>):CBASet<T> { .union(t) }
+  let .minus(t:CBASet<T>):CBASet<T> { .difference(t) }
+}
+
+export extend CBASet<T:CritBitKey + Hashable> {
+  let .toSet():[T:] { setOf(self) }
+}
+
+extend CBASet<T:CritBitKey>:Sequence<T> {
+  let .iterator():Iterator<T> {
+    let i = .dict.iterator()
+    Iterator({ i.next()?.key })
+  }
+}
+
+extend CBASet<T:CritBitKey>:Equatable {
+  let .equals(b:CBASet<T>):Bool { .dict.count == b.dict.count && .isSubset(b) }
+}
+
+extend CBASet<T:CritBitKey + Hashable>:Hashable {
+  let .hashValue:I64 { setOf(self).hashValue }
+}
+
+extend CBASet<T:CritBitKey + Textable>:Textable {
+  let .toText():Text { elementsText(self) }
+}

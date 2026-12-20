@@ -74,6 +74,8 @@ Each has a page beside it:
 | [prime.md](../modules/prime.md)                      | `n.isPrime`, `n.nextPrime`, `I64::primes()`  |
 | [csv.md](../modules/csv.md)                          | `CSV`: rows of fields, read and written     |
 | [semanticVersion.md](../modules/semanticVersion.md)  | `SemanticVersion`: versions, in order       |
+| [critBitTree.md](../modules/critBitTree.md)          | `CBTDict`, `CBTSet`, `CBADict`, `CBASet`: crit-bit trees, in order |
+| [hashTrie.md](../modules/hashTrie.md)                | `HashTrieDict`, `HashTrieSet`: CHAMP tries that share their copies |
 
 Structs, unions, enums and functions are types a program declares; the
 tour and the reference cover them.

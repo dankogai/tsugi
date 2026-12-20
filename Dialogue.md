@@ -2344,3 +2344,18 @@ and `mapValueOr` are no longer lent `counts`; and `joined` with a
 separator of one byte makes Bytes full of it, with a new function of
 the runtime's, `bytesFill`, and copies only the words. wordcount took
 0.37 s in wasmtime and takes 0.34.
+
+"I am tempted to implement CritBitTree and CHAMP for Tsugi", after
+`binarytrees` showed how little a small node costs: two modules, as
+`rational` and `bignum` are, since nothing in the compilers needs to
+change for them. A crit-bit tree comes in "two flavors, the real tree
+and tree stored in array. I want both": `CBTDict` and `CBTSet` are
+`recursive union` nodes, which nothing changes once they are made, so a
+change makes the nodes down to its key anew and a copy shares the rest;
+`CBADict` and `CBASet` keep the tree in arrays, with the keys in the
+order they came in. `HashTrieDict` and `HashTrieSet` are CHAMP tries of
+nodes of 32 places, whose shape is that of their keys alone. A key of
+a crit-bit tree is a `CritBitKey`, which says what its bits are: Bytes
+and Text have nine a byte, so that `'a'` comes before `'a\0'`. What the
+modules cannot have is `t[k] = v`: their subscript gives a `V?`, and is
+assigned one, `t[k] = .some(v)`, where a `[K:V]` takes a `V`.

@@ -298,7 +298,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - [`modules/`](../modules/README.md) has some to use:
   [fractions](../modules/rational.md), [floats of any
   precision](../modules/bignum.md), [primes](../modules/prime.md),
-  [CSV](../modules/csv.md) and [version numbers](../modules/semanticVersion.md)
+  [CSV](../modules/csv.md), [version numbers](../modules/semanticVersion.md),
+  [crit-bit trees](../modules/critBitTree.md) and
+  [hash tries](../modules/hashTrie.md)
 - `use { now():Float64, label(s:Float64):Text as stamp } from
   './clock.js'`, in a program built with `--js`: the functions of a
   [JavaScript module](JavaScript.md), each with the type the file gives

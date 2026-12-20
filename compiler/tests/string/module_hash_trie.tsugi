@@ -1,0 +1,86 @@
+// modules/hashTrie.tsugi, which bootstrap/test.sh puts beside the tests:
+// CHAMP hash tries, whose copies share what they have in common.
+use { HashTrieDict, HashTrieSet } from './modules/hashTrie.tsugi'
+
+var t = HashTrieDict<Text, I64>()
+t["pear"] = .some(3)
+t["apple"] = .some(5)
+say("0: ", t.set("apricot", 7), " ", t.set("apple", 6), " ", t.count)
+say("1: ", t["apple"], " ", t["fig"], " ", t.has("pear"), " ", t.isEmpty)
+let before = t
+t["pear"] = nil
+say("2: ", t.remove("fig"), " ", t.count, " ", before.count, " ",
+  before["pear"])
+say("3: ", t.toDict() == ["apple": 6, "apricot": 7], " ",
+  before.keys() == HashTrieSet(elements: ["pear", "apricot", "apple"]))
+let more = HashTrieDict(entries: ["fig": 1, "apple": 0])
+say("4: ", (before <| more)["apple"], " ", (before |> more)["apple"], " ",
+  (before <| more).count)
+say("5: ", before.merged(more) { k, v, w in v + w }["apple"])
+say("6: ", t == before, " ", HashTrieDict(entries: before.toDict()) == before)
+say("7: ", HashTrieDict(entries: [1: "one"]), " ", HashTrieDict<I64, I64>())
+let values = before.map { $0.value }
+say("8: ", before.values().reduce(0) { $0 + $1 }, " ", values.count)
+
+// Sets.
+let a = HashTrieSet(elements: [1, 2, 3, 4])
+let b = HashTrieSet(elements: [3, 4, 5])
+say("9: ", (a | b).toSet() == [1:, 2:, 3:, 4:, 5:], " ",
+  (a & b).toSet() == [3:, 4:], " ", (a - b).toSet() == [1:, 2:], " ",
+  (a ~ b).toSet() == [1:, 2:, 5:], " ", a + b == a | b)
+say("10: ", (a & b).isSubset(a), " ", b.isSubset(a), " ", a == a | a)
+var c = a
+say("11: ", c.push(9), " ", c.push(9), " ", c.remove(1), " ", c.count, " ",
+  a.count)
+say("12: ", [a:, HashTrieSet(elements: [4, 3, 2, 1]):].count, " ",
+  HashTrieSet(elements: ["x"]))
+
+// The shape is that of the keys alone: put in in another order, the same
+// keys make the same trie, which hands them out in the same order.
+var forward = HashTrieSet<I64>()
+var backward = HashTrieSet<I64>()
+for i in 0 ..< 3000 { forward.push(i * 7) }
+for i in 0 ..< 3000 { backward.push((2999 - i) * 7) }
+for i in 0 ..< 1000 { forward.remove(i * 21) }
+for i in 0 ..< 1000 { backward.remove(i * 21) }
+say("13: ", forward.count, " ", forward == backward, " ",
+  forward.toArray() == backward.toArray())
+
+// Keys whose hashes are alike are kept in lists past the last level.
+struct Poor { .n:I64 }
+extend Poor:Hashable { let .hashValue:I64 { .n % 3 } }
+var poor = HashTrieDict<Poor, I64>()
+for i in 0 ..< 30 { poor.set(Poor(i), i) }
+for i in 0 ..< 10 { poor.remove(Poor(i * 3)) }
+say("14: ", poor.count, " ", poor[Poor(4)], " ", poor[Poor(3)], " ",
+  poor.map { $0.value }.reduce(0) { $0 + $1 })
+
+// Many keys put in and taken out, against a [K:V], with copies kept on the
+// way: each is as it was when it was copied.
+var seed = 12345
+let random(n:I64):I64 {
+  seed = seed &* 6364136223846793005 &+ 1442695040888963407
+  ((seed >> 33) & 0x7fffffff) % n
+}
+var d:[I64:I64] = [:]
+var trie = HashTrieDict<I64, I64>()
+var copies:[(HashTrieDict<I64, I64>, [I64:I64])] = []
+var wrong = 0
+for step in 0 ..< 6000 {
+  let k = random(1000) - 500
+  if random(3) == 0 {
+    if trie.remove(k) != d.remove(k) { wrong += 1 }
+  } else {
+    let isNew = !d.has(k)
+    d[k] = step
+    if trie.set(k, step) != isNew { wrong += 1 }
+  }
+  if step % 500 == 0 { copies.push((trie, d)) }
+}
+say("15: ", wrong, " ", d.count, " ", trie.count, " ", trie.toDict() == d)
+for (ct, cd) in copies {
+  if ct.toDict() != cd || ct.count != cd.count { wrong += 1 }
+}
+say("16: ", wrong, " ", copies.count)
+for (k, _) in d { trie.remove(k) }
+say("17: ", trie.count, " ", trie, " ", trie == HashTrieDict<I64, I64>())

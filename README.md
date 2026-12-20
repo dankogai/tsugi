@@ -125,8 +125,9 @@ lambda calculus, the SKI combinators, and a Brainf*ck interpreter and
 compiler. The [modules](modules/README.md) folder has modules for a program
 to `use`, each with a page of its own: [fractions](modules/rational.md),
 [floating-point numbers of any precision](modules/bignum.md),
-[primes](modules/prime.md), [CSV](modules/csv.md) and [version
-numbers](modules/semanticVersion.md).
+[primes](modules/prime.md), [CSV](modules/csv.md), [version
+numbers](modules/semanticVersion.md), [crit-bit
+trees](modules/critBitTree.md) and [hash tries](modules/hashTrie.md).
 
 ## Design
 

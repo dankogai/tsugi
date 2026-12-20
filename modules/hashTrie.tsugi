@@ -1,0 +1,468 @@
+// Hash tries: maps and sets that share what two copies have in common, after
+// the CHAMP tries of Apple's swift-collections, `TreeDictionary` and
+// `TreeSet`.
+//
+//   use { HashTrieDict, HashTrieSet } from './modules/hashTrie.tsugi'
+//
+//   var t = HashTrieDict<Text, I64>()
+//   t["pear"] = .some(3)
+//   let u = t                  // costs nothing
+//   t["apple"] = .some(5)      // makes a few small nodes anew; u is as it was
+//
+// A hash trie is a tree of nodes of 32 places. The hash of a key, 5 bits at a
+// time, says the place at each level: a key is in the node where no other
+// key shares its place, and keys that share one go to a node below it. A
+// lookup is a few steps down by the hash, and one `==`.
+//
+// Nothing changes a node once it is made. A change makes the nodes on the
+// way to its key anew and shares the rest, so a copy costs nothing and two
+// copies that are changed apart still share all they have in common. The
+// shape depends on the keys alone, however they came in: CHAMP, the
+// Compressed Hash-Array Mapped Prefix-tree of Steindorfer and Vinju, keeps
+// a node's entries apart from its nodes, and brings a key that is left alone
+// in a node back up into the one above.
+//
+// The keys are `Hashable`, as those of a `[K:V]` are. They are handed out in
+// the order of their hashes, which is no order to count on.
+
+// The places of a node's entries are set in `dataMap`, and those of the
+// nodes below it in `nodeMap`; the entries and nodes are in the order of
+// their places. Past the last level, when all 64 bits of the hash have been
+// used, a node is a list of the keys whose hashes are alike, and its maps
+// are 0.
+export recursive struct HashTrieNode<K, V> {
+  .dataMap:I64 = 0,
+  .nodeMap:I64 = 0,
+  .keys:[K] = [],
+  .values:[V] = [],
+  .nodes:[HashTrieNode<K, V>] = [],
+}
+
+// `x >> n` with zeros let in at the top.
+let shiftedDown(x:I64, n:I64):I64 { (x >> n) & ((1 << (64 - n)) - 1) }
+
+// The hash of a key with its bits stirred, so that keys whose hashes differ
+// only high up differ in the first places too: SplitMix64's last steps.
+let stirred(h:I64):I64 {
+  var z = (h ~ shiftedDown(h, 30)) &* -4658895280553007687
+  z = (z ~ shiftedDown(z, 27)) &* -7723592293110705685
+  z ~ shiftedDown(z, 31)
+}
+
+// The bit of the place of the hash `h` at the level of `shift`: 5 bits of it,
+// or the last 4 with the sign again at a shift of 60. Past that, at a shift
+// of more than 60, a node is a list.
+let placeBit(h:I64, shift:I64):I64 { 1 << ((h >> shift) & 31) }
+
+// How many bits are set in a map: the index of a place among those below it.
+let popCount(x:I64):I64 {
+  var v = x - ((x >> 1) & 0x55555555)
+  v = (v & 0x33333333) + ((v >> 2) & 0x33333333)
+  v = (v + (v >> 4)) & 0x0f0f0f0f
+  ((v &* 0x01010101) >> 24) & 0xff
+}
+
+let indexOf(map:I64, bit:I64):I64 { popCount(map & (bit - 1)) }
+
+// A node for two keys of different places, or of the same place a level
+// lower down.
+let pairNode<K:Hashable, V>(
+  k1:K, v1:V, h1:I64,
+  k2:K, v2:V, h2:I64,
+  shift:I64,
+):HashTrieNode<K, V> {
+  if shift > 60 {
+    return HashTrieNode<K, V>(keys: [k1, k2], values: [v1, v2])
+  }
+  let b1 = placeBit(h1, shift)
+  let b2 = placeBit(h2, shift)
+  if b1 == b2 {
+    let below = pairNode(k1, v1, h1, k2, v2, h2, shift + 5)
+    return HashTrieNode<K, V>(nodeMap: b1, nodes: [below])
+  }
+  if b1 < b2 {
+    return HashTrieNode<K, V>(
+      dataMap: b1 | b2, keys: [k1, k2], values: [v1, v2],
+    )
+  }
+  HashTrieNode<K, V>(dataMap: b1 | b2, keys: [k2, k1], values: [v2, v1])
+}
+
+let trieGet<K:Hashable, V>(n:HashTrieNode<K, V>, k:K, h:I64):V? {
+  var at = n
+  var shift = 0
+  while shift <= 60 {
+    let bit = placeBit(h, shift)
+    if at.dataMap & bit != 0 {
+      let i = indexOf(at.dataMap, bit)
+      if at.keys[i] == k { return .some(at.values[i]) }
+      return nil
+    }
+    if at.nodeMap & bit == 0 { return nil }
+    at = at.nodes[indexOf(at.nodeMap, bit)]
+    shift += 5
+  }
+  var i = 0
+  while i < at.keys.count {
+    if at.keys[i] == k { return .some(at.values[i]) }
+    i += 1
+  }
+  nil
+}
+
+// `n` with `k` given the value `v`, and whether the key is new.
+let trieSet<K:Hashable, V>(
+  n:HashTrieNode<K, V>,
+  k:K,
+  v:V,
+  h:I64,
+  shift:I64,
+):(node:HashTrieNode<K, V>, added:Bool) {
+  var m = n
+  if shift > 60 {
+    var i = 0
+    while i < m.keys.count {
+      if m.keys[i] == k {
+        m.values[i] = v
+        return (node: m, added: false)
+      }
+      i += 1
+    }
+    m.keys.push(k)
+    m.values.push(v)
+    return (node: m, added: true)
+  }
+  let bit = placeBit(h, shift)
+  if m.dataMap & bit != 0 {
+    let i = indexOf(m.dataMap, bit)
+    if m.keys[i] == k {
+      m.values[i] = v
+      return (node: m, added: false)
+    }
+    let other = m.keys[i]
+    let below = pairNode(
+      other, m.values[i], stirred(other.hashValue), k, v, h, shift + 5,
+    )
+    m.dataMap = m.dataMap ~ bit
+    m.keys.splice(i, 1)
+    m.values.splice(i, 1)
+    m.nodeMap = m.nodeMap | bit
+    m.nodes.splice(indexOf(m.nodeMap, bit), 0, below)
+    return (node: m, added: true)
+  }
+  if m.nodeMap & bit != 0 {
+    let j = indexOf(m.nodeMap, bit)
+    let r = trieSet(m.nodes[j], k, v, h, shift + 5)
+    m.nodes[j] = r.node
+    return (node: m, added: r.added)
+  }
+  m.dataMap = m.dataMap | bit
+  let i = indexOf(m.dataMap, bit)
+  m.keys.splice(i, 0, k)
+  m.values.splice(i, 0, v)
+  (node: m, added: true)
+}
+
+// `n` without `k`, and whether it was there. A node below that is left with
+// one entry and no node gives it to this one.
+let trieRemove<K:Hashable, V>(
+  n:HashTrieNode<K, V>,
+  k:K,
+  h:I64,
+  shift:I64,
+):(node:HashTrieNode<K, V>, removed:Bool) {
+  var m = n
+  if shift > 60 {
+    var i = 0
+    while i < m.keys.count {
+      if m.keys[i] == k {
+        m.keys.splice(i, 1)
+        m.values.splice(i, 1)
+        return (node: m, removed: true)
+      }
+      i += 1
+    }
+    return (node: n, removed: false)
+  }
+  let bit = placeBit(h, shift)
+  if m.dataMap & bit != 0 {
+    let i = indexOf(m.dataMap, bit)
+    if m.keys[i] != k { return (node: n, removed: false) }
+    m.dataMap = m.dataMap ~ bit
+    m.keys.splice(i, 1)
+    m.values.splice(i, 1)
+    return (node: m, removed: true)
+  }
+  if m.nodeMap & bit == 0 { return (node: n, removed: false) }
+  let j = indexOf(m.nodeMap, bit)
+  let r = trieRemove(m.nodes[j], k, h, shift + 5)
+  if !r.removed { return (node: n, removed: false) }
+  let below = r.node
+  if below.nodeMap == 0 && below.keys.count == 1 {
+    m.nodeMap = m.nodeMap ~ bit
+    m.nodes.splice(j, 1)
+    m.dataMap = m.dataMap | bit
+    let i = indexOf(m.dataMap, bit)
+    m.keys.splice(i, 0, below.keys[0])
+    m.values.splice(i, 0, below.values[0])
+  } else {
+    m.nodes[j] = below
+  }
+  (node: m, removed: true)
+}
+
+// The entries under `n`: those of each node, then those of the nodes below
+// it, in the order of their places.
+let trieIterator<K, V>(n:HashTrieNode<K, V>):Iterator<(key:K, value:V)> {
+  var stack:[HashTrieNode<K, V>] = [n]
+  var at = HashTrieNode<K, V>()
+  var i = 0
+  Iterator({
+    while true {
+      if i < at.keys.count {
+        i += 1
+        return .some((key: at.keys[i - 1], value: at.values[i - 1]))
+      }
+      if stack.count == 0 { return nil }
+      at = stack.pop()
+      i = 0
+      var j = at.nodes.count - 1
+      while j >= 0 {
+        stack.push(at.nodes[j])
+        j -= 1
+      }
+    }
+    nil
+  })
+}
+
+// ---- What both have ----
+
+// `x` as it is written inside an array: a Text in quotes.
+let quoted<T:Textable>(x:T):Bytes {
+  let b = [x].toText().bytes
+  b.slice(1, b.count - 1)
+}
+
+let entriesText<K:Textable, V:Textable, S:Sequence<(key:K, value:V)>>(
+  s:S,
+):Text {
+  var out = '['
+  for (k, v) in s {
+    if out.count > 1 { out = out ++ ', ' }
+    out = out ++ quoted(k) ++ ': ' ++ quoted(v)
+  }
+  Text::fromUTF8(if out.count == 1 { '[:]' } else { out ++ ']' })!
+}
+
+let elementsText<T:Textable, S:Sequence<T>>(s:S):Text {
+  var out = '['
+  for x in s {
+    if out.count > 1 { out = out ++ ', ' }
+    out = out ++ quoted(x) ++ ':'
+  }
+  Text::fromUTF8(if out.count == 1 { '[:]' } else { out ++ ']' })!
+}
+
+// ---- HashTrieDict ----
+
+// A map of `Hashable` keys that shares what its copies have in common:
+// `HashTrieDict<Text, I64>()`, or `HashTrieDict(entries: ["a": 1])`.
+export struct HashTrieDict<K, V> {
+  .root:HashTrieNode<K, V> = HashTrieNode<K, V>(),
+  .count:I64 = 0,
+}
+
+export extend HashTrieDict<K:Hashable, V> {
+  // Of any sequence of keys with their values: a `[K:V]` or another map.
+  let ::fromEntries<S:Sequence<(key:K, value:V)>>(
+    entries:S,
+  ):HashTrieDict<K, V> {
+    var t = HashTrieDict<K, V>()
+    for (k, v) in entries { t.set(k, v) }
+    t
+  }
+
+  let .isEmpty:Bool { .count == 0 }
+
+  // `t[k]`, `.some(v)` or `nil`; `t[k] = .some(v)` sets it, and
+  // `t[k] = nil` takes the key out.
+  var ([k:K]):V? {
+    get { trieGet(.root, k, stirred(k.hashValue)) }
+    set {
+      if let v = newValue {
+        .set(k, v)
+      } else {
+        .remove(k)
+      }
+    }
+  }
+
+  let .has(k:K):Bool {
+    if let _ = trieGet(.root, k, stirred(k.hashValue)) { return true }
+    false
+  }
+
+  // Sets the value of `k`, and says whether the key is new.
+  var .set(k:K, v:V):Bool {
+    let r = trieSet(.root, k, v, stirred(k.hashValue), 0)
+    .root = r.node
+    if r.added { .count += 1 }
+    r.added
+  }
+
+  // Takes the key out, and says whether it was there.
+  var .remove(k:K):Bool {
+    let r = trieRemove(.root, k, stirred(k.hashValue), 0)
+    if !r.removed { return false }
+    .root = r.node
+    .count -= 1
+    true
+  }
+
+  let .keys():HashTrieSet<K> {
+    var s = HashTrieSet<K>()
+    for (k, _) in self { s.push(k) }
+    s
+  }
+  let .values():[V] { self.map { $0.value } }
+
+  // The same entries in a `[K:V]`.
+  let .toDict():[K:V] {
+    var d:[K:V] = [:]
+    for (k, v) in self { d[k] = v }
+    d
+  }
+
+  let .merged(n:HashTrieDict<K, V>, resolver:(K, V, V):V):HashTrieDict<K, V> {
+    var t = self
+    t.merge(n, resolver)
+    t
+  }
+  var .merge(n:HashTrieDict<K, V>, resolver:(K, V, V):V) {
+    for (k, w) in n {
+      if let v = self[k] {
+        .set(k, resolver(k, v, w))
+      } else {
+        .set(k, w)
+      }
+    }
+  }
+  let ::(infix <|)(
+    lhs:HashTrieDict<K, V>,
+    rhs:HashTrieDict<K, V>,
+  ):HashTrieDict<K, V> {
+    lhs.merged(rhs) { k, v, w in w }
+  }
+  let ::(infix |>)(
+    lhs:HashTrieDict<K, V>,
+    rhs:HashTrieDict<K, V>,
+  ):HashTrieDict<K, V> {
+    lhs.merged(rhs) { k, v, w in v }
+  }
+}
+
+extend HashTrieDict<K:Hashable, V>:Sequence<(key:K, value:V)> {
+  let .iterator():Iterator<(key:K, value:V)> { trieIterator(.root) }
+}
+
+extend HashTrieDict<K:Hashable, V:Equatable>:Equatable {
+  let .equals(b:HashTrieDict<K, V>):Bool {
+    if .count != b.count { return false }
+    for (k, v) in self {
+      if let w = b[k] {
+        if v != w { return false }
+      } else {
+        return false
+      }
+    }
+    true
+  }
+}
+
+extend HashTrieDict<K:Hashable, V:Hashable>:Hashable {
+  let .hashValue:I64 { .toDict().hashValue }
+}
+
+extend HashTrieDict<K:Hashable + Textable, V:Textable>:Textable {
+  let .toText():Text { entriesText(self) }
+}
+
+// ---- HashTrieSet ----
+
+// A set of `Hashable` elements that shares what its copies have in common:
+// `HashTrieSet<I64>()`, or `HashTrieSet(elements: [3, 1, 2])`.
+export struct HashTrieSet<T> {
+  .dict:HashTrieDict<T, ()> = HashTrieDict<T, ()>(),
+}
+
+export extend HashTrieSet<T:Hashable> {
+  let ::fromElements<S:Sequence<T>>(elements:S):HashTrieSet<T> {
+    var s = HashTrieSet<T>()
+    for x in elements { s.push(x) }
+    s
+  }
+
+  let .count:I64 { .dict.count }
+  let .isEmpty:Bool { .dict.count == 0 }
+  let .has(x:T):Bool { .dict.has(x) }
+  // Puts `x` in, and says whether it was not there.
+  var .push(x:T):Bool { .dict.set(x, ()) }
+  var .insert(x:T):Bool { .dict.set(x, ()) }
+  var .remove(x:T):Bool { .dict.remove(x) }
+
+  // The same elements in a `[T:]`.
+  let .toSet():[T:] {
+    var out:[T:] = [:]
+    for x in self { out.push(x) }
+    out
+  }
+
+  let .union(t:HashTrieSet<T>):HashTrieSet<T> {
+    var s = self
+    for x in t { s.push(x) }
+    s
+  }
+  let .intersection(t:HashTrieSet<T>):HashTrieSet<T> {
+    var s = HashTrieSet<T>()
+    for x in self {
+      if t.has(x) { s.push(x) }
+    }
+    s
+  }
+  let .difference(t:HashTrieSet<T>):HashTrieSet<T> {
+    var s = self
+    for x in t { s.remove(x) }
+    s
+  }
+  let .symmetricDifference(t:HashTrieSet<T>):HashTrieSet<T> {
+    var s = self
+    for x in t {
+      if !s.remove(x) { s.push(x) }
+    }
+    s
+  }
+  let .isSubset(t:HashTrieSet<T>):Bool { self.every { t.has($0) } }
+  // `s + t` and `s - t`, as of a `[T:]`.
+  let .plus(t:HashTrieSet<T>):HashTrieSet<T> { .union(t) }
+  let .minus(t:HashTrieSet<T>):HashTrieSet<T> { .difference(t) }
+}
+
+extend HashTrieSet<T:Hashable>:Sequence<T> {
+  let .iterator():Iterator<T> {
+    let i = trieIterator(.dict.root)
+    Iterator({ i.next()?.key })
+  }
+}
+
+extend HashTrieSet<T:Hashable>:Equatable {
+  let .equals(b:HashTrieSet<T>):Bool { .count == b.count && .isSubset(b) }
+}
+
+extend HashTrieSet<T:Hashable>:Hashable {
+  let .hashValue:I64 { .toSet().hashValue }
+}
+
+extend HashTrieSet<T:Hashable + Textable>:Textable {
+  let .toText():Text { elementsText(self) }
+}

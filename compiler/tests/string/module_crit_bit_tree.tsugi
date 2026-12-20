@@ -1,0 +1,100 @@
+// modules/critBitTree.tsugi, which bootstrap/test.sh puts beside the tests:
+// crit-bit trees of nodes and in arrays, kept in the order of their keys.
+use { CBTDict, CBTSet, CBADict, CBASet } from './modules/critBitTree.tsugi'
+
+var t = CBTDict<Text, I64>()
+t["pear"] = .some(3)
+t["apple"] = .some(5)
+say("0: ", t.set("apricot", 7), " ", t.set("apple", 6), " ", t)
+say("1: ", t["apple"], " ", t["fig"], " ", t.has("pear"), " ", t.count)
+let before = t
+t["pear"] = nil
+say("2: ", t.remove("fig"), " ", t, " ", before)
+say("3: ", before.withPrefix("ap"), " ", before.withPrefix("b").isEmpty)
+say("4: ", before.first, " ", before.last, " ", CBTDict<I64, I64>().first)
+say("5: ", before.keys(), " ", before.values())
+say("6: ", before.map { $0.key.count }, " ", before.toDict())
+let more = CBTDict(entries: ["fig": 1, "apple": 0])
+say("7: ", before <| more, " ", before |> more)
+say("8: ", before.merged(more) { k, v, w in v + w })
+say("9: ", t == before, " ", t == before.withPrefix("ap"))
+
+// Keys of every kind are in the order of their numbers, or of their bytes.
+say("10: ", CBTSet(elements: [3, -1, 0, -300, 7, 300]))
+say("11: ", CBTSet(elements: [U64::max, U64(0), U64(1 << 40)]))
+let nan = 0.0 / 0.0
+say("12: ", CBTSet(elements: [1.5, -0.0, 0.0, -2.0, nan, -1e300, 1e300]))
+say("13: ", CBTSet(elements: [I8(-1), I8(1), I8(-128)]), " ",
+  CBTSet(elements: [true, false]))
+say("14: ", CBTSet(elements: ['b', 'ab', 'a', '', 'a\0', 'a\0\0']))
+say("15: ", CBTSet(elements: ["\u{e9}", "z", "e", "\u{1f600}"]))
+
+// Sets.
+let a = CBTSet(elements: [1, 2, 3, 4])
+let b = CBTSet(elements: [3, 4, 5])
+say("16: ", a | b, " ", a & b, " ", a - b, " ", a ~ b, " ", a + b)
+say("17: ", (a & b).isSubset(a), " ", b.isSubset(a), " ", a == a | a)
+var c = a
+say("18: ", c.push(9), " ", c.push(9), " ", c.remove(1), " ", c, " ", a)
+say("19: ", c.first, " ", c.last, " ", c.toSet(), " ", [a:, a:].count)
+
+// The same in arrays, which remember the order the keys came in.
+var u = CBADict<Text, I64>()
+u["pear"] = .some(3)
+u["apple"] = .some(5)
+u.set("apricot", 7)
+say("20: ", u, " ", u.insertionOrder())
+u.remove("pear")
+u["pear"] = .some(4)
+u["apple"] = .some(1)
+say("21: ", u, " ", u.insertionOrder().map { $0.key })
+say("22: ", u.withPrefix("ap"), " ", u.first, " ", u.last, " ", u.has("fig"))
+let s = CBASet(elements: [5, 1, 3])
+say("23: ", s, " ", s.insertionOrder(), " ", s | CBASet(elements: [2]),
+  " ", s - CBASet(elements: [1]), " ", s == CBASet(elements: [3, 5, 1]))
+
+// Many keys put in and taken out, against a [K:V], with copies kept on the
+// way: each is as it was when it was copied.
+var seed = 12345
+let random(n:I64):I64 {
+  seed = seed &* 6364136223846793005 &+ 1442695040888963407
+  ((seed >> 33) & 0x7fffffff) % n
+}
+var d:[I64:I64] = [:]
+var tree = CBTDict<I64, I64>()
+var inArrays = CBADict<I64, I64>()
+var copies:[(CBTDict<I64, I64>, CBADict<I64, I64>, [I64:I64])] = []
+var wrong = 0
+for step in 0 ..< 4000 {
+  let k = random(400) - 200
+  if random(3) == 0 {
+    let was = d.remove(k)
+    if tree.remove(k) != was || inArrays.remove(k) != was { wrong += 1 }
+  } else {
+    let isNew = !d.has(k)
+    d[k] = step
+    if tree.set(k, step) != isNew || inArrays.set(k, step) != isNew {
+      wrong += 1
+    }
+  }
+  if step % 500 == 0 { copies.push((tree, inArrays, d)) }
+}
+var keys = d.keys().toArray()
+keys.sort()
+say("24: ", wrong, " ", d.count, " ", tree.count, " ", inArrays.count)
+say("25: ", tree.map { $0.key } == keys, " ", inArrays.map { $0.key } == keys)
+for (ct, ca, cd) in copies {
+  for (k, v) in cd {
+    if ct[k] != .some(v) || ca[k] != .some(v) { wrong += 1 }
+  }
+  if ct.count != cd.count || ca.count != cd.count { wrong += 1 }
+}
+say("26: ", wrong, " ", copies.count)
+// Taken out to the last, and put in again.
+for k in keys {
+  tree.remove(k)
+  inArrays.remove(k)
+}
+say("27: ", tree.count, " ", inArrays.count, " ", tree, " ", inArrays.first)
+inArrays.set(1, 1)
+say("28: ", inArrays, " ", inArrays.insertionOrder())

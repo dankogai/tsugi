@@ -332,7 +332,9 @@ types there are have from then on, as `rational` gives every integer
 | File                                                       | Page                                               | Is                                         |
 | ---------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------ |
 | [`bignum.tsugi`](../modules/bignum.tsugi)                   | [`BigFloat`](../modules/bignum.md)                 | floating-point numbers of any precision    |
+| [`critBitTree.tsugi`](../modules/critBitTree.tsugi)         | [`CBTDict`, `CBADict` and their sets](../modules/critBitTree.md) | maps and sets kept in the order of their keys |
 | [`csv.tsugi`](../modules/csv.tsugi)                         | [`CSV`](../modules/csv.md)                         | rows of fields, read and written, RFC 4180 |
+| [`hashTrie.tsugi`](../modules/hashTrie.tsugi)               | [`HashTrieDict` and `HashTrieSet`](../modules/hashTrie.md) | maps and sets whose copies share what they have in common |
 | [`prime.tsugi`](../modules/prime.tsugi)                     | [`n.isPrime`](../modules/prime.md)                 | whether an integer is prime, and the primes beside it |
 | [`rational.tsugi`](../modules/rational.tsugi)               | [`Rational` and `BigRat`](../modules/rational.md)  | fractions of any integer type              |
 | [`semanticVersion.tsugi`](../modules/semanticVersion.tsugi) | [`SemanticVersion`](../modules/semanticVersion.md) | version numbers, read, ordered and bumped  |

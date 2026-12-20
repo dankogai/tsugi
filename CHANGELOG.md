@@ -14,6 +14,18 @@ that a program has to be changed too; this file will say how.
   after the last value, a key without quotes, a string in `'`, a number
   such as `+1`, `.5`, `01` or `0x1F`, and an escape such as `\x41` are
   each a syntax error that says where it is.
+- `modules/critBitTree.tsugi`: crit-bit trees, maps and sets kept in the
+  order of their keys, after Dan Kogai's swift-critbittree. `CBTDict` and
+  `CBTSet` are trees of nodes, which share what their copies have in
+  common; `CBADict` and `CBASet` keep the same tree in arrays, and
+  remember the order the keys came in. Their keys are `CritBitKey`: the
+  integers, the floats, `Bool`, `Bytes`, `Text`, and a type of one's own
+  that says what its bits are. `t.withPrefix(p)` is the entries whose
+  keys begin with `p`.
+- `modules/hashTrie.tsugi`: `HashTrieDict` and `HashTrieSet`, CHAMP hash
+  tries after the `TreeDictionary` and `TreeSet` of Apple's
+  swift-collections: maps and sets of `Hashable` keys whose copies cost
+  nothing and share all they have in common.
 
 ### Changed
 

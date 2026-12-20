@@ -471,6 +471,27 @@ export const RUNTIME_FUNCS = `
     (array.new $Bytes (i32.wrap_i64 (local.get $b))
       (i32.wrap_i64 (local.get $n))))
 
+  ;; The decimal digits of -$m, where $m is not positive: so that the
+  ;; most negative Int64 has its own. They are counted first, and then
+  ;; written from the last.
+  (func $%rt.decimalBelow (param $m i64) (result (ref $Bytes))
+    (local $n i64) (local $k i32) (local $r (ref null $Bytes))
+    (local.set $n (local.get $m))
+    (loop $count
+      (local.set $k (i32.add (local.get $k) (i32.const 1)))
+      (local.set $n (i64.div_s (local.get $n) (i64.const 10)))
+      (br_if $count (i64.ne (local.get $n) (i64.const 0))))
+    (local.set $r (array.new_default $Bytes (local.get $k)))
+    (local.set $n (local.get $m))
+    (loop $write
+      (local.set $k (i32.sub (local.get $k) (i32.const 1)))
+      (array.set $Bytes (local.get $r) (local.get $k)
+        (i32.wrap_i64 (i64.sub (i64.const 48)
+          (i64.rem_s (local.get $n) (i64.const 10)))))
+      (local.set $n (i64.div_s (local.get $n) (i64.const 10)))
+      (br_if $write (i32.gt_s (local.get $k) (i32.const 0))))
+    (ref.as_non_null (local.get $r)))
+
   ;; All of $src copied into $dst from place $at on.
   (func $%rt.bytesCopy (param $dst (ref $Bytes)) (param $at i64)
       (param $src (ref $Bytes))

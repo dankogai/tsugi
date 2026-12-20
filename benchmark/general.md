@@ -160,7 +160,7 @@ way took.
 | spectralnorm | 46 ms | 3.8x | 1.7x | 1.2x | 1.0x | 0.7x | 1.6x | 81x | 99x | 175x |
 | mandelbrot | 56 ms | 1.1x | 1.1x | 1.0x | 1.0x | 1.0x | 1.1x | 102x | 53x | 67x |
 | fannkuch | 147 ms | 2.5x | 1.4x | 1.2x | 1.1x | 1.1x | 1.4x | 23x | 53x | 63x |
-| stringbuild | 49 ms | 5.9x | 4.2x | 1.0x | 0.5x | 0.3x | 2.3x | 4.1x | 3.8x | 3.1x |
+| stringbuild | 52 ms | 1.7x | 1.4x | 1.0x | 0.5x | 0.3x | 2.3x | 4.1x | 3.8x | 3.1x |
 | regex | 72 ms | 1.5x | 0.7x | 3.4x | 1.3x | 1.0x | 0.3x | 2.4x | 1.7x | 1.9x |
 
 Starting a program that does nothing: 3.53 ms C, 4.52 ms tsugi in
@@ -191,8 +191,10 @@ to look for `k` once, at `fannkuch` after `a[i] = v` in a loop was
 made to ask no more whether anything else holds `a`, at `nbody` after
 `a[k].f = v` was made to ask no more of `a` and `a[k]` either, at
 `sort` after a lambda given to core was made to be called by name, at
-`wordcount` after a count found was put in place, and at `regex` after
-a search was made to try only where a match can begin.
+`wordcount` after a count found was put in place, at `regex` after a
+search was made to try only where a match can begin, and at
+`stringbuild` after a number's decimal digits were made to be written
+by the runtime.
 
 Times of one run and the next differ by as much as a fifth: an earlier
 run had `fib` at 150 ms in C and 540 ms in wasmtime. V8 runs every task
@@ -305,12 +307,16 @@ runs between them, and 2.6 otherwise.
   Int64 is counted through now as an array is, in 0.86 s, as long as a
   `while` loop. Python is as fast as C here: its slices cross out in
   loops of C's own.
-- `stringbuild` is 4.2 times C's time in V8 and 5.9 in wasmtime, where
+- `stringbuild` is 1.4 times C's time in V8 and 1.7 in wasmtime, where
   Swift is as fast as C and Node 2.3. Each number is made `Text`, and
   its Bytes are put after the rest by `++=`. That made new Bytes of the
   whole each time, and 400,000 numbers took 24 s, until a variable given
   more by `++=` was made to keep room at the end of its bytes to grow
-  into: 0.10 s now.
+  into. It was then 4.2 and 5.9 until a number in decimal was made to
+  have its digits written into Bytes of its own length by the runtime,
+  rather than pushed one by one into an array, each after a call that
+  divides, and the array reversed and copied; and digits with no sign
+  or prefix to go before them were no longer copied again.
 - `regex` is 0.7 times C's time in V8 and 1.5 in wasmtime, where Swift's
   `Regex` is 3.4. tsugi's `RegExp` backtracks and in its default mode
   reads characters, not bytes. It was 4.2 and 8.2 until a search was
@@ -342,9 +348,9 @@ runs between them, and 2.6 otherwise.
   `re` are C, which is why those are its nearest.
 - Ruby is 1.7 to 133 times C's time, and Perl 1.9 to 175. Where the
   work is the library's, written in C, they are near C and faster than
-  tsugi in wasmtime: Ruby's `json` 1.7, both at `stringbuild`, 3.8 and
-  3.1, and Ruby's `sort` 2.6; at `regex`, 1.7 and 1.9, they are near
-  it. Where it is the
+  tsugi in wasmtime: Ruby's `json` 1.7 and `sort` 2.6; at `regex`, 1.7
+  and 1.9, they are near it, and at `stringbuild`, 3.8 and 3.1, slower.
+  Where it is the
   language's own, calls and arithmetic, they are as slow as Python or
   slower: Ruby 28 at `fib` and 133 at `nbody`, Perl 123 and 161. Perl's
   `JSON::PP`, written in Perl, takes 37 times C's time.

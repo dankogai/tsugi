@@ -150,6 +150,7 @@ extend Int64 {
 // The digits of `m`, which is not positive, without its sign, in `radix`.
 let digitsBelow(m:I64, radix:I64):Bytes {
   checkRadix(radix)
+  if radix == 10 { return decimalBelow(m) }
   let digits = \'0123456789abcdefghijklmnopqrstuvwxyz\'
   var out:[Byte] = []
   var n = m
@@ -165,6 +166,9 @@ let digitsBelow(m:I64, radix:I64):Bytes {
 // The digits of `m` in `radix`.
 let digitsAbove(m:U64, radix:I64):Bytes {
   checkRadix(radix)
+  if radix == 10 && m <= U64(9223372036854775807) {
+    return decimalBelow(0 - I64(m))
+  }
   let digits = \'0123456789abcdefghijklmnopqrstuvwxyz\'
   let r = U64(radix)
   var out:[Byte] = []
@@ -205,6 +209,8 @@ let numberBytes(
   sign:Bool,
   prefix:Bool,
 ):Bytes {
+  // Most often the digits alone, which then need no copy.
+  if !negative && !sign && !prefix { return digits }
   var out = if negative { \'-\' } else if sign && !zero { \'+\' } else { \'\' }
   if prefix {
     if radix == 16 {

@@ -1115,6 +1115,7 @@ let intrinsics:[Bytes:Intrinsic] = [
   // Bytes, and these only Bytes that nothing else has seen.
   'bytesNew': Intrinsic { params: [.intTy], ret: .bytesTy },
   'bytesFill': Intrinsic { params: [.intTy, .byteTy], ret: .bytesTy },
+  'decimalBelow': Intrinsic { params: [.intTy], ret: .bytesTy },
   'bytesCopy': Intrinsic {
     params: [.bytesTy, .intTy, .bytesTy],
     ret: .unitTy,

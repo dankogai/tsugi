@@ -115,6 +115,14 @@ that a program has to be changed too; this file will say how.
   each unit begins; and a search makes no new arrays for each place it
   tries. regex of benchmark/general took 8.2 times C's time in wasmtime
   and takes 1.5; in V8, 0.7 rather than 4.2.
+- **A number in decimal is written by the runtime**: `decimalBelow`, a
+  new function of the runtime's, counts the digits and writes them into
+  Bytes of that length, where they were pushed one by one into an
+  array, each after a call that divides, which was then reversed and
+  copied; a UInt64 that an Int64 can hold takes it too. Digits with no
+  sign or prefix before them are no longer copied again. stringbuild of
+  benchmark/general took 5.9 times C's time in wasmtime and takes 1.7;
+  in V8, 1.4 rather than 4.2.
 
 ## 0.4.2, 2026-12-19
 

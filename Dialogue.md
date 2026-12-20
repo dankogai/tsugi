@@ -2407,3 +2407,15 @@ does, and those three are `self.verb()` and the like. `var x? = 42` is
 read only where a variable is declared, as `x?` in a pattern of Swift's
 means the other way round, and `var x? = nil` is an error, as `nil` says
 nothing of what it would be an optional of.
+
+"Make wasmtime faster at stringbuild": nine tenths of the time went to
+writing each number in decimal. Core pushed its digits one by one into
+an array of bytes, each after a call of the runtime that divides and
+checks, then reversed the array, made Bytes of it and copied those
+again to put nothing before them. The runtime now has `decimalBelow`,
+which counts the digits and writes them into Bytes of that length, and
+core uses it for every decimal Int64, and for a UInt64 an Int64 can
+hold; digits with no sign or prefix are no longer copied again. A
+`s ++= x ++ ','` that wrote `x` and `','` in turn, rather than making
+Bytes of the two first, saved 3%, and was left out. stringbuild took
+5.9 times C's time in wasmtime and takes 1.7, and 1.4 in V8.

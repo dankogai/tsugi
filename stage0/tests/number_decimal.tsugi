@@ -1,0 +1,19 @@
+// Numbers as text: decimal digits are written straight into their Bytes,
+// and the digits alone, with no sign or prefix, are not copied again.
+// Other bases, signs and prefixes are as before.
+let i64s:[I64] = [0, 1, -1, 9, 10, -10, 99, 100, 12345, -12345,
+  9223372036854775807, -9223372036854775807 - 1, 1000000000000000000]
+for x in i64s {
+  print(x.toText(), ' ', x.toText(radix: 16), ' ', x.toText(sign: true), ' ',
+    x.toText(radix: 2, prefix: true), '\n')
+}
+let u64s:[U64] = [0, 7, 10, 9223372036854775807, 9223372036854775808,
+  18446744073709551615]
+for x in u64s { print(x.toText(), ' ', x.toText(radix: 8), '\n') }
+let u32s:[U32] = [0, 42, 4294967295]
+for x in u32s { print(x.toText(), ' ', x.toText(sign: true), '\n') }
+let i8s:[I8] = [-128, 0, 127]
+for x in i8s { print(x.toText(), '\n') }
+var s = ''
+for i in 0 ..< 5 { s ++= (I64(i) * 37).toText().bytes ++ ',' }
+print(s, '\n')

@@ -1086,6 +1086,7 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   // Bytes, and these only Bytes that nothing else has seen.
   bytesNew: { params: [INT], ret: BYTES },
   bytesFill: { params: [INT, BYTE], ret: BYTES },
+  decimalBelow: { params: [INT], ret: BYTES },
   bytesCopy: { params: [BYTES, INT, BYTES], ret: UNIT },
   // What the eval library unwinds with: `raise(why)` leaves every function
   // up to the nearest `catching(f)`, which hands back `why`, or '' if `f`

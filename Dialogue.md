@@ -2264,3 +2264,24 @@ itself as C does, and calls C's `regex.h`. They were timed in a run of
 their own with C, and their columns put in the table beside the others'
 of the run before. The table lost its column of what each task is, and
 the table of the tasks became a list that tells it.
+
+"Make wasmtime faster at json": its time was mostly wasmtime's
+collector's. Every object read made a map of five keys, which made a
+table of 16 slots and grew it, and `for (k, v) in m` called a closure
+for each entry and made a tuple of it. A map of eight entries or fewer
+has no table now, and one written out with its keys, or read by
+`JSON::parse`, is made at once; `for` counts through a map's entries
+where they are, a `Text` written out is made once, and a whole number is
+written by its digits. Then wasmtime still collected again and again,
+each time for little, with the 256 MiB that `tsugi run` gave a program,
+and Dan chose to give it 1 GiB, as the compiler has: `json` went from
+16 times C's time to 4.8, and in V8 from 3.5 to 2.1.
+
+"Let's add ruby and perl to the benchmark. Reuse the existing data for
+the rest of the languages as before": every task was written in Ruby
+and in Perl, with what each comes with alone, Perl's JSON in Perl. They
+were timed in a run with C and tsugi, whose columns were made new by
+the same run, and the others' columns kept. Where the work is a library
+written in C they are near C, Ruby's JSON at 1.7 times its time; where
+it is loops, calls and arithmetic, Ruby takes 25 to 133 times and Perl
+63 to 175.

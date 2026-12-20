@@ -1,5 +1,5 @@
-// Times tsugi at general tasks against C, Swift, Go, Rust, JavaScript and
-// Python.
+// Times tsugi at general tasks against C, Swift, Go, Rust, JavaScript,
+// Python, Ruby and Perl.
 //
 //   deno run --allow-read --allow-write --allow-run --allow-env general.ts
 //   ... general.ts [--runs=N] [--ways=c,wasmtime,...] [TASK...]
@@ -7,7 +7,7 @@
 // Each task is a program in general/ for each language, TASK.c,
 // TASK.tsugi and so on, which makes its own input from a fixed generator
 // and prints a small answer. Each is built, if it is built, into
-// ../.build/general/, and run eight ways:
+// ../.build/general/, and run ten ways:
 //
 //   c         TASK.c built by `clang -O2`
 //   wasmtime  TASK.tsugi built by `bin/tsugi build`, in `wasmtime run`
@@ -18,6 +18,8 @@
 //             --release` builds, with the standard library alone
 //   js        TASK.js in `node`
 //   python    TASK.py in CPython, the one `uv run --no-project python` is
+//   ruby      TASK.rb in `ruby`, without YJIT, which is not on unasked
+//   perl      TASK.pl in `perl`, with the modules Perl comes with alone
 //
 // Every way must print the very same bytes. Each is run a few times and
 // the quickest counts, less the quickest of a program that does nothing,
@@ -98,7 +100,7 @@ const wasmOf = (task: string) =>
 
 // The program's heap begins as `bin/tsugi run` begins it: wasmtime's own
 // is small, and a program that makes much waits while it grows.
-const wasmtimeOptions = ["-O", "gc-heap-initial-size=268435456"];
+const wasmtimeOptions = ["-O", "gc-heap-initial-size=1073741824"];
 
 const python = firstLine(output("uv", [
   "run",
@@ -207,6 +209,19 @@ const WAYS: Way[] = [
     version: () => firstLine(output(python, ["--version"])),
     // -P: json.py is named as the module it uses, and must not find itself.
     prepare: (task) => command(python, "-P", sources + task + ".py"),
+  },
+  {
+    name: "Ruby",
+    extension: "rb",
+    version: () => firstLine(output("ruby", ["--version"])),
+    prepare: (task) => command("ruby", sources + task + ".rb"),
+  },
+  {
+    name: "Perl",
+    extension: "pl",
+    version: () =>
+      "Perl " + firstLine(output("perl", ["-e", 'print "$^V\n"'])),
+    prepare: (task) => command("perl", sources + task + ".pl"),
   },
 ];
 

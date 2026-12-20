@@ -2089,7 +2089,72 @@ export function emit(program: Program, info: Info): string {
         return "(" + FLOAT_OPS[e.op].replace("f64", "f32") + " " + l +
           " " + r + ")";
       }
+      if (
+        (e.op === "+" || e.op === "-" || e.op === "*") &&
+        (lt.k !== "sized" || (lt.bits === 64 && lt.signed))
+      ) return checkedHere(e.op, l, r, at(e.pos));
       return intBinary(e.op, lt, l, r, at(e.pos));
+    }
+
+    // `l op r` of two Int64s, for `op` one of `+`, `-` and `*`, checked
+    // where it is worked out rather than in a function of the runtime's:
+    // wasmtime does not put a function in place where it is called, and
+    // in a loop of integer arithmetic the calls took most of the time.
+    // A sum with a number that is written out is checked by its result
+    // alone: `x + c`, for `c` of 0 or more, overflowed if the result is
+    // less than `Int64.min + c`, and `x - c` if it is more than
+    // `Int64.max - c`. A product is checked by the runtime only where both
+    // are not Int32s, whose product always fits.
+    function checkedHere(op: string, l: string, r: string, at: string) {
+      const trap = " (then (call $%rt.overflow" + at + ") (unreachable))";
+      const number = (code: string) =>
+        /^\(i64\.const -?\d+\)$/.test(code)
+          ? BigInt(code.slice(11, -1))
+          : undefined;
+      if (op !== "-" && number(l) !== undefined && number(r) === undefined) {
+        [l, r] = [r, l];
+      }
+      const c = number(r);
+      const t = temp({ k: "int" });
+      const get = (name: string) => "(local.get " + name + ")";
+      const ins = op === "+" ? "i64.add" : op === "-" ? "i64.sub" : "i64.mul";
+      if (op !== "*" && c !== undefined) {
+        const d = op === "-" ? -c : c;
+        const [cmp, bound] = d >= 0n
+          ? ["i64.lt_s", -(2n ** 63n) + d]
+          : ["i64.gt_s", 2n ** 63n - 1n + d];
+        return "(block (result i64) (if (" + cmp + " (local.tee " + t +
+          " (" + ins + " " + l + " " + r + ")) (i64.const " + bound + "))" +
+          trap + ") " + get(t) + ")";
+      }
+      const plain = (code: string) =>
+        /^\(local\.get \$[^ ()]+\)$/.test(code) || number(code) !== undefined;
+      // The left is read again after the right is worked out, which may
+      // set the local that it reads.
+      const x = plain(l) && plain(r) ? l : get(temp({ k: "int" }));
+      const y = plain(r) ? r : get(temp({ k: "int" }));
+      const tee = (kept: string, code: string) =>
+        kept === code ? code : "(local.tee " + kept.slice(11, -1) + " " +
+          code + ")";
+      const worked = "(local.set " + t + " (" + ins + " " + tee(x, l) + " " +
+        tee(y, r) + "))";
+      if (op === "*") {
+        const wide = (v: string) =>
+          "(i64.add " + v + " (i64.const 2147483648))";
+        const small = c !== undefined && -(2n ** 31n) <= c && c < 2n ** 31n;
+        const both = small ? wide(x) : "(i64.or " + wide(x) + " " + wide(y) +
+          ")";
+        return "(block (result i64) " + worked + " (if (i64.ge_u " + both +
+          " (i64.const 4294967296)) (then (drop (call $%rt.mul " + x + " " +
+          y + at + ")))) " + get(t) + ")";
+      }
+      const sign = op === "+"
+        ? "(i64.and (i64.xor " + x + " " + get(t) + ") (i64.xor " + y + " " +
+          get(t) + "))"
+        : "(i64.and (i64.xor " + x + " " + y + ") (i64.xor " + x + " " +
+          get(t) + "))";
+      return "(block (result i64) " + worked + " (if (i64.lt_s " + sign +
+        " (i64.const 0))" + trap + ") " + get(t) + ")";
     }
 
     // One folded instruction that leaves the value of `e` (nothing for Unit).

@@ -192,6 +192,35 @@ let fitted(t:ast.Type, code:Bytes, at:Bytes):Bytes {
 
 // Whether `code` is a number above 0 that is written out: dividing by it
 // never traps, so it is one instruction, which an engine can make faster.
+// The Int64 that `code` is, if it is one written out in decimal.
+let writtenI64(code:Bytes):I64? {
+  if !code.startsWith('(i64.const ') || code[code.count - 1].u8 != 41 {
+    return nil
+  }
+  let digits = code.slice(11, code.count - 1)
+  let first = if digits.count > 0 && digits[0].u8 == 45 { 1 } else { 0 }
+  if digits.count == first { return nil }
+  for i in first ..< digits.count {
+    if digits[i].u8 < 48 || digits[i].u8 > 57 { return nil }
+  }
+  I64::parse(digits)
+}
+
+// Whether `code` reads a local, or is an Int64 written out: it may be read
+// again, and gives the same.
+let plainCode(code:Bytes):Bool {
+  if writtenI64(code) != nil { return true }
+  if !code.startsWith('(local.get $') || code.count < 14 ||
+    code[code.count - 1].u8 != 41 {
+    return false
+  }
+  for i in 12 ..< code.count - 1 {
+    let b = code[i].u8
+    if b == 32 || b == 40 || b == 41 { return false }
+  }
+  true
+}
+
 let divides(code:Bytes):Bool {
   code.startsWith('(i64.const ') && code[11].u8 > 48 && code[11].u8 < 58
 }
@@ -2934,7 +2963,88 @@ extend Code {
     if k == 'float' {
       return '(' ++ ast.sure(floatOps[op]) ++ ' ' ++ l ++ ' ' ++ r ++ ')'
     }
+    let word = match lt {
+      .sizedTy(size, sign) => size == 64 && sign
+      _ => true
+    }
+    if word && (op == '+' || op == '-' || op == '*') {
+      return .checkedHere(op, l, r, .at(e.pos))
+    }
     intBinary(op, lt, l, r, .at(e.pos))
+  }
+
+  // `l op r` of two Int64s, for `op` one of `+`, `-` and `*`, checked where
+  // it is worked out rather than in a function of the runtime's: wasmtime
+  // does not put a function in place where it is called, and in a loop of
+  // integer arithmetic the calls took most of the time. A sum with a number
+  // that is written out is checked by its result alone: `x + c`, for `c` of
+  // 0 or more, overflowed if the result is less than `Int64.min + c`, and
+  // `x - c` if it is more than `Int64.max - c`. A product is checked by the
+  // runtime only where both are not Int32s, whose product always fits.
+  var .checkedHere(op:Bytes, left:Bytes, right:Bytes, at:Bytes):Bytes {
+    let trap = ' (then (call $%rt.overflow' ++ at ++ ') (unreachable))'
+    var l = left
+    var r = right
+    if op != '-' && writtenI64(l) != nil && writtenI64(r) == nil {
+      l = right
+      r = left
+    }
+    let c = writtenI64(r)
+    let t = .temp(.intTy)
+    let ins = if op == '+' { 'i64.add' } else if op == '-' { 'i64.sub' } else {
+      'i64.mul'
+    }
+    if op != '*' {
+      if let n = c {
+        let low = if op == '-' { n <= 0 } else { n >= 0 }
+        let cmp = if low { 'i64.lt_s' } else { 'i64.gt_s' }
+        let bound = if op == '-' {
+          if low { I64::min - n } else { I64::max - n }
+        } else {
+          if low { I64::min + n } else { I64::max + n }
+        }
+        return '(block (result i64) (if (' ++ cmp ++ ' (local.tee ' ++ t ++
+          ' (' ++ ins ++ ' ' ++ l ++ ' ' ++ r ++ ')) (i64.const ' ++
+          bound.toText().bytes ++ '))' ++ trap ++ ') (local.get ' ++ t ++ '))'
+      }
+    }
+    // The left is read again after the right is worked out, which may set
+    // the local that it reads.
+    let x = if plainCode(l) && plainCode(r) { l } else {
+      '(local.get ' ++ .temp(.intTy) ++ ')'
+    }
+    let y = if plainCode(r) { r } else { '(local.get ' ++ .temp(.intTy) ++ ')' }
+    let tx = if x == l { l } else {
+      '(local.tee ' ++ x.slice(11, x.count - 1) ++ ' ' ++ l ++ ')'
+    }
+    let ty = if y == r { r } else {
+      '(local.tee ' ++ y.slice(11, y.count - 1) ++ ' ' ++ r ++ ')'
+    }
+    let got = '(local.get ' ++ t ++ ')'
+    let worked = '(local.set ' ++ t ++ ' (' ++ ins ++ ' ' ++ tx ++ ' ' ++ ty ++
+      '))'
+    if op == '*' {
+      let wideX = '(i64.add ' ++ x ++ ' (i64.const 2147483648))'
+      let small = if let n = c { n >= -2147483648 && n < 2147483648 } else {
+        false
+      }
+      let both = if small { wideX } else {
+        '(i64.or ' ++ wideX ++ ' (i64.add ' ++ y ++
+          ' (i64.const 2147483648)))'
+      }
+      return '(block (result i64) ' ++ worked ++ ' (if (i64.ge_u ' ++ both ++
+        ' (i64.const 4294967296)) (then (drop (call $%rt.mul ' ++ x ++ ' ' ++
+        y ++ at ++ ')))) ' ++ got ++ ')'
+    }
+    let sign = if op == '+' {
+      '(i64.and (i64.xor ' ++ x ++ ' ' ++ got ++ ') (i64.xor ' ++ y ++ ' ' ++
+        got ++ '))'
+    } else {
+      '(i64.and (i64.xor ' ++ x ++ ' ' ++ y ++ ') (i64.xor ' ++ x ++ ' ' ++
+        got ++ '))'
+    }
+    '(block (result i64) ' ++ worked ++ ' (if (i64.lt_s ' ++ sign ++
+      ' (i64.const 0))' ++ trap ++ ') ' ++ got ++ ')'
   }
 
   var .matching(

@@ -1,4 +1,5 @@
-// Times tsugi at general tasks against C, Swift, JavaScript and Python.
+// Times tsugi at general tasks against C, Swift, Go, Rust, JavaScript and
+// Python.
 //
 //   deno run --allow-read --allow-write --allow-run --allow-env general.ts
 //   ... general.ts [--runs=N] [--ways=c,wasmtime,...] [TASK...]
@@ -6,12 +7,15 @@
 // Each task is a program in general/ for each language, TASK.c,
 // TASK.tsugi and so on, which makes its own input from a fixed generator
 // and prints a small answer. Each is built, if it is built, into
-// ../.build/general/, and run six ways:
+// ../.build/general/, and run eight ways:
 //
 //   c         TASK.c built by `clang -O2`
 //   wasmtime  TASK.tsugi built by `bin/tsugi build`, in `wasmtime run`
 //   v8        that wasm in this process, which is V8, with host/tsugi.js
 //   swift     TASK.swift built by `swiftc -O`
+//   go        TASK.go built by `go build`
+//   rust      TASK.rs built by `rustc -C opt-level=3`, as `cargo build
+//             --release` builds, with the standard library alone
 //   js        TASK.js in `node`
 //   python    TASK.py in CPython, the one `uv run --no-project python` is
 //
@@ -26,7 +30,7 @@
 
 import { memoryHost, run } from "../host/tsugi.js";
 
-// Each task, and what it is.
+// Each task, and what it is, which general.md tells at length.
 const TASKS: [string, string][] = [
   ["fib", "`fib(38)`, by two calls for each: function calls"],
   ["nbody", "five bodies, 10^6 steps: float arithmetic, struct fields"],
@@ -162,6 +166,36 @@ const WAYS: Way[] = [
     },
   },
   {
+    name: "Go",
+    extension: "go",
+    version: () => firstLine(output("go", ["version"])),
+    prepare: (task) => {
+      const out = built + task + "_go";
+      const source = sources + task + ".go";
+      build(source, out, () => output("go", ["build", "-o", out, source]));
+      return command(out);
+    },
+  },
+  {
+    name: "Rust",
+    extension: "rs",
+    version: () => firstLine(output("rustc", ["--version"])),
+    prepare: (task) => {
+      const out = built + task + "_rust";
+      const source = sources + task + ".rs";
+      build(source, out, () =>
+        output("rustc", [
+          "--edition=2024",
+          "-C",
+          "opt-level=3",
+          "-o",
+          out,
+          source,
+        ]));
+      return command(out);
+    },
+  },
+  {
     name: "JS",
     extension: "js",
     version: () => "Node " + firstLine(output("node", ["--version"])),
@@ -224,10 +258,10 @@ const times = (t: number, c: number) =>
 // A program that does nothing: what starting one costs.
 const start = ways.map((way) => timed(way.prepare("empty"))[1]);
 
-const head = ["Task", "What", ...ways.map((way) => way.name)];
+const head = ["Task", ...ways.map((way) => way.name)];
 console.log("| " + head.join(" | ") + " |");
-console.log("| --- | --- |" + " ---: |".repeat(ways.length));
-for (const [task, what] of tasks) {
+console.log("| --- |" + " ---: |".repeat(ways.length));
+for (const [task] of tasks) {
   const said: string[] = [];
   const took: number[] = [];
   ways.forEach((way, k) => {
@@ -242,7 +276,7 @@ for (const [task, what] of tasks) {
       Deno.exit(1);
     }
   });
-  const row = [task, what];
+  const row = [task];
   took.forEach((t, k) => row.push(k === 0 ? ms(t) : times(t, took[0])));
   console.log("| " + row.join(" | ") + " |");
 }

@@ -2242,3 +2242,25 @@ from the first and how far a step goes, 2^63 for the least Int64:
 "Rerun the whole benchmark and update general.md": the twelve tasks were
 run again at once, with the stride and `++=` made faster, so that every
 row of the table is of one run. The multiples moved by a tenth or less.
+
+"Make wasmtime faster at spectralnorm": its loop calls `a(i, j)`, which
+works out an element of the matrix with five `+` and a `*` of Int64s,
+and each was a call of the runtime's, which checks that the result fits.
+wasmtime does not put a function in place where it is called, so the
+calls took most of the time. Both emitters now work out `+`, `-` and `*`
+of Int64s where they are written, and check them there: a sum with a
+number written out by comparing the result alone, others by the signs,
+and a product by calling the runtime only where one of the two is not
+an Int32. `spectralnorm` went from 9.2 times C's time in wasmtime to
+3.7, `fib` from 3.6 to 2.3 and `mandelbrot` from 2.5 to 1.1; in V8 `fib`
+from 2.2 to 1.0, as fast as C.
+
+"Add go and rust to the benchmark. Reuse the existing data for the rest
+of the languages. The width of the task table is now pretty tight so
+remove `what` column and describe them in the list": every task was
+written in Go and in Rust, each with its own standard library; Rust has
+no JSON and no regular expressions there, so it reads and writes JSON
+itself as C does, and calls C's `regex.h`. They were timed in a run of
+their own with C, and their columns put in the table beside the others'
+of the run before. The table lost its column of what each task is, and
+the table of the tasks became a list that tells it.

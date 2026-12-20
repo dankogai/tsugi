@@ -50,6 +50,16 @@ that a program has to be changed too; this file will say how.
   `a[i] = v` puts the element in place rather than calling a function
   of the runtime's, and so does `-x` of an Int64. fannkuch of
   benchmark/general took 0.84 s in wasmtime and takes 0.37.
+- **So does a loop that changes fields of elements, `a[k].f = v`**, and
+  each element `a[k]` whose `k` it does not change, if `k` is in range;
+  so does one of a top-level Array, where the loop calls nothing but
+  core's functions of numbers. `a.count` in the loop is no use that
+  stops it. Statements in a row that change fields of the same element,
+  whose values call no code of the program's and read no whole element,
+  ask once. `$T.uniqueAt` is worked out where it is, not called, and a
+  function of core's that is one instruction, as `.sqrt()` is, is that
+  instruction. nbody of benchmark/general took 0.46 s in wasmtime and
+  takes 0.18.
 
 ## 0.4.2, 2026-12-19
 

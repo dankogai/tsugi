@@ -2306,3 +2306,16 @@ a loop that does nothing with a local Array but read and change its
 elements, they make it one that nothing else holds once, so that the
 loop asks no more. `-x` of an Int64 is checked in place too.
 `fannkuch` took 0.84 s in wasmtime and takes 0.37.
+
+"Make wasmtime faster at nbody": `bodies[i].vx -= dx * mj * mag` still
+asked twice whether anything else held what it changed: the Array, a
+top-level variable, which was then set again, and the element, by a
+call of `$Array<Body>.uniqueAt`. Both emitters now ask that of a
+top-level Array once, before a loop that runs no code of the program's,
+and of `bodies[i]` once, before a loop that does not change `i`; ask it
+of `bodies[j]` once for three statements in a row that change it; work
+out `uniqueAt` where it is; and make `.sqrt()`, which is core's
+`sqrt64(self)`, the instruction it is. `nbody` took 0.46 s in wasmtime
+and takes 0.18. Making every element one that nothing else holds
+before the loop would take it to 0.10, but could take as long as the
+Array is for each loop, in a loop around it.

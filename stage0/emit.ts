@@ -441,6 +441,43 @@ export function emit(program: Program, info: Info): string {
   // Work lists: entries are appended as they are first referred to.
   const work: Work[] = [];
   const fnSeen = new Set<string>();
+  // Of each function asked about, by its full name, the instruction of
+  // WebAssembly's that it is, as `(f64.sqrt`, or null: one of core's,
+  // not generic, whose body is only `sqrt64(self)` or the like, its
+  // parameters in order.
+  const mathWrappers = new Map<string, string | null>();
+  function mathWrapper(name: string): string | undefined {
+    if (!mathWrappers.has(name)) {
+      let op: string | null = null;
+      const decl = program.fns.find((f) => f.name === name);
+      const b = decl?.body;
+      const tail = b?.k === "block" && b.stmts.length === 0
+        ? b.tail
+        : undefined;
+      const m = tail?.k === "call" && tail.direct !== undefined
+        ? /^%([a-z]+)(64|32)$/.exec(tail.direct)
+        : null;
+      if (
+        decl !== undefined && decl.mod.name === "core" &&
+        decl.tparams.length === 0 && decl.js === undefined &&
+        info.fns.get(name)?.method === undefined && m !== null &&
+        [...MATH_ONE, ...MATH_TWO].includes(m[1]) && tail?.k === "call" &&
+        tail.args.length === decl.params.length &&
+        tail.args.every((a, i) =>
+          a.k === "var" && a.local !== undefined &&
+          a.local === decl.params[i].local
+        )
+      ) op = "(f" + m[2] + "." + m[1];
+      mathWrappers.set(name, op);
+    }
+    return mathWrappers.get(name) ?? undefined;
+  }
+  // The full names of core's functions, made when first asked for.
+  let coreNames: Set<string> | undefined;
+  const coreFns = () =>
+    coreNames ??= new Set(
+      program.fns.filter((f) => f.mod.name === "core").map((f) => f.name),
+    );
   // Those of them that are core's, or the eval library's.
   const theirs = new Set<string>();
   const typeInstances: Type[] = [];
@@ -1256,6 +1293,10 @@ export function emit(program: Program, info: Info): string {
     // before it ones that nothing else holds: `a[i] = v` in it changes
     // them without asking that again.
     const ownArrays = new Set<string>();
+    // The elements, `a[k]`, of those that are ones nothing else holds,
+    // by the Array's key and the index's: `a[k].f = v` changes them
+    // without asking.
+    const ownElems = new Set<string>();
     // The loop a `break` or `continue` means: the innermost, or the one named.
     const loop = (name?: string) =>
       name === undefined
@@ -1760,20 +1801,86 @@ export function emit(program: Program, info: Info): string {
         cowHelper(t, "copy") + " " + v + ")) (else " + v + ")))";
     }
 
-    // The local Arrays, with their types, that `loop` changes by `a[i] = v`
-    // and does nothing else with but read by `a[i]`: no `a` alone, which
-    // could give it to something else to hold, and no new value. Those
-    // that a lambda captures, or that are made in the loop, are left out,
-    // and all are if the loop has anything not looked into here.
-    function indexedOnly(loop: Expr): [string, Type][] {
-      const written = new Map<string, Type>();
+    // What `$T.uniqueAt` does, where it is: the element at `i` of `from`,
+    // an Array `t`, made one that nothing else holds, a copy of it put in
+    // its place if need be.
+    function uniqueAtHere(t: Type, from: string, i: string, pos: Pos): string {
+      const e = opened((t as Type & { k: "array" }).elem);
+      const he = heapType(e);
+      const h = heapType(t);
+      const c = temp(t);
+      const k = temp({ k: "int" });
+      const v = temp(e);
+      const arr = get(c, t);
+      const val = get(v, e);
+      const n = "(i32.wrap_i64 (local.get " + k + "))";
+      const data = "(struct.get " + h + " 0 " + arr + ")";
+      return "(block (result (ref " + he + ")) (local.set " + c + " " + from +
+        ") (local.set " + k + " " + i + ") (if (i64.ge_u (local.get " + k +
+        ") (i64.extend_i32_u (struct.get " + h + " 1 " + arr +
+        "))) (then (call $%rt.trap (i32.const " + text("index out of range") +
+        ")" + at(pos) + ") (unreachable))) (local.set " + v + " (array.get " +
+        h + ".data " + data + " " + n + ")) (if (i32.and (struct.get " + he +
+        " " + flagField(e) + " " + val + ") (i32.const -65535)) (then " +
+        "(local.set " + v + " (call " + cowHelper(e, "copy") + " " + val +
+        ")) (array.set " + h + ".data " + data + " " + n + " " + val + "))) " +
+        val + ")";
+    }
+
+    // What a loop changes by index, made before it one that nothing else
+    // holds: a local, or a top-level variable `global`, by its key.
+    type Own = { key: string; t: Type; local?: string; global?: string };
+    // The Array that `e` is, if it is a variable and nothing else.
+    function ownOf(e: Expr): Own | undefined {
+      if (e.k !== "var" || e.fn !== undefined) return undefined;
+      const t = typeOf(e);
+      if (e.local !== undefined) return { key: e.local, t, local: e.local };
+      if (e.global !== undefined) {
+        return { key: "@" + e.global, t, global: e.global };
+      }
+      return undefined;
+    }
+    // A number, Bool or Bytes: what no code of the program's works on.
+    function plainTy(t: Type): boolean {
+      return ["int", "sized", "byte", "bool", "float", "float32", "bytes"]
+        .includes(t.k);
+    }
+    // The key of `i` as an index that a loop does not change: a number
+    // written out, or a local not in `assigned`.
+    function steadyIndex(i: Expr, assigned: Set<string>): string | undefined {
+      if (i.k === "int") return "#" + i.text;
+      if (
+        i.k === "var" && i.fn === undefined && i.local !== undefined &&
+        !assigned.has(i.local) && !w.boxed.has(i.local)
+      ) return i.local;
+      return undefined;
+    }
+
+    // The Arrays, by their keys, that `loop` changes by `a[i] = v` or
+    // `a[i].f = v` and does nothing else with but read by `a[i]` and ask
+    // the count of: no `a` alone, which could give it to something else
+    // to hold, and no new value. Those that a lambda captures, or that are
+    // made in the loop, are left out, and all are if the loop has anything
+    // not looked into here. A top-level one is left out too where the loop
+    // may run code of the program's, which could do anything with it.
+    // `elems` are the elements, `a[k]` for a `k` that the loop does not
+    // change, of which the loop changes a field and does nothing else
+    // with: those of the Arrays it gives, or of those already made so.
+    function indexedOnly(
+      loop: Expr,
+    ): { arrays: Own[]; elems: { own: Own; i: Expr; key: string }[] } {
+      const written = new Map<string, Own>();
       const other = new Set<string>();
+      const assigned = new Set<string>();
+      const whole = new Set<string>();
+      const fieldWrites: { own: Own; i: Expr }[] = [];
       let unknown = false;
-      const plain = (e: Expr) =>
-        e.k === "var" && e.fn === undefined && e.global === undefined &&
-        e.local !== undefined;
+      let pure = true;
       const bound = (p: Pattern): void => {
-        if (p.k === "bind") other.add(p.local!);
+        if (p.k === "bind") {
+          other.add(p.local!);
+          assigned.add(p.local!);
+        }
         if (p.k === "tuple" || p.k === "ctor") p.args.forEach(bound);
       };
       const walk = (e: Expr | undefined): void => {
@@ -1791,28 +1898,58 @@ export function emit(program: Program, info: Info): string {
             return;
           case "var":
             if (e.local !== undefined) other.add(e.local);
+            if (e.global !== undefined) other.add("@" + e.global);
             return;
-          case "index":
-            if (!plain(e.e)) walk(e.e);
+          case "index": {
+            const o = ownOf(e.e);
+            if (o !== undefined) whole.add(o.key);
+            else walk(e.e);
+            const k = typeOf(e.e).k;
+            if (k !== "array" && k !== "bytes") pure = false;
             return walk(e.i);
+          }
           case "assign": {
-            const to = e.target;
-            if (to.k === "index" && plain(to.e)) {
-              const t = typeOf(to.e);
-              const local = (to.e as Expr & { k: "var" }).local!;
-              if (t.k === "array") written.set(local, t);
+            let to = e.target;
+            let depth = 0;
+            while (
+              to.k === "field" && to.fn === undefined && to.global === undefined
+            ) {
+              to = to.e;
+              depth++;
             }
-            walk(to);
+            const o = to.k === "index" ? ownOf(to.e) : undefined;
+            if (to.k === "index" && o !== undefined && o.t.k === "array") {
+              if (!written.has(o.key)) written.set(o.key, o);
+              if (depth > 0) fieldWrites.push({ own: o, i: to.i });
+            }
+            if (e.target.k === "var" && e.target.local !== undefined) {
+              assigned.add(e.target.local);
+            }
+            walk(e.target);
             return walk(e.value);
           }
-          case "unary":
-          case "optional":
-          case "try":
+          case "field": {
+            if (e.e.k === "index" && ownOf(e.e.e) !== undefined) {
+              const k = typeOf(e.e.e).k;
+              if (k !== "array" && k !== "bytes") pure = false;
+              return walk(e.e.i);
+            }
+            return walk(e.e);
+          }
           case "inout":
           case "caret":
-          case "field":
+            if (e.e.k === "var" && e.e.local !== undefined) {
+              assigned.add(e.e.local);
+            }
+            return walk(e.e);
+          case "unary":
+            if (!plainTy(typeOf(e.e))) pure = false;
+            return walk(e.e);
+          case "optional":
+          case "try":
             return walk(e.e);
           case "binary":
+            if (!plainTy(typeOf(e.l)) || !plainTy(typeOf(e.r))) pure = false;
             walk(e.l);
             return walk(e.r);
           case "if":
@@ -1826,11 +1963,13 @@ export function emit(program: Program, info: Info): string {
             for (const s of e.stmts) {
               if (s.k === "let") {
                 other.add(s.local ?? s.name);
+                assigned.add(s.local ?? s.name);
                 walk(s.init);
               } else walk(s.e);
             }
             return walk(e.tail);
           case "match":
+            pure = false;
             walk(e.scrut);
             for (const a of e.arms) {
               bound(a.pat);
@@ -1840,11 +1979,22 @@ export function emit(program: Program, info: Info): string {
           case "return":
             return walk(e.value);
           case "call":
+            // Its count is all that is asked of the Array.
+            if (
+              e.direct === "%len" && e.args.length === 1 &&
+              ownOf(e.args[0]) !== undefined
+            ) return;
+            if (
+              e.direct === undefined || !coreFns().has(e.direct) ||
+              !e.args.every((a) => plainTy(typeOf(a)))
+            ) pure = false;
             walk(e.callee);
             return e.args.forEach(walk);
           case "ctor":
+            if (e.conv === undefined) pure = false;
             return e.args.forEach(walk);
           case "record":
+            pure = false;
             return e.fields.forEach((f) => walk(f.value));
           case "array":
             return e.elems.forEach(walk);
@@ -1853,11 +2003,93 @@ export function emit(program: Program, info: Info): string {
         }
       };
       walk(loop);
-      if (unknown) return [];
-      return [...written].filter(([l, t]) =>
-        cow(t) && !other.has(l) && !w.boxed.has(l) && l !== w.self &&
-        !ownArrays.has(l)
+      if (unknown) return { arrays: [], elems: [] };
+      const arrays = [...written.values()].filter((o) =>
+        cow(o.t) && !other.has(o.key) && !ownArrays.has(o.key) &&
+        (o.local !== undefined
+          ? !w.boxed.has(o.local) && o.local !== w.self
+          : pure && !grownGlobal(o.global!))
       );
+      const owners = new Set(arrays.map((o) => o.key));
+      const elems: { own: Own; i: Expr; key: string }[] = [];
+      for (const { own, i } of fieldWrites) {
+        const k = steadyIndex(i, assigned);
+        if (k === undefined) continue;
+        const key = own.key + "[" + k + "]";
+        if (
+          (owners.has(own.key) || ownArrays.has(own.key)) &&
+          !whole.has(own.key) &&
+          cow((own.t as Type & { k: "array" }).elem) && !ownElems.has(key) &&
+          !elems.some((x) => x.key === key)
+        ) elems.push({ own, i, key });
+      }
+      return { arrays, elems };
+    }
+
+    // The key of the element that `e`, a statement, changes a field of,
+    // as `a[k].f = v` does where `v` gives nothing to hold and calls no
+    // code of the program's: when the statement before changed the same,
+    // nothing since can have made another hold it.
+    function fieldOfElement(e: Expr): string | undefined {
+      if (e.k !== "assign") return undefined;
+      let to = e.target;
+      let depth = 0;
+      while (
+        to.k === "field" && to.fn === undefined && to.global === undefined
+      ) {
+        to = to.e;
+        depth++;
+      }
+      if (depth === 0 || to.k !== "index") return undefined;
+      const o = ownOf(to.e);
+      if (o === undefined || o.t.k !== "array" || !cow(o.t.elem)) {
+        return undefined;
+      }
+      const k = steadyIndex(to.i, new Set());
+      if (k === undefined || !still(e.value)) return undefined;
+      return o.key + "[" + k + "]";
+    }
+    // Whether working out `e` changes nothing, calls no code of the
+    // program's, and gives nothing that something else holds to hold.
+    function still(e: Expr): boolean {
+      switch (e.k) {
+        case "int":
+        case "bool":
+        case "float":
+        case "str":
+          return true;
+        case "var":
+          return e.fn === undefined && !cow(typeOf(e));
+        case "field": {
+          let base = e.e;
+          while (
+            base.k === "field" && base.fn === undefined &&
+            base.global === undefined
+          ) base = base.e;
+          if (base.k === "var") return base.fn === undefined;
+          if (base.k === "index") {
+            return ownOf(base.e) !== undefined &&
+              typeOf(base.e).k === "array" && still(base.i);
+          }
+          return false;
+        }
+        case "index":
+          return ownOf(e.e) !== undefined && typeOf(e.e).k === "array" &&
+            !cow(typeOf(e)) && still(e.i);
+        case "unary":
+          return plainTy(typeOf(e.e)) && still(e.e);
+        case "binary":
+          return plainTy(typeOf(e.l)) && plainTy(typeOf(e.r)) && still(e.l) &&
+            still(e.r);
+        case "if":
+          return still(e.cond) && still(e.then) &&
+            (e.else === undefined || still(e.else));
+        case "call":
+          return e.direct !== undefined && coreFns().has(e.direct) &&
+            e.args.every((a) => plainTy(typeOf(a)) && still(a));
+        default:
+          return false;
+      }
     }
 
     function mutable(e: Expr): string {
@@ -1866,6 +2098,9 @@ export function emit(program: Program, info: Info): string {
       const ref = "(ref " + heapType(t) + ")";
       const unique = (code: string) => uniqueHere(t, code);
       if (e.k === "var" && e.fn === undefined) {
+        if (e.global !== undefined && ownArrays.has("@" + e.global)) {
+          return globalGet(e.global, t, e.pos);
+        }
         if (e.global !== undefined) {
           return "(block (result " + ref + ") (global.set $" + e.global +
             " " + unique(globalGet(e.global, t, e.pos)) + ") " +
@@ -1907,10 +2142,13 @@ export function emit(program: Program, info: Info): string {
       }
       if (e.k === "index" && typeOf(e.e).k === "array") {
         const ct = typeOf(e.e);
+        const o = ownOf(e.e);
+        const k = o === undefined ? undefined : steadyIndex(e.i, new Set());
+        const mine = k !== undefined && ownElems.has(o!.key + "[" + k + "]");
         const c = mutable(e.e);
         const i = expr(e.i);
-        return "(call " + helper(ct, "uniqueAt") + " " + c + " " + i +
-          at(e.pos) + ")";
+        if (mine) return element(ct, c, i, e.pos);
+        return uniqueAtHere(ct, c, i, e.pos);
       }
       return unique(expr(e));
     }
@@ -2192,6 +2430,10 @@ export function emit(program: Program, info: Info): string {
         if (e.direct.startsWith("%js")) js = true;
         return "(call $%rt." + e.direct.slice(1) + args + ")";
       }
+      // A function of core's that is an instruction of WebAssembly's,
+      // as `.sqrt()` is, is that instruction, not a call of it.
+      const op = mathWrapper(e.direct);
+      if (op !== undefined) return op + args + ")";
       const targs = e.targs!.map((t) => subst(t, w.env));
       const target = fnRef(e.direct, targs, e.pos);
       // A Text that is written out is made once,
@@ -2713,16 +2955,43 @@ export function emit(program: Program, info: Info): string {
           const cont = label("continue");
           // The Arrays the loop only indexes are made ones that nothing
           // else holds once, before it, rather than at each `a[i] = v`.
+          // So are the elements whose fields it changes, at an index that
+          // it does not change, if the index is in range.
           const own = indexedOnly(e);
-          const before = own.map(([l, t]) =>
-            "(local.set $" + l + " " + uniqueHere(t, readLocal(l, t)) + ") "
-          ).join("");
-          for (const [l] of own) ownArrays.add(l);
+          let before = "";
+          for (const o of own.arrays) {
+            if (o.local !== undefined) {
+              before += "(local.set $" + o.local + " " +
+                uniqueHere(o.t, readLocal(o.local, o.t)) + ") ";
+            } else {
+              const g = "(global.get $" + o.global + ")";
+              before += "(if (i32.eqz (ref.is_null " + g +
+                ")) (then (global.set $" + o.global + " " +
+                uniqueHere(o.t, "(ref.as_non_null " + g + ")") + "))) ";
+            }
+          }
+          for (const x of own.elems) {
+            const o = x.own;
+            const arr = o.local !== undefined
+              ? readLocal(o.local, o.t)
+              : "(ref.as_non_null (global.get $" + o.global + "))";
+            const k = expr(x.i);
+            const made = "(if (i64.lt_u " + k + " (i64.extend_i32_u " +
+              "(struct.get " + heapType(o.t) + " 1 " + arr + "))) (then " +
+              "(drop (call " + helper(o.t, "uniqueAt") + " " + arr + " " + k +
+              " (i32.const 0)))))";
+            before += o.local !== undefined ? made + " " : "(if (i32.eqz " +
+              "(ref.is_null (global.get $" + o.global + "))) (then " + made +
+              ")) ";
+          }
+          for (const o of own.arrays) ownArrays.add(o.key);
+          for (const x of own.elems) ownElems.add(x.key);
           loops.push({ brk, cont, name: e.label });
           const inner = body(e.body);
           loops.pop();
           const cond = expr(e.cond);
-          for (const [l] of own) ownArrays.delete(l);
+          for (const o of own.arrays) ownArrays.delete(o.key);
+          for (const x of own.elems) ownElems.delete(x.key);
           const code = (before === "" ? "" : "(block " + before) + "(block " +
             brk + " (loop " + cont + " (br_if " + brk + " (i32.eqz " + cond +
             ")) " + inner + " (br " + cont + ")))" + (before === "" ? "" : ")");
@@ -2933,7 +3202,15 @@ export function emit(program: Program, info: Info): string {
     function body(e: Expr, last: (e: Expr) => string = expr): string {
       if (e.k !== "block") return last(e);
       const out: string[] = [];
+      // The element whose field the statement before changed, which
+      // `a[k].f = v` here, of the same, changes without asking again.
+      let changed: string | undefined;
       for (const s of e.stmts) {
+        const now = s.k === "expr" ? fieldOfElement(s.e) : undefined;
+        const again = now !== undefined && now === changed &&
+          !ownElems.has(now);
+        changed = now;
+        if (again) ownElems.add(now);
         if (s.k === "let" && s.global !== undefined) {
           // A top-level variable made after an `await`.
           out.push(
@@ -2950,6 +3227,7 @@ export function emit(program: Program, info: Info): string {
         } else {
           out.push("(drop " + expr(s.e) + ")");
         }
+        if (again) ownElems.delete(now!);
       }
       if (e.tail !== undefined) out.push(last(e.tail));
       return out.join(" ");

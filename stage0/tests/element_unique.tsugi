@@ -1,0 +1,98 @@
+// A loop that changes the fields of elements of an Array, `a[k].f = v`,
+// makes the Array one that nothing else holds once, before it, and so
+// each element `a[k]` whose `k` it does not change; so does a top-level
+// Array, where the loop runs no code of the program's. Statements in a
+// row that change fields of the same element ask once. What else held
+// any of them before keeps what it had.
+struct P { .x:I64, .y:I64 }
+
+let show(ps:[P]) {
+  for p in ps { print(p.x, ',', p.y, ' ') }
+  print('\n')
+}
+
+// A top-level Array, held by another variable and by an element's copy.
+var pts = [P(1, 2), P(3, 4)]
+let snap = pts
+let p0 = pts[0]
+let grow() {
+  let n = pts.count
+  for i in 0 ..< n { pts[i].x += 10 }
+  let k = 0
+  for _ in 0 ..< 3 {
+    pts[k].y += 1
+    pts[k].x -= 1
+  }
+}
+grow()
+show(pts)
+show(snap)
+print(p0.x, ',', p0.y, '\n')
+
+// A loop that calls the program's own code, which keeps the Array.
+var saved:[P] = []
+let save() { saved = pts }
+let keep() {
+  for i in 0 ..< 2 {
+    save()
+    pts[i].x += 100
+  }
+}
+keep()
+show(pts)
+show(saved)
+
+// A whole element read in the loop, and an index the loop changes.
+let wholes():[P] {
+  var ps = [P(0, 0), P(5, 5)]
+  var got:[P] = []
+  let k = 1
+  for _ in 0 ..< 2 {
+    let q = ps[k]
+    ps[k].x += 1
+    got.push(q)
+  }
+  var j = 0
+  while j < ps.count {
+    ps[j].y = j * 7
+    j += 1
+  }
+  got.push(ps[0])
+  got.push(ps[1])
+  got
+}
+show(wholes())
+
+// Statements in a row: the second asks again where the value calls code
+// of the program's, which may keep the element.
+var held:[P] = []
+let keepIt(xs:[P], j:I64):I64 {
+  held.push(xs[j])
+  0
+}
+let rows() {
+  var ps = [P(1, 1), P(2, 2)]
+  let j = 1
+  let before = ps[j]
+  ps[j].x = 5
+  ps[j].y = 6
+  ps[j].x = keepIt(ps, j) + 7
+  ps[j].y = 8
+  show(ps)
+  print(before.x, ',', before.y, '\n')
+}
+rows()
+show(held)
+
+// A loop that does not run, at an index out of range.
+let none() {
+  var ps = [P(1, 1)]
+  for _ in 0 ..< 0 { ps[5].x = 1 }
+  show(ps)
+}
+none()
+
+// Core's functions that are an instruction of WebAssembly's.
+let r = 2.0
+print(r.sqrt(), ' ', (-2.5).abs(), ' ', (2.5).floor(), ' ', (2.5).ceil())
+print(' ', F32(r).sqrt(), '\n')

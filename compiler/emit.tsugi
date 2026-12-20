@@ -818,6 +818,9 @@ struct Emitter {
   // name, each by its place: see `$%rt.trap` of the prelude.
   .texts:Places = placesOf(traps),
   .files:Places = Places(),
+  // Of each function asked about, by its full name, the instruction of
+  // WebAssembly's that it is, as `(f64.sqrt`, or '': see `mathWrapper`.
+  .mathWrappers:[Bytes:Bytes] = [:],
 }
 
 // Texts, each once, and where each is among them.
@@ -877,6 +880,55 @@ let jsHead(t:ast.Type):Bytes {
 
 extend Emitter {
   // The wasm name of function `name` at type arguments `targs`.
+  // The instruction of WebAssembly's that the function `name` is, as
+  // `(f64.sqrt`, if it is one of core's, not generic, whose body is only
+  // `sqrt64(self)` or the like, its parameters in order.
+  var .mathWrapper(name:Bytes):Bytes? {
+    if let known = .mathWrappers[name] {
+      return if known == '' { nil } else { known }
+    }
+    let op = .mathOf(name)
+    .mathWrappers[name] = op
+    if op == '' { nil } else { op }
+  }
+
+  let .mathOf(name:Bytes):Bytes {
+    let decl = .decls[name] ?? return ''
+    if decl.mod.name != 'core' || decl.tparams.count > 0 || decl.isJS {
+      return ''
+    }
+    if let sig = .info.fns[name] {
+      if let _ = sig.method { return '' }
+    }
+    match decl.body.node {
+      .blockExpr(stmts: stmts, tail: .some(t)) => {
+        if stmts.count > 0 { return '' }
+        match t.node {
+          .callExpr(args: args, direct: .some(d)) => {
+            if d.count <= 3 || !d.startsWith('%') { return '' }
+            let size = d.slice(d.count - 2, d.count)
+            let op = d.slice(1, d.count - 2)
+            if (size != '64' && size != '32') || !ast.has(mathOps, op) {
+              return ''
+            }
+            if args.count != decl.params.count { return '' }
+            for i in 0 ..< args.count {
+              match args[i].node {
+                .varExpr(local: .some(l)) => {
+                  if l != decl.params[i].local { return '' }
+                }
+                _ => return '',
+              }
+            }
+            '(f' ++ size ++ '.' ++ op
+          }
+          _ => '',
+        }
+      }
+      _ => '',
+    }
+  }
+
   var .fnRef(name:Bytes, targs:[ast.Type], pos:ast.Pos):Bytes {
     let sig = ast.sure(.info.fns[name])
     // A trait's function is whichever extension fits the type `Self` is
@@ -1650,40 +1702,84 @@ struct Code {
   .locals:[Bytes] = [],
   .fresh:I64 = 0,
   .loops:[Loop] = [],
-  // The local Arrays that a loop around the code only indexes, made before
-  // it ones that nothing else holds: `a[i] = v` in it changes them without
-  // asking that again.
+  // The Arrays that a loop around the code only indexes, made before it
+  // ones that nothing else holds: `a[i] = v` in it changes them without
+  // asking that again. A local by its name, a top-level variable by `@`
+  // and its.
   .ownArrays:[Bytes:Bool] = [:],
+  // The elements, `a[k]`, of those that are ones nothing else holds, by
+  // the Array's key and the index's: `a[k].f = v` changes them without
+  // asking.
+  .ownElems:[Bytes:Bool] = [:],
 }
 
-// The locals that the pattern `p` makes, put among `found.other`.
+// What a loop changes by index, made before it one that nothing else
+// holds: a local, or a top-level variable `global`, by its `key`.
+struct Own {
+  .key:Bytes,
+  .t:ast.Type,
+  .local:Bytes = '',
+  .global:Bytes = '',
+}
+
+// An element, `a[i]`, of which a loop changes a field, and the key of
+// both.
+struct OwnElem { .own:Own, .i:ast.Expr, .key:Bytes = '' }
+
+// What `indexedOnly` finds in a loop: the Arrays it changes by index, in
+// the order they are met, and the elements whose fields it changes; the
+// keys of those it does anything else with, the locals it gives values,
+// and the keys of those whose whole elements it reads or writes; whether
+// it may run code of the program's.
+struct Indexed {
+  .written:[Own] = [],
+  .writtenKeys:[Bytes:Bool] = [:],
+  .fieldWrites:[OwnElem] = [],
+  .other:[Bytes:Bool] = [:],
+  .assigned:[Bytes:Bool] = [:],
+  .whole:[Bytes:Bool] = [:],
+  .unknown:Bool = false,
+  .pure:Bool = true,
+}
+
+// What a loop makes ones that nothing else holds before it.
+struct Owned { .arrays:[Own] = [], .elems:[OwnElem] = [] }
+
+// The locals that the pattern `p` makes, put among `found.other` and
+// `found.assigned`.
 let bound(p:ast.Pattern, var found:Indexed) {
   match p.node {
-    .bindPat(local: local) => { found.other[local] = true }
+    .bindPat(local: local) => {
+      found.other[local] = true
+      found.assigned[local] = true
+    }
     .tuplePat(args: args) => { for a in args { bound(a, var found) } }
     .ctorPat(args: args) => { for a in args { bound(a, var found) } }
     _ => {}
   }
 }
 
-// The local that `e` is, if it is one and nothing else: no function, no
-// top-level variable.
-let plainLocal(e:ast.Expr):Bytes? {
-  match e.node {
-    .varExpr(local: local, function: nil, global: nil) => local,
-    _ => nil,
-  }
+// A number, Bool or Bytes: what no code of the program's works on.
+let plainTy(t:ast.Type):Bool {
+  let k = ast.kind(t)
+  k == 'int' || k == 'sized' || k == 'byte' || k == 'bool' ||
+    k == 'float' || k == 'float32' || k == 'bytes'
 }
 
-// What `indexedOnly` finds in a loop: the local Arrays it changes by
-// `a[i] = v`, in the order they are met, with their types; and the locals
-// it does anything else with, or makes.
-struct Indexed {
-  .names:[Bytes] = [],
-  .types:[ast.Type] = [],
-  .written:[Bytes:Bool] = [:],
-  .other:[Bytes:Bool] = [:],
-  .unknown:Bool = false,
+// The place `e` is in, under the fields it reads, and how many fields.
+let underFields(e:ast.Expr):(ast.Expr, I64) {
+  var to = e
+  var depth = 0
+  while true {
+    match to.node {
+      .fieldExpr(e: inner, function: nil, global: nil) => {
+        to = inner
+        depth += 1
+      }
+      _ => return (to, depth),
+    }
+  }
+  (to, depth)
 }
 
 extend Code {
@@ -2126,24 +2222,77 @@ extend Code {
       ' ' ++ v ++ ')) (else ' ++ v ++ ')))'
   }
 
-  // The local Arrays, with their types, that `loop` changes by `a[i] = v`
-  // and does nothing else with but read by `a[i]`: no `a` alone, which
-  // could give it to something else to hold, and no new value. Those that
-  // a lambda captures, or that are made in the loop, are left out, and all
-  // are if the loop has anything not looked into here.
-  let .indexedOnly(loop:ast.Expr):Indexed {
-    var found = Indexed { names: [] }
+  // The Array that `e` is, if it is a variable and nothing else.
+  let .ownOf(e:ast.Expr):Own? {
+    match e.node {
+      .varExpr(local: local, function: nil, global: g) => {
+        let t = .typeOf(e)
+        if let l = local { return .some(Own { key: l, t: t, local: l }) }
+        if let name = g {
+          return .some(Own { key: '@' ++ name, t: t, global: name })
+        }
+        nil
+      }
+      _ => nil,
+    }
+  }
+
+  // The key of `i` as an index that a loop does not change: a number
+  // written out, or a local not in `assigned`.
+  let .steadyIndex(i:ast.Expr, assigned:[Bytes:Bool]):Bytes? {
+    match i.node {
+      .intExpr(text) => '#' ++ text,
+      .varExpr(local: .some(l), function: nil) => {
+        if assigned.has(l) || .w.boxed.has(l) { nil } else { l }
+      }
+      _ => nil,
+    }
+  }
+
+  // Whether `name` is a function of core's.
+  let .isCore(name:Bytes):Bool {
+    if let d = .em^.decls[name] { d.mod.name == 'core' } else { false }
+  }
+
+  // The Arrays, by their keys, that `loop` changes by `a[i] = v` or
+  // `a[i].f = v` and does nothing else with but read by `a[i]` and ask the
+  // count of: no `a` alone, which could give it to something else to
+  // hold, and no new value. Those that a lambda captures, or that are made
+  // in the loop, are left out, and all are if the loop has anything not
+  // looked into here. A top-level one is left out too where the loop may
+  // run code of the program's, which could do anything with it. `elems`
+  // are the elements, `a[k]` for a `k` that the loop does not change, of
+  // which the loop changes a field and does nothing else with: those of
+  // the Arrays it gives, or of those already made so.
+  let .indexedOnly(loop:ast.Expr):Owned {
+    var found = Indexed { written: [] }
     .walkIndexed(loop, var found)
-    var own = Indexed { names: [] }
+    var own = Owned { arrays: [] }
     if found.unknown { return own }
-    for k in 0 ..< found.names.count {
-      let l = found.names[k]
-      let t = found.types[k]
-      let me = if let s = .w.selfLocal { s == l } else { false }
-      if .em^.cow(t) && !found.other.has(l) && !.w.boxed.has(l) && !me &&
-        !.ownArrays.has(l) {
-        own.names.push(l)
-        own.types.push(t)
+    var owners:[Bytes:Bool] = [:]
+    for o in found.written {
+      let ok = if o.local != '' {
+        let me = if let s = .w.selfLocal { s == o.local } else { false }
+        !.w.boxed.has(o.local) && !me
+      } else {
+        found.pure && !.grownGlobal(o.global)
+      }
+      if .em^.cow(o.t) && !found.other.has(o.key) &&
+        !.ownArrays.has(o.key) && ok {
+        own.arrays.push(o)
+        owners[o.key] = true
+      }
+    }
+    var keys:[Bytes:Bool] = [:]
+    for x in found.fieldWrites {
+      if let k = .steadyIndex(x.i, found.assigned) {
+        let key = x.own.key ++ '[' ++ k ++ ']'
+        if (owners.has(x.own.key) || .ownArrays.has(x.own.key)) &&
+          !found.whole.has(x.own.key) && .em^.cow(elemOf(x.own.t)) &&
+          !.ownElems.has(key) && !keys.has(key) {
+          keys[key] = true
+          own.elems.push(OwnElem { own: x.own, i: x.i, key: key })
+        }
       }
     }
     own
@@ -2155,6 +2304,12 @@ extend Code {
 
   let .walkAll(es:[ast.Expr], var found:Indexed) {
     for x in es { .walkIndexed(x, var found) }
+  }
+
+  // Whether `t`, the type of what is indexed, is an Array or Bytes.
+  let .indexable(t:ast.Type):Bool {
+    let k = ast.kind(t)
+    k == 'array' || k == 'bytes'
   }
 
   let .walkIndexed(e:ast.Expr, var found:Indexed) {
@@ -2169,37 +2324,66 @@ extend Code {
       .calleeExpr => {}
       .breakExpr => {}
       .continueExpr => {}
-      .varExpr(local: local) => {
+      .varExpr(local: local, global: g) => {
         if let l = local { found.other[l] = true }
+        if let name = g { found.other['@' ++ name] = true }
       }
       .indexExpr(e: inner, i: i) => {
-        if plainLocal(inner) == nil { .walkIndexed(inner, var found) }
+        if let o = .ownOf(inner) {
+          found.whole[o.key] = true
+        } else {
+          .walkIndexed(inner, var found)
+        }
+        if !.indexable(.typeOf(inner)) { found.pure = false }
         .walkIndexed(i, var found)
       }
       .assignExpr(target: target, value: value) => {
-        match target.node {
-          .indexExpr(e: inner) => {
-            if let l = plainLocal(inner) {
-              let t = .typeOf(inner)
-              if ast.kind(t) == 'array' && !found.written.has(l) {
-                found.written[l] = true
-                found.names.push(l)
-                found.types.push(t)
+        let (to, depth) = underFields(target)
+        match to.node {
+          .indexExpr(e: inner, i: i) => {
+            if let o = .ownOf(inner) {
+              if ast.kind(o.t) == 'array' {
+                if !found.writtenKeys.has(o.key) {
+                  found.writtenKeys[o.key] = true
+                  found.written.push(o)
+                }
+                if depth > 0 {
+                  found.fieldWrites.push(OwnElem { own: o, i: i })
+                }
               }
             }
           }
           _ => {}
         }
+        match target.node {
+          .varExpr(local: .some(l)) => { found.assigned[l] = true }
+          _ => {}
+        }
         .walkIndexed(target, var found)
         .walkIndexed(value, var found)
       }
-      .unaryExpr(e: inner) => .walkIndexed(inner, var found),
+      .fieldExpr(e: inner) => {
+        match inner.node {
+          .indexExpr(e: base, i: i) => {
+            if let _ = .ownOf(base) {
+              if !.indexable(.typeOf(base)) { found.pure = false }
+              return .walkIndexed(i, var found)
+            }
+          }
+          _ => {}
+        }
+        .walkIndexed(inner, var found)
+      }
+      .inoutExpr(e: inner) => .walkChanged(inner, var found),
+      .caretExpr(e: inner) => .walkChanged(inner, var found),
+      .unaryExpr(e: inner) => {
+        if !plainTy(.typeOf(inner)) { found.pure = false }
+        .walkIndexed(inner, var found)
+      }
       .optionalExpr(e: inner) => .walkIndexed(inner, var found),
       .tryExpr(e: inner) => .walkIndexed(inner, var found),
-      .inoutExpr(e: inner) => .walkIndexed(inner, var found),
-      .caretExpr(e: inner) => .walkIndexed(inner, var found),
-      .fieldExpr(e: inner) => .walkIndexed(inner, var found),
       .binaryExpr(l: l, r: r) => {
+        if !plainTy(.typeOf(l)) || !plainTy(.typeOf(r)) { found.pure = false }
         .walkIndexed(l, var found)
         .walkIndexed(r, var found)
       }
@@ -2216,7 +2400,9 @@ extend Code {
         for s in stmts {
           match s.node {
             .letStmt(name: name, init: init, local: local) => {
-              found.other[if local == '' { name } else { local }] = true
+              let l = if local == '' { name } else { local }
+              found.other[l] = true
+              found.assigned[l] = true
               .walkIndexed(init, var found)
             }
             .exprStmt(e: x) => .walkIndexed(x, var found),
@@ -2225,6 +2411,7 @@ extend Code {
         .walkSome(tail, var found)
       }
       .matchExpr(scrut: scrut, arms: arms) => {
+        found.pure = false
         .walkIndexed(scrut, var found)
         for a in arms {
           bound(a.pat, var found)
@@ -2232,17 +2419,142 @@ extend Code {
         }
       }
       .returnExpr(value: value) => .walkSome(value, var found),
-      .callExpr(callee: callee, args: args) => {
+      .callExpr(callee: callee, args: args, direct: direct) => {
+        // Its count is all that is asked of the Array.
+        if (direct ?? '') == '%len' && args.count == 1 {
+          if let _ = .ownOf(args[0]) { return }
+        }
+        var plain = true
+        for a in args { if !plainTy(.typeOf(a)) { plain = false } }
+        let core = if let d = direct { .isCore(d) } else { false }
+        if !core || !plain { found.pure = false }
         .walkIndexed(callee, var found)
         .walkAll(args, var found)
       }
-      .ctorExpr(args: args) => .walkAll(args, var found),
+      .ctorExpr(args: args, conv: conv) => {
+        if conv == '' { found.pure = false }
+        .walkAll(args, var found)
+      }
       .recordExpr(fields: fields) => {
+        found.pure = false
         for f in fields { .walkIndexed(f.value, var found) }
       }
       .arrayExpr(elems: elems) => .walkAll(elems, var found),
       _ => { found.unknown = true }
     }
+  }
+
+  // `var e` or `e^`: a local it is is given a value.
+  let .walkChanged(inner:ast.Expr, var found:Indexed) {
+    match inner.node {
+      .varExpr(local: .some(l)) => { found.assigned[l] = true }
+      _ => {}
+    }
+    .walkIndexed(inner, var found)
+  }
+
+  // The key of the element that `e`, a statement, changes a field of, as
+  // `a[k].f = v` does where `v` gives nothing to hold and calls no code of
+  // the program's: when the statement before changed the same, nothing
+  // since can have made another hold it.
+  let .fieldOfElement(e:ast.Expr):Bytes? {
+    match e.node {
+      .assignExpr(target: target, value: value) => {
+        let (to, depth) = underFields(target)
+        if depth == 0 { return nil }
+        match to.node {
+          .indexExpr(e: inner, i: i) => {
+            let o = .ownOf(inner) ?? return nil
+            if ast.kind(o.t) != 'array' || !.em^.cow(elemOf(o.t)) {
+              return nil
+            }
+            let k = .steadyIndex(i, [:]) ?? return nil
+            if !.stillValue(value) { return nil }
+            o.key ++ '[' ++ k ++ ']'
+          }
+          _ => nil,
+        }
+      }
+      _ => nil,
+    }
+  }
+
+  // Whether working out `e` changes nothing, calls no code of the
+  // program's, and gives nothing that something else holds to hold.
+  let .stillValue(e:ast.Expr):Bool {
+    match e.node {
+      .intExpr => true,
+      .boolExpr => true,
+      .floatExpr => true,
+      .strExpr => true,
+      .varExpr(function: f) => f == nil && !.em^.cow(.typeOf(e)),
+      .fieldExpr(e: inner) => {
+        let (base, _) = underFields(inner)
+        match base.node {
+          .varExpr(function: f) => f == nil,
+          .indexExpr(e: arr, i: i) => {
+            if let _ = .ownOf(arr) {
+              ast.kind(.typeOf(arr)) == 'array' && .stillValue(i)
+            } else {
+              false
+            }
+          }
+          _ => false,
+        }
+      }
+      .indexExpr(e: arr, i: i) => {
+        if let _ = .ownOf(arr) {
+          ast.kind(.typeOf(arr)) == 'array' && !.em^.cow(.typeOf(e)) &&
+            .stillValue(i)
+        } else {
+          false
+        }
+      }
+      .unaryExpr(e: inner) => plainTy(.typeOf(inner)) && .stillValue(inner),
+      .binaryExpr(l: l, r: r) => {
+        plainTy(.typeOf(l)) && plainTy(.typeOf(r)) && .stillValue(l) &&
+          .stillValue(r)
+      }
+      .ifExpr(cond: cond, then: then, otherwise: otherwise) => {
+        if !.stillValue(cond) || !.stillValue(then) { return false }
+        if let o = otherwise { .stillValue(o) } else { true }
+      }
+      .callExpr(args: args, direct: .some(d)) => {
+        if !.isCore(d) { return false }
+        for a in args {
+          if !plainTy(.typeOf(a)) || !.stillValue(a) { return false }
+        }
+        true
+      }
+      _ => false,
+    }
+  }
+
+  // What `$T.uniqueAt` does, where it is: the element at `i` of `from`, an
+  // Array `t`, made one that nothing else holds, a copy of it put in its
+  // place if need be.
+  var .uniqueAtHere(t:ast.Type, from:Bytes, i:Bytes, pos:ast.Pos):Bytes {
+    let e = ast.opened(elemOf(t))
+    let he = .em^.heapType(e)
+    let h = .em^.heapType(t)
+    let c = .temp(t)
+    let k = .temp(.intTy)
+    let v = .temp(e)
+    let arr = localGet(c, t)
+    let val = localGet(v, e)
+    let n = '(i32.wrap_i64 (local.get ' ++ k ++ '))'
+    let data = '(struct.get ' ++ h ++ ' 0 ' ++ arr ++ ')'
+    let why = .em^.texts.of('index out of range').toText().bytes
+    '(block (result (ref ' ++ he ++ ')) (local.set ' ++ c ++ ' ' ++ from ++
+      ') (local.set ' ++ k ++ ' ' ++ i ++ ') (if (i64.ge_u (local.get ' ++ k ++
+      ') (i64.extend_i32_u (struct.get ' ++ h ++ ' 1 ' ++ arr ++
+      '))) (then (call $%rt.trap (i32.const ' ++ why ++ ')' ++ .at(pos) ++
+      ') (unreachable))) (local.set ' ++ v ++ ' (array.get ' ++ h ++ '.data ' ++
+      data ++ ' ' ++ n ++ ')) (if (i32.and (struct.get ' ++ he ++ ' ' ++
+      .em^.flagField(e).toText().bytes ++ ' ' ++ val ++
+      ') (i32.const -65535)) (then (local.set ' ++ v ++ ' (call ' ++
+      .em^.cowHelper(e, 'copy') ++ ' ' ++ val ++ ')) (array.set ' ++ h ++
+      '.data ' ++ data ++ ' ' ++ n ++ ' ' ++ val ++ '))) ' ++ val ++ ')'
   }
 
   // The value at the place `e`, about to be changed: one that nothing
@@ -2255,6 +2567,9 @@ extend Code {
     match e.node {
       .varExpr(local: local, function: nil, global: g) => {
         if let name = g {
+          if .ownArrays.has('@' ++ name) {
+            return .readGlobal(name, t, e.pos)
+          }
           return '(block (result ' ++ ref ++ ') (global.set $' ++ name ++
             ' ' ++ .uniqueHere(t, .readGlobal(name, t, e.pos)) ++ ') ' ++
             globalGet(name, t) ++ ')'
@@ -2295,10 +2610,16 @@ extend Code {
       .indexExpr(e: inner, i: i) => {
         let ct = .typeOf(inner)
         if ast.kind(ct) != 'array' { return .uniqueHere(t, .expr(e)) }
+        var mine = false
+        if let o = .ownOf(inner) {
+          if let k = .steadyIndex(i, [:]) {
+            mine = .ownElems.has(o.key ++ '[' ++ k ++ ']')
+          }
+        }
         let c = .mutable(inner)
         let n = .expr(i)
-        '(call ' ++ .em^.helper(ct, 'uniqueAt') ++ ' ' ++ c ++ ' ' ++ n ++
-          .at(e.pos) ++ ')'
+        if mine { return .element(ct, c, n, e.pos) }
+        .uniqueAtHere(ct, c, n, e.pos)
       }
       _ => .uniqueHere(t, .expr(e)),
     }
@@ -2711,21 +3032,48 @@ extend Code {
         let brk = .label('break')
         let cont = .label('continue')
         // The Arrays the loop only indexes are made ones that nothing else
-        // holds once, before it, rather than at each `a[i] = v`.
+        // holds once, before it, rather than at each `a[i] = v`. So are the
+        // elements whose fields it changes, at an index that it does not
+        // change, if the index is in range.
         let own = .indexedOnly(e)
         var before:Bytes = ''
-        for k in 0 ..< own.names.count {
-          let l = own.names[k]
-          let t = own.types[k]
-          before ++= '(local.set $' ++ l ++ ' ' ++
-            .uniqueHere(t, .readLocal(l, t)) ++ ') '
+        for o in own.arrays {
+          if o.local != '' {
+            before ++= '(local.set $' ++ o.local ++ ' ' ++
+              .uniqueHere(o.t, .readLocal(o.local, o.t)) ++ ') '
+          } else {
+            let g = '(global.get $' ++ o.global ++ ')'
+            before ++= '(if (i32.eqz (ref.is_null ' ++ g ++
+              ')) (then (global.set $' ++ o.global ++ ' ' ++
+              .uniqueHere(o.t, '(ref.as_non_null ' ++ g ++ ')') ++ '))) '
+          }
         }
-        for l in own.names { .ownArrays[l] = true }
+        for x in own.elems {
+          let o = x.own
+          let arr = if o.local != '' {
+            .readLocal(o.local, o.t)
+          } else {
+            '(ref.as_non_null (global.get $' ++ o.global ++ '))'
+          }
+          let k = .expr(x.i)
+          let h = .em^.heapType(o.t)
+          let made = '(if (i64.lt_u ' ++ k ++ ' (i64.extend_i32_u ' ++
+            '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ '))) (then ' ++
+            '(drop (call ' ++ .em^.helper(o.t, 'uniqueAt') ++ ' ' ++ arr ++
+            ' ' ++ k ++ ' (i32.const 0)))))'
+          before ++= if o.local != '' { made ++ ' ' } else {
+            '(if (i32.eqz (ref.is_null (global.get $' ++ o.global ++
+              '))) (then ' ++ made ++ ')) '
+          }
+        }
+        for o in own.arrays { .ownArrays[o.key] = true }
+        for x in own.elems { .ownElems[x.key] = true }
         .loops.push(Loop { brk: brk, cont: cont, name: label })
         let inner = .body(body)
         .loops.pop()
         let test = .expr(cond)
-        for l in own.names { let _ = .ownArrays.remove(l) }
+        for o in own.arrays { let _ = .ownArrays.remove(o.key) }
+        for x in own.elems { let _ = .ownElems.remove(x.key) }
         let loop = '(block ' ++ brk ++ ' (loop ' ++ cont ++ ' (br_if ' ++
           brk ++ ' (i32.eqz ' ++ test ++ ')) ' ++ inner ++ ' (br ' ++
           cont ++ ')))'
@@ -2932,6 +3280,9 @@ extend Code {
       if d.startsWith('%js') { .em^.js = true }
       return '(call $%rt.' ++ d.slice(1, d.count) ++ given ++ ')'
     }
+    // A function of core's that is an instruction of WebAssembly's, as
+    // `.sqrt()` is, is that instruction, not a call of it.
+    if let op = .em^.mathWrapper(d) { return op ++ given ++ ')' }
     let f = .em^.fnRef(d, ast.substAll(targs, .w.env), e.pos)
     // A Text that is written out is made once,
     if d == 'core.stringLiteral' && args.count == 1 {
@@ -3680,7 +4031,20 @@ extend Code {
   // The same for the statements of a block and the expression it ends in.
   var .seq(stmts:[ast.Stmt], tail:ast.Expr?, returning:Bool = false):Bytes {
     var out:[Bytes] = []
+    // The element whose field the statement before changed, which
+    // `a[k].f = v` here, of the same, changes without asking again.
+    var changed:Bytes? = nil
     for s in stmts {
+      let now:Bytes? = match s.node {
+        .exprStmt(inner, _) => .fieldOfElement(inner),
+        _ => nil,
+      }
+      var again = false
+      if let n = now {
+        if let c = changed { again = n == c && !.ownElems.has(n) }
+      }
+      changed = now
+      if again { .ownElems[ast.sure(now)] = true }
       match s.node {
         .letStmt(init: init, local: local, unique: unique, global: g) => {
           // A copy given to a parameter declared `var`, `unique`, is the
@@ -3701,6 +4065,7 @@ extend Code {
           }
         }
       }
+      if again { let _ = .ownElems.remove(ast.sure(now)) }
     }
     if let t = tail {
       out.push(if returning { .returned(t) } else { .expr(t) })

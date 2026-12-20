@@ -151,7 +151,7 @@ way took.
 | Task | C | tsugi in wasmtime | tsugi in V8 | Swift | Go | Rust | JS | Python | Ruby | Perl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | fib | 118 ms | 2.3x | 1.0x | 1.3x | 1.1x | 1.0x | 3.2x | 26x | 28x | 123x |
-| nbody | 46 ms | 9.9x | 4.1x | 2.4x | 1.1x | 0.5x | 1.6x | 79x | 133x | 161x |
+| nbody | 46 ms | 3.7x | 1.8x | 2.4x | 1.1x | 0.5x | 1.6x | 79x | 133x | 161x |
 | binarytrees | 287 ms | 0.4x | 0.2x | 1.8x | 0.6x | 1.2x | 0.4x | 7.4x | 6.5x | 14x |
 | sort | 89 ms | 7.2x | 1.9x | 1.2x | 0.8x | 0.1x | 4.5x | 6.3x | 2.6x | 4.4x |
 | wordcount | 46 ms | 7.9x | 7.6x | 10x | 2.0x | 1.3x | 9.8x | 39x | 33x | 33x |
@@ -187,8 +187,9 @@ was made faster; Swift, JS and Python are of the run before, and Go and
 Rust of one of their own. Each time is divided by C's in its own run,
 and C's times were within a tenth of one run and the next. C and tsugi
 were timed at `wordcount` again after `m[k] = (m[k] ?? 0) + 1` was made
-to look for `k` once, and at `fannkuch` after `a[i] = v` in a loop was
-made to ask no more whether anything else holds `a`.
+to look for `k` once, at `fannkuch` after `a[i] = v` in a loop was
+made to ask no more whether anything else holds `a`, and at `nbody`
+after `a[k].f = v` was made to ask no more of `a` and `a[k]` either.
 
 Times of one run and the next differ by as much as a fifth: an earlier
 run had `fib` at 150 ms in C and 540 ms in wasmtime. V8 runs every task
@@ -218,12 +219,17 @@ runs between them, and 2.6 otherwise.
 - In V8, tsugi is as fast as C at calls, `fib`, and 1.9 times at `sort`,
   faster than Node at both: its types are known before it runs. In
   wasmtime it is 2.3 and 7.2 times.
-- `nbody` is 4.1 times C's time in V8 and 9.9 in wasmtime, where JS is
+- `nbody` is 1.8 times C's time in V8 and 3.7 in wasmtime, where JS is
   1.6, Swift 2.4 and Go 1.1. Each body is a struct, a value, in an array
   of the collector's, and each `bodies[i].vx -= ...` goes through both.
   It was 6.3 and 22 until that took fewer calls: it was six, making the
   array and the Body ones that nothing else holds and getting the Body
-  three times, and is one now, and reading `a[i]` is no call at all.
+  three times, and became one, and reading `a[i]` no call at all. It
+  was 4.1 and 9.9 until the array, a top-level variable, was made so
+  once before a loop that runs no code of the program's, `bodies[i]`
+  once before the loop over `j`, and `bodies[j]` once for the three
+  statements that change it, none by a call; and `.sqrt()` was made
+  the instruction it is.
 - `binarytrees` is where tsugi is fastest of all, at half C's time in
   wasmtime and a fifth in V8. It makes half as many objects, see above,
   and a collector that drops a young tree all at once costs less than

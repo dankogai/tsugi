@@ -233,14 +233,18 @@ trap 'rm -rf "$work"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 fetching "$file" "$work/errors" build "$file" "$work/program.wasm" || exit $?
-# A larger heap than wasmtime's small one to begin with, as for the compiler,
-# for a program that makes much; one that makes little takes no more memory.
+# A heap of 1 GiB to begin with, as for the compiler, rather than wasmtime's
+# small one. wasmtime makes a heap larger only when what is asked for does
+# not fit after collecting, and so a program that keeps near half of its
+# heap collects again and again, each time for little: 256 MiB took 3.5 s
+# for the json of benchmark/general, and 1 GiB 1.1. One that makes little
+# takes a few megabytes more.
 #
 # What tsugi says when it stops a program comes with the status 70. With 134,
 # wasmtime stopped it, and what it does that for is calls that nest deeper
 # than its stack; its list of them says nothing of the program, and is cut.
 status=0
-wasmtime run -O gc-heap-initial-size=268435456 -D max-backtrace=1 \
+wasmtime run -O gc-heap-initial-size=1073741824 -D max-backtrace=1 \
   -S inherit-env --dir . --dir .. --dir / "$work/program.wasm" "$@" ||
   status=$?
 if [ "$status" -eq 134 ]; then

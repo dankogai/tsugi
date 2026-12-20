@@ -592,6 +592,32 @@ export function emit(program: Program, info: Info): string {
     return "(call " + name + ")";
   }
 
+  // A Text written out, made once and kept: each time it is used it is the
+  // same Text, flagged as held twice, so that what changes it changes a
+  // copy, as it does any Text held twice. Its bytes are never changed.
+  function textOnce(value: string): string {
+    const bytes = stringLit(value);
+    const name = "$%text." + strings.get(value)!.id.slice(5);
+    if (!helpers.has(name)) {
+      const h = heapType({ k: "adt", name: "core.Text", args: [] });
+      constants.push(
+        "  (global " + name + " (mut (ref null " + h + ")) (ref.null " + h +
+          "))",
+      );
+      helpers.set(
+        name,
+        "  " + [
+          "(func " + name + " (result (ref " + h + "))",
+          "(if (ref.is_null (global.get " + name + "))",
+          "  (then (global.set " + name + " (struct.new " + h + " " + bytes +
+          " (i32.const 1)))))",
+          "(ref.as_non_null (global.get " + name + ")))",
+        ].join("\n    "),
+      );
+    }
+    return "(call " + name + ")";
+  }
+
   // The wasm name of function `name` at type arguments `targs`.
   function fnRef(name: string, targs: Type[], pos: Pos): string {
     // A trait's function is whichever impl fits the type `Self` is here.
@@ -2023,7 +2049,12 @@ export function emit(program: Program, info: Info): string {
       }
       const targs = e.targs!.map((t) => subst(t, w.env));
       const target = fnRef(e.direct, targs, e.pos);
-      // A BigInt of the host's that is written out is made once.
+      // A Text that is written out is made once,
+      if (e.direct === "core.stringLiteral" && e.args.length === 1) {
+        const text = e.args[0];
+        if (text.k === "str") return textOnce(text.value);
+      }
+      // and so is a BigInt of the host's.
       const digits = hostBig ? written(e.direct, e.args) : undefined;
       return digits === undefined
         ? "(call " + target + args + noted(target, e.pos) + ")"

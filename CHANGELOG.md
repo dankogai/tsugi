@@ -15,6 +15,25 @@ that a program has to be changed too; this file will say how.
   such as `+1`, `.5`, `01` or `0x1F`, and an escape such as `\x41` are
   each a syntax error that says where it is.
 
+### Changed
+
+- **`tsugi run` begins a program with a heap of 1 GiB**, not 256 MiB.
+  wasmtime makes a heap larger only when what is asked for does not fit
+  after collecting, and so a program that kept near half of it collected
+  again and again, each time for little. One that makes little takes a
+  few megabytes more.
+- **Maps take less to make and to walk.** A map of eight entries or fewer
+  has no hash table, and looks for a key among its hashes. A map written
+  out with its keys, as `["id": 1, "name": n]`, is made at once, and
+  `for (k, v) in m` walks the entries where they are, with no tuple and
+  no closure for each. A `Text` written out is made once, however often
+  it is used.
+- **JSON is read and written in less time.** `JSON::parse` cuts out a
+  string that has no escape at once, and makes each object of its keys
+  and values at the end; `JSON::stringify` writes a whole number by its
+  digits. The json task of benchmark/general took 3.5 s as `tsugi run`
+  ran it, and takes 1.1 now; in V8, 0.76 s and 0.45 now.
+
 ## 0.4.2, 2026-12-19
 
 ### Clearer errors

@@ -5269,7 +5269,8 @@ extend Array<T:Hashable>:Hashable {
 // table: each slot is the number of an entry or -1, and a key is looked for
 // from the slot its hash names onward until an empty slot. At most half the
 // slots are ever taken, so there is always an empty one. Removed entries
-// keep their slots until the table is next rebuilt.
+// keep their slots until the table is next rebuilt. A map of `mapSmall`
+// entries or fewer has no table: a key is looked for among the hashes.
 struct Dict<K, V> {
   .allKeys:[K],
   .allValues:[V],
@@ -5288,14 +5289,16 @@ typealias Map<K, V> = Dict<K, V>
 typealias Dictionary<K, V> = Dict<K, V>
 typealias Hash<K, V> = Dict<K, V>
 
+// As many entries as a map has before it has a table. Most maps are
+// small, as the objects of JSON are, and are made many at a time.
+let mapSmall = 8
+
 let mapNew<K, V>():[K:V] {
-  // Eight free slots, written out: a new map is made often.
-  let free = 0 - 1
   Dict {
     allKeys: [],
     allValues: [],
     live: [],
-    slots: [free, free, free, free, free, free, free, free],
+    slots: [],
     count: 0,
     hashes: [],
   }
@@ -5323,6 +5326,16 @@ let mapFind<K:Hashable, V>(m:[K:V], k:K):I64 {
 // The entry holding `k`, whose hash is `h`, or -1.
 let mapFindHashed<K:Hashable, V>(m:[K:V], k:K, h:I64):I64 {
   let n = m.slots.count
+  if n == 0 {
+    var e = 0
+    while e < m.allKeys.count {
+      if m.live[e] && m.hashes[e] == h && mapSame(m.allKeys[e], k) {
+        return e
+      }
+      e = e + 1
+    }
+    return 0 - 1
+  }
   var s = mapSlot(h, n)
   var e = m.slots[s]
   while e >= 0 {
@@ -5343,30 +5356,40 @@ let mapPlace<K:Hashable, V>(var m:[K:V], h:I64, e:I64) {
   m.slots[s] = e
 }
 
-// Drops removed entries and makes a table with room to spare. No key is
-// hashed again.
+// Drops removed entries and makes a table with room to spare, or none if
+// the map is small. No key is hashed again.
 let mapRebuild<K:Hashable, V>(var m:[K:V]) {
-  let keys = m.allKeys
-  let values = m.allValues
-  let live = m.live
-  let hashes = m.hashes
+  if m.count != m.allKeys.count {
+    let keys = m.allKeys
+    let values = m.allValues
+    let live = m.live
+    let hashes = m.hashes
+    m.allKeys = []
+    m.allValues = []
+    m.live = []
+    m.hashes = []
+    var i = 0
+    while i < keys.count {
+      if live[i] {
+        m.allKeys.push(keys[i])
+        m.allValues.push(values[i])
+        m.live.push(true)
+        m.hashes.push(hashes[i])
+      }
+      i = i + 1
+    }
+  }
+  if m.count < mapSmall {
+    m.slots = []
+    return
+  }
   var n = 8
   while n < m.count * 4 + 4 { n = n * 2 }
-  m.allKeys = []
-  m.allValues = []
-  m.live = []
-  m.hashes = []
   m.slots = array(n, { i in 0 - 1 })
-  var i = 0
-  while i < keys.count {
-    if live[i] {
-      mapPlace(var m, hashes[i], m.allKeys.count)
-      m.allKeys.push(keys[i])
-      m.allValues.push(values[i])
-      m.live.push(true)
-      m.hashes.push(hashes[i])
-    }
-    i = i + 1
+  var e = 0
+  while e < m.count {
+    mapPlace(var m, m.hashes[e], e)
+    e = e + 1
   }
 }
 
@@ -5391,13 +5414,69 @@ let mapSet<K:Hashable, V>(var m:[K:V], k:K, v:V) {
     m.allValues[e] = v
     return
   }
-  if (m.allKeys.count + 1) * 2 > m.slots.count { mapRebuild(var m) }
-  mapPlace(var m, h, m.allKeys.count)
+  let n = m.slots.count
+  if n == 0 && m.allKeys.count >= mapSmall ||
+    n > 0 && (m.allKeys.count + 1) * 2 > n {
+    mapRebuild(var m)
+  }
+  if m.slots.count > 0 { mapPlace(var m, h, m.allKeys.count) }
   m.allKeys.push(k)
   m.allValues.push(v)
   m.live.push(true)
   m.hashes.push(h)
   m.count = m.count + 1
+}
+
+// `[k: v, ...]` whose keys are written out: a map made at once of its keys
+// and its values, in the order written, with a table that has room for
+// them all if they are more than `mapSmall`. A key written twice is set
+// twice, as by `mapSet`: it keeps its first place and takes its last value.
+let mapOf<K:Hashable, V>(keys:[K], values:[V]):[K:V] {
+  let n = keys.count
+  let small = n <= mapSmall
+  var size = 8
+  while size < n * 2 { size = size * 2 }
+  var m = Dict {
+    allKeys: keys,
+    allValues: values,
+    live: array(n, { i in true }),
+    slots: if small { [] } else { array(size, { i in 0 - 1 }) },
+    count: n,
+    hashes: array(n, { i in keys[i].hashValue }),
+  }
+  var e = 0
+  while e < n {
+    let h = m.hashes[e]
+    if small {
+      var o = 0
+      while o < e {
+        if m.hashes[o] == h && mapSame(keys[o], keys[e]) {
+          return mapOne(keys, values)
+        }
+        o = o + 1
+      }
+    } else {
+      var s = mapSlot(h, size)
+      while m.slots[s] >= 0 {
+        let o = m.slots[s]
+        if m.hashes[o] == h && mapSame(keys[o], keys[e]) {
+          return mapOne(keys, values)
+        }
+        s = (s + 1) % size
+      }
+      m.slots[s] = e
+    }
+    e = e + 1
+  }
+  m
+}
+
+// The map of `mapOf` that has a key written twice, made one entry at a
+// time.
+let mapOne<K:Hashable, V>(keys:[K], values:[V]):[K:V] {
+  var m:[K:V] = mapNew()
+  for i in 0 ..< keys.count { mapSet(var m, keys[i], values[i]) }
+  m
 }
 
 // `[...m]`: each entry of `more`, in the place of one with its key.
@@ -22699,8 +22778,21 @@ extend DataReader {
   // hexadecimal digits, a backslash before a line break, which leaves
   // both out, and one before any other character, which is that one.
   var .quoted():Bytes {
-    var out:[Byte] = []
     let quote = I64(.s[.i])
+    // Most strings have no escape and no control character: they are the
+    // bytes up to the closing quote, cut out at once.
+    var j = .i + 1
+    while j < .s.count {
+      let c = I64(.s[j])
+      if c == quote {
+        let plain = .s.slice(.i + 1, j)
+        .i = j + 1
+        return plain
+      }
+      if c == 92 || c < 32 { break }
+      j += 1
+    }
+    var out:[Byte] = []
     .i += 1
     while true {
       if .i >= .s.count {
@@ -22915,7 +23007,9 @@ extend DataReader {
   }
 
   var .jsonObject():JSON {
-    var fields:[Text:JSON] = [:]
+    // The keys and their values, made into a map at the end.
+    var keys:[Text] = []
+    var values:[JSON] = []
     .i += 1
     if !.deeper() { return nil }
     .skip()
@@ -22947,7 +23041,8 @@ extend DataReader {
         .i += 1
         let value = .jsonValue()
         if .failed { return nil }
-        fields[key] = value
+        keys.push(key)
+        values.push(value)
         .skip()
         let c = .peek
         if c != 125 && c != 44 {
@@ -22959,7 +23054,7 @@ extend DataReader {
       }
     }
     .depth -= 1
-    JSON.dict(fields)
+    JSON.dict(mapOf(keys, values))
   }
 
   // An integer or a float of a SION: `42`, `0x2a`, `1.5`, `0x1.8p+1`,
@@ -23209,6 +23304,24 @@ let jsonNumberText(x:F64):Bytes {
   if x - x != 0.0 { \'null\' } else { decimal(floatBits(x)) }
 }
 
+// The same, at the end of `out`. A whole number below 10^15 is written by
+// its digits, as `decimal` writes it, and makes nothing on the way.
+let jsonNumberInto(var out:[Byte], x:F64) {
+  let a = if x < 0.0 { 0.0 - x } else { x }
+  if a >= 1.0 && a < 1e15 && a.round() == a {
+    if x < 0.0 { out.push(Byte(45)) }
+    let n = I64(a)
+    var p = 1
+    while p <= n / 10 { p = p * 10 }
+    while p > 0 {
+      out.push(Byte(48 + n / p % 10))
+      p = p / 10
+    }
+    return
+  }
+  dataPush(var out, jsonNumberText(x))
+}
+
 extend JSON {
   // `JSON(string: text)`: the value that the text is, or an `.error` that
   // says why it is none. The text is a Text or Bytes.
@@ -23238,7 +23351,7 @@ extend JSON {
       .error(_) => { dataPush(var out, \'null\') }
       nil => { dataPush(var out, \'null\') }
       .bool(b) => { dataPush(var out, if b { \'true\' } else { \'false\' }) }
-      .number(x) => { dataPush(var out, jsonNumberText(x)) }
+      .number(x) => { jsonNumberInto(var out, x) }
       .text(s) => { dataQuote(var out, s._bytes) }
       .array(items) => {
         out.push(Byte(91))

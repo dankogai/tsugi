@@ -329,6 +329,17 @@ function isBig(t: Type | undefined): boolean {
 function isMap(t: Type): boolean {
   return t.k === "adt" && t.name === "core.Dict";
 }
+// Whether a key of a map literal is written out, as it was parsed: a
+// number, `true` or `false`, Bytes or a Text, none of which does anything
+// when it is made.
+function writtenKey(e: Expr): boolean {
+  if (e.k === "int" || e.k === "float" || e.k === "bool" || e.k === "str") {
+    return true;
+  }
+  return e.k === "call" && e.callee.k === "var" &&
+    e.callee.name === "core.stringLiteral" && e.args.length === 1 &&
+    e.args[0].k === "str";
+}
 // Whether `t` is what a number is read from: a Text or Bytes.
 function isTextual(t: Type): boolean {
   return t.k === "bytes" || (t.k === "adt" && t.name === "core.Text");
@@ -6831,6 +6842,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const key = known ? want.args[0] : fresh();
         const value = known ? want.args[1] : fresh();
         const whole: Type = { k: "adt", name: "core.Dict", args: [key, value] };
+        // Keys that are written out, which do nothing when made: the map
+        // is made of its keys and its values at once, which come in the
+        // order written.
+        const written = e.entries.length > 0 &&
+          e.entries.every((entry) => writtenKey(entry.key));
         for (const entry of e.entries) {
           if (spreads(entry.key)) {
             expect(entry.key.e, whole, "what is spread into a map");
@@ -6840,9 +6856,28 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           expect(entry.value, value, "map value");
         }
         keyDuties(key, e.pos);
+        const pos = e.pos;
+        if (written) {
+          const keys: Expr = {
+            k: "array",
+            pos,
+            elems: e.entries.map((entry) => entry.key),
+          };
+          const values: Expr = {
+            k: "array",
+            pos,
+            elems: e.entries.map((entry) => entry.value),
+          };
+          replace(e, {
+            k: "call",
+            pos,
+            callee: std(pos, "mapOf"),
+            args: [keys, values],
+          });
+          return exprInner(e, whole);
+        }
         // An empty map, given each entry: `{ var %v = mapNew(); mapSet(var
         // %v, k, v); ... %v }`.
-        const pos = e.pos;
         const m = "%v" + copies++;
         const stmts: Stmt[] = [{
           k: "let",
@@ -7643,6 +7678,128 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // A stride of Int64 is counted through too, as an array is.
           const stride = t.k === "adt" && t.name === "core.Stride" &&
             opened(t.args[0]).k === "int";
+          if (isMap(t)) {
+            // A map is walked through its entries by number, past those
+            // removed. `for (k, v) in m` names `k` and `v` from its keys
+            // and values where they are, and makes no tuple of them.
+            const field = (f: string): Expr => ({
+              k: "field",
+              pos,
+              e: name("%s"),
+              name: f,
+              namePos: pos,
+            });
+            const at = (f: string): Expr => ({
+              k: "index",
+              pos,
+              e: field(f),
+              i: name("%j"),
+            });
+            const run = e.body.k === "block" ? e.body.stmts : [];
+            const whole = run[0];
+            const first: Stmt[] = [];
+            if (
+              e.name.startsWith("%t") && whole?.k === "let" &&
+              whole.arity === 2 && whole.init.k === "var" &&
+              whole.init.name === e.name
+            ) {
+              run.shift();
+              for (const s of run) {
+                if (
+                  s.k === "let" && s.init.k === "field" &&
+                  s.init.e.k === "var" && s.init.e.name === whole.name
+                ) {
+                  s.init = at(s.init.name === "_0" ? "allKeys" : "allValues");
+                }
+              }
+            } else {
+              first.push({
+                k: "let",
+                pos: e.namePos,
+                name: e.name,
+                init: {
+                  k: "ctor",
+                  pos,
+                  name: "Tuple2",
+                  args: [at("allKeys"), at("allValues")],
+                  labels: ["key", "value"],
+                  std: true,
+                },
+                mut: e.mut ?? false,
+              });
+            }
+            first.push({ k: "expr", pos: e.body.pos, e: e.body, semi: true });
+            const turn: Expr = {
+              k: "block",
+              pos,
+              stmts: [
+                { k: "let", pos, name: "%j", init: name("%i"), mut: false },
+                {
+                  k: "expr",
+                  pos,
+                  semi: true,
+                  e: {
+                    k: "assign",
+                    pos,
+                    target: name("%i"),
+                    value: { k: "binary", pos, op: "+", l: name("%i"), r: one },
+                  },
+                },
+                {
+                  k: "expr",
+                  pos,
+                  semi: true,
+                  e: {
+                    k: "if",
+                    pos,
+                    cond: at("live"),
+                    then: { k: "block", pos, stmts: first },
+                  },
+                },
+              ],
+            };
+            const size: Expr = {
+              k: "field",
+              pos,
+              e: field("allKeys"),
+              name: COUNT,
+              namePos: pos,
+            };
+            Object.assign(e, {
+              k: "block",
+              stmts: [
+                { k: "let", pos, name: "%s", init: e.iter, mut: false },
+                {
+                  k: "let",
+                  pos,
+                  name: "%i",
+                  init: { k: "int", pos, text: "0" },
+                  mut: true,
+                },
+                { k: "let", pos, name: "%n", init: size, mut: false },
+                {
+                  k: "expr",
+                  pos,
+                  semi: true,
+                  e: {
+                    k: "while",
+                    pos,
+                    cond: {
+                      k: "binary",
+                      pos,
+                      op: "<",
+                      l: name("%i"),
+                      r: name("%n"),
+                    },
+                    body: turn,
+                    label: e.label,
+                  },
+                },
+              ],
+              tail: undefined,
+            });
+            return exprInner(e, undefined, true);
+          }
           if (t.k !== "array" && t.k !== "bytes" && !stride) {
             if (traitArgsOf("core.Sequence", t) === undefined) {
               fail(

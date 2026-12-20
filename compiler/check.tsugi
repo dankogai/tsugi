@@ -6574,6 +6574,13 @@ extend Checker {
           }
         }
         let mapTy = ast.Type.adtTy(name: 'core.Dict', args: [key, value])
+        // Keys that are written out, which do nothing when made: the map
+        // is made of its keys and its values at once, which come in the
+        // order written.
+        var written = entries.count > 0
+        for entry in entries {
+          if !writtenKey(entry.key) { written = false }
+        }
         for var entry in entries {
           if let m = ast.spread(entry.key) {
             var more = m
@@ -6584,9 +6591,23 @@ extend Checker {
           .expect(var entry.value, value, 'map value')
         }
         .keyDuties(key, e.pos)
+        let pos = e.pos
+        if written {
+          var keys:[ast.Expr] = []
+          var values:[ast.Expr] = []
+          for entry in entries {
+            keys.push(entry.key)
+            values.push(entry.value)
+          }
+          let args = [
+            ast.expr(pos: pos, node: .arrayExpr(elems: keys)),
+            ast.expr(pos: pos, node: .arrayExpr(elems: values)),
+          ]
+          e.node = .callExpr(callee: std(pos, 'mapOf'), args: args)
+          return .inner(var e, .some(mapTy), false)
+        }
         // An empty map, given each entry: `{ var %v = mapNew(); mapSet(var
         // %v, k, v); ... %v }`.
-        let pos = e.pos
         let m = '%v' ++ .copies.toText().bytes
         .copies += 1
         let made = ast.expr(
@@ -10252,6 +10273,145 @@ extend Checker {
     .inner(var e, nil, true)
   }
 
+  // A map is walked through its entries by number, past those removed.
+  // `for (k, v) in m` names `k` and `v` from its keys and values where
+  // they are, and makes no tuple of them.
+  var .forMap(
+    var e:ast.Expr,
+    name:Bytes,
+    namePos:ast.Pos,
+    mut:Bool,
+    iter:ast.Expr,
+    body:ast.Expr,
+    label:Bytes?,
+  ):ast.Type {
+    let pos = e.pos
+    let one = ast.expr(pos: pos, node: .intExpr(text: '1'))
+    let field = { (f:Bytes) in
+      ast.expr(
+        pos: pos,
+        node: .fieldExpr(e: variable(pos, '%s'), name: f, namePos: pos),
+      )
+    }
+    let at = { (f:Bytes) in
+      ast.expr(pos: pos, node: .indexExpr(e: field(f), i: variable(pos, '%j')))
+    }
+    var run:[ast.Stmt] = []
+    var tail:ast.Expr? = nil
+    match body.node {
+      .blockExpr(stmts, last) => {
+        run = stmts
+        tail = last
+      }
+      _ => {}
+    }
+    var whole = ''
+    if name.startsWith('%t') && run.count > 0 {
+      match run[0].node {
+        .letStmt(name: hidden, init: init, arity: arity) => {
+          match init.node {
+            .varExpr(name: of) => {
+              if arity == 2 && of == name { whole = hidden }
+            }
+            _ => {}
+          }
+        }
+        _ => {}
+      }
+    }
+    var first:[ast.Stmt] = []
+    var inner = body
+    if whole != '' {
+      let rest = run.slice(1, run.count)
+      for var s in rest {
+        match s.node {
+          .letStmt(name: n, ann: ann, init: init, mut: m, arity: arity) => {
+            match init.node {
+              .fieldExpr(e: of, name: member) => {
+                match of.node {
+                  .varExpr(name: v) => {
+                    if v == whole {
+                      let from = if member == '_0' { 'allKeys' } else {
+                        'allValues'
+                      }
+                      s.node = .letStmt(
+                        name: n,
+                        ann: ann,
+                        init: at(from),
+                        mut: m,
+                        arity: arity,
+                      )
+                    }
+                  }
+                  _ => {}
+                }
+              }
+              _ => {}
+            }
+          }
+          _ => {}
+        }
+      }
+      inner = ast.expr(
+        pos: body.pos,
+        node: .blockExpr(stmts: rest, tail: tail),
+      )
+    } else {
+      let pair = ast.Node.ctorExpr(
+        name: 'Tuple2',
+        mod: nil,
+        args: [at('allKeys'), at('allValues')],
+        labels: ['key', 'value'],
+        std: true,
+      )
+      first.push(letStmt(namePos, name, ast.expr(pos: pos, node: pair), mut))
+    }
+    first.push(exprStmt(body.pos, inner))
+    let next = ast.Node.binaryExpr(op: '+', l: variable(pos, '%i'), r: one)
+    let step = ast.Node.assignExpr(
+      target: variable(pos, '%i'),
+      value: ast.expr(pos: pos, node: next),
+    )
+    let live = ast.Node.ifExpr(
+      cond: at('live'),
+      then: ast.expr(pos: pos, node: .blockExpr(stmts: first, tail: nil)),
+      otherwise: nil,
+    )
+    let turn = ast.Node.blockExpr(
+      stmts: [
+        letStmt(pos, '%j', variable(pos, '%i'), false),
+        exprStmt(pos, ast.expr(pos: pos, node: step)),
+        exprStmt(pos, ast.expr(pos: pos, node: live)),
+      ],
+      tail: nil,
+    )
+    let size = ast.expr(
+      pos: pos,
+      node: .fieldExpr(e: field('allKeys'), name: count, namePos: pos),
+    )
+    let cond = ast.Node.binaryExpr(
+      op: '<',
+      l: variable(pos, '%i'),
+      r: variable(pos, '%n'),
+    )
+    let loop = ast.Node.whileExpr(
+      cond: ast.expr(pos: pos, node: cond),
+      body: ast.expr(pos: pos, node: turn),
+      label: label,
+    )
+    let zero = ast.expr(pos: pos, node: .intExpr(text: '0'))
+    e.node = .blockExpr(
+      stmts: [
+        letStmt(pos, '%s', iter, false),
+        letStmt(pos, '%i', zero, true),
+        letStmt(pos, '%n', size, false),
+        exprStmt(pos, ast.expr(pos: pos, node: loop)),
+      ],
+      tail: nil,
+    )
+    .inner(var e, nil, true)
+  }
+
   // `mut` for `for var name`.
   var .forLoop(
     var e:ast.Expr,
@@ -10304,6 +10464,9 @@ extend Checker {
         .adtTy(name, args, _) =>
           name == 'core.Stride' && ast.kind(ast.opened(args[0])) == 'int',
         _ => false,
+      }
+      if isMap(t) {
+        return .forMap(var e, name, namePos, mut, iter, body, label)
       }
       if k != 'array' && k != 'bytes' && !stride {
         if !present(.traitArgsOf('core.Sequence', t)) {
@@ -11118,6 +11281,29 @@ let entriesOf(e:ast.Expr):I64 {
 let isMap(t:ast.Type):Bool {
   match t {
     .adtTy(name, _, _) => name == 'core.Dict',
+    _ => false,
+  }
+}
+
+// Whether a key of a map literal is written out, as it was parsed: a
+// number, `true` or `false`, Bytes or a Text, none of which does anything
+// when it is made.
+let writtenKey(e:ast.Expr):Bool {
+  match e.node {
+    .intExpr => true,
+    .floatExpr => true,
+    .boolExpr => true,
+    .strExpr => true,
+    .callExpr(callee: callee, args: args) => {
+      let text = match callee.node {
+        .varExpr(name: called) => called == 'core.stringLiteral',
+        _ => false,
+      }
+      text && args.count == 1 && match args[0].node {
+        .strExpr => true,
+        _ => false,
+      }
+    }
     _ => false,
   }
 }

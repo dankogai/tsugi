@@ -1,0 +1,347 @@
+// The work that benchmark/dictandset.ts times: maps and sets of the
+// modules critBitTree and hashTrie against the built-in `[K:V]` and `[K:]`.
+//
+//   dictandset.wasm N RUNS
+//
+// For keys of Int64 and of Text, N of them, each kind of map and of set
+// does each piece of work RUNS times, and a line is said of each: the
+// kind, the keys, the work, the quickest time in milliseconds, and a
+// number that every kind must say alike.
+use { CBTDict, CBTSet, CBADict, CBASet, CritBitKey }
+  from '../modules/critBitTree.tsugi'
+use { HashTrieDict, HashTrieSet } from '../modules/hashTrie.tsugi'
+
+// How many copies of a whole map are each given a new key, in `copy`,
+// and how many times `iterate` walks it.
+let copies = 100
+let walks = 10
+
+// The work, in the order it is done: each but the first works on what
+// `insert` made, and `remove` leaves nothing.
+let works = ['insert', 'lookup', 'miss', 'iterate', 'copy', 'remove']
+
+// The moment it is, in milliseconds.
+let now():F64 { Date::now().epoch * 1000.0 }
+
+// N keys that look random and are all different, in the order they are
+// put in: `i * 2654435761` modulo 2^32 is one to one. Those with another
+// `above` are none of them the same.
+let numbers(n:I64, above:I64):[I64] {
+  var keys:[I64] = []
+  for i in 0 ..< n { keys.push((i &* 2654435761 & 0xFFFFFFFF) + above) }
+  keys
+}
+
+// The same keys in another order, each once: n is no multiple of 7.
+let shuffled<K>(keys:[K]):[K] {
+  var out:[K] = []
+  for i in 0 ..< keys.count { out.push(keys[i * 7 % keys.count]) }
+  out
+}
+
+let texts(keys:[I64]):[Text] { keys.map { "k" ++ $0.toText() } }
+
+// What each run of each work took, and what it said.
+var took:[F64] = []
+var said:[I64] = []
+
+// Counts the time from `start` to now for work `w`, and what it said.
+let done(w:I64, start:F64, sum:I64) {
+  let t = now() - start
+  if took.count <= w {
+    took.push(t)
+    said.push(sum)
+  } else if t < took[w] {
+    took[w] = t
+  }
+}
+
+// The work on the built-in map. Each of the others is the same, word for
+// word, but for the type.
+let builtinDict<K:Hashable>(keys:[K], other:[K], none:[K]) {
+  var start = now()
+  var m:[K:I64] = [:]
+  for i in 0 ..< keys.count { m[keys[i]] = i }
+  done(0, start, m.count)
+  start = now()
+  var sum = 0
+  for k in other { sum += m[k] ?? 0 }
+  done(1, start, sum)
+  start = now()
+  sum = 0
+  for k in none { sum += m[k] ?? 1 }
+  done(2, start, sum)
+  start = now()
+  sum = 0
+  for _ in 0 ..< walks { for (_, v) in m { sum += v } }
+  done(3, start, sum)
+  start = now()
+  sum = 0
+  for i in 0 ..< copies {
+    var c = m
+    c[none[i]] = i
+    sum += c.count
+  }
+  done(4, start, sum)
+  start = now()
+  for k in other { m.remove(k) }
+  done(5, start, m.count)
+}
+
+let cbtDict<K:CritBitKey>(keys:[K], other:[K], none:[K]) {
+  var start = now()
+  var m = CBTDict<K, I64>()
+  for i in 0 ..< keys.count { m[keys[i]] = i }
+  done(0, start, m.count)
+  start = now()
+  var sum = 0
+  for k in other { sum += m[k] ?? 0 }
+  done(1, start, sum)
+  start = now()
+  sum = 0
+  for k in none { sum += m[k] ?? 1 }
+  done(2, start, sum)
+  start = now()
+  sum = 0
+  for _ in 0 ..< walks { for (_, v) in m { sum += v } }
+  done(3, start, sum)
+  start = now()
+  sum = 0
+  for i in 0 ..< copies {
+    var c = m
+    c[none[i]] = i
+    sum += c.count
+  }
+  done(4, start, sum)
+  start = now()
+  for k in other { m.remove(k) }
+  done(5, start, m.count)
+}
+
+let cbaDict<K:CritBitKey>(keys:[K], other:[K], none:[K]) {
+  var start = now()
+  var m = CBADict<K, I64>()
+  for i in 0 ..< keys.count { m[keys[i]] = i }
+  done(0, start, m.count)
+  start = now()
+  var sum = 0
+  for k in other { sum += m[k] ?? 0 }
+  done(1, start, sum)
+  start = now()
+  sum = 0
+  for k in none { sum += m[k] ?? 1 }
+  done(2, start, sum)
+  start = now()
+  sum = 0
+  for _ in 0 ..< walks { for (_, v) in m { sum += v } }
+  done(3, start, sum)
+  start = now()
+  sum = 0
+  for i in 0 ..< copies {
+    var c = m
+    c[none[i]] = i
+    sum += c.count
+  }
+  done(4, start, sum)
+  start = now()
+  for k in other { m.remove(k) }
+  done(5, start, m.count)
+}
+
+let trieDict<K:Hashable>(keys:[K], other:[K], none:[K]) {
+  var start = now()
+  var m = HashTrieDict<K, I64>()
+  for i in 0 ..< keys.count { m[keys[i]] = i }
+  done(0, start, m.count)
+  start = now()
+  var sum = 0
+  for k in other { sum += m[k] ?? 0 }
+  done(1, start, sum)
+  start = now()
+  sum = 0
+  for k in none { sum += m[k] ?? 1 }
+  done(2, start, sum)
+  start = now()
+  sum = 0
+  for _ in 0 ..< walks { for (_, v) in m { sum += v } }
+  done(3, start, sum)
+  start = now()
+  sum = 0
+  for i in 0 ..< copies {
+    var c = m
+    c[none[i]] = i
+    sum += c.count
+  }
+  done(4, start, sum)
+  start = now()
+  for k in other { m.remove(k) }
+  done(5, start, m.count)
+}
+
+// The sets do the same work: `lookup` and `miss` count what they find,
+// and `iterate` counts the elements.
+let builtinSet<K:Hashable>(keys:[K], other:[K], none:[K]) {
+  var start = now()
+  var s:[K:] = [:]
+  for k in keys { s.insert(k) }
+  done(0, start, s.count)
+  start = now()
+  var sum = 0
+  for k in other { if s.has(k) { sum += 1 } }
+  done(1, start, sum)
+  start = now()
+  sum = 0
+  for k in none { if !s.has(k) { sum += 1 } }
+  done(2, start, sum)
+  start = now()
+  sum = 0
+  for _ in 0 ..< walks { for _ in s { sum += 1 } }
+  done(3, start, sum)
+  start = now()
+  sum = 0
+  for i in 0 ..< copies {
+    var c = s
+    c.insert(none[i])
+    sum += c.count
+  }
+  done(4, start, sum)
+  start = now()
+  for k in other { s.remove(k) }
+  done(5, start, s.count)
+}
+
+let cbtSet<K:CritBitKey>(keys:[K], other:[K], none:[K]) {
+  var start = now()
+  var s = CBTSet<K>()
+  for k in keys { s.insert(k) }
+  done(0, start, s.count)
+  start = now()
+  var sum = 0
+  for k in other { if s.has(k) { sum += 1 } }
+  done(1, start, sum)
+  start = now()
+  sum = 0
+  for k in none { if !s.has(k) { sum += 1 } }
+  done(2, start, sum)
+  start = now()
+  sum = 0
+  for _ in 0 ..< walks { for _ in s { sum += 1 } }
+  done(3, start, sum)
+  start = now()
+  sum = 0
+  for i in 0 ..< copies {
+    var c = s
+    c.insert(none[i])
+    sum += c.count
+  }
+  done(4, start, sum)
+  start = now()
+  for k in other { s.remove(k) }
+  done(5, start, s.count)
+}
+
+let cbaSet<K:CritBitKey>(keys:[K], other:[K], none:[K]) {
+  var start = now()
+  var s = CBASet<K>()
+  for k in keys { s.insert(k) }
+  done(0, start, s.count)
+  start = now()
+  var sum = 0
+  for k in other { if s.has(k) { sum += 1 } }
+  done(1, start, sum)
+  start = now()
+  sum = 0
+  for k in none { if !s.has(k) { sum += 1 } }
+  done(2, start, sum)
+  start = now()
+  sum = 0
+  for _ in 0 ..< walks { for _ in s { sum += 1 } }
+  done(3, start, sum)
+  start = now()
+  sum = 0
+  for i in 0 ..< copies {
+    var c = s
+    c.insert(none[i])
+    sum += c.count
+  }
+  done(4, start, sum)
+  start = now()
+  for k in other { s.remove(k) }
+  done(5, start, s.count)
+}
+
+let trieSet<K:Hashable>(keys:[K], other:[K], none:[K]) {
+  var start = now()
+  var s = HashTrieSet<K>()
+  for k in keys { s.insert(k) }
+  done(0, start, s.count)
+  start = now()
+  var sum = 0
+  for k in other { if s.has(k) { sum += 1 } }
+  done(1, start, sum)
+  start = now()
+  sum = 0
+  for k in none { if !s.has(k) { sum += 1 } }
+  done(2, start, sum)
+  start = now()
+  sum = 0
+  for _ in 0 ..< walks { for _ in s { sum += 1 } }
+  done(3, start, sum)
+  start = now()
+  sum = 0
+  for i in 0 ..< copies {
+    var c = s
+    c.insert(none[i])
+    sum += c.count
+  }
+  done(4, start, sum)
+  start = now()
+  for k in other { s.remove(k) }
+  done(5, start, s.count)
+}
+
+// Says a line of each work that `run` timed, `runs` times over.
+let report(kind:Text, keys:Text, runs:I64, run:():Unit) {
+  took = []
+  said = []
+  for _ in 0 ..< runs { run() }
+  for w in 0 ..< works.count {
+    say(kind, " ", keys, " ", works[w], " ", took[w], " ", said[w])
+  }
+}
+
+let main() {
+  let given = args()
+  let n = given.count > 0 ? I64::parse(given[0]) ?? 1000000 : 1000000
+  let runs = given.count > 1 ? I64::parse(given[1]) ?? 3 : 3
+  let ints = numbers(n, 0)
+  let intsOther = shuffled(ints)
+  let intsNone = numbers(n, 1 << 32)
+  let strs = texts(ints)
+  let strsOther = texts(intsOther)
+  let strsNone = texts(intsNone)
+  report("Dict", "Int64", runs) { builtinDict(ints, intsOther, intsNone) }
+  report("CBTDict", "Int64", runs) { cbtDict(ints, intsOther, intsNone) }
+  report("CBADict", "Int64", runs) { cbaDict(ints, intsOther, intsNone) }
+  report("HashTrieDict", "Int64", runs) {
+    trieDict(ints, intsOther, intsNone)
+  }
+  report("Dict", "Text", runs) { builtinDict(strs, strsOther, strsNone) }
+  report("CBTDict", "Text", runs) { cbtDict(strs, strsOther, strsNone) }
+  report("CBADict", "Text", runs) { cbaDict(strs, strsOther, strsNone) }
+  report("HashTrieDict", "Text", runs) {
+    trieDict(strs, strsOther, strsNone)
+  }
+  report("Set", "Int64", runs) { builtinSet(ints, intsOther, intsNone) }
+  report("CBTSet", "Int64", runs) { cbtSet(ints, intsOther, intsNone) }
+  report("CBASet", "Int64", runs) { cbaSet(ints, intsOther, intsNone) }
+  report("HashTrieSet", "Int64", runs) {
+    trieSet(ints, intsOther, intsNone)
+  }
+  report("Set", "Text", runs) { builtinSet(strs, strsOther, strsNone) }
+  report("CBTSet", "Text", runs) { cbtSet(strs, strsOther, strsNone) }
+  report("CBASet", "Text", runs) { cbaSet(strs, strsOther, strsNone) }
+  report("HashTrieSet", "Text", runs) {
+    trieSet(strs, strsOther, strsNone)
+  }
+}

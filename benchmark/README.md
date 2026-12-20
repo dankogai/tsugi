@@ -12,6 +12,9 @@ How fast tsugi is at something, measured against something else.
 | [general/](general/)         | twelve general tasks, each in tsugi, C, Swift, Go, Rust, JavaScript, Python, Ruby and Perl: `TASK.tsugi`, `TASK.c`, `TASK.swift`, `TASK.go`, `TASK.rs`, `TASK.js`, `TASK.py`, `TASK.rb` and `TASK.pl`, and `empty.*`, which does nothing |
 | [general.ts](general.ts)     | builds and runs them all, checks that they say the same, and prints the table of [general.md](general.md) |
 | [general.md](general.md)     | how tsugi does at [general tasks](#general-tasks) against those languages |
+| [dictandset.tsugi](dictandset.tsugi) | work for the maps and sets of [critBitTree](../modules/critBitTree.md) and [hashTrie](../modules/hashTrie.md) and the built-in ones: `dictandset.wasm N RUNS` |
+| [dictandset.ts](dictandset.ts) | builds it, runs it in wasmtime and V8, checks that every kind says the same, and prints the tables of [dictandset.md](dictandset.md) |
+| [dictandset.md](dictandset.md) | how those [maps and sets](dictandset.md) do against each other |
 
 ```sh
 cd benchmark

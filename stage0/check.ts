@@ -164,7 +164,14 @@ export type ImplInfo = {
 };
 // A top-level `let` or `var`. `ready` is false until its initializer has
 // been checked: the ones before it can be used there, the ones after cannot.
-export type GlobalInfo = { ty: Type; mut: boolean; ready: boolean };
+// `grown`: a Bytes variable given more, `s ++= x`, which keeps room at
+// the end of its array to grow into.
+export type GlobalInfo = {
+  ty: Type;
+  mut: boolean;
+  ready: boolean;
+  grown?: boolean;
+};
 // `typealias Name<T> = Type`. `ty` is what it stands for, in terms of its
 // `params`, once that has been worked out; `busy` is true while it is, to
 // catch one that names itself.
@@ -227,6 +234,8 @@ type Binding = {
   // Set for the name a function declared in a body, or a closure that
   // is the value of a variable, has for itself.
   own?: boolean;
+  // Declared by a `let` or `var` statement.
+  stated?: boolean;
 };
 type Scope = { level: number; vars: Map<string, Binding> };
 
@@ -2803,6 +2812,7 @@ let atTop = false;
 function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   const sig = info.fns.get(f.name)!;
   f.boxed = new Set();
+  f.grown = new Set();
   const mod = f.mod;
   selfType = f.selfTy;
   // Every "this type must implement that trait" that a use of a bounded
@@ -2963,6 +2973,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const scope = scopes[scopes.length - 1];
     scope.vars.set(name, { local, ty, level: scope.level, mut, through });
     return local;
+  }
+
+  // Whether `value`, assigned to a variable of type `t`, is the variable
+  // with more after it, `s ++ x` of Bytes, where `same` says whether `l`
+  // is the variable.
+  function appended(
+    value: Expr,
+    t: Type,
+    same: (l: Expr & { k: "var" | "field" }) => boolean,
+  ): boolean {
+    if (opened(t).k !== "bytes" || value.k !== "binary") return false;
+    const l = value.l;
+    return value.op === "++" && (l.k === "var" || l.k === "field") &&
+      l.fn === undefined && same(l);
   }
 
   // Finds a local variable, recording it as a capture of every lambda
@@ -7502,6 +7526,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               }
             }
             s.local = declare(s.name, declared, s.pos, s.mut);
+            scopes[scopes.length - 1].vars.get(s.name)!.stated = true;
           } else {
             // A statement that only computes a value does nothing. Most
             // often it is the second line of an expression that was meant
@@ -7946,6 +7971,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           Object.assign(target, { k: "var", global: g });
           expect(e.value, global.ty, "assigned value");
+          if (appended(e.value, global.ty, (l) => l.global === g)) {
+            global.grown = true;
+          }
         } else if (target.k === "var" && target.name === MAYBE) {
           // What an optional holds is given back what a call changed.
           expect(e.value, expr(target), "assigned value");
@@ -7977,6 +8005,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           share(b);
           target.local = b.local;
           expect(e.value, b.ty, "assigned value");
+          if (
+            b.stated && b.level === scopes[scopes.length - 1].level &&
+            appended(e.value, b.ty, (l) => l.k === "var" && l.local === b.local)
+          ) {
+            f.grown!.add(b.local);
+          }
         } else if (target.k === "caret") {
           const t = opened(expr(target.e));
           if (t.k !== "adt" || t.name !== LINK) {

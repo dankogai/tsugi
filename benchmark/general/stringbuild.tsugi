@@ -1,8 +1,7 @@
 // stringbuild: 10^6 numbers from a linear congruential generator, each
 // written in decimal and a comma after it, put one after another into
 // one string: numbers as text and a string that grows. Its length and
-// its last 32 bytes. Bytes are not changed, and `s ++= part` makes new
-// ones, so the parts go into an array and are joined once.
+// its last 32 bytes.
 let n = 1000000
 
 var seed:U32 = 42
@@ -13,7 +12,6 @@ let next():U32 {
   seed
 }
 
-var parts:[Bytes] = []
-for _ in 0 ..< n { parts.push(next().toText().bytes ++ ',') }
-let s = parts.joined(separator: '')
+var s = ''
+for _ in 0 ..< n { s ++= next().toText().bytes ++ ',' }
 say(`${s.count} ${s[s.count - 32 ..< s.count]}`)

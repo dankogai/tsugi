@@ -49,10 +49,9 @@ tasks after it run those alone, `--ways=c,wasmtime,v8` those ways alone
   Foundation's `JSONSerialization` and tsugi's `JSON`; POSIX's
   `regex.h`, `RegExp`, `re`, Swift's `Regex` and tsugi's `RegExp`.
 - `stringbuild` grows a string as each language does: C a buffer of its
-  own that it doubles, Swift and JS by `+=`, and Python and tsugi by
-  putting the parts in an array and joining them once. Python's `+=`
-  took 184 s here; tsugi's `++=` makes new Bytes each time, and 400,000
-  numbers took 24 s that way.
+  own that it doubles, Swift and JS by `+=`, tsugi by `++=`, and Python
+  by putting the parts in a list and joining them once: its `+=` took
+  184 s here.
 - Python's `sieve` crosses out by slices, `composite[i * i :: i] = ...`,
   and counts with `bytearray.count`: loops of C's, as one would write it.
 - `mandelbrot.c` makes each product a statement of its own, so that
@@ -102,7 +101,7 @@ way took.
 | spectralnorm | a matrix of 1000 by 1000, ten steps: floats in arrays | 49 ms | 8.7x | 2.1x | 1.0x | 1.5x | 79x |
 | mandelbrot | 10^6 points, up to 50 steps of z * z + c: floats | 58 ms | 2.4x | 1.1x | 1.0x | 1.1x | 99x |
 | fannkuch | every permutation of 10 numbers flipped: small arrays | 149 ms | 7.0x | 2.1x | 1.2x | 1.4x | 22x |
-| stringbuild | 10^6 numbers written as text into one string | 51 ms | 6.9x | 5.8x | 1.0x | 2.1x | 3.9x |
+| stringbuild | 10^6 numbers written as text into one string | 49 ms | 5.7x | 4.7x | 1.0x | 2.2x | 4.0x |
 | regex | 1 MB of words: three patterns counted, one replaced | 75 ms | 8.7x | 4.1x | 3.4x | 0.3x | 2.3x |
 
 Starting a program that does nothing: 1.84 ms C, 4.92 ms tsugi in
@@ -179,9 +178,13 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
   Int64 is counted through now as an array is, in 0.86 s, as long as a
   `while` loop. Python is as fast as C here: its slices cross out in
   loops of C's own.
-- `stringbuild` is 5.8 times C's time in V8 and 6.9 in wasmtime, where
-  Swift is as fast as C and Node 2.1. Each number is made `Text` and its
-  Bytes are taken, then a million Bytes are joined.
+- `stringbuild` is 4.7 times C's time in V8 and 5.7 in wasmtime, where
+  Swift is as fast as C and Node 2.2, in a run of its own after `++=`
+  was made faster. Each number is made `Text`, and its Bytes are put
+  after the rest by `++=`. That made new Bytes of the whole each time,
+  and 400,000 numbers took 24 s, until a variable given more by `++=`
+  was made to keep room at the end of its bytes to grow into: 0.10 s
+  now.
 - `regex` is 4.1 times C's time in V8 and 8.7 in wasmtime, near Swift's
   `Regex`, 3.4. tsugi's `RegExp` backtracks and in its default mode
   reads characters, not bytes. Node, whose engine compiles a pattern to

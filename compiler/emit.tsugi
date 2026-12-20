@@ -61,6 +61,9 @@ struct Work {
   .closure:Closure? = nil,
   // The locals kept in a box: a `var` that a lambda captures.
   .boxed:[Bytes:Bool] = [:],
+  // The locals of Bytes given more, `s ++= x`, that keep room at the end
+  // of their array to grow into: see `grows`.
+  .grown:[Bytes:Bool] = [:],
   // In a function declared `var .name`, and the lambdas in it, the local
   // that is `self`: the value it changes, which its caller has made sure
   // nothing else holds.
@@ -884,6 +887,7 @@ extend Emitter {
         ret: ast.subst(sig.ret, env),
         body: decl.body,
         boxed: decl.boxed,
+        grown: decl.grown,
         selfLocal: if sig.changes { .some(decl.params[0].local) } else { nil },
         mine: mine,
       })
@@ -1389,6 +1393,48 @@ extend Emitter {
         ' (local.get $r) (local.get $n) ' ++ s.data(b) ++
         ' (i32.const 0) (local.get $m))')
       lines.push(s.whole('(ref.as_non_null (local.get $r))') ++ ')')
+    } else if op == 'grow' {
+      // `s ++ x` of a variable of Bytes that grows: `x` written at `n`, in
+      // the room at the end of `a` if `same` and there is room, or else in
+      // a new array of twice the length, of which the first `n` are those
+      // of `a`.
+      lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
+        ') (param $n i32) (param $same i32) (param $b ' ++ ref ++
+        ') (result ' ++ ref ++ ')')
+      lines.push('(local $r (ref null ' ++ d ++
+        ')) (local $m i32) (local $size i32)')
+      lines.push('(local.set $m (array.len (local.get $b)))')
+      lines.push('(local.set $size (i32.add (local.get $n) (local.get $m)))')
+      lines.push('(if (i32.lt_u (local.get $size) (local.get $n))' ++
+        ' (then (unreachable)))')
+      lines.push('(if (i32.and (local.get $same) (i32.le_u (local.get $size)' ++
+        ' (array.len (local.get $a)))) (then (array.copy ' ++ d ++ ' ' ++ d ++
+        ' (local.get $a) (local.get $n) (local.get $b) (i32.const 0)' ++
+        ' (local.get $m)) (return (local.get $a))))')
+      lines.push('(local.set $r (array.new_default ' ++ d ++
+        ' (select (i32.shl (local.get $size) (i32.const 1))' ++
+        ' (local.get $size) (i32.lt_u (local.get $size)' ++
+        ' (i32.const 0x40000000)))))')
+      lines.push('(array.copy ' ++ d ++ ' ' ++ d ++
+        ' (local.get $r) (i32.const 0) (local.get $a) (i32.const 0)' ++
+        ' (local.get $n))')
+      lines.push('(array.copy ' ++ d ++ ' ' ++ d ++
+        ' (local.get $r) (local.get $n) (local.get $b) (i32.const 0)' ++
+        ' (local.get $m))')
+      lines.push('(ref.as_non_null (local.get $r)))')
+    } else if op == 'held' {
+      // The bytes of `a` but the last `spare`, in an array of their own.
+      lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
+        ') (param $spare i32) (result ' ++ ref ++ ')')
+      lines.push('(local $r (ref null ' ++ d ++ ')) (local $n i32)')
+      lines.push('(local.set $n (i32.sub (array.len (local.get $a))' ++
+        ' (local.get $spare)))')
+      lines.push('(local.set $r (array.new_default ' ++ d ++
+        ' (local.get $n)))')
+      lines.push('(array.copy ' ++ d ++ ' ' ++ d ++
+        ' (local.get $r) (i32.const 0) (local.get $a) (i32.const 0)' ++
+        ' (local.get $n))')
+      lines.push('(ref.as_non_null (local.get $r)))')
     } else if op == 'fill' {
       // array(n, f) where f gives the same number or Bool every time.
       lines.push('(func ' ++ name ++ ' (param $n i64) (param $v ' ++ stored ++
@@ -1572,6 +1618,22 @@ extend Code {
   // Only the program's own may be read before that, as core's are made
   // first.
   var .readGlobal(name:Bytes, t:ast.Type, pos:ast.Pos):Bytes {
+    if .grownGlobal(name) {
+      let spare = '(global.get $' ++ name ++ '%spare)'
+      return .trimmed(
+        .globalMade(name, t, pos),
+        spare,
+        { code in
+          '(global.set $' ++ name ++ ' ' ++ code ++ ') (global.set $' ++
+            name ++ '%spare (i32.const 0))'
+        },
+      )
+    }
+    .globalMade(name, t, pos)
+  }
+
+  // The value of the top-level variable `name` as it is held.
+  var .globalMade(name:Bytes, t:ast.Type, pos:ast.Pos):Bytes {
     if !isRef(t) || !.w.mine || name.startsWith('core.') {
       return globalGet(name, t)
     }
@@ -2102,7 +2164,11 @@ extend Code {
 
   var .globalSpot(g:Bytes, t:ast.Type, pos:ast.Pos):Spot {
     let before = '(global.set $' ++ g ++ ' '
-    Spot { before: before, old: .readGlobal(g, t, pos), after: ')' }
+    Spot {
+      before: before,
+      old: .readGlobal(g, t, pos),
+      after: ')' ++ .allOwn(g),
+    }
   }
 
   // The place `e`.
@@ -2143,7 +2209,10 @@ extend Code {
         } else {
           '(local.set $' ++ l ++ ' '
         }
-        Spot { before: before, old: .readLocal(l, t), after: ')' }
+        let after = if .w.boxed.has(l) || !.grows(l) { ')' } else {
+          ') (local.set $' ++ l ++ '%spare (i32.const 0))'
+        }
+        Spot { before: before, old: .readLocal(l, t), after: after }
       }
       .indexExpr(inner, k) => {
         let ct = .typeOf(inner)
@@ -2672,6 +2741,7 @@ extend Code {
         named: nameLocal,
       }),
       boxed: .w.boxed,
+      grown: .w.grown,
       selfLocal: .w.selfLocal,
       mine: .w.mine,
     })
@@ -2963,6 +3033,7 @@ extend Code {
     value:ast.Expr,
     moved:Bool,
   ):Bytes {
+    if let more = .appended(target, value) { return more }
     // A value put back after a call that was given it, `moved`, is held
     // only here again.
     let stored = if moved { .value(value) } else { .owned(value) }
@@ -2988,7 +3059,9 @@ extend Code {
         set ++ whole ++ ' ' ++ at ++ ' ' ++ stored ++ .at(target.pos) ++ ')'
       }
       .varExpr(local: local, global: glob) => {
-        if let g = glob { return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' }
+        if let g = glob {
+          return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' ++ .allOwn(g)
+        }
         let name = ast.sure(local)
         if .isSelf(target) {
           // `self` stays the value the caller has, and is given what the
@@ -3010,10 +3083,16 @@ extend Code {
           return '(struct.set ' ++ .em^.boxType(.typeOf(value)) ++
             ' 0 (local.get $' ++ name ++ ') ' ++ stored ++ ')'
         }
+        if .grows(name) {
+          return '(local.set $' ++ name ++ ' ' ++ stored ++ ') (local.set $' ++
+            name ++ '%spare (i32.const 0))'
+        }
         '(local.set $' ++ name ++ ' ' ++ stored ++ ')'
       }
       .fieldExpr(e: inner, name: name, global: glob) => {
-        if let g = glob { return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' }
+        if let g = glob {
+          return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' ++ .allOwn(g)
+        }
         if name == '%some' {
           let t = .typeOf(value)
           let was = .temp(t)
@@ -3040,6 +3119,126 @@ extend Code {
     }
   }
 
+  // `target = target ++ x`, if `target` is a variable of Bytes that grows.
+  var .appended(target:ast.Expr, value:ast.Expr):Bytes? {
+    var local:Bytes? = nil
+    var global:Bytes? = nil
+    match target.node {
+      .varExpr(local: l, global: g) => {
+        local = l
+        global = g
+      }
+      .fieldExpr(global: g) => { global = g }
+      _ => {}
+    }
+    if let g = global {
+      if !.grownGlobal(g) { return nil }
+      if let right = .appends(value, nil, global) {
+        let held = .globalMade(g, .typeOf(value), target.pos)
+        return .some(.growing(
+          held,
+          '(global.get $' ++ g ++ ')',
+          '(global.get $' ++ g ++ '%spare)',
+          { code in '(global.set $' ++ g ++ ' ' ++ code ++ ')' },
+          { code in '(global.set $' ++ g ++ '%spare ' ++ code ++ ')' },
+          right,
+        ))
+      }
+      return nil
+    }
+    if let l = local {
+      if !.grows(l) { return nil }
+      if let right = .appends(value, local, nil) {
+        return .some(.growing(
+          localGet('$' ++ l, .typeOf(value)),
+          '(local.get $' ++ l ++ ')',
+          .spareOf(l),
+          { code in '(local.set $' ++ l ++ ' ' ++ code ++ ')' },
+          { code in '(local.set $' ++ l ++ '%spare ' ++ code ++ ')' },
+          right,
+        ))
+      }
+    }
+    nil
+  }
+
+  // After a top-level variable is given a value: of one that grows, the
+  // array is all its own.
+  let .allOwn(name:Bytes):Bytes {
+    if .grownGlobal(name) {
+      ' (global.set $' ++ name ++ '%spare (i32.const 0))'
+    } else {
+      ''
+    }
+  }
+
+  // What is put after a variable of Bytes, if `value` is that variable
+  // with more after it, `s ++ x`: the local `local`, or else the top-level
+  // variable `global`.
+  let .appends(value:ast.Expr, local:Bytes?, global:Bytes?):ast.Expr? {
+    match value.node {
+      .binaryExpr(op: op, l: l, r: r) => {
+        if op != '++' || ast.kind(.typeOf(value)) != 'bytes' { return nil }
+        let same = match l.node {
+          .varExpr(local: lo, function: f, global: g) => {
+            if f != nil {
+              false
+            } else if let want = global {
+              g == .some(want)
+            } else {
+              lo == local
+            }
+          }
+          .fieldExpr(function: f, global: g) => {
+            if let want = global { f == nil && g == .some(want) } else {
+              false
+            }
+          }
+          _ => false,
+        }
+        if same { .some(r) } else { nil }
+      }
+      _ => nil,
+    }
+  }
+
+  // `s = s ++ x` of a variable that grows: `held` is its array as it is
+  // held, `now` that again as nullable, `spare` how many bytes at the end
+  // are not its own, and `set` and `setSpare` give it an array and that
+  // number. `x` is written into the room at the end, if there is room and
+  // working out `x` changed nothing of the variable; else the two are
+  // copied into an array of their own, with room to grow.
+  var .growing(
+    held:Bytes,
+    now:Bytes,
+    spare:Bytes,
+    set:(Bytes):Bytes,
+    setSpare:(Bytes):Bytes,
+    right:ast.Expr,
+  ):Bytes {
+    // A Bool is an i32, as a count of bytes is.
+    let b = .temp(.bytesTy)
+    let was = .temp(.boolTy)
+    let x = .temp(.bytesTy)
+    let n = '(i32.sub (array.len ' ++ localGet(b, .bytesTy) ++
+      ') (local.get ' ++ was ++ '))'
+    let same = '(i32.and (ref.eq ' ++ localGet(b, .bytesTy) ++ ' ' ++ now ++
+      ') (i32.eq ' ++ spare ++ ' (local.get ' ++ was ++ ')))'
+    let first = '(block (local.set ' ++ b ++ ' ' ++ held ++
+      ') (local.set ' ++ was ++ ' ' ++ spare ++ ') (local.set ' ++ x ++ ' ' ++
+      .expr(right) ++ ') '
+    let grown = set(
+      '(call ' ++ .em^.helper(.bytesTy, 'grow') ++ ' ' ++
+        localGet(b, .bytesTy) ++ ' ' ++ n ++ ' ' ++ same ++ ' ' ++
+        localGet(x, .bytesTy) ++ ')',
+    )
+    first ++ grown ++ ' ' ++
+      setSpare(
+        '(i32.sub (array.len (ref.as_non_null ' ++ now ++ ')) (i32.add ' ++
+          n ++ ' (array.len ' ++ localGet(x, .bytesTy) ++ ')))',
+      ) ++ ')'
+  }
+
   // Puts `code`, a `t`, in the place `target`, which is `a!`. What was there
   // is read first, into `was`: there has to be something.
   var .putSome(
@@ -3062,8 +3261,43 @@ extend Code {
     }
   }
 
+  // A variable of Bytes that is given more, `s ++= x`, keeps room at the
+  // end of its array to grow into: `%spare`, beside it, says how many
+  // bytes at the end are not its own. Reading it makes the array as long
+  // as the value, if it is not, and keeps that.
+  let .grows(local:Bytes):Bool {
+    if !.w.grown.has(local) || .w.boxed.has(local) { return false }
+    if let s = .w.selfLocal { s != local } else { true }
+  }
+
+  let .grownGlobal(name:Bytes):Bool {
+    if let g = .em^.info.globals[name] { g.grown^ } else { false }
+  }
+
+  // `code` read where `spare` is the number of bytes at the end that are
+  // not its own, and `keep` keeps the array of the value alone.
+  var .trimmed(code:Bytes, spare:Bytes, keep:(Bytes):Bytes):Bytes {
+    '(block (result (ref $Bytes)) (if ' ++ spare ++ ' (then ' ++
+      keep(
+        '(call ' ++ .em^.helper(.bytesTy, 'held') ++ ' ' ++ code ++ ' ' ++
+          spare ++ ')',
+      ) ++ ')) ' ++ code ++ ')'
+  }
+
+  let .spareOf(local:Bytes):Bytes { '(local.get $' ++ local ++ '%spare)' }
+
   // The value of the local variable `local`, kept in a box or not.
   var .readLocal(local:Bytes, t:ast.Type):Bytes {
+    if .grows(local) {
+      return .trimmed(
+        localGet('$' ++ local, t),
+        .spareOf(local),
+        { code in
+          '(local.set $' ++ local ++ ' ' ++ code ++ ') (local.set $' ++
+            local ++ '%spare (i32.const 0))'
+        },
+      )
+    }
     if !.w.boxed.has(local) { return localGet('$' ++ local, t) }
     let g = '(struct.get ' ++ .em^.boxType(t) ++ ' 0 (local.get $' ++ local ++
       '))'
@@ -3080,6 +3314,11 @@ extend Code {
         code ++ '))'
     }
     .locals.push('(local $' ++ local ++ ' ' ++ .em^.localType(t) ++ ')')
+    if .grows(local) {
+      .locals.push('(local $' ++ local ++ '%spare i32)')
+      return '(local.set $' ++ local ++ ' ' ++ code ++ ') (local.set $' ++
+        local ++ '%spare (i32.const 0))'
+    }
     '(local.set $' ++ local ++ ' ' ++ code ++ ')'
   }
 
@@ -3094,7 +3333,7 @@ extend Code {
           let code = if unique { .mutable(init) } else { .owned(init) }
           if g != '' {
             // A top-level variable made after an `await`.
-            out.push('(global.set $' ++ g ++ ' ' ++ code ++ ')')
+            out.push('(global.set $' ++ g ++ ' ' ++ code ++ ')' ++ .allOwn(g))
           } else {
             out.push(.bindLocal(local, .typeOf(init), code))
           }
@@ -3300,6 +3539,12 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
     }
     globals.push('  (global $' ++ g.name ++ ' (mut ' ++ em.localType(t) ++
       ') ' ++ zero ++ ')')
+    if let info = em.info.globals[g.name] {
+      if info.grown^ {
+        globals.push('  (global $' ++ g.name ++
+          '%spare (mut i32) (i32.const 0))')
+      }
+    }
     // One made after an `await` is set by the statement that waits.
     if g.late { continue }
     start ++= ' (global.set $' ++ g.name ++ ' (call ' ++

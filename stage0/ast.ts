@@ -918,6 +918,10 @@ export type FnDecl = {
   // captures: each is kept in a box, which the lambda shares (set by the
   // checker).
   boxed?: Set<string>;
+  // The locals of the body declared by `let` or `var` that are Bytes and
+  // are given more, `s ++= x`: each keeps room at the end of its array to
+  // grow into (set by the checker).
+  grown?: Set<string>;
 };
 
 // A top-level `let` or `var`: one value for the whole program, made before

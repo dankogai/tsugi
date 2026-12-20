@@ -73,6 +73,9 @@ type Work = {
   closure?: Closure;
   // The locals kept in a box: a `var` that a lambda captures.
   boxed: Set<string>;
+  // The locals of Bytes given more, `s ++= x`, that keep room at the end
+  // of their array to grow into: see `grows`.
+  grown: Set<string>;
   // In a function declared `var .name`, and the lambdas in it, the local
   // that is `self`: the value it changes, which its caller has made sure
   // nothing else holds.
@@ -635,6 +638,7 @@ export function emit(program: Program, info: Info): string {
         ret: subst(sig.ret, env),
         body: decl.body,
         boxed: decl.boxed ?? new Set(),
+        grown: decl.grown ?? new Set(),
         self: sig.changes ? decl.params[0].local : undefined,
         mine,
       });
@@ -1012,6 +1016,45 @@ export function emit(program: Program, info: Info): string {
           data(b) + " (i32.const 0) (local.get $m))",
         whole("(ref.as_non_null (local.get $r))") + ")",
       );
+    } else if (op === "grow") {
+      // `s ++ x` of a variable of Bytes that grows: `x` written at `n`, in
+      // the room at the end of `a` if `same` and there is room, or else
+      // in a new array of twice the length, of which the first `n` are
+      // those of `a`.
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (param $n i32)" +
+          " (param $same i32) (param $b " + ref + ") (result " + ref + ")",
+        "(local $r (ref null " + d + ")) (local $m i32) (local $size i32)",
+        "(local.set $m (array.len (local.get $b)))",
+        "(local.set $size (i32.add (local.get $n) (local.get $m)))",
+        "(if (i32.lt_u (local.get $size) (local.get $n))" +
+          " (then (unreachable)))",
+        "(if (i32.and (local.get $same) (i32.le_u (local.get $size)" +
+          " (array.len (local.get $a)))) (then (array.copy " + d + " " + d +
+          " (local.get $a) (local.get $n) (local.get $b) (i32.const 0)" +
+          " (local.get $m)) (return (local.get $a))))",
+        "(local.set $r (array.new_default " + d + " (select (i32.shl" +
+          " (local.get $size) (i32.const 1)) (local.get $size) (i32.lt_u" +
+          " (local.get $size) (i32.const 0x40000000)))))",
+        "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0)" +
+          " (local.get $a) (i32.const 0) (local.get $n))",
+        "(array.copy " + d + " " + d + " (local.get $r) (local.get $n)" +
+          " (local.get $b) (i32.const 0) (local.get $m))",
+        "(ref.as_non_null (local.get $r)))",
+      );
+    } else if (op === "held") {
+      // The bytes of `a` but the last `spare`, in an array of their own.
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (param $spare i32)" +
+          " (result " + ref + ")",
+        "(local $r (ref null " + d + ")) (local $n i32)",
+        "(local.set $n (i32.sub (array.len (local.get $a))" +
+          " (local.get $spare)))",
+        "(local.set $r (array.new_default " + d + " (local.get $n)))",
+        "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0)" +
+          " (local.get $a) (i32.const 0) (local.get $n))",
+        "(ref.as_non_null (local.get $r)))",
+      );
     } else if (op === "fill") {
       // array(n, f) where f gives the same number or Bool every time.
       lines.push(
@@ -1339,8 +1382,44 @@ export function emit(program: Program, info: Info): string {
       const g = "(local.get " + local + ")";
       return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
     }
+    // A variable of Bytes that is given more, `s ++= x`, keeps room at the
+    // end of its array to grow into: `%spare`, beside it, says how many
+    // bytes at the end are not its own. Reading it makes the array as long
+    // as the value, if it is not, and keeps that.
+    function grows(local: string): boolean {
+      return w.grown.has(local) && !w.boxed.has(local) && local !== w.self;
+    }
+    function grownGlobal(name: string): boolean {
+      return info.globals.get(name)?.grown === true;
+    }
+    // `code` read where `spare` is the number of bytes at the end that
+    // are not its own, and `keep` keeps the array of the value alone.
+    function trimmed(
+      code: string,
+      spare: string,
+      keep: (code: string) => string,
+    ): string {
+      return "(block (result (ref $Bytes)) (if " + spare + " (then " +
+        keep(
+          "(call " + helper({ k: "bytes" }, "held") + " " + code + " " +
+            spare + ")",
+        ) + ")) " + code + ")";
+    }
+    function spareOf(local: string): string {
+      return "(local.get $" + local + "%spare)";
+    }
+
     // The value of the local variable `local`, kept in a box or not.
     function readLocal(local: string, t: Type): string {
+      if (grows(local)) {
+        return trimmed(
+          get("$" + local, t),
+          spareOf(local),
+          (code) =>
+            "(local.set $" + local + " " + code + ") (local.set $" + local +
+            "%spare (i32.const 0))",
+        );
+      }
       if (!w.boxed.has(local)) return get("$" + local, t);
       const g = "(struct.get " + boxType(t) + " 0 (local.get $" + local + "))";
       return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
@@ -1355,12 +1434,31 @@ export function emit(program: Program, info: Info): string {
           "))";
       }
       locals.push("(local $" + local + " " + localType(t) + ")");
+      if (grows(local)) {
+        locals.push("(local $" + local + "%spare i32)");
+        return "(local.set $" + local + " " + code + ") (local.set $" + local +
+          "%spare (i32.const 0))";
+      }
       return "(local.set $" + local + " " + code + ")";
     }
     // A top-level variable. Like a local it is nullable if a reference,
     // and null until its initializer has run. Only the program's own may
     // be read before that, as core's are made first.
     function globalGet(name: string, t: Type, pos?: Pos): string {
+      if (grownGlobal(name)) {
+        const spare = "(global.get $" + name + "%spare)";
+        return trimmed(
+          globalMade(name, t, pos),
+          spare,
+          (code) =>
+            "(global.set $" + name + " " + code + ") (global.set $" + name +
+            "%spare (i32.const 0))",
+        );
+      }
+      return globalMade(name, t, pos);
+    }
+    // The value of the top-level variable `name` as it is held.
+    function globalMade(name: string, t: Type, pos?: Pos): string {
       const g = "(global.get $" + name + ")";
       if (!isRef(t)) return g;
       if (!w.mine || pos === undefined || name.startsWith("core.")) {
@@ -1765,14 +1863,17 @@ export function emit(program: Program, info: Info): string {
       }
       if ((e.k === "var" || e.k === "field") && e.global !== undefined) {
         return "(global.set $" + e.global + " " +
-          by(globalGet(e.global, t, e.pos)) + ")";
+          by(globalGet(e.global, t, e.pos)) + ")" + allOwn(e.global);
       }
       if (e.k === "var") {
         const v = by(readLocal(e.local!, t));
         return w.boxed.has(e.local!)
           ? "(struct.set " + boxType(t) + " 0 (local.get $" + e.local! + ") " +
             v + ")"
-          : "(local.set $" + e.local! + " " + v + ")";
+          : "(local.set $" + e.local! + " " + v + ")" +
+            (grows(e.local!)
+              ? " (local.set $" + e.local! + "%spare (i32.const 0))"
+              : "");
       }
       if (e.k !== "field" && e.k !== "index") throw new Error("not a place");
       const ct = typeOf(e.e);
@@ -2137,6 +2238,7 @@ export function emit(program: Program, info: Info): string {
             body: e.body,
             closure: { fnType, struct, captures, self: e.nameLocal },
             boxed: w.boxed,
+            grown: w.grown,
             self: w.self,
             mine: w.mine,
           });
@@ -2388,6 +2490,8 @@ export function emit(program: Program, info: Info): string {
             : "(return " + returned(e.value) + ")";
         case "assign": {
           const target = e.target;
+          const more = appended(target, e.value);
+          if (more !== undefined) return more;
           // A value put back after a call that was given it, `moved`, is
           // held only here again.
           const stored = e.moved ? value(e.value) : owned(e.value);
@@ -2428,7 +2532,8 @@ export function emit(program: Program, info: Info): string {
             (target.k === "var" || target.k === "field") &&
             target.global !== undefined
           ) {
-            return "(global.set $" + target.global + " " + stored + ")";
+            const g = target.global;
+            return "(global.set $" + g + " " + stored + ")" + allOwn(g);
           }
           if (target.k === "field") {
             const t = typeOf(target.e);
@@ -2463,9 +2568,104 @@ export function emit(program: Program, info: Info): string {
               " 0 (local.get $" +
               target.local! + ") " + stored + ")";
           }
-          return "(local.set $" + target.local! + " " + stored + ")";
+          const l = target.local!;
+          if (grows(l)) {
+            return "(local.set $" + l + " " + stored + ") (local.set $" + l +
+              "%spare (i32.const 0))";
+          }
+          return "(local.set $" + l + " " + stored + ")";
         }
       }
+    }
+
+    // `target = target ++ x`, if `target` is a variable of Bytes that
+    // grows.
+    function appended(target: Expr, value: Expr): string | undefined {
+      const g = target.k === "var" || target.k === "field"
+        ? target.global
+        : undefined;
+      if (g !== undefined) {
+        if (!grownGlobal(g) || !appends(value, (l) => l.global === g)) {
+          return undefined;
+        }
+        return growing(
+          globalMade(g, typeOf(value), target.pos),
+          "(global.get $" + g + ")",
+          "(global.get $" + g + "%spare)",
+          (code) => "(global.set $" + g + " " + code + ")",
+          (code) => "(global.set $" + g + "%spare " + code + ")",
+          value,
+        );
+      }
+      if (target.k !== "var" || target.local === undefined) return undefined;
+      const l = target.local;
+      if (!grows(l) || !appends(value, (x) => x.k === "var" && x.local === l)) {
+        return undefined;
+      }
+      return growing(
+        get("$" + l, typeOf(value)),
+        "(local.get $" + l + ")",
+        spareOf(l),
+        (code) => "(local.set $" + l + " " + code + ")",
+        (code) => "(local.set $" + l + "%spare " + code + ")",
+        value,
+      );
+    }
+
+    // After a top-level variable is given a value: of one that grows, the
+    // array is all its own.
+    function allOwn(name: string): string {
+      return grownGlobal(name)
+        ? " (global.set $" + name + "%spare (i32.const 0))"
+        : "";
+    }
+
+    // Whether `value` is the Bytes of a variable with more after it,
+    // `s ++ x`, where `same` says whether `l` is the variable.
+    function appends(
+      value: Expr,
+      same: (l: Expr & { k: "var" | "field" }) => boolean,
+    ): value is Expr & { k: "binary" } {
+      if (value.k !== "binary" || value.op !== "++") return false;
+      const l = value.l;
+      return typeOf(value).k === "bytes" &&
+        (l.k === "var" || l.k === "field") && l.fn === undefined && same(l);
+    }
+
+    // `s = s ++ x` of a variable that grows: `held` is its array as it is
+    // held, `now` that again as nullable, `spare` how many bytes at the end
+    // are not its own, and `set` and `setSpare` give it an array and that
+    // number. `x` is written into the room at the end, if there is room
+    // and working out `x` changed nothing of the variable; else the two
+    // are copied into an array of their own, with room to grow.
+    function growing(
+      held: string,
+      now: string,
+      spare: string,
+      set: (code: string) => string,
+      setSpare: (code: string) => string,
+      value: Expr & { k: "binary" },
+    ): string {
+      // A Bool is an i32, as a count of bytes is.
+      const i32: Type = { k: "bool" };
+      const bytes: Type = { k: "bytes" };
+      const b = temp(bytes);
+      const was = temp(i32);
+      const x = temp(bytes);
+      const n = "(i32.sub (array.len " + get(b, bytes) + ") (local.get " +
+        was + "))";
+      const same = "(i32.and (ref.eq " + get(b, bytes) + " " + now +
+        ") (i32.eq " + spare + " (local.get " + was + ")))";
+      return "(block (local.set " + b + " " + held + ") (local.set " + was +
+        " " + spare + ") (local.set " + x + " " + expr(value.r) + ") " +
+        set(
+          "(call " + helper(bytes, "grow") + " " + get(b, bytes) + " " + n +
+            " " + same + " " + get(x, bytes) + ")",
+        ) + " " +
+        setSpare(
+          "(i32.sub (array.len (ref.as_non_null " + now + ")) (i32.add " + n +
+            " (array.len " + get(x, bytes) + ")))",
+        ) + ")";
     }
 
     // A sequence of instructions for `e`, for places that allow a sequence.
@@ -2476,7 +2676,10 @@ export function emit(program: Program, info: Info): string {
       for (const s of e.stmts) {
         if (s.k === "let" && s.global !== undefined) {
           // A top-level variable made after an `await`.
-          out.push("(global.set $" + s.global + " " + owned(s.init) + ")");
+          out.push(
+            "(global.set $" + s.global + " " + owned(s.init) + ")" +
+              allOwn(s.global),
+          );
         } else if (s.k === "let") {
           // A copy given to a parameter declared `var`, `unique`, is the
           // value of its place made its own, as that is put back after.
@@ -2720,6 +2923,9 @@ export function emit(program: Program, info: Info): string {
     globals.push(
       "  (global $" + g.name + " (mut " + localType(t) + ") " + zero + ")",
     );
+    if (info.globals.get(g.name)?.grown) {
+      globals.push("  (global $" + g.name + "%spare (mut i32) (i32.const 0))");
+    }
     // One made after an `await` is set by the statement that waits.
     if (g.late) continue;
     start += " (global.set $" + g.name + " (call " +

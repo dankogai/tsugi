@@ -44,6 +44,10 @@ let main() {
   including `b`, and so is `s[a ..< b]`, with a
   [range](Range.md#a-slice); `s[a ... b]` includes `b`.
 - `a ++ b` joins two into a new one, and `a ++= b` is `a = a ++ b`.
+  A variable declared with `var` that is given more by `++=` keeps
+  room at the end of its bytes to grow into, so that Bytes built a
+  piece at a time take as long as the pieces, not the square of the
+  whole.
 - `bytes(xs)` makes one of a `[Byte]`.
 - `for b in s` gives each byte in turn. `Bytes` is a
   [sequence](Sequence.md) of its bytes, so it has `map`, `filter`,

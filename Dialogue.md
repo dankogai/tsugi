@@ -2216,3 +2216,16 @@ through a stride of Int64 as they count through an array: its `count`
 once, a hidden counter up to it, and the integer moved on by the step
 each time from the stride's first, `_first`, which its iterator now
 starts from too. `sieve` takes 0.86 s in wasmtime for 6.06.
+
+"Fix the slow ++= on Bytes": Bytes are a WebAssembly array as long as
+they are, so `s ++= x` made a new one of the whole and copied both into
+it, and Bytes built a piece at a time took the square of their length:
+400,000 numbers 24 s. A variable declared with `var` and given more by
+`++=`, a local or a top-level one, now keeps room at the end of its
+array, and beside it how many bytes at the end are not its own. `++=`
+writes into that room, or, when there is none or working out what is
+put after changed the variable, into a new array of twice the length;
+reading the variable makes its array as long as its value, if it is
+not, and keeps that. Both checkers mark such variables and both
+emitters give them the room. The 400,000 take 0.10 s, and `stringbuild`
+uses `++=` again, as Swift and JS use `+=`.

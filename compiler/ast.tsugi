@@ -1417,6 +1417,10 @@ export struct FnCell {
   // captures: each is kept in a box, which the lambda shares (set by the
   // checker).
   .boxed:[Bytes:Bool],
+  // The locals of the body declared by `let` or `var` that are Bytes and
+  // are given more, `s ++= x`: each keeps room at the end of its array to
+  // grow into (set by the checker).
+  .grown:[Bytes:Bool] = [:],
   // `exported`: declared `export`, by itself or by the `extend` it is in.
   // `local`: one a file declares without it, which is the file's own. A
   // function has neither if it is not for a file to say: one the compiler
@@ -1473,6 +1477,7 @@ export extend FnDecl {
     get { ._cell^.boxed }
     set { ._cell^.boxed = newValue }
   }
+  let .grown:[Bytes:Bool] { ._cell^.grown }
   let .exported:Bool { ._cell^.exported }
   let .local:Bool { ._cell^.local }
   // Whether it is a function of a JavaScript module.
@@ -1483,6 +1488,8 @@ export extend FnDecl {
   }
   // Keeps `local` in a box.
   let .box(local:Bytes) { ._cell^.boxed[local] = true }
+  // Gives `local` room to grow into.
+  let .grow(local:Bytes) { ._cell^.grown[local] = true }
   // Gives parameter `i` its local name.
   let .setLocal(i:I64, local:Bytes) { ._cell^.params[i].local = local }
 }

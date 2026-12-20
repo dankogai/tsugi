@@ -65,14 +65,17 @@ out, the least first.
 | Key                        | Its order                                          |
 | -------------------------- | -------------------------------------------------- |
 | `I64` and the other integers | that of the numbers                              |
-| `F64` and `F32`            | IEEE 754's total order: `-nan`, `-inf` ... `-0.0`, `+0.0` ... `inf`, `nan` |
+| `F64` and `F32`            | IEEE 754's total order: `-inf` ... `-0.0`, `+0.0` ... `inf`, and every NaN last |
 | `Bool`                     | `false`, then `true`                               |
 | `Bytes`                    | by byte, and a key before those that go on from it: `'a'`, `'a\0'`, `'ab'`, `'b'` |
 | `Text`                     | that of its UTF-8, which is that of the code points |
 
 - Two keys are one when no bit of them differs. So `0.0` and `-0.0` are two
-  keys, and a NaN is a key that is found again, as in a
-  [`[K:V]`](../documents/Dict.md#float-keys); two NaNs of other bits are two.
+  keys; and every NaN has the same bits, the greatest, whatever its sign and
+  payload, so it is one key, as in a
+  [`[K:V]`](../documents/Dict.md#float-keys). The sign of a NaN that is worked
+  out, as `0.0 / 0.0` is, is the machine's, and would put it first on one and
+  last on another.
 - A type of your own is a key when it says what its bits are:
 
 ```ts

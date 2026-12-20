@@ -2359,3 +2359,12 @@ a crit-bit tree is a `CritBitKey`, which says what its bits are: Bytes
 and Text have nine a byte, so that `'a'` comes before `'a\0'`. What the
 modules cannot have is `t[k] = v`: their subscript gives a `V?`, and is
 assigned one, `t[k] = .some(v)`, where a `[K:V]` takes a `V`.
+
+"Ask them to fix": `module_crit_bit_tree` failed on Ubuntu, where its
+`0.0 / 0.0` came first among the float keys and last on the Mac. A NaN
+that is worked out takes its sign from the machine, x86 one and Arm the
+other, and wasm leaves it so; IEEE 754's total order puts a NaN with the
+sign before every number and one without after them. A float key of a
+crit-bit tree now has one set of bits for every NaN, the greatest, so
+that every NaN is one key and the last, as every NaN is one key of a
+`[K:V]`, and the test puts in `-nan` beside `nan` to say so.

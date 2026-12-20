@@ -23,7 +23,9 @@ say("9: ", t == before, " ", t == before.withPrefix("ap"))
 say("10: ", CBTSet(elements: [3, -1, 0, -300, 7, 300]))
 say("11: ", CBTSet(elements: [U64::max, U64(0), U64(1 << 40)]))
 let nan = 0.0 / 0.0
-say("12: ", CBTSet(elements: [1.5, -0.0, 0.0, -2.0, nan, -1e300, 1e300]))
+// Every NaN is one key, the last, whatever sign the machine gave it.
+let floats = CBTSet(elements: [1.5, -0.0, 0.0, -2.0, nan, -nan, -1e300, 1e300])
+say("12: ", floats, " ", floats.has(-nan), " ", floats.count)
 say("13: ", CBTSet(elements: [I8(-1), I8(1), I8(-128)]), " ",
   CBTSet(elements: [true, false]))
 say("14: ", CBTSet(elements: ['b', 'ab', 'a', '', 'a\0', 'a\0\0']))

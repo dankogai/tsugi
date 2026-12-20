@@ -87,9 +87,15 @@ let differingBit(a:I64, b:I64):I64? {
 // over puts the negative ones first.
 let signedBits(x:I64):I64 { x ~ (1 << 63) }
 
-// A float as 64 bits in IEEE 754's total order: -nan, -inf, ..., -0.0, +0.0,
-// ..., +inf, +nan.
-let floatBits(bits:I64):I64 { if bits < 0 { ~bits } else { bits ~ (1 << 63) } }
+// A float as 64 bits in the order of IEEE 754's total order: -inf, ...,
+// -0.0, +0.0, ..., +inf, and then every NaN as one, whatever its sign and
+// payload, as a [K:V] has it. The sign of a NaN that is worked out is the
+// machine's: x86 and Arm give 0.0 / 0.0 two.
+let floatBits(x:F64):I64 {
+  if x != x { return -1 }
+  let bits = x.toBits()
+  if bits < 0 { ~bits } else { bits ~ (1 << 63) }
+}
 
 extend I64:CritBitKey {
   let .critBitCount:I64 { 64 }
@@ -141,17 +147,17 @@ extend U8:CritBitKey {
 
 extend F64:CritBitKey {
   let .critBitCount:I64 { 64 }
-  let .critBit(at:I64):Bool { bitOf(floatBits(.toBits()), at) }
+  let .critBit(at:I64):Bool { bitOf(floatBits(self), at) }
   let .firstDifferingBit(b:F64):I64? {
-    differingBit(floatBits(.toBits()), floatBits(b.toBits()))
+    differingBit(floatBits(self), floatBits(b))
   }
 }
 
 extend F32:CritBitKey {
   let .critBitCount:I64 { 64 }
-  let .critBit(at:I64):Bool { bitOf(floatBits(F64(self).toBits()), at) }
+  let .critBit(at:I64):Bool { bitOf(floatBits(F64(self)), at) }
   let .firstDifferingBit(b:F32):I64? {
-    differingBit(floatBits(F64(self).toBits()), floatBits(F64(b).toBits()))
+    differingBit(floatBits(F64(self)), floatBits(F64(b)))
   }
 }
 

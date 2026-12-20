@@ -19,8 +19,9 @@ that a program has to be changed too; this file will say how.
   `CBTSet` are trees of nodes, which share what their copies have in
   common; `CBADict` and `CBASet` keep the same tree in arrays, and
   remember the order the keys came in. Their keys are `CritBitKey`: the
-  integers, the floats, `Bool`, `Bytes`, `Text`, and a type of one's own
-  that says what its bits are. `t.withPrefix(p)` is the entries whose
+  integers, the floats, in IEEE 754's total order with every NaN one key
+  and the last, `Bool`, `Bytes`, `Text`, and a type of one's own that
+  says what its bits are. `t.withPrefix(p)` is the entries whose
   keys begin with `p`.
 - `modules/hashTrie.tsugi`: `HashTrieDict` and `HashTrieSet`, CHAMP hash
   tries after the `TreeDictionary` and `TreeSet` of Apple's

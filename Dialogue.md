@@ -2238,3 +2238,7 @@ two. It counts now in UInt64s, from how far the last of the range is
 from the first and how far a step goes, 2^63 for the least Int64:
 `(I64::min..<0).stride(by: I64::min)` is `[-1]`, and
 `(I64::min...I64::max).stride(by: I64::min)` is `[I64::max, -1]`.
+
+"Rerun the whole benchmark and update general.md": the twelve tasks were
+run again at once, with the stride and `++=` made faster, so that every
+row of the table is of one run. The multiples moved by a tenth or less.

@@ -91,26 +91,26 @@ way took.
 
 | Task | What | C | tsugi in wasmtime | tsugi in V8 | Swift | JS | Python |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| fib | `fib(38)`, by two calls for each: function calls | 122 ms | 3.5x | 2.2x | 1.3x | 3.2x | 24x |
-| nbody | five bodies, 10^6 steps: float arithmetic, struct fields | 48 ms | 9.9x | 4.1x | 2.3x | 1.5x | 75x |
-| binarytrees | trees of depth 16 made and thrown away: allocation | 289 ms | 0.5x | 0.2x | 1.7x | 0.4x | 7.3x |
-| sort | 10^6 integers of 32 bits sorted by the standard sort | 90 ms | 7.7x | 1.8x | 1.2x | 4.3x | 6.2x |
-| wordcount | 2 * 10^6 words joined, split and counted in a map | 46 ms | 15x | 8.3x | 9.7x | 8.9x | 36x |
-| json | 10^5 records written as JSON, read, walked, written again | 221 ms | 16x | 3.3x | 4.3x | 0.4x | 3.8x |
+| fib | `fib(38)`, by two calls for each: function calls | 116 ms | 3.6x | 2.2x | 1.3x | 3.2x | 25x |
+| nbody | five bodies, 10^6 steps: float arithmetic, struct fields | 45 ms | 10x | 4.3x | 2.4x | 1.6x | 80x |
+| binarytrees | trees of depth 16 made and thrown away: allocation | 284 ms | 0.5x | 0.2x | 1.7x | 0.4x | 7.4x |
+| sort | 10^6 integers of 32 bits sorted by the standard sort | 88 ms | 7.8x | 1.9x | 1.2x | 4.3x | 6.2x |
+| wordcount | 2 * 10^6 words joined, split and counted in a map | 43 ms | 16x | 8.9x | 10x | 9.5x | 40x |
+| json | 10^5 records written as JSON, read, walked, written again | 221 ms | 16x | 3.4x | 4.2x | 0.4x | 3.7x |
 | sieve | primes below 5 * 10^7 by the sieve of Eratosthenes: loops | 200 ms | 4.2x | 2.7x | 1.9x | 1.4x | 1.0x |
-| spectralnorm | a matrix of 1000 by 1000, ten steps: floats in arrays | 49 ms | 8.7x | 2.1x | 1.0x | 1.5x | 79x |
-| mandelbrot | 10^6 points, up to 50 steps of z * z + c: floats | 58 ms | 2.4x | 1.1x | 1.0x | 1.1x | 99x |
-| fannkuch | every permutation of 10 numbers flipped: small arrays | 149 ms | 7.0x | 2.1x | 1.2x | 1.4x | 22x |
-| stringbuild | 10^6 numbers written as text into one string | 49 ms | 5.7x | 4.7x | 1.0x | 2.2x | 4.0x |
-| regex | 1 MB of words: three patterns counted, one replaced | 75 ms | 8.7x | 4.1x | 3.4x | 0.3x | 2.3x |
+| spectralnorm | a matrix of 1000 by 1000, ten steps: floats in arrays | 46 ms | 9.2x | 2.3x | 1.0x | 1.6x | 84x |
+| mandelbrot | 10^6 points, up to 50 steps of z * z + c: floats | 55 ms | 2.5x | 1.1x | 1.0x | 1.1x | 106x |
+| fannkuch | every permutation of 10 numbers flipped: small arrays | 147 ms | 7.2x | 2.1x | 1.2x | 1.4x | 22x |
+| stringbuild | 10^6 numbers written as text into one string | 49 ms | 5.8x | 4.7x | 1.0x | 2.2x | 4.1x |
+| regex | 1 MB of words: three patterns counted, one replaced | 72 ms | 9.1x | 4.3x | 3.4x | 0.3x | 2.4x |
 
-Starting a program that does nothing: 1.84 ms C, 4.92 ms tsugi in
-wasmtime, 0.12 ms tsugi in V8, 1.87 ms Swift, 30 ms JS, 14 ms Python.
+Starting a program that does nothing: 4.06 ms C, 4.97 ms tsugi in
+wasmtime, 0.11 ms tsugi in V8, 3.30 ms Swift, 29 ms JS, 13 ms Python.
 
 Measured on an Apple M1 with:
 
 - C: Apple clang version 21.0.0 (clang-2100.5.3.3)
-- tsugi in wasmtime: tsugi 0.4.2 (e366b5b), wasmtime 51.0.0
+- tsugi in wasmtime: tsugi 0.4.2 (298cb6c), wasmtime 51.0.0
 - tsugi in V8: Deno 2.9.9 (V8 15.8.62.23-rusty)
 - Swift: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
 - JS: Node v26.15.0
@@ -131,9 +131,9 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
   `nbody` takes twice as long with it.
 - In V8, tsugi is about 2 times C's time at calls and sorting, `fib`
   and `sort`, and faster than Node at both: its types are known before
-  it runs. In wasmtime it is 3.5 and 7.7 times.
-- `nbody` is 4.1 times C's time in V8 and 9.9 in wasmtime, where JS is
-  1.5 and Swift 2.3. Each body is a struct, a value, in an array of the
+  it runs. In wasmtime it is 3.6 and 7.8 times.
+- `nbody` is 4.3 times C's time in V8 and 10 in wasmtime, where JS is
+  1.6 and Swift 2.4. Each body is a struct, a value, in an array of the
   collector's, and each `bodies[i].vx -= ...` goes through both. It was
   6.3 and 22 until that took fewer calls: it was six, making the array
   and the Body ones that nothing else holds and getting the Body three
@@ -144,8 +144,8 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
   `malloc` and `free` a node at a time. A tree of a `recursive struct`
   with two optional children, which makes every node as the others do,
   takes 0.37 s in wasmtime, 1.3 times C's.
-- `wordcount` is 8.3 times C's time in V8, as Swift and Node are, and
-  15 in wasmtime. It was 11 and 39 until `Bytes.splitted` and `joined`
+- `wordcount` is 8.9 times C's time in V8, as Swift and Node are, and
+  16 in wasmtime. It was 11 and 39 until `Bytes.splitted` and `joined`
   were made faster. `splitted` looked for each separator with
   `findFrom`, which gave an optional for each piece and compared a byte
   at a time through a function: 0.98 s in wasmtime for these two million
@@ -153,7 +153,7 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
   the parts together by halves, a `++` for each, and took 0.23 s; it
   makes Bytes of the whole length once now and copies each part into
   them, in 0.04.
-- `json` is 3.3 times C's time in V8, less than Swift's 4.3, and 16 in
+- `json` is 3.4 times C's time in V8, less than Swift's 4.2, and 16 in
   wasmtime. It was 7.4 and 36 until a float as text was made faster.
   Each was written by the long way, of exact decimal digits of 2^e
   multiplied out in limbs, some 3 microseconds for `1.0` too, and the
@@ -165,27 +165,26 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
   cannot be sure. JavaScript's `JSON` is the engine's own code, and takes
   less than half of C's time with its small reader and writer.
 - At floats in loops tsugi is as fast as JS in V8: `mandelbrot` 1.1
-  times C's time, as Node and Swift are, and `spectralnorm` 2.1, where
-  Node is 1.5. In wasmtime they are 2.4 and 8.7: `mandelbrot` calls no
+  times C's time, as Node and Swift are, and `spectralnorm` 2.3, where
+  Node is 1.6. In wasmtime they are 2.5 and 9.2: `mandelbrot` calls no
   function in its loop, and `spectralnorm` calls `a(i, j)` 4 * 10^7
   times, which works out the element with integer `+` and `*`, calls too.
 - `fannkuch`, small arrays read and written in place, is 2.1 times C's
-  time in V8, where Node is 1.4 and Swift 1.2, and 7 in wasmtime.
-- `sieve` is 2.7 times C's time in V8 and 4.2 in wasmtime, in a run of
-  its own after `for` over a stride was made faster. It was 4.8 and 23:
+  time in V8, where Node is 1.4 and Swift 1.2, and 7.2 in wasmtime.
+- `sieve` is 2.7 times C's time in V8 and 4.2 in wasmtime. It was 4.8
+  and 23 until `for` over a stride was made faster:
   `for j in (i * i ..< n).stride(by: i)` called the stride's iterator, a
   closure, for each integer, and took 6.06 s in wasmtime. A stride of
   Int64 is counted through now as an array is, in 0.86 s, as long as a
   `while` loop. Python is as fast as C here: its slices cross out in
   loops of C's own.
-- `stringbuild` is 4.7 times C's time in V8 and 5.7 in wasmtime, where
-  Swift is as fast as C and Node 2.2, in a run of its own after `++=`
-  was made faster. Each number is made `Text`, and its Bytes are put
+- `stringbuild` is 4.7 times C's time in V8 and 5.8 in wasmtime, where
+  Swift is as fast as C and Node 2.2. Each number is made `Text`, and its Bytes are put
   after the rest by `++=`. That made new Bytes of the whole each time,
   and 400,000 numbers took 24 s, until a variable given more by `++=`
   was made to keep room at the end of its bytes to grow into: 0.10 s
   now.
-- `regex` is 4.1 times C's time in V8 and 8.7 in wasmtime, near Swift's
+- `regex` is 4.3 times C's time in V8 and 9.1 in wasmtime, near Swift's
   `Regex`, 3.4. tsugi's `RegExp` backtracks and in its default mode
   reads characters, not bytes. Node, whose engine compiles a pattern to
   machine code, takes a third of the time of C with `regex.h`.
@@ -194,7 +193,7 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
   `wordcount` takes 2.2 s rather than 0.74, `json` 4.3 rather than 3.8,
   `binarytrees` 0.21 rather than 0.14.
 - Starting a program costs wasmtime 5 ms and V8, in the process that is
-  already running, a ninth of a millisecond. Node takes 32 ms and
-  Python 14 to start, which the times above leave out.
-- Python is 1 to 99 times C's time; its own JSON, sort, slices and
+  already running, a ninth of a millisecond. Node takes 29 ms and
+  Python 13 to start, which the times above leave out.
+- Python is 1 to 106 times C's time; its own JSON, sort, slices and
   `re` are C, which is why those are its nearest.

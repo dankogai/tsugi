@@ -10225,6 +10225,7 @@ extend Checker {
     var limit = variable(pos, '%n')
     var whole = iter
     var counted = false
+    var moved:ast.Expr? = nil
     if var end = to {
       // A range of Int64 is counted through. Of another integer it is
       // made, and walked as any sequence is; and so is one with an end
@@ -10252,7 +10253,13 @@ extend Checker {
       if k == 'meta' {
         ast.fail(iter.pos, 'cannot infer the type of what `for` loops over')
       }
-      if k != 'array' && k != 'bytes' {
+      // A stride of Int64 is counted through too, as an array is.
+      let stride = match t {
+        .adtTy(name, args, _) =>
+          name == 'core.Stride' && ast.kind(ast.opened(args[0])) == 'int',
+        _ => false,
+      }
+      if k != 'array' && k != 'bytes' && !stride {
         if !present(.traitArgsOf('core.Sequence', t)) {
           ast.fail(
             iter.pos,
@@ -10265,28 +10272,60 @@ extend Checker {
       let zero = ast.expr(pos: pos, node: .intExpr(text: '0'))
       stmts.push(letStmt(pos, '%s', iter, false))
       stmts.push(letStmt(pos, '%i', zero, true))
-      item = ast.expr(
-        pos: pos,
-        node: .indexExpr(e: variable(pos, '%s'), i: variable(pos, '%i')),
-      )
-      limit = ast.expr(
+      let size = ast.expr(
         pos: pos,
         node: .fieldExpr(e: variable(pos, '%s'), name: count, namePos: pos),
       )
+      if stride {
+        // `%v` is the integer it is at, from its first on by its step
+        // each time: the step past the last wraps, and is not used.
+        let by = ast.expr(
+          pos: pos,
+          node: .fieldExpr(e: variable(pos, '%s'), name: 'step', namePos: pos),
+        )
+        let first = ast.expr(
+          pos: pos,
+          node: .fieldExpr(
+            e: variable(pos, '%s'),
+            name: '_first',
+            namePos: pos,
+          ),
+        )
+        stmts.push(letStmt(pos, '%n', size, false))
+        stmts.push(letStmt(pos, '%d', by, false))
+        stmts.push(letStmt(pos, '%v', first, true))
+        item = variable(pos, '%v')
+        limit = variable(pos, '%n')
+        let on = ast.Node.binaryExpr(
+          op: '&+',
+          l: variable(pos, '%v'),
+          r: variable(pos, '%d'),
+        )
+        let move = ast.Node.assignExpr(
+          target: variable(pos, '%v'),
+          value: ast.expr(pos: pos, node: on),
+        )
+        moved = .some(ast.expr(pos: pos, node: move))
+      } else {
+        item = ast.expr(
+          pos: pos,
+          node: .indexExpr(e: variable(pos, '%s'), i: variable(pos, '%i')),
+        )
+        limit = size
+      }
     }
     let next = ast.Node.binaryExpr(op: '+', l: variable(pos, '%i'), r: one)
     let step = ast.Node.assignExpr(
       target: variable(pos, '%i'),
       value: ast.expr(pos: pos, node: next),
     )
-    let turn = ast.Node.blockExpr(
-      stmts: [
-        letStmt(namePos, name, item, mut),
-        exprStmt(pos, ast.expr(pos: pos, node: step)),
-        exprStmt(body.pos, body),
-      ],
-      tail: nil,
-    )
+    var turns = [
+      letStmt(namePos, name, item, mut),
+      exprStmt(pos, ast.expr(pos: pos, node: step)),
+    ]
+    if let m = moved { turns.push(exprStmt(pos, m)) }
+    turns.push(exprStmt(body.pos, body))
+    let turn = ast.Node.blockExpr(stmts: turns, tail: nil)
     let cond = ast.Node.binaryExpr(
       op: if through { '<=' } else { '<' },
       l: variable(pos, '%i'),

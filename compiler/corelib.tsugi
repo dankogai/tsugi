@@ -6387,22 +6387,27 @@ extend Stride<I:Strideable> {
   }
 
   let .isEmpty:Bool { .range.isEmpty }
-}
 
-extend Stride<I:Strideable>:Sequence<I> {
-  let .iterator():Iterator<I> {
+  // Where a walk begins: the first of the range, or going down its last,
+  // which an empty range does not have. A `for` over a stride of Int64
+  // counts from it, as the iterator does.
+  let ._first:I {
     let r = .range
-    let step = .step
-    var left = [.count]
-    // Down from the last integer, which an empty range does not have.
-    let first = if left[0] == 0 || step > 0 {
+    if .step > 0 || r.isEmpty {
       r.lowerBound
     } else if r.closed {
       r.upperBound
     } else {
       r.upperBound.advanced(by: -1)
     }
-    var at = [first]
+  }
+}
+
+extend Stride<I:Strideable>:Sequence<I> {
+  let .iterator():Iterator<I> {
+    let step = .step
+    var left = [.count]
+    var at = [._first]
     Iterator({
       if left[0] == 0 { return nil }
       let x = at[0]

@@ -178,5 +178,5 @@ about five and a half minutes. [general.md](general.md) has the table,
 the machine, and what the numbers say: in V8, tsugi takes about 2 times
 C's time at calls and sorting, less than C at making trees, 1.1 to 2.1
 at floats in loops, 3.3 at JSON, 4.1 at floats in structs and at
-regular expressions, 4.8 at a sieve and 8.3 at words; wasmtime takes 1.2
+regular expressions, 2.7 at a sieve and 8.3 at words; wasmtime takes 1.2
 to 5 times as long as V8.

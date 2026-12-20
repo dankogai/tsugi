@@ -2209,3 +2209,10 @@ written in the same five languages and run the same six ways. Writing
 them found two things slow in tsugi: `for j in r.stride(by: i)` makes
 `sieve` take 6 s in wasmtime where a `while` loop takes 0.85, and `s ++=
 part` copies the whole of `s`, so `stringbuild` joins its parts once.
+
+"Fix stride": `for i in r.stride(by: n)` walked the stride with its
+iterator, a closure called for each integer. Both compilers now count
+through a stride of Int64 as they count through an array: its `count`
+once, a hidden counter up to it, and the integer moved on by the step
+each time from the stride's first, `_first`, which its iterator now
+starts from too. `sieve` takes 0.86 s in wasmtime for 6.06.

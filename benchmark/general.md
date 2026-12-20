@@ -98,7 +98,7 @@ way took.
 | sort | 10^6 integers of 32 bits sorted by the standard sort | 90 ms | 7.7x | 1.8x | 1.2x | 4.3x | 6.2x |
 | wordcount | 2 * 10^6 words joined, split and counted in a map | 46 ms | 15x | 8.3x | 9.7x | 8.9x | 36x |
 | json | 10^5 records written as JSON, read, walked, written again | 221 ms | 16x | 3.3x | 4.3x | 0.4x | 3.8x |
-| sieve | primes below 5 * 10^7 by the sieve of Eratosthenes: loops | 252 ms | 23x | 4.8x | 1.5x | 1.1x | 0.8x |
+| sieve | primes below 5 * 10^7 by the sieve of Eratosthenes: loops | 200 ms | 4.2x | 2.7x | 1.9x | 1.4x | 1.0x |
 | spectralnorm | a matrix of 1000 by 1000, ten steps: floats in arrays | 49 ms | 8.7x | 2.1x | 1.0x | 1.5x | 79x |
 | mandelbrot | 10^6 points, up to 50 steps of z * z + c: floats | 58 ms | 2.4x | 1.1x | 1.0x | 1.1x | 99x |
 | fannkuch | every permutation of 10 numbers flipped: small arrays | 149 ms | 7.0x | 2.1x | 1.2x | 1.4x | 22x |
@@ -172,11 +172,13 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
   times, which works out the element with integer `+` and `*`, calls too.
 - `fannkuch`, small arrays read and written in place, is 2.1 times C's
   time in V8, where Node is 1.4 and Swift 1.2, and 7 in wasmtime.
-- `sieve` is 4.8 times C's time in V8 and 23 in wasmtime, the farthest
-  of all. Most of it is `for j in (i * i ..< n).stride(by: i)`, which
-  goes through a `Stride`: the same sieve with a `while` loop takes 0.85
-  s in wasmtime rather than 6. Python is faster than C here: its slices
-  cross out in loops of C's own.
+- `sieve` is 2.7 times C's time in V8 and 4.2 in wasmtime, in a run of
+  its own after `for` over a stride was made faster. It was 4.8 and 23:
+  `for j in (i * i ..< n).stride(by: i)` called the stride's iterator, a
+  closure, for each integer, and took 6.06 s in wasmtime. A stride of
+  Int64 is counted through now as an array is, in 0.86 s, as long as a
+  `while` loop. Python is as fast as C here: its slices cross out in
+  loops of C's own.
 - `stringbuild` is 5.8 times C's time in V8 and 6.9 in wasmtime, where
   Swift is as fast as C and Node 2.1. Each number is made `Text` and its
   Bytes are taken, then a million Bytes are joined.
@@ -191,5 +193,5 @@ run had `fib` at 150 ms in C and 540 ms in wasmtime.
 - Starting a program costs wasmtime 5 ms and V8, in the process that is
   already running, a ninth of a millisecond. Node takes 32 ms and
   Python 14 to start, which the times above leave out.
-- Python is 0.8 to 99 times C's time; its own JSON, sort, slices and
+- Python is 1 to 99 times C's time; its own JSON, sort, slices and
   `re` are C, which is why those are its nearest.

@@ -7584,6 +7584,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const stmts: Stmt[] = [];
         let item: Expr;
         let limit: Expr;
+        let moved: Expr | undefined;
         if (e.to !== undefined) {
           // A range of Int64 is counted through. Of another integer it
           // is made, and walked as any sequence is; and so is one with an
@@ -7614,7 +7615,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (t.k === "meta") {
             fail(e.iter.pos, "cannot infer the type of what `for` loops over");
           }
-          if (t.k !== "array" && t.k !== "bytes") {
+          // A stride of Int64 is counted through too, as an array is.
+          const stride = t.k === "adt" && t.name === "core.Stride" &&
+            opened(t.args[0]).k === "int";
+          if (t.k !== "array" && t.k !== "bytes" && !stride) {
             if (traitArgsOf("core.Sequence", t) === undefined) {
               fail(
                 e.iter.pos,
@@ -7701,8 +7705,56 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             init: { k: "int", pos, text: "0" },
             mut: true,
           });
-          item = { k: "index", pos, e: name("%s"), i: name("%i") };
-          limit = { k: "field", pos, e: name("%s"), name: COUNT, namePos: pos };
+          const count: Expr = {
+            k: "field",
+            pos,
+            e: name("%s"),
+            name: COUNT,
+            namePos: pos,
+          };
+          if (stride) {
+            // `%v` is the integer it is at, from its first on by its step
+            // each time: the step past the last wraps, and is not used.
+            const of = (f: string): Expr => ({
+              k: "field",
+              pos,
+              e: name("%s"),
+              name: f,
+              namePos: pos,
+            });
+            stmts.push({ k: "let", pos, name: "%n", init: count, mut: false });
+            stmts.push({
+              k: "let",
+              pos,
+              name: "%d",
+              init: of("step"),
+              mut: false,
+            });
+            stmts.push({
+              k: "let",
+              pos,
+              name: "%v",
+              init: of("_first"),
+              mut: true,
+            });
+            item = name("%v");
+            limit = name("%n");
+            moved = {
+              k: "assign",
+              pos,
+              target: name("%v"),
+              value: {
+                k: "binary",
+                pos,
+                op: "&+",
+                l: name("%v"),
+                r: name("%d"),
+              },
+            };
+          } else {
+            item = { k: "index", pos, e: name("%s"), i: name("%i") };
+            limit = count;
+          }
         }
         const body: Expr = {
           k: "block",
@@ -7726,6 +7778,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 value: { k: "binary", pos, op: "+", l: name("%i"), r: one },
               },
             },
+            ...(moved === undefined
+              ? []
+              : [{ k: "expr", pos, semi: true, e: moved } as Stmt]),
             { k: "expr", pos: e.body.pos, e: e.body, semi: true },
           ],
         };

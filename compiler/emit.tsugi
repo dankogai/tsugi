@@ -71,6 +71,10 @@ struct Work {
   // Whether the code is the program's rather than core's or the eval
   // library's, so that a line of it is one to show.
   .mine:Bool,
+  // The parameters, by their locals, that are given a lambda which
+  // captures nothing, by the function its code is: a call of one is a call
+  // of that function, not through the closure.
+  .known:[Bytes:Bytes] = [:],
 }
 
 // A field of a concrete struct type.
@@ -823,6 +827,16 @@ struct Emitter {
   .mathWrappers:[Bytes:Bytes] = [:],
 }
 
+// Of the parameters `params`, by their locals, the functions `known`
+// says they are given, where it says one.
+let knownOf(params:[ast.Param], known:[Bytes]):[Bytes:Bytes] {
+  var out:[Bytes:Bytes] = [:]
+  for i in 0 ..< known.count {
+    if known[i] != '' { out[params[i].local] = known[i] }
+  }
+  out
+}
+
 // Texts, each once, and where each is among them.
 struct Places { .all:[Bytes] = [], .index:[Bytes:I64] = [:] }
 
@@ -929,7 +943,15 @@ extend Emitter {
     }
   }
 
-  var .fnRef(name:Bytes, targs:[ast.Type], pos:ast.Pos):Bytes {
+  // `known`, if not empty, says of each parameter the function of the
+  // lambda it is given, or '': the instance is one of its own, in which a
+  // call of such a parameter calls that function.
+  var .fnRef(
+    name:Bytes,
+    targs:[ast.Type],
+    pos:ast.Pos,
+    known:[Bytes] = [],
+  ):Bytes {
     let sig = ast.sure(.info.fns[name])
     // A trait's function is whichever extension fits the type `Self` is
     // here. The checker has made sure there is one.
@@ -950,9 +972,17 @@ extend Emitter {
       // trait's, and after the extension's in the function that fits.
       let outer = 1 + ast.sure(.info.traits[method.forTrait]).params.count
       for n in outer ..< targs.count { implArgs.push(targs[n]) }
-      return .fnRef(ast.sure(impl.methods[method.short]), implArgs, pos)
+      return .fnRef(ast.sure(impl.methods[method.short]), implArgs, pos, known)
     }
-    let wasmName = '$' ++ name ++ mangleArgs(targs)
+    var given = false
+    for k in known { if k != '' { given = true } }
+    var wasmName = '$' ++ name ++ mangleArgs(targs)
+    if given {
+      wasmName ++= '%with'
+      for k in known {
+        wasmName ++= '.' ++ (if k == '' { k } else { k.slice(1, k.count) })
+      }
+    }
     if !.fnSeen.has(wasmName) {
       for t in targs {
         if depth(t) > maxTypeDepth {
@@ -992,6 +1022,7 @@ extend Emitter {
         grown: decl.grown,
         selfLocal: if sig.changes { .some(decl.params[0].local) } else { nil },
         mine: mine,
+        known: knownOf(decl.params, if given { known } else { [] }),
       })
     }
     wasmName
@@ -3146,6 +3177,18 @@ extend Code {
     if let d = direct {
       return .followed(ty, .direct(e, ty, d, args, given, targs), after)
     }
+    match callee.node {
+      .varExpr(local: .some(l)) => {
+        if let f = .w.known[l] {
+          // A parameter given a lambda that captures nothing: its
+          // function, called by name.
+          let code = '(call ' ++ f ++ ' (ref.as_non_null ' ++ .expr(callee) ++
+            ')' ++ given ++ ')'
+          return .followed(ty, code, after)
+        }
+      }
+      _ => {}
+    }
     // Evaluate the closure once: it is both an argument and the place the
     // code pointer comes from.
     let fnTy = .typeOf(callee)
@@ -3155,6 +3198,51 @@ extend Code {
       clo ++ ' ' ++ .expr(callee) ++ '))' ++ given ++ ' (struct.get ' ++
       fnType ++ ' 0 ' ++ localGet(clo, fnTy) ++ '))'
     .followed(ty, code, after)
+  }
+
+  // Of each of `args`, given to the function `d` of core's, the function of
+  // the lambda that captures nothing which it is, or '': a lambda written
+  // there, the default of a parameter, or a parameter given one. Empty if
+  // none is.
+  var .knownArgs(d:Bytes, args:[ast.Expr]):[Bytes] {
+    let decl = .em^.decls[d] ?? return []
+    if decl.mod.name != 'core' { return [] }
+    var known:[Bytes] = []
+    var any = false
+    for a in args {
+      let k = .knownArg(a)
+      if k != '' { any = true }
+      known.push(k)
+    }
+    if any { known } else { [] }
+  }
+
+  var .knownArg(a:ast.Expr):Bytes {
+    match a.node {
+      .lambdaExpr(id: id, captures: caps) => {
+        if caps.count == 0 { .w.root ++ '%fn' ++ id.toText().bytes } else { '' }
+      }
+      .callExpr(args: inner, direct: .some(d), targs: targs) => {
+        if d.find('%default.') == nil || inner.count > 0 { return '' }
+        let decl = .em^.decls[d] ?? return ''
+        match decl.body.node {
+          .blockExpr(stmts: stmts, tail: .some(t)) => {
+            if stmts.count > 0 { return '' }
+            match t.node {
+              .lambdaExpr(id: id, captures: caps) => {
+                if caps.count > 0 { return '' }
+                .em^.fnRef(d, ast.substAll(targs, .w.env), a.pos) ++ '%fn' ++
+                  id.toText().bytes
+              }
+              _ => '',
+            }
+          }
+          _ => '',
+        }
+      }
+      .varExpr(local: .some(l)) => .w.known[l] ?? '',
+      _ => '',
+    }
   }
 
   // The call `code`, which gives a `ty`, and `after`, which is to follow it.
@@ -3283,7 +3371,8 @@ extend Code {
     // A function of core's that is an instruction of WebAssembly's, as
     // `.sqrt()` is, is that instruction, not a call of it.
     if let op = .em^.mathWrapper(d) { return op ++ given ++ ')' }
-    let f = .em^.fnRef(d, ast.substAll(targs, .w.env), e.pos)
+    let known = .knownArgs(d, args)
+    let f = .em^.fnRef(d, ast.substAll(targs, .w.env), e.pos, known)
     // A Text that is written out is made once,
     if d == 'core.stringLiteral' && args.count == 1 {
       match args[0].node {

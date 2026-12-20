@@ -60,6 +60,14 @@ that a program has to be changed too; this file will say how.
   function of core's that is one instruction, as `.sqrt()` is, is that
   instruction. nbody of benchmark/general took 0.46 s in wasmtime and
   takes 0.18.
+- **A function of core's given a lambda that captures nothing calls it
+  by name**, not through the closure: the call has an instance of the
+  function of its own, as does a call that function makes with the
+  lambda in turn. That is a lambda written in the call, as in
+  `xs.map { $0 * 2 }`, or the default of a parameter, as `.sort()` has.
+  wasmtime takes much longer over a call through a closure than over
+  one by name. sort of benchmark/general took 0.65 s in wasmtime and
+  takes 0.27; the compiler builds itself 6% faster.
 
 ## 0.4.2, 2026-12-19
 

@@ -83,6 +83,10 @@ type Work = {
   // Whether the code is the program's rather than core's or the eval
   // library's, so that a line of it is one to show.
   mine: boolean;
+  // The parameters, by their locals, that are given a lambda which
+  // captures nothing, by the function its code is: a call of one is a
+  // call of that function, not through the closure.
+  known?: Map<string, string>;
 };
 
 // Present on lambdas. `fnType` is the wasm closure type the lambda is used
@@ -668,7 +672,15 @@ export function emit(program: Program, info: Info): string {
   }
 
   // The wasm name of function `name` at type arguments `targs`.
-  function fnRef(name: string, targs: Type[], pos: Pos): string {
+  // `known`, if given, says of each parameter the function of the lambda
+  // it is given, or "": the instance is one of its own, in which a call of
+  // such a parameter calls that function.
+  function fnRef(
+    name: string,
+    targs: Type[],
+    pos: Pos,
+    known?: string[],
+  ): string {
     // A trait's function is whichever impl fits the type `Self` is here.
     // The checker has made sure there is one.
     const method = info.fns.get(name)!.method;
@@ -684,9 +696,16 @@ export function emit(program: Program, info: Info): string {
       // The function's own type parameters come after `Self` and the
       // trait's, and after the extension's in the function that fits.
       const own = targs.slice(1 + info.traits.get(method.trait)!.params.length);
-      return fnRef(impl.methods.get(method.short)!, implArgs.concat(own), pos);
+      return fnRef(
+        impl.methods.get(method.short)!,
+        implArgs.concat(own),
+        pos,
+        known,
+      );
     }
-    const wasmName = "$" + name + mangleArgs(targs);
+    const given = known?.some((k) => k !== "") === true;
+    const wasmName = "$" + name + mangleArgs(targs) +
+      (given ? "%with" + known!.map((k) => "." + k.slice(1)).join("") : "");
     if (!fnSeen.has(wasmName)) {
       if (targs.some((t) => depth(t) > MAX_TYPE_DEPTH)) {
         fail(pos, "`" + name + "` is instantiated at ever-growing types");
@@ -716,6 +735,13 @@ export function emit(program: Program, info: Info): string {
         grown: decl.grown ?? new Set(),
         self: sig.changes ? decl.params[0].local : undefined,
         mine,
+        known: given
+          ? new Map(
+            decl.params.flatMap((p, i) =>
+              known![i] === "" ? [] : [[p.local!, known![i]] as const]
+            ),
+          )
+          : undefined,
       });
     }
     return wasmName;
@@ -2316,8 +2342,49 @@ export function emit(program: Program, info: Info): string {
       return "(block" + gives + " " + code + after + ")";
     }
 
+    // Of each argument of `e`, a call of a function of core's, the function
+    // of the lambda that captures nothing which it is, or "": a lambda
+    // written there, the default of a parameter, or a parameter given one.
+    // Nothing if none is.
+    function knownArgs(e: Expr & { k: "call" }): string[] | undefined {
+      const decl = program.fns.find((f) => f.name === e.direct);
+      if (decl === undefined || decl.mod.name !== "core") return undefined;
+      const known = e.args.map((a): string => {
+        if (a.k === "lambda") {
+          return a.captures!.length === 0 ? w.root + "%fn" + a.id! : "";
+        }
+        if (
+          a.k === "call" && a.direct?.includes("%default.") === true &&
+          a.args.length === 0
+        ) {
+          const d = program.fns.find((f) => f.name === a.direct);
+          const b = d?.body;
+          const l = b?.k === "block" && b.stmts.length === 0
+            ? b.tail
+            : undefined;
+          if (l?.k !== "lambda" || l.captures!.length > 0) return "";
+          const targs = a.targs!.map((t) => subst(t, w.env));
+          return fnRef(a.direct!, targs, a.pos) + "%fn" + l.id!;
+        }
+        if (a.k === "var" && a.local !== undefined) {
+          return w.known?.get(a.local) ?? "";
+        }
+        return "";
+      });
+      return known.some((k) => k !== "") ? known : undefined;
+    }
+
     // The call `e`, which gives a `ty`, of the arguments written in `args`.
     function called(e: Expr & { k: "call" }, ty: Type, args: string): string {
+      if (
+        e.direct === undefined && e.callee.k === "var" &&
+        e.callee.local !== undefined && w.known?.has(e.callee.local)
+      ) {
+        // A parameter given a lambda that captures nothing: its function,
+        // called by name.
+        return "(call " + w.known.get(e.callee.local) + " (ref.as_non_null " +
+          expr(e.callee) + ")" + args + ")";
+      }
       if (e.direct === undefined) {
         // Evaluate the closure once: it is both an argument and the
         // place the code pointer comes from.
@@ -2435,7 +2502,7 @@ export function emit(program: Program, info: Info): string {
       const op = mathWrapper(e.direct);
       if (op !== undefined) return op + args + ")";
       const targs = e.targs!.map((t) => subst(t, w.env));
-      const target = fnRef(e.direct, targs, e.pos);
+      const target = fnRef(e.direct, targs, e.pos, knownArgs(e));
       // A Text that is written out is made once,
       if (e.direct === "core.stringLiteral" && e.args.length === 1) {
         const text = e.args[0];

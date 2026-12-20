@@ -153,7 +153,7 @@ way took.
 | fib | 118 ms | 2.3x | 1.0x | 1.3x | 1.1x | 1.0x | 3.2x | 26x | 28x | 123x |
 | nbody | 46 ms | 3.7x | 1.8x | 2.4x | 1.1x | 0.5x | 1.6x | 79x | 133x | 161x |
 | binarytrees | 287 ms | 0.4x | 0.2x | 1.8x | 0.6x | 1.2x | 0.4x | 7.4x | 6.5x | 14x |
-| sort | 89 ms | 7.2x | 1.9x | 1.2x | 0.8x | 0.1x | 4.5x | 6.3x | 2.6x | 4.4x |
+| sort | 89 ms | 3.0x | 1.6x | 1.2x | 0.8x | 0.1x | 4.5x | 6.3x | 2.6x | 4.4x |
 | wordcount | 46 ms | 7.9x | 7.6x | 10x | 2.0x | 1.3x | 9.8x | 39x | 33x | 33x |
 | json | 216 ms | 4.8x | 2.1x | 4.3x | 1.8x | 0.7x | 0.4x | 3.8x | 1.7x | 37x |
 | sieve | 202 ms | 3.5x | 2.6x | 1.8x | 1.0x | 1.0x | 1.3x | 1.1x | 25x | 66x |
@@ -188,8 +188,9 @@ Rust of one of their own. Each time is divided by C's in its own run,
 and C's times were within a tenth of one run and the next. C and tsugi
 were timed at `wordcount` again after `m[k] = (m[k] ?? 0) + 1` was made
 to look for `k` once, at `fannkuch` after `a[i] = v` in a loop was
-made to ask no more whether anything else holds `a`, and at `nbody`
-after `a[k].f = v` was made to ask no more of `a` and `a[k]` either.
+made to ask no more whether anything else holds `a`, at `nbody` after
+`a[k].f = v` was made to ask no more of `a` and `a[k]` either, and at
+`sort` after a lambda given to core was made to be called by name.
 
 Times of one run and the next differ by as much as a fifth: an earlier
 run had `fib` at 150 ms in C and 540 ms in wasmtime. V8 runs every task
@@ -216,9 +217,12 @@ runs between them, and 2.6 otherwise.
   `sieve` from 4.2 to 3.4; in V8 `fib` from 2.2 to 1.0, as fast as C,
   and `spectralnorm` from 2.3 to 1.7. The compiler is 1.4% larger and
   builds itself as fast.
-- In V8, tsugi is as fast as C at calls, `fib`, and 1.9 times at `sort`,
+- In V8, tsugi is as fast as C at calls, `fib`, and 1.6 times at `sort`,
   faster than Node at both: its types are known before it runs. In
-  wasmtime it is 2.3 and 7.2 times.
+  wasmtime it is 2.3 and 3.0 times. `sort` was 1.9 and 7.2 until core's
+  sort, given the default `{ $0 < $1 }`, was made to call it by name
+  rather than through its closure, 2 * 10^7 times: wasmtime took longer
+  over those calls than over all the rest.
 - `nbody` is 1.8 times C's time in V8 and 3.7 in wasmtime, where JS is
   1.6, Swift 2.4 and Go 1.1. Each body is a struct, a value, in an array
   of the collector's, and each `bodies[i].vx -= ...` goes through both.

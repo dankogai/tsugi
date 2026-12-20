@@ -2319,3 +2319,15 @@ out `uniqueAt` where it is; and make `.sqrt()`, which is core's
 and takes 0.18. Making every element one that nothing else holds
 before the loop would take it to 0.10, but could take as long as the
 Array is for each loop, in a loop around it.
+
+"Make wasmtime faster at sort": the merge sort of core called `by`, the
+default `{ $0 < $1 }`, through its closure 2 * 10^7 times, and those
+calls took 0.37 s of the 0.65 in wasmtime. A call by name takes no
+longer than the comparison put in place. Both
+emitters now give a call of a function of core's that is given a lambda
+which captures nothing, written there or the default of a parameter,
+an instance of the function of its own, in which a call of that
+parameter is a call of the lambda's function by name; `sortValues`,
+given `by` in turn, has one too. `sort` took 0.65 s in wasmtime and
+takes 0.27, and the compiler, which has 16 such instances, builds
+itself 6% faster.

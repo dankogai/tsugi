@@ -990,6 +990,9 @@ export recursive union Node {
     // `nil`: a `.some(x)` that is only `x` if `x` is an optional already,
     // and a `nil` that is an optional's unless told otherwise.
     soft:Bool = false,
+    // Written by the parser for `var x? = v`: a `.some(v)` that is only
+    // `v` if `v` is an optional already.
+    declared:Bool = false,
   ),
   // `Point { x: 1, y: 2 }`; `adt` is the struct's full name, from the
   // checker.

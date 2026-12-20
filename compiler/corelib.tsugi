@@ -19047,7 +19047,7 @@ extend RxParser {
 
   // The groups and settings that begin with `(`, which is passed.
   var .group():RxNode? {
-    if .eat(42) { return .verb() }
+    if .eat(42) { return self.verb() }
     if !.eat(63) {
       if .noAuto { return .some(.body()) }
       .groups += 1
@@ -19141,7 +19141,7 @@ extend RxParser {
     }
     if c == 67 {
       .i += 1
-      return .callout()
+      return self.callout()
     }
     // Switches: `(?i)` from here to the end of the group, `(?i:...)` in
     // what follows the colon; `-` turns those after it off, and `^` at the
@@ -19344,7 +19344,7 @@ extend RxParser {
     if .eat(58) {
       let k = rxIndex(rxAssertionNames(), name)
       if k >= 0 { return .some(.assertion(k / 2)) }
-      if name == \'scs\' || name == \'scan_substring\' { return .scan() }
+      if name == \'scs\' || name == \'scan_substring\' { return self.scan() }
       let from = .i
       while .more && .cps[.i] != 41 { .i += 1 }
       if !.more {

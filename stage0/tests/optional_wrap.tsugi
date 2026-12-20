@@ -1,0 +1,46 @@
+// A `T` where a `T?` is wanted is put in `.some(...)`, and where a `T??`
+// is, in two: a declared variable, an argument, a returned value, a
+// field, an element, the other side of `==` and of `if` or `?:`, and an
+// arm of `match` beside one that is an optional.
+struct Point { .x:I64, .y:I64? = 2 }
+
+let half(n:I64):I64? {
+  if n % 2 == 0 { return n / 2 }
+  nil
+}
+
+let three():I64? { 3 }
+
+let same<T>(x:T?):T? { x }
+
+let sum(a:I64?, b:U8?):I64 { (a ?? 0) + I64(b ?? 0) }
+
+let j:JSON? = 1
+
+let main() {
+  let a:I64? = 1
+  let u:U8? = 255
+  let aa:I64?? = 2
+  let o:I64? = .some(3)
+  let oo:I64?? = o
+  say('0: ', (a, u, aa, oo))
+  say('1: ', (half(4), half(3), three(), same(4), sum(5, 6)))
+  let c = true
+  say('2: ', (c ? 1 : o, c ? o : 1, if !c { 7 } else { o }))
+  say('3: ', (o == 3, 3 == o, o != 4, a == a))
+  let m = match a {
+    .some(1) => 8,
+    .some(_) => o,
+    nil => 9,
+  }
+  say('4: ', m)
+  let p = Point(x: 1)
+  let q = Point(x: 1, y: 10)
+  say('5: ', (p.y, q.y, j))
+  let xs:[I64?] = [1, nil, 3]
+  let ys:[Bytes:I64?] = ['k': 4]
+  say('6: ', (xs, ys))
+  let none:I64? = nil
+  let n = 10
+  say('7: ', (none, n))
+}

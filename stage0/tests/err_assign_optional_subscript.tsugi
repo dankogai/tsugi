@@ -1,0 +1,13 @@
+// The `set` of a subscript of `V?` takes a `V` or a `V?`, and no other.
+struct Cell { .v:I64? }
+extend Cell {
+  var ([k:Bytes]):I64? {
+    get { .v }
+    set { .v = newValue }
+  }
+}
+let main() {
+  var c = Cell(nil)
+  c['a'] = 1
+  c['a'] = 'one'
+}

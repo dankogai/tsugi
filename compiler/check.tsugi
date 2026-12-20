@@ -3947,6 +3947,24 @@ let gone(t:ast.Type):Bool {
   }
 }
 
+// How many optionals deep `t` is: 1 of a `T?`, 2 of a `T??`.
+let depth(t:ast.Type):I64 {
+  var n = 0
+  var u = ast.opened(t)
+  while let inner = optionOf(u) {
+    n += 1
+    u = ast.opened(inner)
+  }
+  n
+}
+
+// What `t` is an optional of, however deep: `T` of a `T??`.
+let stripped(t:ast.Type):ast.Type {
+  var u = ast.opened(t)
+  while let inner = optionOf(u) { u = ast.opened(inner) }
+  u
+}
+
 // Gives the closure `e` the name `name`, if it is one and has none.
 let naming(var e:ast.Expr, name:Bytes) {
   match e.node {
@@ -4659,14 +4677,126 @@ extend Checker {
   }
 
   var .expect(var e:ast.Expr, want:ast.Type, what:Bytes) {
-    let got = .expr(var e, .some(want), false)
+    let (got, found) = .toward(var e, want)
     if !unify(got, want) {
       ast.fail(
         e.pos,
         what ++ ' must be ' ++ ast.showType(want) ++ ', found ' ++
-          ast.showType(got),
+          ast.showType(found),
       )
     }
+  }
+
+  // The type of `e`, where a `want` is wanted, and the type it was found
+  // to be. A `T` where a `T?` is wanted is put in `.some(...)`, and where a
+  // `T??` is, in two: `let n:I64? = 1` is `let n:I64? = .some(1)`. A `nil`,
+  // a choice of the optional written out, and a value that is as deep an
+  // optional already are left as they are.
+  var .toward(var e:ast.Expr, want:ast.Type):(ast.Type, ast.Type) {
+    let w = ast.opened(want)
+    let n = depth(w)
+    if n == 0 || ast.endsNil(e) || .choiceWritten(e, .some(w)) {
+      let t = .expr(var e, .some(want), false)
+      return (t, t)
+    }
+    let t = ast.opened(.expr(var e, .some(stripped(w)), false))
+    // What has no value, or does not come back, is left as it is.
+    if ast.kind(t) == 'meta' || ast.kind(t) == 'unit' { return (t, t) }
+    var got = t
+    var i = depth(t)
+    while i < n {
+      got = .inSome(var e)
+      i += 1
+    }
+    (got, t)
+  }
+
+  // `b` beside `a`, which has been checked and is of type `ta`: the two
+  // sides of an `if`, or of `==`. Where one is a `T` and the other a
+  // `T?`, the `T` is put in `.some(...)`. Gives the type of both.
+  var .beside(
+    var a:ast.Expr,
+    ta:ast.Type,
+    var b:ast.Expr,
+    what:Bytes,
+  ):ast.Type {
+    var prior = [a]
+    let (whole, _) = .besides(var prior, [ta], ta, var b, what)
+    whole
+  }
+
+  // The same of `b` after each of `prior`, the arms of a `match` before
+  // it, which are of the type `sofar` and were found to be of `types`.
+  // Gives the type of them all, and the type `b` was found to be.
+  var .besides(
+    var prior:[ast.Expr],
+    types:[ast.Type],
+    sofar:ast.Type,
+    var b:ast.Expr,
+    what:Bytes,
+  ):(ast.Type, ast.Type) {
+    let t = ast.opened(sofar)
+    if ast.kind(t) == 'meta' || ast.endsNil(b) ||
+      .choiceWritten(b, .some(t)) {
+      let (got, found) = .toward(var b, t)
+      if !unify(got, t) {
+        ast.fail(
+          b.pos,
+          what ++ ' must be ' ++ ast.showType(t) ++ ', found ' ++
+            ast.showType(found),
+        )
+      }
+      return (t, found)
+    }
+    let tb = ast.opened(.expr(var b, .some(stripped(t)), false))
+    if ast.kind(tb) == 'meta' || ast.kind(tb) == 'unit' ||
+      ast.kind(t) == 'unit' {
+      if !unify(tb, t) {
+        ast.fail(
+          b.pos,
+          what ++ ' must be ' ++ ast.showType(t) ++ ', found ' ++
+            ast.showType(tb),
+        )
+      }
+      return (t, tb)
+    }
+    var got = tb
+    var i = depth(tb)
+    while i < depth(t) {
+      got = .inSome(var b)
+      i += 1
+    }
+    // Those before it are put in `.some(...)`, but for any that does not
+    // come back.
+    var whole = t
+    if depth(tb) > depth(t) {
+      whole = tb
+      for n in 0 ..< prior.count {
+        let was = ast.opened(types[n])
+        if gone(was) { continue }
+        var made = ast.opened(ast.sure(prior[n].ty))
+        var k = depth(made)
+        while k < depth(tb) {
+          made = .inSome(var prior[n])
+          k += 1
+        }
+        if !unify(made, tb) {
+          ast.fail(
+            prior[n].pos,
+            what ++ ' must be ' ++ ast.showType(tb) ++ ', found ' ++
+              ast.showType(was),
+          )
+        }
+      }
+    }
+    if !unify(got, whole) {
+      ast.fail(
+        b.pos,
+        what ++ ' must be ' ++ ast.showType(t) ++ ', found ' ++
+          ast.showType(tb),
+      )
+    }
+    (whole, tb)
   }
 
   // `T::name`, the function of an operator applied to values of types
@@ -5008,8 +5138,7 @@ extend Checker {
       return t
     }
     let t = .infer(var l)
-    .expect(var r, t, what)
-    t
+    .beside(var l, t, var r, what)
   }
 
   // An expression checked with nothing known of what is wanted of it.
@@ -5295,12 +5424,12 @@ extend Checker {
   ) {
     let g = ast.sure(.info.globals[global])
     naming(var init, name)
-    let t = .expr(var init, .some(g.ty), false)
+    let (t, found) = .toward(var init, g.ty)
     if !unify(t, g.ty) {
       ast.fail(
         init.pos,
         '`' ++ name ++ '` is declared ' ++ ast.showType(g.ty) ++
-          ' but initialized with ' ++ ast.showType(t),
+          ' but initialized with ' ++ ast.showType(found),
       )
     }
     .given[global] = true
@@ -6265,7 +6394,32 @@ extend Checker {
     var name = ''
     var given:[ast.Expr] = []
     match e.node {
-      .ctorExpr(name: n, args: args, soft: soft) => {
+      .ctorExpr(name: n, args: args, soft: soft, declared: declared) => {
+        if declared {
+          // `var x? = v`: `.some(v)`, or `v` if it is an optional already,
+          // or has no value or does not come back.
+          var arg = args[0]
+          if ast.bareNil(arg) {
+            ast.fail(
+              arg.pos,
+              '`nil` says nothing of what it is an optional of: declare ' ++
+                'its type, `x:T? = nil`',
+            )
+          }
+          let t = ast.opened(.expr(var arg, nil, false))
+          if depth(t) == 0 && ast.kind(t) != 'meta' && ast.kind(t) != 'unit' {
+            e.node = .ctorExpr(
+              name: n,
+              mod: nil,
+              args: [arg],
+              labels: [],
+              std: true,
+            )
+            return nil
+          }
+          e.node = arg.node
+          return .some(t)
+        }
         if !soft { return nil }
         name = n
         given = args
@@ -6805,12 +6959,11 @@ extend Checker {
             return made
           }
           let t = .expr(var then, hint, false)
-          .expect(var other, t, if ternary {
+          return .beside(var then, t, var other, if ternary {
             'what is after `:`'
           } else {
             '`else` branch'
           })
-          return t
         }
         .expr(var then, nil, true)
         .unitTy
@@ -10167,6 +10320,8 @@ extend Checker {
       result = .optional(var sides, hint, whats, arms, scrutTy)
     }
     let rest:[ast.Arm] = if present(result) { [] } else { arms }
+    var done:[ast.Expr] = []
+    var dones:[ast.Type] = []
     for var arm in rest {
       .pushScope()
       var seen:[Bytes] = []
@@ -10187,10 +10342,22 @@ extend Checker {
           arm.body.ty = .some(.unitTy)
         }
         result = .some(.unitTy)
-      } else if let t = result {
-        .expect(var arm.body, t, '`match` arm')
+      } else if let sofar = result {
+        let (whole, found) = .besides(
+          var done,
+          dones,
+          sofar,
+          var arm.body,
+          '`match` arm',
+        )
+        done.push(arm.body)
+        dones.push(found)
+        result = .some(whole)
       } else {
-        result = .some(.expr(var arm.body, hint, false))
+        let t = .expr(var arm.body, hint, false)
+        done.push(arm.body)
+        dones.push(t)
+        result = .some(t)
       }
       .scopes.pop()
     }
@@ -10236,11 +10403,12 @@ extend Checker {
           // its own.
           if arity == 0 && !.taken(name) { naming(var init, name) }
           // What it is declared to be is what is wanted of its value.
-          var wanted:ast.Type? = nil
-          if let written = ann {
-            wanted = .some(resolveType(.info, .mod, .sig.tparams, written))
+          let (t, found) = if let written = ann {
+            .toward(var init, resolveType(.info, .mod, .sig.tparams, written))
+          } else {
+            let u = .expr(var init, nil, false)
+            (u, u)
           }
-          let t = .expr(var init, wanted, false)
           if arity > 0 {
             let want = ast.Type.adtTy(
               name: 'core.Tuple' ++ arity.toText().bytes,
@@ -10267,7 +10435,7 @@ extend Checker {
               ast.fail(
                 init.pos,
                 what ++ ' is declared ' ++ ast.showType(want) ++
-                  ' but initialized with ' ++ ast.showType(t),
+                  ' but initialized with ' ++ ast.showType(found),
               )
             }
           }
@@ -11229,18 +11397,18 @@ extend Checker {
       // A `var` parameter is the caller's variable, in its box.
       if p.mut && !(i == 0 && f.takesSelf) { .f.box(p.local) }
     }
-    let hint = if isGlobal || ast.kind(sig.ret) != 'unit' {
-      Option.some(sig.ret)
+    let (got, found) = if isGlobal || ast.kind(sig.ret) != 'unit' {
+      .toward(var f.body, sig.ret)
     } else {
-      nil
+      let u = .expr(var f.body, nil, true)
+      (u, u)
     }
-    let got = .expr(var f.body, hint, !isGlobal && ast.kind(sig.ret) == 'unit')
     if !unify(got, sig.ret) {
       if isGlobal {
         ast.fail(
           f.body.pos,
           '`' ++ f.short ++ '` is declared ' ++ ast.showType(sig.ret) ++
-            ' but initialized with ' ++ ast.showType(got),
+            ' but initialized with ' ++ ast.showType(found),
         )
       }
       let what = if let at = f.short.find('%default.') {
@@ -11251,7 +11419,7 @@ extend Checker {
       }
       ast.fail(
         f.pos,
-        what ++ ast.showType(sig.ret) ++ ', found ' ++ ast.showType(got),
+        what ++ ast.showType(sig.ret) ++ ', found ' ++ ast.showType(found),
       )
     }
 

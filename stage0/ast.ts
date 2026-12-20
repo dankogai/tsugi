@@ -661,6 +661,9 @@ export type Expr =
       // `nil`: a `.some(x)` that is only `x` if `x` is an optional
       // already, and a `nil` that is an optional's unless told otherwise.
       soft?: boolean;
+      // Written by the parser for `var x? = v`: a `.some(v)` that is only
+      // `v` if `v` is an optional already.
+      declared?: boolean;
       adt?: string;
       ctor?: string; // full name, set by the checker
       // Set instead of `ctor` when this is a number conversion such as

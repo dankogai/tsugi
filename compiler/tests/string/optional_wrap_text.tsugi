@@ -1,0 +1,15 @@
+// A Text where a Text? is wanted is put in `.some(...)`, and `x? = v`
+// makes an optional of a Text.
+struct Person { .name:Text, .nick:Text? }
+let greet(name:Text?):Text { "hello, " ++ (name ?? "you") }
+var motto:Text? = "first"
+var p = Person("Ada", nil)
+p.nick = "ada"
+say((p.nick, motto, greet("Bob"), greet(nil)))
+var names:[Text:Text?] = [:]
+names["a"] = "Ada"
+names["b"] = nil
+say(names)
+var nick? = "x"
+nick = nick! ++ "!"
+say(nick)

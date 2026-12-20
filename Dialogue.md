@@ -2386,3 +2386,24 @@ Then, from the session that started this one, Dan asked that stage0's
 formatting be fixed: GitHub's check of it had failed on every push since
 the wordcount change. `deno fmt` changed only how 25 lines of `check.ts`
 and `emit.ts` are laid out, and the check is now run before each push.
+
+"Proposing a little big change for the Optional. currently `let
+maybeInt:Int64? = 42` is an error (you have to say .some(42)). while `var
+kv = ["zero":0]; kv["one"] = 1` is not. This is inconsistent and
+invconvenient. Let's make `let maybeInt:Int64? = 42` valid like Swift. And
+add one more trick. `var meybeInt? = 42` makes maybeInt Optional<Int42>."
+That undoes the rule that tsugi converts nothing by itself, which had kept
+`let n:I64? = 1` an error, and which an earlier answer that day had kept
+too, letting only an assignment, `t[k] = v` on the crit-bit and hash-trie
+maps among them, put its value in `.some(...)`. Now a `T` is put in
+`.some(...)` wherever a `T?` is wanted, in two where a `T??` is, and a
+`T` beside a `T?`, on the other side of an `if` or of `==` or in another
+arm of a `match`, is put in one too. A value written `.name` where a
+`Color?` is wanted was left a choice of the optional, as `.name(...)` may
+as well be a function of `self`, which core's regular expressions had
+meant by `return .verb()`; asked whether `.red` should look through the
+optional, Dan answered "Make the choice always win, like Swift", and so it
+does, and those three are `self.verb()` and the like. `var x? = 42` is
+read only where a variable is declared, as `x?` in a pattern of Swift's
+means the other way round, and `var x? = nil` is an error, as `nil` says
+nothing of what it would be an optional of.

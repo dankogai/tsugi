@@ -75,8 +75,9 @@ Where nothing says which union is meant, as in `let c = .red`, the dot
 alone is an error, and the compiler asks for `Color.red`.
 
 Inside a function that has `self`, `.name` also means `self.name`. It is
-a choice when the union that is wanted has one of that name, and
-`self.name` otherwise:
+a choice when the union that is wanted, or an
+[optional](Optional.md#where-one-is-wanted) of which is wanted, has one of
+that name, and `self.name` otherwise:
 
 ```typescript
 union State { .idle, .busy(I64) }

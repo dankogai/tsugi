@@ -1,0 +1,20 @@
+// `var x? = v` is an optional of what `v` is: `.some(v)`, or `v` itself
+// if it is an optional already.
+var top? = 'top'
+
+let main() {
+  var n? = 1
+  say('0: ', n)
+  n = 2
+  say('1: ', n)
+  n = nil
+  say('2: ', n)
+  let o:I64? = .some(3)
+  let p? = o
+  let xs? = [4, 5]
+  let f? = 6.5
+  say('3: ', (p, xs, f, top))
+  var later? = 'a'
+  later = nil
+  say('4: ', later ?? 'none')
+}

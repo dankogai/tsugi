@@ -3,8 +3,8 @@
 use { HashTrieDict, HashTrieSet } from './modules/hashTrie.tsugi'
 
 var t = HashTrieDict<Text, I64>()
-t["pear"] = .some(3)
-t["apple"] = .some(5)
+t["pear"] = 3
+t["apple"] = 5
 say("0: ", t.set("apricot", 7), " ", t.set("apple", 6), " ", t.count)
 say("1: ", t["apple"], " ", t["fig"], " ", t.has("pear"), " ", t.isEmpty)
 let before = t

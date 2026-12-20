@@ -1,0 +1,5 @@
+// A value put in `.some(...)` by an assignment must be what it holds.
+let main() {
+  var n:I64? = nil
+  n = 'one'
+}

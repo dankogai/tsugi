@@ -5,9 +5,9 @@
 //   use { HashTrieDict, HashTrieSet } from './modules/hashTrie.tsugi'
 //
 //   var t = HashTrieDict<Text, I64>()
-//   t["pear"] = .some(3)
+//   t["pear"] = 3
 //   let u = t                  // costs nothing
-//   t["apple"] = .some(5)      // makes a few small nodes anew; u is as it was
+//   t["apple"] = 5             // makes a few small nodes anew; u is as it was
 //
 // A hash trie is a tree of nodes of 32 places. The hash of a key, 5 bits at a
 // time, says the place at each level: a key is in the node where no other
@@ -285,8 +285,8 @@ export extend HashTrieDict<K:Hashable, V> {
 
   let .isEmpty:Bool { .count == 0 }
 
-  // `t[k]`, `.some(v)` or `nil`; `t[k] = .some(v)` sets it, and
-  // `t[k] = nil` takes the key out.
+  // `t[k]`, `.some(v)` or `nil`; `t[k] = v` sets it, and `t[k] = nil` takes
+  // the key out.
   var ([k:K]):V? {
     get { trieGet(.root, k, stirred(k.hashValue)) }
     set {

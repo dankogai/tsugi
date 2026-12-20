@@ -9,8 +9,8 @@ found by its bits, a few steps down a binary tree, and compared once.
 use { CBTDict, CBTSet } from './modules/critBitTree.tsugi'
 
 var stock = CBTDict<Text, I64>()
-stock["pears"] = .some(0)
-stock["apples"] = .some(3)
+stock["pears"] = 0
+stock["apples"] = 3
 stock.set("apricots", 12)
 say("0: ", stock, " ", stock.count)
 say("1: ", stock["apples"], " ", stock["figs"], " ", stock.has("pears"))
@@ -118,7 +118,7 @@ say("0: ", days.map { `${$0.month}/${$0.day}` })
 | Written              | Is                                                        |
 | -------------------- | --------------------------------------------------------- |
 | `t[k]`               | `V?`: `.some(v)` if the key is there, else `nil`          |
-| `t[k] = .some(v)`    | sets the value of `k`, adding the key if it is new        |
+| `t[k] = v`           | sets the value of `k`, adding the key if it is new        |
 | `t[k] = nil`         | takes the key out                                         |
 | `t.set(k, v)`        | sets it too; `true` if the key is new                     |
 | `t.remove(k)`        | takes it out; `true` if it was there                      |
@@ -134,9 +134,8 @@ say("0: ", days.map { `${$0.month}/${$0.day}` })
 | `t.toDict()`         | the same entries in a `[K:V]`, in the order of the keys   |
 | `t.insertionOrder()` | of a `CBADict`, the entries in the order their keys came in |
 
-- `t[k] = v` does not compile, as `t[k]` is a `V?` and a subscript of a
-  module's type is assigned what it gives: `t[k] = .some(v)`, or
-  `t.set(k, v)`. Only `[K:V]` takes a `V` there.
+- `t[k] = v` is `t[k] = .some(v)`, as is any
+  [assignment](../documents/Optional.md#where-one-is-wanted) of a `V` to a `V?`.
 - A map is a [sequence](../documents/Sequence.md) of `(key:K, value:V)`, in
   the order of the keys: it goes in a `for`, and has `map`, `filter` and the
   rest.
@@ -170,11 +169,11 @@ elements are, and `Textable`, `[1:, 2:]`.
 use { CBADict, CBASet } from './modules/critBitTree.tsugi'
 
 var t = CBADict<Text, I64>()
-t["pears"] = .some(0)
-t["apples"] = .some(3)
-t["figs"] = .some(5)
+t["pears"] = 0
+t["apples"] = 3
+t["figs"] = 5
 t.remove("pears")
-t["pears"] = .some(1)
+t["pears"] = 1
 say("0: ", t)
 say("1: ", t.insertionOrder().map { $0.key })
 let s = CBASet(elements: [5, 1, 3])

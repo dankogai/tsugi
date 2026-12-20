@@ -1,0 +1,98 @@
+// A `T` assigned where a `T?` is wanted is put in `.some(...)`: to a
+// variable, a field, an element, a map's value, a link, a property's
+// `set` and a subscript's. A `nil`, a `.some(...)` and an optional are
+// assigned as they are.
+struct Point { .x:I64, .y:I64? }
+
+struct Table<V> { .keys:[Bytes], .values:[V] }
+
+extend Table<V> {
+  var ([k:Bytes]):V? {
+    get {
+      for i in 0 ..< .keys.count {
+        if .keys[i] == k { return .some(.values[i]) }
+      }
+      nil
+    }
+    set {
+      var at = -1
+      for i in 0 ..< .keys.count {
+        if .keys[i] == k { at = i }
+      }
+      if let v = newValue {
+        if at < 0 {
+          .keys.push(k)
+          .values.push(v)
+        } else {
+          .values[at] = v
+        }
+      } else if at >= 0 {
+        .keys.splice(at, 1)
+        .values.splice(at, 1)
+      }
+    }
+  }
+  var .first:V? {
+    get { .values.count > 0 ? .values[0] : nil }
+    set { if let v = newValue { .values[0] = v } }
+  }
+  // Inside the type, a `V` is put in `.some(...)` as well.
+  var .put(k:Bytes, v:V) { self[k] = v }
+}
+
+trait Store<E> { var ([k:Bytes]):E? }
+
+extend Table<V>:Store<V> {}
+
+let fill<S:Store<I64>>(var s:S, v:I64) { s['z'] = v }
+
+var last:Bytes? = nil
+
+let main() {
+  var n:I64? = nil
+  n = 1
+  say('0: ', n)
+  n = nil
+  say('1: ', n)
+  n = .some(2)
+  say('2: ', n)
+  let o:I64? = .some(3)
+  n = o
+  say('3: ', n)
+  n = n != nil ? 4 : nil
+  say('4: ', n)
+  var u:U8? = nil
+  u = 255
+  say('5: ', u)
+  var p = Point(1, nil)
+  p.y = 6
+  say('6: ', p.y)
+  var xs:[I64?] = [nil, nil]
+  xs[1] = 7
+  say('7: ', xs)
+  var m:[Bytes:I64?] = [:]
+  m['a'] = 8
+  m['b'] = nil
+  say('8: ', m)
+  var t = Table<I64>([], [])
+  t['a'] = 9
+  t['b'] = 10
+  t['a'] = 11
+  t.put('c', 12)
+  say('9: ', (t['a'], t['b'], t['c'], t['d']))
+  t['b'] = nil
+  t.first = 13
+  say('10: ', (t.keys, t.values))
+  fill(var t, 14)
+  say('11: ', t['z'])
+  last = 'end'
+  say('12: ', last)
+  var q:Point? = .some(Point(0, nil))
+  q?.y = 15
+  q!.x = 16
+  say('13: ', (q!.x, q!.y))
+  var r:I64? = nil
+  let l = r^
+  l^ = 18
+  say('14: ', r)
+}

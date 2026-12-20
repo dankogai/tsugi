@@ -1,0 +1,1 @@
+err_optional_declared_type.tsugi:3:9: error: `x?` is of the type of its value: declare it `x:T? = v` instead

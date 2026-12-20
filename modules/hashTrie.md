@@ -10,11 +10,11 @@ Steindorfer and Jurgen Vinju.
 use { HashTrieDict, HashTrieSet } from './modules/hashTrie.tsugi'
 
 var today = HashTrieDict<Text, I64>()
-today["tea"] = .some(3)
+today["tea"] = 3
 today.set("coffee", 5)
 let yesterday = today
-today["coffee"] = .some(6)
-today["water"] = .some(1)
+today["coffee"] = 6
+today["water"] = 1
 say("0: ", today.count, " ", today["coffee"], " ", today["milk"])
 say("1: ", yesterday.count, " ", yesterday["coffee"], " ", yesterday["water"])
 say("2: ", today.toDict() == ["tea": 3, "coffee": 6, "water": 1])
@@ -63,7 +63,7 @@ The keys are what those of a [`[K:V]`](../documents/Dict.md#keys) are:
 | Written              | Is                                                        |
 | -------------------- | --------------------------------------------------------- |
 | `t[k]`               | `V?`: `.some(v)` if the key is there, else `nil`          |
-| `t[k] = .some(v)`    | sets the value of `k`, adding the key if it is new        |
+| `t[k] = v`           | sets the value of `k`, adding the key if it is new        |
 | `t[k] = nil`         | takes the key out                                         |
 | `t.set(k, v)`        | sets it too; `true` if the key is new                     |
 | `t.remove(k)`        | takes it out; `true` if it was there                      |
@@ -76,9 +76,8 @@ The keys are what those of a [`[K:V]`](../documents/Dict.md#keys) are:
 | `t == u`             | whether they have the same keys with equal values         |
 | `t.toDict()`         | the same entries in a `[K:V]`                             |
 
-- `t[k] = v` does not compile, as `t[k]` is a `V?` and a subscript of a
-  module's type is assigned what it gives: `t[k] = .some(v)`, or
-  `t.set(k, v)`.
+- `t[k] = v` is `t[k] = .some(v)`, as is any
+  [assignment](../documents/Optional.md#where-one-is-wanted) of a `V` to a `V?`.
 - A map is a [sequence](../documents/Sequence.md) of `(key:K, value:V)`, and
   `Textable` as a `[K:V]` is, `["a": 1]`; `Equatable` when its values are,
   and `Hashable` when they are that.

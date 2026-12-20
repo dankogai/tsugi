@@ -1,0 +1,31 @@
+// Where a `T?` is wanted, `.name` and `.name(...)` are choices of `T`, as
+// they are where a `T` is, and are put in `.some(...)`. A function of
+// `self` of the same name is called as `self.name()`.
+union Shape { .dot, .line(I64) }
+
+struct Pen { .ink:I64 }
+
+extend Pen {
+  let .line():Shape? { .some(Shape.line(.ink)) }
+  // `.line(...)` is the choice, and `self.line()` the function.
+  let .pick(n:I64):Shape? {
+    if n == 0 { return .dot }
+    if n == 1 { return .line(n) }
+    self.line()
+  }
+}
+
+let main() {
+  var s:Shape? = .dot
+  say('0: ', s)
+  s = .line(2)
+  say('1: ', s)
+  s = nil
+  say('2: ', s)
+  let p = Pen(ink: 3)
+  say('3: ', (p.pick(0), p.pick(1), p.pick(5)))
+  let shapes:[Shape?] = [.dot, nil, .line(4)]
+  say('4: ', shapes)
+  let c = true
+  say('5: ', (c ? s : .dot, s == .dot, .line(4) == shapes[2]))
+}

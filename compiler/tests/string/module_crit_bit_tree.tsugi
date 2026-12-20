@@ -3,8 +3,8 @@
 use { CBTDict, CBTSet, CBADict, CBASet } from './modules/critBitTree.tsugi'
 
 var t = CBTDict<Text, I64>()
-t["pear"] = .some(3)
-t["apple"] = .some(5)
+t["pear"] = 3
+t["apple"] = 5
 say("0: ", t.set("apricot", 7), " ", t.set("apple", 6), " ", t)
 say("1: ", t["apple"], " ", t["fig"], " ", t.has("pear"), " ", t.count)
 let before = t
@@ -42,13 +42,13 @@ say("19: ", c.first, " ", c.last, " ", c.toSet(), " ", [a:, a:].count)
 
 // The same in arrays, which remember the order the keys came in.
 var u = CBADict<Text, I64>()
-u["pear"] = .some(3)
-u["apple"] = .some(5)
+u["pear"] = 3
+u["apple"] = 5
 u.set("apricot", 7)
 say("20: ", u, " ", u.insertionOrder())
 u.remove("pear")
-u["pear"] = .some(4)
-u["apple"] = .some(1)
+u["pear"] = 4
+u["apple"] = 1
 say("21: ", u, " ", u.insertionOrder().map { $0.key })
 say("22: ", u.withPrefix("ap"), " ", u.first, " ", u.last, " ", u.has("fig"))
 let s = CBASet(elements: [5, 1, 3])

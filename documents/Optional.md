@@ -49,6 +49,8 @@ let main() {
 | `Option.some(x)` `Option.nil`   | makes one anywhere                                     |
 | `c ? x : nil`                   | [makes one](#one-or-nil): `.some(x)` if `c`, or else `nil` |
 | `match e { p => x, _ => nil }`  | [makes one](#one-or-nil) likewise                      |
+| `x` where a `T?` is wanted      | [is](#where-one-is-wanted) `.some(x)`                  |
+| `var name? = x`                 | [declares](#where-one-is-wanted) an optional of what `x` is |
 | `e ?? other`                    | the `x` of `.some(x)`, or else `other`                 |
 | `e!`                            | the `x` of `.some(x)`; a `nil` [stops the program](#the-value-for-certain-e) |
 | `e?.name` `e?.f(a)` `e?[i]`     | [asks it](#asking-for-more-e) of the `x` of `.some(x)`, as an optional; `nil` if `e` is |
@@ -236,6 +238,74 @@ main.tsugi line 6: `!` found nil
 - `x != y` is not equal, as ever.
 - It is for an optional alone. `try` is for a [`Result`](Result.md) too.
 
+## Where one is wanted
+
+A value given where an optional is wanted is put in `.some(...)`:
+`let n:I64? = 1` is `let n:I64? = .some(1)`. And `var n? = 1` declares
+an optional of what its value is.
+
+```typescript
+struct Person { .name:Bytes, .nick:Bytes? }
+
+let half(n:I64):I64? {
+  if n % 2 == 0 { return n / 2 }
+  nil
+}
+
+let show(n:I64?):Bytes { n == nil ? 'none' : 'some' }
+
+let main() {
+  let a:I64? = 1
+  var b? = 2
+  b = 3
+  say("0: ", (a, b, half(4), show(5)))
+  var ann = Person('Ann', nil)
+  ann.nick = 'annie'
+  var ages:[Bytes:I64?] = [:]
+  ages['ann'] = 31
+  ages['bob'] = nil
+  say("1: ", (ann.nick, ages))
+  let o:I64? = .some(6)
+  say("2: ", (true ? 7 : o, o == 6, 6 == o))
+  let deep:I64?? = 8
+  let held? = o
+  say("3: ", (deep, held))
+}
+```
+
+```text
+0: (some(1), some(3), some(2), 'some')
+1: (some('annie'), ['ann': some(31), 'bob': nil])
+2: (some(7), true, true)
+3: (some(some(8)), some(6))
+```
+
+- It is so wherever a `T?` is wanted and a `T` is given: a variable
+  declared with its type, an assignment, an argument, a returned value or
+  what a function ends in, a field, an element of an array or a map, what
+  a [link](Link.md) links to, and the `set` of a property or of a
+  [subscript](reference.md#subscripts). So a type whose subscript is
+  `var ([k:K]):V?` takes `t[k] = v` as a map does `m[k] = v`, and
+  `t[k] = nil` gives its `set` a `nil`.
+- Where a `T??` is wanted a `T` is put in two, and a `T?` in one.
+- `nil`, a choice of the optional written out, `.some(v)`, and a value
+  that is as deep an optional already are given as they are.
+- Of a function such as `let f<T>(x:T?)`, `f(1)` has `T` an `Int64`.
+- Two sides of an `if` or of `cond ? a : b`, the arms of a `match`, and
+  the two sides of `==`, `!=` and `===` are one type: where one is a `T`
+  and another a `T?`, the `T` is put in `.some(...)`.
+- A value written `.name` or `.name(...)` is a choice of `T` where `T`
+  has one of that name, as it is where a `T` is wanted:
+  `let c:Color? = .red` is `.some(Color.red)`. A function or a property
+  of `self` of that name is written `self.name()` there.
+- Where nothing wants an optional, none is made: `let n = 1` is an
+  `Int64`.
+- `var name? = v`, and `let`, declares a `T?` where `v` is a `T`, and a
+  variable of what `v` is where it is an optional already. It is written
+  for a name alone, with no type: `var x?:I64 = 1` and `var x? = nil` are
+  errors, the second as `nil` says nothing of what it is an optional of.
+  In a pattern, `.some(x)` is still written out.
+
 ## Changing what is in it
 
 What an optional in a `var` holds is changed where it is, by `!` and by `?`:
@@ -277,7 +347,7 @@ let main() {
 - `e?.age = v` does nothing if `e` is `nil`, and then `v` is not worked out;
   `e!.age = v` [traps](reference.md#traps) if it is.
 - `e! = v` gives `e` another value in place of the one that it holds, and traps
-  if it holds none. `e = .some(v)` is for either. There is no `e? = v`.
+  if it holds none. `e = v` is for either. There is no `e? = v`.
 - `m[k]!` and `m[k]?` are the value of the key `k` itself, which is changed in
   the map without a copy of it. `m[k] = v` is for a key that may be new.
 - It goes as deep as you like, `a!.b?.c[0]! += 1`, and `f(var e!)` gives the
@@ -336,10 +406,9 @@ let main() {
   an optional of it is wanted.
 - What is wanted of the whole is wanted of each side: `255` above is a
   `U8`.
-- Only a `nil` that is written out does this. `c ? 1 : known` is an
-  error still, as `let n:I64? = 1` is: a value is not made an optional
-  by being beside one, or by being wanted as one. Nor does `e ?? nil`
-  make one.
+- Only a `nil` that is written out makes an optional where none is
+  wanted. `c ? 1 : known` is one because `known` is, as
+  [above](#where-one-is-wanted). `e ?? nil` makes none.
 - In an [`async` function](Promise.md) a side or an arm may `await`:
   `c ? await f() : nil`.
 

@@ -340,7 +340,8 @@ See [struct.md](struct.md), [union.md](union.md) and [type.md](type.md).
 functionDecl = [ "async" ] "let" lowerName [ typeParams ] params
                [ ":" type ] block
              | "var" lowerName params [ ":" type ] block ;
-variableDecl = ( "let" | "var" ) names [ ":" type ] "=" expr end ;
+variableDecl = ( "let" | "var" ) ( names [ ":" type ] | lowerName "?" )
+               "=" expr end ;
 names        = lowerName | "(" names "," names { "," names } [ "," ] ")" ;
 params       = "(" commas(param) ")" ;
 param        = [ "var" | "let" ] lowerName ":" type [ "=" expr | "..." ] ;
@@ -350,6 +351,8 @@ param        = [ "var" | "let" ] lowerName ":" type [ "=" expr | "..." ] ;
   given another.
 - `let (a, (b, _)) = value` names the members of a tuple, and declares a
   variable for each name but `_`.
+- `var name? = value` declares an optional of what `value` is; the `?`
+  touches the name. See [Optional.md](Optional.md#where-one-is-wanted).
 - A parameter declared `var` is the caller's variable, which the function
   may change; one written `let` is what it is anyway.
 - The parameters with defaults are the last ones, and a variadic
@@ -421,7 +424,8 @@ accessors   = "{" ( "get" block "set" block | "set" block "get" block ) "}" ;
 
 ```ebnf
 block       = "{" { item } "}" ;
-item        = ( "let" | "var" ) names [ ":" type ] "=" expr end
+item        = ( "let" | "var" ) ( names [ ":" type ] | lowerName "?" )
+              "=" expr end
             | [ "async" ] ( "let" | "var" ) lowerName params [ ":" type ] block
             | statement ;
 statement   = expr [ assignOp expr ] ( end | (after a "}") ) ;

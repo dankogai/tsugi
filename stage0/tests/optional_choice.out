@@ -1,0 +1,6 @@
+0: some(dot)
+1: some(line(2))
+2: nil
+3: (some(dot), some(line(1)), some(line(3)))
+4: [some(dot), nil, some(line(4))]
+5: (nil, false, true)

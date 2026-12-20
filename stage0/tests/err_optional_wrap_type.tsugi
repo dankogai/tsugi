@@ -1,0 +1,5 @@
+// What is put in `.some(...)` must be what the optional holds.
+let main() {
+  let n:I64? = 'one'
+  say(n)
+}

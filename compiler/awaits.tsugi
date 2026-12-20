@@ -319,6 +319,7 @@ let copied(e:ast.Expr):ast.Expr {
       std: std,
       written: written,
       soft: soft,
+      declared: declared,
     ) => .ctorExpr(
       name: name,
       mod: mod,
@@ -327,6 +328,7 @@ let copied(e:ast.Expr):ast.Expr {
       std: std,
       written: written,
       soft: soft,
+      declared: declared,
     ),
     .recordExpr(name: name, mod: mod, fields: fields, written: written) => {
       var out = fields

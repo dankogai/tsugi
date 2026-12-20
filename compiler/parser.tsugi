@@ -2848,9 +2848,34 @@ extend Parser {
     let mut = kw.text == 'var'
     let pos = kw.pos
     let name = .expect(.lower, 'a variable name').text
+    // `var x? = v` is an optional of what `v` is: `.some(v)`, or `v` if it
+    // is an optional already.
+    let optional = .optionalMark()
+    if optional {
+      .i += 1
+      if .isOp(':') {
+        ast.fail(
+          .tok().pos,
+          '`' ++ name ++ '?` is of the type of its value: declare it `' ++
+            name ++ ':T? = v` instead',
+        )
+      }
+    }
     let ann = if .accept(':') { Option.some(.typeExpr()) } else { nil }
     .op('=')
-    let init = .expr()
+    let value = .expr()
+    let init = if optional {
+      expression(value.pos, .ctorExpr(
+        name: 'some',
+        mod: nil,
+        args: [value],
+        labels: [],
+        std: true,
+        declared: true,
+      ))
+    } else {
+      value
+    }
     .end()
     ast.globalDecl(
       name: ast.qualify(.modName, name),

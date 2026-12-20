@@ -2299,9 +2299,32 @@ export function parse(
     const mut = kw.text === "var";
     const pos = kw.pos;
     const name = expect("lower", undefined, "a variable name").text;
+    // `var x? = v` is an optional of what `v` is: `.some(v)`, or `v` if it
+    // is an optional already.
+    const optional = optionalMark();
+    if (optional) {
+      i++;
+      if (at("op", ":")) {
+        fail(
+          toks[i].pos,
+          "`" + name + "?` is of the type of its value: declare it `" + name +
+            ":T? = v` instead",
+        );
+      }
+    }
     const ann = accept(":") ? typeExpr() : undefined;
     op("=");
-    const init = expr();
+    const value = expr();
+    const init: Expr = optional
+      ? {
+        k: "ctor",
+        pos: value.pos,
+        name: "some",
+        args: [value],
+        std: true,
+        declared: true,
+      }
+      : value;
     end();
     return {
       name: qualify(modName, name),

@@ -4,7 +4,7 @@
 //   use { CBTDict, CBTSet, CBADict, CBASet } from './modules/critBitTree.tsugi'
 //
 //   var t = CBTDict<Text, I64>()
-//   t["pear"] = .some(3)
+//   t["pear"] = 3
 //   t.set("apple", 5)
 //   t                          // ["apple": 5, "pear": 3], in order
 //   t.withPrefix("ap")         // ["apple": 5], sharing t's nodes

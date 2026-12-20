@@ -1,0 +1,5 @@
+// `x?` takes its type from its value, and is given no other.
+let main() {
+  var x?:I64 = 1
+  x = 2
+}

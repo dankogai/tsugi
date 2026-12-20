@@ -1,0 +1,1 @@
+err_optional_declared_nil.tsugi:3:12: error: `nil` says nothing of what it is an optional of: declare its type, `x:T? = nil`

@@ -4473,8 +4473,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return t;
     }
     const t = expr(l);
-    expect(r, t, what);
-    return t;
+    return beside(l, t, r, what);
   }
 
   // A range of integers or of Bytes, `e`, of one end or two: the work of
@@ -4525,14 +4524,117 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return { k: "adt", name: RANGE, args: [targs[0]] };
   }
 
+  // How many optionals deep `t` is: 1 of a `T?`, 2 of a `T??`.
+  function depth(t: Type): number {
+    let n = 0;
+    for (let u = opened(t); u.k === "adt" && u.name === "core.Option"; n++) {
+      u = opened(u.args[0]);
+    }
+    return n;
+  }
+
+  // What `t` is an optional of, however deep: `T` of a `T??`.
+  function stripped(t: Type): Type {
+    let u = opened(t);
+    while (u.k === "adt" && u.name === "core.Option") u = opened(u.args[0]);
+    return u;
+  }
+
   function expect(e: Expr, want: Type, what: string) {
-    const got = expr(e, want);
+    const [got, found] = toward(e, want);
     if (!unify(got, want)) {
       fail(
         e.pos,
-        what + " must be " + showType(want) + ", found " + showType(got),
+        what + " must be " + showType(want) + ", found " + showType(found),
       );
     }
+  }
+
+  // The type of `e`, where a `want` is wanted, and the type it was found
+  // to be. A `T` where a `T?` is wanted is put in `.some(...)`, and where a
+  // `T??` is, in two: `let n:I64? = 1` is `let n:I64? = .some(1)`. A `nil`,
+  // a choice of the optional written out, and a value that is as deep an
+  // optional already are left as they are.
+  function toward(e: Expr, want: Type): [Type, Type] {
+    const w = opened(want);
+    const n = depth(w);
+    if (n === 0 || endsNil(e) || choiceWritten(e, w)) {
+      const t = expr(e, want);
+      return [t, t];
+    }
+    const t = opened(expr(e, stripped(w)));
+    // What has no value, or does not come back, is left as it is.
+    if (t.k === "meta" || t.k === "unit") return [t, t];
+    let got: Type = t;
+    for (let i = depth(t); i < n; i++) got = inSome(e);
+    return [got, t];
+  }
+
+  // `b` beside `a`, which has been checked and is of type `ta`: the two
+  // sides of an `if`, or of `==`. Where one is a `T` and the other a
+  // `T?`, the `T` is put in `.some(...)`. Gives the type of both.
+  function beside(a: Expr, ta: Type, b: Expr, what: string): Type {
+    return besides([a], [ta], ta, b, what)[0];
+  }
+
+  // The same of `b` after each of `prior`, the arms of a `match` before
+  // it, which are of the type `sofar` and were found to be of `types`.
+  // Gives the type of them all, and the type `b` was found to be.
+  function besides(
+    prior: Expr[],
+    types: Type[],
+    sofar: Type,
+    b: Expr,
+    what: string,
+  ): [Type, Type] {
+    const t = opened(sofar);
+    if (t.k === "meta" || endsNil(b) || choiceWritten(b, t)) {
+      const [got, found] = toward(b, t);
+      if (!unify(got, t)) {
+        fail(
+          b.pos,
+          what + " must be " + showType(t) + ", found " + showType(found),
+        );
+      }
+      return [t, found];
+    }
+    const tb = opened(expr(b, stripped(t)));
+    if (tb.k === "meta" || tb.k === "unit" || t.k === "unit") {
+      if (!unify(tb, t)) {
+        fail(
+          b.pos,
+          what + " must be " + showType(t) + ", found " + showType(tb),
+        );
+      }
+      return [t, tb];
+    }
+    let got: Type = tb;
+    for (let i = depth(tb); i < depth(t); i++) got = inSome(b);
+    // Those before it are put in `.some(...)`, but for any that does not
+    // come back.
+    let whole: Type = t;
+    if (depth(tb) > depth(t)) {
+      whole = tb;
+      prior.forEach((a, n) => {
+        const was = opened(types[n]);
+        if (was.k === "meta" && was.div === true) return;
+        let made = opened(a.ty!);
+        for (let i = depth(made); i < depth(tb); i++) made = inSome(a);
+        if (!unify(made, tb)) {
+          fail(
+            a.pos,
+            what + " must be " + showType(tb) + ", found " + showType(was),
+          );
+        }
+      });
+    }
+    if (!unify(got, whole)) {
+      fail(
+        b.pos,
+        what + " must be " + showType(t) + ", found " + showType(tb),
+      );
+    }
+    return [whole, tb];
   }
 
   // `skip` is 1 when the first of `es` is the value a function was called
@@ -4609,24 +4711,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         improve();
         continue;
       }
-      expect(
-        es[i],
-        want[i],
-        i < skip
-          ? "the value before the dot"
-          // A subscript: `[Int64]`, or `[Int64]=` with the value after.
-          : what.includes("[") &&
-              i === es.length - (what.endsWith("=`") ? 2 : 1)
-          ? "what is in `[]`"
-          : what.endsWith("=`")
-          ? "assigned value"
-          : what === "`asyncReturn`"
-          // What an `async` function resolves its Promise with.
-          ? "returned value"
-          : what.startsWith("operand ")
-          ? what
-          : "argument " + (i + 1 - skip) + " of " + what,
-      );
+      const role = i < skip
+        ? "the value before the dot"
+        // A subscript: `[Int64]`, or `[Int64]=` with the value after.
+        : what.includes("[") &&
+            i === es.length - (what.endsWith("=`") ? 2 : 1)
+        ? "what is in `[]`"
+        : what.endsWith("=`")
+        ? "assigned value"
+        : what === "`asyncReturn`"
+        // What an `async` function resolves its Promise with.
+        ? "returned value"
+        : what.startsWith("operand ")
+        ? what
+        : "argument " + (i + 1 - skip) + " of " + what;
+      expect(es[i], want[i], role);
       // What this argument is may say what the next one takes.
       improve();
     }
@@ -5517,6 +5616,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // has a `nil` of its own, where none is. Gives the type of `a` if the
   // `.some` is taken off, and nothing if `e` is still to be checked.
   function softened(e: Expr, hint: Type | undefined): Type | undefined {
+    if (e.k === "ctor" && e.declared === true) {
+      // `var x? = v`: `.some(v)`, or `v` if it is an optional already, or
+      // has no value or does not come back.
+      e.declared = undefined;
+      const arg = e.args[0];
+      if (bareNil(arg)) {
+        fail(
+          arg.pos,
+          "`nil` says nothing of what it is an optional of: declare its " +
+            "type, `x:T? = nil`",
+        );
+      }
+      const t = opened(expr(arg));
+      if (depth(t) === 0 && t.k !== "meta" && t.k !== "unit") return undefined;
+      replace(e, arg);
+      return t;
+    }
     if (e.k !== "ctor" || e.soft !== true) return undefined;
     e.soft = undefined;
     const want = hint === undefined ? undefined : opened(hint);
@@ -7665,8 +7781,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         );
         if (made !== undefined) return made;
         const then = expr(e.then, hint);
-        expect(e.else, then, ternary ? "what is after `:`" : "`else` branch");
-        return then;
+        return beside(
+          e.then,
+          then,
+          e.else,
+          ternary ? "what is after `:`" : "`else` branch",
+        );
       }
       case "match": {
         const scrut = expr(e.scrut);
@@ -7688,6 +7808,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             e.arms,
             scrut,
           );
+        const done: Expr[] = [];
+        const dones: Type[] = [];
         for (const arm of result === undefined ? e.arms : []) {
           pushScope();
           pattern(arm.pat, scrut, new Set());
@@ -7704,8 +7826,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               };
             }
             result = UNIT;
-          } else if (result === undefined) result = expr(arm.body, hint);
-          else expect(arm.body, result, "`match` arm");
+          } else {
+            const [t, found] = result === undefined
+              ? [expr(arm.body, hint), undefined]
+              : besides(done, dones, result, arm.body, "`match` arm");
+            done.push(arm.body);
+            dones.push(found ?? t);
+            result = t;
+          }
           scopes.pop();
         }
         const t = opened(scrut);
@@ -7729,12 +7857,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // checked as an initializer is, and is ready from here on.
             const g = info.globals.get(s.global)!;
             naming(s.init, s.name);
-            const t = expr(s.init, g.ty);
+            const [t, found] = toward(s.init, g.ty);
             if (!unify(t, g.ty)) {
               fail(
                 s.init.pos,
                 "`" + s.name + "` is declared " + showType(g.ty) +
-                  " but initialized with " + showType(t),
+                  " but initialized with " + showType(found),
               );
             }
             g.ready = true;
@@ -7747,12 +7875,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               naming(s.init, s.name);
             }
             // What it is declared to be is what is wanted of its value.
-            const t = expr(
-              s.init,
-              s.ann === undefined
-                ? undefined
-                : resolveType(info, mod, sig.tparams, s.ann),
-            );
+            const [t, found] = s.ann === undefined
+              ? [expr(s.init), undefined]
+              : toward(s.init, resolveType(info, mod, sig.tparams, s.ann));
             if (s.arity !== undefined) {
               const want: Type = {
                 k: "adt",
@@ -7778,7 +7903,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                   s.init.pos,
                   (s.arity === undefined ? "`" + s.name + "`" : "the tuple") +
                     " is declared " + showType(want) +
-                    " but initialized with " + showType(t),
+                    " but initialized with " + showType(found ?? t),
                 );
               }
             }
@@ -8833,17 +8958,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // A `var` parameter is the caller's variable, in its box.
     if (p.mut && !(i === 0 && f.self)) f.boxed!.add(p.local);
   }
-  const got = expr(
-    f.body,
-    isGlobal || sig.ret.k !== "unit" ? sig.ret : undefined,
-    !isGlobal && sig.ret.k === "unit",
-  );
+  const [got, found] = isGlobal || sig.ret.k !== "unit"
+    ? toward(f.body, sig.ret)
+    : [expr(f.body, undefined, true), undefined];
   if (!unify(got, sig.ret)) {
     if (isGlobal) {
       fail(
         f.body.pos,
         "`" + f.short + "` is declared " + showType(sig.ret) +
-          " but initialized with " + showType(got),
+          " but initialized with " + showType(found ?? got),
       );
     }
     fail(
@@ -8852,7 +8975,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         ? "the default of `" + f.short.split("%default.")[1] + "` must be "
         : "`" + f.name + "` must return ") +
         showType(sig.ret) + ", found " +
-        showType(got),
+        showType(found ?? got),
     );
   }
 

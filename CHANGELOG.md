@@ -9,6 +9,8 @@ that a program has to be changed too; this file will say how.
 
 ### Added
 
+- `var name? = value` declares an optional of what the value is:
+  `var n? = 1` is an `Int64?`, and `var m? = n` an `Int64?` too.
 - `JSON::parse(text, strict: true)` reads JSON alone, as RFC 8259 has
   it, where `JSON::parse(text)` reads JSON5 too: a comment, a comma
   after the last value, a key without quotes, a string in `'`, a number
@@ -30,6 +32,20 @@ that a program has to be changed too; this file will say how.
 
 ### Changed
 
+- **A `T` where a `T?` is wanted is put in `.some(...)`**, as in Swift:
+  `let n:I64? = 1` is `let n:I64? = .some(1)`, and so are an assignment,
+  an argument, a returned value, a field, an element and the `set` of a
+  property or a subscript, so `t[k] = v` works on the maps of
+  `critBitTree` and `hashTrie` as `m[k] = v` does on a `[K:V]`. A `T` is
+  put in two where a `T??` is wanted, and `f(1)` of `let f<T>(x:T?)` has
+  `T` an `Int64`. Beside an optional, the other side of an `if`, of
+  `c ? a : b` or of `==`, and the other arms of a `match`, are put in
+  `.some(...)` too: `c ? 1 : o` and `o == 1` compile.
+- **`.name` where a `T?` is wanted is a choice of `T`** when `T` has one
+  of that name, as where a `T` is wanted, and as Swift has it:
+  `let c:Color? = .red`. It was a function or a property of `self`
+  before, which is now written `self.name()` there; core's regular
+  expressions had three.
 - **`tsugi run` begins a program with a heap of 1 GiB**, not 256 MiB.
   wasmtime makes a heap larger only when what is asked for does not fit
   after collecting, and so a program that kept near half of it collected

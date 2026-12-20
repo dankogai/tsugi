@@ -1,0 +1,5 @@
+0: some(1)
+1: some(2)
+2: nil
+3: (some(3), some([4, 5]), some(6.5), some('top'))
+4: none

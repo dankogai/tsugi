@@ -1,0 +1,5 @@
+// `x?` takes its type from its value, and `nil` gives none.
+let main() {
+  var x? = nil
+  x = 1
+}

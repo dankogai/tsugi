@@ -328,6 +328,10 @@ union, or with the dot alone where that union is already what is wanted:
   error: write `Shape.dot`, or give the variable its type.
 - Inside a function that has `self`, `.name` is a choice when the union
   that is wanted has one of that name, and `self.name` otherwise.
+- Where an optional of the union is wanted, the union is:
+  `let s:Shape? = .dot` is `.some(Shape.dot)`, and `.name` there is a
+  choice of `Shape` even where `self` has a `name` too, which is called as
+  `self.name()`.
 - The type arguments of a generic union are inferred, or written:
   `Option<I64>.nil`.
 - `nil` is the choice `nil` of the union that is wanted, and the value of
@@ -925,6 +929,9 @@ operator's function is written in parentheses: `let ([i:I64]):T { ... }`.
   given another value altogether, `self = other`, which is how the
   subscript of a union changes it. `value` must be a `var`, or a field or
   an element of one.
+- A subscript of an optional, `var ([k:K]):V?`, is assigned a `V` as
+  well, which `set` is given as `.some(x)`: `value[k] = x` as for a map,
+  and `value[k] = nil` to give it a `nil`.
 - `value[i] += x` reads with `get` and then writes with `set`; `i` is
   worked out twice.
 - A subscript of a subscript is assigned to from the inside out:
@@ -1326,6 +1333,13 @@ between its braces, optionally followed by a final expression.
   calls `next` twice.
 - Assignment is a statement, not an expression: it cannot appear inside a
   condition or an argument.
+- A value given where an optional is wanted is put in `.some(...)`:
+  `x = 1`, where `x` is an `I64?`, is `x = .some(1)`, as are
+  `let n:I64? = 1`, an argument, a returned value, a field, an element and
+  the `set` of a property or a subscript. A `T` is put in two where a
+  `T??` is wanted. `nil` and a value that is as deep an optional already
+  are given as they are. See
+  [Optional.md](Optional.md#where-one-is-wanted).
 
 ### `let` and `var`
 
@@ -1357,6 +1371,10 @@ let main() {
   variable's, and changing it is an error, as the change would be lost:
   `make().push(v)` and `make().x = v`. A function declared `var .name`
   made a value, `xs.push`, is given a `var` of its own.
+- `var name? = v` and `let name? = v` declare an optional of what `v`
+  is: a `T?` of a `T`, and of a `T?` that `T?` itself. `nil` gives no
+  type to make one of, and a type is not written there: `var n? = nil`
+  and `var n?:I64 = 1` are errors.
 - A parameter is a `let` unless declared `var`. So are the variable of a
   `for`, unless written `for var x in xs`; a name a pattern binds, unless
   written `var x`, as in `.some(var x)`, or bound by `if var`; `self`, in
@@ -1475,8 +1493,10 @@ whole is an optional: `c ? 1 : nil` and `match n { 1 => 5, _ => nil }` are
 each an `I64?`. A side that is itself such an `if` or `match` counts as a
 `nil`, so `a ? 1 : b ? 2 : nil` is one too. A side that is an optional
 already is left as it is, and so is one of a union with a `nil` of its
-own, unless an optional of it is wanted. Nothing else is made an optional:
-`c ? 1 : o`, where `o` is an `I64?`, is an error, and so is `o ?? nil`.
+own, unless an optional of it is wanted. Beside a side that is an
+optional, the others are put in `.some(...)` too: `c ? 1 : o`, where `o`
+is an `I64?`, is an `I64?`, as `o == 1` compares two. Nothing else makes
+an optional where none is wanted: `o ?? nil` is an error.
 
 A program declares operators of its own as Swift does, with
 `precedencegroup Name { higherThan: A lowerThan: B associativity: right }`,

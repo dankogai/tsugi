@@ -1,0 +1,8 @@
+0: (some(1), some(255), some(some(2)), some(some(3)))
+1: (some(2), nil, some(3), some(4), 11)
+2: (some(1), some(3), some(3))
+3: (true, true, true, true)
+4: some(8)
+5: (some(2), some(10), some(1))
+6: ([some(1), nil, some(3)], ['k': some(4)])
+7: (nil, 10)

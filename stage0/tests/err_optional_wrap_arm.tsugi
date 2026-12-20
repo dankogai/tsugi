@@ -1,0 +1,10 @@
+// An arm beside an optional is put in `.some(...)` only if it is what
+// the optional holds.
+let main() {
+  let o:I64? = .some(1)
+  let m = match 2 {
+    1 => 'one',
+    _ => o,
+  }
+  say(m)
+}

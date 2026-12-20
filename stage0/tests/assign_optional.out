@@ -1,0 +1,15 @@
+0: some(1)
+1: nil
+2: some(2)
+3: some(3)
+4: some(4)
+5: some(255)
+6: some(6)
+7: [nil, some(7)]
+8: ['a': some(8), 'b': nil]
+9: (some(11), some(10), some(12), nil)
+10: (['a', 'c'], [13, 12])
+11: some(14)
+12: some('end')
+13: (16, some(15))
+14: some(18)

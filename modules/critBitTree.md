@@ -43,10 +43,14 @@ There are two of each, as there are in Swift:
   costs nothing, and two copies that are changed apart still share what they
   have in common. `withPrefix` shares the nodes it gives.
 - A `CBADict` keeps its keys and values in arrays, in the order they came in,
-  with the branches beside them. It looks keys up and walks them faster, as it
-  has fewer, larger pieces to follow; but a copy that is changed copies the
+  with the branches beside them. It puts keys in and looks them up faster, as
+  it has fewer, larger pieces to follow; but a copy that is changed copies the
   arrays whole, as an array is copied, and its keys remember the order they
   came in, `insertionOrder()`.
+- A `CBADict` walks its keys slower than a `CBTDict` where they came in out of
+  order, as the walk then goes from place to place all over its arrays. Where
+  each came in after all those before it, as from another map, a walk reads
+  the arrays straight through.
 
 ## Making one
 

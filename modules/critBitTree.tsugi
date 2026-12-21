@@ -603,7 +603,9 @@ extend CBTSet<T:CritBitKey + Textable>:Textable {
 // that is taken out leaves its slot empty, `live` false. The branches are
 // at the same place in `bits`, `zeros` and `ones`: the critical bit, and
 // what is on each side. What is on a side, and `root`, is a branch where it
-// is 0 or more, and the slot `~p` where it is less: a leaf.
+// is 0 or more, and the slot `~p` where it is less: a leaf. `ordered` is
+// whether the keys in their slots are in order: each came in after all
+// that were there, as from another one.
 export struct CBADict<K, V> {
   .slotKeys:[K] = [],
   .slotValues:[V] = [],
@@ -613,6 +615,7 @@ export struct CBADict<K, V> {
   .ones:[I64] = [],
   .root:I64 = -1,
   .count:I64 = 0,
+  .ordered:Bool = true,
 }
 
 export extend CBADict<K:CritBitKey, V> {
@@ -672,15 +675,20 @@ export extend CBADict<K:CritBitKey, V> {
       // The link to change: from `parent`, on its side `one`, or the root.
       var parent = -1
       var one = false
+      // Whether the way to it is all ones: then it is the last key.
+      var last = true
       var p = .root
       while p >= 0 && .bits[p] < bit {
         parent = p
         one = k.critBit(at: .bits[p])
+        last = last && one
         p = if one { .ones[p] } else { .zeros[p] }
       }
       let b = .bits.count
       .bits.push(bit)
-      if k.critBit(at: bit) {
+      let greater = k.critBit(at: bit)
+      .ordered = .ordered && last && greater
+      if greater {
         .zeros.push(p)
         .ones.push(leaf)
       } else {
@@ -720,6 +728,7 @@ export extend CBADict<K:CritBitKey, V> {
     .ones = []
     .root = -1
     .count = 0
+    .ordered = true
   }
 
   // Takes the key out, and says whether it was there. The slot is left
@@ -758,6 +767,7 @@ export extend CBADict<K:CritBitKey, V> {
       .zeros = c.zeros
       .ones = c.ones
       .root = c.root
+      .ordered = c.ordered
     }
     true
   }
@@ -789,25 +799,76 @@ export extend CBADict<K:CritBitKey, V> {
   let .last:(key:K, value:V)? { .end(true) }
   let .end(last:Bool):(key:K, value:V)? {
     if .count == 0 { return nil }
-    var p = .root
-    while p >= 0 { p = if last { .ones[p] } else { .zeros[p] } }
-    .some((key: .slotKeys[~p], value: .slotValues[~p]))
+    let i = .edge(.root, last)
+    .some((key: .slotKeys[i], value: .slotValues[i]))
   }
 
-  // The entries under `p`, in order.
+  // The slot of the first key under `p`, or of the last.
+  let .edge(p:I64, last:Bool):I64 {
+    var q = p
+    while q >= 0 { q = if last { .ones[q] } else { .zeros[q] } }
+    ~q
+  }
+
+  // The entries under `p`, in order. Where the keys are in order in their
+  // slots, those from the first slot under `p` to the last are read as they
+  // are; else the branches are followed down the zero side, with the one
+  // sides kept on a stack.
   let .walk(from:I64):Iterator<(key:K, value:V)> {
-    let t = self
-    var stack:[I64] = if .count == 0 { [] } else { [from] }
+    let keys = .slotKeys
+    let values = .slotValues
+    if .count == 0 { return Iterator({ nil }) }
+    if .ordered {
+      let live = .live
+      var i = .edge(from, false)
+      let end = .edge(from, true) + 1
+      return Iterator({
+        while i < end && !live[i] { i += 1 }
+        if i == end { return nil }
+        i += 1
+        .some((key: keys[i - 1], value: values[i - 1]))
+      })
+    }
+    let zeros = .zeros
+    let ones = .ones
+    var stack:[I64] = [from]
     Iterator({
-      while stack.count > 0 {
-        let p = stack.pop()
-        if p < 0 {
-          return .some((key: t.slotKeys[~p], value: t.slotValues[~p]))
-        }
-        stack.push(t.ones[p])
-        stack.push(t.zeros[p])
+      if stack.count == 0 { return nil }
+      var p = stack.pop()
+      while p >= 0 {
+        stack.push(ones[p])
+        p = zeros[p]
       }
-      nil
+      .some((key: keys[~p], value: values[~p]))
+    })
+  }
+
+  // The keys under `p`, in order, as `walk` walks them.
+  let .keyWalk(from:I64):Iterator<K> {
+    let keys = .slotKeys
+    if .count == 0 { return Iterator({ nil }) }
+    if .ordered {
+      let live = .live
+      var i = .edge(from, false)
+      let end = .edge(from, true) + 1
+      return Iterator({
+        while i < end && !live[i] { i += 1 }
+        if i == end { return nil }
+        i += 1
+        .some(keys[i - 1])
+      })
+    }
+    let zeros = .zeros
+    let ones = .ones
+    var stack:[I64] = [from]
+    Iterator({
+      if stack.count == 0 { return nil }
+      var p = stack.pop()
+      while p >= 0 {
+        stack.push(ones[p])
+        p = zeros[p]
+      }
+      .some(keys[~p])
     })
   }
 
@@ -820,9 +881,7 @@ export extend CBADict<K:CritBitKey, V> {
     while p >= 0 && .bits[p] < width {
       p = if prefix.critBit(at: .bits[p]) { .ones[p] } else { .zeros[p] }
     }
-    var q = p
-    while q >= 0 { q = .zeros[q] }
-    if !hasPrefix(.slotKeys[~q], prefix) { return out }
+    if !hasPrefix(.slotKeys[.edge(p, false)], prefix) { return out }
     let i = .walk(p)
     while let e = i.next() { out.set(e.key, e.value) }
     out
@@ -939,8 +998,7 @@ export extend CBASet<T:CritBitKey + Hashable> {
 
 extend CBASet<T:CritBitKey>:Sequence<T> {
   let .iterator():Iterator<T> {
-    let i = .dict.iterator()
-    Iterator({ i.next()?.key })
+    .dict.keyWalk(.dict.root)
   }
 }
 

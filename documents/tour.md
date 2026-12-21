@@ -1304,8 +1304,9 @@ and read and written with `[ ]`.
 
 The types are written the way their values are: `[Bytes]` is an array of
 `Bytes` and `[Bytes:I64]` a map from `Bytes` to `I64`. In the same spirit
-`I64?` is an `I64` that may be missing, `.some(n)` or `nil`. Their full
-names are `Array<Bytes>`, `Dict<Bytes, I64>` and `Option<I64>`.
+`I64?` is an `I64` that may be missing, `.some(n)` or `nil`; where one is
+wanted, `n` alone is put in `.some(...)`. Their full names are
+`Array<Bytes>`, `Dict<Bytes, I64>` and `Option<I64>`.
 
 ```typescript
 let main() {
@@ -1389,6 +1390,42 @@ let main() {
 `if let` takes any pattern, `if let .rect(w, h) = shape { ... }`; a bare
 name is short for `.some(name)`, and a bare `_` for `.some(_)`, which asks
 only whether a value is there.
+
+A function of your own gives an optional the same way: it returns the value,
+or `nil`. A variable is made one by its type, or by a `?` after its name,
+which makes it an optional of whatever the value is. `e.map(f)` is `f` of the
+value in `e`, if there is one, and `e.flatMap(f)` is for an `f` that gives an
+optional itself:
+
+```typescript
+let half(n:I64):I64? {
+  if n % 2 == 0 { n / 2 } else { nil }
+}
+
+let main() {
+  let age:I64? = 31
+  say("0: ", age)
+  var best? = 0
+  best = nil
+  say("1: ", best)
+  best = 7
+  say("2: ", best)
+  say("3: ", half(12).map { $0 + 1 })
+  say("4: ", half(12).flatMap(half))
+  say("5: ", half(7).flatMap(half))
+}
+```
+
+```text
+0: some(31)
+1: nil
+2: some(7)
+3: some(7)
+4: some(3)
+5: nil
+```
+
+[Optional.md](Optional.md) has the rest.
 
 Two maps are made one by `a <| b`. Where a key is in both, the arrow comes
 from the map whose value it is, so `a |> b` is for that of `a`, and
@@ -1601,6 +1638,9 @@ no number, because not a digit: x
   on a `Result` must itself return a `Result` with the same kind of reason.
 - `try` works on an `Option` too, in a function that returns one: a `nil`
   is passed up.
+- `map` and `flatMap` work on a `Result` as on an optional, and `mapError`
+  and `flatMapError` on its reason: `number(s).mapError(f)` has the kind
+  of reason that `f` gives, which is what `try` may want.
 
 A function that can fail but has nothing to return when it does not returns
 a `Result<Unit, E>`. `Unit` is the type of nothing, the one a function

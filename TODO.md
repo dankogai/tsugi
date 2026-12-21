@@ -42,7 +42,8 @@ golden tests there. What is left before stage0 can go:
   type than its name.
 - `FloatingPoint` asking for `isNaN`, `isInfinite`, `isFinite` and
   `isZero`, so that generic code has them: a type of a program's own
-  that implements it would have to add them, so not before 0.4.0.
+  that implements it would have to add them, so it waits for a version
+  that may ask that.
 - More of [`Any`](documents/Any.md): `==` and a hash of two that hold
   `Equatable` and `Hashable` values, so that one can be compared and be a
   key, which wants trait values.
@@ -106,8 +107,8 @@ golden tests there. What is left before stage0 can go:
 - A `BigInt` as a pattern of `match` and as the end of a range; and a
   quotient and decimal text of very large ones in less than the square
   of their size.
-- A fast path for reading and printing floats. Both are exact but do long
-  arithmetic every time.
+- A fast path for reading floats, as there is for printing them: it is
+  exact but does long arithmetic every time.
 - More of the [vectors](documents/Vector.md): converting one shape to
   another, lane by lane and bit for bit; comparing lane by lane into a
   mask, and choosing by one; the functions of the floats, `sqrt`, `abs`,

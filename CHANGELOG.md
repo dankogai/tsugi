@@ -7,6 +7,11 @@ that a program has to be changed too; this file will say how.
 
 ## 0.4.3, not released yet
 
+No program has to be changed, unless it gives `Option` a `map` or a
+`flatMap` of its own, or `Result` one of those, a `mapError` or a
+`flatMapError`, or has a function or a property of `self` written
+`.name` where a `T?` is wanted.
+
 ### Added
 
 - `var name? = value` declares an optional of what the value is:
@@ -15,6 +20,9 @@ that a program has to be changed too; this file will say how.
   each a monad, and `mapError` and `flatMapError` of a `Result`, as Swift
   names them: `half(12).flatMap(half)` is `.some(3)`, and
   `r.mapError(f)` has what `try` wants of a function with another `E`.
+  A program that has its own in an `extend` is told, ``error: `Option`
+  already has a function `map` ``, and can leave it out or name it
+  otherwise.
 - `JSON::parse(text, strict: true)` reads JSON alone, as RFC 8259 has
   it, where `JSON::parse(text)` reads JSON5 too: a comment, a comma
   after the last value, a key without quotes, a string in `'`, a number
@@ -67,6 +75,32 @@ that a program has to be changed too; this file will say how.
   as long as the keys of a map. Ten walks of a million `Int64` took
   572 ms in wasmtime and take 30, and of a million `Text` 622 and 46; in
   V8, 105 and 13, and 142 and 28.
+- **A float is written as text in less time.** One that 15 digits or
+  fewer write, as `0.1` and `1500.0`, is found by multiplying by a power
+  of ten and dividing again, and one of 17, as `1.0 / 3.0`, by Grisu3, as
+  V8 has it; both took the long way of exact decimal digits, which is
+  left for the one in some two hundred that Grisu3 is not sure of. The
+  text is the same as before. 400,000 floats took 1.24 s and take 0.14;
+  `1.0 / 3.0` and the like take a fifth of the time they did.
+- **`s ++= x` on a variable of Bytes puts `x` in place**: the variable
+  keeps room at its end, twice as much whenever it runs out, where each
+  `++=` copied the whole into new Bytes. 400,000 numbers written one
+  after another took 24 s and take 0.10.
+- **`splitted` and `joined` of Bytes take a fourth and a fifth of the
+  time.** `joined`, and that of `Text`, makes Bytes of the whole length
+  once and copies the parts into them, and `splitted` walks the text
+  once.
+- **`+`, `-` and `*` of Int64 are worked out and checked where they are
+  written**, not by a call: a product makes one only when a side does
+  not fit in 32 bits. fib of benchmark/general took 3.6 times C's time in
+  wasmtime and 2.2 in V8, and took 2.3 and 1.0 with this alone.
+- **`for i in r.stride(by: n)` counts through the integers**, with no
+  closure called for each. sieve of benchmark/general took 6.06 s in
+  wasmtime, and 0.86 with this alone.
+- **An array is read and changed with fewer calls**: `a[i]` is read
+  where it is, its bounds checked as before, and `a[i].f += v` makes one
+  call where it made six. nbody of benchmark/general took 1.09 s in
+  wasmtime, and 0.49 with this alone.
 - **JSON is read and written in less time.** `JSON::parse` cuts out a
   string that has no escape at once, and makes each object of its keys
   and values at the end; `JSON::stringify` writes a whole number by its
@@ -143,6 +177,16 @@ that a program has to be changed too; this file will say how.
   4.8 times C's time in wasmtime and takes 2.1, as the run now fits the
   heap with no collection; in V8, 1.2 rather than 2.1. sieve, an array
   of 5 * 10^7 Bools, takes 2.3 and 1.7 rather than 3.5 and 2.6.
+
+### Fixed
+
+- A stride whose step is near the least or the greatest Int64 has all of
+  its integers. `(0...I64::max).stride(by: I64::max)` had one, `0`, and
+  has two; `(I64::min..<0).stride(by: I64::min)` stopped the program,
+  and is `[-1]`.
+- A program run on Deno writes all of what it prints. Deno may take less
+  than it is given at once, and the rest was not written: a line of
+  580 KB lost 26 KB.
 
 ## 0.4.2, 2026-12-19
 

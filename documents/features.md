@@ -317,7 +317,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   module to `use`, and no name a file can declare
 - [`JSON`](JSON.md) and [`SION`](SION.md), data that comes as text:
   `JSON::parse(text)` or `JSON(text: text)` reads it, and
-  [JSON5](https://json5.org/) as well, comments and all,
+  [JSON5](https://json5.org/) as well, comments and all, unless it is
+  told `strict: true`,
   `let j:JSON = ["a": [1, true]]` is one written in the program, as
   `let x:BigInt = 1` and `let z:Complex<F64> = 1.5` are of theirs,
   `json["user"]["langs"][0]` reaches in and `= value` there changes it,
@@ -441,10 +442,14 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   a `[Bytes]`, and `readFile(path)` the contents of a file as a
   `Result<Bytes, FileError>`. `union Option<T> { .some(T), nil }`, written
   `T?`, is a standard type, and `nil` is its empty choice wherever a `T?`
-  is wanted (elsewhere `nil` is the one value of the type `Nil`);
+  is wanted (elsewhere `nil` is the one value of the type `Nil`), as `x`
+  is `.some(x)` there: `let n:I64? = 1`, `return 1`, `f(1)`, and
+  `var n? = 1` declares an optional of what the value is;
   `union Result<T, E> { .ok(T), .err(E) }` is
   another, for a failure that says why, and `try parse(text)` gives the
   value of either or else returns the failure from the function it is in.
+  Both have `map` and `flatMap`, `half(12).flatMap(half)`, and a `Result`
+  `mapError` and `flatMapError`.
   A `FileError` is `.notFound`, `.denied`, `.isDirectory`, `.noSpace` or
   `.other(n)`, and prints as the reason. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
 - waiting: `async let f():T { ... }` is a function that can `await` a

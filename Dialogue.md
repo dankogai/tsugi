@@ -2470,3 +2470,13 @@ made to collect and then asked what is left, where `wasmtime run` cannot:
 those that share their nodes 1.3 to 1.7. The page had both times beside
 each ratio; "You can omit" them "so long as `42x` is there", Dan wrote,
 as `general.md` does, and it has the ratios alone.
+
+"Check what is left to do for 0.4.3", and "fix the changelog and
+documents": the changelog told of the newest speedups and not of the
+first, those of floats as text, `++=`, `splitted` and `joined`, Int64's
+`+ - *`, strides and arrays, nor of two mistakes mended, a stride by the
+least Int64 and long output on Deno. It says now, too, that a program
+with a `map` of its own on `Option` no longer compiles, which was tried
+on both versions. The tour and features.md had nothing of a value put in
+`.some(...)` where an optional is wanted, of `var n? = 1`, or of `map`
+and `flatMap`.

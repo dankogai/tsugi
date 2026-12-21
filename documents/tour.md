@@ -14,7 +14,7 @@ bin/tsugi run hello.tsugi
 ## Hello
 
 ```typescript
-say('hello, world')
+say("hello, world")
 ```
 
 ```text
@@ -30,7 +30,7 @@ its function `main` instead, which takes nothing and returns nothing:
 
 ```typescript
 let main() {
-  say('hello, world')
+  say("hello, world")
 }
 ```
 
@@ -50,7 +50,7 @@ let main() {
   let answer = 42            // Int64, inferred
   let ratio:F64 = 1.5       // an annotation is allowed, rarely needed
   let ok = answer > 40 && ratio < 2.0
-  let name = 'tsugi'
+  let name = "tsugi"
 
   var count = 0              // `var` can be assigned to, `let` cannot
   count = count + 1
@@ -76,7 +76,7 @@ output can be found from the `say` that wrote it: an example that has more
 than one `say` numbers them from 0, in the order they are written. A `say`
 in a loop writes its label each time round.
 
-The basic types are `Int64`, `Float64`, `Bool` and `Bytes`. `I64` and `F64`
+The basic types are `Int64`, `Float64`, `Bool` and `Text`. `I64` and `F64`
 are shorter names for the two number types. There is a `Float32` too, `F32`. Integers and floats never mix in
 one operation; [Integers.md](Integers.md) and
 [FloatingPoint.md](FloatingPoint.md) have the details.
@@ -86,17 +86,17 @@ once, in its place among the statements at the top and before `main` runs,
 and every function in the file can use it:
 
 ```typescript
-let keywords = ['let', 'var', 'if']
+let keywords = ["let", "var", "if"]
 var errors = 0
 
-let complain(what:Bytes) {
+let complain(what:Text) {
   errors = errors + 1
   warn(what)
 }
 
 let main() {
   say("0: ", keywords.count)
-  complain('oops')
+  complain("oops")
   say("1: ", errors)
 }
 ```
@@ -116,11 +116,11 @@ let square(n:I64):I64 {
   n * n
 }
 
-let describe(n:I64):Bytes {
+let describe(n:I64):Text {
   if n < 0 {
-    return 'negative'
+    return "negative"
   }
-  if n == 0 { 'zero' } else { 'positive' }
+  if n == 0 { "zero" } else { "positive" }
 }
 
 let main() {
@@ -227,15 +227,15 @@ Those with one come last. An argument may also be given by the name of
 its parameter, and then in any order:
 
 ```typescript
-let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
-  greeting ++ ', ' ++ name ++ mark
+let greet(name:Text, greeting:Text = "hello", mark:Text = "!"):Text {
+  greeting ++ ", " ++ name ++ mark
 }
 
 let main() {
-  say("0: ", greet('tsugi'))
-  say("1: ", greet('tsugi', 'welcome'))
-  say("2: ", greet('tsugi', mark: '?'))
-  say("3: ", greet(mark: '.', greeting: 'bye', name: 'tsugi'))
+  say("0: ", greet("tsugi"))
+  say("1: ", greet("tsugi", "welcome"))
+  say("2: ", greet("tsugi", mark: "?"))
+  say("3: ", greet(mark: ".", greeting: "bye", name: "tsugi"))
 }
 ```
 
@@ -256,7 +256,7 @@ value are written as one and called on the spot.
 ```typescript
 let main() {
   let n = 7
-  let size = if n < 10 { 'small' } else { 'large' }
+  let size = if n < 10 { "small" } else { "large" }
   let cube = {
     let sq = n * n
     sq * n
@@ -274,7 +274,7 @@ let main() {
 A statement ends with its line. A semicolon does the same job and is only
 needed to put two statements on one line, `say(a); say(b)`. The value of
 a block is its last expression, unless a semicolon follows it: `{ a; b }` has
-the value of `b`, and `{ a; b }` has none.
+the value of `b`, and `{ a; b; }` has none.
 
 An expression can run over several lines if each line but the last ends in
 the middle of it, most simply with an operator:
@@ -285,8 +285,8 @@ let main() {
     2 +
     3
   let words = [
-    'one',
-    'two',
+    "one",
+    "two",
   ]
   say("0: ", total)
   say("1: ", words)
@@ -295,7 +295,7 @@ let main() {
 
 ```text
 0: 6
-1: ['one', 'two']
+1: ["one", "two"]
 ```
 
 Inside parentheses and brackets line ends mean nothing, and the last item of
@@ -307,7 +307,7 @@ rather than run.
 
 ## Loops
 
-`for` takes the items of an array or the bytes of a `Bytes` one at a time,
+`for` takes the items of an array or the characters of a `Text` one at a time,
 or the integers of a [range](Range.md): `a ..< b` stops before `b`, and
 `a ... b` includes it. A range is a value too, and as an index it takes a
 slice, `xs[1 ..< 3]`. `for` takes the elements of a map, a set or any other
@@ -315,7 +315,7 @@ slice, `xs[1 ..< 3]`. `for` takes the elements of a map, a set or any other
 
 ```typescript
 let main() {
-  for word in ['one', 'two'] {
+  for word in ["one", "two"] {
     say("0: ", word)
   }
   var total = 0
@@ -340,11 +340,11 @@ either can say which loop is meant.
 ```typescript
 let main() {
   let rows = [[1, 2, 3], [4, 5, 6]]
-  var found = 'nowhere'
+  var found = "nowhere"
   search: for r in 0 ..< rows.count {
     for c in 0 ..< rows[r].count {
       if rows[r][c] == 5 {
-        found = r.toText().bytes ++ ',' ++ c.toText().bytes
+        found = r.toText() ++ "," ++ c.toText()
         break search
       }
     }
@@ -445,18 +445,18 @@ A field with a default value can be left out.
 ```typescript
 recursive union Node {
   .leaf(value:I64),
-  .call(name:Bytes, args:[Node], note:Bytes? = nil),
+  .call(name:Text, args:[Node], note:Text? = nil),
 }
 
-let describe(n:Node):Bytes {
+let describe(n:Node):Text {
   match n {
-    .leaf(value: v) => v.toText().bytes
-    .call(name: f, args: a) => f ++ ' with ' ++ a.count.toText().bytes
+    .leaf(value: v) => v.toText()
+    .call(name: f, args: a) => f ++ " with " ++ a.count.toText()
   }
 }
 
 let main() {
-  say(describe(.call(args: [.leaf(value: 1)], name: 'f')))
+  say(describe(.call(args: [.leaf(value: 1)], name: "f")))
 }
 ```
 
@@ -500,8 +500,10 @@ let main() {
 3: [red:, green:]
 ```
 
-A union with fields gets none of that until the program says how, with an
-extension.
+A union with fields gets all of that but the order, as long as its fields
+have it, and so does a struct: two can be compared with `==`, one can be the
+key of a map, and `say` writes it as it is made. An order it gets when the
+program says how, with an extension.
 
 ## Structs
 
@@ -546,12 +548,12 @@ an array of the values that come, with no name, after the others, however
 those were given, and empty when none come:
 
 ```typescript
-struct Path { .name:Bytes, .closed:Bool, .points:I64... }
+struct Path { .name:Text, .closed:Bool, .points:I64... }
 
 let main() {
-  let a = Path('a', false, 1, 2, 3)
-  let b = Path(closed: true, name: 'b', 4, 5)
-  let c = Path('c', true)
+  let a = Path("a", false, 1, 2, 3)
+  let b = Path(closed: true, name: "b", 4, 5)
+  let c = Path("c", true)
   say("0: ", a.points)
   say("1: ", b.points)
   say("2: ", c.points.count)
@@ -565,7 +567,7 @@ let main() {
 ```
 
 That is the one place where values with and without names meet:
-`Path('a', closed: false)` is an error.
+`Path("a", closed: false)` is an error.
 
 A field can have a default value, and may then be left out. The
 default is worked out afresh for each value, so two structs never share one
@@ -575,11 +577,11 @@ that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `**=`,
 others of the operators that wrap around.
 
 ```typescript
-struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }
+struct Counter { .name:Text, .n:I64 = 0, .log:[I64] = [] }
 
 let main() {
-  var a = Counter('a')
-  let b = Counter(name: 'b', n: 10)
+  var a = Counter("a")
+  let b = Counter(name: "b", n: 10)
   a.n += 1
   a.log ++= [a.n]
   say("0: ", a.n)
@@ -606,7 +608,7 @@ from zero.
 let divmod(a:I64, b:I64):(I64, I64) { (a / b, a % b) }
 
 let main() {
-  let t = (1, 'one', 2.5)
+  let t = (1, "one", 2.5)
   say("0: ", t.0)
   say("1: ", t.1)
   say("2: ", t)
@@ -626,7 +628,7 @@ let main() {
 ```text
 0: 1
 1: one
-2: (1, 'one', 2.5)
+2: (1, "one", 2.5)
 3: 3
 4: 2
 5: 2
@@ -634,11 +636,11 @@ let main() {
 ```
 
 Members can be given names, which are then another way to reach them. The
-names are no part of the type: `(name:Bytes, value:I64)` is the type
-`(Bytes, I64)`, and a value of one is a value of the other.
+names are no part of the type: `(name:Text, value:I64)` is the type
+`(Text, I64)`, and a value of one is a value of the other.
 
 ```typescript
-typealias Entry = (name:Bytes, value:I64)
+typealias Entry = (name:Text, value:I64)
 
 let largest(entries:[Entry]):Entry {
   var best = entries[0]
@@ -649,11 +651,11 @@ let largest(entries:[Entry]):Entry {
 }
 
 let main() {
-  let e = largest([('a', 1), (name: 'b', value: 3), ('c', 2)])
+  let e = largest([("a", 1), (name: "b", value: 3), ("c", 2)])
   say("0: ", e.name)
   say("1: ", e.1)
   say("2: ", (1, 2) == (1, 2))
-  say("3: ", (1, 'b') < (1, 'c'))
+  say("3: ", (1, "b") < (1, "c"))
 }
 ```
 
@@ -685,8 +687,8 @@ let both(a:I64?, b:I64?):I64 {
 let main() {
   say("0: ", both(.some(1), .some(2)))
   say("1: ", both(nil, .some(2)))
-  for (name, n) in [('a', 1), ('b', 2)] {
-    say("2: ", name ++ '=' ++ n.toText().bytes)
+  for (name, n) in [("a", 1), ("b", 2)] {
+    say("2: ", name ++ "=" ++ n.toText())
   }
 }
 ```
@@ -720,11 +722,11 @@ let orElse<T>(o:Maybe<T>, fallback:T):T {
 }
 
 let main() {
-  let p = swap(Pair { first: 1, second: 'one' })
+  let p = swap(Pair { first: 1, second: "one" })
   say("0: ", p.first)
   say("1: ", p.second)
   say("2: ", orElse(.just(5), 0))
-  say("3: ", orElse(.nothing, 'nothing'))
+  say("3: ", orElse(.nothing, "nothing"))
 }
 ```
 
@@ -839,18 +841,18 @@ read-only with `let` and has a `get` and a `set` with `var`:
 struct Week { .hours:[I64] }
 
 extend Week {
-  var ([day:Bytes]):I64 {
-    get { .hours[if day == 'sat' { 5 } else { 6 }] }
-    set { .hours[if day == 'sat' { 5 } else { 6 }] = newValue }
+  var ([day:Text]):I64 {
+    get { .hours[if day == "sat" { 5 } else { 6 }] }
+    set { .hours[if day == "sat" { 5 } else { 6 }] = newValue }
   }
   let ([day:I64]):I64 { .hours[day] }
 }
 
 let main() {
   var w = Week([8, 8, 8, 8, 6, 0, 0])
-  w['sat'] = 2
-  w['sun'] += 1
-  say((w[4], w['sat'], w[6]))
+  w["sat"] = 2
+  w["sun"] += 1
+  say((w[4], w["sat"], w[6]))
 }
 ```
 
@@ -872,16 +874,16 @@ extend Stack<T> {
   let .size():I64 { .items.count }
 }
 
-extend Bytes {
-  let .shout():Bytes { self ++ '!' }
+extend Text {
+  let .shout():Text { self ++ "!" }
 }
 
 let main() {
-  var s = Stack<Bytes>()
-  s.put('a')
-  s.put('b')
+  var s = Stack<Text>()
+  s.put("a")
+  s.put("b")
   say("0: ", s.size())
-  say("1: ", 'hey'.shout())
+  say("1: ", "hey".shout())
 }
 ```
 
@@ -891,7 +893,7 @@ let main() {
 ```
 
 The standard types work the same way: `xs.count`, `xs.push(x)`,
-`text.splitted(',')`, `Int64::parse('42')`.
+`text.splitted(",")`, `Float64::pi`.
 
 A type can be given another name, and asked for its own:
 
@@ -900,13 +902,13 @@ struct Point { .x:I64, .y:I64 }
 
 typealias Path = [Point]
 
-let describe<T>(x:T):Bytes { 'a ' ++ T.name }
+let describe<T>(x:T):Text { `a ${T.name}` }
 
 let main() {
   let path:Path = [Point(0, 0)]
   say("0: ", Path.name)
   say("1: ", [I64].name)
-  say("2: ", [Bytes:I64].name)
+  say("2: ", [Text:I64].name)
   say("3: ", describe(path))
   say("4: ", describe(1.5))
 }
@@ -915,15 +917,15 @@ let main() {
 ```text
 0: [Point]
 1: [Int64]
-2: [Bytes:Int64]
+2: [Text:Int64]
 3: a [Point]
 4: a Float64
 ```
 
 `typealias` makes no new type: a `Path` is a `[Point]`, and that is its
 name. An alias may have type parameters of its own:
-`typealias Try<T> = Result<T, Bytes>` makes `Try<I64>` another name for
-`Result<I64, Bytes>`. `Type.name` is the name of a type as `Bytes`; inside a generic
+`typealias Try<T> = Result<T, Text>` makes `Try<I64>` another name for
+`Result<I64, Text>`. `Type.name` is the name of a type as `Bytes`; inside a generic
 function, `T.name` is the name of whatever `T` is.
 
 ## Traits
@@ -937,30 +939,30 @@ struct Point { .x:I64, .y:I64 }
 recursive union List<T> { nil, .cons(T, List<T>) }
 
 trait Described {
-  let .describe():Bytes
+  let .describe():Text
 }
 
 extend Bool:Described {
-  let .describe():Bytes { if self { 'yes' } else { 'no' } }
+  let .describe():Text { if self { "yes" } else { "no" } }
 }
 
 extend Point:Described {
-  let .describe():Bytes {
-    if .x == 0 && .y == 0 { 'origin' } else { 'a point' }
+  let .describe():Text {
+    if .x == 0 && .y == 0 { "origin" } else { "a point" }
   }
 }
 
 extend List<T:Described>:Described {
-  let .describe():Bytes {
+  let .describe():Text {
     match self {
-      nil => 'nil',
-      .cons(head, tail) => head.describe() ++ ', ' ++ tail.describe(),
+      nil => "nil",
+      .cons(head, tail) => head.describe() ++ ", " ++ tail.describe(),
     }
   }
 }
 
-let loud<T:Described>(x:T):Bytes {
-  x.describe() ++ '!'
+let loud<T:Described>(x:T):Text {
+  x.describe() ++ "!"
 }
 
 let main() {
@@ -995,9 +997,9 @@ extend Int64:Zero {
   let .add(other:I64):I64 { self + other }
 }
 
-extend Bytes:Zero {
-  let ::zero():Bytes { '' }
-  let .add(other:Bytes):Bytes { self ++ other }
+extend Text:Zero {
+  let ::zero():Text { "" }
+  let .add(other:Text):Text { self ++ other }
 }
 
 let sum<T:Zero>(xs:[T]):T {
@@ -1012,7 +1014,7 @@ let sum<T:Zero>(xs:[T]):T {
 
 let main() {
   say("0: ", sum([1, 2, 3]))
-  say("1: ", sum(['a', 'b']))
+  say("1: ", sum(["a", "b"]))
 }
 ```
 
@@ -1022,7 +1024,7 @@ let main() {
 ```
 
 `Self` is the type doing the promising: `Int64` in the first extension,
-`Bytes` in the second.
+`Text` in the second.
 
 An extension's function has the trait's parameters and result exactly,
 `...` included: where the trait writes `xs:I64...`, so does the
@@ -1030,8 +1032,8 @@ extension, and `xs:[I64]` there is an error.
 
 ### The standard traits
 
-Three traits come with the language, and three familiar things are written
-in terms of them:
+Three familiar things are written in terms of three traits that come with
+the language:
 
 | Trait        | Its function                      | Behind                  |
 | ------------ | --------------------------------- | ----------------------- |
@@ -1039,9 +1041,11 @@ in terms of them:
 | `Comparable` | `let .less(b:Self):Bool`          | `<`, `>`, `<=` and `>=` |
 | `Textable`   | `let .toText():Text`              | `say`, `print`          |
 
-Numbers, `Bool`, `Bytes` and arrays of them already implement all three.
-Implement them for a type of your own and the operators and `say` work on
-it, and on arrays of it.
+Numbers, `Bool`, `Text`, `Bytes` and arrays of them already implement all
+three. A struct or a union is `Equatable` and `Textable` without being told,
+where its fields are, and `Comparable` only if you say how. Implement any of
+them for a type of your own, and the operators and `say` do as you wrote, on
+it and on arrays of it.
 
 ```typescript
 struct Version { .major:I64, .minor:I64 }
@@ -1079,8 +1083,8 @@ let main() {
   say("1: ", old < new)
   say("2: ", [old, new] == [old, new])
   say("3: ", largest([old, new]))
-  say("4: ", largest(['fig', 'pear', 'apple']))
-  say("5: ", 'v' ++ new.toText().bytes)
+  say("4: ", largest(["fig", "pear", "apple"]))
+  say("5: ", "v" ++ new.toText())
 }
 ```
 
@@ -1173,8 +1177,8 @@ let each(xs:[I64], f:(I64):Unit) { for x in xs { f(x) } }
 let main() {
   let squares = array(4) { i in i * i }
   each(squares) { say("0: ", $0) }
-  let report:(():Bytes):Unit = { say("1: ", '>> ' ++ $0()) }
-  report { 'done' }
+  let report:(():Text):Unit = { say("1: ", ">> " ++ $0()) }
+  report { "done" }
 }
 ```
 
@@ -1219,13 +1223,13 @@ let each<T>(xs:[T], f:(T):Unit) {
 }
 
 let main() {
-  each(['a', 'b'], say)          // `say` itself, not a call of it
+  each(["a", "b"], say)          // `say` itself, not a call of it
   var seen:[I64] = []
   each([1, 2, 3], seen.push)     // the `push` of this array
   say("0: ", seen)
   seen.push(4)
-  let trim = Bytes::trim         // takes the text as its argument
-  say("1: ", trim('  x  '))
+  let trim = Text::trim          // takes the text as its argument
+  say("1: ", trim("  x  "))
 }
 ```
 
@@ -1238,11 +1242,13 @@ b
 
 ## Bytes and arrays
 
-Text is `Bytes`: a sequence of bytes, not of characters, written in single
-quotes with anything that is not printable ASCII as an escape. Text as
-characters is a [`Text`](Text.md), in double quotes, which `String`
-is another name of. `[T]` holds any
-number of values of one type. Both share the same handful of operations.
+`[T]` holds any number of values of one type. `Bytes` holds bytes, numbers
+from 0 to 255: what is in a file before anyone says what it means, and what
+JavaScript would keep in a `Uint8Array`. It is written in single quotes, with
+anything that is not printable ASCII as an escape. An array and
+`Bytes` share the same handful of operations. `Bytes` is not for words: they are a
+[`Text`](Text.md), in double quotes, which `String` is another name of, and
+which has [a chapter of its own](#text).
 
 ```typescript
 let sum(xs:[I64]):I64 {
@@ -1268,12 +1274,12 @@ let main() {
   xs[0] = 100                 // arrays can be stored into
   say("5: ", sum(xs))
 
-  let s = 'hello, world'
-  say("6: ", s.count)
-  say("7: ", s[0].u8)              // the number of a byte, a U8
-  say("8: ", s.slice(7, 12) ++ '!')
-  say("9: ", '\xe6\xac\xa1'.count)            // three bytes of UTF-8
-  say("10: ", s == 'hello, ' ++ 'world')
+  let png = '\x89PNG\r\n\x1a\n'  // what every PNG file begins with
+  say("6: ", png.count)
+  say("7: ", png[0].u8)       // the number of a byte, a U8
+  say("8: ", png.slice(1, 4))
+  say("9: ", "次".bytes.map { $0.u8 })  // the UTF-8 of a Text
+  say("10: ", png.slice(0, 4) == '\x89' ++ 'PNG')
 }
 ```
 
@@ -1284,16 +1290,16 @@ let main() {
 3: 5
 4: 16
 5: 111
-6: 12
-7: 104
-8: world!
-9: 3
+6: 8
+7: 137
+8: PNG
+9: [230, 172, 161]
 10: true
 ```
 
 Arrays and structs are values: assigning one to another name gives a copy,
 made only when one of them is changed, so a change made through one name is
-not seen through the other. `Bytes` are not changed at all. What is meant to
+not seen through the other. `Bytes` and `Text` are not changed at all. What is meant to
 be shared is held through a [link](Link.md), `T^`.
 
 ## Growing arrays, and maps
@@ -1302,35 +1308,35 @@ be shared is held through a [link](Link.md), `T^`.
 takes keys to values; it is written like an array with a `:` in each entry,
 and read and written with `[ ]`.
 
-The types are written the way their values are: `[Bytes]` is an array of
-`Bytes` and `[Bytes:I64]` a map from `Bytes` to `I64`. In the same spirit
+The types are written the way their values are: `[Text]` is an array of
+`Text` and `[Text:I64]` a map from `Text` to `I64`. In the same spirit
 `I64?` is an `I64` that may be missing, `.some(n)` or `nil`; where one is
 wanted, `n` alone is put in `.some(...)`. Their full names are
-`Array<Bytes>`, `Dict<Bytes, I64>` and `Option<I64>`.
+`Array<Text>`, `Dict<Text, I64>` and `Option<I64>`.
 
 ```typescript
 let main() {
   // An array grows at its end.
-  var words:[Bytes] = []
-  words.push('one')
-  words.push('two')
-  words.push('one')
+  var words:[Text] = []
+  words.push("one")
+  words.push("two")
+  words.push("one")
   say("0: ", words)
   say("1: ", words.pop())
   say("2: ", words.count)
 
   // A map takes keys to values.
-  var ages = ['ann': 31, 'bob': 27]
-  ages['cy'] = 5
-  ages['ann'] = 32
+  var ages = ["ann": 31, "bob": 27]
+  ages["cy"] = 5
+  ages["ann"] = 32
   say("3: ", ages)
-  say("4: ", ages['bob'])
-  say("5: ", ages['zed'])
-  match ages['ann'] {
+  say("4: ", ages["bob"])
+  say("5: ", ages["zed"])
+  match ages["ann"] {
     .some(age) => say("6: ", age + 1),
-    nil => say("7: ", 'who?'),
+    nil => say("7: ", "who?"),
   }
-  ages.remove('bob')
+  ages.remove("bob")
   say("8: ", ages.keys())
   say("9: ", ages.count)
 
@@ -1342,14 +1348,14 @@ let main() {
 ```
 
 ```text
-0: ['one', 'two', 'one']
+0: ["one", "two", "one"]
 1: one
 2: 2
-3: ['ann': 32, 'bob': 27, 'cy': 5]
+3: ["ann": 32, "bob": 27, "cy": 5]
 4: some(27)
 5: nil
 6: 33
-8: ['ann':, 'cy':]
+8: ["ann":, "cy":]
 9: 2
 10: true
 ```
@@ -1360,22 +1366,22 @@ there is a value, binding it to the name, and `a ?? b` is the value of `a`
 if it has one and `b` if not. Two more are for what is done with it: `a?.name`
 is the `name` of the value if there is one, as an optional, and `a!` is the
 value itself, which stops the program if there is none. In a `var` both change
-it where it is: `ages['bob']! += 1`.
+it where it is: `ages["bob"]! += 1`.
 
 ```typescript
 let main() {
-  let ages = ['ann': 31, 'bob': 27]
-  if let age = ages['ann'] {
+  let ages = ["ann": 31, "bob": 27]
+  if let age = ages["ann"] {
     say("0: ", age + 1)
   }
-  if let age = ages['zoe'] {
+  if let age = ages["zoe"] {
     say("1: ", age)
   } else {
-    say("2: ", 'no zoe')
+    say("2: ", "no zoe")
   }
-  say("3: ", ages['zoe'] ?? 0)
-  say("4: ", (ages['ann']?.toText(), ages['zoe']?.toText()))
-  say("5: ", ages['bob']! + 1)
+  say("3: ", ages["zoe"] ?? 0)
+  say("4: ", (ages["ann"]?.toText(), ages["zoe"]?.toText()))
+  say("5: ", ages["bob"]! + 1)
 }
 ```
 
@@ -1433,8 +1439,8 @@ from the map whose value it is, so `a |> b` is for that of `a`, and
 
 ```typescript
 let main() {
-  let a = ['ann': 31, 'bob': 27]
-  let b = ['bob': 28, 'cat': 40]
+  let a = ["ann": 31, "bob": 27]
+  let b = ["bob": 28, "cat": 40]
   say("0: ", a <| b)
   say("1: ", a |> b)
   say("2: ", a.merged(b) { key, x, y in x > y ? x : y })
@@ -1442,15 +1448,15 @@ let main() {
 ```
 
 ```text
-0: ['ann': 31, 'bob': 28, 'cat': 40]
-1: ['ann': 31, 'bob': 27, 'cat': 40]
-2: ['ann': 31, 'bob': 28, 'cat': 40]
+0: ["ann": 31, "bob": 28, "cat": 40]
+1: ["ann": 31, "bob": 27, "cat": 40]
+2: ["ann": 31, "bob": 28, "cat": 40]
 ```
 
 A map
-remembers the order in which its keys were first set. Keys can be integers,
-`Bool`, `Bytes`, arrays of those, or any type that implements the standard
-trait `Hashable`, and `Equatable`, which it refines.
+remembers the order in which its keys were first set. A key can be
+anything `Hashable`: a number, a `Bool`, a `Text`, `Bytes`, an array, a set or
+a tuple of those, and a struct or a union whose fields all are.
 
 ## Sequences and sets
 
@@ -1467,7 +1473,7 @@ let main() {
   say("1: ", xs.filter { $0 > 1 }.reduce(0) { $0 + $1 })
   say("2: ", xs.flatMap { [$0, $0] }.count)
 
-  let ages = ['ada': 36, 'bob': 41]
+  let ages = ["ada": 36, "bob": 41]
   say("3: ", ages.filter { $0.value > 40 }.map { $0.key })
 
   var seen = [...xs:]
@@ -1482,7 +1488,7 @@ let main() {
 0: [6, 2, 8, 2, 10]
 1: 12
 2: 10
-3: ['bob']
+3: ["bob"]
 4: [3:, 1:, 4:, 5:]
 5: true
 6: 5
@@ -1499,12 +1505,10 @@ show how.
 A program reads three things: standard input, its command line, and files.
 
 ```typescript
-let countLines(text:Bytes):I64 {
+let countLines(data:Bytes):I64 {
   var n = 0
-  var i = 0
-  while i < text.count {
-    if text[i].u8 == 10 { n = n + 1 }
-    i = i + 1
+  for byte in data {
+    if byte.u8 == 10 { n += 1 }
   }
   n
 }
@@ -1515,13 +1519,11 @@ let main() {
     say(countLines(input()))
     return
   }
-  var i = 0
-  while i < names.count {
-    match readFile(names[i]) {
-      .ok(text) => say(names[i] ++ ': ' ++ countLines(text).toText().bytes),
-      .err(why) => say(names[i] ++ ': ' ++ why.toText().bytes),
+  for name in names {
+    match readFile(name) {
+      .ok(data) => say(name, ": ", countLines(data)),
+      .err(why) => say(name, ": ", why),
     }
-    i = i + 1
   }
 }
 ```
@@ -1543,7 +1545,9 @@ hello.tsugi: 1
 nothing.txt: no such file or directory
 ```
 
-- `input()` is everything left on standard input, as `Bytes`.
+- `input()` is everything left on standard input, as `Bytes`, since nobody
+  has said that it is text. `Text::fromUTF8(data)` is the `Text` of it, or
+  `nil` if it is not UTF-8.
 - `readLine()` is the next line of it, as a `Bytes?` without the newline,
   and `nil` once there is no more. It waits for that line only, so a
   program can answer each line as it comes:
@@ -1551,7 +1555,7 @@ nothing.txt: no such file or directory
   `T?` is short for `Option<T>`, a standard type declared as
   `union Option<T> { .some(T), nil }`.
 - `args()` is the command line as a `[Bytes]`, without the program's
-  own name.
+  own name. The name of a file is `Bytes` too.
 - `readFile(path)` is a `Result<Bytes, FileError>`: `.ok(contents)`, or
   `.err(why)` if the file cannot be read. `Result` is another standard type,
   `union Result<T, E> { .ok(T), .err(E) }`, of which [Failures](#failures)
@@ -1572,16 +1576,16 @@ status `n`.
 let main() {
   let names = args()
   if names.count != 2 {
-    eprint('usage: copy FROM TO\n')
+    eprint("usage: copy FROM TO\n")
     exit(2)
   }
-  let text = match readFile(names[0]) {
-    .ok(t) => t,
+  let data = match readFile(names[0]) {
+    .ok(data) => data,
     .err(why) =>
       die(status: 1, message: Text(names[0]) ++ ": " ++ why.toText()),
   }
-  if let .err(why) = writeFile(names[1], text) {
-    warn(names[1], ': ', why)
+  if let .err(why) = writeFile(names[1], data) {
+    warn(names[1], ": ", why)
     exit(1)
   }
 }
@@ -1602,26 +1606,25 @@ piece at a time, and `eprint` is the same to standard error.
 likes.
 
 ```ts
-let digit(c:I64):Result<I64, Bytes> {
-  if c >= 48 && c <= 57 {
-    .ok(c - 48)
-  } else {
-    .err('not a digit: ' ++ bytes([Byte(c)]))
+let digit(c:Character):Result<I64, Text> {
+  match I64::parse(c.bytes) {
+    .some(n) => .ok(n),
+    nil => .err(`not a digit: ${c}`),
   }
 }
 
-let number(text:Bytes):Result<I64, Bytes> {
-  if text.count == 0 { return .err('no digits') }
+let number(text:Text):Result<I64, Text> {
+  if text.isEmpty { return .err("no digits") }
   var n = 0
-  for c in text { n = n * 10 + try digit(I64(c)) }
+  for c in text { n = n * 10 + try digit(c) }
   .ok(n)
 }
 
 let main() {
-  say(number('1234'))
-  match number('12x4') {
+  say(number("1234"))
+  match number("12x4") {
     .ok(n) => say(n),
-    .err(why) => say('no number, because ' ++ why),
+    .err(why) => say("no number, because " ++ why),
   }
 }
 ```
@@ -1647,23 +1650,23 @@ a `Result<Unit, E>`. `Unit` is the type of nothing, the one a function
 without a return type has, and `()` is its value:
 
 ```ts
-let copy(from:Bytes, to:Bytes):Result<Unit, FileError> {
-  let text = try readFile(from)
-  try writeFile(to, text)
+let copy(from:Text, to:Text):Result<Unit, FileError> {
+  let data = try readFile(from.bytes)
+  try writeFile(to.bytes, data)
   .ok(())
 }
 
 let main() {
-  match copy('notes.txt', 'notes.bak') {
-    .ok(_) => say('copied'),
-    .err(.notFound) => say('nothing to copy'),
+  match copy("notes.txt", "notes.bak") {
+    .ok(_) => say("copied"),
+    .err(.notFound) => say("nothing to copy"),
     .err(why) => say(why),
   }
 }
 ```
 
 `try` on a line of its own keeps nothing of a success and passes a failure
-up, as `try writeFile(to, text)` does here.
+up, as `try writeFile(to.bytes, data)` does here.
 
 ## Waiting
 
@@ -1703,10 +1706,10 @@ with the text of a value where `${value}` is.
 ```typescript
 let main() {
   let s = "naïve 👨‍👩‍👧"
-  say("0: ", s.count, ' ', s.codepoints.count, ' ', s.bytes.count)
-  say("1: ", s[2], ' ', s[..<5])
+  say("0: ", s.count, " ", s.codepoints.count, " ", s.bytes.count)
+  say("1: ", s[2], " ", s[..<5])
   say("2: ", s.reversed())
-  say("3: ", s.indexOf("v"), ' ', s.includes("👩"))
+  say("3: ", s.indexOf("v"), " ", s.includes("👩"))
   say("4: ", s.splitted(" "))
   say("5: ", `${s.upper()}!`)
 }
@@ -1725,40 +1728,40 @@ A place is counted in characters, and what is searched for is whole
 characters: the family is one, so no woman is found in it.
 [Text.md](Text.md) has the rest, and [RegExp.md](RegExp.md) the patterns.
 
-Between single quotes are `Bytes`, which are numbers from 0 to 255, written
-as ASCII. A handful of functions take them apart and put them together:
+A handful of functions take a `Text` apart and put it together:
 
 ```typescript
 let main() {
-  let config = 'name = tsugi\nstage = 0\n'
-  let rows = config.lines()
-  var i = 0
-  while i < rows.count {
-    let pair = rows[i].splitted('=')
+  let config = "name = tsugi\nstage = 0\n"
+  for row in config.trimEnd().splitted("\n") {
+    let pair = row.splitted("=")
     let key = pair[0].trim()
     let value = pair[1].trim()
-    match Int64::parse(value) {
-      .some(n) => { print(key ++ ' is the number '); say(n + 1) }
-      nil => { say("0: ", key ++ ' is the text ' ++ value) }
+    match Int64::parse(value.bytes) {
+      .some(n) => say("0: ", `${key} is the number ${n}`),
+      nil => say("1: ", `${key} is the text ${value}`),
     }
-    i = i + 1
   }
-  say("1: ", config.find('stage'))
-  say("2: ", config.startsWith('name'))
-  say("3: ", ['a', 'b', 'c'].joined(separator: '-'))
+  say("2: ", config.indexOf("stage"))
+  say("3: ", config.startsWith("name"))
+  say("4: ", ["a", "b", "c"].joined(separator: "-"))
 }
 ```
 
 ```text
-0: name is the text tsugi
-stage is the number 1
-1: some(13)
-2: true
-3: a-b-c
+1: name is the text tsugi
+0: stage is the number 0
+2: some(13)
+3: true
+4: a-b-c
 ```
 
-`find` and `Int64::parse` answer with an `Option`, since the part may not be
-there and the text may not be a number.
+`indexOf` and `Int64::parse` answer with an `Option`, since the part may not
+be there and the text may not be a number.
+
+`Int64::parse` reads [`Bytes`](Bytes.md), and `s.bytes` is the UTF-8 of a
+`Text`. `Text::fromUTF8(b)` goes the other way, and is `nil` where `b` is not
+UTF-8.
 
 ## Modules
 
@@ -1800,7 +1803,7 @@ let main() {
   say("1: ", geometry.area(.dot(origin)))
   match r {
     .rect(_, far) => say("2: ", far.x),
-    .dot(_) => say("3: ", 'a dot'),
+    .dot(_) => say("3: ", "a dot"),
   }
 }
 ```
@@ -1833,8 +1836,9 @@ use { area, Point } from 'https://example.com/lib/geometry.tsugi'
 ```
 
 The folder [`modules/`](../modules/README.md) of tsugi's repository has some to
-begin with: fractions, floating-point numbers of any precision, primes, CSV and
-version numbers.
+begin with: fractions, floating-point numbers of any precision, primes, CSV,
+version numbers, maps and sets kept in the order of their keys, and others
+whose copies share what they have in common.
 
 And in a program built with `--js`, for a JavaScript engine, a module may
 be JavaScript. It has no types, so the file says what type each function
@@ -1861,7 +1865,7 @@ and `export`.
 - Each standard type has a page of its own: [Integers.md](Integers.md),
   [BigInt.md](BigInt.md), [FloatingPoint.md](FloatingPoint.md),
   [Bool.md](Bool.md),
-  [Bytes.md](Bytes.md), [Array.md](Array.md), [Dict.md](Dict.md),
+  [Text.md](Text.md), [Bytes.md](Bytes.md), [Array.md](Array.md), [Dict.md](Dict.md),
   [Set.md](Set.md), [Sequence.md](Sequence.md),
   [Optional.md](Optional.md), [Result.md](Result.md),
   [Promise.md](Promise.md) and [Tuple.md](Tuple.md).

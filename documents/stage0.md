@@ -582,8 +582,13 @@ for numbers, `Bool` and `Bytes` and a call to the extension for everything else.
 A bare name that the module does not define itself falls back to a standard
 trait, type or function.
 
-**Exhaustiveness** is checked shallowly, as described in
-[reference.md](reference.md#patterns).
+**Exhaustiveness**, as described in [reference.md](reference.md#patterns), is
+checked by looking for a value that no arm fits (`missing`). The arms are rows
+of patterns, at first of one column. The column is split by what its patterns
+ask, by choice, by `Bool`, by the spans of integers, and the rows left for
+each part are looked at again, with what is inside the choice as columns in
+its place. A row of nothing but names ends the search there. It ends as well,
+asking for a catch-all arm, after 100,000 rows.
 
 ## The emitter
 

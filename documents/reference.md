@@ -1730,23 +1730,26 @@ A choice in a pattern is one of the union that is matched, so the union
 is not named, whichever module declares it; the type of what is matched
 must be known by then. A name with no dot always binds.
 
-A `match` must be exhaustive. The check is deliberately simple: it knows that
-all choices of a type, or both `true` and `false`, cover everything, but
-only when what is inside each choice's pattern is a name or `_`. Anything
-subtler needs a final catch-all arm. Arms are tried in order.
+A `match` must be exhaustive: every value of the type must fit an arm. Arms
+are tried in order. The check looks as deep as the patterns do, into choices
+and tuples, so `.some(.some(x))`, `.some(nil)` and `nil` cover an `I64??`,
+and `(true, _)`, `(_, true)` and `(false, false)` two `Bool`s. The error for
+one that is not names a value left out, as a pattern that would take it:
+`` `match` does not cover `(.green, .blue)` ``. In it `_` is anything, or,
+where an arm has a literal, something other than that. If all that can be
+said is `_`, the error asks for a catch-all arm, `_` or a name.
 
-A `match` on an integer is exhaustive if the integer and range patterns
-of its arms, those at the top and not inside another pattern, leave no
-integer of its type out: `..<0`, `0` and `1...` cover an `Int64`, and
-`...127` and `128...` a `U8`. If they leave some out and one of them is a
-range, the error names the least: `` `match` does not cover `0` ``; if none
-is a range, it asks for a catch-all arm. A `match` on a `Byte` is the
-same, by the Bytes' numbers: `..<'\x80'` and `'\x80'...` cover it.
+Integers are covered if the integer and range patterns leave none of the type
+out: `..<0`, `0` and `1...` cover an `Int64`, and `...127` and `128...` a
+`U8`. If they leave some out and one of them is a range, the error names the
+least: `` `match` does not cover `0` ``. `Byte`s are the same, by their
+numbers: `..<'\x80'` and `'\x80'...` cover them. No list of literals covers
+`Bytes` or a `Text`.
 
-A tuple pattern whose members are all names, `_` or such tuple patterns
-fits every tuple, so it is a catch-all, and it counts as a name inside a
-choice's pattern: `.some((a, b))` and `nil` cover an optional tuple.
-Any other `match` on a tuple needs a catch-all arm.
+The work this takes can grow as a power of the number of arms. A `match` that
+would take too much of it, which no ordinary one does, is asked for a
+catch-all arm, whether it needs one or not. How much is too much is the same
+on every machine, and a catch-all arm is always seen.
 
 A choice with named fields can also be matched with a pattern for each
 field in the order declared, or as `.choice` alone, which looks at none.
@@ -1755,9 +1758,8 @@ and are not looked at: `.record(of, fields)` fits a `Value.record`, whose
 `names` has one. A field added with a default so keeps the patterns
 written before it; one without a default must still be matched.
 
-There are no patterns for floats, `Bytes`, arrays or structs, and a tuple
-pattern has no names for its members; a value of type
-`Bytes` cannot be matched on at all.
+There are no patterns for floats, arrays or structs, and a tuple pattern has
+no names for its members.
 
 ## Function values
 

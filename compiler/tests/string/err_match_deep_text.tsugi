@@ -1,0 +1,10 @@
+// No list of literals has every Text in it, inside a choice either.
+let f(a:Text?, b:Bool):Int64 {
+  match (a, b) {
+    (.some("yes"), _) => 1,
+    (.some(_), true) => 2,
+    (nil, _) => 3,
+  }
+}
+
+let main() { say("0: ", f("no", true)) }

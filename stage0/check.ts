@@ -399,6 +399,9 @@ const UNARY_OPS: Record<string, string> = {
 // it is kept, not worked out.
 const COUNT = "count";
 const INT_MAX = 9223372036854775807n;
+// How many rows of patterns are looked at to tell whether a `match` covers
+// everything, before it is asked for a catch-all arm.
+const MATCH_STEPS = 100000;
 
 let metaCount = 0;
 
@@ -739,6 +742,26 @@ function sameFn(
     vars: f.vars,
   });
   return unify(typed(got, theirs), typed(wanted, ours));
+}
+
+// A pattern that is a name or `_`, which fits anything.
+function nameOnly(p: Pattern): boolean {
+  return p.k === "wild" || p.k === "bind";
+}
+
+// A pattern that fits anything. A tuple of such fits any tuple.
+function fitsAll(p: Pattern): boolean {
+  return nameOnly(p) || (p.k === "tuple" && p.args.every(fitsAll));
+}
+
+// The choice `c` as a pattern, with `args` for its fields: `.some(_)`. Of
+// fields with names, only those that are more than `_`.
+function choiceShown(c: CtorInfo, args: string[]): string {
+  const name = c.short === "nil" ? "nil" : "." + c.short;
+  const shown = c.names === undefined
+    ? args
+    : args.flatMap((a, i) => a === "_" ? [] : [c.names![i] + ": " + a]);
+  return shown.length === 0 ? name : name + "(" + shown.join(", ") + ")";
 }
 
 // What a subscript takes, as an error says it.
@@ -8899,71 +8922,140 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
 
-  // Deliberately shallow: an arm counts toward coverage only if everything
-  // below its top-level constructor is a binding or wildcard. Nested matches
-  // that are exhaustive in a cleverer way need a catch-all arm for now.
+  // Fails unless the arms fit every value of `ty`, and names a value that
+  // none of them fits.
   function exhaustive(pos: Pos, arms: Arm[], ty: Type) {
-    // A tuple of patterns that fit anything fits any tuple.
-    const open = (p: Pattern): boolean =>
-      p.k === "wild" || p.k === "bind" ||
-      (p.k === "tuple" && p.args.every(open));
-    if (arms.some((a) => open(a.pat))) return;
-    // No list of literals has every Text in it.
-    if (ty.k === "adt" && !isTupleName(ty.name) && ty.name !== STRING) {
-      for (const c of info.adts.get(ty.name)!.ctors) {
-        const covered = arms.some((a) =>
-          a.pat.k === "ctor" && a.pat.ctor === c.name && a.pat.args.every(open)
+    const steps = { left: MATCH_STEPS };
+    const lacking = missing(arms.map((a) => [a.pat]), [ty], pos, steps);
+    if (lacking === undefined) return;
+    if (steps.left < 0 || lacking[0] === "_") {
+      fail(pos, "`match` on " + showType(ty) + " needs a catch-all arm");
+    }
+    fail(pos, "`match` does not cover `" + lacking[0] + "`");
+  }
+
+  // Values of the types `tys`, one of each and as patterns, that together
+  // fit no row of patterns, or undefined if there are none. The first
+  // column is split by what its patterns ask, and the rows that are left
+  // for each part are looked at without it. This can take time that grows
+  // as a power of the rows: when no `steps` are left, any value will do.
+  function missing(
+    rows: Pattern[][],
+    tys: Type[],
+    pos: Pos,
+    steps: { left: number },
+  ): string[] | undefined {
+    steps.left -= rows.length + 1;
+    if (steps.left < 0 || rows.length === 0) return tys.map(() => "_");
+    // A row that fits anything leaves nothing out.
+    if (rows.some((r) => r.every(fitsAll))) return undefined;
+    const ty = opened(tys[0]);
+    const rest = tys.slice(1);
+    const head = rows.find((r) => !nameOnly(r[0]))?.[0];
+    // The rows that look at `n` parts of the first value, `parts` of each,
+    // in place of it; one that does not fit has none.
+    const split = (n: number, parts: (p: Pattern) => Pattern[] | undefined) => {
+      const out: Pattern[][] = [];
+      for (const r of rows) {
+        const args = nameOnly(r[0])
+          ? Array.from({ length: n }, (): Pattern => ({ k: "wild", pos }))
+          : parts(r[0]);
+        if (args !== undefined) out.push([...args, ...r.slice(1)]);
+      }
+      return out;
+    };
+    if (head === undefined || head.k === "str") {
+      // No list of literals has every Text or all Bytes in it.
+      const found = missing(split(0, () => undefined), rest, pos, steps);
+      return found && ["_", ...found];
+    }
+    if (head.k === "tuple") {
+      const n = head.args.length;
+      const found = missing(
+        split(n, (p) => p.k === "tuple" ? p.args : undefined),
+        [...(ty as Type & { k: "adt" }).args, ...rest],
+        pos,
+        steps,
+      );
+      if (found === undefined) return undefined;
+      const args = found.slice(0, n);
+      return [
+        args.every((a) => a === "_") ? "_" : "(" + args.join(", ") + ")",
+        ...found.slice(n),
+      ];
+    }
+    if (head.k === "ctor") {
+      const { name, args } = ty as Type & { k: "adt" };
+      const adt = info.adts.get(name)!;
+      const env = bind(adt.params, args);
+      for (const c of adt.ctors) {
+        const n = c.fields.length;
+        const found = missing(
+          split(
+            n,
+            (p) => p.k === "ctor" && p.ctor === c.name ? p.args : undefined,
+          ),
+          [...c.fields.map((f) => subst(f, env)), ...rest],
+          pos,
+          steps,
         );
-        if (!covered) {
-          fail(
-            pos,
-            "`match` does not cover `" + (c.short === "nil" ? "" : ".") +
-              c.short + "`",
-          );
+        if (found !== undefined) {
+          return [choiceShown(c, found.slice(0, n)), ...found.slice(n)];
         }
       }
-      return;
+      return undefined;
     }
-    if (ty.k === "int" || ty.k === "sized" || ty.k === "byte") {
-      // The integers each arm covers, from the least of the type up: of a
-      // Byte, its number.
-      const byte = ty.k === "byte";
-      const [least, most] = byte ? [0n, 255n] : intRange(ty);
-      const spans: [bigint, bigint][] = [];
-      for (const a of arms) {
-        const p = a.pat;
-        if (p.k === "int") {
-          const n = BigInt(p.text);
-          if (n >= least && n <= most) spans.push([n, n]);
-        } else if (p.k === "range") {
-          const hi = p.hi === undefined ? most : BigInt(p.hi);
-          spans.push([
-            p.lo === undefined ? least : BigInt(p.lo),
-            p.closed ? hi : hi - 1n,
-          ]);
-        }
-      }
-      let next = least;
-      for (;;) {
-        const span = spans.find(([lo, hi]) => lo <= next && next <= hi);
-        if (span === undefined) break;
-        if (span[1] === most) return;
-        next = span[1] + 1n;
-      }
-      if (arms.some((a) => a.pat.k === "range")) {
-        const lacking = byte ? byteText(Number(next)) : next;
-        fail(pos, "`match` does not cover `" + lacking + "`");
-      }
-    }
-    if (ty.k === "bool") {
+    if (head.k === "bool") {
       for (const v of [true, false]) {
-        if (!arms.some((a) => a.pat.k === "bool" && a.pat.value === v)) {
-          fail(pos, "`match` does not cover `" + v + "`");
-        }
+        const found = missing(
+          split(0, (p) => p.k === "bool" && p.value === v ? [] : undefined),
+          rest,
+          pos,
+          steps,
+        );
+        if (found !== undefined) return [String(v), ...found];
       }
-      return;
+      return undefined;
     }
-    fail(pos, "`match` on " + showType(ty) + " needs a catch-all arm");
+    // Integers, from the least of the type up, and of a Byte its number.
+    // Between one start of a span and the next all are alike.
+    const byte = ty.k === "byte";
+    const [least, most] = byte ? [0n, 255n] : intRange(ty);
+    const spanOf = (p: Pattern): [bigint, bigint] => {
+      if (p.k === "int") return [BigInt(p.text), BigInt(p.text)];
+      if (p.k !== "range") return [least, most];
+      const hi = p.hi === undefined ? most : BigInt(p.hi);
+      return [
+        p.lo === undefined ? least : BigInt(p.lo),
+        p.closed ? hi : hi - 1n,
+      ];
+    };
+    const starts = [least];
+    for (const r of rows) {
+      const [lo, hi] = spanOf(r[0]);
+      if (lo > least && lo <= most) starts.push(lo);
+      if (hi >= least && hi < most) starts.push(hi + 1n);
+    }
+    starts.sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+    const ranged = rows.some((r) => r[0].k === "range");
+    for (const [i, n] of starts.entries()) {
+      if (i > 0 && n === starts[i - 1]) continue;
+      let bare = true;
+      const fits = split(0, (p) => {
+        const [lo, hi] = spanOf(p);
+        if (n < lo || n > hi) return undefined;
+        bare = false;
+        return [];
+      });
+      const found = missing(fits, rest, pos, steps);
+      if (found !== undefined) {
+        const shown = byte ? byteText(Number(n)) : String(n);
+        return [bare && !ranged ? "_" : shown, ...found];
+      }
+      // The rows that fit any integer do for the rest of them too.
+      if (bare) return undefined;
+    }
+    return undefined;
   }
 
   for (let i = 0; i < f.params.length; i++) {

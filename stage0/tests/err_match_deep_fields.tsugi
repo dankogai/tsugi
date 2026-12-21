@@ -1,0 +1,13 @@
+recursive union Node {
+  .leaf(value:I64),
+  .call(name:Bytes, args:[Node], last:Bool = false),
+}
+
+let f(a:Node):I64 {
+  match a {
+    .leaf => 1,
+    .call(last: true) => 2,
+  }
+}
+
+let main() { say(f(.leaf(1))) }

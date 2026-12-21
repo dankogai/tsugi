@@ -1,0 +1,12 @@
+enum Light { .red, .green, .blue }
+
+let f(a:Light, b:Light):I64 {
+  match (a, b) {
+    (.red, _) => 1,
+    (_, .red) => 2,
+    (.green, .green) => 3,
+    (.blue, _) => 4,
+  }
+}
+
+let main() { say(f(.red, .red)) }

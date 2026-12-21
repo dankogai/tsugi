@@ -1,0 +1,1 @@
+err_match_deep_choice.tsugi:2:3: error: `match` does not cover `.some((_, true))`

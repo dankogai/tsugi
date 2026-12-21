@@ -1,0 +1,1 @@
+err_match_deep_tuple.tsugi:4:3: error: `match` does not cover `(.green, .blue)`

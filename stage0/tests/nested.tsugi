@@ -52,8 +52,7 @@ let show(t:Tree) {
   }
 }
 
-// Second element, or -1; the catch-all is required by the shallow
-// exhaustiveness check.
+// Second element, or -1.
 let second(l:List):I64 {
   match l {
     .cons(_, .cons(x, _)) => x,

@@ -62,8 +62,8 @@ golden tests there. What is left before stage0 can go:
 - More of `Text`: a literal for a `Character`, and a way of keeping where a
   character is, so that `s[n]` need not walk.
 - Struct patterns in `match`.
-- Full exhaustiveness checking. Nested patterns currently need a catch-all
-  arm.
+- An arm of a `match` that is never reached, because those before it take all
+  it fits, is not told of.
 - More of [JavaScript modules](documents/JavaScript.md): `T?` for what
   may be `null` or `undefined`; a `Result` for a function that throws or
   a Promise that is rejected, which now end the program; a function of
@@ -107,8 +107,8 @@ golden tests there. What is left before stage0 can go:
 - A `BigInt` as a pattern of `match` and as the end of a range; and a
   quotient and decimal text of very large ones in less than the square
   of their size.
-- A fast path for reading floats, as there is for printing them: it is
-  exact but does long arithmetic every time.
+- A fast path for reading floats of some 17 digits, or with large exponents,
+  as there is for printing them: they are exact, but by long arithmetic.
 - More of the [vectors](documents/Vector.md): converting one shape to
   another, lane by lane and bit for bit; comparing lane by lane into a
   mask, and choosing by one; the functions of the floats, `sqrt`, `abs`,

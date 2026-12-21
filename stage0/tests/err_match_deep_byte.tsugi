@@ -1,0 +1,9 @@
+let f(a:Byte?):I64 {
+  match a {
+    .some('a'...) => 1,
+    .some(..<'`') => 2,
+    nil => 3,
+  }
+}
+
+let main() { say(f(nil)) }

@@ -5,6 +5,21 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.4.4, not released yet
+
+No program has to be changed.
+
+### Changed
+
+- **A `match` whose arms cover everything is accepted, however deep its
+  patterns go.** `.some(.some(x))`, `.some(nil)` and `nil` cover an
+  `I64??`, and `(true, _)`, `(_, true)` and `(false, false)` two `Bool`s.
+  An arm used to count only if all inside its choice was a name or `_`, and
+  a tuple always needed a catch-all arm.
+- The error for a `match` that leaves something out names it as a pattern
+  that can be put in as an arm: `` `match` does not cover
+  `(.green, .blue)` ``, and `.circle(_)` where it said `.circle`.
+
 ## 0.4.3, 2026-12-21
 
 No program has to be changed, unless it gives `Option` a `map` or a

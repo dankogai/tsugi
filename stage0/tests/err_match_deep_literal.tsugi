@@ -1,0 +1,10 @@
+union Shape { .circle(I64), .empty }
+
+let f(a:Shape):I64 {
+  match a {
+    .circle(0) => 1,
+    .empty => 2,
+  }
+}
+
+let main() { say(f(.empty)) }

@@ -89,7 +89,7 @@ let both(a:I64?, b:I64?):I64 {
     (.some(x), .some(y)) => x + y,
     (.some(x), nil) => x,
     (nil, .some(y)) => y,
-    _ => 0,
+    (nil, nil) => 0,
   }
 }
 
@@ -112,8 +112,9 @@ let main() {
 ```
 
 `(p, q)` is a pattern in `match` and `if let`. One made only of names and
-`_` fits every tuple; any other `match` on a tuple needs a catch-all arm.
-A tuple pattern has no names for its members.
+`_` fits every tuple. Without the arm `(nil, nil)` above, the compiler says
+so: `` `match` does not cover `(nil, nil)` ``. A tuple pattern has no names
+for its members.
 
 ## Comparing and printing
 

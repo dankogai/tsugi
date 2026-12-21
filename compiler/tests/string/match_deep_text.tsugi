@@ -1,0 +1,16 @@
+// Literals of Text below a choice, whose arms cover everything together.
+let f(a:Result<Text, Text>, b:Bool):Text {
+  match (a, b) {
+    (.ok("yes"), true) => "a",
+    (.ok("yes"), false) => "b",
+    (.ok(_), true) => "c",
+    (.ok(x), false) => x,
+    (.err(x), _) => "error: " ++ x,
+  }
+}
+
+let main() {
+  say("0: ", f(.ok("yes"), true), " ", f(.ok("yes"), false))
+  say("1: ", f(.ok("no"), true), " ", f(.ok("no"), false))
+  say("2: ", f(.err("bad"), true))
+}

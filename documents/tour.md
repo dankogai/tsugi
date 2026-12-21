@@ -400,8 +400,9 @@ says which union is meant, name it: `let s = Shape.circle(2)`. In a
 pattern the dot alone always does, because the type of what is matched is
 known. [union.md](union.md) has the whole story.
 
-`match` must cover every case, and the compiler says which one is missing.
-Patterns nest, and can hold literals, names to bind, and `_` for "anything":
+`match` must cover every case, and the compiler says which one is missing,
+however deep: `` `match` does not cover `.some(nil)` ``. Patterns nest, and
+can hold literals, names to bind, and `_` for "anything":
 
 ```typescript
 recursive union Expr {

@@ -9299,41 +9299,23 @@ let fits(text:Bytes, t:ast.Type):Bool {
   }
 }
 
-// The least integer of `t` that no arm\'s integer or range covers, as
-// `patternKey` has it, or nil if they cover them all.
-let integerGap(arms:[ast.Arm], t:ast.Type):I64? {
+// The least and the greatest integer of `t` that `p` fits, as `patternKey`
+// has them, or nil if it fits none, as an integer that is not of `t` does.
+let spanOf(p:ast.Pattern, t:ast.Type):(I64, I64)? {
   let (least, most) = keyRange(t)
-  var spans:[(I64, I64)] = []
-  for a in arms {
-    match a.pat.node {
-      .intPat(text: text) => {
-        if fits(text, t) {
-          let n = patternKey(text, t)
-          spans.push((n, n))
-        }
-      }
-      .rangePat(lo, hi, closed, _) => {
-        let from = if let x = lo { patternKey(x, t) } else { least }
-        var to = if let x = hi { patternKey(x, t) } else { most }
-        if !closed { to -= 1 }
-        spans.push((from, to))
-      }
-      _ => {}
+  match p.node {
+    .intPat(text: text) => {
+      if !fits(text, t) { return nil }
+      let n = patternKey(text, t)
+      (n, n)
     }
-  }
-  var next = least
-  while true {
-    var found = false
-    for (from, to) in spans {
-      if from <= next && next <= to && !found {
-        if to == most { return nil }
-        next = to + 1
-        found = true
-      }
+    .rangePat(lo, hi, closed, _) => {
+      let from = if let x = lo { patternKey(x, t) } else { least }
+      let to = if let x = hi { patternKey(x, t) } else { most }
+      (from, if closed { to } else { to - 1 })
     }
-    if !found { return .some(next) }
+    _ => (least, most),
   }
-  nil
 }
 
 // An integer of `t` that `patternKey` gave, as it is written.
@@ -9351,6 +9333,10 @@ let keyText(key:I64, t:ast.Type):Bytes {
   }
   key.toText().bytes
 }
+
+// How many rows of patterns are looked at to tell whether a `match` covers
+// everything, before it is asked for a catch-all arm.
+let matchSteps = 100000
 
 // Set while the literal after a `-` is looked at.
 var negated = false
@@ -12806,6 +12792,55 @@ let open(p:ast.Pattern):Bool {
     .tuplePat(args) => allOpen(args),
     _ => false,
   }
+}
+
+// A pattern that is a name or `_`, which fits anything.
+let nameOnly(p:ast.Pattern):Bool {
+  match p.node {
+    .wildPat => true,
+    .bindPat => true,
+    _ => false,
+  }
+}
+
+// The choice `c` as a pattern, with `args` for its fields: `.some(_)`. Of
+// fields with names, only those that are more than `_`.
+let choiceShown(c:CtorInfo, args:[Bytes]):Bytes {
+  let name = if c.short == \'nil\' { c.short } else { \'.\' ++ c.short }
+  var shown = args
+  if c.names.count > 0 {
+    shown = []
+    for i in 0 ..< args.count {
+      if args[i] != \'_\' { shown.push(c.names[i] ++ \': \' ++ args[i]) }
+    }
+  }
+  if shown.count == 0 { return name }
+  name ++ \'(\' ++ shown.joined(separator: \', \') ++ \')\'
+}
+
+// `n` patterns `_`.
+let anything(n:I64, pos:ast.Pos):[ast.Pattern] {
+  array(n) { _ in ast.pattern(pos: pos, node: .wildPat) }
+}
+
+// The rows of patterns that look at `n` parts of the first value, `parts`
+// of each, in place of it; one that does not fit has none.
+let split(
+  rows:[[ast.Pattern]],
+  n:I64,
+  pos:ast.Pos,
+  parts:(ast.Pattern):[ast.Pattern]?,
+):[[ast.Pattern]] {
+  var out:[[ast.Pattern]] = []
+  for r in rows {
+    let rest = r.slice(1, r.count)
+    if nameOnly(r[0]) {
+      out.push(anything(n, pos) ++ rest)
+    } else if let args = parts(r[0]) {
+      out.push(args ++ rest)
+    }
+  }
+  out
 }
 
 // What a type\'s function of this name is called when it is there twice.
@@ -20036,86 +20071,159 @@ os),
     }
   }
 
-  // Deliberately shallow: an arm counts toward coverage only if everything
-  // below its top-level constructor is a binding or wildcard. Nested matches
-  // that are exhaustive in a cleverer way need a catch-all arm for now.
+  // Fails unless the arms fit every value of `ty`, and names a value that
+  // none of them fits.
   let .exhaustive(pos:ast.Pos, arms:[ast.Arm], ty:ast.Type) {
-    for a in arms {
-      if open(a.pat) { return }
-    }
-    let tuple = ast.isTuple(ty)
-    match ty {
-      .adtTy(name, _, _) => {
-        // No list of literals has every Text in it.
-        if tuple || name == stringName {
-          ast.fail(
-            pos,
-            \'`match` on \' ++ ast.showType(ty) ++ \' needs a catch-all arm\',
-          )
-        }
-        for c in ast.sure(.info.adts[name]).ctors {
-          var covered = false
-          for a in arms {
-            match a.pat.node {
-              .ctorPat(args: args, ctor: ctor) => {
-                if ctor == c.name && allOpen(args) { covered = true }
-              }
-              _ => {}
-            }
-          }
-          if !covered {
-            let dot = if c.short == \'nil\' { \'\' } else { \'.\' }
-            ast.fail(
-              pos,
-              \'`match` does not cover `\' ++ dot ++ c.short ++ \'`\',
-            )
-          }
-        }
-      }
-      .boolTy => {
-        for v in [true, false] {
-          var covered = false
-          for a in arms {
-            match a.pat.node {
-              .boolPat(value) => {
-                if value == v { covered = true }
-              }
-              _ => {}
-            }
-          }
-          if !covered {
-            ast.fail(pos, \'`match` does not cover `\' ++ v.toText().bytes ++ \
-\'`\')
-          }
-        }
-      }
-      _ => {
-        let k = ast.kind(ty)
-        if k == \'int\' || k == \'sized\' || k == \'byte\' {
-          // The integers each arm covers, from the least of the type up:
-          // of a Byte, its number.
-          if let gap = integerGap(arms, ty) {
-            for a in arms {
-              match a.pat.node {
-                .rangePat => {
-                  let text = if k == \'byte\' { ast.byteText(gap) } else {
-                    keyText(gap, ty)
-                  }
-                  ast.fail(pos, \'`match` does not cover `\' ++ text ++ \'`\')
-                }
-                _ => {}
-              }
-            }
-          } else {
-            return
-          }
-        }
+    var left = matchSteps
+    if let lacking = .missing(arms.map { [$0.pat] }, [ty], pos, var left) {
+      if left < 0 || lacking[0] == \'_\' {
         ast.fail(
           pos,
           \'`match` on \' ++ ast.showType(ty) ++ \' needs a catch-all arm\',
         )
       }
+      ast.fail(pos, \'`match` does not cover `\' ++ lacking[0] ++ \'`\')
     }
+  }
+
+  // Values of the types `tys`, one of each and as patterns, that together
+  // fit no row of patterns, or nil if there are none. The first column is
+  // split by what its patterns ask, and the rows that are left for each
+  // part are looked at without it. This can take time that grows as a power
+  // of the rows: when no steps are `left`, any value will do.
+  let .missing(
+    rows:[[ast.Pattern]],
+    tys:[ast.Type],
+    pos:ast.Pos,
+    var left:I64,
+  ):[Bytes]? {
+    left -= rows.count + 1
+    if left < 0 || rows.count == 0 { return tys.map { _ in \'_\' } }
+    // A row that fits anything leaves nothing out.
+    for r in rows {
+      if allOpen(r) { return nil }
+    }
+    let ty = ast.opened(tys[0])
+    let rest = tys.slice(1, tys.count)
+    var head = rows[0][0]
+    for r in rows {
+      if nameOnly(head) { head = r[0] }
+    }
+    match head.node {
+      .tuplePat(args) => {
+        let n = args.count
+        let inner = split(rows, n, pos) { p in
+          match p.node {
+            .tuplePat(args) => args,
+            _ => nil,
+          }
+        }
+        if let found = .missing(inner, argsOf(ty) ++ rest, pos, var left) {
+          let args = found.slice(0, n)
+          let shown = if args.every({ $0 == \'_\' }) { \'_\' } else {
+            \'(\' ++ args.joined(separator: \', \') ++ \')\'
+          }
+          return [shown] ++ found.slice(n, found.count)
+        }
+        nil
+      }
+      .ctorPat(adt: name) => {
+        let adt = ast.sure(.info.adts[name])
+        let env = ast.bind(adt.params, argsOf(ty))
+        for c in adt.ctors {
+          let n = c.fields.count
+          let inner = split(rows, n, pos) { p in
+            match p.node {
+              .ctorPat(args: args, ctor: ctor) =>
+                ctor == c.name ? args : nil,
+              _ => nil,
+            }
+          }
+          let types = c.fields.map { ast.subst($0, env) }
+          if let found = .missing(inner, types ++ rest, pos, var left) {
+            return [choiceShown(c, found.slice(0, n))] ++
+              found.slice(n, found.count)
+          }
+        }
+        nil
+      }
+      .boolPat => {
+        for v in [true, false] {
+          let inner = split(rows, 0, pos) { p in
+            match p.node {
+              .boolPat(value) => value == v ? [] : nil,
+              _ => nil,
+            }
+          }
+          if let found = .missing(inner, rest, pos, var left) {
+            return [v.toText().bytes] ++ found
+          }
+        }
+        nil
+      }
+      .intPat => .missingInteger(rows, ty, rest, pos, var left),
+      .rangePat => .missingInteger(rows, ty, rest, pos, var left),
+      _ => {
+        // Names alone, or literals: no list of them has every Text or all
+        // Bytes in it.
+        let inner = split(rows, 0, pos) { _ in nil }
+        if let found = .missing(inner, rest, pos, var left) {
+          return [\'_\'] ++ found
+        }
+        nil
+      }
+    }
+  }
+
+  // The same, where the first value is an integer, or a Byte, by its
+  // number. Between one start of a span and the next all are alike.
+  let .missingInteger(
+    rows:[[ast.Pattern]],
+    ty:ast.Type,
+    rest:[ast.Type],
+    pos:ast.Pos,
+    var left:I64,
+  ):[Bytes]? {
+    let (least, most) = keyRange(ty)
+    var starts = [least]
+    var ranged = false
+    for r in rows {
+      match r[0].node {
+        .rangePat => { ranged = true }
+        _ => {}
+      }
+      if let .some((lo, hi)) = spanOf(r[0], ty) {
+        if lo > least { starts.push(lo) }
+        if hi < most { starts.push(hi + 1) }
+      }
+    }
+    starts.sort()
+    for i in 0 ..< starts.count {
+      let n = starts[i]
+      if i > 0 && n == starts[i - 1] { continue }
+      var bare = true
+      var inner:[[ast.Pattern]] = []
+      for r in rows {
+        if let .some((lo, hi)) = spanOf(r[0], ty) {
+          if lo <= n && n <= hi {
+            inner.push(r.slice(1, r.count))
+            if !nameOnly(r[0]) { bare = false }
+          }
+        }
+      }
+      if let found = .missing(inner, rest, pos, var left) {
+        let shown = if bare && !ranged { \'_\' } else if ast.kind(ty) == \'byte\
+\' {
+          ast.byteText(n)
+        } else {
+          keyText(n, ty)
+        }
+        return [shown] ++ found
+      }
+      // The rows that fit any integer do for the rest of them too.
+      if bare { return nil }
+    }
+    nil
   }
 
   // The function\'s own parameters and body, and then everything that had

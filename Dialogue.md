@@ -2485,3 +2485,21 @@ and `flatMap`.
 of its own on `Option` or `Result` has to be changed, as the changelog
 says at its head. The slides were made again, and the tour in Japanese
 has the new example of optionals.
+
+"Write words as Text in the tour, and keep Bytes for bytes" was the work of
+the session that looks after the site, in the tour and then in the other
+documents: `'...'` had been written for words since before tsugi had `Text`
+literals.
+
+"What's left for the next version?" Nothing was owed, so it was a choice, and
+Dan took the one offered: "Write the plan", for `match` to know when it is
+complete and for patterns of structs, and then "Start". The check had been
+shallow since the first day, and said so: an arm counted only if there was
+nothing but names inside its choice. Now it looks for a value that no arm
+fits, splitting the arms by what their patterns ask, as Rust and OCaml do. It
+was first tried in a copy of stage0, which showed that a tuple of 32 Bools
+could keep it busy for half a minute; so it gives up after 100,000 rows and
+asks for a catch-all arm, and a row of names alone ends the search, by which
+all that was accepted still is. Both compilers were given 3,000 matches made
+at random on small types, with every value tried against the arms, and were
+right about each, and about each value they named.

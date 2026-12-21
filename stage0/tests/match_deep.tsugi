@@ -1,0 +1,130 @@
+// A `match` whose arms cover everything, below its choices too, needs no
+// catch-all arm.
+enum Light { .red, .green, .blue }
+
+recursive union Expr {
+  .num(I64),
+  .neg(Expr),
+  .add(left:Expr, right:Expr),
+}
+
+let twice(a:I64??):I64 {
+  match a {
+    .some(.some(x)) => x,
+    .some(nil) => -1,
+    nil => -2,
+  }
+}
+
+let result(a:Result<I64?, Bytes>):I64 {
+  match a {
+    .ok(.some(x)) => x,
+    .ok(nil) => 0,
+    .err(_) => -1,
+  }
+}
+
+let both(a:Bool, b:Bool):I64 {
+  match (a, b) {
+    (true, _) => 1,
+    (false, true) => 2,
+    (false, false) => 3,
+  }
+}
+
+// No arm fits every tuple, nor is there one for each first member.
+let lights(a:Light, b:Light):I64 {
+  match (a, b) {
+    (.red, _) => 1,
+    (_, .red) => 2,
+    (.green, .green) => 3,
+    (.blue, .green) => 4,
+    (_, .blue) => 5,
+  }
+}
+
+let sign(a:I64?):I64 {
+  match a {
+    .some(..<0) => -1,
+    .some(0) => 0,
+    .some(1...) => 1,
+    nil => 2,
+  }
+}
+
+let byte(a:Byte, b:Bool):Bytes {
+  match (a, b) {
+    ('a'...'z', true) => 'small',
+    (_, false) => 'no',
+    (..<'a', _) => 'before',
+    ('b'..., _) => 'after',
+    ('a', true) => 'never',
+  }
+}
+
+// A recursive union is looked into only as deep as the arms do.
+let simple(e:Expr):Expr {
+  match e {
+    .neg(.neg(x)) => simple(x),
+    .neg(.num(n)) => .num(-n),
+    .neg(.add(l, r)) => .add(simple(.neg(l)), simple(.neg(r))),
+    .add(.num(0), r) => simple(r),
+    .add(left: l) => l,
+    .num(_) => e,
+  }
+}
+
+let show(e:Expr):Bytes {
+  match e {
+    .num(n) => n.toText().bytes,
+    .neg(x) => '-(' ++ show(x) ++ ')',
+    .add(l, r) => show(l) ++ '+' ++ show(r),
+  }
+}
+
+// Every value of a small type may be written out.
+let small(a:(U8, Bool)?):I64 {
+  match a {
+    .some((0...127, true)) => 1,
+    .some((128..., true)) => 2,
+    .some((n, false)) => I64(n),
+    nil => 0,
+  }
+}
+
+// Literals leave something out, which a name in the same place takes.
+let word(a:Bytes, b:Bool):I64 {
+  match (a, b) {
+    ('yes', true) => 1,
+    ('yes', false) => 2,
+    (_, true) => 3,
+    (w, false) => w.count,
+  }
+}
+
+let generic<T>(a:T?, b:T?):I64 {
+  match (a, b) {
+    (.some(_), .some(_)) => 2,
+    (.some(_), nil) => 1,
+    (nil, .some(_)) => 1,
+    (nil, nil) => 0,
+  }
+}
+
+let main() {
+  say(twice(.some(.some(5))), ' ', twice(.some(nil)), ' ', twice(nil))
+  say(result(.ok(7)), ' ', result(.ok(nil)), ' ', result(.err('x')))
+  say(both(true, false), both(false, true), both(false, false))
+  for a in [Light.red, .green, .blue] {
+    say(lights(a, .red), lights(a, .green), lights(a, .blue))
+  }
+  say(sign(-3), ' ', sign(0), ' ', sign(9), ' ', sign(nil))
+  say(byte('c', true), ' ', byte('c', false), ' ', byte('A', true))
+  say(byte('~', true))
+  say(show(simple(.neg(.add(.num(1), .neg(.num(2)))))))
+  say(show(simple(.add(.num(0), .neg(.neg(.num(3)))))))
+  say(small((3, true)), ' ', small((200, true)), ' ', small((200, false)))
+  say(word('yes', true), word('yes', false), word('no', true), word('', false))
+  let none:I64? = nil
+  say(generic(1, 2), generic(1, nil), generic(none, nil))
+}

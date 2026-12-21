@@ -141,6 +141,10 @@ let main() {
 1: 1
 ```
 
+Covering them all is looked at as deep as the patterns go. Without the arm
+`.add(a, b)` the error is `` `match` does not cover `.add(.num(_), _)` ``,
+where the `_` of `.num` is a number other than the `0` that has an arm.
+
 A union may refer to itself, as `Expr` does, and to types declared later.
 
 ## Named fields

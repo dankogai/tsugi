@@ -1,0 +1,9 @@
+let f(a:(I64, Bool)?):I64 {
+  match a {
+    .some((1, true)) => 1,
+    .some((_, false)) => 2,
+    nil => 3,
+  }
+}
+
+let main() { say(f(nil)) }

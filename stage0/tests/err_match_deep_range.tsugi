@@ -1,0 +1,10 @@
+let f(a:U8?, b:Bool):I64 {
+  match (a, b) {
+    (.some(..<10), _) => 1,
+    (.some(11...), true) => 2,
+    (_, false) => 3,
+    (nil, _) => 4,
+  }
+}
+
+let main() { say(f(nil, true)) }

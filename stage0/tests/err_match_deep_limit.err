@@ -1,0 +1,1 @@
+err_match_deep_limit.tsugi:6:3: error: `match` on ((Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool), (Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool), (Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool), (Bool, Bool, Bool, Bool, Bool, Bool, Bool, Bool)) needs a catch-all arm

@@ -1,0 +1,26 @@
+// Numbers JSON reads: those of 15 digits or fewer by a quick way, the
+// rest the long way, each read to the same Float64, as its bits show.
+let texts = [
+  '0', '-0', '7', '-7', '0.5', '-0.25', '0.1', '0.3', '1.7976931348623',
+  '123456789012345', '-999999999999999', '1234567890123456',
+  '0.000000000000001', '0.00000000000001', '3.14159265358979',
+  '9007199254740993', '1e3', '1.5E-3', '2.5e+2', '100.0', '42.',
+  '.5', '+5', '-.75', '0x1F', 'Infinity', '-Infinity', 'NaN',
+  '[1, 2.5, -3, 0.1]', '{"a": 0.7, "b": -12}',
+]
+for t in texts {
+  let v = JSON::parse(t)
+  var bits = ''
+  match v {
+    .number(x) => { bits = ' ' ++ x.toBits().toText(radix: 16).bytes }
+    _ => {}
+  }
+  print(t, ' => ', JSON::stringify(v), bits, '\n')
+}
+let strict = JSON::parse(
+  '[0, -0, 1.25, 12345678901234567890, 5e-324]',
+  strict: true,
+)
+print(JSON::stringify(strict), '\n')
+let bad = JSON::parse('[01]', strict: true)
+match bad { .error(_) => { print('an error\n') } _ => { print('no error\n') } }

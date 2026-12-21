@@ -155,8 +155,8 @@ way took.
 | binarytrees | 287 ms | 0.4x | 0.2x | 1.8x | 0.6x | 1.2x | 0.4x | 7.4x | 6.5x | 14x |
 | sort | 89 ms | 3.0x | 1.6x | 1.2x | 0.8x | 0.1x | 4.5x | 6.3x | 2.6x | 4.4x |
 | wordcount | 45 ms | 7.4x | 7.5x | 10x | 2.0x | 1.3x | 9.8x | 39x | 33x | 33x |
-| json | 216 ms | 4.8x | 2.1x | 4.3x | 1.8x | 0.7x | 0.4x | 3.8x | 1.7x | 37x |
-| sieve | 202 ms | 3.5x | 2.6x | 1.8x | 1.0x | 1.0x | 1.3x | 1.1x | 25x | 66x |
+| json | 241 ms | 2.1x | 1.2x | 4.3x | 1.8x | 0.7x | 0.4x | 3.8x | 1.7x | 37x |
+| sieve | 198 ms | 2.3x | 1.7x | 1.8x | 1.0x | 1.0x | 1.3x | 1.1x | 25x | 66x |
 | spectralnorm | 46 ms | 3.8x | 1.7x | 1.2x | 1.0x | 0.7x | 1.6x | 81x | 99x | 175x |
 | mandelbrot | 56 ms | 1.1x | 1.1x | 1.0x | 1.0x | 1.0x | 1.1x | 102x | 53x | 67x |
 | fannkuch | 147 ms | 2.5x | 1.4x | 1.2x | 1.1x | 1.1x | 1.4x | 23x | 53x | 63x |
@@ -194,7 +194,8 @@ made to ask no more whether anything else holds `a`, at `nbody` after
 `wordcount` after a count found was put in place, at `regex` after a
 search was made to try only where a match can begin, and at
 `stringbuild` after a number's decimal digits were made to be written
-by the runtime.
+by the runtime, and at `json` and `sieve` after an array of Bool, Byte
+or a smaller integer was made to keep each in as few bytes as hold it.
 
 Times of one run and the next differ by as much as a fifth: an earlier
 run had `fib` at 150 ms in C and 540 ms in wasmtime. V8 runs every task
@@ -288,6 +289,16 @@ runs between them, and 2.6 otherwise.
   `for (k, v) in m` counts through the entries where they are; a `Text`
   written out is made once; and a whole number is written by its digits.
   That and the larger heap, below, took it to 2.1 and 4.8.
+- `json` was then 2.1 times C's time in V8 and 4.8 in wasmtime, where
+  again half of the time was the collector's: the run made some 1.4 GiB,
+  more than the heap of 1 GiB, and one collection took 0.4 s. An array
+  of Byte kept each byte in eight, and the 8 MB written made some 130 MB
+  of arrays as it grew. An array of Bool, Byte or an integer of fewer
+  than 64 bits keeps each in as many bytes as it has now; a number of 15
+  digits or fewer is read without cutting it out and reading it the
+  long way; and `true`, `false`, `null`, `Infinity` and `NaN` are no
+  longer made for each number to be compared with. The run makes 0.9
+  GiB now, which needs no collection: 1.2 and 2.1.
 - At floats in loops tsugi is as fast as JS: `mandelbrot` 1.1 times
   C's time in both engines, as Node is, and `spectralnorm` 1.7 in V8 and
   3.8 in wasmtime, where Node is 1.6. `spectralnorm` calls `a(i, j)`
@@ -300,13 +311,15 @@ runs between them, and 2.6 otherwise.
   once, before it, whether anything else holds it, not at each
   `a[i] = v`. That test, and the copy it may make, kept wasmtime from
   keeping the array where it was from one write to the next.
-- `sieve` is 2.6 times C's time in V8 and 3.5 in wasmtime. It was 4.8
+- `sieve` is 1.7 times C's time in V8 and 2.3 in wasmtime. It was 4.8
   and 23 until `for` over a stride was made faster:
   `for j in (i * i ..< n).stride(by: i)` called the stride's iterator, a
   closure, for each integer, and took 6.06 s in wasmtime. A stride of
   Int64 is counted through now as an array is, in 0.86 s, as long as a
-  `while` loop. Python is as fast as C here: its slices cross out in
-  loops of C's own.
+  `while` loop. It was then 2.6 and 3.5 until an array of Bool was made
+  to keep each in a byte, not in four: the 5 * 10^7 flags take 50 MB.
+  Python is as fast as C here: its slices cross out in loops of C's
+  own.
 - `stringbuild` is 1.4 times C's time in V8 and 1.7 in wasmtime, where
   Swift is as fast as C and Node 2.3. Each number is made `Text`, and
   its Bytes are put after the rest by `++=`. That made new Bytes of the

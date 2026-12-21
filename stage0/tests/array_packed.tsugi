@@ -1,0 +1,44 @@
+// Arrays of small elements, kept packed: a Byte and a Bool in a byte, an
+// I16 or U16 in two and an I32 or U32 in four. Read, written, pushed,
+// popped, sliced, joined, copied on change, filled, made by a function,
+// compared and walked, at the ends of each range.
+var b:[Byte] = [Byte(0), Byte(127), Byte(128), Byte(255)]
+b.push(Byte(200))
+b[1] = Byte(1)
+say(b.count, ' ', I64(b[0]), ' ', I64(b[1]), ' ', I64(b[2]), ' ',
+  I64(b[3]), ' ', I64(b[4]))
+let c = b
+b[0] = Byte(9)
+say(I64(c[0]), ' ', I64(b[0]), ' ', I64(b.pop()), ' ', b.count)
+let s = bytes(b)
+say(s.count, ' ', I64(s[3]))
+var bs:[Bool] = [true, false]
+bs.push(true)
+bs[1] = true
+say(bs[0], ' ', bs[1], ' ', bs[2], ' ', bs.count)
+var i8:[I8] = [I8(-128), I8(127), I8(-1)]
+i8.push(I8(-5))
+say(I64(i8[0]), ' ', I64(i8[1]), ' ', I64(i8[2]), ' ', I64(i8[3]))
+var u16:[U16] = [U16(65535), U16(0)]
+let i16:[I16] = [I16(-32768), I16(32767)]
+say(I64(u16[0]), ' ', I64(i16[0]), ' ', I64(i16[1]))
+var u32:[U32] = [U32(4294967295)]
+u32.push(U32(7))
+let i32:[I32] = [I32(-2147483648), I32(2147483647)]
+say(I64(u32[0]), ' ', I64(u32[1]), ' ', I64(i32[0]), ' ', I64(i32[1]))
+let made = array(5, { k in I8(0 - k) })
+say(I64(made[4]), ' ', made.count)
+let same = array(3, { k in U16(65000) })
+say(I64(same[2]))
+let joined = i8 ++ [I8(-100)]
+say(I64(joined[4]), ' ', joined.count)
+let cut = u32[1 ..< 2]
+say(I64(cut[0]), ' ', cut.count)
+var total = 0
+for x in i16 { total += I64(x) }
+for x in u32 { total += I64(x) }
+say(total)
+say(i8 == [I8(-128), I8(127), I8(-1), I8(-5)])
+var grid:[[Bool]] = [[false, true], [true]]
+grid[0][0] = true
+say(grid[0][0], ' ', grid[1][0])

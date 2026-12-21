@@ -123,6 +123,16 @@ that a program has to be changed too; this file will say how.
   sign or prefix before them are no longer copied again. stringbuild of
   benchmark/general took 5.9 times C's time in wasmtime and takes 1.7;
   in V8, 1.4 rather than 4.2.
+- **An array of small elements is packed**: an Array of Bool, Byte, I8
+  or U8 keeps each element in one byte, of I16 or U16 in two, and of I32
+  or U32 in four, where each took the eight of an i64, or a Bool the
+  four of an i32; read, it is widened as before. JSON's reader reads a
+  number of 15 digits or fewer at once, as the long way would, and
+  looks at the first byte before it makes `true`, `false`, `null`,
+  `Infinity` or `NaN` to compare with. json of benchmark/general took
+  4.8 times C's time in wasmtime and takes 2.1, as the run now fits the
+  heap with no collection; in V8, 1.2 rather than 2.1. sieve, an array
+  of 5 * 10^7 Bools, takes 2.3 and 1.7 rather than 3.5 and 2.6.
 
 ## 0.4.2, 2026-12-19
 

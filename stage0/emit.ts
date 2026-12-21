@@ -806,6 +806,57 @@ export function emit(program: Program, info: Info): string {
     return "(ref " + heapType(t) + ")";
   }
 
+  // How the elements of an Array of `elem` are kept, if not as the i64 or
+  // i32 each is outside the array: a Bool and a Byte in one byte, and an
+  // integer of fewer than 64 bits in as many as it has, packed.
+  function packed(elem: Type): { store: string; signed: boolean } | undefined {
+    elem = opened(elem);
+    if (elem.k === "byte" || elem.k === "bool") {
+      return { store: "i8", signed: false };
+    }
+    if (elem.k === "sized" && elem.bits < 64) {
+      return { store: "i" + elem.bits, signed: elem.signed };
+    }
+    return undefined;
+  }
+
+  // The type an Array of `elem` keeps its elements as.
+  function storeType(elem: Type): string {
+    return packed(elem)?.store ?? valType(elem);
+  }
+
+  // Element `i` of `arr`, the GC array `d` of an Array of `elem`, as a
+  // value of `elem`.
+  function readElem(elem: Type, d: string, arr: string, i: string): string {
+    const p = packed(elem);
+    if (p === undefined) return "(array.get " + d + " " + arr + " " + i + ")";
+    const sign = p.signed ? "s" : "u";
+    const got = "(array.get" + (p.store === "i32" ? "" : "_" + sign) + " " +
+      d + " " + arr + " " + i + ")";
+    return valType(elem) === "i64"
+      ? "(i64.extend_i32_" + sign + " " + got + ")"
+      : got;
+  }
+
+  // The same as it is kept, to be put into an array of the same type.
+  function moveElem(elem: Type, d: string, arr: string, i: string): string {
+    const p = packed(elem);
+    return "(array.get" + (p && p.store !== "i32" ? "_u" : "") + " " + d +
+      " " + arr + " " + i + ")";
+  }
+
+  // The type of what `moveElem` gives.
+  function moveType(elem: Type): string {
+    return packed(elem) ? "i32" : valType(elem);
+  }
+
+  // `code`, a value of `elem`, as an Array of it keeps it.
+  function storeElem(elem: Type, code: string): string {
+    return packed(elem) && valType(elem) === "i64"
+      ? "(i32.wrap_i64 " + code + ")"
+      : code;
+  }
+
   function localType(t: Type): string {
     return isRef(t) ? "(ref null " + heapType(t) + ")" : valType(t);
   }
@@ -934,8 +985,7 @@ export function emit(program: Program, info: Info): string {
     } else if (t.k === "array") {
       const d = h + ".data";
       const data = (x: string) => "(struct.get " + h + " 0 " + x + ")";
-      const elem = (x: string, i: string) =>
-        "(array.get " + d + " " + x + " " + i + ")";
+      const elem = (x: string, i: string) => moveElem(t.elem, d, x, i);
       lines.push(
         head,
         "(local $r (ref null " + d + ")) (local $n i32) (local $i i32)",
@@ -1011,12 +1061,25 @@ export function emit(program: Program, info: Info): string {
         ? "(struct.new " + h + " " + x + " (array.len " + x + ") (i32.const 0))"
         : x;
     const empty = whole("(array.new_fixed " + d + " 0)");
+    // The type of an Array's elements; Bytes have none.
+    const elemOf: Type = t.k === "array" ? t.elem : { k: "byte" };
+    // An element as it is kept, to be put into an array of the same type.
     const at = (arr: string, i: string) =>
-      "(" + getOp + d + " " + data(arr) + " " +
-      i + ")";
+      isArray
+        ? moveElem(elemOf, d, data(arr), i)
+        : "(" + getOp + d + " " + data(arr) + " " + i + ")";
+    // An element as a value of its type.
+    const valueAt = (arr: string, i: string) =>
+      isArray
+        ? readElem(elemOf, d, data(arr), i)
+        : "(i64.extend_i32_u " + at(arr, i) + ")";
+    // A value of the element type as the array keeps it.
+    const keep = (code: string) => isArray ? storeElem(elemOf, code) : code;
     // How an element sits in the array, and how it travels outside it.
     const stored = t.k === "array" ? valType(t.elem) : "i32";
     const passed = t.k === "array" ? valType(t.elem) : "i64";
+    // What `at` gives.
+    const moved = t.k === "array" ? moveType(t.elem) : "i32";
     const lines: string[] = [];
     // What the operation does where it cannot be done.
     const trap = (why: string) =>
@@ -1041,7 +1104,7 @@ export function emit(program: Program, info: Info): string {
         "(if (i64.ge_u (local.get $i) (i64.extend_i32_u " + size(a) +
           "))" + trap("index out of range"),
         "(array.set " + d + " " + data(a) + " (i32.wrap_i64 (local.get $i)) " +
-          "(local.get $v)))",
+          keep("(local.get $v)") + "))",
       );
     } else if (op === "uniqueAt") {
       // Only an Array of a `cow` type: the element at $i made one that
@@ -1066,14 +1129,13 @@ export function emit(program: Program, info: Info): string {
         v + ")",
       );
     } else if (op === "get") {
-      const elem = at(a, "(i32.wrap_i64 (local.get $i))");
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $i i64)" + given +
           " (result " +
           (t.k === "array" ? valType(t.elem) : "i64") + ")",
         "(if (i64.ge_u (local.get $i) (i64.extend_i32_u " + size(a) +
           "))" + trap("index out of range"),
-        t.k === "bytes" ? "(i64.extend_i32_u " + elem + "))" : elem + ")",
+        valueAt(a, "(i32.wrap_i64 (local.get $i))") + ")",
       );
     } else if (op === "slice") {
       lines.push(
@@ -1107,7 +1169,7 @@ export function emit(program: Program, info: Info): string {
         // Always a new array, never an operand: arrays can be assigned to.
         "(if (i32.eqz (i32.add (local.get $n) (local.get $m)))" +
           " (then (return " + empty + ")))",
-        "(local.set $r (array.new " + d + " (if (result " + stored +
+        "(local.set $r (array.new " + d + " (if (result " + moved +
           ") (local.get $n) (then " + at(a, "(i32.const 0)") + ") (else " +
           at(b, "(i32.const 0)") + "))" +
           " (i32.add (local.get $n) (local.get $m))))",
@@ -1164,7 +1226,8 @@ export function emit(program: Program, info: Info): string {
         "(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))" +
           trap("cannot make an array of that size"),
         whole(
-          "(array.new " + d + " (local.get $v) (i32.wrap_i64 (local.get $n)))",
+          "(array.new " + d + " " + keep("(local.get $v)") +
+            " (i32.wrap_i64 (local.get $n)))",
         ) + ")",
       );
     } else if (op === "make") {
@@ -1182,13 +1245,13 @@ export function emit(program: Program, info: Info): string {
         "(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))" +
           trap("cannot make an array of that size"),
         "(if (i64.eqz (local.get $n)) (then (return " + empty + ")))",
-        "(local.set $r (array.new " + d + " " + call("(i64.const 0)") +
+        "(local.set $r (array.new " + d + " " + keep(call("(i64.const 0)")) +
           " (i32.wrap_i64 (local.get $n))))",
         "(local.set $i (i32.const 1))",
         "(block $done (loop $next",
         "  (br_if $done (i32.ge_u (local.get $i) (i32.wrap_i64 (local.get $n))))",
         "  (array.set " + d + " (local.get $r) (local.get $i) " +
-          call("(i64.extend_i32_u (local.get $i))") + ")",
+          keep(call("(i64.extend_i32_u (local.get $i))")) + ")",
         "  (local.set $i (i32.add (local.get $i) (i32.const 1)))",
         "  (br $next)))",
         whole("(ref.as_non_null (local.get $r))") + ")",
@@ -1205,8 +1268,13 @@ export function emit(program: Program, info: Info): string {
         "(block $done (loop $next",
         "  (br_if $done (i32.ge_u (local.get $i) (struct.get " + ints + " 1 " +
           a + ")))",
-        "  (local.set $x (array.get " + ints + ".data (struct.get " + ints +
-          " 0 " + a + ") (local.get $i)))",
+        "  (local.set $x " +
+          readElem(
+            { k: "byte" },
+            ints + ".data",
+            "(struct.get " + ints + " 0 " + a + ")",
+            "(local.get $i)",
+          ) + ")",
         "  (if (i64.gt_u (local.get $x) (i64.const 255))" +
           trap("the number does not fit in Byte"),
         "  (array.set " + h +
@@ -1224,14 +1292,16 @@ export function emit(program: Program, info: Info): string {
         "(if (i32.eq (local.get $n) (array.len " + data(a) + ")) (then",
         "  (if (i32.ge_u (local.get $n) (i32.const 0x40000000))" +
           " (then (unreachable)))",
-        "  (local.set $r (array.new " + d + " (local.get $v) (select" +
+        "  (local.set $r (array.new " + d + " " + keep("(local.get $v)") +
+          " (select" +
           " (i32.const 4) (i32.shl (local.get $n) (i32.const 1))" +
           " (i32.lt_u (local.get $n) (i32.const 2)))))",
         "  (array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
           data(a) + " (i32.const 0) (local.get $n))",
         "  (struct.set " + h + " 0 " + a +
           " (ref.as_non_null (local.get $r)))))",
-        "(array.set " + d + " " + data(a) + " (local.get $n) (local.get $v))",
+        "(array.set " + d + " " + data(a) + " (local.get $n) " +
+          keep("(local.get $v)") + ")",
         "(struct.set " + h + " 1 " + a +
           " (i32.add (local.get $n) (i32.const 1))))",
       );
@@ -1244,7 +1314,7 @@ export function emit(program: Program, info: Info): string {
         "(if (i32.eqz (local.get $n))" + trap("pop from an empty array"),
         "(local.set $n (i32.sub (local.get $n) (i32.const 1)))",
         "(struct.set " + h + " 1 " + a + " (local.get $n))",
-        "(array.get " + d + " " + data(a) + " (local.get $n)))",
+        valueAt(a, "(local.get $n)") + ")",
       );
     } else if (op === "eq") {
       const b = "(local.get $b)";
@@ -2210,8 +2280,12 @@ export function emit(program: Program, info: Info): string {
         ? "(struct.get " + h + " 1 " + arr + ")"
         : "(array.len " + arr + ")";
       const elem = t.k === "array"
-        ? "(array.get " + h + ".data (struct.get " + h + " 0 " + arr + ") " +
-          n + ")"
+        ? readElem(
+          t.elem,
+          h + ".data",
+          "(struct.get " + h + " 0 " + arr + ")",
+          n,
+        )
         : "(i64.extend_i32_u (array.get_u " + h + " " + arr + " " + n + "))";
       const out = t.k === "array" ? valType(t.elem) : "i64";
       return "(block (result " + out + ") (local.set " + c + " " + from +
@@ -2244,7 +2318,7 @@ export function emit(program: Program, info: Info): string {
         "))) (then (call $%rt.trap (i32.const " + text("index out of range") +
         ")" + at(pos) + ") (unreachable))) (array.set " + h +
         ".data (struct.get " + h + " 0 " + arr + ") (i32.wrap_i64 (local.get " +
-        k + ")) " + get(x, elem) + "))";
+        k + ")) " + storeElem(elem, get(x, elem)) + "))";
     }
 
     // Puts in place of what the optional of `e`, which is `a!`, holds what
@@ -2938,7 +3012,9 @@ export function emit(program: Program, info: Info): string {
         case "array":
           return "(struct.new " + heapType(ty) + " (array.new_fixed " +
             heapType(ty) + ".data " + e.elems.length +
-            e.elems.map((x) => " " + owned(x)).join("") + ") (i32.const " +
+            e.elems.map((x) =>
+              " " + storeElem((ty as Type & { k: "array" }).elem, owned(x))
+            ).join("") + ") (i32.const " +
             e.elems.length + ") (i32.const 0))";
         case "map":
           throw new Error("the checker replaces a map literal");
@@ -3603,7 +3679,7 @@ export function emit(program: Program, info: Info): string {
       }
     } else if (t.k === "array") {
       types.push(
-        "(type " + name + ".data (array (mut " + valType(t.elem) + ")))",
+        "(type " + name + ".data (array (mut " + storeType(t.elem) + ")))",
         "(type " + name + " (struct (field (mut (ref " + name +
           ".data))) (field (mut i32)) (field (mut i32))))",
       );

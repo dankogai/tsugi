@@ -2419,3 +2419,22 @@ hold; digits with no sign or prefix are no longer copied again. A
 `s ++= x ++ ','` that wrote `x` and `','` in turn, rather than making
 Bytes of the two first, saved 3%, and was left out. stringbuild took
 5.9 times C's time in wasmtime and takes 1.7, and 1.4 in V8.
+
+"Make wasmtime faster at json": profiles put the time in small functions
+that do little, as `peek`, and making those smaller changed nothing; the
+time was the collector's. With a heap of 2 GiB the run took half as long
+as with the 1 GiB that `bin/tsugi run` gives, as it made some 1.4 GiB,
+and one collection took 0.4 s. Of that, an array of Byte kept each byte
+in an i64, eight bytes, and writing the 8 MB document made some 130 MB
+of arrays as it grew. Core's reader was mended first: a number of 15
+digits or fewer is read at once, which turned up that `0.0 - x` reads
+`-0` as 0, and `true`, `false`, `null`, `Infinity` and `NaN` are made to
+be compared with only after the first byte matches. That took json from
+4.8 to about 3.8 times C's time in wasmtime. Asked whether to stop
+there, raise the heap to 2 GiB, or pack small arrays in both compilers,
+Dan chose "Pack small arrays": an Array of Bool, Byte or an integer of
+fewer than 64 bits keeps each in as many bytes as it has, read with
+`array.get_s` or `array.get_u` and widened. The run makes 0.9 GiB and
+needs no collection: json takes 2.1 times C's time in wasmtime and 1.2
+in V8, rather than 4.8 and 2.1, and sieve, of 5 * 10^7 Bools, 2.3 and
+1.7 rather than 3.5 and 2.6.

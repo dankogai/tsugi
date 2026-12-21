@@ -22579,6 +22579,50 @@ let dataPush(var out:[Byte], text:Bytes) {
   for k in 0 ..< text.count { out.push(text[k]) }
 }
 
+// The number in `s` from `from` to `to`, a sign, digits and a point
+// among them, if it has 15 digits or fewer and nothing more: the digits
+// make an integer that a Float64 holds exactly, and dividing it by a
+// power of ten that one holds exactly too rounds once, as reading the
+// digits the long way does. NaN for any other.
+let dataQuickNumber(s:Bytes, from:I64, to:I64):F64 {
+  var k = from
+  var negative = false
+  if k < to && (I64(s[k]) == 45 || I64(s[k]) == 43) {
+    negative = I64(s[k]) == 45
+    k += 1
+  }
+  var n = 0
+  var digits = 0
+  // How many digits come after the point, or -1 before one.
+  var places = 0 - 1
+  while k < to {
+    let c = I64(s[k])
+    if c >= 48 && c <= 57 {
+      if digits == 15 { return F64::nan }
+      n = n * 10 + (c - 48)
+      digits += 1
+      if places >= 0 { places += 1 }
+    } else if c == 46 && places < 0 {
+      places = 0
+    } else {
+      return F64::nan
+    }
+    k += 1
+  }
+  if digits == 0 { return F64::nan }
+  var x = F64(n)
+  if places > 0 {
+    var ten = 1.0
+    while places > 0 {
+      ten = ten * 10.0
+      places -= 1
+    }
+    x = x / ten
+  }
+  // Multiplied, as `0.0 - x` would read `-0` as 0.
+  if negative { -1.0 * x } else { x }
+}
+
 // A new line and what it begins with, where the text is spread out.
 let dataBreak(var out:[Byte], space:I64, level:I64) {
   if space <= 0 { return }
@@ -22592,15 +22636,15 @@ let dataBreak(var out:[Byte], space:I64, level:I64) {
 
 // `s` in quotes, as both write a string.
 let dataQuote(var out:[Byte], s:Bytes) {
-  let digits = '0123456789abcdef'
   out.push(Byte(34))
   for k in 0 ..< s.count {
     let c = I64(s[k])
+    // The byte itself is pushed, which needs no asking whether it fits.
     if c == 34 || c == 92 {
       out.push(Byte(92))
-      out.push(Byte(c))
+      out.push(s[k])
     } else if c >= 32 {
-      out.push(Byte(c))
+      out.push(s[k])
     } else {
       out.push(Byte(92))
       if c == 8 {
@@ -22614,6 +22658,8 @@ let dataQuote(var out:[Byte], s:Bytes) {
       } else if c == 13 {
         out.push(Byte(114))
       } else {
+        // Made here, as a word written out is made each time it is met.
+        let digits = '0123456789abcdef'
         out.push(Byte(117))
         out.push(Byte(48))
         out.push(Byte(48))
@@ -22995,8 +23041,9 @@ extend DataReader {
       if .peek == 45 { sign = -1.0 }
       .i += 1
     }
-    if .takes('Infinity') { return sign * F64::infinity }
-    if .takes('NaN') { return F64::nan }
+    // The first byte first, as a word to look for is made each time.
+    if .peek == 73 && .takes('Infinity') { return sign * F64::infinity }
+    if .peek == 78 && .takes('NaN') { return F64::nan }
     if .peek == 48 && .i + 1 < .s.count &&
       (I64(.s[.i + 1]) == 120 || I64(.s[.i + 1]) == 88) {
       .i += 2
@@ -23030,6 +23077,8 @@ extend DataReader {
         return 0.0
       }
     }
+    let quick = dataQuickNumber(.s, from, .i)
+    if !quick.isNaN { return quick }
     F64(.s.slice(from, .i))
   }
 
@@ -23064,6 +23113,8 @@ extend DataReader {
         return 0.0
       }
     }
+    let quick = dataQuickNumber(.s, from, .i)
+    if !quick.isNaN { return quick }
     F64(.s.slice(from, .i))
   }
 
@@ -23075,9 +23126,9 @@ extend DataReader {
     if c == 34 || (c == 39 && !.strict) {
       return JSON.text(textOf(.quoted()))
     }
-    if .takes('true') { return JSON.bool(true) }
-    if .takes('false') { return JSON.bool(false) }
-    if .takes('null') { return nil }
+    if c == 116 && .takes('true') { return JSON.bool(true) }
+    if c == 102 && .takes('false') { return JSON.bool(false) }
+    if c == 110 && .takes('null') { return nil }
     if c == 45 || isDigit(c) ||
       (!.strict && (c == 43 || c == 46 || c == 73 || c == 78)) {
       return JSON.number(.jsonNumber())

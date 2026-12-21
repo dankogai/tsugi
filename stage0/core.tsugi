@@ -8083,6 +8083,10 @@ let pow2(n:I64):I64 {
 let bitLength(m:I64):I64 {
   var n = 0
   var v = m
+  while v >= 65536 {
+    v = v >> 16
+    n = n + 16
+  }
   while v > 0 {
     v = v / 2
     n = n + 1
@@ -8398,6 +8402,9 @@ let parseDecimal(s:Bytes, start:I64, neg:Bool, single:Bool):I64 {
   if let bits = quickDecimal(ds, e10, single) {
     return signed(neg, bits, single)
   }
+  if let bits = nearDecimal(ds, e10, single) {
+    return signed(neg, bits, single)
+  }
 
   // Room for the long integer, 9 digits a limb: N has n digits, and it is
   // multiplied by 5^e10, or by 2^(3 * -e10 + 70), which has fewer digits
@@ -8512,6 +8519,78 @@ let quickDecimal(ds:[I64], e10:I64, single:Bool):I64? {
   }
   let x = if e10 < 0 { F64(whole) / p } else { F64(whole) * p }
   .some(floatBits(x))
+}
+
+// The same of more digits or a larger power, but for the few, some one in
+// two hundred, or in a hundred of more than 19 digits, that lie so near the
+// middle of two floats that this cannot tell which is nearer, which the
+// long way takes.
+//
+// It is Grisu3's work backwards. The first 19 digits, an integer of 64
+// bits, are multiplied by one of its powers of ten, the last at or below
+// 10^e10, and before that by what is missing to 10^e10, at most 10^7. The
+// product is `off` or less from the number, in units of its last bit; and if
+// that much below it and that much above it round to the same float, so does
+// the number between them.
+let nearDecimal(ds:[I64], e10:I64, single:Bool):I64? {
+  let top = U64(1) << 63
+  var digits = if ds.count > 19 { 19 } else { ds.count }
+  let power = e10 + ds.count - digits + 348
+  if power < 0 || power >= 696 { return nil }
+  let ten = power >> 3
+  var rest = power & 7
+  // Digits past the 19th add less than one to the integer.
+  var off = U64(if ds.count > 19 { 1 } else { 0 })
+  // Of 19 digits it is below 2^64, so that & says only that it need not be
+  // checked, as it does in the rest.
+  var v = U64(0)
+  for k in 0 ..< digits { v = v &* U64(10) &+ U64(ds[k]) }
+  while rest > 0 && digits < 19 {
+    v = v &* U64(10)
+    rest = rest - 1
+    digits = digits + 1
+  }
+  // The number is v * 2^ex times the power of ten kept.
+  var ex = 0
+  while v < top {
+    v = v << 1
+    off = off << 1
+    ex = ex - 1
+  }
+  if rest > 0 {
+    var by = U64(1)
+    for _ in 0 ..< rest { by = by &* U64(10) }
+    ex = ex + 64
+    while by < top {
+      by = by << 1
+      ex = ex - 1
+    }
+    // What is dropped is about half a unit.
+    v = timesHigh(v, by)
+    off = off &+ U64(1)
+    if v < top {
+      v = v << 1
+      off = off << 1
+      ex = ex - 1
+    }
+  }
+  // About half a unit is dropped here too, and the power kept is as far off.
+  v = timesHigh(v, grisuTens[ten])
+  off = off &+ U64(2)
+  ex = ex + 64 + grisuTwos[ten]
+  let low = v &- off
+  let high = v &+ off
+  if high < v { return nil }
+  let bits = roundTop(low, ex, single)
+  // Mostly both are the same 55 bits and more.
+  if low >> 9 == high >> 9 && low & 511 != 0 { return .some(bits) }
+  if bits == roundTop(high, ex, single) { .some(bits) } else { nil }
+}
+
+// The bits of v * 2^ex as a float, `v` having 63 bits or 64, of which
+// `roundBits` is given the first 54 or 55: enough to round a Float64.
+let roundTop(v:U64, ex:I64, single:Bool):I64 {
+  roundBits(I64(v >> 9), v & 511 != 0, ex + 9, single)
 }
 
 // What F64(text) does: the bits of the number that `s` starts with, read

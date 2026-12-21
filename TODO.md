@@ -108,8 +108,6 @@ golden tests there. What is left before stage0 can go:
 - A `BigInt` as a pattern of `match` and as the end of a range; and a
   quotient and decimal text of very large ones in less than the square
   of their size.
-- A fast path for reading floats of some 17 digits, or with large exponents,
-  as there is for printing them: they are exact, but by long arithmetic.
 - More of the [vectors](documents/Vector.md): converting one shape to
   another, lane by lane and bit for bit; comparing lane by lane into a
   mask, and choosing by one; the functions of the floats, `sqrt`, `abs`,

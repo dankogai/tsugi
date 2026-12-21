@@ -25,6 +25,10 @@ No program has to be changed.
 - The error for a `match` that leaves something out names it as a pattern
   that can be put in as an arm: `` `match` does not cover
   `(.green, .blue)` ``, and `.circle(_)` where it said `.circle`.
+- **A float of many digits is read faster**: `F64(text)`, and `JSON::parse`
+  with it, takes under half a microsecond for one of 17 digits, where it
+  took 2.7, and for one with a large exponent, where it took 8. `F32(text)`
+  goes the same way. What is read is the nearest float, as before.
 
 ## 0.4.3, 2026-12-21
 

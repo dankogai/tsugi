@@ -2511,3 +2511,12 @@ checker turns it into a tuple's pattern, and neither the emitter nor the
 interpreter of `eval` had anything to learn. The library's own structs are
 left out: their fields are not for programs, and a `BigInt` built with `--js`
 has none.
+
+"Start on floats", the third step: `F64(text)` read 15 digits or fewer at
+once, and any more by long arithmetic. It is now Grisu3 backwards, with the
+powers of ten that writing a float already had: the first 19 digits times one
+of them, in 64 bits, and a bound on how far off that is. If both ends of the
+bound round to one float, that is the answer, and if not, as for some one text
+in two hundred, the long way decides. 600,000 texts, half of them beside the
+middle of two floats, were read as exact fractions have them, as `Float64`
+and as `Float32`.

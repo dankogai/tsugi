@@ -62,6 +62,11 @@ that a program has to be changed too; this file will say how.
   `for (k, v) in m` walks the entries where they are, with no tuple and
   no closure for each. A `Text` written out is made once, however often
   it is used.
+- **`for x in s` over a `[K:]` walks the set's keys where they are**, as
+  one over a `[K:V]` does, with no closure called for each: a set takes
+  as long as the keys of a map. Ten walks of a million `Int64` took
+  572 ms in wasmtime and take 30, and of a million `Text` 622 and 46; in
+  V8, 105 and 13, and 142 and 28.
 - **JSON is read and written in less time.** `JSON::parse` cuts out a
   string that has no escape at once, and makes each object of its keys
   and values at the end; `JSON::stringify` writes a whole number by its

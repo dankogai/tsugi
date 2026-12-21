@@ -1,0 +1,37 @@
+// `for x in s` over a set walks its elements in the order they were put in,
+// past those taken out.
+var s = [5:, 3:, 9:, 1:]
+s.remove(3)
+s.push(4)
+for x in s { say(x) }
+for x in s {
+  if x == 9 { continue }
+  if x == 4 { break }
+  say(x * 10)
+}
+outer: for x in s {
+  for y in s {
+    if y == 9 { continue outer }
+    if x == 1 { break outer }
+    say(x * 100 + y)
+  }
+}
+// What the loop walks is the set as it was when it began.
+for x in s {
+  s.push(x + 1)
+  s.remove(1)
+  say(x)
+}
+say(s.count)
+// `for var` names an element that can be changed.
+for var x in s { x *= 2; say(x) }
+// The set is made once.
+var made = 0
+let fresh():Set<Bytes> {
+  made += 1
+  ['b':, 'a':]
+}
+for w in fresh() { say(w) }
+say(made)
+for x in Set<I64>() { say(x) }
+say('done')

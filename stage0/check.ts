@@ -8022,10 +8022,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // A stride of Int64 is counted through too, as an array is.
           const stride = t.k === "adt" && t.name === "core.Stride" &&
             opened(t.args[0]).k === "int";
-          if (isMap(t)) {
+          const set = t.k === "adt" && t.name === "core.Set";
+          if (isMap(t) || set) {
             // A map is walked through its entries by number, past those
             // removed. `for (k, v) in m` names `k` and `v` from its keys
-            // and values where they are, and makes no tuple of them.
+            // and values where they are, and makes no tuple of them. A set
+            // is walked so through the keys of its map.
             const field = (f: string): Expr => ({
               k: "field",
               pos,
@@ -8042,7 +8044,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const run = e.body.k === "block" ? e.body.stmts : [];
             const whole = run[0];
             const first: Stmt[] = [];
-            if (
+            if (set) {
+              first.push({
+                k: "let",
+                pos: e.namePos,
+                name: e.name,
+                init: at("allKeys"),
+                mut: e.mut ?? false,
+              });
+            } else if (
               e.name.startsWith("%t") && whole?.k === "let" &&
               whole.arity === 2 && whole.init.k === "var" &&
               whole.init.name === e.name
@@ -8112,7 +8122,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             Object.assign(e, {
               k: "block",
               stmts: [
-                { k: "let", pos, name: "%s", init: e.iter, mut: false },
+                {
+                  k: "let",
+                  pos,
+                  name: "%s",
+                  init: set
+                    ? {
+                      k: "field",
+                      pos,
+                      e: e.iter,
+                      name: "index",
+                      namePos: pos,
+                    }
+                    : e.iter,
+                  mut: false,
+                },
                 {
                   k: "let",
                   pos,

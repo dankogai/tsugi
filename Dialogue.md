@@ -2453,3 +2453,20 @@ its do-notation, but nothing to bind with: `flatMap` was a sequence's
 alone. Both have `map` and `flatMap` now, and a `Result` `mapError` and
 `flatMapError`, all four by Swift's names; a test holds both to the three
 laws.
+
+"benchmark the memory footprint as well", and put "just the relative
+results" on `dictandset.md`: timing the crit-bit and hash-trie sets had
+shown that the built-in `[K:]` walked its elements 8 to 19 times as long
+as a `[K:V]` its entries. Both checkers made a `for` over a map a loop
+over its arrays, and left one over a set, which is a struct around a map,
+to a closure called for each element. Now a set is walked as its map is,
+and takes as long as the map's keys do. With `Text` keys it still takes
+longer than the `[K:V]` of the benchmark, whose walk reads the values and
+no key. As the built-in set is what the others are measured by, their
+walks went from some 2 to 4 times its time in wasmtime to 37 to 66,
+though they are no slower. Memory is measured in V8 alone, which can be
+made to collect and then asked what is left, where `wasmtime run` cannot:
+`CBADict` and `CBASet` take 0.7 times what the built-in ones do, and
+those that share their nodes 1.3 to 1.7. The page had both times beside
+each ratio; "You can omit" them "so long as `42x` is there", Dan wrote,
+as `general.md` does, and it has the ratios alone.

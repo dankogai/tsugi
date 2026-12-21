@@ -10563,7 +10563,8 @@ extend Checker {
 
   // A map is walked through its entries by number, past those removed.
   // `for (k, v) in m` names `k` and `v` from its keys and values where
-  // they are, and makes no tuple of them.
+  // they are, and makes no tuple of them. A set is walked so through the
+  // keys of its map.
   var .forMap(
     var e:ast.Expr,
     name:Bytes,
@@ -10572,6 +10573,7 @@ extend Checker {
     iter:ast.Expr,
     body:ast.Expr,
     label:Bytes?,
+    set:Bool,
   ):ast.Type {
     let pos = e.pos
     let one = ast.expr(pos: pos, node: .intExpr(text: '1'))
@@ -10594,7 +10596,7 @@ extend Checker {
       _ => {}
     }
     var whole = ''
-    if name.startsWith('%t') && run.count > 0 {
+    if !set && name.startsWith('%t') && run.count > 0 {
       match run[0].node {
         .letStmt(name: hidden, init: init, arity: arity) => {
           match init.node {
@@ -10644,6 +10646,8 @@ extend Checker {
         pos: body.pos,
         node: .blockExpr(stmts: rest, tail: tail),
       )
+    } else if set {
+      first.push(letStmt(namePos, name, at('allKeys'), mut))
     } else {
       let pair = ast.Node.ctorExpr(
         name: 'Tuple2',
@@ -10688,9 +10692,15 @@ extend Checker {
       label: label,
     )
     let zero = ast.expr(pos: pos, node: .intExpr(text: '0'))
+    let walked = if set {
+      ast.expr(
+        pos: pos,
+        node: .fieldExpr(e: iter, name: 'index', namePos: pos),
+      )
+    } else { iter }
     e.node = .blockExpr(
       stmts: [
-        letStmt(pos, '%s', iter, false),
+        letStmt(pos, '%s', walked, false),
         letStmt(pos, '%i', zero, true),
         letStmt(pos, '%n', size, false),
         exprStmt(pos, ast.expr(pos: pos, node: loop)),
@@ -10753,8 +10763,9 @@ extend Checker {
           name == 'core.Stride' && ast.kind(ast.opened(args[0])) == 'int',
         _ => false,
       }
-      if isMap(t) {
-        return .forMap(var e, name, namePos, mut, iter, body, label)
+      let set = isNamed(t, 'core.Set')
+      if isMap(t) || set {
+        return .forMap(var e, name, namePos, mut, iter, body, label, set)
       }
       if k != 'array' && k != 'bytes' && !stride {
         if !present(.traitArgsOf('core.Sequence', t)) {

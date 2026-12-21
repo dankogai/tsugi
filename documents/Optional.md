@@ -10,7 +10,7 @@ union Option<T> { .some(T), nil }
 
 ```typescript
 let half(n:I64):I64? {
-  if n % 2 == 0 { .some(n / 2) } else { nil }
+  if n % 2 == 0 { n / 2 } else { nil }
 }
 
 let main() {
@@ -62,6 +62,7 @@ let main() {
 | `while let name = e { ... }`    | runs again and again while `e` is a `.some`            |
 | `match e { .some(p) => ..., nil => ... }` | one arm or the other                         |
 | `try e`                         | the `x` of `.some(x)`; a `nil` is returned from the function instead |
+| `e.map(f)` `e.flatMap(f)`       | [what `f` makes](#map-and-flatmap) of the `x` of `.some(x)`, as an optional; `nil` if `e` is |
 
 - `??` works out its right side only when the left is `nil`, and groups
   right to left: `a ?? b ?? 0`. As in Swift, it binds tighter than a
@@ -84,7 +85,7 @@ pattern for an optional, `nil` is the empty optional of that type.
 ```typescript
 let find(xs:[I64], x:I64):I64? {
   for i in 0 ..< xs.count {
-    if xs[i] == x { return .some(i) }
+    if xs[i] == x { return i }
   }
   nil
 }
@@ -137,7 +138,7 @@ In a function that itself returns an optional, `try e` is the value of
 
 ```typescript
 let half(n:I64):I64? {
-  if n % 2 == 0 { .some(n / 2) } else { nil }
+  if n % 2 == 0 { n / 2 } else { nil }
 }
 
 let quarter(n:I64):I64? {
@@ -208,6 +209,45 @@ let main() {
   with a space before it, it is the one of `cond ? a : b`.
 - Parentheses end it: `(ann?.city)?.name`. So does an operator, as in
   `ann?.city?.name ?? 'nowhere'`.
+
+## `map` and `flatMap`
+
+`e.map(f)` is `f` of the value, as an optional, or `nil` if there is none.
+Where `f` gives an optional itself, `e.flatMap(f)` gives that and not an
+optional of it, so that one step that may have no answer follows another:
+
+```typescript
+let half(n:I64):I64? {
+  if n % 2 == 0 { n / 2 } else { nil }
+}
+
+let main() {
+  let n:I64? = 12
+  let none:I64? = nil
+  say("0: ", (n.map({ $0 + 1 }), none.map({ $0 + 1 })))
+  say("1: ", n.map { 'n is ' ++ $0.toText().bytes })
+  say("2: ", (n.map(half), n.flatMap(half)))
+  say("3: ", n.flatMap(half).flatMap(half).flatMap(half))
+  say("4: ", n.flatMap({ $0 > 20 ? $0 : nil }) ?? 0)
+}
+```
+
+```text
+0: (some(13), nil)
+1: some('n is 12')
+2: (some(some(6)), some(6))
+3: nil
+4: 0
+```
+
+- `f` is not called if `e` is `nil`.
+- With `.some` and `flatMap` an optional is a monad: `.some(x)` given to
+  `f` is `f(x)`, `e.flatMap({ .some($0) })` is `e`, and
+  `e.flatMap(f).flatMap(g)` is `e.flatMap({ f($0).flatMap(g) })`.
+- `e?.name` is `e.map({ $0.name })`, or `e.flatMap({ $0.name })` where
+  the `name` is an optional, and `try e` is a `flatMap` whose `f` is the
+  rest of the function.
+- A [`Result`](Result.md#map-and-flatmap) has both too.
 
 ## The value for certain: `e!`
 
@@ -287,7 +327,9 @@ let main() {
   [subscript](reference.md#subscripts). So a type whose subscript is
   `var ([k:K]):V?` takes `t[k] = v` as a map does `m[k] = v`, and
   `t[k] = nil` gives its `set` a `nil`.
-- Where a `T??` is wanted a `T` is put in two, and a `T?` in one.
+- Where a `T??` is wanted a `T` is put in two, and a `T?` in one, beside a
+  `nil` too: `if n > 0 { half(n) } else { nil }` is an `I64??` where one is
+  returned.
 - `nil`, a choice of the optional written out, `.some(v)`, and a value
   that is as deep an optional already are given as they are.
 - Of a function such as `let f<T>(x:T?)`, `f(1)` has `T` an `Int64`.

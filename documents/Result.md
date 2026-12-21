@@ -88,6 +88,46 @@ let main() {
 - An `enum` implements `Equatable` and `Textable` from the start, which
   is what lets the results above be printed.
 
+## `map` and `flatMap`
+
+As those of an [optional](Optional.md#map-and-flatmap), and two that do the
+same with what went wrong. Their names are Swift's.
+
+| Written              | `f`                  | Of `.ok(x)`  | Of `.err(e)`  |
+| -------------------- | -------------------- | ------------ | ------------- |
+| `r.map(f)`           | `(T):U`              | `.ok(f(x))`  | `.err(e)`     |
+| `r.flatMap(f)`       | `(T):Result<U, E>`   | `f(x)`       | `.err(e)`     |
+| `r.mapError(f)`      | `(E):F`              | `.ok(x)`     | `.err(f(e))`  |
+| `r.flatMapError(f)`  | `(E):Result<T, F>`   | `.ok(x)`     | `f(e)`        |
+
+```typescript
+let read(s:Bytes):Result<I64, Bytes> {
+  if let n = Int64::parse(s) { .ok(n) } else { .err('not a number') }
+}
+
+let small(n:I64):Result<I64, Bytes> {
+  if n > 100 { .err('too big') } else { .ok(n) }
+}
+
+let main() {
+  say("0: ", (read('42').map({ $0 * 2 }), read('x').map({ $0 * 2 })))
+  say("1: ", (read('42').flatMap(small), read('400').flatMap(small)))
+  say("2: ", read('x').mapError({ $0.count }))
+  say("3: ", read('x').flatMapError({ _ in read('0') }))
+}
+```
+
+```text
+0: (ok(84), err('not a number'))
+1: (ok(42), err('too big'))
+2: err(12)
+3: ok(0)
+```
+
+- With `.ok` and `flatMap` a `Result` is a monad, by the same three laws.
+- `try` wants one `E` of a whole function: `try r.mapError(f)` gives an
+  `r` that has another the one that is wanted.
+
 ## Nothing to return
 
 What may fail but has nothing to give back returns `Result<Unit, E>`, and

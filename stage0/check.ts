@@ -5542,7 +5542,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const want = hint === undefined ? undefined : opened(hint);
     // What is wanted of a side that is not an optional yet, and of one
     // that is.
-    let base = want === undefined ? undefined : option(want) ?? want;
+    let base = want === undefined ? undefined : stripped(want);
     let whole = want;
     let result: Type | undefined = undefined;
     const left: Type[] = [];
@@ -5568,21 +5568,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ? t
           : { k: "adt", name: "core.Option", args: [t] };
         whole = whole ?? result;
-        base = base ?? option(result) ?? result;
+        base = base ?? stripped(result);
       }
-      const inner = option(opened(result));
-      if (inner === undefined || option(t) !== undefined) {
-        if (!unify(t, result)) {
-          fail(
-            b.pos,
-            whats[i] + " must be " + showType(result) + ", found " +
-              showType(t),
-          );
-        }
-      } else if (!unify(inSome(b), result)) {
+      // In as many `.some(...)` as it is short of.
+      const deep = depth(result);
+      const short = depth(t) < deep;
+      let got: Type = t;
+      for (let n = depth(t); n < deep; n++) got = inSome(b);
+      if (!unify(got, result)) {
         fail(
           b.pos,
-          whats[i] + " must be " + showType(inner) + ", found " + showType(t),
+          whats[i] + " must be " +
+            showType(short ? stripped(result) : result) + ", found " +
+            showType(t),
         );
       }
     }
@@ -5637,8 +5635,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (e.k !== "ctor" || e.soft !== true) return undefined;
     e.soft = undefined;
     const want = hint === undefined ? undefined : opened(hint);
-    const option = (t: Type): Type | undefined =>
-      t.k === "adt" && t.name === "core.Option" ? t.args[0] : undefined;
     if (e.name === "nil") {
       // That of `a?.f()`, which has a `()` in it, is that where `f` gives
       // nothing.
@@ -5655,13 +5651,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return undefined;
     }
     const arg = e.args[0];
-    const inner = want === undefined ? undefined : option(want);
+    const deep = want === undefined ? 0 : depth(want);
     const given = choiceWritten(arg, want);
-    const t = opened(expr(arg, given ? want : inner ?? want));
+    const base = want === undefined ? undefined : stripped(want);
+    const t = opened(expr(arg, given ? want : base));
+    // Where a `T??` is wanted, the `.some` kept puts `a` in the others.
     const keep = t.k !== "unit" && !(t.k === "meta" && t.div === true) &&
-      (inner !== undefined
-        ? option(t) === undefined
-        : choiceOf(t, "nil") === undefined);
+      (deep > 0 ? depth(t) < deep : choiceOf(t, "nil") === undefined);
     if (keep) return undefined;
     for (const key of Object.keys(e)) {
       delete (e as Record<string, unknown>)[key];

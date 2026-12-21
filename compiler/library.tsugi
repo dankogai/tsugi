@@ -14919,10 +14919,8 @@ e) {
     var base = want
     var wanted = false
     if let w = want {
-      if let inner = optionOf(w) {
-        base = .some(inner)
-        wanted = true
-      }
+      base = stripped(w)
+      wanted = depth(w) > 0
     }
     var whole = want
     var result:ast.Type? = nil
@@ -14955,25 +14953,19 @@ e) {
         }
         result = .some(all)
         if !present(whole) { whole = .some(all) }
-        if !present(base) { base = .some(optionOf(all) ?? all) }
+        if !present(base) { base = stripped(all) }
       }
-      if let inner = optionOf(ast.opened(all)) {
-        if !present(optionOf(t)) {
-          if !unify(.inSome(var b), all) {
-            ast.fail(
-              b.pos,
-              what ++ \' must be \' ++ ast.showType(inner) ++ \', found \' ++
-                ast.showType(t),
-            )
-          }
-          continue
-        }
-      }
-      if !unify(t, all) {
+      // In as many `.some(...)` as it is short of.
+      let deep = depth(all)
+      let short = depth(t) < deep
+      var got = t
+      for _ in depth(t) ..< deep { got = .inSome(var b) }
+      if !unify(got, all) {
         ast.fail(
           b.pos,
-          what ++ \' must be \' ++ ast.showType(all) ++ \', found \' ++
-            ast.showType(t),
+          what ++ \' must be \' ++
+            ast.showType(if short { stripped(all) } else { all }) ++
+            \', found \' ++ ast.showType(t),
         )
       }
     }
@@ -15158,18 +15150,21 @@ e) {
       return nil
     }
     var arg = given[0]
-    var inner:ast.Type? = nil
-    if let w = want { inner = optionOf(w) }
+    var deep = 0
     var base = want
-    if let i = inner { base = .some(i) }
+    if let w = want {
+      deep = depth(w)
+      base = stripped(w)
+    }
     let whole = .choiceWritten(arg, want)
     let t = ast.opened(.expr(var arg, if whole { want } else { base }, false))
     let none = match t {
       .unitTy => true,
       _ => gone(t),
     }
-    let has = if present(inner) {
-      present(optionOf(t))
+    // Where a `T??` is wanted, the `.some` kept puts `a` in the others.
+    let has = if deep > 0 {
+      depth(t) >= deep
     } else {
       present(.choiceOf(.some(t), \'nil\'))
     }

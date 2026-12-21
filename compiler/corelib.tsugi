@@ -5050,6 +5050,18 @@ extend Option<T:Textable>:Textable {
   }
 }
 
+// What `f` makes of the value, if there is one. `map` puts it in an
+// optional, and `flatMap` takes an `f` that makes one itself.
+extend Option<T> {
+  let .map<U>(f:(T):U):U? {
+    match self { .some(x) => .some(f(x)), nil => nil }
+  }
+
+  let .flatMap<U>(f:(T):U?):U? {
+    match self { .some(x) => f(x), nil => nil }
+  }
+}
+
 // `nil`, the value that stands for nothing, is the one value of `Nil`.
 // Where a union with a `nil` of its own is wanted, an optional most
 // often, `nil` is that instead.
@@ -5103,6 +5115,27 @@ extend Result<T:Textable, E:Textable>:Textable {
       .ok(x) => \'ok(\' ++ quotedText(x) ++ \')\',
       .err(x) => \'err(\' ++ quotedText(x) ++ \')\',
     })
+  }
+}
+
+// What `f` makes of the value, or of what went wrong; the other of the two
+// is left as it is. The `f` of `flatMap` and of `flatMapError` makes a
+// `Result` itself.
+extend Result<T, E> {
+  let .map<U>(f:(T):U):Result<U, E> {
+    match self { .ok(x) => .ok(f(x)), .err(e) => .err(e) }
+  }
+
+  let .flatMap<U>(f:(T):Result<U, E>):Result<U, E> {
+    match self { .ok(x) => f(x), .err(e) => .err(e) }
+  }
+
+  let .mapError<F>(f:(E):F):Result<T, F> {
+    match self { .ok(x) => .ok(x), .err(e) => .err(f(e)) }
+  }
+
+  let .flatMapError<F>(f:(E):Result<T, F>):Result<T, F> {
+    match self { .ok(x) => .ok(x), .err(e) => f(e) }
   }
 }
 

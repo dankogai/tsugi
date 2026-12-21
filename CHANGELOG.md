@@ -11,6 +11,10 @@ that a program has to be changed too; this file will say how.
 
 - `var name? = value` declares an optional of what the value is:
   `var n? = 1` is an `Int64?`, and `var m? = n` an `Int64?` too.
+- **`map` and `flatMap` of an optional and of a `Result`**, which make
+  each a monad, and `mapError` and `flatMapError` of a `Result`, as Swift
+  names them: `half(12).flatMap(half)` is `.some(3)`, and
+  `r.mapError(f)` has what `try` wants of a function with another `E`.
 - `JSON::parse(text, strict: true)` reads JSON alone, as RFC 8259 has
   it, where `JSON::parse(text)` reads JSON5 too: a comment, a comma
   after the last value, a key without quotes, a string in `'`, a number
@@ -37,7 +41,8 @@ that a program has to be changed too; this file will say how.
   an argument, a returned value, a field, an element and the `set` of a
   property or a subscript, so `t[k] = v` works on the maps of
   `critBitTree` and `hashTrie` as `m[k] = v` does on a `[K:V]`. A `T` is
-  put in two where a `T??` is wanted, and `f(1)` of `let f<T>(x:T?)` has
+  put in two where a `T??` is wanted, and a `T?` in one, beside a `nil`
+  too, and `f(1)` of `let f<T>(x:T?)` has
   `T` an `Int64`. Beside an optional, the other side of an `if`, of
   `c ? a : b` or of `==`, and the other arms of a `match`, are put in
   `.some(...)` too: `c ? 1 : o` and `o == 1` compile.

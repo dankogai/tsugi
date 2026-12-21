@@ -1,0 +1,3 @@
+let f(n:I64):I64?? { if n > 0 { 'a' } else { nil } }
+
+let main() { say(f(1)) }

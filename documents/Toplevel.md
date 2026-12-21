@@ -9,7 +9,7 @@ let main() {
   let squares = array(5) { $0 * $0 }
   say("1: ", squares)
   let powers = sequence(first: 1) {
-    if $0 < 100 { .some($0 * 2) } else { nil }
+    if $0 < 100 { $0 * 2 } else { nil }
   }
   say("2: ", powers.map { $0 })
 }
@@ -286,7 +286,7 @@ that is what `f` makes of the one before. It ends when `f` gives `nil`.
 ```typescript
 let main() {
   let halves = sequence(first: 40) { n in
-    if n > 1 { .some(n / 2) } else { nil }
+    if n > 1 { n / 2 } else { nil }
   }
   say(halves.map { $0 })
 

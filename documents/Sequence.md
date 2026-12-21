@@ -441,7 +441,7 @@ nothing yet
 
   ```typescript
   let main() {
-    let naturals = sequence(first: 1) { .some($0 + 1) }
+    let naturals = sequence(first: 1) { $0 + 1 }
     let sevens = naturals.lazy.filter { $0 % 7 == 0 }.map { $0 * $0 }
     say(sevens.prefix(4).toArray())
   }

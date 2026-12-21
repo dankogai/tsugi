@@ -1976,6 +1976,15 @@ do, and prints as `ok(x)` or `err(e)`. An `Option` says that a value may be miss
 ordinary unions, taken apart with `match` and `if let`, and [`try`](#other-forms)
 passes the failure of either to the caller.
 
+| Function            | Type of the argument | Result         | Is                                        |
+| ------------------- | -------------------- | -------------- | ----------------------------------------- |
+| `o.map(f)`          | `(T):U`              | `U?`           | `f` of the value, or `nil` if there is none |
+| `o.flatMap(f)`      | `(T):U?`             | `U?`           | the same, of an `f` that gives an optional |
+| `r.map(f)`          | `(T):U`              | `Result<U, E>` | `f` of the value in `.ok(...)`, or the `.err(e)` |
+| `r.flatMap(f)`      | `(T):Result<U, E>`   | `Result<U, E>` | `f` of the value, or the `.err(e)`        |
+| `r.mapError(f)`     | `(E):F`              | `Result<T, F>` | the `.ok(x)`, or `f` of the failure in `.err(...)` |
+| `r.flatMapError(f)` | `(E):Result<T, F>`   | `Result<T, F>` | the `.ok(x)`, or `f` of the failure       |
+
 ### Sequences
 
 ```ts

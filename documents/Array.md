@@ -244,7 +244,7 @@ let main() {
 ```typescript
 extend Array<T> {
   let .last():T? {
-    if .count == 0 { nil } else { .some(self[.count - 1]) }
+    if .count == 0 { nil } else { self[.count - 1] }
   }
 }
 

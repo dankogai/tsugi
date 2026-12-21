@@ -2438,3 +2438,18 @@ fewer than 64 bits keeps each in as many bytes as it has, read with
 needs no collection: json takes 2.1 times C's time in wasmtime and 1.2
 in V8, rather than 4.8 and 2.1, and sieve, of 5 * 10^7 Bools, 2.3 and
 1.7 rather than 3.5 and 2.6.
+
+"make Optional \"auto-wrap\" on returns ... In other words, exactly like
+Swift. Check if Option and Result are monadic. Add missing features if
+needed." The first, `if n % 2 == 0 { n / 2 } else { nil }` in a function
+that returns an `I64?`, compiled already, though the first example of
+Optional.md still said `.some(n / 2)`; it no longer does. Trying each way
+a function can return turned up one that did not: beside a `nil` that is
+written out, a value was put in one `.some(...)` and no more, so that
+`if n > 0 { half(n) } else { nil }` was an error where an `I64??` is
+returned. Now it goes in as many as are wanted. As for the second, both
+had what makes a monad's values, `.some` and `.ok`, and `try`, which is
+its do-notation, but nothing to bind with: `flatMap` was a sequence's
+alone. Both have `map` and `flatMap` now, and a `Result` `mapError` and
+`flatMapError`, all four by Swift's names; a test holds both to the three
+laws.

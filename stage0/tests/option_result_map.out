@@ -1,0 +1,12 @@
+0: (some(13), nil)
+1: some('n12')
+2: (some(6), nil)
+3: (some(some(6)), some(6))
+4: (some(12), some(13))
+5: (ok(40), err('not a square'))
+6: (ok(2), err('not a square'))
+7: (err(12), ok(2))
+8: (ok(0), err(12))
+9: ok(2)
+10: true
+11: 0

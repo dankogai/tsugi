@@ -1,0 +1,61 @@
+// What a function gives back is put in as many `.some(...)` as what it
+// returns has `?`, beside a `nil` as anywhere else: `n / 2` where a `T?` is
+// returned, and where a `T??` is, a `T` in two and a `T?` in one.
+let half(n:I64):I64? {
+  if n % 2 == 0 { n / 2 } else { nil }
+}
+
+let sides(n:I64):I64?? { if n > 0 { half(n) } else { nil } }
+
+let plain(n:I64):I64?? { if n > 0 { n } else { nil } }
+
+let row(n:I64):I64?? { n > 9 ? n : n > 0 ? half(n) : nil }
+
+let arms(n:I64):U8?? {
+  match n { 0 => nil, 1 => 255, 2 => .some(nil), _ => .some(.some(7)) }
+}
+
+let held(n:I64):I64?? { if let h = half(n) { half(h) } else { nil } }
+
+let early(n:I64):I64?? {
+  if n < 0 { return nil }
+  if n == 0 { return 7 }
+  if n == 1 { return half(n) }
+  if n > 5 { let m = n * 2; m + 1 } else { nil }
+}
+
+let deep(n:I64):I64??? { if n > 0 { half(n) } else { nil } }
+
+let gone(n:I64):I64?? { if n > 0 { return half(n) } else { nil } }
+
+struct Box { .n:I64 }
+
+extend Box {
+  let .big:I64? { if .n > 9 { .n } else { nil } }
+  let .way():I64?? { if .n > 9 { .big } else { nil } }
+}
+
+async let late(n:I64):I64 { n }
+
+async let waits(n:I64):I64? { if n > 0 { await late(n) } else { nil } }
+
+async let waitsTwo(n:I64):I64?? { if n > 0 { await late(n) } else { nil } }
+
+async let waitsOne(n:I64):I64?? { if n > 0 { await waits(n) } else { nil } }
+
+async let main() {
+  say('0: ', (half(4), half(3)))
+  say('1: ', (sides(4), sides(3), sides(0)))
+  say('2: ', (plain(4), plain(0), row(10), row(4), row(3), row(0)))
+  say('3: ', (arms(0), arms(1), arms(2), arms(3)))
+  say('4: ', (held(8), held(6), held(3)))
+  say('5: ', (early(-1), early(0), early(1), early(6), early(5)))
+  say('6: ', (deep(4), deep(3), deep(0), gone(4), gone(3), gone(0)))
+  say('7: ', (Box(10).big, Box(1).big, Box(10).way(), Box(1).way()))
+  let f:(I64):I64? = { n in if n > 1 { n } else { nil } }
+  let g:(I64):I64?? = { n in if n > 1 { half(n) } else { nil } }
+  say('8: ', (f(2), f(1), g(4), g(3), g(1)))
+  say('9: ', (await waits(1), await waits(0)))
+  say('10: ', (await waitsTwo(1), await waitsTwo(0)))
+  say('11: ', (await waitsOne(1), await waitsOne(0)))
+}

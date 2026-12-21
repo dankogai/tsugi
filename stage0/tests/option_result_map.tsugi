@@ -1,0 +1,61 @@
+// `map` and `flatMap` of an optional and of a `Result`, `mapError` and
+// `flatMapError` of a `Result`, and the three laws of a monad for both.
+let half(n:I64):I64? { if n % 2 == 0 { n / 2 } else { nil } }
+
+let less(n:I64):I64? { if n > 0 { n - 1 } else { nil } }
+
+let root(n:I64):Result<I64, Bytes> {
+  if n < 0 { return .err('negative') }
+  var r = 0
+  while (r + 1) * (r + 1) <= n { r += 1 }
+  if r * r == n { .ok(r) } else { .err('not a square') }
+}
+
+let small(n:I64):Result<I64, Bytes> {
+  if n < 9 { .ok(n) } else { .err('too big') }
+}
+
+let laws(xs:[I64]):Bool {
+  let unit = { (n:I64):I64? in .some(n) }
+  let ok = { (n:I64):Result<I64, Bytes> in .ok(n) }
+  for x in xs {
+    // Left identity, right identity, associativity.
+    if unit(x).flatMap(half) != half(x) { return false }
+    if ok(x).flatMap(root) != root(x) { return false }
+    let o = half(x)
+    let r = root(x)
+    if o.flatMap(unit) != o || r.flatMap(ok) != r { return false }
+    if o.flatMap(half).flatMap(less) !=
+      o.flatMap({ half($0).flatMap(less) }) { return false }
+    if r.flatMap(root).flatMap(small) !=
+      r.flatMap({ root($0).flatMap(small) }) { return false }
+    // And `map` is `flatMap` and `.some` or `.ok`.
+    if o.map({ $0 + 1 }) != o.flatMap({ unit($0 + 1) }) { return false }
+    if r.map({ $0 + 1 }) != r.flatMap({ ok($0 + 1) }) { return false }
+  }
+  true
+}
+
+let main() {
+  let o:I64? = 12
+  let none:I64? = nil
+  say('0: ', (o.map({ $0 + 1 }), none.map({ $0 + 1 })))
+  say('1: ', o.map { n in 'n' ++ n.toText().bytes })
+  say('2: ', (o.flatMap(half), o.flatMap(half).flatMap(half).flatMap(half)))
+  say('3: ', (o.map(half), o.map(half).flatMap({ $0 })))
+  // What `flatMap` is given may give a value, put in `.some(...)`.
+  say('4: ', (o.flatMap({ $0 > 3 ? $0 : nil }), o.flatMap({ $0 + 1 })))
+  say('5: ', (root(16).map({ $0 * 10 }), root(5).map({ $0 * 10 })))
+  say('6: ', (root(16).flatMap(root), root(9).flatMap(root)))
+  say('7: ', (root(5).mapError({ $0.count }), root(4).mapError({ $0.count })))
+  let again = { (why:Bytes):Result<I64, I64> in
+    if why == 'negative' { .ok(0) } else { .err(why.count) }
+  }
+  say('8: ', (root(-1).flatMapError(again), root(5).flatMapError(again)))
+  say('9: ', root(4).flatMapError(again))
+  say('10: ', laws([-4, -1, 0, 1, 2, 3, 4, 8, 12, 16, 81, 100, 256]))
+  var calls = 0
+  none.map({ n in calls += n })
+  root(5).map({ n in calls += n })
+  say('11: ', calls)
+}

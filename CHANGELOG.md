@@ -5,7 +5,7 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## 0.4.3, not released yet
+## 0.4.3, 2026-12-21
 
 No program has to be changed, unless it gives `Option` a `map` or a
 `flatMap` of its own, or `Result` one of those, a `mapError` or a

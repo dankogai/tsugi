@@ -2480,3 +2480,8 @@ with a `map` of its own on `Option` no longer compiles, which was tried
 on both versions. The tour and features.md had nothing of a value put in
 `.some(...)` where an optional is wanted, of `var n? = 1`, or of `map`
 and `flatMap`.
+
+"Release 0.4.3": the number Dan had for it, though a program with a `map`
+of its own on `Option` or `Result` has to be changed, as the changelog
+says at its head. The slides were made again, and the tour in Japanese
+has the new example of optionals.

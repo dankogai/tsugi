@@ -7,17 +7,17 @@ returns.
 ```typescript
 let add(a:I64, b:I64):I64 { a + b }
 
-let greet(name:Bytes) { say("0: ", 'hello, ' ++ name) }
+let greet(name:Text) { say("0: ", "hello, " ++ name) }
 
 let main() {
   say("1: ", add(1, 2))
-  greet('tsugi')
+  greet("tsugi")
   let f = add
   say("2: ", f(3, 4))
   say("3: ", typeOf(add))
 }
 
-let typeOf<T>(x:T):Bytes { T.name }
+let typeOf<T>(x:T):Text { T.name.toText() }
 ```
 
 ```text
@@ -116,7 +116,7 @@ let main() {
   each(squares) { x in
     if x > 3 { say("1: ", x) }
   }
-  twice { say("2: ", 'hi') }
+  twice { say("2: ", "hi") }
   say("3: ", array(3) { $0 + 1 }.count)
 }
 ```
@@ -134,7 +134,7 @@ let main() {
 - `array(5) { i in i * i }` is `array(5, { i in i * i })`, and
   `twice { ... }` is `twice({ ... })`.
 - Only one closure follows a call, the last argument. Any other stays
-  inside the parentheses: `pick(flag, { 'yes' }) { 'no' }`.
+  inside the parentheses: `pick(flag, { "yes" }) { "no" }`.
 - The `{` is on the line where the call ends. On a line of its own,
   braces are a statement of their own.
 - Where a `{` begins a body, it does that: in the condition of an `if`
@@ -241,7 +241,7 @@ let main() {
   say("4: ", typeOf(steps))
 }
 
-let typeOf<T>(x:T):Bytes { T.name }
+let typeOf<T>(x:T):Text { T.name.toText() }
 ```
 
 ```text
@@ -274,8 +274,8 @@ var Counter.bump(by:I64):I64 {
 }
 
 let main() {
-  let show:(Bytes):Unit = say
-  show('say is a value')
+  let show:(Text):Unit = say
+  show("say is a value")
 
   var c = Counter()
   let bump = c.bump                 // the `bump` of this counter
@@ -285,8 +285,8 @@ let main() {
   let general = Counter::bump       // takes the counter first
   say("1: ", general(c, 10))
 
-  let trim = Bytes::trim
-  say("2: ", trim('  x  '))
+  let trim = Text::trim
+  say("2: ", trim("  x  "))
 }
 ```
 
@@ -351,12 +351,12 @@ given another one of the same type later, at the top of a file or in a
 body.
 
 ```typescript
-var report(what:Bytes) { say("0: ", 'note: ' ++ what) }
+var report(what:Text) { say("0: ", "note: " ++ what) }
 
 let main() {
-  report('starting')
-  report = { warn('error: ' ++ $0) }
-  report('this goes to standard error')
+  report("starting")
+  report = { warn("error: " ++ $0) }
+  report("this goes to standard error")
 
   var step(x:I64):I64 { x + 1 }
   say("1: ", step(1))
@@ -429,8 +429,8 @@ A parameter of a declared function may have a default value, and a call
 may then leave it out.
 
 ```typescript
-let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
-  greeting ++ ', ' ++ name ++ mark
+let greet(name:Text, greeting:Text = "hello", mark:Text = "!"):Text {
+  greeting ++ ", " ++ name ++ mark
 }
 
 var served = 0
@@ -440,9 +440,9 @@ let ticket():I64 {
   served
 }
 
-let queue(number:I64 = ticket()):Bytes { 'number ' ++ number.toText().bytes }
+let queue(number:I64 = ticket()):Text { "number " ++ number.toText() }
 
-let Bytes.wrap(left:Bytes = '(', right:Bytes = ')'):Bytes {
+let Text.wrap(left:Text = "(", right:Text = ")"):Text {
   left ++ self ++ right
 }
 
@@ -451,14 +451,14 @@ let orElse<T>(x:T?, other:T? = nil):T? {
 }
 
 let main() {
-  say("0: ", greet('tsugi'))
-  say("1: ", greet('tsugi', 'hi'))
-  say("2: ", greet('tsugi', 'hi', '?'))
+  say("0: ", greet("tsugi"))
+  say("1: ", greet("tsugi", "hi"))
+  say("2: ", greet("tsugi", "hi", "?"))
   say("3: ", queue())
   say("4: ", queue(40))
   say("5: ", queue())
-  say("6: ", 'x'.wrap())
-  say("7: ", 'x'.wrap('['))
+  say("6: ", "x".wrap())
+  say("7: ", "x".wrap("["))
   say("8: ", orElse(Option.some(1)))
 }
 ```
@@ -476,9 +476,9 @@ let main() {
 ```
 
 - The parameters with a default come last, and arguments are left out
-  from the end: `greet('tsugi', 'hi')` leaves out `mark`. To give `mark`
+  from the end: `greet("tsugi", "hi")` leaves out `mark`. To give `mark`
   without `greeting`, [name it](#arguments-by-name):
-  `greet('tsugi', mark: '?')`.
+  `greet("tsugi", mark: "?")`.
 - The value is worked out at each call that leaves the argument out:
   `queue()` takes a new ticket every time, and `queue(40)` takes none.
 - It sees what the top of the file sees, not the other parameters:
@@ -493,13 +493,13 @@ An argument may be given by the name of its parameter. Named arguments
 come in any order, and the ones not given take their defaults.
 
 ```typescript
-let box(width:I64, height:I64, depth:I64 = 1):Bytes {
-  width.toText().bytes ++ 'x' ++ height.toText().bytes ++ 'x' ++
-    depth.toText().bytes
+let box(width:I64, height:I64, depth:I64 = 1):Text {
+  width.toText() ++ "x" ++ height.toText() ++ "x" ++
+    depth.toText()
 }
 
-let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
-  greeting ++ ', ' ++ name ++ mark
+let greet(name:Text, greeting:Text = "hello", mark:Text = "!"):Text {
+  greeting ++ ", " ++ name ++ mark
 }
 
 let repeat(times:I64 = 2, each:(I64):Unit = { _ in }) {
@@ -510,10 +510,10 @@ let main() {
   say("0: ", box(width: 1, height: 2))
   say("1: ", box(depth: 3, height: 2, width: 1))
   say("2: ", box(1, depth: 3, height: 2))
-  say("3: ", greet('tsugi', mark: '?'))
-  say("4: ", greet(greeting: 'hi', name: 'tsugi'))
+  say("3: ", greet("tsugi", mark: "?"))
+  say("4: ", greet(greeting: "hi", name: "tsugi"))
   repeat(times: 3) { print($0) }
-  say('')
+  say("")
 }
 ```
 
@@ -534,7 +534,7 @@ let main() {
 - The arguments are worked out in the order of the parameters, whatever
   the order they are written in.
 - Only a declared function called by its name takes them. After
-  `let f = box`, `f` is a value of type `(I64, I64, I64):Bytes`, which
+  `let f = box`, `f` is a value of type `(I64, I64, I64):Text`, which
   has no names: `f(1, 2, 3)`.
 - A variadic function takes none by name.
 
@@ -555,7 +555,7 @@ let main() {
   say("0: ", sum(...xs))
   say("1: ", sum(1, ...xs, 2, ...xs))
   say("2: ", sum(...1 ... 10))
-  say("3: ", [0, ...xs], [...xs:], ['a': 1, ...['b': 2]])
+  say("3: ", [0, ...xs], [...xs:], ["a": 1, ...["b": 2]])
   say("4: ", ...xs)
 }
 ```
@@ -564,7 +564,7 @@ let main() {
 0: 8
 1: 19
 2: 55
-3: [0, 3, 1, 4][3:, 1:, 4:]['a': 1, 'b': 2]
+3: [0, 3, 1, 4][3:, 1:, 4:]["a": 1, "b": 2]
 4: 314
 ```
 
@@ -599,12 +599,12 @@ let sum(xs:I64...):I64 {
 }
 
 let main() {
-  say("0: ", first(['a', 'b'], 'none'))
+  say("0: ", first(["a", "b"], "none"))
   say("1: ", first([], 0))
   say("2: ", sum())
   say("3: ", sum(1, 2, 3))
-  let pick:([Bytes], Bytes):Bytes = first
-  say("4: ", pick([], 'empty'))
+  let pick:([Text], Text):Text = first
+  say("4: ", pick([], "empty"))
 }
 ```
 
@@ -634,7 +634,7 @@ let Point::diagonal(n:I64):Point { Point(n, n) }
 let Point.norm:I64 { .x * .x + .y * .y }
 let Point::origin = Point(0, 0)
 
-let Bytes.shout():Bytes { self ++ '!' }
+let Text.shout():Text { self ++ "!" }
 let Int64.isEven:Bool { self % 2 == 0 }
 
 extend Point {
@@ -647,7 +647,7 @@ let main() {
   say("0: ", p.norm)
   say("1: ", p.scaled(2).x)
   say("2: ", Point::origin.norm)
-  say("3: ", 'hey'.shout())
+  say("3: ", "hey".shout())
   say("4: ", (4).isEven)
 }
 ```
@@ -702,12 +702,12 @@ let main() {
   say("0: ", cube)
 
   let size = match n {
-    0 => 'none',
+    0 => "none",
     7 => {
-      say("1: ", 'lucky')
-      'seven'
+      say("1: ", "lucky")
+      "seven"
     }
-    _ => 'some',
+    _ => "some",
   }
   say("2: ", size)
 }

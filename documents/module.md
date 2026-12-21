@@ -37,7 +37,7 @@ let main() {
   say("1: ", geometry.area(.dot(origin)))
   match r {
     .rect(_, far) => say("2: ", far.x),
-    .dot(_) => say("3: ", 'a dot'),
+    .dot(_) => say("3: ", "a dot"),
   }
 }
 ```
@@ -164,12 +164,12 @@ the one access control: there is no `private`, and nothing between.
 `account.tsugi`:
 
 ```typescript
-export struct Account { .owner:Bytes, .cents:I64 }
+export struct Account { .owner:Text, .cents:I64 }
 
 // Every function and variable of an exported `extend` is exported.
 export extend Account {
   let .deposit(n:I64):Account { Account(.owner, .cents + n) }
-  let ::empty = Account('nobody', 0)
+  let ::empty = Account("nobody", 0)
 }
 
 // In one that is not, each says so for itself.
@@ -181,15 +181,15 @@ extend Account {
 export var opened = 0
 export let limit = 1000000
 
-export let open(owner:Bytes):Account {
+export let open(owner:Text):Account {
   opened += 1
   note(owner)
   Account(owner, 0)
 }
 
 // The file's own: no other file sees these.
-var notes:[Bytes] = []
-let note(owner:Bytes) { notes.push(owner) }
+var notes:[Text] = []
+let note(owner:Text) { notes.push(owner) }
 export let noted():I64 { notes.count }
 ```
 
@@ -198,7 +198,7 @@ A file that uses it:
 ```typescript
 use bank from './account.tsugi'
 
-let a = bank.open('ann').deposit(2500)
+let a = bank.open("ann").deposit(2500)
 say("0: ", a.afterFee().cents)
 say("1: ", (bank.opened, bank.noted(), bank.limit))
 bank.opened = 10
@@ -214,7 +214,7 @@ say("3: ", bank.Account::empty.owner)
 ```
 
 `a.fee()` there is an error, `` `account.Account::fee` is not exported by
-its module ``, and so are `bank.note('x')` and `bank.notes`.
+its module ``, and so are `bank.note("x")` and `bank.notes`.
 
 - `export` stands before `struct`, `union`, `enum`, `recursive`,
   `typealias`, `trait`, `extend`, `let`, `var` and `async let`, at the top

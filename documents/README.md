@@ -23,7 +23,7 @@ Each standard type has a page of its own:
 | [FloatingPoint.md](FloatingPoint.md) | `Float64` and `Float32`, and floats as text  |
 | [Complex.md](Complex.md)             | `Complex<F>` and `GaussianInt<I>`            |
 | [Bool.md](Bool.md)                   | `Bool`                                       |
-| [Bytes.md](Bytes.md)                 | `Bytes`, which is also text                  |
+| [Bytes.md](Bytes.md)                 | `Bytes`, a sequence of bytes, and `Byte`     |
 | [Text.md](Text.md)                   | `Text`, `Character`, literals and templates  |
 | [Array.md](Array.md)                 | `[T]`                                        |
 | [Dict.md](Dict.md)                     | `[K:V]`                                     |

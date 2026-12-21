@@ -15,7 +15,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `RangeFormationPrecedence`     | `..<` `...`                      | integers              | a [range](Range.md), up to or through |
 | `AdditionPrecedence`           | `+` `-`                          | numbers, any type with `plus`, `minus` | sum, difference      |
 |                                | `&+` `&-`                        | integers, any type with `plusNocheck`, `minusNocheck` | the same, wrapping around |
-|                                | `++`                             | `Bytes`, `[T]`        | one after the other                   |
+|                                | `++`                             | `Text`, `Bytes`, `[T]` | one after the other                  |
 |                                | `\|` `~`                         | `Int64`, sets         | bitwise or, exclusive or              |
 |                                | `<\|` `\|>`                      | maps                  | both, and [whose value wins](Dict.md#merging) |
 | `MultiplicationPrecedence`     | `*` `/`                          | numbers, any type with `times`, `div` | product, quotient     |
@@ -181,7 +181,7 @@ extend Point:Equatable {
 
 let main() {
   say("0: ", 1 < 2)
-  say("1: ", 'apple' < 'pear')
+  say("1: ", "apple" < "pear")
   say("2: ", [1, 2] == [1, 2])
   let p = Point(1, 2)
   let q = Point(1, 2)
@@ -223,7 +223,7 @@ same object.
 
 ```typescript
 let loud():Bool {
-  say("0: ", 'asked')
+  say("0: ", "asked")
   true
 }
 
@@ -250,30 +250,30 @@ answer. Their operands are `Bool` and nothing else.
 ## Choosing
 
 ```typescript
-let sign(n:I64):Bytes { n < 0 ? 'minus' : n == 0 ? 'zero' : 'plus' }
+let sign(n:I64):Text { n < 0 ? "minus" : n == 0 ? "zero" : "plus" }
 
-let noted(what:Bytes):Bytes {
-  say("0: ", 'asked for ' ++ what)
+let noted(what:Text):Text {
+  say("0: ", "asked for " ++ what)
   what
 }
 
 let main() {
   let n = 7
-  say("1: ", n % 2 == 0 ? 'even' : 'odd')
+  say("1: ", n % 2 == 0 ? "even" : "odd")
   say("2: ", (sign(-3), sign(0), sign(n)))
   say("3: ", n > 3 && n < 10 ? n * 2 : n + 1)
-  say("4: ", n > 3 ? noted('left') : noted('right'))
-  say("5: ", (n > 5 ? n : nil, n > 9 ? 'big' : n > 8 ? 'large' : nil))
+  say("4: ", n > 3 ? noted("left") : noted("right"))
+  say("5: ", (n > 5 ? n : nil, n > 9 ? "big" : n > 8 ? "large" : nil))
   let size = n < 10
-    ? 'small'
-    : 'large'
+    ? "small"
+    : "large"
   say("6: ", size)
 }
 ```
 
 ```text
 1: odd
-2: ('minus', 'zero', 'plus')
+2: ("minus", "zero", "plus")
 3: 14
 0: asked for left
 4: left
@@ -347,7 +347,7 @@ operator on numbers: it makes and follows [links](Link.md).
 
 ```typescript
 let main() {
-  say("0: ", 'ab' ++ 'cd')
+  say("0: ", "ab" ++ "cd")
   say("1: ", [1, 2] ++ [3])
   let found:I64? = nil
   say("2: ", found ?? 0)
@@ -365,7 +365,7 @@ let main() {
 4: 2
 ```
 
-`a ++ b` is a new `Bytes` or array of both. `a ?? b` is the `x` of a `.some(x)`,
+`a ++ b` is a new `Text`, `Bytes` or array of both. `a ?? b` is the `x` of a `.some(x)`,
 or else `b`, which is worked out only then. After an optional, `a!` is its
 value for certain, and `a?.name` asks for more of it if there is one: both are
 in [Optional.md](Optional.md#asking-for-more-e).
@@ -376,16 +376,16 @@ comes from the map whose value it is.
 
 ```typescript
 let main() {
-  let a = ['x': 1, 'y': 2]
-  let b = ['y': 20, 'z': 30]
+  let a = ["x": 1, "y": 2]
+  let b = ["y": 20, "z": 30]
   say("0: ", a <| b)
   say("1: ", a |> b)
 }
 ```
 
 ```text
-0: ['x': 1, 'y': 20, 'z': 30]
-1: ['x': 1, 'y': 2, 'z': 30]
+0: ["x": 1, "y": 20, "z": 30]
+1: ["x": 1, "y": 2, "z": 30]
 ```
 
 In some other languages `x |> f` is `f(x)`. Here that is written `f(x)`, or as
@@ -412,8 +412,8 @@ let main() {
   bits <<= 1
   bits >>= 2
   say("1: ", bits)
-  var s = 'a'
-  s ++= 'b'
+  var s = "a"
+  s ++= "b"
   say("2: ", s)
   var x = 1
   var y = 2

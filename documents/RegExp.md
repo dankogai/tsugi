@@ -65,7 +65,7 @@ program runs. Each may be a `Text` or `Bytes`, and the result is a
 let main() {
   let word = "caf"
   if let .ok(re) = RegExp(word ++ "é", "i") { say("0: ", re.test("CAFé")) }
-  match RegExp('(ab') {
+  match RegExp("(ab") {
     .ok(re) => say("1: ", re),
     .err(why) => say("2: ", why),
   }

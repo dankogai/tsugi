@@ -153,12 +153,12 @@ let main() {
 ## Comparing, counting and matching
 
 ```typescript
-let kind(n:I64):Bytes {
+let kind(n:I64):Text {
   match n {
-    0 => 'none',
-    1 => 'one',
-    -1 => 'owed',
-    _ => 'many',
+    0 => "none",
+    1 => "one",
+    -1 => "owed",
+    _ => "many",
   }
 }
 
@@ -169,7 +169,7 @@ let main() {
   for i in 1 ... 10 { total += i }
   say("2: ", total)
   for i in 0 ..< 3 { print(i) }
-  say('')
+  say("")
   say("3: ", kind(1))
   say("4: ", kind(-1))
   say("5: ", kind(7))
@@ -206,7 +206,7 @@ let main() {
   say("2: ", I64(8.75))
   say("3: ", I64(-8.75))
   say("4: ", I64(n.toText()) == n)
-  say("5: ", I64('-0x2a') + 1)
+  say("5: ", I64("-0x2a") + 1)
   say("6: ", I64(n.bin) == n)
   say("7: ", U8(U8::max.toText()))
   say("8: ", Int64::parse('42'))
@@ -251,7 +251,7 @@ let main() {
   theirs. All of the text must be the integer: an optional `+` or `-`,
   then decimal digits, or `0x`, `0o` or `0b` and digits of that base.
   Anything else **traps**, as a number that does not fit does: white
-  space, an empty text, `'42 apples'`, `U8('256')`.
+  space, an empty text, `"42 apples"`, `U8("256")`.
 - `Int64::parse(s)` reads the same of `s`, a `Bytes`, as an `I64?`, and
   gives `nil` where `I64(s)` traps: it is the one for text that may not
   be a number. Every integer type has its own, `U8::parse(s)` a `U8?`

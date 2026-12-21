@@ -50,7 +50,7 @@ timer when its time has come. So what is between two `await`s runs whole,
 as in JavaScript, and no two parts of a program run at once.
 
 ```typescript
-async let count(name:Bytes, pause:F64) {
+async let count(name:Text, pause:F64) {
   for i in 1 ... 3 {
     await sleep(pause)
     say("0: ", (name, i))
@@ -58,20 +58,20 @@ async let count(name:Bytes, pause:F64) {
 }
 
 let main() {
-  count('fast', 0.1)
-  count('slow', 0.25)
-  say("1: ", 'main ends')
+  count("fast", 0.1)
+  count("slow", 0.25)
+  say("1: ", "main ends")
 }
 ```
 
 ```text
 1: main ends
-0: ('fast', 1)
-0: ('fast', 2)
-0: ('slow', 1)
-0: ('fast', 3)
-0: ('slow', 2)
-0: ('slow', 3)
+0: ("fast", 1)
+0: ("fast", 2)
+0: ("slow", 1)
+0: ("fast", 3)
+0: ("slow", 2)
+0: ("slow", 3)
 ```
 
 The program ends when nothing waits any more: here after `main` has
@@ -121,7 +121,7 @@ async let twice(n:I64):I64 {
   n * 2
 }
 
-say("0: ", 'start')
+say("0: ", "start")
 let a = await twice(1)
 var total = a
 for i in 1 ... 3 { total += await twice(i) }
@@ -153,12 +153,12 @@ variables are made of, and the files that use it then wait for it.
 `settings.tsugi`:
 
 ```typescript
-async let load(name:Bytes):I64 {
+async let load(name:Text):I64 {
   await sleep(0.01)
   name.count
 }
 
-export let width = await load('width')
+export let width = await load("width")
 ```
 
 `main.tsugi`:
@@ -240,7 +240,7 @@ array, handed to a function. These are its functions.
 - `Promise::race(ps)` is the Promise of the value that comes first.
 
 ```typescript
-async let after(seconds:F64, name:Bytes):Bytes {
+async let after(seconds:F64, name:Text):Text {
   await sleep(seconds)
   name
 }
@@ -252,15 +252,15 @@ async let main() {
   p.resolve(41)
   p.resolve(0)
   say("1: ", await q)
-  say("2: ", await Promise::all([after(0.02, 'a'), after(0.01, 'b')]))
-  say("3: ", await Promise::race([after(0.02, 'a'), after(0.01, 'b')]))
+  say("2: ", await Promise::all([after(0.02, "a"), after(0.01, "b")]))
+  say("3: ", await Promise::race([after(0.02, "a"), after(0.01, "b")]))
 }
 ```
 
 ```text
 0: (false, false)
 1: 42
-2: ['a', 'b']
+2: ["a", "b"]
 3: b
 ```
 
@@ -300,9 +300,9 @@ otherwise. A method, headers and a body to send are what JavaScript's
 ```typescript
 async let main() {
   let answer = await fetch(
-    'https://example.com/notes',
-    method: 'POST',
-    headers: ['Content-Type': 'application/json'],
+    "https://example.com/notes",
+    method: "POST",
+    headers: ["Content-Type": "application/json"],
     body: JSON::stringify(["text": "hello"]),
   )
   match answer {
@@ -315,15 +315,15 @@ async let main() {
 | Parameter | Left out | Is                                         |
 | --------- | -------- | ------------------------------------------ |
 | `url`     |          | where to ask                               |
-| `method`  | `'GET'`  | how: `'POST'`, `'PUT'`, `'DELETE'`...      |
+| `method`  | `"GET"`  | how: `"POST"`, `"PUT"`, `"DELETE"`...      |
 | `headers` | `[:]`    | a [map](Dict.md), of each name to its value |
-| `body`    | `''`     | what to send, if it is not empty           |
+| `body`    | `""`     | what to send, if it is not empty           |
 
 - Each is a [`Text`](Text.md) or [`Bytes`](Bytes.md), whichever the others
   are, and so are the names and the values of the headers. A `Text` is sent
   as its UTF-8.
 - They are arguments like any others, so they may be given in order too:
-  `fetch(url, 'DELETE')`.
+  `fetch(url, "DELETE")`.
 - A method is written as a server reads it, in capitals.
 - A header's name is in any case, and its value is sent as the bytes it
   is.

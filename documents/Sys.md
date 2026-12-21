@@ -111,7 +111,7 @@ let main() {
 | ----------------------------------------- | ---------------------- |
 | `typenameOf(1)`, `typenameOf(1.5)`        | `Int64`, `Float64`     |
 | `typenameOf("text")`, `typenameOf('b')`   | `Text`, `Bytes`        |
-| `typenameOf([1: 'a'])`                    | `[Int64:Bytes]`        |
+| `typenameOf([1: "a"])`                    | `[Int64:Text]`         |
 | `typenameOf(3^)`                          | `Int64^`               |
 | `typenameOf({ (x:I64) in x > 0 })`        | `(Int64):Bool`         |
 | `typenameOf((1, true))`                   | `(Int64, Bool)`        |

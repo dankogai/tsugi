@@ -32,7 +32,7 @@ The name of the type makes a value of it. There is no `new`.
 | `Point(3, 4)`          | in the order declared                          |
 | `Point(y: 4, x: 3)`    | by name, in any order                          |
 | `Point { x: 3, y: 4 }` | by name, as a literal                          |
-| `Pair<Bytes, I64>(...)` | with the type arguments of a generic struct   |
+| `Pair<Text, I64>(...)`  | with the type arguments of a generic struct   |
 
 Every value has a name or none has: `Point(3, y: 4)` is an error. The
 values are worked out in the order the fields are declared, however they
@@ -70,11 +70,11 @@ A field may have a default, and can then be left out. The default is
 worked out anew for each value, so two structs never share one array.
 
 ```typescript
-struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }
+struct Counter { .name:Text, .n:I64 = 0, .log:[I64] = [] }
 
 let main() {
-  var a = Counter('a')
-  let b = Counter(name: 'b', n: 5)
+  var a = Counter("a")
+  let b = Counter(name: "b", n: 5)
   a.log.push(1)
   say("0: ", a.n + b.n)
   say("1: ", a.log.count + b.log.count)
@@ -91,12 +91,12 @@ let main() {
 The last field may take all the values that are left, as an array.
 
 ```typescript
-struct Path { .name:Bytes, .closed:Bool = false, .points:I64... }
+struct Path { .name:Text, .closed:Bool = false, .points:I64... }
 
 let main() {
-  let a = Path('a', true, 1, 2, 3)
-  let b = Path(name: 'b', 4, 5)
-  let c = Path('c')
+  let a = Path("a", true, 1, 2, 3)
+  let b = Path(name: "b", 4, 5)
+  let c = Path("c")
   say("0: ", a.points)
   say("1: ", b.points)
   say("2: ", c.points.count)
@@ -120,13 +120,13 @@ struct Pair<A, B> { .first:A, .second:B }
 let swap<A, B>(p:Pair<A, B>):Pair<B, A> { Pair(p.second, p.first) }
 
 let main() {
-  let p = Pair('one', 1)
+  let p = Pair("one", 1)
   let q = swap(p)
   say("0: ", q.first)
   say("1: ", q.second)
-  let empty = Pair<[I64], Bytes>([], 'none')
+  let empty = Pair<[I64], Text>([], "none")
   say("2: ", empty.first.count)
-  say("3: ", Pair<Bytes, I64>.name)
+  say("3: ", Pair<Text, I64>.name)
 }
 ```
 
@@ -134,7 +134,7 @@ let main() {
 0: 1
 1: one
 2: 0
-3: Pair<Bytes, Int64>
+3: Pair<Text, Int64>
 ```
 
 An extension of a generic struct may give it properties of the type,
@@ -153,7 +153,7 @@ let main() {
   var s:Stack<I64> = Stack::empty
   s.push(1)
   say("0: ", s.items.count)
-  say("1: ", Stack<Bytes>::empty.items.count)
+  say("1: ", Stack<Text>::empty.items.count)
 }
 ```
 
@@ -309,10 +309,10 @@ well, with `x` as `newValue`. A type may have several, which take
 different types:
 
 ```typescript
-struct Scores { .names:[Bytes], .points:[I64] }
+struct Scores { .names:[Text], .points:[I64] }
 
 extend Scores {
-  var ([name:Bytes]):I64 {
+  var ([name:Text]):I64 {
     get {
       for i in 0 ..< .names.count {
         if .names[i] == name { return .points[i] }
@@ -330,15 +330,15 @@ extend Scores {
       .points.push(newValue)
     }
   }
-  let ([i:I64]):Bytes { .names[i] }
+  let ([i:I64]):Text { .names[i] }
 }
 
 let main() {
   var scores = Scores([], [])
-  scores['ada'] = 3
-  scores['alan'] = 2
-  scores['ada'] += 10
-  say("0: ", (scores['ada'], scores['alan'], scores['kurt']))
+  scores["ada"] = 3
+  scores["alan"] = 2
+  scores["ada"] += 10
+  say("0: ", (scores["ada"], scores["alan"], scores["kurt"]))
   say("1: ", scores[0])
 }
 ```
@@ -348,7 +348,7 @@ let main() {
 1: ada
 ```
 
-Outside an `extend` the type comes first, `let Scores([i:I64]):Bytes
+Outside an `extend` the type comes first, `let Scores([i:I64]):Text
 { ... }`. The rules are in the
 [reference](reference.md#subscripts).
 

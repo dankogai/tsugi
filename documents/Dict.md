@@ -28,18 +28,18 @@ let main() {
 
 ```typescript
 let main() {
-  var ages = ['ada': 36, 'bob': 41]
-  ages['cy'] = 29
-  ages['ada'] = 37
+  var ages = ["ada": 36, "bob": 41]
+  ages["cy"] = 29
+  ages["ada"] = 37
   say("0: ", ages)
   say("1: ", ages.count)
-  say("2: ", ages['bob'])
-  say("3: ", ages['dee'])
-  say("4: ", ages['dee'] ?? 0)
-  if let age = ages['cy'] { say("5: ", 'cy is ' ++ age.toText().bytes) }
-  say("6: ", ages.has('ada'))
-  say("7: ", ages.remove('bob'))
-  say("8: ", ages.remove('bob'))
+  say("2: ", ages["bob"])
+  say("3: ", ages["dee"])
+  say("4: ", ages["dee"] ?? 0)
+  if let age = ages["cy"] { say("5: ", "cy is " ++ age.toText()) }
+  say("6: ", ages.has("ada"))
+  say("7: ", ages.remove("bob"))
+  say("8: ", ages.remove("bob"))
   say("9: ", ages.keys())
   say("10: ", ages.values())
   let empty:[I64:Bool] = [:]
@@ -48,7 +48,7 @@ let main() {
 ```
 
 ```text
-0: ['ada': 37, 'bob': 41, 'cy': 29]
+0: ["ada": 37, "bob": 41, "cy": 29]
 1: 3
 2: some(41)
 3: nil
@@ -57,7 +57,7 @@ let main() {
 6: true
 7: true
 8: false
-9: ['ada':, 'cy':]
+9: ["ada":, "cy":]
 10: [37, 29]
 11: 0
 ```
@@ -94,7 +94,7 @@ let main() {
   `[...defaults, ...given]` a key of both has the value of `given`. Two maps
   in brackets alone, `[...a, ...b]`, are a map too. In an array, or as the
   arguments of a call, the pairs of a map are `...m.toArray()`.
-- A map whose values are left out, `['ada':, 'bob':]`, is a [set](Set.md).
+- A map whose values are left out, `["ada":, "bob":]`, is a [set](Set.md).
 - `[K:V]` is `Textable` when `K` and `V` are, as `[k: v, k: v]`,
   `Equatable` when `V` is, and `Hashable`, so a key itself, when `V` is.
   The order of the keys makes no difference to `==` or to the hash.
@@ -107,19 +107,19 @@ one, and `|>` that of the left.
 
 ```typescript
 let main() {
-  let defaults = ['host': 'localhost', 'port': '80']
-  let given = ['port': '8080', 'user': 'ada']
+  let defaults = ["host": "localhost", "port": "80"]
+  let given = ["port": "8080", "user": "ada"]
   say("0: ", defaults <| given)
   say("1: ", given |> defaults)
   var options = given
-  options |>= ['user': 'nobody', 'log': 'off']
+  options |>= ["user": "nobody", "log": "off"]
   say("2: ", options)
-  let monday = ['tea': 3, 'coffee': 5]
-  let tuesday = ['coffee': 2, 'water': 1]
+  let monday = ["tea": 3, "coffee": 5]
+  let tuesday = ["coffee": 2, "water": 1]
   say("3: ", monday.merged(tuesday) { key, a, b in a + b })
   var week = monday
   week.merge(tuesday) { key, a, b in a + b }
-  week.merge(['tea': 0])
+  week.merge(["tea": 0])
   say("4: ", week)
   say("5: ", monday)
   say("6: ", defaults <| given == given |> defaults)
@@ -127,12 +127,12 @@ let main() {
 ```
 
 ```text
-0: ['host': 'localhost', 'port': '8080', 'user': 'ada']
-1: ['port': '8080', 'user': 'ada', 'host': 'localhost']
-2: ['port': '8080', 'user': 'ada', 'log': 'off']
-3: ['tea': 3, 'coffee': 7, 'water': 1]
-4: ['tea': 0, 'coffee': 7, 'water': 1]
-5: ['tea': 3, 'coffee': 5]
+0: ["host": "localhost", "port": "8080", "user": "ada"]
+1: ["port": "8080", "user": "ada", "host": "localhost"]
+2: ["port": "8080", "user": "ada", "log": "off"]
+3: ["tea": 3, "coffee": 7, "water": 1]
+4: ["tea": 0, "coffee": 7, "water": 1]
+5: ["tea": 3, "coffee": 5]
 6: true
 ```
 
@@ -161,9 +161,9 @@ take apart.
 
 ```typescript
 let main() {
-  let stock = ['apples': 3, 'pears': 0, 'plums': 12]
+  let stock = ["apples": 3, "pears": 0, "plums": 12]
   for (name, n) in stock {
-    if n > 0 { say("0: ", name ++ ': ' ++ n.toText().bytes) }
+    if n > 0 { say("0: ", name ++ ": " ++ n.toText()) }
   }
   for each in stock { say("1: ", each.key) }
   var total = 0
@@ -194,16 +194,16 @@ tuple `(key:K, value:V)`, so it has `map`, `filter`, `reduce` and
 
 ```typescript
 let main() {
-  let stock = ['apples': 3, 'pears': 0, 'plums': 12]
-  say("0: ", stock.map { $0.key ++ ': ' ++ $0.value.toText().bytes })
+  let stock = ["apples": 3, "pears": 0, "plums": 12]
+  say("0: ", stock.map { $0.key ++ ": " ++ $0.value.toText() })
   say("1: ", stock.filter { $0.value > 0 }.map { $0.key })
   say("2: ", stock.reduce(0) { sum, each in sum + each.value })
 }
 ```
 
 ```text
-0: ['apples: 3', 'pears: 0', 'plums: 12']
-1: ['apples', 'plums']
+0: ["apples: 3", "pears: 0", "plums: 12"]
+1: ["apples", "plums"]
 2: 15
 ```
 
@@ -211,8 +211,8 @@ let main() {
 
 ```typescript
 let main() {
-  var counts:[Bytes:I64] = [:]
-  for word in 'the cat and the hat and the bat'.splitted(' ') {
+  var counts:[Text:I64] = [:]
+  for word in "the cat and the hat and the bat".splitted(" ") {
     counts[word] = (counts[word] ?? 0) + 1
   }
   say(counts)
@@ -220,7 +220,7 @@ let main() {
 ```
 
 ```text
-['the': 3, 'cat': 1, 'and': 2, 'hat': 1, 'bat': 1]
+["the": 3, "cat": 1, "and": 2, "hat": 1, "bat": 1]
 ```
 
 ## Keys
@@ -232,7 +232,7 @@ A key type must implement the standard trait `Hashable`, which refines
 trait Hashable: Equatable { let .hashValue:I64 }
 ```
 
-`Int64`, `Bool` and `Bytes` do, `[T]`, a [set](Set.md#sets-of-sets),
+`Int64`, `Bool`, `Text` and `Bytes` do, `[T]`, a [set](Set.md#sets-of-sets),
 `[T:]`, an optional and a range when `T` does, a map when its values do,
 a `Result` and a tuple when all their members do, `JSON`, `SION`, and the
 floats, as [below](#float-keys). A type of your own can, by giving itself
@@ -250,19 +250,19 @@ extend Point:Hashable {
 }
 
 let main() {
-  var names = [Point(0, 0): 'origin']
-  names[Point(1, 0)] = 'east'
+  var names = [Point(0, 0): "origin"]
+  names[Point(1, 0)] = "east"
   say("0: ", names[Point(0, 0)])
   say("1: ", names[Point(5, 5)])
-  let grid = [(0, 0): 'origin', (1, 0): 'east']
+  let grid = [(0, 0): "origin", (1, 0): "east"]
   say("2: ", grid[(1, 0)])
 }
 ```
 
 ```text
-0: some('origin')
+0: some("origin")
 1: nil
-2: some('east')
+2: some("east")
 ```
 
 - Equal keys must have equal hashes. A hash says nothing without `==`,
@@ -279,13 +279,13 @@ let tally<K:Hashable>(xs:[K]):[K:I64] {
 }
 
 let main() {
-  say("0: ", tally(['a', 'b', 'a']))
+  say("0: ", tally(["a", "b", "a"]))
   say("1: ", tally([(1, 2), (1, 2), (2, 1)]))
 }
 ```
 
 ```text
-0: ['a': 2, 'b': 1]
+0: ["a": 2, "b": 1]
 1: [(1, 2): 2, (2, 1): 1]
 ```
 

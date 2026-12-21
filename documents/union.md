@@ -49,7 +49,7 @@ a field or a result; by the other side of `==`; by the other branch of an
 ```typescript
 enum Color { .red, .green }
 
-let name(c:Color):Bytes { if c == .red { 'stop' } else { 'go' } }
+let name(c:Color):Text { if c == .red { "stop" } else { "go" } }
 
 let main() {
   let a:Color = .red
@@ -152,19 +152,19 @@ pattern names only the fields it wants.
 ```typescript
 recursive union Node {
   .leaf(value:I64),
-  .call(name:Bytes, args:[Node], note:Bytes? = nil),
+  .call(name:Text, args:[Node], note:Text? = nil),
 }
 
-let describe(n:Node):Bytes {
+let describe(n:Node):Text {
   match n {
-    .leaf(value: v) => v.toText().bytes,
-    .call(name: f, args: a) => f ++ ' with ' ++ a.count.toText().bytes,
+    .leaf(value: v) => v.toText(),
+    .call(name: f, args: a) => f ++ " with " ++ a.count.toText(),
   }
 }
 
 let main() {
-  say("0: ", describe(.call(args: [.leaf(1)], name: 'f')))
-  say("1: ", describe(.call('g', [])))
+  say("0: ", describe(.call(args: [.leaf(1)], name: "f")))
+  say("1: ", describe(.call("g", [])))
 }
 ```
 
@@ -191,7 +191,7 @@ let length<T>(l:List<T>):I64 {
 let main() {
   let l:List<I64> = .cons(1, .cons(2, nil))
   say("0: ", length(l))
-  let none:List<Bytes> = nil
+  let none:List<Text> = nil
   say("1: ", length(none))
   say("2: ", length(List<I64>.nil))
 }
@@ -263,18 +263,18 @@ pattern never needs the name of a module.
 
 ```typescript
 union Door { .open, .closed }
-union File { .open(Bytes), .missing }
+union File { .open(Text), .missing }
 
 let main() {
   let d = Door.open
-  let f = File.open('notes.txt')
+  let f = File.open("notes.txt")
   match d {
-    .open => say("0: ", 'come in'),
-    .closed => say("1: ", 'knock'),
+    .open => say("0: ", "come in"),
+    .closed => say("1: ", "knock"),
   }
   match f {
     .open(name) => say("2: ", name),
-    .missing => say("3: ", 'no file'),
+    .missing => say("3: ", "no file"),
   }
 }
 ```

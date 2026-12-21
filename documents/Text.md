@@ -32,9 +32,10 @@ let main() {
 6: tsugi
 ```
 
-[`Bytes`](Bytes.md) is the other kind of text: bytes, in single quotes,
-with nothing assumed about what they mean. A `Text` is kept as UTF-8
-that is always valid, and it is never changed once made.
+Words are a `Text`. [`Bytes`](Bytes.md), in single quotes, are for bytes:
+what is in a file or on the wire, with nothing assumed about what it means.
+A `Text` is kept as UTF-8 that is always valid, and it is never changed once
+made.
 
 `String` is another name of the same type, for those who know it by
 that one: `let s:String = "x"` is a `Text`, `String(42)` makes one, and
@@ -631,13 +632,13 @@ let main() {
 ```typescript
 let main() {
   let s = "a→b→c, cafe\u{301}"
-  say("0: ", s.startsWith("a→"), ' ', s.endsWith("c"))
-  say("1: ", s.includes("b→c"), ' ', s.includes("c→b"))
-  say("2: ", s.indexOf("→"), ' ', s.indexOf("→", from: 2), ' ', s.indexOf("x"))
+  say("0: ", s.startsWith("a→"), " ", s.endsWith("c"))
+  say("1: ", s.includes("b→c"), " ", s.includes("c→b"))
+  say("2: ", s.indexOf("→"), " ", s.indexOf("→", from: 2), " ", s.indexOf("x"))
   say("3: ", s.lastIndexOf("→"))
   say("4: ", s.splitted("→"))
-  say("5: ", s.includes("e"), ' ', s.bytes.find('e') != nil)
-  say("6: ", s.includes("é"), ' ', s.normalize().includes("é"))
+  say("5: ", s.includes("e"), " ", s.bytes.find('e') != nil)
+  say("6: ", s.includes("é"), " ", s.normalize().includes("é"))
   if let i = s.indexOf(", ") { say("7: ", s[..<i]) }
 }
 ```

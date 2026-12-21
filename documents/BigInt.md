@@ -296,7 +296,7 @@ let main() {
   say("10: ", BigInt(x.toText()) == x)
   say("11: ", BigInt(x.hex) == x)
   say("12: ", BigInt(x.bin) == x)
-  say("13: ", BigInt('42') + 1)
+  say("13: ", BigInt("42") + 1)
 }
 ```
 
@@ -379,9 +379,9 @@ let odd<T:Integer>(x:T):Bool { x % T::fromI64(2) != T::fromI64(0) }
 
 let main() {
   say("0: ", sum([1n, 2n ** 64n, 3n], 0n))
-  var seen:[BigInt:Bytes] = [:]
-  seen[2n ** 80n] = 'large'
-  say("1: ", seen[1208925819614629174706176n] ?? 'none')
+  var seen:[BigInt:Text] = [:]
+  seen[2n ** 80n] = "large"
+  say("1: ", seen[1208925819614629174706176n] ?? "none")
   say("2: ", [1n:, 2n:, 1n:].count)
   say("3: ", (odd(2n ** 64n + 1n), odd(7), odd(U8(8))))
 }

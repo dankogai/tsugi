@@ -574,8 +574,8 @@ let main() {
     "3: ",
     F64(sign: x.sign, exponent: x.exponent, significand: x.significand) == x,
   )
-  say("4: ", F64('-inf').sign)
-  say("5: ", F64('nan').sign)
+  say("4: ", F64("-inf").sign)
+  say("5: ", F64("nan").sign)
 }
 ```
 
@@ -603,15 +603,15 @@ and `nan` included. They cannot be assigned to.
 
 A float has two written forms: decimal, which is what `print` and
 `x.toText()` give, and hexadecimal, which is what `x.hex` gives. Both are a
-[`Text`](Text.md); `F64(text)` reads either from Bytes.
+[`Text`](Text.md); `F64(text)` reads either back.
 
 ```typescript
 let main() {
   let x = 0.1
   say("0: ", x)
   say("1: ", x.hex)
-  say("2: ", F64('0.1') == x)
-  say("3: ", F64('0.10000000000000001') == x)
+  say("2: ", F64("0.1") == x)
+  say("3: ", F64("0.10000000000000001") == x)
   say("4: ", F64(x.hex.bytes) == x)
 }
 ```
@@ -789,7 +789,7 @@ does, and `F32(text)` reads a `Float32`. It accepts, in order:
    - `nan`, in any mix of case.
 
 It reads the longest number it can and **ignores whatever follows**, so
-`'3.25 metres'` reads as 3.25, and `'1e'` as 1.
+`"3.25 metres"` reads as 3.25, and `"1e"` as 1.
 
 The result is the float nearest to the number written, a tie going to the one
 whose last bit is zero. This holds for any number of digits; nothing is
@@ -801,14 +801,14 @@ failure separately.
 
 ```typescript
 let main() {
-  say("0: ", F64('  42'))
-  say("1: ", F64('3.25 metres'))
-  say("2: ", F64('-1e-3'))
-  say("3: ", F64('0x1.8p1'))
-  say("4: ", F64('-Infinity'))
-  say("5: ", F64('9007199254740993'))
-  say("6: ", F64('1e400'))
-  say("7: ", F64('metres'))
+  say("0: ", F64("  42"))
+  say("1: ", F64("3.25 metres"))
+  say("2: ", F64("-1e-3"))
+  say("3: ", F64("0x1.8p1"))
+  say("4: ", F64("-Infinity"))
+  say("5: ", F64("9007199254740993"))
+  say("6: ", F64("1e400"))
+  say("7: ", F64("metres"))
 }
 ```
 

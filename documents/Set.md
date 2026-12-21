@@ -15,7 +15,7 @@ let main() {
   say("6: ", seen.remove(1))
   say("7: ", seen.remove(1))
   say("8: ", seen)
-  let empty:[Bytes:] = [:]
+  let empty:[Text:] = [:]
   say("9: ", empty.count)
 }
 ```
@@ -239,7 +239,7 @@ A set is a [sequence](Sequence.md) of its elements, so it has `map`,
 
 ```typescript
 let main() {
-  let words = Set(...'the cat saw the other cat'.splitted(' '))
+  let words = Set(..."the cat saw the other cat".splitted(" "))
   say("0: ", words)
   say("1: ", words.count)
   say("2: ", words.map { $0.count })
@@ -249,10 +249,10 @@ let main() {
 ```
 
 ```text
-0: ['the':, 'cat':, 'saw':, 'other':]
+0: ["the":, "cat":, "saw":, "other":]
 1: 4
 2: [3, 3, 3, 5]
-3: ['other']
+3: ["other"]
 4: [3:, 5:]
 ```
 

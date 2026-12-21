@@ -30,7 +30,7 @@ It is part of the [standard library](Toplevel.md), with
 
 ```typescript
 async let main() {
-  match await fetch('https://example.com/data.json') {
+  match await fetch("https://example.com/data.json") {
     .ok(answer) => say(answer.toJSON()["title"].text ?? "untitled"),
     .err(why) => say(why),
   }
@@ -172,7 +172,7 @@ let main() {
   say("1: ", JSON(string: '{"bytes": true}'))
   say("2: ", JSON::parse("[1, 2").error)
   say("3: ", JSON::parse("{1: 2}").error)
-  let five = '''
+  let five = """
 // JSON5: what people write
 {
   name: 'tsugi',     // a key without quotes, a string in '
@@ -180,7 +180,7 @@ let main() {
   mask: 0xff,
   tags: ["wasm", "wasi",],
 }
-'''
+"""
   say("4: ", JSON(text: five))
   say("5: ", JSON::parse(five, strict: true).error)
 }

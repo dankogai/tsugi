@@ -15,7 +15,8 @@ a program declares, and how types are written.
 | `Float64`, `Float32`     | a floating-point number              | [FloatingPoint.md](FloatingPoint.md) |
 | `VI8x16` to `VF64x2`     | numbers side by side in 128 bits     | [Vector.md](Vector.md)               |
 | `Bool`                   | `true` or `false`                    | [Bool.md](Bool.md)                   |
-| `Bytes`                  | bytes, which is also text            | [Bytes.md](Bytes.md)                 |
+| `Text`, or `String`      | text, as characters                  | [Text.md](Text.md)                   |
+| `Bytes`                  | a sequence of bytes                  | [Bytes.md](Bytes.md)                 |
 | `[T]`, or `Array<T>`     | values of `T` in a row               | [Array.md](Array.md)                 |
 | `[K:V]`, or `Dict<K, V>` | a `V` for each key `K`               | [Dict.md](Dict.md)                     |
 | `[T:]`, or `Set<T>`      | values of `T`, each at most once     | [Set.md](Set.md)                     |
@@ -62,7 +63,7 @@ let main() {
   say("0: ", c)
   say("1: ", path.count)
   match s {
-    .dot(_) => say("2: ", 'a dot'),
+    .dot(_) => say("2: ", "a dot"),
     .line(a, b) => say("3: ", b.x - a.x),
   }
 }
@@ -200,10 +201,10 @@ the one name the type has. The standard library has one of its own:
 struct Point { .x:I64, .y:I64 }
 
 typealias Path = [Point]
-typealias Try<T> = Result<T, Bytes>
+typealias Try<T> = Result<T, Text>
 
 let first(p:Path):Try<Point> {
-  if p.count == 0 { .err('empty') } else { .ok(p[0]) }
+  if p.count == 0 { .err("empty") } else { .ok(p[0]) }
 }
 
 let main() {
@@ -217,7 +218,7 @@ let main() {
 ```text
 0: 1
 1: [Point]
-2: Result<Int64, Bytes>
+2: Result<Int64, Text>
 ```
 
 An alias declared `recursive typealias` may name itself in what it holds.
@@ -261,7 +262,7 @@ let main() {
   parameters, and `typealias A = A` is an error.
 - Two aliases may name each other, and both are then `recursive`:
   `recursive typealias Forest = [Tree]` and
-  `recursive typealias Tree = [Bytes:Forest]`.
+  `recursive typealias Tree = [Text:Forest]`.
 - An array names itself as well as a set does,
   `recursive typealias VA = [VA]`, but an array keeps order and repeats:
   `[one, zero]` is not the `two` that `[zero, one]` is.
@@ -286,18 +287,18 @@ let size<T>(t:Tree<T>):I64 {
 }
 
 let main() {
-  let p = Pair('one', 1)
-  let t:Tree<Bytes> = .node(nil, p.first, nil)
+  let p = Pair("one", 1)
+  let t:Tree<Text> = .node(nil, p.first, nil)
   say("0: ", size(t))
   say("1: ", size(Tree<I64>.nil))
-  say("2: ", Pair<Bytes, I64>.name)
+  say("2: ", Pair<Text, I64>.name)
 }
 ```
 
 ```text
 0: 1
 1: 0
-2: Pair<Bytes, Int64>
+2: Pair<Text, Int64>
 ```
 
 ## Writing a type
@@ -325,11 +326,11 @@ variables, functions, fields, choices and modules are lower case.
 function `T.name` is the name of what `T` is there.
 
 ```typescript
-let describe<T>(x:T):Bytes { 'a ' ++ T.name }
+let describe<T>(x:T):Text { "a " ++ T.name.toText() }
 
 let main() {
   say("0: ", I64.name)
-  say("1: ", [Bytes:I64?].name)
+  say("1: ", [Text:I64?].name)
   say("2: ", (I64, Bool).name)
   say("3: ", describe(1.5))
   say("4: ", describe([nil]))
@@ -338,7 +339,7 @@ let main() {
 
 ```text
 0: Int64
-1: [Bytes:Int64?]
+1: [Text:Int64?]
 2: (Int64, Bool)
 3: a Float64
 4: a [Nil]

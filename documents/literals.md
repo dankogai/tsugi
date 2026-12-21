@@ -9,13 +9,13 @@ page for each type says what can be done with the value.
 | float    | `1.5` `1e9` `2.5e-3` `0x1.8p3` | [`Float64`, or `Float32`](FloatingPoint.md) |
 | Bool     | `true` `false`, and `0` `1` where one is wanted | [`Bool`](Bool.md#a-bit)    |
 | nil      | `nil`                          | [`T?`, or `Nil`](Optional.md#nil)           |
-| text     | `'text'`                       | [`Bytes`](Bytes.md)                         |
+| text     | `"text"` `"""text"""` `` `n is ${n}` `` | [`Text`](Text.md)                           |
+| bytes    | `'bytes'` `'''bytes'''`        | [`Bytes`](Bytes.md)                         |
 | one byte | `'a'` `'\t'` `'\x9f'`          | [`Byte`](Bytes.md#byte), where one is wanted |
-| Text     | `"text"` `"""text"""` `` `n is ${n}` `` | [`Text`](Text.md)                           |
 | array    | `[1, 2, 3]` `[]` `[...xs, 4]`  | [`[T]`](Array.md)                           |
-| map      | `['a': 1, 'b': 2]` `[:]` `[...m, 'c': 3]` | [`[K:V]`](Dict.md)                          |
+| map      | `["a": 1, "b": 2]` `[:]` `[...m, "c": 3]` | [`[K:V]`](Dict.md)                          |
 | set      | `[3:, 1:]` `[:]`               | [`[T:]`](Set.md)                            |
-| tuple    | `(1, 'one')` `(x: 1, y: 2)`    | [`(A, B)`](Tuple.md)                        |
+| tuple    | `(1, "one")` `(x: 1, y: 2)`    | [`(A, B)`](Tuple.md)                        |
 | unit     | `()`                           | `Unit`                                      |
 | function | `{ x in x + 1 }` `{ $0 + 1 }`  | [`(A):R`](Function.md)                      |
 | regexp   | `/a+b?/` `/\w+/i`             | [`RegExp`](RegExp.md)                       |
@@ -91,11 +91,11 @@ let main() {
 let main() {
   say("0: ", true)
   say("1: ", false)
-  say("2: ", 'plain text')
-  say("3: ", 'a tab\tand "quotes"')
+  say("2: ", "plain text")
+  say("3: ", "a tab\tand \"quotes\"")
   say("4: ", 'bytes: \x41\x42')
   say("5: ", '\xe6\xac\xa1'.count)
-  say("6: ", ''.count)
+  say("6: ", "".count)
 }
 ```
 
@@ -109,11 +109,10 @@ let main() {
 6: 0
 ```
 
-Text in single quotes is a `Bytes`: only printable ASCII stands for
-itself, and anything else is an escape. `'''` begins one of several
-lines. Double quotes are a [`Text`](Text.md#literals), and backticks
-a Text with values in it, `` `n is ${n}` ``.
-There is nothing written inside a literal that is worked out: join pieces
+Double quotes are a [`Text`](Text.md#literals), and backticks a Text with
+values in it, `` `n is ${n}` ``. What is in single quotes is `Bytes`: only
+printable ASCII stands for itself, and anything else is an escape. `'''`
+begins one of several lines, and nothing inside is worked out: join pieces
 with `++`. [Bytes.md](Bytes.md#escapes) has the rules.
 
 | Escape | Byte                |
@@ -192,14 +191,14 @@ value, so `a / b` is still division.
 
 ```typescript
 let main() {
-  if let m = /(\d+)-(\d+)/.exec('10-20') { say("0: ", m.captures) }
-  say("1: ", /hello/i.test('Hello'))
+  if let m = /(\d+)-(\d+)/.exec("10-20") { say("0: ", m.captures) }
+  say("1: ", /hello/i.test("Hello"))
   say("2: ", /./b)
 }
 ```
 
 ```text
-0: [some('10-20'), some('10'), some('20')]
+0: [some("10-20"), some("10"), some("20")]
 1: true
 2: /./b
 ```
@@ -210,11 +209,11 @@ let main() {
 let main() {
   say("0: ", [1, 2, 3])
   say("1: ", [[1], [2, 3]])
-  say("2: ", ['one': 1, 'two': 2])
-  say("3: ", (1, 'one'))
-  say("4: ", (name: 'tsugi', value: 42).value)
+  say("2: ", ["one": 1, "two": 2])
+  say("3: ", (1, "one"))
+  say("4: ", (name: "tsugi", value: 42).value)
   let none:[I64] = []
-  let empty:[Bytes:I64] = [:]
+  let empty:[Text:I64] = [:]
   say("5: ", none.count + empty.count)
   let trailing = [
     1,
@@ -227,8 +226,8 @@ let main() {
 ```text
 0: [1, 2, 3]
 1: [[1], [2, 3]]
-2: ['one': 1, 'two': 2]
-3: (1, 'one')
+2: ["one": 1, "two": 2]
+3: (1, "one")
 4: 42
 5: 0
 6: [1, 2]

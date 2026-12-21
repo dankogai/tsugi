@@ -45,7 +45,7 @@ alone, rule by rule, [grammar.md](grammar.md).
 
 - By convention no space stands between a name and its type, `x:I64`,
   while one follows the colon after a label, a key or a loop's name:
-  `Point(x: 1)`, `['a': 1]`, `outer: for ...`. Either is accepted.
+  `Point(x: 1)`, `["a": 1]`, `outer: for ...`. Either is accepted.
 
 - These words are reserved: `let` `var` `struct` `union` `enum` `type` `typealias` `trait` `extend` `self` `for` `in`
   `use` `import` `export` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `nil` `try` `async` `await`,
@@ -68,11 +68,11 @@ alone, rule by rule, [grammar.md](grammar.md).
 | float   | `0x1.8p3` `0x.8p1` `0x1p-1074`   | hex digits, then `p` and a power of two; `p` is required |
 | Bool    | `true` `false`                   | and `0` and `1` where a `Bool` is wanted: see [Bool.md](Bool.md#a-bit) |
 | nil     | `nil`                            | `nil` where a `T?` is wanted, else the value of `Nil`   |
-| Bytes   | `'text'` `'''text'''`            | printable ASCII and escapes; `'''` may span lines        |
+| Bytes   | `'bytes'` `'''bytes'''`          | printable ASCII and escapes; `'''` may span lines        |
 | `Byte`  | `'a'` `'\t'` `'\x9f'`            | a `Bytes` literal of one byte, where a `Byte` is wanted; see [Bytes.md](Bytes.md#byte) |
 | Text    | `"text"` `"""text"""` `` `n: ${n}` `` | UTF-8 and escapes; see [Texts](#texts). Not read by stage0 |
 | array   | `[1, 2, 3]` `[]`                 | all elements of one type                                 |
-| map     | `['a': 1, 'b': 2]` `[:]`         | all keys of one type, all values of one type             |
+| map     | `["a": 1, "b": 2]` `[:]`         | all keys of one type, all values of one type             |
 | RegExp  | `/a+b?/` `/\w+/i`                | a `RegExp`, checked as it is compiled; see [Regular expressions](#regular-expressions) |
 
 A `_` between two digits of a number, as in `1_000_000` or
@@ -203,9 +203,9 @@ tuple or another of what holds values, a `Byte` is written as its number,
 | `F64.name`              | `Float64`             |
 | `Bool.name`, `Bytes.name`, `Unit.name` | `Bool`, `Bytes`, `Unit` |
 | `[I64].name`            | `[Int64]`             |
-| `[Bytes:I64].name`     | `[Bytes:Int64]`      |
+| `[Text:I64].name`       | `[Text:Int64]`        |
 | `I64?.name`, `Option<I64>.name` | `Int64?`      |
-| `Pair<Bytes, I64>.name` | `Pair<Bytes, Int64>`  |
+| `Pair<Text, I64>.name`  | `Pair<Text, Int64>`   |
 | `[Pair<I64, Bool>?].name` | `[Pair<Int64, Bool>?]` |
 | `Point.name`            | `Point`               |
 | `shapes.Point.name`     | `shapes.Point`        |
@@ -213,7 +213,7 @@ tuple or another of what holds values, a `Byte` is written as its number,
 - It is the name error messages use: a type has one, however it was
   written. A [type alias](#type-aliases) has the name of what it stands
   for, so with `typealias Maybe = I64?`, `Maybe.name` is `Int64?`; one for
-  `Pair<Bytes, I64>` gives `Pair<Bytes, Int64>`, and one for
+  `Pair<Text, I64>` gives `Pair<Text, Int64>`, and one for
   `(I64):Bool` gives `(Int64):Bool`.
 - Inside a generic function, `T.name` is the name of what `T` is in that
   use of it, and `[T].name` of an array of them. `Self.name` works where
@@ -475,7 +475,7 @@ members or more, and at most eight.
   member can be reached by a name where the type of the value was written
   with it: in the tuple itself, the declared type of a variable,
   parameter, field or result, or an alias. `Type.name` leaves them out:
-  `(x:I64, y:Bytes).name` is `'(Int64, Bytes)'`.
+  `(x:I64, y:Text).name` is `'(Int64, Text)'`.
 - `let (a, b) = t` and `var (a, b) = t` declare a variable for each
   member; `_` in place of a name declares none, and parentheses nest:
   `let ((a, b), _) = t`. The value must be a tuple of as many members.
@@ -533,8 +533,8 @@ Gives a type that exists another name. The two are one type: a value of
 either is a value of the other, what is declared for one is there for the
 other, and error messages use the type's own name.
 
-- `Type` is any type: `[Point]`, `[Bytes:I64]`, `I64?`,
-  `Pair<Bytes, I64>`, `(I64):Bool`, or another alias.
+- `Type` is any type: `[Point]`, `[Text:I64]`, `I64?`,
+  `Pair<Text, I64>`, `(I64):Bool`, or another alias.
 - Declared `recursive typealias`, it may name the alias in what it holds,
   `recursive typealias VI = [VI:]`: a set of sets of its own kind,
   without end. Two such types are one where they are alike all the way
@@ -544,8 +544,8 @@ other, and error messages use the type's own name.
   other, are errors. One that names itself without `recursive` is an
   error, and so is each alias on the way round from it to itself.
 - With type parameters, the name stands for one type for each choice of
-  them: after `typealias Try<T> = Result<T, Bytes>`, `Try<I64>` is
-  `Result<Int64, Bytes>`. It is always written with all of its arguments.
+  them: after `typealias Try<T> = Result<T, Text>`, `Try<I64>` is
+  `Result<Int64, Text>`. It is always written with all of its arguments.
   The parameters cannot have bounds, need not all be used, and may come
   in any order on the right: `typealias Swapped<A, B> = Pair<B, A>`.
 - The name can be used wherever that of a type can: in a type, as
@@ -554,12 +554,12 @@ other, and error messages use the type's own name.
   alias gives it: after `typealias Z = Complex<F64>`, `Z::origin` is a
   `Complex<Float64>`. Other modules write `module.Name`. A struct made by
   an alias has the types the alias gives it: with
-  `typealias Named<V> = Pair<Bytes, V>`, the `first` of
-  `Named { first: ..., second: ... }` must be `Bytes`.
+  `typealias Named<V> = Pair<Text, V>`, the `first` of
+  `Named { first: ..., second: ... }` must be `Text`.
 - An extension is for a type whatever its arguments, so one written by an
   alias must stand for just that: `extend Duo<A, B>` after
   `typealias Duo<A, B> = Pair<A, B>`, but not `extend Entry` after
-  `typealias Entry = Pair<Bytes, I64>`.
+  `typealias Entry = Pair<Text, I64>`.
 - It must differ from every type and trait of its module.
 - It may name a trait instead, or another name of one, neither of them
   with parameters: `typealias Printable = Textable`. The name then
@@ -802,7 +802,7 @@ extend Type<T, U:Bound> { ... }
 `extend` holds several of them at once, each written without the type. It
 means the same, and is needed only to implement a [trait](#traits).
 
-- The type is `Int64`, `Float64`, `Bool`, `Bytes`, `[T]`, or a declared
+- The type is `Int64`, `Float64`, `Bool`, `Text`, `Bytes`, `[T]`, or a declared
   type, written `module.Name` if it is another module's. Function types and
   type parameters cannot be extended.
 - A generic type is extended for all its arguments at once: its arguments
@@ -941,9 +941,9 @@ operator's function is written in parentheses: `let ([i:I64]):T { ... }`.
   value[i])`, when the subscript has a `set`: what the function leaves
   is assigned back.
 - A type may have several subscripts, which take different types:
-  `value[0]` and `value['name']` are then two different functions. They
+  `value[0]` and `value["name"]` are then two different functions. They
   are told apart by the type itself and not by its arguments, so `[I64]`
-  and `[Bytes]`, both arrays, are one too many; a type parameter is taken
+  and `[Text]`, both arrays, are one too many; a type parameter is taken
   when no other fits.
 - Any type can be given one, numbers and `Bool` too, but for `Bytes`,
   `Text`, arrays and maps, which have their own `[]`.
@@ -972,8 +972,8 @@ extend Grid {
     get { .cells[at.1 * .width + at.0] }
     set { .cells[at.1 * .width + at.0] = newValue }
   }
-  let ([row:Bytes]):[I64] {
-    if row == 'top' { .cells[0 ..< .width] } else { .cells[.width...] }
+  let ([row:Text]):[I64] {
+    if row == "top" { .cells[0 ..< .width] } else { .cells[.width...] }
   }
 }
 
@@ -982,7 +982,7 @@ let main() {
   g[0] = 10
   g[(1, 1)] += 36
   say("0: ", (g[0], g[3], g[(0, 1)]))
-  say("1: ", g['top'])
+  say("1: ", g["top"])
 }
 ```
 
@@ -1452,7 +1452,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `..<` `...`                 | two integers of one type             | a [`Range`](#ranges); they do not chain |
 | `+` `-`                     | numbers, a `Bool`, or a type with `plus`, `minus` | see below; a `Bool` is an integer of [one bit](Bool.md#a-bit) in these and in `*` `/` `%` `&+` `&-` `&*` |
 | `&+` `&-`                   | integers, or a type with `plusNocheck`, `minusNocheck` | wrapping around; level of `+` |
-| `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
+| `++`                        | `Text`, `Bytes`, `[T]`          | concatenation; level of `+`   |
 | `<\|` `\|>`                 | `[K:V]`                         | [both maps](#dictionaries), the right or the left value of a key of both; level of `+` |
 | `\|` `~`                    | integers, a `Bool`, or a type with `union`, `symmetricDifference` | bitwise or, exclusive or; level of `+` |
 | `*` `/`                     | numbers, or a type with `times`, `div` | see below                   |
@@ -2269,7 +2269,7 @@ trait Hashable: Equatable { let .hashValue:I64 }
 
 Equal keys must have equal `hashValue`s, which says nothing without
 `==`: so a type is `Hashable` only once it is `Equatable`, and a
-`K:Hashable` has `==` and can be a key. `Int64`, `Bool`, `Bytes`,
+`K:Hashable` has `==` and can be a key. `Int64`, `Bool`, `Text`, `Bytes`,
 `Float64` and `Float32` implement `Hashable`, and `[T]`, `[T:]`, `T?` and
 `Range<T>` when `T` does, `[K:V]` when `V` does, a `Result` and a tuple
 when its parts do, and so do `()`, `JSON`, `SION`, `RegExp`, `GaussianInt`
@@ -2352,7 +2352,7 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
 - `print`, `say`, `warn` and `eprint` take one value or several, each
   of them `Textable`: `say(a, b, c)` writes their texts one after
   another with nothing between, and then the newline, so
-  `say('x = ', x)` writes `x = 1`. The values are worked out from the
+  `say("x = ", x)` writes `x = 1`. The values are worked out from the
   first to the last. As a value, `xs.map(say)`, each is the function
   of one value.
 - `warn` begins with where it is called, as Perl's ends with it: the file
@@ -2375,10 +2375,10 @@ Unlike the built-in functions these are ordinary functions. They can be
 passed as values, and a file that declares a function of the same name
 means its own within that file.
 
-### Text
+### Functions of `Bytes`
 
-Text is `Bytes`, and these functions of `Bytes` work on bytes: nothing here
-knows about UTF-8 or about upper and lower case.
+These work on bytes, and those of a `Text` are under [Texts](#texts): nothing
+here knows about UTF-8 or about upper and lower case.
 
 | Function                | Result         | Does                                                        |
 | ----------------------- | -------------- | ----------------------------------------------------------- |

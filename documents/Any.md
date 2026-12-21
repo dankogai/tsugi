@@ -177,7 +177,7 @@ let main() {
 ### Fields of different types: a struct
 
 A record whose fields are known is a [struct](struct.md), with defaults
-for those that may be left out, rather than a `[Bytes:Any]`.
+for those that may be left out, rather than a `[Text:Any]`.
 
 ```typescript
 struct Config { .name:Text, .port:I64 = 80, .debug:Bool = false }
@@ -212,19 +212,19 @@ inside that part, and give the rest typed functions to it.
 
 ```typescript
 // What plugins leave for one another, each under a name only they agree on.
-var board:[Bytes:Any] = [:]
+var board:[Text:Any] = [:]
 
-let leave<T>(name:Bytes, x:T) { board[name] = Any(x) }
+let leave<T>(name:Text, x:T) { board[name] = Any(x) }
 
-let pick<T>(name:Bytes):T? {
+let pick<T>(name:Text):T? {
   if let a = board[name] { a as T } else { nil }
 }
 
 let main() {
-  leave('count', 3)
-  leave('title', "Report")
-  let count:I64? = pick('count')
-  let wrong:Text? = pick('count')
+  leave("count", 3)
+  leave("title", "Report")
+  let count:I64? = pick("count")
+  let wrong:Text? = pick("count")
   say("0: ", count, " ", wrong)
   say("1: ", board)
 }
@@ -232,5 +232,5 @@ let main() {
 
 ```text
 0: some(3) nil
-1: ['count': 3, 'title': "Report"]
+1: ["count": 3, "title": "Report"]
 ```

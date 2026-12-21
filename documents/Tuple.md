@@ -9,11 +9,11 @@ let divide(a:I64, b:I64):(quotient:I64, remainder:I64) {
 }
 
 let main() {
-  let pair = (1, 'one')
+  let pair = (1, "one")
   say("0: ", pair)
   say("1: ", pair.0)
   say("2: ", pair.1)
-  let entry = (name: 'tsugi', value: 42)
+  let entry = (name: "tsugi", value: 42)
   say("3: ", entry.value)
   say("4: ", entry.1)
   let d = divide(17, 5)
@@ -25,7 +25,7 @@ let main() {
 ```
 
 ```text
-0: (1, 'one')
+0: (1, "one")
 1: 1
 2: one
 3: 42
@@ -50,16 +50,16 @@ let main() {
 
 ```typescript
 let main() {
-  let (a, b) = (1, 'one')
-  say("0: ", b ++ ' is ' ++ a.toText().bytes)
-  let ((x, y), _) = ((3, 4), 'unused')
+  let (a, b) = (1, "one")
+  say("0: ", b ++ " is " ++ a.toText())
+  let ((x, y), _) = ((3, 4), "unused")
   say("1: ", x * y)
-  var first = 'left'
-  var second = 'right'
+  var first = "left"
+  var second = "right"
   (first, second) = (second, first)
-  say("2: ", first ++ ' ' ++ second)
-  let pairs = [('x', 1), ('y', 2)]
-  for (key, value) in pairs { say("3: ", key ++ '=' ++ value.toText().bytes) }
+  say("2: ", first ++ " " ++ second)
+  let pairs = [("x", 1), ("y", 2)]
+  for (key, value) in pairs { say("3: ", key ++ "=" ++ value.toText()) }
 }
 ```
 
@@ -97,9 +97,9 @@ let main() {
   say("0: ", both(.some(1), .some(2)))
   say("1: ", both(nil, .some(2)))
   say("2: ", both(nil, nil))
-  let found:(I64, Bytes)? = .some((7, 'seven'))
+  let found:(I64, Text)? = .some((7, "seven"))
   if let .some((n, name)) = found {
-    say("3: ", name ++ ': ' ++ n.toText().bytes)
+    say("3: ", name ++ ": " ++ n.toText())
   }
 }
 ```
@@ -119,15 +119,15 @@ A tuple pattern has no names for its members.
 
 ```typescript
 let main() {
-  say("0: ", (1, 'a') == (1, 'a'))
-  say("1: ", (1, 'a') < (1, 'b'))
+  say("0: ", (1, "a") == (1, "a"))
+  say("1: ", (1, "a") < (1, "b"))
   say("2: ", (1, 9) < (2, 0))
   let t = (1, 2)
   say("3: ", t === t)
   say("4: ", t === (1, 2))
-  let grid = [(0, 0): 'origin']
+  let grid = [(0, 0): "origin"]
   say("5: ", grid[(0, 0)])
-  say("6: ", (x:I64, y:Bytes).name)
+  say("6: ", (x:I64, y:Text).name)
 }
 ```
 
@@ -137,8 +137,8 @@ let main() {
 2: true
 3: true
 4: false
-5: some('origin')
-6: (Int64, Bytes)
+5: some("origin")
+6: (Int64, Text)
 ```
 
 A tuple is `Textable`, `Equatable`, `Comparable` and `Hashable` when all

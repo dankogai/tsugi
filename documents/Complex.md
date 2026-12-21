@@ -204,7 +204,7 @@ let main() {
   say("8: ", Complex(z.hex) == z)
   let g:Complex<F32> = Complex(f.toText())
   say("9: ", g == f)
-  say("10: ", Complex('1.0+2.0.i'))
+  say("10: ", Complex("1.0+2.0.i"))
 }
 ```
 

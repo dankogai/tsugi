@@ -141,8 +141,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `BigInt`, as a sequence of `Bool`, the lowest first: `n.bits[i]` is
   read, set with `n.bits[i] = true` and turned over with
   `n.bits[i].flip()`
-- `Bytes`, a sequence of bytes, quoted with `'`: `'text'`, or
-  `'''text'''` over several lines. Only printable ASCII is written as it
+- `Bytes`, a sequence of bytes, quoted with `'`: `'bytes'`, or
+  `'''bytes'''` over several lines. Only printable ASCII is written as it
   is; anything else is an escape, `\t` or `\xNN`, so `次` is
   `'\xe6\xac\xa1'`
 - `Text`, which `String` is another name of: text as characters, each
@@ -172,7 +172,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `xs.findLast(f)` and `xs.findLastIndex(f)`, as JavaScript's are
 - dictionaries: `[K:V]` (or `Dict<K, V>`, which `Map<K, V>`,
   `Dictionary<K, V>` and `Hash<K, V>` are other names of), written
-  `['a': 1, 'b': 2]` or `[:]` when empty. `m[k]` is an `V?`, `m[k] = v`
+  `["a": 1, "b": 2]` or `[:]` when empty. `m[k]` is an `V?`, `m[k] = v`
   sets a key, and there are `m.count`, `m.has(k)`, `m.remove(k)`,
   `m.keys()` and `m.values()`. Keys stay in the order they were first
   set, and may be of any type with the
@@ -214,7 +214,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `trait Hashable: Equatable { let .hashValue:I64 }`
 - subscripts: `let ([i:I64]):T { ... }` in an extension is what
   `value[i]` is, for any type without a `[]` of its own, and
-  `var ([key:Bytes]):T { get { ... } set { ... } }` what
+  `var ([key:Text]):T { get { ... } set { ... } }` what
   `value[key] = x` does as well. A type may have several, told apart by
   what they take, and in `set` `self` is the variable assigned into,
   which a union's subscript gives a new value: `tree[1][0] = x`. A
@@ -229,8 +229,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - three standard traits: `Equatable` behind `==` and `!=`, `Comparable`,
   which refines it, behind `<`, `>`, `<=` and `>=`, and `Textable`
   behind `print`. Numbers,
-  `Bool`, `Bytes` and arrays of them implement all three
-  (`'apple' < 'pear'`, `[1, 2] == [1, 2]`, `say([1.5, 2.5])`); a
+  `Bool`, `Text`, `Bytes` and arrays of them implement all three
+  (`"apple" < "pear"`, `[1, 2] == [1, 2]`, `say([1.5, 2.5])`); a
   program's own types do once it writes
   `extend Point:Equatable { let .equals(b:Point):Bool { ... } }`,
   and likewise `less` for `Comparable` and `toText` for `Textable`, which
@@ -260,8 +260,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   function is one value for the whole program, made before `main` runs, in
   the order written. Every function can use it, function values included,
   and another module writes `config.limit`
-- tuples: `(1, 'one')` is a value of the type `(I64, Bytes)`, with members
-  `t.0` and `t.1`. Members may be named, `(name: 'tsugi', value: 42).value`,
+- tuples: `(1, "one")` is a value of the type `(I64, Text)`, with members
+  `t.0` and `t.1`. Members may be named, `(name: "tsugi", value: 42).value`,
   and the names are no part of the type: `(x:T, y:U)` is `(T, U)`.
   `let (q, r) = divmod(7, 2)` names the members, in a block or at the top
   of a file, and `(x, y) = (y, x)` swaps two variables. `(p, q)` is a
@@ -273,7 +273,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   or `Point(x: 3, y: 4)`, by name, and then in any order, so
   `Point(y: 4, x: 3)` is the same value. There is no `new`. A field
   declared with a default, `n:I64 = 0`, may be left out. Type arguments
-  are worked out, or written: `Pair<I64, I64>(1, 2)`, `Stack<Bytes>()`.
+  are worked out, or written: `Pair<I64, I64>(1, 2)`, `Stack<Text>()`.
   Values are all named or all not, with one exception: the last field
   may be variadic, `zs:I64...`, a `[I64]` of the values given with no
   name after the others, so `Point(y: 4, x: 3, 0, 1, 2)` has
@@ -386,10 +386,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   the function, which the caller does not see assigned to:
   `let gcd(var a:I64, var b:I64):I64 { ... }`
 - the last parameters may have default values,
-  `let greet(name:Bytes, greeting:Bytes = 'hello')`, and a call may
-  leave them out: `greet('tsugi')`
+  `let greet(name:Text, greeting:Text = "hello")`, and a call may
+  leave them out: `greet("tsugi")`
 - an argument may be given by the name of its parameter, and then in any
-  order: `greet(greeting: 'hi', name: 'tsugi')`
+  order: `greet(greeting: "hi", name: "tsugi")`
   Declared functions (generic ones too) can be passed by name. A name
   is always the function and `()` always the call: `print` is a value,
   `Point::norm` is the function taking a point, and `p.norm` is that
@@ -426,12 +426,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   changes what it is given. `s.iterator()` is one
   walk, whose `next()` is the next element or `nil`. One of `Equatable`
   elements has `splitted`, one of `Joinable` elements `joined`:
-  `['a':, 'b':].joined(separator: ',')`, and one of `Comparable`
+  `["a":, "b":].joined(separator: ",")`, and one of `Comparable`
   elements `sorted()`, `min` and `max`
 - a word of the language can be a name after a `.` or `::`:
   `a.union(b)`, `let .in(other:Self):Bool`
 - the spread `...xs`, every element of a sequence: `f(1, ...xs)`,
-  `[...xs, ...ys]`, `[...xs:]`, and of a map in a map, `[...defaults, 'k': 1]`
+  `[...xs, ...ys]`, `[...xs:]`, and of a map in a map, `[...defaults, "k": 1]`
 - sets: `[3:, 1:, 3:]`, a `[I64:]`, holds each value once, with `has`, `push`,
   `remove`, `union`, `intersection`, `difference`, `symmetricDifference`
   and `isSubset`; `a | b`, `a & b`, `a - b` and `a ~ b` are the four in
@@ -461,7 +461,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   and statements, a module too, and so can what a `World` evaluates.
   Built with `--js` a Promise is the
   JavaScript engine's own, and `fetch(url)` asks a server, by
-  `method: 'POST'`, with `headers: [...]` and a `body:` if it is told so
+  `method: "POST"`, with `headers: [...]` and a `body:` if it is told so
 - text: `s.find(part)` and `s.findFrom(part, i)` give an
   `I64?`, `startsWith` and `endsWith` a `Bool`; `s.splitted(separator: sep)`
   and `s.lines()` give a `[Bytes]` that `parts.joined(separator: sep)` puts
@@ -472,7 +472,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `warn(x)` to standard error after where it is called, as in Perl,
   `door.tsugi line 42: x`; `print(x)` and `eprint(x)` are the two without
   the newline, and `eprint` without the place; each takes several values,
-  written one after another with nothing between, `say('x = ', x)`;
+  written one after another with nothing between, `say("x = ", x)`;
   `writeFile(path, data)` to write a whole file (a
   `Result<Unit, FileError>` says whether it worked, and why not),
   `exit(n)` to end the program with a status, and
@@ -488,9 +488,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   inside `( )` and `[ ]`, or when the line ends with an operator
 - a comma may follow the last item of any list: `[0, 1, 2,]`, arguments,
   parameters, fields, patterns
-- named fields in a choice, `.call(name:Bytes, args:[Expr])`, built
-  in order, `.call('f', [])`, or by name in any order,
-  `.call(args: [], name: 'f')`, and matched by name: `.call(name: f)` looks
+- named fields in a choice, `.call(name:Text, args:[Expr])`, built
+  in order, `.call("f", [])`, or by name in any order,
+  `.call(args: [], name: "f")`, and matched by name: `.call(name: f)` looks
   at one field and no other
 - `if let x = m[k] { ... } else { ... }` for a value that may be missing
   (any pattern works: `if let .box(w, h) = s`),
@@ -513,13 +513,13 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   pattern. A field of a struct is declared the same way, `.x:I64`
 - `typealias Path = [Point]` gives a type that exists another name, which
   can be used wherever the type can; with type parameters,
-  `typealias Try<T> = Result<T, Bytes>` names one type for each `T`; and
+  `typealias Try<T> = Result<T, Text>` names one type for each `T`; and
   one may name itself in what it holds, `recursive typealias VI = [VI:]`,
   a set of sets of its own kind. One may name a trait too:
   `typealias Printable = Textable`
 - `Type.name` is the name of a type as `Bytes`: `I64.name` is `'Int64'`,
-  `[I64].name` is `'[Int64]'`, `[Bytes:I64].name` is `'[Bytes:Int64]'`,
-  `Pair<Bytes, I64>.name` is `'Pair<Bytes, Int64>'`, `I64?.name` is
+  `[I64].name` is `'[Int64]'`, `[Text:I64].name` is `'[Text:Int64]'`,
+  `Pair<Text, I64>.name` is `'Pair<Text, Int64>'`, `I64?.name` is
   `'Int64?'`.
   It is the type's one name whatever it was asked by, so `Path.name` is
   `'[Point]'`, and inside a generic function `T.name` is the name of what
@@ -535,11 +535,11 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - a range of Bytes, `'a'...'z'`, as a value, `('a'...'z').has(b)` and
   `for b in 'a'...'z'`, and as a pattern,
   `match b { 'a'...'z' => ..., '0'...'9' => ..., _ => ... }`
-- a `Bytes` literal of any length as a pattern, which the Bytes equal to
-  it fit: `match s { 'yes' => ..., 'no' => ..., _ => ... }`; and a `Text`
-  literal as one, for a `Text`: `match t { "はい" => ..., _ => ... }`
+- a `Text` literal as a pattern, which the Text equal to it fits:
+  `match s { "yes" => ..., "はい" => ..., _ => ... }`; and a `Bytes` literal
+  of any length as one, for `Bytes`: `match b { 'GIF89a' => ..., _ => ... }`
 - `RegExp`, regular expressions in PCRE's syntax with an engine of its
-  own: `/(\w+)@(\w+)/i` is checked when compiled, `RegExp(s, 'i')` at run
+  own: `/(\w+)@(\w+)/i` is checked when compiled, `RegExp(s, "i")` at run
   time. They match `Text` or `Bytes`, a character at a time (`.` is a
   whole grapheme) or, with `/.../b`, a byte at a time; lazy and possessive
   repeats, atomic and named groups, back references, lookahead and

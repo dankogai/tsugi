@@ -6,22 +6,22 @@ generic function can then ask for it.
 
 ```typescript
 trait Described {
-  let .describe():Bytes
+  let .describe():Text
 }
 
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Described {
-  let .describe():Bytes {
-    'a point at ' ++ .x.toText().bytes ++ ',' ++ .y.toText().bytes
+  let .describe():Text {
+    "a point at " ++ .x.toText() ++ "," ++ .y.toText()
   }
 }
 
 extend Bool:Described {
-  let .describe():Bytes { if self { 'yes' } else { 'no' } }
+  let .describe():Text { if self { "yes" } else { "no" } }
 }
 
-let announce<T:Described>(x:T) { say("0: ", 'this is ' ++ x.describe()) }
+let announce<T:Described>(x:T) { say("0: ", "this is " ++ x.describe()) }
 
 let main() {
   announce(Point(1, 2))
@@ -108,9 +108,9 @@ so does a field of a struct, for a property:
 
 ```typescript
 trait Plus { let .plus(y:Self):Self }
-trait Named { let .name:Bytes }
+trait Named { let .name:Text }
 
-struct Money { .cents:I64, .name:Bytes }
+struct Money { .cents:I64, .name:Text }
 extend Money {
   let .plus(b:Money):Money { Money(.cents + b.cents, .name) }
 }
@@ -121,13 +121,13 @@ extend Int64:Plus {}
 extend Complex<F:FloatingPoint>:Plus {}
 
 let sum<T:Plus>(a:T, b:T):T { a + b }
-let hello<T:Named>(x:T):Bytes { 'hello, ' ++ x.name }
+let hello<T:Named>(x:T):Text { "hello, " ++ x.name }
 
 let main() {
   say("0: ", sum(1, 2))
   say("1: ", sum(1.0 + 2.0.i, 3.0 + 4.0.i))
-  say("2: ", sum(Money(150, 'yen'), Money(275, 'yen')).cents)
-  say("3: ", hello(Money(1, 'yen')))
+  say("2: ", sum(Money(150, "yen"), Money(275, "yen")).cents)
+  say("3: ", hello(Money(1, "yen")))
 }
 ```
 
@@ -192,7 +192,7 @@ let fits<T:Checked>(a:T, b:T):Bool {
 let main() {
   say("0: ", empty(''))
   say("1: ", empty([1, 2]))
-  say("2: ", empty(Text('')))
+  say("2: ", empty(""))
   var xs = [1, 2, 3]
   swapTop(var xs)
   say("3: ", xs)
@@ -241,12 +241,12 @@ extend Int64:Joins {
   let .joined(with:I64):I64 { self + with }
 }
 
-extend Bytes:Zero {
-  let ::zero():Bytes { '' }
+extend Text:Zero {
+  let ::zero():Text { "" }
 }
 
-extend Bytes:Joins {
-  let .joined(with:Bytes):Bytes { self ++ with }
+extend Text:Joins {
+  let .joined(with:Text):Text { self ++ with }
 }
 
 let total<T:Zero + Joins>(xs:[T]):T {
@@ -257,7 +257,7 @@ let total<T:Zero + Joins>(xs:[T]):T {
 
 let main() {
   say("0: ", total([1, 2, 3]))
-  say("1: ", total(['a', 'b', 'c']))
+  say("1: ", total(["a", "b", "c"]))
 }
 ```
 
@@ -297,7 +297,7 @@ extend I64:Monoid {
 }
 
 extend Text:Monoid {
-  let ::empty = Text('')
+  let ::empty = ""
   let ::(infix <+>)(lhs:Text, rhs:Text):Text { lhs ++ rhs }
   let ::(prefix ~~)(x:Text):Text { x ++ x }
 }
@@ -310,7 +310,7 @@ let concat<T:Monoid>(xs:[T]):T {
 
 let main() {
   say("0: ", concat([1, 2, 3]))
-  say("1: ", concat([Text('ab'), Text('c')]))
+  say("1: ", concat(["ab", "c"]))
 }
 ```
 
@@ -369,7 +369,7 @@ as well as its own.
 
 ```typescript
 trait Named {
-  let .name():Bytes
+  let .name():Text
 }
 
 trait Shape: Named + Textable {
@@ -379,22 +379,22 @@ trait Shape: Named + Textable {
 struct Square { .side:I64 }
 
 extend Square:Named {
-  let .name():Bytes { 'square' }
+  let .name():Text { "square" }
 }
 
 extend Square:Textable {
-  let .toText():Text { Text('[]') }
+  let .toText():Text { "[]" }
 }
 
 extend Square:Shape {
   let .area():I64 { .side * .side }
 }
 
-let describe<S:Shape>(s:S):Bytes {
-  s.name() ++ ' of ' ++ s.area().toText().bytes ++ ' ' ++ s.toText().bytes
+let describe<S:Shape>(s:S):Text {
+  s.name() ++ " of " ++ s.area().toText() ++ " " ++ s.toText()
 }
 
-let named<N:Named>(n:N):Bytes { n.name() }
+let named<N:Named>(n:N):Text { n.name() }
 
 let main() {
   say("0: ", describe(Square(3)))
@@ -438,7 +438,7 @@ extend List<T:Textable>:Textable {
 let main() {
   let l:List<I64> = .cons(1, .cons(2, .cons(3, nil)))
   say("0: ", l)
-  say("1: ", List<Bytes>.nil)
+  say("1: ", List<Text>.nil)
 }
 ```
 
@@ -457,31 +457,31 @@ function the trait needs and has all the others.
 
 ```typescript
 trait Named {
-  let .name():Bytes
+  let .name():Text
 }
 
 extend Named {
-  let .greeting():Bytes { 'hello, ' ++ .name() }
-  let .initial:Bytes { .name().slice(0, 1) }
-  let .tagged<T:Textable>(tag:T):Bytes { .name() ++ '#' ++ tag.toText().bytes }
+  let .greeting():Text { "hello, " ++ .name() }
+  let .initial:Text { .name()[0 ..< 1] }
+  let .tagged<T:Textable>(tag:T):Text { .name() ++ "#" ++ tag.toText() }
 }
 
-struct Person { .first:Bytes }
+struct Person { .first:Text }
 extend Person:Named {
-  let .name():Bytes { .first }
+  let .name():Text { .first }
 }
 
 struct Robot { .serial:I64 }
 extend Robot:Named {
-  let .name():Bytes { 'unit ' ++ .serial.toText().bytes }
+  let .name():Text { "unit " ++ .serial.toText() }
   // A type's own function is used in place of the one given.
-  let .greeting():Bytes { 'BEEP' }
+  let .greeting():Text { "BEEP" }
 }
 
-let welcome<T:Named>(x:T) { say("0: ", x.greeting() ++ '!') }
+let welcome<T:Named>(x:T) { say("0: ", x.greeting() ++ "!") }
 
 let main() {
-  let ada = Person('ada')
+  let ada = Person("ada")
   say("1: ", ada.greeting())
   say("2: ", ada.initial)
   say("3: ", ada.tagged(7))
@@ -555,7 +555,7 @@ let sum<C:Container<I64>>(c:C):I64 {
 
 let main() {
   say("0: ", Pair(7, 8).first)
-  say("1: ", Box('x').first)
+  say("1: ", Box("x").first)
   say("2: ", size(Pair(1, 2)))
   say("3: ", size(Box(true)))
   say("4: ", sum(Pair(3, 4)))
@@ -564,7 +564,7 @@ let main() {
 
 ```text
 0: some(7)
-1: some('x')
+1: some("x")
 2: 2
 3: 1
 4: 7
@@ -625,9 +625,9 @@ let main() {
   say("0: ", Box([3, 9, 4]).labels())
   say("1: ", Box([3, 9, 4]).largest)
   say("2: ", Box([Opaque(1)]).size)
-  say("3: ", top(Box(['b', 'a'])))
+  say("3: ", top(Box(["b", "a"])))
   say("4: ", [2.5, 1.5].median)
-  say("5: ", 'tsugi'.median)
+  say("5: ", "tsugi".median)
 }
 ```
 
@@ -635,9 +635,9 @@ let main() {
 0: ["3", "9", "4"]
 1: some(9)
 2: 1
-3: some('b')
+3: some("b")
 4: some(2.5)
-5: some(115)
+5: some("s")
 ```
 
 - It names every parameter of the trait, in order, under the trait's
@@ -687,13 +687,13 @@ extend Array<T> {
 
 extend Array<T>:Mapped<T> {}
 
-let lengths<S:Mapped<Bytes>>(s:S):[I64] { s.map { $0.count } }
+let lengths<S:Mapped<Text>>(s:S):[I64] { s.map { $0.count } }
 let halves<S:Mapped<I64>>(s:S):[Float64] { s.map { Float64($0) / 2.0 } }
 let numbered<S:Mapped<E>, E>(s:S):[Text] { s.tagged(1) ++ s.tagged("no.") }
 
 let main() {
-  say("0: ", lengths(Pair('four', 'seven')))
-  say("1: ", lengths(['a', 'bc', 'def']))
+  say("0: ", lengths(Pair("four", "seven")))
+  say("1: ", lengths(["a", "bc", "def"]))
   say("2: ", halves(Pair(1, 2)))
   say("3: ", halves([3, 4, 5]))
   say("4: ", numbered(Pair(2.5, 3.5)))
@@ -748,17 +748,17 @@ extend Row:Cells<F64> {
   }
 }
 
-struct Ring { .items:[Bytes] }
+struct Ring { .items:[Text] }
 
 extend Ring {
   let .size:I64 { .items.count }
-  var ([at:Int64]):Bytes {
+  var ([at:Int64]):Text {
     get { .items[at % .items.count] }
     set { .items[at % .items.count] = newValue }
   }
 }
 
-extend Ring:Cells<Bytes> {}
+extend Ring:Cells<Text> {}
 
 extend Cells {
   let .first:E { self[0] }
@@ -775,18 +775,18 @@ let main() {
   var row = Row([1.5, 2.5, 3.5])
   swap(var row, 0, 2)
   say("0: ", (row.cells, row.first))
-  var ring = Ring(['a', 'b', 'c'])
+  var ring = Ring(["a", "b", "c"])
   swap(var ring, 0, 4)
   say("1: ", ring.items)
-  ring.fill(with: 'z')
+  ring.fill(with: "z")
   say("2: ", ring.items)
 }
 ```
 
 ```text
 0: ([3.5, 2.5, 1.5], 3.5)
-1: ['b', 'a', 'c']
-2: ['z', 'z', 'z']
+1: ["b", "a", "c"]
+2: ["z", "z", "z"]
 ```
 
 - A subscript is known by what it takes, not by a name: the type's
@@ -989,17 +989,17 @@ let find<K, V, T:Lookup<K, V>>(t:T, key:K, or:V):V { t[key] ?? or }
 
 let main() {
   say("0: ", (last([1, 2, 3]), last('abc')))
-  var xs = ['a', 'b', 'c']
+  var xs = ["a", "b", "c"]
   reverse(var xs)
   say("1: ", xs)
-  let ages = ['ann': 30]
-  say("2: ", (find(ages, 'ann', or: 0), find(ages, 'bob', or: -1)))
+  let ages = ["ann": 30]
+  say("2: ", (find(ages, "ann", or: 0), find(ages, "bob", or: -1)))
 }
 ```
 
 ```text
 0: (3, 99)
-1: ['c', 'b', 'a']
+1: ["c", "b", "a"]
 2: (30, -1)
 ```
 
@@ -1070,7 +1070,7 @@ let main() {
   say("1: ", a == b)
   say("2: ", a < b)
   say("3: ", a >= b)
-  let names = [a: 'old', b: 'new']
+  let names = [a: "old", b: "new"]
   say("4: ", names[Version(1, 10)])
   say("5: ", [b, a])
 }
@@ -1081,7 +1081,7 @@ let main() {
 1: false
 2: true
 3: false
-4: some('new')
+4: some("new")
 5: [1.10, 1.2]
 ```
 
@@ -1130,8 +1130,8 @@ Ten more traits say what kind of number a type is.
 | `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`, `T::random(from, to, using)`, `a.unaryMinus()`, `a.rem(b)`; and `Numeric`, `ElementaryFunctions` and `Textable` |
 
 ```typescript
-let span<T:FixedWidthInteger>(x:T):Bytes {
-  T::min.toText().bytes ++ ' to ' ++ T::max.toText().bytes
+let span<T:FixedWidthInteger>(x:T):Text {
+  T::min.toText() ++ " to " ++ T::max.toText()
 }
 
 let size<T:Numeric>(x:T):T { x.abs() }

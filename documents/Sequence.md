@@ -13,7 +13,7 @@ let main() {
   say("3: ", xs.flatMap { [$0, $0 * 10] })
   say(
     "4: ",
-    xs.filter { $0 > 1 }.map { $0.toText().bytes }.reduce('') { $0 ++ $1 },
+    xs.filter { $0 > 1 }.map { $0.toText() }.reduce("") { $0 ++ $1 },
   )
 }
 ```
@@ -83,11 +83,11 @@ let main() {
   say("1: ", xs.shift())
   say("2: ", xs.shift(3))
   say("3: ", xs.prefix(while: { $0 != 4 }))
-  say("4: ", xs.zip('abc'))
+  say("4: ", xs.zip("abc"))
   for (i, x) in xs.enumerated() {
     if i % 2 == 0 { print(x) }
   }
-  say('')
+  say("")
   // Each element with the one after it.
   say("5: ", xs.zip(xs.shift()).map { $0.1 - $0.0 })
   // How many there are of each.
@@ -104,7 +104,7 @@ let main() {
 1: [1, 4, 1, 5]
 2: [1, 5]
 3: [3, 1]
-4: [(3, 97), (1, 98), (4, 99)]
+4: [(3, "a"), (1, "b"), (4, "c")]
 345
 5: [-2, 3, -3, 4]
 6: [3: 1, 1: 2, 4: 1, 5: 1]
@@ -177,21 +177,21 @@ let main() {
   var ys = [2, 7, 1]
   ys.sort(by: { a, b in a > b })
   say("5: ", ys)
-  let words = 'the cat sat'.splitted(separator: ' ')
-  say("6: ", words.reversed().joined(separator: ' '))
+  let words = "the cat sat".splitted(separator: " ")
+  say("6: ", words.reversed().joined(separator: " "))
   say("7: ", [[1, 2], [3]].joined(separator: [0]))
   say("8: ", "héllo".sorted(by: { a, b in a < b }))
   // Sorted by length, and the words of one length as they were.
-  say("9: ", 'to be or not to be'.splitted(' ').sorted(by: { a, b in
+  say("9: ", "to be or not to be".splitted(" ").sorted(by: { a, b in
     a.count < b.count
   }))
   say("10: ", (1 ... 7).splitted(separator: 4))
-  say("11: ", ['b':, 'a':, 'b':].joined(separator: '+'))
+  say("11: ", ["b":, "a":, "b":].joined(separator: "+"))
   say("12: ", xs.sorted(), " ", xs.min, " ", xs.max)
   say("13: ", (1 ..< 5).sorted { $0 > $1 }, " ", "tsugi".max)
   var zs = [2.5, -1.0, 0.5]
   zs.sort()
-  say("14: ", zs, " ", ['kiwi':, 'fig':].min, " ", xs.filter { $0 > 5 }.max)
+  say("14: ", zs, " ", ["kiwi":, "fig":].min, " ", xs.filter { $0 > 5 }.max)
 }
 ```
 
@@ -205,12 +205,12 @@ let main() {
 6: sat cat the
 7: [1, 2, 0, 3]
 8: hlloé
-9: ['to', 'be', 'or', 'to', 'be', 'not']
+9: ["to", "be", "or", "to", "be", "not"]
 10: [[1, 2, 3], [5, 6, 7]]
 11: b+a
 12: [1, 1, 3, 4, 5] some(1) some(5)
 13: [4, 3, 2, 1] some("u")
-14: [-1.0, 0.5, 2.5] some('fig') nil
+14: [-1.0, 0.5, 2.5] some("fig") nil
 ```
 
 ### `Joinable`
@@ -238,7 +238,7 @@ each time it is asked, so two walks never disturb each other.
 
 ```typescript
 let main() {
-  let it = ['a', 'b'].iterator()
+  let it = ["a", "b"].iterator()
   say("0: ", it.next())
   say("1: ", it.next())
   say("2: ", it.next())
@@ -250,8 +250,8 @@ let main() {
 ```
 
 ```text
-0: some('a')
-1: some('b')
+0: some("a")
+1: some("b")
 2: nil
 3: some(1)
 4: [20, 30]
@@ -275,7 +275,7 @@ A [`Text`](Text.md) is one too, of its characters, and its
 
 ```typescript
 let main() {
-  let stock = ['apples': 3, 'pears': 0, 'plums': 12]
+  let stock = ["apples": 3, "pears": 0, "plums": 12]
   say("0: ", stock.filter { $0.value > 0 }.map { $0.key })
   say("1: ", stock.reduce(0) { sum, each in sum + each.value })
   say("2: ", [3:, 1:, 3:].map { $0 + 1 })
@@ -283,7 +283,7 @@ let main() {
 ```
 
 ```text
-0: ['apples', 'plums']
+0: ["apples", "plums"]
 1: 15
 2: [4, 2]
 ```
@@ -313,7 +313,7 @@ let main() {
   let c = Countdown(4)
   say("0: ", c.map { $0 * 2 })
   say("1: ", c.filter { $0 % 2 == 1 })
-  say("2: ", c.reduce('') { $0 ++ $1.toText().bytes })
+  say("2: ", c.reduce("") { $0 ++ $1.toText() })
   say("3: ", c.flatMap { n in Countdown(n) })
 }
 ```
@@ -346,8 +346,8 @@ extend Countdown:Sequence<I64> {
 
 let main() {
   for n in Countdown(3) { say("0: ", n) }
-  for (name, age) in ['ada': 36, 'bob': 41] {
-    say("1: ", name ++ ' is ' ++ age.toText().bytes)
+  for (name, age) in ["ada": 36, "bob": 41] {
+    say("1: ", name ++ " is " ++ age.toText())
   }
   for x in [2:, 7:, 2:] {
     if x == 2 { continue }
@@ -382,8 +382,8 @@ let count<E, S:Sequence<E>>(s:S):I64 { s.reduce(0) { n, x in n + 1 } }
 let main() {
   say("0: ", total([1, 2, 3]))
   say("1: ", total([5:, 5:, 6:]))
-  say("2: ", count(['a': 1, 'b': 2]))
-  say("3: ", count('a b c'.splitted(' ')))
+  say("2: ", count(["a": 1, "b": 2]))
+  say("3: ", count("a b c".splitted(" ")))
 }
 ```
 
@@ -404,10 +404,10 @@ only when a walk comes to it.
 let main() {
   let xs = [1, 2, 3, 4, 5, 6]
   let squares = xs.lazy.map { n in
-    print('<' ++ n.toText().bytes ++ '>')
+    print("<" ++ n.toText() ++ ">")
     n * n
   }
-  say('nothing yet')
+  say("nothing yet")
   for s in squares {
     if s > 5 { break }
     say(s)

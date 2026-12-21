@@ -162,7 +162,7 @@ let main() {
 ["k": 1 // one
  "l": [true nil] ]
 """))
-  say("2: ", SION(string: '[:]').kind)
+  say("2: ", SION(string: "[:]").kind)
   say("3: ", SION::parse("[1: 2, 3]").error)
   say("4: ", SION(text: `{name: 'tsugi', "list": [1, .5, null,],}`))
 }
@@ -353,8 +353,8 @@ let main() {
     SION::parse(`["x": 1, "y": 2]`) == SION::parse(`["y": 2, "x": 1]`),
   )
   say("1: ", SION::parse("1") == SION::parse("1.0"))
-  var seen:[SION:Bytes] = [:]
-  seen[SION::parse("[1, 2]")] = 'a pair'
+  var seen:[SION:Text] = [:]
+  seen[SION::parse("[1, 2]")] = "a pair"
   say("2: ", seen[SION::parse("[1,2]")])
 }
 ```
@@ -362,7 +362,7 @@ let main() {
 ```text
 0: true
 1: false
-2: some('a pair')
+2: some("a pair")
 ```
 
 ## Keys in order

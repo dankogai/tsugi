@@ -110,7 +110,7 @@ when something is awkward.
 ## Generics by monomorphization
 
 Each use of a generic function or type at a new type is compiled as a
-separate copy. `length<Int64>` and `length<Bytes>` are two functions.
+separate copy. `length<Int64>` and `length<Text>` are two functions.
 
 - No value is ever boxed to make it fit a generic slot, and generic code is
   as fast as code written out by hand.
@@ -126,7 +126,7 @@ else could tell them and the `::` after the `>` leaves no doubt.
 
 ## Functions belong to types
 
-What can be done with a value is a function of its type: `text.splitted(',')`,
+What can be done with a value is a function of its type: `text.splitted(",")`,
 `xs.push(x)`, `Int64::parse('42')`. The top level of a module is left for what
 belongs to no one type, such as `print` and `main`.
 
@@ -191,7 +191,7 @@ and a language needs one way to give a value a name:
 
 Style: no space between a name and its type, `x:I64`, which keeps a
 function's type in one piece, `(I64):I64`. A space does follow the colon
-after a label, a key or the name of a loop: `Point(x: 1)`, `['a': 1]`,
+after a label, a key or the name of a loop: `Point(x: 1)`, `["a": 1]`,
 `outer: for ...`.
 
 ## A name is the function, parentheses call it
@@ -373,11 +373,11 @@ round-trip its own numbers cannot be trusted with them. See
   nothing extra.
 - `[K:V]` is the other collection: what JavaScript calls an object,
   Python and Swift a dictionary. It is written with brackets and colons,
-  `['a': 1]`, so that the two collections read as relatives.
+  `["a": 1]`, so that the two collections read as relatives.
 - `m[k]` is an `Option`. A missing key is not a mistake, so it does not trap,
   and it cannot be ignored either.
 - The types met most often have short forms that look like their
-  values: `[T]` beside `[1, 2]`, `[K:V]` beside `['a': 1]`, `[T:]` beside
+  values: `[T]` beside `[1, 2]`, `[K:V]` beside `["a": 1]`, `[T:]` beside
   `[1:, 2:]`, and `T?` for a `T` that may be missing. They are spellings and
   nothing more: the types are still `Array`, `Dict`, `Set` and `Option`,
   declared and extended by name.

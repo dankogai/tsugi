@@ -1,9 +1,10 @@
 # Bytes
 
-`Bytes` is a sequence of bytes, each a [`Byte`](#byte). It is also
-what text is when nothing is assumed about it: a literal in single
-quotes, `'text'`, is the bytes that were written. Text that knows about
-Unicode is a [`Text`](Text.md), in double quotes.
+`Bytes` is a sequence of bytes, each a [`Byte`](#byte), as a `Uint8Array`
+is in JavaScript: what is in a file or on the wire, before anything is
+assumed about what it means. A literal in single quotes, `'bytes'`, is the
+bytes that were written. For words there is [`Text`](Text.md), in double
+quotes, which knows about Unicode.
 
 ```typescript
 let main() {

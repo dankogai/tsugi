@@ -3,15 +3,15 @@
 `Bool` has two values, `true` and `false`.
 
 ```typescript
-let describe(ok:Bool):Bytes {
+let describe(ok:Bool):Text {
   match ok {
-    true => 'yes',
-    false => 'no',
+    true => "yes",
+    false => "no",
   }
 }
 
 let loud():Bool {
-  say("0: ", 'asked')
+  say("0: ", "asked")
   true
 }
 
@@ -25,7 +25,7 @@ let main() {
   say("6: ", describe(a))
   say("7: ", true == false)
   say("8: ", false < true)
-  say("9: ", a.toText().bytes ++ '!')
+  say("9: ", a.toText() ++ "!")
 }
 ```
 
@@ -67,7 +67,7 @@ let main() {
   let one:Bit = 1
   let zero:Bool = 0
   say("0: ", (one, zero, one == true, zero == 0))
-  if 1 { say("1: ", 'always') }
+  if 1 { say("1: ", "always") }
   let n = 1
   say("2: ", (Bool(n), Bit(n - 1), I64(one), U8(zero)))
   say("3: ", (zero + one, one * one, one - one, one / one))

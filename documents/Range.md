@@ -16,7 +16,7 @@ let main() {
   say("4: ", through.count)
   say("5: ", through.map { $0 * $0 })
   for i in -1 ... +1 { print(i) }
-  say('')
+  say("")
   let xs = [10, 20, 30, 40, 50]
   say("6: ", xs[1..<3])
 }
@@ -174,7 +174,7 @@ let main() {
   say("0: ", xs[2...])
   say("1: ", xs[...2])
   say("2: ", xs[..<2])
-  say("3: ", 'hello, world'[7...])
+  say("3: ", "hello, world"[7...])
   let from = 3...
   say("4: ", from.prefix(3))
   say("5: ", from.has(1000000))
@@ -184,7 +184,7 @@ let main() {
     if i > 9 { break }
     print(i)
   }
-  say('')
+  say("")
   say("8: ", (U8(253)...).toArray())
   say("9: ", (..<U8(3)).toArray())
   say("10: ", (3...) == 3...I64::max)
@@ -243,9 +243,9 @@ let main() {
   say("5: ", (1...1000000).lazy.map { $0 * 2 }.prefix(3).toArray())
   let countdown = 0..<3
   for i in countdown { print(i) }
-  say('')
+  say("")
   for i in U8(254)...U8(255) { print(i) }
-  say('')
+  say("")
 }
 ```
 
@@ -277,7 +277,7 @@ let main() {
   say("3: ", (0..<10).stride(by: -2).toArray())
   say("4: ", (1...10).stride(by: -1).toArray())
   for i in (1...3).stride(by: -1) { print(i) }
-  say('')
+  say("")
   let evens = (0..<10).stride(by: 2)
   say("5: ", evens)
   say("6: ", evens.count)
@@ -334,7 +334,7 @@ let main() {
   say("3: ", xs[2..<2])
   let middle = 1..<4
   say("4: ", xs[middle])
-  let text = 'hello, world'
+  let text = "hello, world"
   say("5: ", text[0..<5])
   say("6: ", text[7...11])
   var ys = xs[0...1]
@@ -377,40 +377,40 @@ A range is a pattern in `match`, which an integer fits if it is in the
 range. One end may be left out here too.
 
 ```typescript
-let sign(n:I64):Bytes {
+let sign(n:I64):Text {
   match n {
-    ..<0 => 'negative'
-    0 => 'zero'
-    1... => 'positive'
+    ..<0 => "negative"
+    0 => "zero"
+    1... => "positive"
   }
 }
 
-let grade(score:U8):Bytes {
+let grade(score:U8):Text {
   match score {
-    90...100 => 'A'
-    80..<90 => 'B'
-    70..<80 => 'C'
-    ...69 => 'F'
-    _ => '?'
+    90...100 => "A"
+    80..<90 => "B"
+    70..<80 => "C"
+    ...69 => "F"
+    _ => "?"
   }
 }
 
 let main() {
-  for n in [-5, 0, 7] { print(sign(n) ++ ' ') }
-  say('')
+  for n in [-5, 0, 7] { print(sign(n) ++ " ") }
+  say("")
   for s in [U8(100), 85, 70, 3, 101] { print(grade(s)) }
-  say('')
+  say("")
   let at = (3, 12)
   say("0: ", match at {
-    (0..<10, 0..<10) => 'near',
-    (_, 10...) => 'far down',
-    _ => 'far',
+    (0..<10, 0..<10) => "near",
+    (_, 10...) => "far down",
+    _ => "far",
   })
   let found:I64? = .some(2)
   say("1: ", match found {
-    .some(1...3) => 'a few',
-    .some(_) => 'more',
-    nil => 'none',
+    .some(1...3) => "a few",
+    .some(_) => "more",
+    nil => "none",
   })
 }
 ```
@@ -445,20 +445,20 @@ numbers. Its ends are [literals of one byte](Bytes.md#byte), or Bytes
 that something else gave.
 
 ```typescript
-let kind(b:Byte):Bytes {
+let kind(b:Byte):Text {
   match b {
-    'a'...'z' => 'lower'
-    'A'...'Z' => 'upper'
-    '0'...'9' => 'digit'
-    ...' ' => 'blank'
-    _ => 'other'
+    'a'...'z' => "lower"
+    'A'...'Z' => "upper"
+    '0'...'9' => "digit"
+    ...' ' => "blank"
+    _ => "other"
   }
 }
 
-let half(b:Byte):Bytes {
+let half(b:Byte):Text {
   match b {
-    ..<'\x80' => 'ASCII'
-    '\x80'... => 'past it'
+    ..<'\x80' => "ASCII"
+    '\x80'... => "past it"
   }
 }
 
@@ -466,7 +466,7 @@ let main() {
   let lower = 'a'...'z'
   say("0: ", (lower, lower.count, lower.has('q'), lower.has('Q')))
   for b in 'a'..<'e' { print(b) }
-  say('')
+  say("")
   say("1: ", bytes(lower.stride(by: 5).map { $0 }))
   let s = 'Tsugi 5'
   say("2: ", s.map { kind($0) })
@@ -480,8 +480,8 @@ let main() {
 0: (a...z, 26, true, false)
 abcd
 1: afkpuz
-2: ['upper', 'lower', 'lower', 'lower', 'lower', 'blank', 'digit']
-3: (s...z, 8, 'ASCII', 'past it')
+2: ["upper", "lower", "lower", "lower", "lower", "blank", "digit"]
+3: (s...z, 8, "ASCII", "past it")
 4: (136, 255)
 ```
 

@@ -17,7 +17,7 @@ let main() {
   say("6: ", xs ++ [1, 2])
   let squares = array(5) { i in i * i }
   say("7: ", squares)
-  let none:[Bytes] = []
+  let none:[Text] = []
   say("8: ", none.count)
 }
 ```
@@ -80,15 +80,15 @@ searched for an element, or for one that a function is true of.
 ```typescript
 let main() {
   var xs = [10, 20, 30, 40]
-  say("0: ", xs.splice(1, 2), ' ', xs)
+  say("0: ", xs.splice(1, 2), " ", xs)
   xs.splice(1, 0, 21, 22)
   say("1: ", xs)
   xs.unshift(0)
   say("2: ", xs)
-  say("3: ", xs.indexOf(22), ' ', xs.indexOf(99), ' ', xs.includes(40))
+  say("3: ", xs.indexOf(22), " ", xs.indexOf(99), " ", xs.includes(40))
   let ys = [3, 1, 4, 1, 5]
-  say("4: ", ys.lastIndexOf(1), ' ', ys.find { $0 > 3 })
-  say("5: ", ys.findIndex { $0 > 3 }, ' ', ys.findLast { $0 < 4 })
+  say("4: ", ys.lastIndexOf(1), " ", ys.find { $0 > 3 })
+  say("5: ", ys.findIndex { $0 > 3 }, " ", ys.findLast { $0 < 4 })
   say("6: ", ys.findLastIndex { $0 > 9 })
 }
 ```
@@ -123,13 +123,13 @@ let main() {
 
 ```typescript
 let main() {
-  let names = ['ada', 'bob']
+  let names = ["ada", "bob"]
   for name in names { say("0: ", name) }
   for i in 0 ..< names.count {
-    say("1: ", i.toText().bytes ++ ': ' ++ names[i])
+    say("1: ", i.toText() ++ ": " ++ names[i])
   }
-  let pairs = [('x', 1), ('y', 2)]
-  for (key, value) in pairs { say("2: ", key ++ '=' ++ value.toText().bytes) }
+  let pairs = [("x", 1), ("y", 2)]
+  for (key, value) in pairs { say("2: ", key ++ "=" ++ value.toText()) }
   var queue = [3]
   for n in queue {
     if n > 0 { queue.push(n - 1) }
@@ -189,8 +189,8 @@ let main() {
   say("0: ", [1, 2] == [1, 2])
   say("1: ", [1, 2] < [1, 3])
   say("2: ", [1, 2] < [1, 2, 0])
-  say("3: ", [['a'], ['b', 'c']])
-  let seen = [[1, 2]: 'first']
+  say("3: ", [["a"], ["b", "c"]])
+  let seen = [[1, 2]: "first"]
   say("4: ", seen[[1, 2]])
 }
 ```
@@ -199,8 +199,8 @@ let main() {
 0: true
 1: true
 2: true
-3: [['a'], ['b', 'c']]
-4: some('first')
+3: [["a"], ["b", "c"]]
+4: some("first")
 ```
 
 `[T]` is `Equatable`, `Comparable`, `Textable` and `Hashable` when `T`

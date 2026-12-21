@@ -8,17 +8,17 @@ be shuffled. They draw on the host's random bytes, or on a stream,
 let main() {
   let dice = Random::stream(seed: 2026)
   say("0: ", (0 ..< 10).map { n in I64::random(1 ... 6, using: dice) })
-  say("1: ", Bool::random(using: dice), ' ', U8::random(using: dice))
+  say("1: ", Bool::random(using: dice), " ", U8::random(using: dice))
   say("2: ", F64::random(using: dice))
   say("3: ", F64::random(from: -1.0, to: 1.0, using: dice))
-  var cards = ['A', 'K', 'Q', 'J', '10']
+  var cards = ["A", "K", "Q", "J", "10"]
   cards.shuffle(using: dice)
-  say("4: ", cards, ' ', cards.randomElement(using: dice))
+  say("4: ", cards, " ", cards.randomElement(using: dice))
   say("5: ", (1 ... 5).shuffled(using: Random::stream(seed: 1)))
   say("6: ", Random::stream(seed: 1).lazy.prefix(2).toArray())
   // Without a stream, from the host's random bytes.
   let roll = I64::random(1 ... 6)
-  say("7: ", roll >= 1 && roll <= 6, ' ', random() < 1.0)
+  say("7: ", roll >= 1 && roll <= 6, " ", random() < 1.0)
 }
 ```
 
@@ -27,7 +27,7 @@ let main() {
 1: true 14
 2: 0.47480811617064256
 3: 0.4984158877332161
-4: ['10', 'Q', 'A', 'J', 'K'] some('10')
+4: ["10", "Q", "A", "J", "K"] some("10")
 5: [2, 4, 5, 1, 3]
 6: [-5480124913605472059, -8846382939111011094]
 7: true true

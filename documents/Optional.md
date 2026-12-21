@@ -17,12 +17,12 @@ let main() {
   say("0: ", half(10))
   say("1: ", half(7))
   say("2: ", half(7) ?? -1)
-  if let h = half(10) { say("3: ", 'half is ' ++ h.toText().bytes) }
-  if let .some(h) = half(7) { say("4: ", h) } else { say("5: ", 'odd') }
+  if let h = half(10) { say("3: ", "half is " ++ h.toText()) }
+  if let .some(h) = half(7) { say("4: ", h) } else { say("5: ", "odd") }
   let words = match half(4) {
-    .some(2) => 'two',
-    .some(n) => n.toText().bytes,
-    nil => 'nothing',
+    .some(2) => "two",
+    .some(n) => n.toText(),
+    nil => "nothing",
   }
   say("6: ", words)
   say("7: ", half(4) == .some(2))
@@ -90,10 +90,10 @@ let find(xs:[I64], x:I64):I64? {
   nil
 }
 
-let show(x:I64?):Bytes {
+let show(x:I64?):Text {
   match x {
-    .some(v) => 'at ' ++ v.toText().bytes,
-    nil => 'nowhere',
+    .some(v) => "at " ++ v.toText(),
+    nil => "nowhere",
   }
 }
 
@@ -168,29 +168,29 @@ not turn a `nil` into the `.err` of a [`Result`](Result.md).
 otherwise. It is an optional, whatever `name` is.
 
 ```typescript
-struct City { .name:Bytes, .twin:City^? }
-struct Person { .name:Bytes, .city:City?, .scores:[I64] }
+struct City { .name:Text, .twin:City^? }
+struct Person { .name:Text, .city:City?, .scores:[I64] }
 
 let main() {
-  let pisa = City('Pisa', nil)^
-  let ann:Person? = .some(Person('Ann', .some(City('Jena', .some(pisa))), [3, 5]))
-  let bob:Person? = .some(Person('Bob', nil, []))
+  let pisa = City("Pisa", nil)^
+  let ann:Person? = .some(Person("Ann", .some(City("Jena", .some(pisa))), [3, 5]))
+  let bob:Person? = .some(Person("Bob", nil, []))
   let nobody:Person? = nil
   say("0: ", (ann?.name, nobody?.name))
   say("1: ", (ann?.city?.name, bob?.city?.name, nobody?.city?.name))
   say("2: ", ann?.city?.twin?^.name.count)
   say("3: ", (ann?.scores[1], ann?.scores.map { $0 * 2 }))
-  say("4: ", bob?.city?.name ?? 'nowhere')
-  let shout:((Bytes):Unit)? = .some { say("5: ", $0 ++ '!') }
-  shout?('hey')
-  let hush:((Bytes):Unit)? = nil
-  hush?('never')
+  say("4: ", bob?.city?.name ?? "nowhere")
+  let shout:((Text):Unit)? = .some { say("5: ", $0 ++ "!") }
+  shout?("hey")
+  let hush:((Text):Unit)? = nil
+  hush?("never")
 }
 ```
 
 ```text
-0: (some('Ann'), nil)
-1: (some('Jena'), nil, nil)
+0: (some("Ann"), nil)
+1: (some("Jena"), nil, nil)
 2: some(4)
 3: (some(5), some([6, 10]))
 4: nowhere
@@ -208,7 +208,7 @@ let main() {
   [link](Link.md). The `?` touches what is before it and what is after it:
   with a space before it, it is the one of `cond ? a : b`.
 - Parentheses end it: `(ann?.city)?.name`. So does an operator, as in
-  `ann?.city?.name ?? 'nowhere'`.
+  `ann?.city?.name ?? "nowhere"`.
 
 ## `map` and `flatMap`
 
@@ -225,7 +225,7 @@ let main() {
   let n:I64? = 12
   let none:I64? = nil
   say("0: ", (n.map({ $0 + 1 }), none.map({ $0 + 1 })))
-  say("1: ", n.map { 'n is ' ++ $0.toText().bytes })
+  say("1: ", n.map { "n is " ++ $0.toText() })
   say("2: ", (n.map(half), n.flatMap(half)))
   say("3: ", n.flatMap(half).flatMap(half).flatMap(half))
   say("4: ", n.flatMap({ $0 > 20 ? $0 : nil }) ?? 0)
@@ -234,7 +234,7 @@ let main() {
 
 ```text
 0: (some(13), nil)
-1: some('n is 12')
+1: some("n is 12")
 2: (some(some(6)), some(6))
 3: nil
 4: 0
@@ -257,11 +257,11 @@ compiler.
 
 ```typescript
 let main() {
-  let ages = ['ann': 31, 'bob': 27]
-  say("0: ", ages['ann']! + 1)
-  let words:[Bytes]? = .some(['a', 'bc'])
+  let ages = ["ann": 31, "bob": 27]
+  say("0: ", ages["ann"]! + 1)
+  let words:[Text]? = .some(["a", "bc"])
   say("1: ", (words!.count, words![1]))
-  say("2: ", ages['zoe']!)
+  say("2: ", ages["zoe"]!)
 }
 ```
 
@@ -271,7 +271,7 @@ ends with
 main.tsugi line 6: `!` found nil
 ```
 
-- It binds as `.name` does, so `-ages['ann']!` is `-(ages['ann']!)`, and it
+- It binds as `.name` does, so `-ages["ann"]!` is `-(ages["ann"]!)`, and it
   can stand in a `?.`: `ann?.city!.name`.
 - It touches what is before it. An operator after it has a space before it,
   as after any operator: `n! + 1`, since `!+` would be an operator of its own.
@@ -285,25 +285,25 @@ A value given where an optional is wanted is put in `.some(...)`:
 an optional of what its value is.
 
 ```typescript
-struct Person { .name:Bytes, .nick:Bytes? }
+struct Person { .name:Text, .nick:Text? }
 
 let half(n:I64):I64? {
   if n % 2 == 0 { return n / 2 }
   nil
 }
 
-let show(n:I64?):Bytes { n == nil ? 'none' : 'some' }
+let show(n:I64?):Text { n == nil ? "none" : "some" }
 
 let main() {
   let a:I64? = 1
   var b? = 2
   b = 3
   say("0: ", (a, b, half(4), show(5)))
-  var ann = Person('Ann', nil)
-  ann.nick = 'annie'
-  var ages:[Bytes:I64?] = [:]
-  ages['ann'] = 31
-  ages['bob'] = nil
+  var ann = Person("Ann", nil)
+  ann.nick = "annie"
+  var ages:[Text:I64?] = [:]
+  ages["ann"] = 31
+  ages["bob"] = nil
   say("1: ", (ann.nick, ages))
   let o:I64? = .some(6)
   say("2: ", (true ? 7 : o, o == 6, 6 == o))
@@ -314,8 +314,8 @@ let main() {
 ```
 
 ```text
-0: (some(1), some(3), some(2), 'some')
-1: (some('annie'), ['ann': some(31), 'bob': nil])
+0: (some(1), some(3), some(2), "some")
+1: (some("annie"), ["ann": some(31), "bob": nil])
 2: (some(7), true, true)
 3: (some(some(8)), some(6))
 ```
@@ -353,7 +353,7 @@ let main() {
 What an optional in a `var` holds is changed where it is, by `!` and by `?`:
 
 ```typescript
-struct Person { .name:Bytes, .age:I64 }
+struct Person { .name:Text, .age:I64 }
 
 let main() {
   var xs:[I64]? = .some([1])
@@ -361,19 +361,19 @@ let main() {
   xs?.push(3)
   xs![0] = 10
   say("0: ", xs)
-  var ann:Person? = .some(Person('Ann', 31))
+  var ann:Person? = .some(Person("Ann", 31))
   let before = ann
   ann?.age += 1
   say("1: ", (ann!.age, before!.age))
   var bob:Person? = nil
   bob?.age += 1
   say("2: ", bob?.age)
-  var lists = ['a': [1]]
-  lists['a']!.push(2)
-  lists['b']?.push(2)
+  var lists = ["a": [1]]
+  lists["a"]!.push(2)
+  lists["b"]?.push(2)
   say("3: ", lists)
-  var counts = ['x': 1]
-  counts['x']! += 1
+  var counts = ["x": 1]
+  counts["x"]! += 1
   say("4: ", counts)
 }
 ```
@@ -382,8 +382,8 @@ let main() {
 0: some([10, 2, 3])
 1: (32, 31)
 2: nil
-3: ['a': [1, 2]]
-4: ['x': 2]
+3: ["a": [1, 2]]
+4: ["x": 2]
 ```
 
 - `e?.age = v` does nothing if `e` is `nil`, and then `v` is not worked out;
@@ -404,14 +404,14 @@ let main() {
 ## One or `nil`
 
 ```typescript
-let grade(n:I64):Bytes? { n > 89 ? 'a' : n > 79 ? 'b' : nil }
+let grade(n:I64):Text? { n > 89 ? "a" : n > 79 ? "b" : nil }
 
 let half(n:I64):I64? {
   if n % 2 == 0 { n / 2 } else { nil }
 }
 
-let word(n:I64):Bytes? {
-  match n { 1 => 'one', 2 => 'two', _ => nil }
+let word(n:I64):Text? {
+  match n { 1 => "one", 2 => "two", _ => nil }
 }
 
 let main() {
@@ -428,8 +428,8 @@ let main() {
 
 ```text
 0: (some(7), nil, 'Int64?')
-1: (some('a'), some('b'), nil)
-2: (some(5), nil, some('two'), nil)
+1: (some("a"), some("b"), nil)
+2: (some(5), nil, some("two"), nil)
 3: some(1)
 ```
 

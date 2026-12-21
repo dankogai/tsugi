@@ -552,7 +552,7 @@ staticName  = label | operatorName ;
 - `Name(...)` makes a value of a type or a choice, `Name { field: value }`
   a struct by its fields, and `Name^(...)` a value and a link to it.
 - A type may be written where a value is, for its `.name` alone:
-  `Int64?.name`, `[Int64].name`, `[Bytes:Int64].name`, and `Name<A>.name`
+  `Int64?.name`, `[Int64].name`, `[Text:Int64].name`, and `Name<A>.name`
   with its arguments.
 - A loop's name, `outer: for ...`, is what `break outer` and
   `continue outer` say.

@@ -5,7 +5,7 @@ anything: a handful of functions, a few values, and the standard types.
 
 ```typescript
 let main() {
-  say("0: ", 'hello')
+  say("0: ", "hello")
   let squares = array(5) { $0 * $0 }
   say("1: ", squares)
   let powers = sequence(first: 1) {
@@ -90,13 +90,13 @@ also be written with `STD::` in front. A file that declares its own `log`
 still reaches the standard one that way.
 
 ```typescript
-let log(message:Bytes) { say("0: ", 'log: ' ++ message) }
+let log(message:Text) { say("0: ", "log: " ++ message) }
 
 let main() {
-  log('starting')
+  log("starting")
   say("1: ", STD::log(STD::exp(1.0)))
   STD::say(STD::array(3, { i in i * 10 }))
-  let s:STD::Text = STD::Text('text')
+  let s:STD::Text = STD::Text("text")
   say("2: ", s.count)
 }
 ```
@@ -121,23 +121,23 @@ let main() {
 
 `say`, `print`, `warn` and `eprint` take anything that is `Textable`, and
 write its `.toText()`. Each takes several values as well, and writes them
-one after another with nothing between: `say('x = ', x)`.
+one after another with nothing between: `say("x = ", x)`.
 
 ```typescript
 let main() {
-  print('one ')
+  print("one ")
   print(2)
-  say(' three')
+  say(" three")
   say("0: ", [1.5, 2.5])
-  say("1: ", (name: 'tsugi', year: 2026))
-  warn('this goes to standard error')
+  say("1: ", (name: "tsugi", year: 2026))
+  warn("this goes to standard error")
 }
 ```
 
 ```text
 one 2 three
 0: [1.5, 2.5]
-1: ('tsugi', 2026)
+1: ("tsugi", 2026)
 ```
 
 Nothing is buffered: what they write has been handed to the host when
@@ -193,7 +193,7 @@ let main() {
   let n = if let n = I64::parse('42') { n } else { exit(1) }
   say("0: ", n)
   exit(0)
-  say("1: ", 'never')
+  say("1: ", "never")
 }
 ```
 
@@ -207,7 +207,7 @@ A program that reaches its end ends with status 0.
 
 `warn` and `die` say where in the program they are called, as Perl's do,
 but before the message rather than after it. On line 42 of `door.tsugi`,
-`warn('check the fridge door!')` writes to standard error
+`warn("check the fridge door!")` writes to standard error
 
 ```text
 door.tsugi line 42: check the fridge door!
@@ -217,7 +217,7 @@ door.tsugi line 42: check the fridge door!
 the program with status `n`, as `exit(n)` does. `n` is an `Int32`, and 1
 if it is left out; `m` is `Text` or `Bytes`, and `died` if it is left out.
 So `die()` alone writes `door.tsugi line 42: died`, and one value alone is
-the message, `die('no such door')`, as in Perl.
+the message, `die("no such door")`, as in Perl.
 
 ```typescript
 let half(n:I64):I64 {
@@ -262,7 +262,7 @@ order, with its index. `bytes(xs)` makes `Bytes` of an array of `Byte`.
 ```typescript
 let main() {
   say("0: ", array(4) { $0 * 10 })
-  say("1: ", array(3) { i in 'ab'.slice(0, i) })
+  say("1: ", array(3) { i in "ab"[0 ..< i] })
   say("2: ", bytes([Byte(116), Byte(115), Byte(117), Byte(103), Byte(105)]))
   say("3: ", bytes(array(26) { Byte(97 + $0) }))
 }
@@ -270,7 +270,7 @@ let main() {
 
 ```text
 0: [0, 10, 20, 30]
-1: ['', 'a', 'ab']
+1: ["", "a", "ab"]
 2: tsugi
 3: abcdefghijklmnopqrstuvwxyz
 ```
@@ -293,7 +293,7 @@ let main() {
   // The path from a node of a tree up to its root.
   let parent = [3: 2, 2: 1, 1: 0]
   for node in sequence(first: 3, next: { parent[$0] }) { print(node) }
-  say('')
+  say("")
 }
 ```
 
@@ -445,7 +445,7 @@ let main() {
   say("0: ", I64(3.99))
   say("1: ", U8(200) &+ U8(100))
   say("2: ", F64(7) / 2.0)
-  say("3: ", F64('1.5e3'))
+  say("3: ", F64("1.5e3"))
   say("4: ", Byte(65))
   say("5: ", [3:, 1:, 3:].count)
 }

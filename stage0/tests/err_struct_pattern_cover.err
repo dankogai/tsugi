@@ -1,0 +1,1 @@
+err_struct_pattern_cover.tsugi:2:14: error: `match` does not cover `Point(x: -9223372036854775808)`

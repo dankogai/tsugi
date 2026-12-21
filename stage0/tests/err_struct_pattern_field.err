@@ -1,0 +1,1 @@
+err_struct_pattern_field.tsugi:2:34: error: `Point` has no field `z`

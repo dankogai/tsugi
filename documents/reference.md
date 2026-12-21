@@ -1709,6 +1709,8 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | `nil`                 | the choice `nil` of the union matched, or the `nil` of `Nil` |
 | `(p, q)`              | a tuple, if its members fit the sub-patterns              |
 | `( p )`               | what `p` fits                                             |
+| `Point(p, q)`         | a struct `Point`, if its fields fit the sub-patterns      |
+| `Point(field: p)`     | a struct `Point`, if the named fields fit; others are not looked at |
 | `.choice` `.choice(p, q)` | that choice, if its fields fit the sub-patterns       |
 | `.choice(field: p)`   | that choice, if the named fields fit; others are not looked at |
 
@@ -1758,8 +1760,16 @@ and are not looked at: `.record(of, fields)` fits a `Value.record`, whose
 `names` has one. A field added with a default so keeps the patterns
 written before it; one without a default must still be matched.
 
-There are no patterns for floats, arrays or structs, and a tuple pattern has
-no names for its members.
+A struct's pattern follows the same rules for its fields: all by name or none,
+every one in the order declared if none, and those at the end that have
+defaults may be left out. It begins with the struct's name, `Self`, or a
+`typealias` of it, after the module's name if it is another module's, and has
+no type arguments. The parentheses are never left out. A struct of the
+standard library has no pattern, and a link to a struct does not fit the
+struct's. If all the sub-patterns are names or `_`, it is a catch-all.
+
+There are no patterns for floats or arrays, and a tuple pattern has no names
+for its members.
 
 ## Function values
 

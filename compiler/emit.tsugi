@@ -4321,8 +4321,11 @@ extend Code {
         out.push('(br_if ' ++ next ++ ' (i32.ne ' ++ localGet(v, t) ++
           ' (i32.const ' ++ bit(value) ++ ')))')
       }
+      // The checker made a `.tuplePat` of it.
+      .recordPat => {}
       .tuplePat(args) => {
-        // Each member that is looked at goes to a local of its own.
+        // Each member that is looked at goes to a local of its own, and
+        // so does each field of a struct.
         let fields = .em^.recordFields(t)
         for i in 0 ..< args.count {
           let sub = args[i]

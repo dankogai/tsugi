@@ -1,0 +1,1 @@
+err_struct_pattern_type.tsugi:2:24: error: `Point` cannot match Int64

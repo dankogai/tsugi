@@ -2503,3 +2503,11 @@ asks for a catch-all arm, and a row of names alone ends the search, by which
 all that was accepted still is. Both compilers were given 3,000 matches made
 at random on small types, with every value tried against the arms, and were
 right about each, and about each value they named.
+
+"Go on to struct patterns", the second half of the plan. `Point(x: 0, y: y)`
+had been an error, since a capital in a pattern could only be a choice written
+wrongly, so it was free to mean what it does where a `Point` is made. The
+checker turns it into a tuple's pattern, and neither the emitter nor the
+interpreter of `eval` had anything to learn. The library's own structs are
+left out: their fields are not for programs, and a `BigInt` built with `--js`
+has none.

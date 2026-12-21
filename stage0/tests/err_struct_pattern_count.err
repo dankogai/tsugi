@@ -1,0 +1,1 @@
+err_struct_pattern_count.tsugi:2:57: error: `Point` has 2 field(s), found 1

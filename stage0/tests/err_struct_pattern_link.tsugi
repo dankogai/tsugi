@@ -1,0 +1,2 @@
+struct Node { .n:I64 }
+let main() { match Node^(1) { Node(n) => say(n), _ => say(1) } }

@@ -1,0 +1,20 @@
+// struct_pattern.tsugi in short, evaluated: the interpreter takes a struct
+// apart by its own means.
+var w = World()
+let r = w.eval(Text('''
+struct Point { .x:I64, .y:I64 = 5 }
+struct Line<T> { .from:Point, .to:T }
+let f(l:Line<Point?>):I64 {
+  match l {
+    Line(from: Point(x: 0), to: nil) => 0,
+    Line(Point(x, y), .some(Point(0, z))) => x + y + z,
+    Line(from: Point(1), to: _) => 1,
+    Line(from: var p, to: .some(q)) => { p.x += q.x; p.x }
+    Line(to: nil) => -1,
+  }
+}
+let a = Point(2, 3)
+[f(Line(Point(0), nil)), f(Line(a, Point(0, 7))), f(Line(Point(1), nil)),
+  f(Line(a, Point(9))), f(Line(a, nil)), a.x]
+'''))
+say(r)

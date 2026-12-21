@@ -1,0 +1,2 @@
+struct Point { .x:I64, .y:I64 }
+let main() { match 5 { Point(x: 0) => say(0), _ => say(1) } }

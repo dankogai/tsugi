@@ -143,6 +143,11 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
       line(depth, label ++ 'tuple' ++ pos)
       for a in args { pattern(a, depth + 1, '') }
     }
+    .recordPat(name, mod, args, labels) => {
+      line(depth, label ++ 'record' ++ pos ++ ' ' ++ path(mod, name) ++
+        labelled(labels))
+      for a in args { pattern(a, depth + 1, '') }
+    }
     .ctorPat(name, mod, args, labels, std, adt, ctor) => {
       let mark = if std { ' std' } else { '' }
       line(depth, label ++ 'ctor' ++ pos ++ ' ' ++ path(mod, name) ++ mark ++

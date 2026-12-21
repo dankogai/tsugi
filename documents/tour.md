@@ -544,6 +544,9 @@ struct the type arguments are worked out from the values, or written:
 `Pair<I64, I64>(1, 2)`. The same value can be written as a literal,
 `Point { x: 1, y: 2 }`.
 
+A pattern takes a struct apart as it is made. `Point(x: 0, y: y)` fits one
+whose `x` is 0 and binds its `y`, and `Point(x: 0)` does not look at `y`.
+
 The last field may be variadic, written with `...` after its type. It is
 an array of the values that come, with no name, after the others, however
 those were given, and empty when none come:

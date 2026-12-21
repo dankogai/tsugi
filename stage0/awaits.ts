@@ -185,7 +185,7 @@ export function rewriteAsync(
   const inMethod = params.includes("self");
   function binds(p: Pattern) {
     if (p.k === "bind") (p.mut ? vars : lets).add(p.name);
-    else if (p.k === "tuple" || p.k === "ctor") p.args.forEach(binds);
+    else if ("args" in p) p.args.forEach(binds);
   }
   // The names that `e` itself gives to what is inside it.
   function declares(e: Expr) {

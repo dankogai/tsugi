@@ -582,6 +582,9 @@ for numbers, `Bool` and `Bytes` and a call to the extension for everything else.
 A bare name that the module does not define itself falls back to a standard
 trait, type or function.
 
+**A struct's pattern** is made a tuple's, with a pattern for every field in the
+order declared, so that the emitter has nothing new to do.
+
 **Exhaustiveness**, as described in [reference.md](reference.md#patterns), is
 checked by looking for a value that no arm fits (`missing`). The arms are rows
 of patterns, at first of one column. The column is split by what its patterns

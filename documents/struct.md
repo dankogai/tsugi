@@ -162,6 +162,57 @@ let main() {
 1: 0
 ```
 
+## Taking one apart
+
+In a pattern a struct is written as it is made: each field in the order
+declared, or by name.
+
+```typescript
+struct Point { .x:I64, .y:I64 }
+
+let place(p:Point):Text {
+  match p {
+    Point(x: 0, y: 0) => "the origin",
+    Point(x: 0) => "on the y axis",
+    Point(y: 0) => "on the x axis",
+    Point(x, y) => `at ${x}, ${y}`,
+  }
+}
+
+let main() {
+  say("0: ", place(Point(0, 0)))
+  say("1: ", place(Point(0, 3)))
+  say("2: ", place(Point(1, 2)))
+  let found:Point? = Point(4, 5)
+  if let .some(Point(x: x)) = found { say("3: ", x) }
+}
+```
+
+```text
+0: the origin
+1: on the y axis
+2: at 1, 2
+3: 4
+```
+
+- By name, a pattern has only the fields it wants: `Point(x: 0)` does not
+  look at `y`. In order it has them all, but those at the end that have
+  [defaults](#defaults) may be left out.
+- Every field is a pattern of its own: a literal, a range, a choice, another
+  struct. A bare name binds what is there, and `Point(x, y)` fits every
+  `Point`.
+- The arms must cover every value, as those for a
+  [union](union.md#taking-one-apart) must. Without the last one above, the
+  compiler asks for a catch-all arm.
+- A struct of another module has the module's name before it,
+  `shapes.Point(x: 0)`, and a `typealias` will do for its name. Type
+  arguments are not written: `Pair(first: a)` fits a `Pair<I64, Text>`.
+- The library's own structs, `Range` and `Text` among them, are not taken
+  apart so: ask them for what they have. Nor is a struct behind a
+  [link](Link.md): `Node(n)` fits a `Node` and not a `Node^`.
+- It is for `match`, `if let` and `while let`; `let Point(x, y) = p` is an
+  error.
+
 ## A struct is a value
 
 Giving a struct another name copies it: a change through one name is not
@@ -354,7 +405,6 @@ Outside an `extend` the type comes first, `let Scores([i:I64]):Text
 
 ## What a struct does not have
 
-- There is no pattern for a struct in `match`: read its fields.
 - There is no inheritance. One struct can hold another, and
   [traits](trait.md) say what types have in common.
 - Fields are all visible wherever the struct is; there is no `private`.

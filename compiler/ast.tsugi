@@ -829,6 +829,15 @@ export recursive union PatternNode {
   .boolPat(value:Bool),
   // `(p, q)`: a tuple whose members fit the patterns.
   .tuplePat(args:[Pattern]),
+  // `Point(p, q)` and `Point(x: p)`: a struct whose fields fit the patterns,
+  // `labels` and `mod` as below. The checker makes a `.tuplePat` of it, with
+  // a pattern for every field, in the order declared.
+  .recordPat(
+    name:Bytes,
+    mod:Bytes?,
+    args:[Pattern],
+    labels:[Bytes],
+  ),
   // `labels` is empty, or names the field each argument is for, as in
   // `.choice(name: pattern)`. `std` marks the standard `.some`, whatever the
   // file may call its own.

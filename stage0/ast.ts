@@ -531,6 +531,17 @@ export type Pattern =
   | { k: "bool"; pos: Pos; value: boolean }
   // `(p, q)`: a tuple whose members fit the patterns
   | { k: "tuple"; pos: Pos; args: Pattern[] }
+  // `Point(p, q)` and `Point(x: p)`: a struct whose fields fit the patterns,
+  // `labels` and `mod` as below. The checker makes a `tuple` of it, with a
+  // pattern for every field, in the order declared.
+  | {
+    k: "record";
+    pos: Pos;
+    name: string;
+    mod?: string;
+    args: Pattern[];
+    labels?: string[];
+  }
   // mod: the module written before the name, as in `shapes.Circle(r)`
   // ctor: the constructor's full name (set by the checker)
   | {

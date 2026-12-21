@@ -1,0 +1,1 @@
+err_struct_pattern_names.tsugi:2:34: error: name every field of `Point` or none

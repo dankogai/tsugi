@@ -1,0 +1,4 @@
+use shapes
+let main() {
+  match shapes.one() { shapes.Point(x) => say(x) }
+}

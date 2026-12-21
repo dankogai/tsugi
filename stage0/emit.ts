@@ -1989,7 +1989,7 @@ export function emit(program: Program, info: Info): string {
           other.add(p.local!);
           assigned.add(p.local!);
         }
-        if (p.k === "tuple" || p.k === "ctor") p.args.forEach(bound);
+        if ("args" in p) p.args.forEach(bound);
       };
       const walk = (e: Expr | undefined): void => {
         if (e === undefined || unknown) return;
@@ -3501,8 +3501,11 @@ export function emit(program: Program, info: Info): string {
             "(br_if " + next + " (i32.ne " + get(v, t) + " (i32.const " +
             (p.value ? 1 : 0) + ")))",
           ];
+        case "record":
+          throw new Error("a struct's pattern is not checked");
         case "tuple": {
-          // Each member that is looked at goes to a local of its own.
+          // Each member that is looked at goes to a local of its own, and
+          // so does each field of a struct.
           const fields = recordFields(t);
           const out: string[] = [];
           for (let i = 0; i < p.args.length; i++) {

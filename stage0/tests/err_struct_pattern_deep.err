@@ -1,0 +1,1 @@
+err_struct_pattern_deep.tsugi:4:3: error: `match` does not cover `.to(Point(y: -9223372036854775808), true)`

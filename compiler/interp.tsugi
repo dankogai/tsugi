@@ -2627,6 +2627,9 @@ export extend Machine {
         true
       }
       .boolPat(value) => boolOf(v) == value,
+      // The checker made a `.tuplePat` of it.
+      .recordPat => false,
+      // A tuple, or a struct.
       .tuplePat(args) => {
         let fields = fieldsOf(v)
         let types = .fieldTypes(t)

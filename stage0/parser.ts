@@ -39,6 +39,9 @@ import { lex, NO_BLOCK_COMMENT } from "./lexer.ts";
 import { checkRegExp } from "./regexp.ts";
 import type { Fix, Tok, TokKind } from "./lexer.ts";
 
+// What a pattern says that names something with a capital and is no struct's.
+export const NO_DOT = "a choice is written with a dot in a pattern: `.name`";
+
 // A precedence group, as Swift declares one: the groups it binds tighter
 // and looser than, and which way a run of its operators groups.
 export type Group = {
@@ -3572,37 +3575,39 @@ export function parse(
   // Makes each name that `p` binds a `var`, as `if var` does.
   function varPattern(p: Pattern) {
     if (p.k === "bind") p.mut = true;
-    else if (p.k === "tuple") p.args.forEach(varPattern);
-    else if (p.k === "ctor") p.args.forEach(varPattern);
+    else if ("args" in p) p.args.forEach(varPattern);
   }
 
   function pattern(): Pattern {
     const t = toks[i];
     const pos = t.pos;
+    // The patterns for the fields of `name`, in parentheses.
+    const fields = (name: string) => {
+      const labels: string[] = [];
+      const args = list("(", ")", () => {
+        const l = fieldLabel();
+        if (l !== undefined) labels.push(l);
+        return pattern();
+      });
+      if (labels.length > 0 && labels.length < args.length) {
+        fail(pos, "name every field of `" + name + "` or none");
+      }
+      return { args, labels: labels.length > 0 ? labels : undefined };
+    };
     if (t.k === "upper" || atQualified()) {
-      fail(pos, "a choice is written with a dot in a pattern: `.name`");
+      // `Point(x: p)`, or `shapes.Point(x: p)`.
+      const mod = qualifier();
+      const name = toks[i++].text;
+      if (!at("op", "(")) fail(pos, NO_DOT);
+      return { k: "record", pos, name, mod, ...fields(name) };
     }
     if (at("op", ".")) {
       i++;
       const name = expect("lower", undefined, "the name of a choice").text;
-      const labels: string[] = [];
-      const args = at("op", "(")
-        ? list("(", ")", () => {
-          const l = fieldLabel();
-          if (l !== undefined) labels.push(l);
-          return pattern();
-        })
-        : [];
-      if (labels.length > 0 && labels.length < args.length) {
-        fail(pos, "name every field of `" + name + "` or none");
-      }
-      return {
-        k: "ctor",
-        pos,
-        name,
-        args,
-        labels: labels.length > 0 ? labels : undefined,
-      };
+      const given = at("op", "(")
+        ? fields(name)
+        : { args: [], labels: undefined };
+      return { k: "ctor", pos, name, ...given };
     }
     if (t.k === "lower") {
       i++;

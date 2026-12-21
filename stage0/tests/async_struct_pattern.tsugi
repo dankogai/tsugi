@@ -1,0 +1,21 @@
+// What a struct's pattern binds is there after an `await`.
+struct Point { .x:I64, .y:I64 }
+
+async let twice(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+
+async let go(p:Point):I64 {
+  match p {
+    Point(x: 0, y: y) => await twice(y),
+    Point(x: x, y: var y) => {
+      y += await twice(x)
+      y + await twice(y) + x
+    }
+  }
+}
+
+async let main() {
+  say(await go(Point(0, 4)), ' ', await go(Point(1, 2)))
+}

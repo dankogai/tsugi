@@ -108,6 +108,12 @@ export function dump(program: Program): string {
         line(depth, head);
         for (const a of p.args) pattern(a, depth + 1, "");
         return;
+      case "record": {
+        const labels = p.labels ? " labels=" + p.labels.join(",") : "";
+        line(depth, head + " " + path(p.mod, p.name) + labels);
+        for (const a of p.args) pattern(a, depth + 1, "");
+        return;
+      }
       case "ctor": {
         const std = p.std ? " std" : "";
         const labels = p.labels ? " labels=" + p.labels.join(",") : "";

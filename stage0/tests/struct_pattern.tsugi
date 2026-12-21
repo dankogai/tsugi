@@ -1,0 +1,107 @@
+// `Point(x: p)` fits a struct whose field `x` fits `p`.
+struct Point { .x:I64, .y:I64 }
+struct Pair<A, B> { .first:A, .second:B }
+struct Size { .w:I64, .h:I64, .unit:Bytes = 'cm' }
+struct Line { .from:Point, .to:Point }
+struct Many { .name:Bytes, .xs:I64... }
+struct Empty {}
+typealias Spot = Point
+typealias Named<T> = Pair<Bytes, T>
+
+union Shape {
+  .dot(Point),
+  .line(Line),
+  .none,
+}
+
+let place(p:Point):Bytes {
+  match p {
+    Point(x: 0, y: 0) => 'origin',
+    Point(x: 0) => 'on y',
+    Point(y: 0, x: _) => 'on x',
+    Point(x, y) => (x + y).toText().bytes,
+  }
+}
+
+// The arms cover every `Pair` between them.
+let pair(p:Pair<I64?, Bool>):I64 {
+  match p {
+    Pair(first: .some(n), second: true) => n,
+    Pair(.some(n), false) => -n,
+    Pair(first: nil) => 0,
+  }
+}
+
+// A field left out at the end has a default.
+let size(s:Size):I64 {
+  match s {
+    Size(0, _) => 0,
+    Size(w, h, 'm') => w * h * 10000,
+    Size(w, h) => w * h,
+  }
+}
+
+let shape(s:Shape):I64 {
+  match s {
+    .dot(Point(x: x)) => x,
+    .line(Line(from: Point(x: 0, y: a), to: Point(x: 0, y: b))) => b - a,
+    .line(Line(from: from)) => from.x,
+    .none => -1,
+  }
+}
+
+let both(a:Point, b:Point):I64 {
+  match (a, b) {
+    (Point(x: 1), Point(y: y)) => y,
+    (Point(..<1, _), _) => 0,
+    (Point(x: 2...), Spot(x, _)) => x,
+  }
+}
+
+// What a pattern binds with `var` is a copy.
+let grown(m:Many):I64 {
+  match m {
+    Many(name: 'none') => 0,
+    Many(xs: var xs) => {
+      xs.push(xs.count)
+      xs.count
+    }
+  }
+}
+
+extend Point {
+  let .isOrigin:Bool {
+    match self {
+      Self(0, 0) => true,
+      _ => false,
+    }
+  }
+}
+
+let main() {
+  say(place(Point(0, 0)), ' ', place(Point(0, 1)), ' ', place(Point(1, 0)))
+  say(place(Point(1, 2)))
+  say(pair(Pair(3, true)), ' ', pair(Pair(3, false)), ' ', pair(Pair(nil, true)))
+  say(size(Size(0, 3)), ' ', size(Size(2, 3)), ' ', size(Size(2, 3, 'm')))
+  let line = Line(Point(0, 4), Point(0, 9))
+  say(shape(.dot(Point(7, 8))), shape(.line(line)), shape(.none))
+  say(shape(.line(Line(Point(5, 4), Point(0, 9)))))
+  let a = Point(1, 20)
+  let b = Point(3, 4)
+  say(both(a, b), ' ', both(b, a), ' ', both(Point(0, 0), a))
+  let many = Many('some', 1, 2, 3)
+  say(grown(many), many.xs.count, grown(Many('none')))
+  say(a.isOrigin, ' ', Point(0, 0).isOrigin)
+  if let Point(x: 1, y: y) = a { say(y) }
+  if let Point(x: 1) = b { say('no') } else { say('else') }
+  let found:Point? = b
+  if let .some(Point(x, y)) = found { say(x, y) }
+  let named:Named<I64> = Pair('n', 5)
+  match named { Named(first: f, second: s) => say(f, s) }
+  match Empty() { Empty() => say('empty') }
+  var n = a
+  while let Point(x: 1...3, y: y) = n {
+    n = Point(n.x + 1, y - 1)
+  }
+  say(n)
+}

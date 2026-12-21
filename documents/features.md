@@ -526,6 +526,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `T` is there
 - unions with positional fields; nested, literal and wildcard patterns,
   and ranges as patterns: `match n { ..<0 => ..., 1...9 => ... }`
+- a struct in a pattern as it is made, `match p { Point(x: 0) => ... }`,
+  in every field's order or by the names of those that matter
+- a `match` that leaves something out says what, however deep:
+  `` `match` does not cover `(.green, .blue)` ``
 - a literal of one byte, `'a'`, `'\t'` or `'\x9f'`, is a `Byte` where
   one is wanted, and a pattern of one: `b == 'a'`,
   `match b { '\n' => ..., _ => ... }`

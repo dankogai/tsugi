@@ -9,6 +9,12 @@ that a program has to be changed too; this file will say how.
 
 No program has to be changed.
 
+### Added
+
+- **A pattern for a struct**, written as it is made: `Point(x: 0, y: y)` in
+  `match`, `if let` and `while let`, and inside other patterns. Fields not
+  named are not looked at, and `Point(x, y)` takes them in order.
+
 ### Changed
 
 - **A `match` whose arms cover everything is accepted, however deep its

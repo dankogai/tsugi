@@ -1,0 +1,2 @@
+struct Point { .x:I64 }
+export let one():I64 { Point(1).x }

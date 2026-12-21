@@ -1,0 +1,1 @@
+err_struct_pattern_twice.tsugi:2:34: error: field `x` is matched twice

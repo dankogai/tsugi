@@ -1,0 +1,1 @@
+err_struct_pattern_text.tsugi:2:26: error: `Text` is the standard library's, which no pattern takes apart

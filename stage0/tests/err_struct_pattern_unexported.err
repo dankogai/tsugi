@@ -1,0 +1,1 @@
+err_struct_pattern_unexported/main.tsugi:3:24: error: `shapes.Point` is not exported by its module

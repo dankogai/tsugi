@@ -61,7 +61,8 @@ golden tests there. What is left before stage0 can go:
 - Trait values, where the extension is chosen at run time.
 - More of `Text`: a literal for a `Character`, and a way of keeping where a
   character is, so that `s[n]` need not walk.
-- Struct patterns in `match`.
+- `let Point(x, y) = p`, as `let (a, b) = pair` takes a tuple apart; and a
+  struct's pattern for what a link leads to.
 - An arm of a `match` that is never reached, because those before it take all
   it fits, is not told of.
 - More of [JavaScript modules](documents/JavaScript.md): `T?` for what

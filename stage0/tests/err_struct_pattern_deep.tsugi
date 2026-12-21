@@ -1,0 +1,10 @@
+struct Point { .x:I64, .y:I64 }
+union Way { .to(Point, Bool), .stay }
+let main() {
+  match Way.stay {
+    .to(Point(x: 0), _) => say(0),
+    .to(Point(_, 0...), true) => say(1),
+    .to(_, false) => say(2),
+    .stay => say(3),
+  }
+}

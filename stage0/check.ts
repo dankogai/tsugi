@@ -61,7 +61,13 @@ import {
   vecName,
   vecNamed,
 } from "./ast.ts";
-import { BUILTIN_INFIX, SPREAD, spreadEntry, spreads } from "./parser.ts";
+import {
+  BUILTIN_INFIX,
+  NO_DOT,
+  SPREAD,
+  spreadEntry,
+  spreads,
+} from "./parser.ts";
 
 // Field, parameter and return types mention type parameters as `param`.
 // Every `name` here is a full name; `short` is the name as declared.
@@ -762,6 +768,25 @@ function choiceShown(c: CtorInfo, args: string[]): string {
     ? args
     : args.flatMap((a, i) => a === "_" ? [] : [c.names![i] + ": " + a]);
   return shown.length === 0 ? name : name + "(" + shown.join(", ") + ")";
+}
+
+// A tuple as a pattern, with `args` for its members.
+function tupleShown(args: string[]): string {
+  return args.every((a) => a === "_") ? "_" : "(" + args.join(", ") + ")";
+}
+
+// A value of the struct `name` as a pattern, with `args` for its fields, of
+// which only those are named that are more than `_`.
+function structShown(
+  name: string,
+  fields: { name: string }[],
+  args: string[],
+): string {
+  const shown = args.flatMap((a, i) =>
+    a === "_" ? [] : [fields[i].name + ": " + a]
+  );
+  if (shown.length === 0) return "_";
+  return showType({ k: "adt", name, args: [] }) + "(" + shown.join(", ") + ")";
 }
 
 // What a subscript takes, as an error says it.
@@ -8832,6 +8857,44 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         for (const [n, a] of p.args.entries()) pattern(a, args[n], seen);
         return;
       }
+      case "record": {
+        const shown = (p.mod === undefined ? "" : p.mod + ".") + p.name;
+        const made = structNamed(p);
+        const fields = made && info.adts.get(made.name)!.fields;
+        if (made === undefined || fields === undefined) {
+          const t = opened(ty);
+          const union = t.k === "adt" &&
+            info.adts.get(t.name)?.fields === undefined;
+          fail(p.pos, union ? NO_DOT : "`" + shown + "` is not a struct");
+        }
+        if (made.name.startsWith("core.") && mod.name !== "core") {
+          fail(
+            p.pos,
+            "`" + shown + "` is the standard library's, which no pattern " +
+              "takes apart",
+          );
+        }
+        if (!unify(ty, made)) {
+          fail(p.pos, "`" + shown + "` cannot match " + showType(ty));
+        }
+        inOrder(
+          p,
+          shown,
+          fields.map((f) => f.name),
+          fields.map((f) => f.default),
+        );
+        // The emitter tells a struct from a tuple by its type.
+        const args = p.args;
+        for (const key of ["name", "mod", "labels"]) {
+          delete (p as Record<string, unknown>)[key];
+        }
+        Object.assign(p, { k: "tuple", args });
+        const env = bind(info.adts.get(made.name)!.params, made.args);
+        for (const [n, a] of args.entries()) {
+          pattern(a, subst(fields[n].ty, env), seen);
+        }
+        return;
+      }
       case "ctor": {
         // A choice is one of the type that is matched, which must be
         // known by now. `if let`, `try` and `nil` mean an optional's
@@ -8871,47 +8934,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               : "`" + shown + "` cannot match " + showType(ty),
           );
         }
-        if (c.names !== undefined && p.labels !== undefined) {
-          // Fields picked by name; the rest match anything.
-          const ordered: Pattern[] = c.names.map(() => ({
-            k: "wild",
-            pos: p.pos,
-          }));
-          for (const [n, name] of p.labels.entries()) {
-            const at = c.names.indexOf(name);
-            if (at < 0) {
-              fail(p.pos, "`" + shown + "` has no field `" + name + "`");
-            }
-            if (p.labels.indexOf(name) !== n) {
-              fail(p.pos, "field `" + name + "` is matched twice");
-            }
-            ordered[at] = p.args[n];
-          }
-          p.args = ordered;
-          p.labels = undefined;
-        } else if (c.names !== undefined && p.args.length === 0) {
+        if (c.names !== undefined && p.args.length === 0) {
           p.args = c.names.map(() => ({ k: "wild", pos: p.pos }));
-        } else if (p.labels !== undefined) {
+        } else if (c.names === undefined && p.labels !== undefined) {
           fail(p.pos, "the fields of `" + shown + "` have no names");
         }
-        // The fields left out at the end, if each has a default, match
-        // anything: a field added with one keeps the patterns written.
-        const rest = c.fields.length - p.args.length;
-        if (
-          rest > 0 && p.args.length > 0 &&
-          c.fields.every((_, n) =>
-            n < p.args.length || c.defaults?.[n] !== undefined
-          )
-        ) {
-          for (let n = 0; n < rest; n++) p.args.push({ k: "wild", pos: p.pos });
-        }
-        if (p.args.length !== c.fields.length) {
-          fail(
-            p.pos,
-            "`" + shown + "` has " + c.fields.length + " field(s), found " +
-              p.args.length,
-          );
-        }
+        inOrder(
+          p,
+          shown,
+          c.names ?? [],
+          c.fields.map((_, n) => c.defaults?.[n]),
+        );
         p.adt = c.adt;
         const env = bind(adt.params, targs);
         for (let i = 0; i < p.args.length; i++) {
@@ -8919,6 +8952,65 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         return;
       }
+    }
+  }
+
+  // The struct that a pattern names, or that `Self` or a `typealias` stands
+  // for, its type parameters to be found out; or undefined if it is none.
+  function structNamed(
+    p: Pattern & { k: "record" },
+  ): Type & { k: "adt" } | undefined {
+    if (p.mod === undefined && p.name === "Self") {
+      return selfType?.k === "adt" ? selfType : undefined;
+    }
+    const has = (n: string) => isType(info, n);
+    const named = standard(info, mod, p.mod, p.name, p.pos, has);
+    const alias = info.aliases.get(named);
+    if (alias !== undefined) {
+      const env = bind(alias.params, alias.params.map(fresh));
+      const t = opened(subst(aliasType(info, alias), env));
+      return t.k === "adt" ? t : undefined;
+    }
+    const adt = info.adts.get(named);
+    return adt && { k: "adt", name: named, args: adt.params.map(fresh) };
+  }
+
+  // Puts the patterns that `p` has for the fields of `shown` in the order
+  // of the fields, `names`, with `_` for those it does not name.
+  function inOrder(
+    p: Pattern & { k: "ctor" | "record" },
+    shown: string,
+    names: string[],
+    defaults: (string | undefined)[],
+  ) {
+    const wild = (): Pattern => ({ k: "wild", pos: p.pos });
+    if (p.labels !== undefined) {
+      const ordered = names.map(wild);
+      for (const [n, name] of p.labels.entries()) {
+        const at = names.indexOf(name);
+        if (at < 0) {
+          fail(p.pos, "`" + shown + "` has no field `" + name + "`");
+        }
+        if (p.labels.indexOf(name) !== n) {
+          fail(p.pos, "field `" + name + "` is matched twice");
+        }
+        ordered[at] = p.args[n];
+      }
+      p.args = ordered;
+      p.labels = undefined;
+    }
+    // The fields left out at the end, if each has a default, match
+    // anything: a field added with one keeps the patterns written.
+    const given = p.args.length;
+    if (given > 0 && defaults.slice(given).every((d) => d !== undefined)) {
+      while (p.args.length < defaults.length) p.args.push(wild());
+    }
+    if (p.args.length !== defaults.length) {
+      fail(
+        p.pos,
+        "`" + shown + "` has " + defaults.length + " field(s), found " +
+          p.args.length,
+      );
     }
   }
 
@@ -8970,17 +9062,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return found && ["_", ...found];
     }
     if (head.k === "tuple") {
+      // A tuple, or a struct.
       const n = head.args.length;
+      const { name, args } = ty as Type & { k: "adt" };
+      const adt = info.adts.get(name)!;
+      const env = bind(adt.params, args);
       const found = missing(
         split(n, (p) => p.k === "tuple" ? p.args : undefined),
-        [...(ty as Type & { k: "adt" }).args, ...rest],
+        [...adt.fields!.map((f) => subst(f.ty, env)), ...rest],
         pos,
         steps,
       );
-      if (found === undefined) return undefined;
-      const args = found.slice(0, n);
-      return [
-        args.every((a) => a === "_") ? "_" : "(" + args.join(", ") + ")",
+      return found && [
+        isTupleName(name)
+          ? tupleShown(found.slice(0, n))
+          : structShown(name, adt.fields!, found.slice(0, n)),
         ...found.slice(n),
       ];
     }

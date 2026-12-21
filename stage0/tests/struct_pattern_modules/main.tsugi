@@ -1,0 +1,16 @@
+// A struct of another module in a pattern, by its name there and by a
+// `typealias` of either.
+use shapes
+typealias Mine = shapes.Point
+
+let f(p:shapes.Point):I64 {
+  match p {
+    shapes.Point(x: 0, y: y) => y,
+    shapes.Spot(1, y) => -y,
+    Mine(x: x) => x,
+  }
+}
+
+let main() {
+  say(f(shapes.Point(0, 5)), f(shapes.Point(1, 5)), f(shapes.Point(7, 5)))
+}

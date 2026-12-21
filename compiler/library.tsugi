@@ -840,6 +840,15 @@ export recursive union PatternNode {
   .boolPat(value:Bool),
   // `(p, q)`: a tuple whose members fit the patterns.
   .tuplePat(args:[Pattern]),
+  // `Point(p, q)` and `Point(x: p)`: a struct whose fields fit the patterns,
+  // `labels` and `mod` as below. The checker makes a `.tuplePat` of it, with
+  // a pattern for every field, in the order declared.
+  .recordPat(
+    name:Bytes,
+    mod:Bytes?,
+    args:[Pattern],
+    labels:[Bytes],
+  ),
   // `labels` is empty, or names the field each argument is for, as in
   // `.choice(name: pattern)`. `std` marks the standard `.some`, whatever the
   // file may call its own.
@@ -3128,6 +3137,9 @@ extend Rewriter {
       .tuplePat(args) => {
         for a in args { .binds(a) }
       }
+      .recordPat(args: args) => {
+        for a in args { .binds(a) }
+      }
       .ctorPat(args: args) => {
         for a in args { .binds(a) }
       }
@@ -4141,6 +4153,10 @@ let declaredInfix = [\'**\', \'&**\', \'<|\', \'|>\']
 
 // The operators between two values that are built in.
 export let builtinInfix = builtinOperators()
+
+// What a pattern says that names something with a capital and is no
+// struct\'s.
+export let noDot = \'a choice is written with a dot in a pattern: `.name`\'
 
 let builtinOperators():[Bytes] {
   var out:[Bytes] = []
@@ -8190,26 +8206,40 @@ prefix) {
     .some(I64(t.text[0]).toText().bytes)
   }
 
+  // The patterns for the fields of `name`, in parentheses, and the names
+  // they are given with, if they are.
+  var .fieldPatterns(name:Bytes, pos:ast.Pos):([ast.Pattern], [Bytes]) {
+    var labels:[Bytes] = []
+    let args = .list(\'(\', \')\', {
+      if let l = .fieldLabel() { labels.push(l) }
+      .pattern()
+    })
+    if labels.count > 0 && labels.count < args.count {
+      ast.fail(pos, \'name every field of `\' ++ name ++ \'` or none\')
+    }
+    (args, labels)
+  }
+
   var .pattern():ast.Pattern {
     let t = .tok()
     let pos = t.pos
     if t.kind == .upper || .atQualified() {
-      ast.fail(pos, \'a choice is written with a dot in a pattern: `.name`\')
+      // `Point(x: p)`, or `shapes.Point(x: p)`.
+      let mod = .qualifier()
+      let name = .tok().text
+      .i += 1
+      if !.isOp(\'(\') { ast.fail(pos, noDot) }
+      let (args, labels) = .fieldPatterns(name, pos)
+      return ast.pattern(
+        pos: pos,
+        node: .recordPat(name: name, mod: mod, args: args, labels: labels),
+      )
     }
     if .isOp(\'.\') {
       .i += 1
       let name = .expect(.lower, \'the name of a choice\').text
-      var labels:[Bytes] = []
-      let args:[ast.Pattern] = if .isOp(\'(\') {
-        .list(\'(\', \')\', {
-          if let l = .fieldLabel() { labels.push(l) }
-          .pattern()
-        })
-      } else {
-        []
-      }
-      if labels.count > 0 && labels.count < args.count {
-        ast.fail(pos, \'name every field of `\' ++ name ++ \'` or none\')
+      let (args, labels) = if .isOp(\'(\') { .fieldPatterns(name, pos) } else {
+        ([], [])
       }
       return ast.pattern(
         pos: pos,
@@ -8562,6 +8592,7 @@ let varPattern(var p:ast.Pattern) {
       p.node = .bindPat(name: name, local: local, mut: true)
     }
     .tuplePat(args) => { for var a in args { varPattern(var a) } }
+    .recordPat(args: args) => { for var a in args { varPattern(var a) } }
     .ctorPat(args: args) => { for var a in args { varPattern(var a) } }
     _ => {}
   }
@@ -12816,6 +12847,65 @@ let choiceShown(c:CtorInfo, args:[Bytes]):Bytes {
   }
   if shown.count == 0 { return name }
   name ++ \'(\' ++ shown.joined(separator: \', \') ++ \')\'
+}
+
+// A tuple as a pattern, with `args` for its members; or a struct, with
+// `args` for its fields, of which only those are named that are more than
+// `_`.
+let structShown(adt:AdtInfo, args:[Bytes]):Bytes {
+  if args.every({ $0 == \'_\' }) { return \'_\' }
+  if ast.isTupleName(adt.name) {
+    return \'(\' ++ args.joined(separator: \', \') ++ \')\'
+  }
+  var shown:[Bytes] = []
+  for i in 0 ..< args.count {
+    if args[i] != \'_\' { shown.push(adt.fields[i].name ++ \': \' ++ args[i]) }
+  }
+  let bare:ast.Type = .adtTy(name: adt.name, args: [])
+  ast.showType(bare) ++ \'(\' ++ shown.joined(separator: \', \') ++ \')\'
+}
+
+// The patterns `given` for the fields of `shown`, in the order of the
+// fields, `names`, with `_` for those that `labels` does not name.
+// `defaults` says which fields have a default.
+let inOrder(
+  pos:ast.Pos,
+  shown:Bytes,
+  given:[ast.Pattern],
+  labels:[Bytes],
+  names:[Bytes],
+  defaults:[Bool],
+):[ast.Pattern] {
+  var args = given
+  if labels.count > 0 {
+    args = anything(names.count, pos)
+    for n in 0 ..< labels.count {
+      let at = ast.indexOf(names, labels[n])
+      if at < 0 {
+        ast.fail(pos, \'`\' ++ shown ++ \'` has no field `\' ++ labels[n] ++ \'\
+`\')
+      }
+      if ast.indexOf(labels, labels[n]) != n {
+        ast.fail(pos, \'field `\' ++ labels[n] ++ \'` is matched twice\')
+      }
+      args[at] = given[n]
+    }
+  }
+  // The fields left out at the end, if each has a default, match anything:
+  // a field added with one keeps the patterns written.
+  let count = args.count
+  if count > 0 && count < defaults.count &&
+    defaults.slice(count, defaults.count).every({ $0 }) {
+    args ++= anything(defaults.count - count, pos)
+  }
+  if args.count != defaults.count {
+    ast.fail(
+      pos,
+      \'`\' ++ shown ++ \'` has \' ++ defaults.count.toText().bytes ++
+        \' field(s), found \' ++ args.count.toText().bytes,
+    )
+  }
+  args
 }
 
 // `n` patterns `_`.
@@ -19954,6 +20044,39 @@ os),
         for n in 0 ..< given.count { .pattern(var given[n], args[n], var seen) \
 }
       }
+      .recordPat(name, q, given, labels) => {
+        let shown = if let m = q { m ++ \'.\' ++ name } else { name }
+        let made = .structNamed(name, q, p.pos) ?? ast.failAs(
+          p.pos,
+          if .isUnion(ast.opened(ty)) { parser.noDot } else {
+            \'`\' ++ shown ++ \'` is not a struct\'
+          },
+        )
+        let adt = ast.sure(.structOf(made))
+        if adt.name.startsWith(\'core.\') && .mod.name != \'core\' {
+          ast.fail(
+            p.pos,
+            \'`\' ++ shown ++ \'` is the standard library\\\'s, which no patter\
+n \' ++
+              \'takes apart\',
+          )
+        }
+        if !unify(ty, made) {
+          ast.fail(
+            p.pos,
+            \'`\' ++ shown ++ \'` cannot match \' ++ ast.showType(ty),
+          )
+        }
+        let names = adt.fields.map { $0.name }
+        let defaults = adt.fields.map { present($0.default) }
+        var args = inOrder(p.pos, shown, given, labels, names, defaults)
+        // The emitter tells a struct from a tuple by its type.
+        p.node = .tuplePat(args: args)
+        let env = ast.bind(adt.params, argsOf(made))
+        for n in 0 ..< args.count {
+          .pattern(var args[n], ast.subst(adt.fields[n].ty, env), var seen)
+        }
+      }
       .ctorPat(name: name, mod: q, args: given, labels: labels, std: std) =>
       {
         // A choice is one of the type that is matched, which must be
@@ -20001,58 +20124,16 @@ os),
             \'`\' ++ shown ++ \'` cannot match \' ++ ast.showType(ty),
           )
         }
-        var args = given
-        if c.names.count > 0 && labels.count > 0 {
-          // Fields picked by name; the rest match anything.
-          var ordered:[ast.Pattern] = []
-          for n in c.names {
-            ordered.push(ast.pattern(pos: p.pos, node: .wildPat))
-          }
-          for n in 0 ..< labels.count {
-            let at = ast.indexOf(c.names, labels[n])
-            if at < 0 {
-              ast.fail(
-                p.pos,
-                \'`\' ++ shown ++ \'` has no field `\' ++ labels[n] ++ \'`\',
-              )
-            }
-            if ast.indexOf(labels, labels[n]) != n {
-              ast.fail(p.pos, \'field `\' ++ labels[n] ++ \'` is matched twice\
-\')
-            }
-            ordered[at] = given[n]
-          }
-          args = ordered
-        } else if c.names.count > 0 && given.count == 0 {
-          var ordered:[ast.Pattern] = []
-          for n in c.names {
-            ordered.push(ast.pattern(pos: p.pos, node: .wildPat))
-          }
-          args = ordered
-        } else if labels.count > 0 {
+        if c.names.count == 0 && labels.count > 0 {
           ast.fail(p.pos, \'the fields of `\' ++ shown ++ \'` have no names\')
         }
-        // The fields left out at the end, if each has a default, match
-        // anything: a field added with one keeps the patterns written.
-        if args.count > 0 && args.count < c.fields.count {
-          var defaulted = true
-          for n in args.count ..< c.fields.count {
-            if n >= c.defaults.count || !present(c.defaults[n]) {
-              defaulted = false
-            }
+        var args = if c.names.count > 0 && given.count == 0 {
+          anything(c.names.count, p.pos)
+        } else {
+          let defaults = array(c.fields.count) { n in
+            n < c.defaults.count && present(c.defaults[n])
           }
-          if defaulted {
-            for _ in args.count ..< c.fields.count {
-              args.push(ast.pattern(pos: p.pos, node: .wildPat))
-            }
-          }
-        }
-        if args.count != c.fields.count {
-          ast.fail(
-            p.pos,
-            \'`\' ++ shown ++ \'` has \' ++ c.fields.count.toText().bytes ++
-              \' field(s), found \' ++ args.count.toText().bytes,
-          )
+          inOrder(p.pos, shown, given, labels, c.names, defaults)
         }
         p.node = .ctorPat(
           name: name,
@@ -20069,6 +20150,29 @@ os),
         }
       }
     }
+  }
+
+  // The struct that a pattern names, or that `Self` or a `typealias` stands
+  // for, its type parameters to be found out; or nil if it is none.
+  let .structNamed(name:Bytes, q:Bytes?, pos:ast.Pos):ast.Type? {
+    var made:ast.Type? = nil
+    if !present(q) && name == \'Self\' {
+      made = selfType
+    } else {
+      let info = .info
+      let named = standard(info, .mod, q, name, pos, { n in isType(info, n) })
+      if let alias = info.aliases[named] {
+        let args = freshAll(alias.params.count)
+        let env = ast.bind(alias.params, args)
+        made = ast.opened(ast.subst(aliasType(info, alias), env))
+      } else if let adt = info.adts[named] {
+        made = .adtTy(name: named, args: freshAll(adt.params.count))
+      }
+    }
+    if let t = made {
+      if present(.structOf(t)) { return t }
+    }
+    nil
   }
 
   // Fails unless the arms fit every value of `ty`, and names a value that
@@ -20111,19 +20215,20 @@ os),
     }
     match head.node {
       .tuplePat(args) => {
+        // A tuple, or a struct.
         let n = args.count
+        let adt = ast.sure(.structOf(ty))
+        let env = ast.bind(adt.params, argsOf(ty))
+        let types = adt.fields.map { ast.subst($0.ty, env) }
         let inner = split(rows, n, pos) { p in
           match p.node {
             .tuplePat(args) => args,
             _ => nil,
           }
         }
-        if let found = .missing(inner, argsOf(ty) ++ rest, pos, var left) {
-          let args = found.slice(0, n)
-          let shown = if args.every({ $0 == \'_\' }) { \'_\' } else {
-            \'(\' ++ args.joined(separator: \', \') ++ \')\'
-          }
-          return [shown] ++ found.slice(n, found.count)
+        if let found = .missing(inner, types ++ rest, pos, var left) {
+          return [structShown(adt, found.slice(0, n))] ++
+            found.slice(n, found.count)
         }
         nil
       }
@@ -23293,6 +23398,9 @@ export extend Machine {
         true
       }
       .boolPat(value) => boolOf(v) == value,
+      // The checker made a `.tuplePat` of it.
+      .recordPat => false,
+      // A tuple, or a struct.
       .tuplePat(args) => {
         let fields = fieldsOf(v)
         let types = .fieldTypes(t)

@@ -1,0 +1,2 @@
+// The library keeps the text and the brackets of a Text to itself.
+let main() { match "a" { Text(b) => say("0: ", b), _ => say("1: ") } }

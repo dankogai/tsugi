@@ -1,0 +1,1 @@
+let main() { match 1 ... 3 { Range(a, b) => say(a), _ => say(1) } }

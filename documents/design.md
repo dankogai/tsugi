@@ -59,8 +59,8 @@ Names of several words are camel case by convention, `startsWith` and
 union its choices, `.some(T)`. A choice is then matched as `.some(x)` and
 made as `.some(1)` wherever its union is already wanted, as in Swift, or
 as `Option.some(1)` where it is not. Because a choice belongs to its
-union, two unions can use the same word, a pattern never needs a module's
-name, and a lower-case name in a pattern is always a binding: the dot,
+union, two unions can use the same word, a pattern never needs the union's
+name or its module's, and a lower-case name in a pattern is always a binding: the dot,
 not the case of a letter, tells the two apart. `nil` is the one choice
 without a dot, the empty one, and `T?` is `union Option<T> { .some(T),
 nil }`.

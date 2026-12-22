@@ -1,0 +1,2 @@
+typealias Row = [I64]
+let main() { say(Row) }

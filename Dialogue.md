@@ -2609,3 +2609,10 @@ showed that the compiler did not hold to it: of a struct whose fields all have
 defaults, `let f = C` made a `C`. "Fix the bare type name bug in the compiler".
 The parser had made one tree of `C` and `C()`, so the checker could not tell;
 now it can, and `C().name` is no longer the name of the type.
+
+"Check what is left to do for 0.4.7" found four small things, and "Fix all
+four" was the answer. The new message told of `Array(...)`, which makes
+nothing; it now says `[a, b]`, and `[k: v]` of `Dict`. [TODO.md](TODO.md) had
+still wished for `xs.map(Point)`, which `T` not being a constructor rules out,
+and the changelog had not named `Self`. And the examples of the documents,
+which had been checked only by hand, are checked on GitHub too.

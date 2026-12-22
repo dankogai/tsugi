@@ -1,0 +1,1 @@
+err_type_alone_size.tsugi:1:18: error: there is no `Int` type; use `I64` (`Int64`)

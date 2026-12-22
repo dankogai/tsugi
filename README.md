@@ -5,6 +5,7 @@
 [![CI (Ubuntu)](https://github.com/dankogai/tsugi/actions/workflows/ci-ubuntu.yml/badge.svg)](https://github.com/dankogai/tsugi/actions/workflows/ci-ubuntu.yml)
 [![CI (macOS)](https://github.com/dankogai/tsugi/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/dankogai/tsugi/actions/workflows/ci-macos.yml)
 [![stage0](https://github.com/dankogai/tsugi/actions/workflows/stage0.yml/badge.svg)](https://github.com/dankogai/tsugi/actions/workflows/stage0.yml)
+[![Documents](https://github.com/dankogai/tsugi/actions/workflows/documents.yml/badge.svg)](https://github.com/dankogai/tsugi/actions/workflows/documents.yml)
 
 The tsugi programming language: statically typed, garbage-collected, with
 unions and pattern matching, compiled to WebAssembly.
@@ -162,7 +163,7 @@ trees](modules/critBitTree.md) and [hash tries](modules/hashTrie.md).
 | [examples](examples/)    | whole programs                                         |
 | [modules](modules/README.md) | modules to `use`: `CSV`, `SemanticVersion`, `Rational`, `BigFloat` and primes |
 | [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own, vectors against numbers one at a time, and general tasks against C, Swift, Go, Rust, JavaScript, Python, Ruby and Perl |
-| `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu, on eight machines, for each push and pull request that changes `bootstrap/tsugi.wasm`, `bootstrap/test.sh`, `bin/tsugi` or `modules/`, and `stage0.yml` stage0's tests, on eight machines, for each that changes `stage0/` or `compiler/core/`; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
+| `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu, on eight machines, for each push and pull request that changes `bootstrap/tsugi.wasm`, `bootstrap/test.sh`, `bin/tsugi` or `modules/`, and `stage0.yml` stage0's tests, on eight machines, for each that changes `stage0/` or `compiler/core/`; `documents.yml` runs `documents/check.mjs` for each that changes a page or what builds its examples; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
 
 ## Past and future
 

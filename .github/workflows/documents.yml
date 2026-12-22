@@ -1,0 +1,53 @@
+# documents/check.mjs: the examples of the documents still print what is
+# beneath them, and the links of every page still lead somewhere. On Ubuntu,
+# for each push to main and each pull request that changes a page, the check
+# itself, or what the examples are built with: bootstrap/tsugi.wasm, which
+# every change to the compiler or to core.tsugi changes, bin/tsugi, and the
+# modules in modules/. Anything else runs it only when asked, from the
+# Actions tab or by `gh workflow run documents.yml`.
+name: Documents
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**.md"
+      - documents/check.mjs
+      - bootstrap/tsugi.wasm
+      - bin/tsugi
+      - modules/**.tsugi
+      - .github/workflows/documents.yml
+  pull_request:
+    paths:
+      - "**.md"
+      - documents/check.mjs
+      - bootstrap/tsugi.wasm
+      - bin/tsugi
+      - modules/**.tsugi
+      - .github/workflows/documents.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request stops the run before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  documents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Pinned: wasmtime's `latest` is the release made last, which may be
+      # a patch of an older version.
+      - uses: bytecodealliance/actions/wasmtime/setup@v1
+        with:
+          version: "51.0.0"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: The examples print what they say, and the links lead somewhere
+        run: node documents/check.mjs

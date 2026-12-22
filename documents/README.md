@@ -91,7 +91,9 @@ authority, and the document is the bug.
 Every complete program in these documents has been compiled and run, and the
 output shown beneath it is what it printed. [`check.mjs`](check.mjs) sees that
 it still is, and that every link in the Markdown of the repository leads
-somewhere. It needs wasmtime, and Node or Deno, and takes about a minute:
+somewhere. It needs wasmtime, and Node or Deno, and takes about a minute.
+GitHub runs it too, for each push to `main` that changes a document or the
+compiler:
 
 ```bash
 node documents/check.mjs                     # all of them

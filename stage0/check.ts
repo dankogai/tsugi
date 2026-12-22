@@ -4472,29 +4472,44 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // value. What is no type's name is told of where a value is made.
   function typeAlone(e: Expr & { k: "ctor" }) {
     if (typeWritten(e) === undefined) return;
+    if (e.mod === undefined && UNSIZED[e.name] !== undefined) {
+      fail(e.pos, UNSIZED[e.name]);
+    }
     const name = (e.mod === undefined ? "" : e.mod + ".") + e.name;
+    const how = howMade(e, name + "(...)");
     fail(
       e.pos,
       "`" + name + "` is a type, not a value" +
-        (madeByName(e) ? ": `" + name + "(...)` makes one" : ""),
+        (how === undefined ? "" : ": `" + how + "` makes one"),
     );
   }
 
-  // Whether values of the type that `e` names are made by that name, as
-  // those of a struct and numbers are, and those of a union are not unless
-  // it has a constructor.
-  function madeByName(e: Expr & { k: "ctor" }): boolean {
-    if (e.mod === undefined && sig.tparams.includes(e.name)) return false;
+  // What to write for a value of the type that `e` names: `called`, its name
+  // with what it is given, for a struct and numbers, but not for a union,
+  // unless it has a constructor. An array and a map have ways of their own.
+  function howMade(
+    e: Expr & { k: "ctor" },
+    called: string,
+  ): string | undefined {
+    if (e.mod === undefined && sig.tparams.includes(e.name)) return undefined;
     const named = typeMade(e);
     const alias = info.aliases.get(named);
     const t = alias === undefined ? undefined : aliasType(info, alias);
     if (t !== undefined && t.k !== "adt") {
-      return isInteger(t) || isFloat(t) || t.k === "byte" || t.k === "bool";
+      if (t.k === "array") return "[a, b]";
+      const plain = isInteger(t) || isFloat(t) || t.k === "byte" ||
+        t.k === "bool";
+      return plain ? called : undefined;
     }
     const full = t === undefined ? named : t.name;
+    if (full === "core.Dict") return "[k: v]";
     const adt = info.adts.get(full);
-    if (adt === undefined) return e.name !== "Unit";
-    return adt.fields !== undefined || info.makers.has(full);
+    if (adt === undefined) {
+      if (e.name === "Array") return "[a, b]";
+      return e.name === "Unit" ? undefined : called;
+    }
+    const made = adt.fields !== undefined || info.makers.has(full);
+    return made ? called : undefined;
   }
 
   // The type that `e`, `T(x)` or `T(x, name: y)`, makes of the value `x`:

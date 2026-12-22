@@ -8,7 +8,8 @@ that a program has to be changed too; this file will say how.
 ## 0.4.7, not released yet
 
 A program has to be changed only if it writes the name of a type for a value
-of it, as the first part of this says: write `Counter()`.
+of it, as the first part of this says: write `Counter()`, and `Self()` for
+`Self`.
 
 ### Fixed
 
@@ -17,7 +18,9 @@ of it, as the first part of this says: write `Counter()`.
   `Counter().n`. Now it is an error, and is said to be one wherever a type is
   written for a value or for a function, as in `xs.map(Point)`:
   `` `Point` is a type, not a value: `Point(...)` makes one ``. It had been
-  "missing field `x` of `Point`".
+  "missing field `x` of `Point`". Of `Array` it says that `[a, b]` makes one,
+  and of `Dict` that `[k: v]` does. So it is with `Self`, which in an
+  extension of `Counter` had been taken for `Self()`.
 - `Counter()` is not a type. `Counter().name` had been the name of the type,
   also of a struct with a field `name`; now it is that field.
 

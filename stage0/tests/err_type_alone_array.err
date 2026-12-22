@@ -1,0 +1,1 @@
+err_type_alone_array.tsugi:1:18: error: `Array` is a type, not a value: `[a, b]` makes one

@@ -18621,34 +18621,46 @@ a
   // value. What is no type\'s name is told of where a value is made.
   let .typeAlone(e:ast.Expr, short:Bytes, q:Bytes?) {
     if !present(.typeWritten(e)) { return }
+    if !present(q) {
+      if let why = unsized(short) { ast.fail(e.pos, why) }
+    }
     let name = if let m = q { m ++ \'.\' ++ short } else { short }
-    let how = if .madeByName(short, q, e.pos) {
-      \': `\' ++ name ++ \'(...)` makes one\'
+    let how = if let way = .howMade(short, q, e.pos, name ++ \'(...)\') {
+      \': `\' ++ way ++ \'` makes one\'
     } else {
       \'\'
     }
     ast.fail(e.pos, \'`\' ++ name ++ \'` is a type, not a value\' ++ how)
   }
 
-  // Whether values of the type `name` are made by that name, as those of a
-  // struct and numbers are, and those of a union are not unless it has a
-  // constructor.
-  let .madeByName(name:Bytes, q:Bytes?, pos:ast.Pos):Bool {
-    if !present(q) && ast.has(.sig.tparams, name) { return false }
+  // What to write for a value of the type `name`: `called`, its name with
+  // what it is given, for a struct and numbers, but not for a union, unless
+  // it has a constructor. An array and a map have ways of their own.
+  let .howMade(name:Bytes, q:Bytes?, pos:ast.Pos, called:Bytes):Bytes? {
+    if !present(q) && ast.has(.sig.tparams, name) { return nil }
     let info = .info
     var full = .typeMade(name, q, pos)
     if let alias = info.aliases[full] {
       let t = aliasType(info, alias)
       match t {
         .adtTy(of, _, _) => { full = of }
+        .arrayTy(_) => { return \'[a, b]\' }
         _ => {
-          return ast.isInteger(t) || isFloat(t) || isBit(t) ||
+          let plain = ast.isInteger(t) || isFloat(t) || isBit(t) ||
             ast.kind(t) == \'byte\'
+          return if plain { called } else { nil }
         }
       }
     }
-    let adt = info.adts[full] ?? return name != \'Unit\'
-    adt.isStruct || info.makers.has(full)
+    if full == \'core.Dict\' { return \'[k: v]\' }
+    if let adt = info.adts[full] {
+      return if adt.isStruct || info.makers.has(full) { called } else { nil }
+    }
+    match name {
+      \'Array\' => \'[a, b]\',
+      \'Unit\' => nil,
+      _ => called,
+    }
   }
 
   // What `Self` is here, where a value of it is made.

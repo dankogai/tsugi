@@ -1,0 +1,1 @@
+err_type_alone_map.tsugi:1:18: error: `Dict` is a type, not a value: `[k: v]` makes one

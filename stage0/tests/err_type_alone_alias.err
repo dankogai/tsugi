@@ -1,0 +1,1 @@
+err_type_alone_alias.tsugi:2:18: error: `Row` is a type, not a value: `[a, b]` makes one

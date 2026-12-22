@@ -111,6 +111,42 @@ but not from those below.
 
 ## Functions
 
+A function is a value. In full it is written in braces,
+`{ (x:T, y:U):R in ... }`: what it takes, what it returns, `in`, and its
+body.
+
+```typescript
+let main() {
+  let add = { (x:I64, y:I64):I64 in x + y }
+  let greet = { (name:Text):() in say("0: ", "hello, " ++ name) }
+
+  greet("tsugi")
+  say("1: ", add(1, 2))
+  say("2: ", { (x:F64):F64 in x * x }(1.5))     // called on the spot
+  say("3: ", typenameOf(add))
+  say("4: ", typenameOf(greet))
+  say("5: ", typenameOf({ say("Hello") }))
+}
+```
+
+```text
+0: hello, tsugi
+1: 3
+2: 2.25
+3: (Int64, Int64):Int64
+4: (Text):()
+5: ():()
+```
+
+The type of a function is written as the function begins: what it takes, a
+colon, and what it returns. `()` is nothing, so `():()` is a function that
+takes nothing and returns nothing.
+
+`let` names a function as it names any value, and has a shorter way to do
+it. The parameters and the return type go before the brace, after the name,
+and `in` is not needed. `let add(x:I64, y:I64):I64 { x + y }` is the `add`
+above, and most functions are declared like that:
+
 ```typescript
 let square(n:I64):I64 {
   n * n
@@ -136,10 +172,10 @@ let main() {
 2: zero
 ```
 
-Parameter types are always written. The return type follows the parameter
-list; leave it off for a function that returns nothing. The value of a
-function is the value of its body's last expression, or whatever a `return`
-hands back earlier. A function that returns nothing throws that value away.
+A declaration always has the types of its parameters. The return type may be
+left off if the function returns nothing. The value of a function is the
+value of its body's last expression, or whatever a `return` hands back
+earlier. A function that returns nothing throws that value away.
 
 A parameter is a `let`: the body cannot assign to it, and works on a
 `var` of its own. One declared `var` is the caller's variable instead,
@@ -169,31 +205,31 @@ let main() {
 1: [18, 48]
 ```
 
-A function is a value like any other, which is why `let` declares it. The
-declaration above is the short way to write a name, a type and a function
-in braces, with its parameters before `in`, or with none named and `$0`,
-`$1` in their places:
+A function in braces may leave out what is known from where it stands: the
+types, then the parentheses, then the names too, with `$0`, `$1` in their
+places. These four are one function, said at less and less length:
 
 ```typescript
-let add(a:I64, b:I64):I64 { a + b }
-let plus:(I64, I64):I64 = { a, b in a + b }
-let times:(I64, I64):I64 = { $0 * $1 }
+let apply(f:(I64, I64):I64):I64 { f(6, 7) }
 
 let main() {
-  say("0: ", add(1, 2))
-  say("1: ", plus(1, 2))
-  say("2: ", times(3, 4))
+  say("0: ", apply({ (x:I64, y:I64):I64 in x * y }))
+  say("1: ", apply({ (x, y) in x * y }))
+  say("2: ", apply({ x, y in x * y }))
+  say("3: ", apply({ $0 * $1 }))
 }
 ```
 
 ```text
-0: 3
-1: 3
-2: 12
+0: 42
+1: 42
+2: 42
+3: 42
 ```
 
-`(I64, I64):I64` is the type of all three. There is more about functions
-in braces [further on](#functions-as-values).
+Here `apply` says what it wants, an `(I64, I64):I64`. The first of them
+stands anywhere, since it says everything itself. There is more about
+functions in braces [further on](#functions-as-values).
 
 The last parameter may be variadic, written with `...` after its type. It
 is an array of however many arguments follow the others, none included:
@@ -536,13 +572,14 @@ let main() {
 2: 0
 ```
 
-The name of a type is what makes a value of it, as in Swift, and there is
-no `new`. Without labels the values are the fields in the order they were
-declared. With them the order is free: `Point(y: 20, x: 10)` is
-`Point(x: 10, y: 20)`. It is every field by name or none. For a generic
-struct the type arguments are worked out from the values, or written:
-`Pair<I64, I64>(1, 2)`. The same value can be written as a literal,
-`Point { x: 1, y: 2 }`.
+The name of a type is what makes a value of it, as in Swift, and there is no
+`new`: `Point(1, 2)` calls a function, the [constructor](#constructors) of
+`Point`. Without labels the values are the fields in the order they were
+declared. With them the order is free: `Point(y: 20, x: 10)` is `Point(x:
+10, y: 20)`. It is every field by name or none. For a generic struct the
+type arguments are worked out from the values, or written: `Pair<I64,
+I64>(1, 2)`. The same value can be written as a literal, `Point { x: 1, y: 2
+}`.
 
 A pattern takes a struct apart as it is made. `Point(x: 0, y: y)` fits one
 whose `x` is 0 and binds its `y`, and `Point(x: 0)` does not look at `y`.
@@ -932,6 +969,93 @@ name. An alias may have type parameters of its own:
 `Result<I64, Text>`. `Type.name` is the name of a type as `Bytes`; inside a generic
 function, `T.name` is the name of whatever `T` is.
 
+## Constructors
+
+A constructor is just a function: one that belongs to a type and makes a
+value of it. A struct comes with one, which takes its fields. Any type can
+be given more, with `let Type::(...):Self`. That is how every function of a
+type is declared, but there is no name after the `::`, because the type's
+own name is what calls it:
+
+```typescript
+struct Point { .x:F64, .y:F64 }
+
+let Point::(radius:F64, angle:F64):Self {
+  Self(radius * F64::cos(angle), radius * F64::sin(angle))
+}
+
+let Point::(both:F64):Self { Self(both, both) }
+
+let Text::(stars:I64):Self { "*".repeat(stars) }
+
+let main() {
+  say("0: ", Point(3.0, 4.0))                 // the one it comes with
+  say("1: ", Point(radius: 2.0, angle: 0.0))
+  say("2: ", Point(both: 1.0))
+  say("3: ", Text(stars: 5))                  // built-in types have them
+}
+```
+
+```text
+0: Point(x: 3.0, y: 4.0)
+1: Point(x: 2.0, y: 0.0)
+2: Point(x: 1.0, y: 1.0)
+3: *****
+```
+
+`Self` is the type the constructor is of. A type may have several, and a
+call says by the names of the parameters which one it means. In
+`extend Point { ... }` one is declared as `let ::(...):Self`.
+
+The `::` matters, because `Point` is a type and not a function. `Point(...)`
+is always a constructor, but `Point` itself is not one, nor a value of any
+other kind: it cannot be passed, or given to a variable. Where a function is
+wanted, write one that calls the constructor:
+
+```typescript
+struct Point { .x:F64, .y:F64 }
+
+let Point::(both:F64):Self { Self(both, both) }
+
+let main() {
+  let diagonal = { (n:F64):Point in Point(both: n) }
+  say("0: ", typenameOf(diagonal))
+  say("1: ", [1.0, 2.0].map(diagonal))
+  say("2: ", [3.0].map({ Point(both: $0) }))
+}
+```
+
+```text
+0: (Float64):Point
+1: [Point(x: 1.0, y: 1.0), Point(x: 2.0, y: 2.0)]
+2: [Point(x: 3.0, y: 3.0)]
+```
+
+One that cannot always make a value of what it is given returns a `Self?`, a
+value that [may be missing](#growing-arrays-and-maps). And one whose
+parameters have the names of all the fields takes the place of the one the
+struct comes with. So no `Even` is odd:
+
+```typescript
+struct Even { .n:I64 }
+
+let Even::(n:I64):Self? {
+  n % 2 == 0 ? Self { n: n } : nil      // braces fill the fields themselves
+}
+
+let main() {
+  say("0: ", Even(4))
+  say("1: ", Even(5))
+}
+```
+
+```text
+0: some(Even(n: 4))
+1: nil
+```
+
+[struct.md](struct.md#constructors) has the rest of the rules.
+
 ## Traits
 
 A trait names functions that a type may promise to have. `extend Type:Trait`
@@ -1139,11 +1263,11 @@ let main() {
 
 ## Functions as values
 
-Functions can be passed, returned and stored. One is written in braces:
-`{ x in x + n }` names its parameter before `in`, and usually needs no
-types because they come from where it is used. With no names at all, the
-parameters are `$0`, `$1` and so on. It can use the `let` variables and
-parameters around it.
+Functions can be passed, returned and stored. In
+`{ (x:T, y:U):R in ... }` the types are usually left out, because they come
+from where the function is used: `{ x in x + n }`. With no names at all, the
+parameters are `$0`, `$1` and so on. Such a function can use the `let`
+variables and parameters around it.
 
 ```typescript
 let twice(f:(I64):I64):(I64):I64 {
@@ -1151,7 +1275,7 @@ let twice(f:(I64):I64):(I64):I64 {
 }
 
 let adder(n:I64):(I64):I64 {
-  { x in x + n }
+  { (x:I64):I64 in x + n }
 }
 
 let double(x:I64):I64 { x * 2 }
@@ -1215,7 +1339,9 @@ let main() {
 
 A name is always the function itself, and parentheses are what call it. That
 goes for the standard functions and for the functions of a type: after a
-value, the name gives the function with that value already in hand.
+value, the name gives the function with that value already in hand. Only the
+name of a type is no function, though parentheses after it call [one of its
+constructors](#constructors).
 
 ```typescript
 let each<T>(xs:[T], f:(T):()) {

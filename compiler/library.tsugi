@@ -12939,6 +12939,44 @@ let madeBy(
   let node = ast.Node.callExpr(callee: callee, args: args, labels: labels)
   ast.expr(pos: pos, node: node)
 }
+// The name of the function of a type that `e` calls, if it is such a call.
+let calledOf(e:ast.Expr):Bytes? {
+  match e.node {
+    .callExpr(callee: callee) => match callee.node {
+      .staticExpr(name: name) => .some(name),
+      _ => nil,
+    },
+    _ => nil,
+  }
+}
+// The functions by which a type\'s name makes a value of one that is no
+// field: `T(x)`.
+let conversions = [
+  \'from\',
+  \'fromReal\',
+  \'fromText\',
+  \'fromIntegerLiteral\',
+  \'fromFloatLiteral\',
+]
+// What a function that returns a `ret` gives where it makes a `t`, which is
+// called `full`: a `t`, or a `t` that may be missing or have failed. Nothing,
+// if it makes none.
+let givenAs(ret:ast.Type, t:ast.Type, full:Bytes):ast.Type? {
+  match ast.opened(ret) {
+    .adtTy(name, args, _) => {
+      if name == full { return .some(t) }
+      if name != \'core.Option\' && name != \'core.Result\' { return nil }
+      match ast.opened(args[0]) {
+        .adtTy(of, _, _) => { if of != full { return nil } }
+        _ => { return nil }
+      }
+      var its = freshAll(args.count)
+      its[0] = t
+      .some(.adtTy(name: name, args: its))
+    }
+    _ => nil,
+  }
+}
 // `name(e)`, of one of core\'s number types.
 let numberOf(name:Bytes, e:ast.Expr):ast.Expr {
   let node = ast.Node.ctorExpr(name: name, mod: nil, args: [e], labels: [])
@@ -15133,7 +15171,8 @@ t),
       _ => {}
     }
     if let h = ast.typeHead(t) {
-      if let f = .onValue(.named(h, m)) { return f.prop }
+      // One of the type itself is too, which is then told of.
+      if let f = .info.fns[.named(h, m)] { return f.prop }
     }
     false
   }
@@ -18412,6 +18451,17 @@ a
     .some(t)
   }
 
+  // What `T::from`, if there is one, takes where it makes a `t`: `[1, 2]` is
+  // looked at as what is wanted of it.
+  var .fromWants(t:ast.Type, full:Bytes):ast.Type? {
+    let f = .info.fns[full ++ \'::from\'] ?? return nil
+    if f.params.count == 0 { return nil }
+    let env = ast.bind(f.tparams, freshAll(f.tparams.count))
+    let ret = ast.subst(f.ret, env)
+    if let gives = givenAs(ret, t, full) { unify(ret, gives) }
+    .some(ast.subst(f.params[0], env))
+  }
+
   // What makes a `t` of `given`, which is what `T(x)` is given: `x` itself,
   // if it is one; what `x` is where a `t` is wanted, if it is written out;
   // or a call of `T::fromReal`, of `T::fromText`, or of `T::from`, which
@@ -18434,7 +18484,9 @@ a
     }
     let fns = .info.fns
     let has = { (name:Bytes) in fns.has(full ++ \'::\' ++ name) }
-    if !has(\'from\') && !has(\'fromReal\') { return nil }
+    var any = false
+    for name in conversions { if has(name) { any = true } }
+    if !any { return nil }
     if labels.count == 0 {
       // One with a point is of what `from` makes of it, if there is one:
       // that may be of more types than can be written out.
@@ -18451,7 +18503,8 @@ a
       let of = if let its = known {
         ast.opened(its)
       } else if !numeral(given[0]) {
-        ast.opened(.infer(var given[0]))
+        let wants = if has(\'fromReal\') { nil } else { .fromWants(t, full) }
+        ast.opened(.expr(var given[0], wants, false))
       } else if floating(given[0]) {
         ast.Type.floatTy
       } else {
@@ -19000,8 +19053,13 @@ a
         if !field && .info.fns.has(head ++ \'::\' ++ from) {
           let callee = ast.expr(
             pos: e.pos,
-            node: .staticExpr(tyName: name, mod: q, name: from, namePos: e.pos)\
-,
+            node: .staticExpr(
+              tyName: name,
+              mod: q,
+              name: from,
+              namePos: e.pos,
+              written: written,
+            ),
           )
           let rest = if labels.count > 1 {
             [\'\'] ++ labels.slice(1, labels.count)
@@ -19161,10 +19219,29 @@ a
             if let value = .converted(e.pos, var given, labels, wanted) {
               // The value itself has been looked at, and is not again.
               e.node = value.node
-              if let known = value.ty { unify(known, wanted) } else {
-                unify(.inner(var e, .some(wanted), drop), wanted)
+              if let known = value.ty {
+                unify(known, wanted)
+                return wanted
               }
-              return wanted
+              // What a function gives is what it returns, a `T?` as often
+              // as a `T`.
+              var gives:ast.Type? = .some(wanted)
+              if let made = calledOf(value) {
+                if let f = info.fns[full ++ \'::\' ++ made] {
+                  gives = givenAs(f.ret, wanted, full)
+                }
+              }
+              let got = .inner(var e, gives ?? hint, drop)
+              if let its = gives {
+                if !unify(got, its) {
+                  ast.fail(
+                    e.pos,
+                    \'this is of \' ++ ast.showType(got) ++ \', not \' ++
+                      ast.showType(its),
+                  )
+                }
+              }
+              return got
             }
           }
           _ => {}

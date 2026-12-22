@@ -1,0 +1,4 @@
+struct Box<T> { .a:T, .b:T }
+extend Box<T> { let ::from(xs:[T]):Box<T>? { Box(xs[0], xs[1]) } }
+let ys = [1, 2]
+say(Box<I8>(ys) == nil)

@@ -1,0 +1,15 @@
+0: some(Pair(a: 1, b: 2)) nil some(Pair(a: 1, b: 7))
+1: Pair(a: 1, b: 2) Pair(a: 8, b: 9)
+2: true Pair(a: 3, b: 4)
+3: 2
+4: [some(Pair(a: 1, b: 2)), nil, nil]
+5: some(Pair(a: 1, b: 2)) nil
+6: ok(Even(half: 2, n: 4)) ok(12) err('odd')
+7: some(Two(a: 10, b: 20))
+8: 2
+9: 3 true
+10: Cents(units: 3, rest: 0) Cents(units: -3, rest: 0) Cents(units: 1, rest: 50)
+11: Box<Int8> Box<Int8>?
+12: Box<Int8>? Box<Int8>?
+13: Box<UInt8>? Box<Int64>? Box<Int16>?
+14: Complex<Float32>

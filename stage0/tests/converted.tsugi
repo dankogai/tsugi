@@ -1,0 +1,60 @@
+// `T(x)` is what `T::from` of `x` returns, a `T?` or a `Result` as well as a
+// `T`, and `T(label: x)` keeps the type arguments that are written.
+
+struct Pair { .a:I64, .b:I64 }
+extend Pair {
+  let ::from(yes:Bool, n:I64 = 2):Self? { yes ? Self(1, n) : nil }
+}
+say('0: ', Pair(true), ' ', Pair(false), ' ', Pair(true, n: 7))
+say('1: ', Pair(true) ?? Pair(8, 9), ' ', Pair(false) ?? Pair(8, 9))
+say('2: ', Pair(false) == nil, ' ', Pair(Pair(3, 4)))
+let p:Pair? = Pair(true)
+if let q = p { say('3: ', q.b) }
+let ps:[Pair?] = [Pair(true), nil, Pair(false)]
+say('4: ', ps)
+let made(yes:Bool):Pair? { Pair(yes) }
+say('5: ', made(true), ' ', made(false))
+
+struct Even { .half:I64, .n:I64 }
+let Even::from(n:I64):Result<Even, Bytes> {
+  if n % 2 == 0 { .ok(Even(n / 2, n)) } else { .err('odd') }
+}
+let twice(n:I64):Result<I64, Bytes> { .ok((try Even(n)).half * 4) }
+say('6: ', Even(4), ' ', twice(6), ' ', twice(5))
+
+// What is given is looked at as what `from` takes.
+struct Two { .a:I64, .b:I64 }
+let Two::from(f:(I64):I64):Two? { Two(f(1), f(2)) }
+say('7: ', Two({ $0 * 10 }))
+
+// One that returns something else gives that.
+struct Many { .a:I64, .b:I64 }
+let Many::from(n:I64):[Many] { [Many(1, n), Many(2, n)] }
+say('8: ', Many(2).count)
+
+// `fromText` alone is enough, and so is what a number written out is made by.
+struct Word { .text:Bytes, .count:I64 }
+let Word::fromText(s:Bytes):Word? { s == '' ? nil : Word(s, s.count) }
+say('9: ', (Word('abc') ?? Word('', 0)).count, ' ', Word('') == nil)
+struct Cents { .units:I64, .rest:I64 }
+extend Cents {
+  let ::fromIntegerLiteral(n:I64):Self { Self(n, 0) }
+  let ::fromFloatLiteral(x:F64):Self { Self(I64(x), I64(x * 100.0) % 100) }
+}
+say('10: ', Cents(3), ' ', Cents(-3), ' ', Cents(1.5))
+
+// Type arguments, written, wanted or an alias's.
+struct Box<T> { .a:T, .b:T }
+extend Box<T> {
+  let ::fromMany(xs:[T]):Box<T> { Box(xs[0], xs[1]) }
+  let ::fromOne(x:T):Box<T>? { Box(x, x) }
+  let ::from(xs:[T]):Self? { xs.count == 2 ? Self(xs[0], xs[1]) : nil }
+}
+typealias Small = Box<I8>
+let kind<T>(x:T):Bytes { T.name }
+let ys:[U8] = [1, 2]
+let wanted:Box<I16>? = Box([1, 2])
+say('11: ', kind(Box<I8>(many: [1, 2])), ' ', kind(Box<I8>(one: 1)))
+say('12: ', kind(Box<I8>([1, 2])), ' ', kind(Small([1, 2])))
+say('13: ', kind(Box(ys)), ' ', kind(Box([1, 2])), ' ', kind(wanted))
+say('14: ', kind(Complex<F32>(abs: 1.0, arg: 0.0)))

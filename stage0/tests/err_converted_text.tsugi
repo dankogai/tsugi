@@ -1,0 +1,4 @@
+struct Word { .text:Bytes, .count:I64 }
+let Word::fromText(s:Bytes):Word { Word(s, s.count) }
+say(Word('abc').count)
+say(Word(true).count)

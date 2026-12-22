@@ -44,24 +44,28 @@ if `Celsius` has that function. It gives what the function returns. Any
 values after it are passed on with their names: `Complex(abs: r, arg: t)`
 is `Complex::fromAbs(r, arg: t)`. With no label it is `from`, if one value is
 not all of the fields: `BigFloat(x)` is `BigFloat::from(x)`, and
-`BigFloat(x, precision: 64)` is `BigFloat::from(x, precision: 64)`.
+`BigFloat(x, precision: 64)` is `BigFloat::from(x, precision: 64)`. Either
+may return a `T?` or a `Result`, where not everything makes one.
 
 ```typescript
 struct Celsius { .degrees:F64 }
 
 extend Celsius {
   let ::fromFahrenheit(f:F64):Celsius { Celsius((f - 32.0) * 5.0 / 9.0) }
+  let ::fromKelvin(k:F64):Celsius? { k < 0.0 ? nil : Celsius(k - 273.15) }
 }
 
 let main() {
   say("0: ", Celsius(fahrenheit: 212.0).degrees)
   say("1: ", Celsius(degrees: 37.0).degrees)
+  say("2: ", Celsius(kelvin: -1.0) == nil)
 }
 ```
 
 ```text
 0: 100.0
 1: 37.0
+2: true
 ```
 
 In an [extension](#functions-and-properties) `Self` is the type, and makes

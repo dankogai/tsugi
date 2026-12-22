@@ -7,7 +7,8 @@ that a program has to be changed too; this file will say how.
 
 ## 0.4.6, not released yet
 
-No program has to be changed.
+No program has to be changed, but for one whose `Box<I8>(many: xs)` is given
+what does not fit its type arguments, as the last part of this says.
 
 ### Added
 
@@ -37,6 +38,17 @@ No program has to be changed.
   itself, `area(.circle(await m), await n)`.
 - An argument given by name to a function that has no parameters is said to
   be that, `` `f` has no parameter `x` ``.
+- `T(x)` of a struct whose `T::from` returns something else than a `T`, as a
+  `T?` or a `Result`, is what it returns. It had been taken for a `T`, and the
+  program could not be run.
+- `T(x)` is `T::fromText(x)`, or what `x` is where it is a number written out,
+  also of a struct that has neither `from` nor `fromReal`.
+- The type arguments in `Box<I8>(many: [1, 2])`, which is
+  `Box<I8>::fromMany([1, 2])`, are kept, and what is given has to fit them:
+  they had been dropped without a word. So has it in `Box<I8>([1, 2])`, which
+  is `Box<I8>::from([1, 2])`.
+- `x.max` of an integer `x` says in both compilers that `max` belongs to the
+  type.
 
 ## 0.4.5, 2026-12-22
 

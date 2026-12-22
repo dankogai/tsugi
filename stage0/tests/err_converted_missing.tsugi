@@ -1,0 +1,3 @@
+struct Pair { .a:I64, .b:I64 }
+let Pair::from(yes:Bool):Pair? { yes ? Pair(1, 2) : nil }
+let p:Pair = Pair(true)

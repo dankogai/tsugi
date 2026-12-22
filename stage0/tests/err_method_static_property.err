@@ -1,0 +1,1 @@
+err_method_static_property.tsugi:2:7: error: `max` belongs to the type, not to a value: write `Int64::max`

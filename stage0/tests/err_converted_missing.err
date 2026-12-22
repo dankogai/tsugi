@@ -1,0 +1,1 @@
+err_converted_missing.tsugi:3:14: error: `p` is declared Pair but initialized with Pair?

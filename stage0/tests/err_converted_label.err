@@ -1,0 +1,1 @@
+err_converted_label.tsugi:4:19: error: argument 1 of `Box::fromMany` must be [Int8], found [Int64]

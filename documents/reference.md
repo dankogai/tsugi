@@ -454,6 +454,9 @@ The name of the type makes a value of it. There is no `new`.
   `Name::from(x)`, whichever of them the type has. Where it has `from`, values
   with labels may follow: `BigFloat(x, precision: 64)` is
   `BigFloat::from(x, precision: 64)`. With none of them a field is missing.
+  It too gives what the function returns.
+- Type arguments that are written are the function's, `Box<I8>(many: xs)`
+  being `Box<I8>::fromMany(xs)`, and what is given has to fit them.
 
 ### Tuples
 

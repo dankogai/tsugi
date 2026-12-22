@@ -81,6 +81,15 @@ const STD_CHOICES: Record<string, string> = {
   ok: "core.Result",
   err: "core.Result",
 };
+// The functions by which a type's name makes a value of one that is no field:
+// `T(x)`.
+const CONVERSIONS = [
+  "from",
+  "fromReal",
+  "fromText",
+  "fromIntegerLiteral",
+  "fromFloatLiteral",
+];
 
 export type CtorInfo = {
   name: string;
@@ -4327,6 +4336,29 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return t;
   }
 
+  // What a function that returns a `ret` gives where it makes a `t`: a `t`,
+  // or a `t` that may be missing or have failed. Nothing, if it makes none.
+  function givenAs(ret: Type, t: Type & { k: "adt" }): Type | undefined {
+    const r = opened(ret);
+    if (r.k !== "adt") return undefined;
+    if (r.name === t.name) return t;
+    if (r.name !== "core.Option" && r.name !== "core.Result") return undefined;
+    const of = opened(r.args[0]);
+    if (of.k !== "adt" || of.name !== t.name) return undefined;
+    return { ...r, args: r.args.map((_, i) => i === 0 ? t : fresh()) };
+  }
+
+  // What `T::from`, if there is one, takes where it makes a `t`: `[1, 2]` is
+  // looked at as what is wanted of it.
+  function fromWants(t: Type & { k: "adt" }): Type | undefined {
+    const f = info.fns.get(t.name + "::from");
+    if (f === undefined || f.params.length === 0) return undefined;
+    const env = bind(f.tparams, f.tparams.map(fresh));
+    const gives = givenAs(subst(f.ret, env), t);
+    if (gives !== undefined) unify(subst(f.ret, env), gives);
+    return subst(f.params[0], env);
+  }
+
   // What makes a `t` of the value that `e`, `T(x)`, is given: `x` itself,
   // if it is one; what `x` is where a `t` is wanted, if it is written out;
   // or a call of `T::fromReal`, of `T::fromText`, or of `T::from`, which
@@ -4352,7 +4384,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       args,
       labels: e.labels,
     });
-    if (!has("from") && !has("fromReal")) return undefined;
+    if (!CONVERSIONS.some(has)) return undefined;
     if (e.labels === undefined) {
       // One with a point is of what `from` makes of it, if there is one: that
       // may be of more types than can be written out.
@@ -4369,7 +4401,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const of = known !== undefined
         ? opened(known)
         : !numeral(x)
-        ? opened(expr(x))
+        ? opened(expr(x, has("fromReal") ? undefined : fromWants(t)))
         : floating(x)
         ? FLOAT
         : INT;
@@ -7043,6 +7075,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 mod: e.mod,
                 name: from,
                 namePos: e.pos,
+                written: e.written,
               };
               Object.assign(e, {
                 k: "call",
@@ -7223,8 +7256,24 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               // The value itself has been looked at, and is not again.
               const known = value.ty;
               replace(e, { ...value, pos: e.pos });
-              unify(known ?? exprInner(e, type, drop), type);
-              return type;
+              if (known !== undefined) {
+                unify(known, type);
+                return type;
+              }
+              // What a function gives is what it returns, a `T?` as often
+              // as a `T`.
+              const f = value.k === "call" && value.callee.k === "static"
+                ? info.fns.get(type.name + "::" + value.callee.name)
+                : undefined;
+              const gives = f === undefined ? type : givenAs(f.ret, type);
+              const got = exprInner(e, gives ?? hint, drop);
+              if (gives !== undefined && !unify(got, gives)) {
+                fail(
+                  e.pos,
+                  "this is of " + showType(got) + ", not " + showType(gives),
+                );
+              }
+              return got;
             }
             if (e.labels !== undefined) {
               fail(e.pos, "name every field of `" + e.name + "` or none");

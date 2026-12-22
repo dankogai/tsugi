@@ -1,0 +1,1 @@
+err_converted_arguments.tsugi:4:5: error: this is of Box<Int64>?, not Box<Int8>?

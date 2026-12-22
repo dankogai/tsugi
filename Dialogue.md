@@ -2569,3 +2569,11 @@ fault had more to it than the list said: outside of a type's functions,
 `.none` with nothing given to it was refused as well. What is left wants the
 union's name: a choice that an `if` gives before an `await`, whose type nobody
 knows yet when it is worked out.
+
+"How do you define a custom constructor beyond the derive ones, like
+`Point(x:F64,y:F64)`? Have we discussed on this issue?" Only in pieces, was the
+answer: no `new`, then `Bytes(base64: s)`, then `from`. Trying each of them out
+turned up two faults: a `from` that returned a `T?` was taken to return a `T`,
+and `fromText` was not looked for where there was no `from`. "Fix both bugs".
+Two more came to light on the way: `Box<I8>(many: xs)` had dropped its `I8`,
+and `x.max` had two messages.

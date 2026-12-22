@@ -68,7 +68,7 @@ golden tests there. What is left before stage0 can go:
 - More of [JavaScript modules](documents/JavaScript.md): `T?` for what
   may be `null` or `undefined`; a `Result` for a function that throws or
   a Promise that is rejected, which now end the program; a function of
-  tsugi's handed to JavaScript to call back; an array, as an Array or a
+  tsugi's handed to JavaScript to call back; a `[T]`, as an Array or a
   typed one; a value that a module exports and is no function; a module
   by its URL or by a name such as `node:fs`; and a way to keep the
   JavaScript with the `.wasm`.

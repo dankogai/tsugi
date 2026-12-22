@@ -130,16 +130,16 @@ let main() {
 
 ## Nothing to return
 
-What may fail but has nothing to give back returns `Result<Unit, E>`, and
+What may fail but has nothing to give back returns `Result<(), E>`, and
 succeeds with `.ok(())`. As a statement, `try` keeps nothing of a success.
 
 ```typescript
-let check(n:I64):Result<Unit, Text> {
+let check(n:I64):Result<(), Text> {
   if n < 0 { return .err("negative") }
   .ok(())
 }
 
-let both(a:I64, b:I64):Result<Unit, Text> {
+let both(a:I64, b:I64):Result<(), Text> {
   try check(a)
   try check(b)
   .ok(())
@@ -159,7 +159,7 @@ let main() {
 ## Files
 
 `readFile(path)` is a `Result<Bytes, FileError>` and `writeFile(path, data)`
-a `Result<Unit, FileError>`.
+a `Result<(), FileError>`.
 
 ```ts
 union FileError { .notFound, .denied, .isDirectory, .noSpace, .other(I64) }

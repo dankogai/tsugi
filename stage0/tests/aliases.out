@@ -22,7 +22,7 @@ Int64
 Float64
 Bool
 Bytes
-Unit
+()
 [Int64]
 [[Bytes]]
 [Bytes:Int64]
@@ -38,10 +38,10 @@ Bytes
 Int64?
 Pair<Bytes, Int64>
 (Int64):Int64
-(Bytes):Unit
+(Bytes):()
 shapes.Point
 Pair<Bytes, Int64>
-Result<Unit, Bytes>
+Result<(), Bytes>
 [Pair<Int64, Int64>]
 Result<[Bytes], Bytes>
 [Pair<Pair<Bytes, Int64>, Pair<Bytes, Int64>>]
@@ -55,7 +55,7 @@ Bytes
 Color?
 Pair<Bytes, Int64>
 ([Int64]):Int64
-Unit
+()
 [Bool] and Tree
 [Bytes] of Bytes
 Pair<Bytes, Int64>

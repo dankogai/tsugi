@@ -32,7 +32,7 @@ a program declares, and how types are written.
 | `JSValue`                | a value of JavaScript's, with `--js` | [JavaScript.md](JavaScript.md#jsvalue) |
 | `(A, B)`                 | a tuple of an `A` and a `B`          | [Tuple.md](Tuple.md)                 |
 | `(A, B):R`               | a function                           | [Function.md](Function.md)           |
-| `Unit`                   | nothing; its one value is `()`       |                                      |
+| `()`, or `Unit`          | nothing; its one value is `()`       |                                      |
 | `Nil`                    | nothing; its one value is `nil`      | [Optional.md](Optional.md#nil)       |
 
 ## The types a program declares
@@ -313,7 +313,7 @@ let main() {
 | `[T:]`                   | `Set<T>`                                           |
 | `T?`                     | `Option<T>`; applies to the type just before it    |
 | `(A, B)` `(a:A, b:B)`  | a tuple, two members to eight                      |
-| `(A, B):R` `(A):Unit`    | a function, and one that returns nothing           |
+| `(A, B):R` `(A):()`    | a function, and one that returns nothing           |
 | `( Type )`               | the type itself, for grouping: `((A):R)?`          |
 | `Self`                   | inside a trait or an extension, the type itself    |
 

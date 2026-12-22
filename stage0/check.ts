@@ -429,7 +429,7 @@ const UNARY_OPS: Record<string, string> = {
   "-": "unaryMinus",
   "+": "unaryPlus",
 };
-// `x.count`, how many items a Bytes or an Array holds, is read like a field:
+// `x.count`, how many items a Bytes or an array holds, is read like a field:
 // it is kept, not worked out.
 const COUNT = "count";
 const INT_MAX = 9223372036854775807n;
@@ -444,7 +444,7 @@ function fresh(): Type {
 }
 
 // The type of an expression that never finishes: it unifies with whatever
-// its context wants, and counts as Unit if nothing wants anything.
+// its context wants, and counts as `()` if nothing wants anything.
 function diverge(): Type {
   return { k: "meta", id: metaCount++, div: true };
 }
@@ -918,7 +918,7 @@ function structShown(
 
 // What a subscript takes, as an error says it.
 function taken(t: Type): string {
-  return t.k === "array" ? "an Array" : showType(t);
+  return t.k === "array" ? "an array" : showType(t);
 }
 
 function memberKind(short: string): string {
@@ -3074,7 +3074,7 @@ export function check(program: Program): Info {
       // Made by the statement that waits, which has been checked.
       global.ty = zonk(global.ty, g.pos);
       if (global.ty.k === "unit") {
-        fail(g.pos, "cannot bind a value of type Unit");
+        fail(g.pos, "cannot bind a value of type ()");
       }
       g.ty = global.ty;
       if (g.exported) exportable(info, g.short, g.pos, [g.ty]);
@@ -3108,7 +3108,7 @@ export function check(program: Program): Info {
     checkFn(init, info, true);
     global.ty = zonk(global.ty, g.pos);
     if (global.ty.k === "unit") {
-      fail(g.pos, "cannot bind a value of type Unit");
+      fail(g.pos, "cannot bind a value of type ()");
     }
     sig.ret = global.ty;
     g.ty = global.ty;
@@ -3607,7 +3607,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // name, if the type has any: the only one, or the one that takes what
   // `i` is. A type parameter has those its traits give.
   function subscriptOf(on: Type, i: Expr, pos: Pos): string | undefined {
-    // Bytes, an Array, a Dict and a Text have their own.
+    // Bytes, a `[T]`, a `[K:V]` and a Text have their own.
     if (on.k === "bytes" || on.k === "array" || on.k === "meta") {
       return undefined;
     }
@@ -4408,7 +4408,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return { k: "field", pos: e.pos, e, name, namePos: e.pos };
   }
   // The type of the property `name` of `e`, which is of type `t`; or
-  // Unit, if it has none.
+  // `()`, if it has none.
   function property(e: Expr, t: Type, name: string): Type {
     return isProperty(t, name) ? opened(expr(reading(e, name))) : UNIT;
   }
@@ -5331,12 +5331,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function sequence(e: Expr, what: string, hint?: Type): Type {
     const t = container(e, what, hint);
     if (t.k === "adt") {
-      fail(e.pos, what + " must be Bytes or an Array, found " + showType(t));
+      fail(e.pos, what + " must be Bytes or a `[T]`, found " + showType(t));
     }
     return t;
   }
 
-  // As sequence, but a Dict will do too.
+  // As sequence, but a `[K:V]` will do too.
   function container(e: Expr, what: string, hint?: Type): Type {
     const t = opened(expr(e, hint));
     if (t.k === "meta") {
@@ -5348,7 +5348,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     ) {
       fail(
         e.pos,
-        what + " must be Bytes, an Array or a Dict, found " + showType(t),
+        what + " must be Bytes, a `[T]` or a `[K:V]`, found " + showType(t),
       );
     }
     return t;
@@ -5410,7 +5410,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       );
     }
     if (t.k === "bytes" && (m === "push" || m === "pop")) {
-      fail(pos, "`" + m + "` needs an Array; Bytes cannot grow");
+      fail(pos, "`" + m + "` needs a `[T]`; Bytes cannot grow");
     }
     if (
       (t.k === "bytes" || t.k === "array") && BUILTIN_METHODS.includes(m)
@@ -6786,7 +6786,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             return t;
           }
           if (t.k !== "array") {
-            return fail(e.pos, "`" + short + "` needs an Array");
+            return fail(e.pos, "`" + short + "` needs a `[T]`");
           }
           changed(e.args[0], "which `" + short + "` changes");
           if (short === "pop") return t.elem;
@@ -7811,7 +7811,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         noSubscript(on, e.e.pos);
         const t = container(e.e, "indexed value");
         if (t.k === "adt") {
-          // A map may not have the key, so what comes back is an Option.
+          // A map may not have the key, so what comes back is a `V?`.
           expect(e.i, t.args[0], "map key");
           keyDuties(t.args[0], e.pos);
           return { k: "adt", name: "core.Option", args: [t.args[1]] };
@@ -8686,7 +8686,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             if (traitArgsOf("core.Sequence", t) === undefined) {
               fail(
                 e.iter.pos,
-                "`for` loops over an Array, a Bytes, a range or a " +
+                "`for` loops over a `[T]`, Bytes, a range or a " +
                   "Sequence, not " + showType(t),
               );
             }
@@ -8871,7 +8871,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "try": {
         // `try e` is `match e { Ok(v) => v, Err(x) => return Err(x) }`, or
-        // for an Option `match e { Some(v) => v, None => return None }`.
+        // for a `T?` `match e { Some(v) => v, None => return None }`.
         const pos = e.pos;
         if (atTop && rets.length === 1) {
           fail(pos, "`try` outside of a function");
@@ -8897,14 +8897,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (which === undefined) {
           fail(
             e.e.pos,
-            "`try` needs a Result or an Option, found " + showType(t),
+            "`try` needs a Result or a `T?`, found " + showType(t),
           );
         }
         const result = which === "core.Result";
         if (ret.k !== "meta" && standardOf(ret) !== which) {
           fail(
             pos,
-            "`try` on " + (result ? "a Result" : "an Option") +
+            "`try` on " + (result ? "a Result" : "a `T?`") +
               " needs a function that returns one, but this one returns " +
               showType(ret),
           );

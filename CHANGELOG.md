@@ -40,6 +40,15 @@ what does not fit its type arguments, as the last part of this says.
 - **`Self(x, y)` and `Self { x: 1 }`** make a value of the type that is
   extended, as its name does, `let .flip():Self { Self(.y, .x) }`.
 
+### Changed
+
+- The type of nothing is `()` in what the compiler says, as `[T]`, `[K:V]` and
+  `T?` were already: `` `f` must return Int64, found () ``. So it is in the name
+  of a type, `Result<(), E>.name`, and in the documents. `Unit` is still its
+  name where one is wanted, `extend Unit`.
+- What a message says a `for`, an index, a `push` or a `try` can take is
+  written so too: ``a `[T]` or a `[K:V]` ``, not "an Array or a Dict".
+
 ### Fixed
 
 - In an `async` function of a type, a choice before an `await` in the same

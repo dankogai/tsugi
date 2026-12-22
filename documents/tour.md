@@ -1176,12 +1176,12 @@ A closure that is the last argument of a call may be written after it,
 and if it is the only one the parentheses may go:
 
 ```typescript
-let each(xs:[I64], f:(I64):Unit) { for x in xs { f(x) } }
+let each(xs:[I64], f:(I64):()) { for x in xs { f(x) } }
 
 let main() {
   let squares = array(4) { i in i * i }
   each(squares) { say("0: ", $0) }
-  let report:(():Text):Unit = { say("1: ", ">> " ++ $0()) }
+  let report:(():Text):() = { say("1: ", ">> " ++ $0()) }
   report { "done" }
 }
 ```
@@ -1218,7 +1218,7 @@ goes for the standard functions and for the functions of a type: after a
 value, the name gives the function with that value already in hand.
 
 ```typescript
-let each<T>(xs:[T], f:(T):Unit) {
+let each<T>(xs:[T], f:(T):()) {
   var i = 0
   while i < xs.count {
     f(xs[i])
@@ -1598,7 +1598,7 @@ let main() {
 `exit` and `die` never return, which is why the `.err` arm above can end in
 one where `Bytes` is expected. `writeFile` replaces the file if it exists.
 It has nothing to hand back when it works, only a reason when it does not,
-so it returns a `Result<Unit, FileError>`.
+so it returns a `Result<(), FileError>`.
 
 `print` is `say` without the newline, for output that is put together a
 piece at a time, and `eprint` is the same to standard error.
@@ -1650,11 +1650,11 @@ no number, because not a digit: x
   of reason that `f` gives, which is what `try` may want.
 
 A function that can fail but has nothing to return when it does not returns
-a `Result<Unit, E>`. `Unit` is the type of nothing, the one a function
-without a return type has, and `()` is its value:
+a `Result<(), E>`. `()` is the type of nothing, the one a function
+without a return type has, and is written as its one value is:
 
 ```ts
-let copy(from:Text, to:Text):Result<Unit, FileError> {
+let copy(from:Text, to:Text):Result<(), FileError> {
   let data = try readFile(from.bytes)
   try writeFile(to.bytes, data)
   .ok(())

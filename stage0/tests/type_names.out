@@ -6,10 +6,10 @@ Int64?
 [Bytes:Pair<Int64, Int64>?]
 Pair<Pair<Int64, Bool>, [Bytes:Float64]>?
 Int64?
-Result<Unit, Bytes>
+Result<(), Bytes>
 Color?
 Int64?
-Pair<(Int64):Bool, (():Unit)?>
+Pair<(Int64):Bool, (():())?>
 Pair<Float64, [Float64]?> / Float64?
 true
 true

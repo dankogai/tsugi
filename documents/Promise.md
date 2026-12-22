@@ -38,7 +38,7 @@ async let main() {
   the top of a file, one of a type (`async let .name()`, `async let
   ::name()`), one inside another function. A closure is `async { x in
   ... }`. `main` can be `async`.
-- `sleep(seconds)` is a `Promise<Unit>` that is resolved that much later.
+- `sleep(seconds)` is a `Promise<()>` that is resolved that much later.
   It takes a `Float64` of seconds, or a [`Duration`](Duration.md):
   `sleep(Duration(minutes: 1))`.
 

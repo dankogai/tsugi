@@ -83,7 +83,7 @@ A parameter is one of these, and so is what a function gives.
 | `JSValue`                          | any value                          |
 
 A function may also give a `Promise<T>` of any of them, or a
-`Promise<Unit>`, or nothing. Nothing else crosses: not an array, an
+`Promise<()>`, or nothing. Nothing else crosses: not an array, an
 Optional, a tuple, a struct, nor a function.
 
 - An `Int64` is a BigInt on the other side, `42n` and not `42`. A count or

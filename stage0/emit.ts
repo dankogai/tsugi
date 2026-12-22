@@ -17,7 +17,7 @@
 //           lambda that captures variables allocates a subtype of $F with
 //           one more field per captured value; its code casts the closure
 //           back to that subtype and copies the fields into locals.
-//   Unit    no value at all where it is worked out or returned; an i32
+//   `()`    no value at all where it is worked out or returned; an i32
 //           that is always 0 where it is kept, in a variable, a field, an
 //           element or a parameter, which generic code may ask for
 //
@@ -815,7 +815,7 @@ export function emit(program: Program, info: Info): string {
     return "(ref " + heapType(t) + ")";
   }
 
-  // How the elements of an Array of `elem` are kept, if not as the i64 or
+  // How the elements of an array of `elem` are kept, if not as the i64 or
   // i32 each is outside the array: a Bool and a Byte in one byte, and an
   // integer of fewer than 64 bits in as many as it has, packed.
   function packed(elem: Type): { store: string; signed: boolean } | undefined {
@@ -829,12 +829,12 @@ export function emit(program: Program, info: Info): string {
     return undefined;
   }
 
-  // The type an Array of `elem` keeps its elements as.
+  // The type an array of `elem` keeps its elements as.
   function storeType(elem: Type): string {
     return packed(elem)?.store ?? valType(elem);
   }
 
-  // Element `i` of `arr`, the GC array `d` of an Array of `elem`, as a
+  // Element `i` of `arr`, the GC array `d` of an array of `elem`, as a
   // value of `elem`.
   function readElem(elem: Type, d: string, arr: string, i: string): string {
     const p = packed(elem);
@@ -859,7 +859,7 @@ export function emit(program: Program, info: Info): string {
     return packed(elem) ? "i32" : valType(elem);
   }
 
-  // `code`, a value of `elem`, as an Array of it keeps it.
+  // `code`, a value of `elem`, as an array of it keeps it.
   function storeElem(elem: Type, code: string): string {
     return packed(elem) && valType(elem) === "i64"
       ? "(i32.wrap_i64 " + code + ")"
@@ -1056,7 +1056,7 @@ export function emit(program: Program, info: Info): string {
     const ref = "(ref " + h + ")";
     const a = "(local.get $a)";
     const getOp = t.k === "bytes" ? "array.get_u " : "array.get ";
-    // Bytes is a GC array. An Array is a struct around one, of which only
+    // Bytes is a GC array. An array is a struct around one, of which only
     // the first `size` elements count. `d` is the GC array's type, `data`
     // gets at it, and `whole` makes a value of a GC array that is all in use.
     const isArray = t.k === "array";
@@ -1070,7 +1070,7 @@ export function emit(program: Program, info: Info): string {
         ? "(struct.new " + h + " " + x + " (array.len " + x + ") (i32.const 0))"
         : x;
     const empty = whole("(array.new_fixed " + d + " 0)");
-    // The type of an Array's elements; Bytes have none.
+    // The type of an array's elements; Bytes have none.
     const elemOf: Type = t.k === "array" ? t.elem : { k: "byte" };
     // An element as it is kept, to be put into an array of the same type.
     const at = (arr: string, i: string) =>
@@ -1106,7 +1106,7 @@ export function emit(program: Program, info: Info): string {
         "(ref.cast " + some + " " + a + "))",
       );
     } else if (op === "set") {
-      // Only an Array: Bytes are not changed.
+      // Only an array: Bytes are not changed.
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $i i64) (param $v " +
           passed + ")" + given,
@@ -1116,7 +1116,7 @@ export function emit(program: Program, info: Info): string {
           keep("(local.get $v)") + "))",
       );
     } else if (op === "uniqueAt") {
-      // Only an Array of a `cow` type: the element at $i made one that
+      // Only an array of a `cow` type: the element at $i made one that
       // nothing else holds, a copy of it put in its place if need be. What
       // `$T.get`, `$T.unique` and `$T.set` would do, in one call.
       const e = opened((t as Type & { k: "array" }).elem);
@@ -1660,7 +1660,7 @@ export function emit(program: Program, info: Info): string {
         at(pos) + ") (unreachable))";
     }
 
-    // The value of `e` to keep or pass on: for Unit, the 0 that stands for
+    // The value of `e` to keep or pass on: for `()`, the 0 that stands for
     // it, after whatever `e` does.
     function value(e: Expr): string {
       const code = expr(e);
@@ -1922,7 +1922,7 @@ export function emit(program: Program, info: Info): string {
     }
 
     // What `$T.uniqueAt` does, where it is: the element at `i` of `from`,
-    // an Array `t`, made one that nothing else holds, a copy of it put in
+    // an array `t`, made one that nothing else holds, a copy of it put in
     // its place if need be.
     function uniqueAtHere(t: Type, from: string, i: string, pos: Pos): string {
       const e = opened((t as Type & { k: "array" }).elem);
@@ -2276,7 +2276,7 @@ export function emit(program: Program, info: Info): string {
       return unique(expr(e));
     }
 
-    // The element at `i` of `from`, an Array or Bytes `t`, read where it
+    // The element at `i` of `from`, an array or Bytes `t`, read where it
     // is rather than by a call of `$T.get`, which wasmtime does not put in
     // place: the same bounds checked, the same trap.
     function element(t: Type, from: string, i: string, pos: Pos): string {
@@ -2308,7 +2308,7 @@ export function emit(program: Program, info: Info): string {
         elem + ")";
     }
 
-    // `a[i] = v`, for `a` an Array, put in place rather than by a call of
+    // `a[i] = v`, for `a` an array, put in place rather than by a call of
     // `$T.set`, which wasmtime does not put in place: `a`, `i` and `v`
     // worked out in that order, then the same bounds checked, the same
     // trap.
@@ -2743,10 +2743,10 @@ export function emit(program: Program, info: Info): string {
         " (i64.const 0))" + trap + ") " + get(t) + ")";
     }
 
-    // One folded instruction that leaves the value of `e` (nothing for Unit).
+    // One folded instruction that leaves the value of `e` (nothing for `()`).
     function expr(e: Expr): string {
       const ty = typeOf(e);
-      // What is read from where a Unit is kept is the 0, which is not
+      // What is read from where a `()` is kept is the 0, which is not
       // wanted.
       const read = (code: string) =>
         ty.k === "unit" ? "(drop " + code + ")" : code;

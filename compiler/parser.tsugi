@@ -3964,7 +3964,7 @@ extend Parser {
     if .isKw('fn') { .noFn() }
     if .isOp('(') {
       .i += 1
-      // `()` is the value of type Unit: a block with nothing in it.
+      // `()` is the value of the type `()`: a block with nothing in it.
       if .accept(')') {
         return ast.expr(pos: pos, node: .blockExpr(stmts: [], tail: nil))
       }

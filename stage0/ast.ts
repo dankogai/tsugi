@@ -450,7 +450,7 @@ export function showType(t: Type): string {
         : "[" + elem + "]";
     }
     case "unit":
-      return "Unit";
+      return "()";
     case "adt": {
       // The standard types are known by their bare names.
       const name = t.name.startsWith("core.") ? t.name.slice(5) : t.name;

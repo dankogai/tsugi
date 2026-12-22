@@ -716,7 +716,7 @@ let main() {
   the same places. Their names are its own: `R` for `U`, `L` for `U`.
 - A type parameter may have bounds, `U:Textable`, and a call must then
   give it such a type. The function that keeps the promise asks for
-  the same or for less, as the `tagged` of an Array does, never for
+  the same or for less, as the `tagged` of an array does, never for
   more: "`tagged` must be `let .tagged<U:Textable>(U):[Text]` to
   implement `Mapped`".
 - What the type already has counts here as anywhere:
@@ -1360,15 +1360,15 @@ library is `Textable`. What each type is of them is this table:
 | `Duration`, `Date`, `SION`, `nil` | yes      | yes          | yes        | yes         |
 | an `enum`                      | yes         | yes          | yes        | yes         |
 | a struct or a union            | if its fields are |        | if its fields are | if its fields are |
-| `Array<T>`, a tuple            | if `T` is   | if `T` is    | if `T` is  | if `T` is   |
+| `[T]`, a tuple                 | if `T` is   | if `T` is    | if `T` is  | if `T` is   |
 | `Range<I>`                     | if `I` is   |              | if `I` is  | if `I` is   |
-| `Set<T>`                       | yes         |              | if `T` is  | if `T` is   |
-| `Dict<K, V>`                    | if `V` is   |              | if `V` is  | if `K` and `V` are |
+| `[T:]`                         | yes         |              | if `T` is  | if `T` is   |
+| `[K:V]`                        | if `V` is   |              | if `V` is  | if `K` and `V` are |
 | `T?`, `Result<T, E>`           | if `T` and `E` are |       | if `T` and `E` are | if `T` and `E` are |
 | `()`, `JSON`, `RegExp`, `GaussianInt<I>` | yes |            | yes        | yes         |
 | the vectors of integers        | yes         |              | yes        | yes         |
 | the vectors of floats, `FileError` | yes     |              |            | yes         |
-| `Link<T>`                      | yes         |              |            |             |
+| `T^`                           | yes         |              |            |             |
 | `Stride<I>`                    |             |              |            | if `I` is   |
 | `Bits<N>`, `CodePoints`, `Any`, the other errors |  |       |            | yes         |
 | `Lazy<Element>`, `Iterator<Element>` |       |              |            |             |
@@ -1393,7 +1393,7 @@ library is `Textable`. What each type is of them is this table:
 - A type that is of the gray traits only is in the table and not drawn:
   `Character`, `Date`, `nil`, `()`, an optional, a `Result`, a tuple, a
   `RegExp`, a `GaussianInt<I>`, the [vectors](Vector.md), the enums and
-  the errors of the standard library, a `Link<T>` and an
+  the errors of the standard library, a link `T^` and an
   [`Any`](Any.md). An `enum` of the program's is of all four as the
   standard library's are; a struct and a union are of `Equatable`,
   `Hashable` and `Textable` where their fields are, and of `Comparable`

@@ -380,7 +380,7 @@ expected type, which is passed down to closures and array literals so that
 
 **Diverging expressions.** `return`, `break` and `continue` get a special
 inference variable that unifies with anything and, if nothing claims it,
-quietly becomes `Unit`. A block that ends in one takes that type, which is
+quietly becomes `()`. A block that ends in one takes that type, which is
 how `if c { return 1 } else { 2 }` type-checks.
 
 **Aliases and the names of types.** A `typealias` is gone once types
@@ -792,10 +792,10 @@ reading is asked for its kind with `fd_fdstat_get`, because a host may open
 a directory and only then refuse to read it, with a number that does not
 say so.
 
-`Unit` is no value at all where it is worked out or returned, and an `i32`
+`()` is no value at all where it is worked out or returned, and an `i32`
 that is always 0 where it is kept: in a local variable, a parameter, a
-field or an element, which generic code may ask for at `Unit`. The emitter
-puts the 0 after an expression of type `Unit` whose value is stored or
+field or an element, which generic code may ask for at `()`. The emitter
+puts the 0 after an expression of type `()` whose value is stored or
 passed, and drops it where one is read back.
 
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Equatable`,

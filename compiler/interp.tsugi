@@ -5,7 +5,7 @@
 // is an `.int`, as the emitter keeps them: a UInt64 as the Int64 of the
 // same bits, and a smaller type as the number it is. A struct or a tuple
 // is a `.record` and a choice of a union a `.choice`, whose fields are an
-// array, so that a struct's can be assigned to. Unit is `.unit` wherever
+// array, so that a struct's can be assigned to. `()` is `.unit` wherever
 // it is kept.
 //
 // Generic code runs as it is written: every call has the type parameters

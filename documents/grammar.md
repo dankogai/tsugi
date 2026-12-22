@@ -282,7 +282,7 @@ label       = lowerName | (a keyword but "nil") ;
 | `[T]`             | `Array<T>`                                      |
 | `[K:V]`           | `Dict<K, V>`                                     |
 | `[T:]`            | `Set<T>`                                        |
-| `()`              | `Unit`                                          |
+| `()`              | nothing, by its name `Unit`                     |
 | `(T)`             | `T`                                             |
 | `(A, B)`          | a tuple; `(x:A, y:B)` one with names             |
 | `(A, B):R`        | a function; `(var A):R` one that changes its argument |
@@ -549,7 +549,7 @@ staticName  = label | operatorName ;
   there; the checker tells which. `::name` is `Self::name`.
 - `$` is the function it is written in, and `$0`, `$1` and so on the
   parameters of a closure that names none.
-- `()` is the value of `Unit`. `(a)` is `a`. With two values or more,
+- `()` is the value of the type `()`. `(a)` is `a`. With two values or more,
   parentheses make a tuple, whose members are named all or none.
 - `[a, b]` is an array, `[k: v]` a map, `[a:, b:]` a set, and `[:]` an empty
   map, or an empty set where one is wanted. With nothing but spreads of maps

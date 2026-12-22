@@ -140,9 +140,9 @@ own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 | `T^`, or `Link<T>`       | a [link](#links) to a `var` that holds a `T`              |
 | `( Type )`               | the type itself; for grouping, as in `((A):R)?`           |
 | `(A, B)`, `(a:A, b:B)` | a [tuple](#tuples) of an `A` and a `B`, two to eight      |
-| `()`                     | `Unit`                                                    |
+| `()`                     | nothing: a type with one value, `()`                      |
 | `(A, B):R`               | functions from `A` and `B` to `R`                         |
-| `(A):Unit`               | functions from `A` that return nothing                    |
+| `(A):()`               | functions from `A` that return nothing                    |
 | `Promise<T>`             | a `T` that may not be there yet; see [Promise.md](Promise.md) |
 | `JSValue`                | any value of JavaScript's, in a program built with `--js`; see [JavaScript.md](JavaScript.md#jsvalue) |
 | `Name`, `Name<A, B>`     | a declared type, with type arguments if it is generic     |
@@ -174,13 +174,15 @@ and `F32` and `Float32`.
 Error messages use the long names. There is no `Int` or `Float`.
 
 A function with no return type returns nothing. "Nothing" is a type of its
-own, `Unit`, with one value, `()`. It is seldom written: its use is as a
-type argument, as in `Result<Unit, E>` for what may fail but has nothing to
-return, and it is what `T` becomes when a function that returns nothing is
-passed where `(A):T` is expected. A `Unit` can be bound to a local
-variable, passed and stored like any other value; it implements
+own, `()`, with one value, which is written `()` too. After the parameters of
+a function that is declared the type is left out; it is written in the type of
+a function, `(A):()`, and as a type argument, as in `Result<(), E>` for what
+may fail but has nothing to return, and it is what `T` becomes when a function
+that returns nothing is passed where `(A):T` is expected. A `()` can be bound
+to a local variable, passed and stored like any other value; it implements
 `Equatable`, every one being equal to every other, `Hashable`, and
-`Textable`, as `()`.
+`Textable`, as `()`. Where only a name will do, as after `extend` and before
+`.name`, the type is `Unit`.
 
 The integer types are told apart, and none converts to another unless
 it is written: `U16(n)`. Their arithmetic, bits and comparisons are those
@@ -201,7 +203,7 @@ tuple or another of what holds values, a `Byte` is written as its number,
 | ----------------------- | --------------------- |
 | `I64.name`, `Int64.name` | `Int64`              |
 | `F64.name`              | `Float64`             |
-| `Bool.name`, `Bytes.name`, `Unit.name` | `Bool`, `Bytes`, `Unit` |
+| `Bool.name`, `Bytes.name`, `Unit.name` | `Bool`, `Bytes`, `()` |
 | `[I64].name`            | `[Int64]`             |
 | `[Text:I64].name`       | `[Text:Int64]`        |
 | `I64?.name`, `Option<I64>.name` | `Int64?`      |
@@ -766,7 +768,7 @@ let Point(name, name) = expr
 Declares one variable for the whole program, or one for each name in the
 parentheses that take a [tuple](#tuples) or a struct apart. The type is that
 of the initializer, which an annotation may state and sometimes must (`[]`,
-`[:]`); it cannot be generic or `Unit`. A `var` can be assigned to, from any
+`[:]`); it cannot be generic or `()`. A `var` can be assigned to, from any
 function. The name must differ from every function and other top-level
 variable of the module, and a local variable of the same name hides it.
 
@@ -1415,7 +1417,7 @@ let main() {
   gives as `var x`: a local `var`, `var r^`, or an element or a field of a
   variable, `var a[i]`, which is copied in and put back when the call
   returns. A `let` cannot be given; nor can a value a call makes. The
-  type of such a function says so, `(var I64):Unit`.
+  type of such a function says so, `(var I64):()`.
 - What a [link](#links) links to is always a `var`, `r^.x = v`, though
   the link is a `let`.
 
@@ -1567,7 +1569,7 @@ type, and never calls `equals`:
 
 | Type                          | `a === b` when                                  |
 | ----------------------------- | ----------------------------------------------- |
-| `Int64`, `Bool`, `Unit`       | they are equal                                  |
+| `Int64`, `Bool`, `()`         | they are equal                                  |
 | `Float64`, `Float32`          | they have the same bits, or both are `nan`      |
 | a vector                      | every lane is identical to the other's          |
 | a union                       | they are the same object, or the same choice without fields: `nil === nil` |
@@ -1812,8 +1814,8 @@ for its members.
 [Function.md](Function.md) goes through all of this by example.
 
 - A function type is written `(A, B):R`: the parameters' types in
-  parentheses, a colon, and what is returned, which is `Unit` for a
-  function that returns nothing, `(A):Unit`. `():R` takes nothing.
+  parentheses, a colon, and what is returned, which is `()` for a
+  function that returns nothing, `(A):()`. `():R` takes nothing.
 - A colon inside brackets is a map's, so `[(A, B):R]` is the map whose
   key is the tuple `(A, B)`, and an array of such functions is
   `[((A, B):R)]`. Parentheses about one type, or none, are no key that
@@ -2049,7 +2051,7 @@ trait Sequence<Element> { let .iterator():Iterator<Element> }
 
 `it.next()` calls `step`: the next element, or `nil` when none is left.
 `[T]` is a `Sequence<T>`, `[K:V]` a `Sequence<(key:K, value:V)>` in the
-order its keys were first set, `Set<T>` a `Sequence<T>`, `Range<I>` a
+order its keys were first set, `[T:]` a `Sequence<T>`, `Range<I>` a
 `Sequence<I>`, `Bytes` a
 `Sequence<Byte>`, and
 `Iterator<T>` a `Sequence<T>` of what is left of it. An
@@ -2060,7 +2062,7 @@ order its keys were first set, `Set<T>` a `Sequence<T>`, `Range<I>` a
 | `s.map(f)`           | `(Element):U`                   | `[U]`       | `f` of each element, in order                |
 | `s.filter(keep)`     | `(Element):Bool`                | `[Element]` | the elements `keep` is `true` of             |
 | `s.reduce(start, f)` | `A`, `(A, Element):A`           | `A`         | `start` combined with each element in turn   |
-| `s.reduce(into: start, f)` | `A`, `(var A, Element):Unit` | `A`       | `start` as `f` has changed it for each element in turn; it is the function `reduceInto` |
+| `s.reduce(into: start, f)` | `A`, `(var A, Element):()` | `A`       | `start` as `f` has changed it for each element in turn; it is the function `reduceInto` |
 | `s.flatMap(f)`       | `(Element):S`, `S:Sequence<U>`  | `[U]`       | the elements of each `f(x)`, one after another |
 | `s.prefix(n)`        | `Int64`                         | `[Element]` | the first `n` elements, all of them if there are fewer, none if `n` is less than 1 |
 | `s.prefix(while: keep)` | `(Element):Bool`             | `[Element]` | the elements before the first that `keep` is `false` of; it is the function `prefixWhile` |
@@ -2369,8 +2371,8 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
 | `readLine()`      | `Bytes?`         | the next line of standard input, or `nil` when there is no more   |
 | `args()`          | `[Bytes]`        | the command line, without the program's name                      |
 | `readFile(path)` | `Result<Bytes, FileError>` | the whole file at `path`, or why it cannot be read |
-| `writeFile(path, data)` | `Result<Unit, FileError>` | makes the file at `path` hold exactly `data`, creating or replacing it, or says why it cannot |
-| `makeDirectory(path)` | `Result<Unit, FileError>` | makes the directory at `path`, and those it is to be in that are not there; one that is there is left as it is |
+| `writeFile(path, data)` | `Result<(), FileError>` | makes the file at `path` hold exactly `data`, creating or replacing it, or says why it cannot |
+| `makeDirectory(path)` | `Result<(), FileError>` | makes the directory at `path`, and those it is to be in that are not there; one that is there is left as it is |
 | `print(x)`        | nothing          | writes `x.toText()` to standard output                            |
 | `say(x)`          | nothing          | as `print(x)`, with a newline after it                            |
 | `warn(x)`         | nothing          | as `say(x)`, to standard error, after where it is called          |
@@ -2599,7 +2601,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   to `i`, and leaves a value of another kind as it is.
 - `.bool`, `.number`, `.text`, `.array`, `.dict` and `.error`, and a
   `SION`'s `.int`, `.float`, `.date`, `.data` and `.ext`, are the value
-  as an Option; `json.int` is the number if it is whole. `.text` is the
+  as an optional; `json.int` is the number if it is whole. `.text` is the
   `Text` of a `.text`, while `.toText()` writes the value; `.string`,
   `json.object` and `sion.dictionary` are `.text` and `.dict` by their
   old names.

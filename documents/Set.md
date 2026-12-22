@@ -178,7 +178,7 @@ let main() {
   say("4: ", b - a)
   say("5: ", a + b == a | b)
   say("6: ", a ~ b == (a - b) | (b - a))
-  var seen = Set<I64>()
+  var seen:[I64:] = [:]
   seen += a
   seen -= [1:, 2:]
   seen ~= [4:, 6:]

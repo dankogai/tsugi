@@ -3497,7 +3497,7 @@ export function parse(
     if (at("kw", "fn")) noFn();
     if (at("op", "(")) {
       const pos = toks[i++].pos;
-      // `()` is the value of type Unit: a block with nothing in it.
+      // `()` is the value of the type `()`: a block with nothing in it.
       if (accept(")")) return { k: "block", pos, stmts: [] };
       // With two values or more it is a tuple: `(1, "one")`,
       // `(name: "tsugi", value: 42)`.

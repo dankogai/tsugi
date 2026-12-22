@@ -17,11 +17,11 @@ struct JSPromise {}
 
 // The functions that wait for the host, each by the number it was given,
 // which the host gives back when the time of the function has come.
-var asyncWaiting:[I64: ():Unit] = [:]
+var asyncWaiting:[I64: ():()] = [:]
 var asyncNext = 0
 
 // Keeps `f` until the host calls for it, and gives its number.
-let asyncWait(f:():Unit):I64 {
+let asyncWait(f:():()):I64 {
   let id = asyncNext
   asyncNext += 1
   asyncWaiting[id] = f
@@ -39,7 +39,7 @@ let asyncCall(id:I64) {
 
 // Runs `f` once what is running now has ended, and what was put off
 // before it: one of the engine's microtasks.
-let asyncLater(f:():Unit) { jsLater(asyncWait(f)) }
+let asyncLater(f:():()) { jsLater(asyncWait(f)) }
 
 // What every copy of one Promise shares: whether it is resolved, the
 // value if it is, and the engine's Promise, which is resolved when this
@@ -72,7 +72,7 @@ extend Promise<T> {
   // Has `f` run with the value, later, when there is one: never before
   // what called this has ended. `await p` is this, with the rest of the
   // function as `f`; to the engine it is `then`.
-  let .await(f:(T):Unit) {
+  let .await(f:(T):()) {
     let state = ._state
     jsThen(state^.js, asyncWait {
       if let v = state^.value { f(v) }
@@ -82,8 +82,8 @@ extend Promise<T> {
 
 // A Promise that is resolved, with nothing, so long from now: `time` is
 // a Duration, or seconds as a Float64. It is the engine's `setTimeout`.
-let sleep<T:Elapsing>(time:T):Promise<Unit> {
-  let p = Promise<Unit>()
+let sleep<T:Elapsing>(time:T):Promise<()> {
+  let p = Promise<()>()
   let seconds = time._seconds
   jsAfter(if seconds > 0.0 { seconds } else { 0.0 }, asyncWait {
     p.resolve(())

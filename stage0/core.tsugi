@@ -4806,7 +4806,7 @@ let asciiText(bs:Bytes):Text {
   Text { _bytes: bs }
 }
 extend Unit:Textable { let .toText():Text { textOf('()') } }
-extend Unit:Equatable { let .equals(b:Unit):Bool { true } }
+extend Unit:Equatable { let .equals(b:()):Bool { true } }
 extend Unit:Hashable { let .hashValue:I64 { 0 } }
 
 extend Array<T:Textable>:Textable {
@@ -4910,7 +4910,7 @@ extend FetchError:Textable {
 // Where the ways through an `if`, a `match` or a loop meet again: a value
 // and the function that waits for it, whichever comes first. Unlike a
 // Promise it is for one function, which runs at once when both are there.
-struct AsyncJoinState<T> { .value:T?, .waiting:((T):Unit)? }
+struct AsyncJoinState<T> { .value:T?, .waiting:((T):())? }
 struct AsyncJoin<T> { ._state:AsyncJoinState<T>^ }
 
 extend AsyncJoin<T> {
@@ -4920,7 +4920,7 @@ extend AsyncJoin<T> {
       nil => { ._state^.value = .some(v) }
     }
   }
-  let .on(f:(T):Unit) {
+  let .on(f:(T):()) {
     match ._state^.value {
       .some(v) => f(v),
       nil => { ._state^.waiting = .some(f) }
@@ -4930,7 +4930,7 @@ extend AsyncJoin<T> {
 
 let asyncJoin<T>():AsyncJoin<T> {
   let value:T? = nil
-  let waiting:((T):Unit)? = nil
+  let waiting:((T):())? = nil
   AsyncJoin(AsyncJoinState^(value, waiting))
 }
 
@@ -4942,9 +4942,9 @@ let asyncPromise<T>():Promise<T> { Promise<T>() }
 // each as a function that calls `asyncTopNext` when it has ended. They run
 // one after another, as they would with nothing to wait for: the first at
 // once, and each of the others when the one before it has ended.
-var asyncTops:Array<():Unit> = []
+var asyncTops:[():()] = []
 var asyncTopBusy = false
-let asyncTop(run:():Unit) {
+let asyncTop(run:():()) {
   if asyncTopBusy {
     asyncTops.push(run)
     return
@@ -4966,10 +4966,10 @@ let asyncTopNext() {
 // given `next`, which it calls when the turn is over and another is to
 // begin. A turn that calls it before it returns is followed by the next
 // here, in a loop, and not from inside itself, however many there are.
-let asyncLoop(step:(():Unit):Unit) {
+let asyncLoop(step:(():()):()) {
   var running = false
   var again = false
-  var next:():Unit = { }
+  var next:():() = { }
   next = {
     if running {
       again = true
@@ -5225,7 +5225,7 @@ let readFile(path:Bytes):Result<Bytes, FileError> {
 
 // ---- Dict ----
 
-// What a type needs to be the key of a Dict: a number that is the same for
+// What a type needs to be the key of a `[K:V]`: a number that is the same for
 // equal values and, as far as possible, different for others. It means
 // nothing without `==`, so what is Hashable is Equatable.
 trait Hashable: Equatable {
@@ -5828,7 +5828,7 @@ extend Sequence {
   // The same, where `f` changes what it is given in place of giving a
   // new one: `xs.reduce(into: 0) { (var sum, x) in sum += x }`. It is
   // for what would be costly to make anew each time, as an array is.
-  let .reduceInto<A>(start:A, f:(var A, Element):Unit):A {
+  let .reduceInto<A>(start:A, f:(var A, Element):()):A {
     var acc = start
     let it = .iterator()
     while true {
@@ -6716,7 +6716,7 @@ extend Set<T:Textable>:Textable {
 
 // Makes the file at `path` hold exactly `data`, replacing what was there,
 // or says why that could not be done.
-let writeFile(path:Bytes, data:Bytes):Result<Unit, FileError> {
+let writeFile(path:Bytes, data:Bytes):Result<(), FileError> {
   let fd = create(path)
   if fd < 0 { return .err(fileError(-fd)) }
   let written = writeFd(fd, data)
@@ -6728,7 +6728,7 @@ let writeFile(path:Bytes, data:Bytes):Result<Unit, FileError> {
 
 // Makes the directory at `path`, and before it those it is to be in that
 // are not there. One that is there already is left as it is.
-let makeDirectory(path:Bytes):Result<Unit, FileError> {
+let makeDirectory(path:Bytes):Result<(), FileError> {
   // 20 is WASI's number for what is there already.
   let failed = makeDir(path)
   if failed == 0 || failed == 20 { return .ok(()) }

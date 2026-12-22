@@ -384,7 +384,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `$` is the function it is written in, so `$(n - 1)` calls it again,
   in a closure and in a declared function alike; one declared in a
   body, `let fact(n:I64):I64 { ... }`, can use its name too. A function's
-  type is written `(I64, I64):Bool`, and `(A):Unit` when it returns
+  type is written `(I64, I64):Bool`, and `(A):()` when it returns
   nothing. A closure that is the last argument may follow the call,
   `array(5) { i in i * i }`, and alone needs no parentheses,
   `xs.each { say($0) }`.
@@ -483,13 +483,13 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   the newline, and `eprint` without the place; each takes several values,
   written one after another with nothing between, `say("x = ", x)`;
   `writeFile(path, data)` to write a whole file (a
-  `Result<Unit, FileError>` says whether it worked, and why not),
+  `Result<(), FileError>` says whether it worked, and why not),
   `exit(n)` to end the program with a status, and
   `die(status: n, message: m)` to say where and why first, `die(m)` and
   `die()` with status 1
-- `Unit`, the type of nothing, where a type is wanted: `Result<Unit, E>`,
-  `[Unit]`, a closure that returns nothing passed where `(A):B` is
-  expected. `()` is its value, as in `.ok(())`
+- `()`, the type of nothing and its value, where a type is wanted:
+  `Result<(), E>`, `[()]`, a closure that returns nothing passed where
+  `(A):B` is expected, `.ok(())`
 - `if`/`else` and `match` as expressions; braces alone are a function,
   so a block's value is had by calling it: `{ ... }()`
 - a statement ends with its line, as in Swift and Ruby; `;` is only needed

@@ -187,7 +187,7 @@ say(m["a"] + 1)
 `Int64?` has no function `plus`
 ```
 
-<!-- notes: A missing key is not a mistake, so it does not trap; but it cannot be ignored either. m[k] is an Option, written Int64?, and it must be unwrapped: with ??, if let or match. There is no null that every type secretly allows. -->
+<!-- notes: A missing key is not a mistake, so it does not trap; but it cannot be ignored either. m[k] is an Int64?, an optional, and it must be unwrapped: with ??, if let or match. There is no null that every type secretly allows. -->
 
 ---
 

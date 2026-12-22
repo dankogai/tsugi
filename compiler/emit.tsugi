@@ -17,7 +17,7 @@
 //           lambda that captures variables allocates a subtype of $F with
 //           one more field per captured value; its code casts the closure
 //           back to that subtype and copies the fields into locals.
-//   Unit    no value at all where it is worked out or returned; an i32
+//   `()`    no value at all where it is worked out or returned; an i32
 //           that is always 0 where it is kept, in a variable, a field, an
 //           element or a parameter, which generic code may ask for
 //
@@ -131,7 +131,7 @@ let unsigned64(t:ast.Type):Bool {
   }
 }
 
-// How the elements of an Array of `given` are kept, if not as the i64 or
+// How the elements of an array of `given` are kept, if not as the i64 or
 // i32 each is outside the array: a Bool and a Byte in one byte, and an
 // integer of fewer than 64 bits in as many as it has, packed; '' if not.
 let packStore(given:ast.Type):Bytes {
@@ -153,7 +153,7 @@ let packSigned(given:ast.Type):Bool {
   }
 }
 
-// Element `i` of `arr`, the GC array `d` of an Array of `elem`, as a value
+// Element `i` of `arr`, the GC array `d` of an array of `elem`, as a value
 // of `elem`.
 let readElem(elem:ast.Type, d:Bytes, arr:Bytes, i:Bytes):Bytes {
   let store = packStore(elem)
@@ -173,7 +173,7 @@ let moveElem(elem:ast.Type, d:Bytes, arr:Bytes, i:Bytes):Bytes {
   '(array.get' ++ op ++ ' ' ++ d ++ ' ' ++ arr ++ ' ' ++ i ++ ')'
 }
 
-// `code`, a value of `elem`, as an Array of it keeps it.
+// `code`, a value of `elem`, as an array of it keeps it.
 let storeElem(elem:ast.Type, code:Bytes):Bytes {
   if packStore(elem).count > 0 && wide(elem) {
     '(i32.wrap_i64 ' ++ code ++ ')'
@@ -807,7 +807,7 @@ let fieldType(fields:[Field], name:Bytes):ast.Type {
   bug('no field ' ++ name)
 }
 
-// Bytes is a GC array. An Array is a struct around one, of which only the
+// Bytes is a GC array. An array is a struct around one, of which only the
 // first `size` elements count. `h` is the type itself and `d` the GC
 // array's type.
 struct Seq {
@@ -815,7 +815,7 @@ struct Seq {
   .d:Bytes,
   .isArray:Bool,
   .getOp:Bytes,
-  // The type of an Array's elements; Bytes have none.
+  // The type of an array's elements; Bytes have none.
   .elem:ast.Type,
 }
 
@@ -1328,7 +1328,7 @@ extend Emitter {
     '(ref ' ++ .heapType(t) ++ ')'
   }
 
-  // The type an Array of `elem` keeps its elements as.
+  // The type an array of `elem` keeps its elements as.
   var .storeType(elem:ast.Type):Bytes {
     let store = packStore(elem)
     if store.count > 0 { store } else { .valType(elem) }
@@ -1560,7 +1560,7 @@ extend Emitter {
         .trap('`!` found nil'))
       lines.push('(ref.cast ' ++ some ++ ' ' ++ a ++ '))')
     } else if op == 'set' {
-      // Only an Array: Bytes are not changed.
+      // Only an array: Bytes are not changed.
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
         ') (param $i i64) (param $v ' ++ passed ++ ')' ++ at)
       lines.push('(if (i64.ge_u (local.get $i) (i64.extend_i32_u ' ++
@@ -1568,7 +1568,7 @@ extend Emitter {
       lines.push('(array.set ' ++ d ++ ' ' ++ s.data(a) ++
         ' (i32.wrap_i64 (local.get $i)) ' ++ s.keep('(local.get $v)') ++ '))')
     } else if op == 'uniqueAt' {
-      // Only an Array of a `cow` type: the element at $i made one that
+      // Only an array of a `cow` type: the element at $i made one that
       // nothing else holds, a copy of it put in its place if need be. What
       // `$T.get`, `$T.unique` and `$T.set` would do, in one call.
       let e = ast.opened(elemOf(t))
@@ -2159,7 +2159,7 @@ extend Code {
     name
   }
 
-  // The value of `e` to keep or pass on: for Unit, the 0 that stands for
+  // The value of `e` to keep or pass on: for `()`, the 0 that stands for
   // it, after whatever `e` does.
   var .value(e:ast.Expr):Bytes {
     let code = .expr(e)
@@ -2453,7 +2453,7 @@ extend Code {
     for x in es { .walkIndexed(x, var found) }
   }
 
-  // Whether `t`, the type of what is indexed, is an Array or Bytes.
+  // Whether `t`, the type of what is indexed, is an array or Bytes.
   let .indexable(t:ast.Type):Bool {
     let k = ast.kind(t)
     k == 'array' || k == 'bytes'
@@ -2773,7 +2773,7 @@ extend Code {
     }
   }
 
-  // The element at `i` of `from`, an Array or Bytes `t`, read where it is
+  // The element at `i` of `from`, an array or Bytes `t`, read where it is
   // rather than by a call of `$T.get`, which wasmtime does not put in
   // place: the same bounds checked, the same trap.
   var .element(t:ast.Type, from:Bytes, i:Bytes, pos:ast.Pos):Bytes {
@@ -2811,7 +2811,7 @@ extend Code {
       ') (unreachable))) ' ++ elem ++ ')'
   }
 
-  // `a[i] = v`, for `a` an Array, put in place rather than by a call of
+  // `a[i] = v`, for `a` an array, put in place rather than by a call of
   // `$T.set`, which wasmtime does not put in place: `a`, `i` and `v` worked
   // out in that order, then the same bounds checked, the same trap.
   var .putElement(t:ast.Type, to:Bytes, i:Bytes, v:Bytes, pos:ast.Pos):Bytes {
@@ -2985,10 +2985,10 @@ extend Code {
     '(struct.get ' ++ box ++ ' 0 (ref.cast (ref ' ++ box ++ ') ' ++ any ++ '))'
   }
 
-  // One folded instruction that leaves the value of `e` (nothing for Unit).
+  // One folded instruction that leaves the value of `e` (nothing for `()`).
   var .expr(e:ast.Expr):Bytes {
     let ty = .typeOf(e)
-    // What is read from where a Unit is kept is the 0, which is not wanted.
+    // What is read from where a `()` is kept is the 0, which is not wanted.
     let read = { (code:Bytes):Bytes in
       if ast.isUnit(ty) { '(drop ' ++ code ++ ')' } else { code }
     }
@@ -3398,7 +3398,7 @@ extend Code {
       let where = if d == '%push' { '' } else { .at(e.pos) }
       let code = '(call ' ++ .em^.helper(.typeOf(args[0]), op) ++ given ++
         where ++ ')'
-      // What `pop` hands back of an array of Unit is the 0 kept there.
+      // What `pop` hands back of an array of `()` is the 0 kept there.
       if d == '%pop' && ast.isUnit(ty) { return '(drop ' ++ code ++ ')' }
       return code
     }

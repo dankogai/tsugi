@@ -12,20 +12,20 @@
 // whole, as in JavaScript.
 
 // The functions to run next, in the order they were put here.
-var asyncQueue:Array<():Unit> = []
+var asyncQueue:[():()] = []
 
 // What is to run when its time has come: `at` is that time, in the
 // nanoseconds of `clockNow`, and `order` tells those of one time apart.
-struct AsyncTimer { .at:I64, .order:I64, .run:():Unit }
+struct AsyncTimer { .at:I64, .order:I64, .run:():() }
 var asyncTimers:[AsyncTimer] = []
 var asyncOrder = 0
 
 // Runs `f` once what is running now has ended, and what was put here
 // before it.
-let asyncLater(f:():Unit) { asyncQueue.push(f) }
+let asyncLater(f:():()) { asyncQueue.push(f) }
 
 // Runs `f` no sooner than `ns` nanoseconds from now.
-let asyncAfter(ns:I64, f:():Unit) {
+let asyncAfter(ns:I64, f:():()) {
   asyncTimers.push(AsyncTimer(clockNow() + ns, asyncOrder, f))
   asyncOrder += 1
   asyncLater { }
@@ -61,7 +61,7 @@ let asyncRun() {
 struct PromiseState<T> {
   .resolved:Bool,
   .value:T?,
-  .waiting:Array<(T):Unit>,
+  .waiting:[(T):()],
 }
 
 // A value that may not be there yet. `Promise<T>()` is one that is not,
@@ -70,7 +70,7 @@ struct PromiseState<T> {
 struct Promise<T> { ._state:PromiseState<T>^ = promiseState() }
 
 let promiseState<T>():PromiseState<T>^ {
-  let waiting:Array<(T):Unit> = []
+  let waiting:[(T):()] = []
   PromiseState^(false, nil, waiting)
 }
 
@@ -92,7 +92,7 @@ extend Promise<T> {
   // Has `f` run with the value, later, when there is one: never before
   // what called this has ended. `await p` is this, with the rest of the
   // function as `f`.
-  let .await(f:(T):Unit) {
+  let .await(f:(T):()) {
     match ._state^.value {
       .some(v) => asyncLater { f(v) },
       nil => ._state^.waiting.push(f),
@@ -102,8 +102,8 @@ extend Promise<T> {
 
 // A Promise that is resolved, with nothing, so long from now: `time` is
 // a Duration, or seconds as a Float64.
-let sleep<T:Elapsing>(time:T):Promise<Unit> {
-  let p = Promise<Unit>()
+let sleep<T:Elapsing>(time:T):Promise<()> {
+  let p = Promise<()>()
   let seconds = time._seconds
   let ns = if seconds > 0.0 { I64(seconds * 1e9) } else { 0 }
   asyncAfter(ns, { p.resolve(()) })

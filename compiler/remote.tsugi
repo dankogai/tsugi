@@ -157,7 +157,7 @@ export extend Lock {
   }
 
   // Writes the file, if there is more to say than it had.
-  var .write():Result<Unit, FileError> {
+  var .write():Result<(), FileError> {
     if !.added { return .ok(()) }
     .added = false
     var urls = .known.allKeys

@@ -18,7 +18,7 @@ export var mainFile = \'\'
 
 // What the eval library does instead of stopping: it raises, and so
 // `fail` does not return.
-export var failHook:((Pos, Bytes):Unit)? = nil
+export var failHook:((Pos, Bytes):())? = nil
 
 // `b` as text to write out: the Text it is the UTF-8 of, or else the
 // Text of its escapes. Source and file names are UTF-8 as a rule, but
@@ -712,7 +712,7 @@ export let showType(t:Type):Bytes {
     .float32Ty => \'Float32\',
     .vecTy(shape) => vecName(shape),
     .bytesTy => \'Bytes\',
-    .unitTy => \'Unit\',
+    .unitTy => \'()\',
     .arrayTy(elem) => {
       // A function of two parameters or more is in parentheses, where
       // it would read as a map with a tuple for its key.
@@ -8227,7 +8227,7 @@ prefix) {
     if .isKw(\'fn\') { .noFn() }
     if .isOp(\'(\') {
       .i += 1
-      // `()` is the value of type Unit: a block with nothing in it.
+      // `()` is the value of the type `()`: a block with nothing in it.
       if .accept(\')\') {
         return ast.expr(pos: pos, node: .blockExpr(stmts: [], tail: nil))
       }
@@ -9589,7 +9589,7 @@ let binaryOps = [
 ]
 let unaryOps = [\'-\': \'unaryMinus\', \'+\': \'unaryPlus\']
 
-// `x.count`, how many items a Bytes or an Array holds, is read like a field:
+// `x.count`, how many items a Bytes or an array holds, is read like a field:
 // it is kept, not worked out.
 let count = \'count\'
 let mustBeOptional = \'this must be a value that may be missing, a `T?`, \' ++
@@ -9614,7 +9614,7 @@ let freshAll(n:I64):[ast.Type] {
 }
 
 // The type of an expression that never finishes: it unifies with whatever
-// its context wants, and counts as Unit if nothing wants anything.
+// its context wants, and counts as `()` if nothing wants anything.
 let diverge():ast.Type {
   metaCount += 1
   .metaTy(ast.meta(id: metaCount - 1, div: true))
@@ -10664,7 +10664,7 @@ let resolveAll(
   out
 }
 
-// The type of a parameter or result that may not be written: Unit if not.
+// The type of a parameter or result that may not be written: `()` if not.
 let resolveOr(
   info:Info,
   mod:ast.Module,
@@ -11174,7 +11174,7 @@ export let checkMore(
       gInfo.ty = zonk(gInfo.ty, g.pos)
       // But for the value of what a World evaluates, which may be `()`.
       if ast.isUnit(gInfo.ty) && !g.result {
-        ast.fail(g.pos, \'cannot bind a value of type Unit\')
+        ast.fail(g.pos, \'cannot bind a value of type ()\')
       }
       g.ty = .some(gInfo.ty)
       if g.exported { exportable(info, g.short, g.pos, [gInfo.ty]) }
@@ -11197,7 +11197,7 @@ export let checkMore(
       }
     }
     if g.result {
-      // A value of any type, Unit too.
+      // A value of any type, `()` too.
       init.body = g.init
       atTop = true
       checkFn(init, info, true)
@@ -11231,7 +11231,7 @@ export let checkMore(
     checkFn(init, info, true)
     gInfo.ty = zonk(gInfo.ty, g.pos)
     if ast.isUnit(gInfo.ty) {
-      ast.fail(g.pos, \'cannot bind a value of type Unit\')
+      ast.fail(g.pos, \'cannot bind a value of type ()\')
     }
     sig.ret = gInfo.ty
     g.ty = .some(gInfo.ty)
@@ -13552,7 +13552,7 @@ let split(
 // What a type\'s function of this name is called when it is there twice.
 // What a subscript takes, as an error says it.
 let taken(t:ast.Type):Bytes {
-  if ast.kind(t) == \'array\' { \'an Array\' } else { ast.showType(t) }
+  if ast.kind(t) == \'array\' { \'an array\' } else { ast.showType(t) }
 }
 
 let memberKind(short:Bytes):Bytes {
@@ -15192,13 +15192,13 @@ r\')
     if ast.kind(t) == \'adt\' {
       ast.fail(
         e.pos,
-        what ++ \' must be Bytes or an Array, found \' ++ ast.showType(t),
+        what ++ \' must be Bytes or a `[T]`, found \' ++ ast.showType(t),
       )
     }
     t
   }
 
-  // As sequence, but a Dict will do too.
+  // As sequence, but a `[K:V]` will do too.
   var .container(var e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
     let t = ast.opened(.expr(var e, hint, false))
     let k = ast.kind(t)
@@ -15208,8 +15208,8 @@ r\')
     if k != \'bytes\' && k != \'array\' && !isMap(t) {
       ast.fail(
         e.pos,
-        what ++ \' must be Bytes, an Array or a Dict, found \' ++ ast.showType(\
-t),
+        what ++ \' must be Bytes, a `[T]` or a `[K:V]`, found \' ++ ast.showTyp\
+e(t),
       )
     }
     t
@@ -15293,7 +15293,7 @@ t),
       _ => {}
     }
     if k == \'bytes\' && (m == \'push\' || m == \'pop\') {
-      ast.fail(pos, \'`\' ++ m ++ \'` needs an Array; Bytes cannot grow\')
+      ast.fail(pos, \'`\' ++ m ++ \'` needs a `[T]`; Bytes cannot grow\')
     }
     if (k == \'bytes\' || k == \'array\') && ast.has(builtinMethods, m) {
       return \'%\' ++ m
@@ -16519,7 +16519,7 @@ e) {
         let t = .container(var base, \'indexed value\', nil)
         match t {
           .adtTy(_, args, _) => {
-            // A map may not have the key, so what comes back is an Option.
+            // A map may not have the key, so what comes back is a `V?`.
             .expect(var i, args[0], \'map key\')
             .keyDuties(args[0], e.pos)
             .adtTy(name: \'core.Option\', args: [args[1]])
@@ -16872,7 +16872,7 @@ e) {
   // name, if the type has any: the only one, or the one that takes what
   // `i` is. A type parameter has those its traits give.
   var .subscriptOf(on:ast.Type, var i:ast.Expr, pos:ast.Pos):Bytes? {
-    // Bytes, an Array, a Dict and a Text have their own.
+    // Bytes, a `[T]`, a `[K:V]` and a Text have their own.
     let k = ast.kind(on)
     if k == \'bytes\' || k == \'array\' || k == \'meta\' { return nil }
     if isNamed(on, \'core.Dict\') || isNamed(on, stringName) { return nil }
@@ -17961,7 +17961,7 @@ a
       }
       let elem = match t {
         .arrayTy(elem) => elem,
-        _ => ast.failAs(e.pos, \'`\' ++ short ++ \'` needs an Array\'),
+        _ => ast.failAs(e.pos, \'`\' ++ short ++ \'` needs a `[T]`\'),
       }
       .changed(args[0], \'which `\' ++ short ++ \'` changes\')
       if short == \'pop\' { return elem }
@@ -18330,14 +18330,14 @@ a
     if which == \'\' {
       ast.fail(
         operand.pos,
-        \'`try` needs a Result or an Option, found \' ++ ast.showType(t),
+        \'`try` needs a Result or a `T?`, found \' ++ ast.showType(t),
       )
     }
     let result = which == \'core.Result\'
     if !ast.isMeta(ret) && standardOf(ret) != which {
       ast.fail(
         pos,
-        \'`try` on \' ++ (if result { \'a Result\' } else { \'an Option\' }) ++
+        \'`try` on \' ++ (if result { \'a Result\' } else { \'a `T?`\' }) ++
           \' needs a function that returns one, but this one returns \' ++
           ast.showType(ret),
       )
@@ -18550,7 +18550,7 @@ a
     false
   }
 
-  // The type of the property `name` of `e`, which is of type `t`; or Unit,
+  // The type of the property `name` of `e`, which is of type `t`; or `()`,
   // if it has none.
   var .property(e:ast.Expr, t:ast.Type, name:Bytes):ast.Type {
     if !.isProperty(t, name) { return .unitTy }
@@ -20667,7 +20667,7 @@ t))
         if !present(.traitArgsOf(\'core.Sequence\', t)) {
           ast.fail(
             iter.pos,
-            \'`for` loops over an Array, a Bytes, a range or a Sequence, \' ++
+            \'`for` loops over a `[T]`, Bytes, a range or a Sequence, \' ++
               \'not \' ++ ast.showType(t),
           )
         }
@@ -21837,7 +21837,7 @@ let interpSource = '''\
 // is an `.int`, as the emitter keeps them: a UInt64 as the Int64 of the
 // same bits, and a smaller type as the number it is. A struct or a tuple
 // is a `.record` and a choice of a union a `.choice`, whose fields are an
-// array, so that a struct\'s can be assigned to. Unit is `.unit` wherever
+// array, so that a struct\'s can be assigned to. `()` is `.unit` wherever
 // it is kept.
 //
 // Generic code runs as it is written: every call has the type parameters
@@ -25918,7 +25918,7 @@ export extend Lock {
   }
 
   // Writes the file, if there is more to say than it had.
-  var .write():Result<Unit, FileError> {
+  var .write():Result<(), FileError> {
     if !.added { return .ok(()) }
     .added = false
     var urls = .known.allKeys

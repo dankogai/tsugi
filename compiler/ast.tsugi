@@ -12,7 +12,7 @@ export var mainFile = ''
 
 // What the eval library does instead of stopping: it raises, and so
 // `fail` does not return.
-export var failHook:((Pos, Bytes):Unit)? = nil
+export var failHook:((Pos, Bytes):())? = nil
 
 // `b` as text to write out: the Text it is the UTF-8 of, or else the
 // Text of its escapes. Source and file names are UTF-8 as a rule, but
@@ -705,7 +705,7 @@ export let showType(t:Type):Bytes {
     .float32Ty => 'Float32',
     .vecTy(shape) => vecName(shape),
     .bytesTy => 'Bytes',
-    .unitTy => 'Unit',
+    .unitTy => '()',
     .arrayTy(elem) => {
       // A function of two parameters or more is in parentheses, where
       // it would read as a map with a tuple for its key.

@@ -2589,3 +2589,9 @@ are for the file of the type alone. "Build it". That was to keep an odd number
 out of an `Even`, and it did not: another file could still write `e.n = 3`.
 "Restrict the fields", and now the file of the type is the only one that changes
 them too.
+
+"You've make too many remarks on `Unit`, which is okay and correct but we have
+an alternate notation `()` and you can even omit it as a return value. Use
+symbolical notations over English name". The compiler had shown `[T]`, `[K:V]`
+and `T?` for as long as it has had them, and `Unit` for `()`; now it says `()`,
+and the documents do.

@@ -323,7 +323,7 @@ let trieSet<K:Hashable>(keys:[K], other:[K], none:[K]) {
 }
 
 // Says a line of each work that `run` timed, `runs` times over.
-let report(kind:Text, keys:Text, runs:I64, run:():Unit) {
+let report(kind:Text, keys:Text, runs:I64, run:():()) {
   took = []
   said = []
   if weighed() {

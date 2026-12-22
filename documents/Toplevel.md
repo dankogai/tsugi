@@ -33,11 +33,11 @@ let main() {
 | `readLine()`                  | `Bytes?`                   | the next line of it, `nil` at the end    |
 | `args()`                      | `[Bytes]`                  | the command line                         |
 | `readFile(path)`              | `Result<Bytes, FileError>` | the whole file                           |
-| `writeFile(path, data)`       | `Result<Unit, FileError>`  | makes the file hold `data`               |
-| `makeDirectory(path)`         | `Result<Unit, FileError>`  | makes the directory, and those above it  |
+| `writeFile(path, data)`       | `Result<(), FileError>`  | makes the file hold `data`               |
+| `makeDirectory(path)`         | `Result<(), FileError>`  | makes the directory, and those above it  |
 | `exit(n)`                     | never returns              | ends the program with status `n`         |
 | `die(status: n, message: m)`  | never returns              | [as `warn(m)`, then as `exit(n)`](#warn-and-die) |
-| `sleep(seconds)`              | `Promise<Unit>`            | [resolved](Promise.md) that much later; `seconds` a `Float64` or a [`Duration`](Duration.md) |
+| `sleep(seconds)`              | `Promise<()>`            | [resolved](Promise.md) that much later; `seconds` a `Float64` or a [`Duration`](Duration.md) |
 | `fetch(url)`, `fetch(url, method: m, headers: h, body: b)` | `Promise<Result<Response, FetchError>>` | what a server answers, [with `--js`](Promise.md#in-a-javascript-engine---js-and-fetch) |
 | a name from `use { name():T } from './file.js'` | as declared | a function of a [JavaScript module](JavaScript.md), with `--js` |
 | `array(n, f)`                 | `[T]`                      | `[f(0), f(1), ..., f(n-1)]`              |
@@ -429,7 +429,7 @@ Every standard type is known by its bare name, and several by two:
 | `Duration`, `DurationParts`, `Elapsing`           | [Duration.md](Duration.md)           |
 | `Sys`                                             | [Sys.md](Sys.md)                     |
 | `Sequence<T>`, `Iterator<T>`, `Lazy<T>`           | [Sequence.md](Sequence.md)           |
-| `Unit`                                            | [type.md](type.md)                   |
+| `()`, `Unit`                                      | [type.md](type.md)                   |
 | `World`, `Value`                                  | [World.md](World.md)                 |
 
 and so is every standard trait: `Textable`, `Equatable`, `Comparable`,

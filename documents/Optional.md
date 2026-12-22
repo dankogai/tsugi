@@ -181,9 +181,9 @@ let main() {
   say("2: ", ann?.city?.twin?^.name.count)
   say("3: ", (ann?.scores[1], ann?.scores.map { $0 * 2 }))
   say("4: ", bob?.city?.name ?? "nowhere")
-  let shout:((Text):Unit)? = .some { say("5: ", $0 ++ "!") }
+  let shout:((Text):())? = .some { say("5: ", $0 ++ "!") }
   shout?("hey")
-  let hush:((Text):Unit)? = nil
+  let hush:((Text):())? = nil
   hush?("never")
 }
 ```

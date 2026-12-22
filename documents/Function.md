@@ -28,7 +28,7 @@ let typeOf<T>(x:T):Text { T.name.toText() }
 ```
 
 - Parameters always have types. The result's type follows the parameters;
-  without one the function returns nothing, which is the type `Unit`.
+  without one the function returns nothing, which is the type `()`.
 - The value of the body's last expression is the result, or whatever a
   `return` hands back earlier.
 - A program is the statements at the top of its file, run in order. A
@@ -75,7 +75,7 @@ done with it.
 ```typescript
 let apply(f:(I64):I64, x:I64):I64 { f(x) }
 
-let each(xs:[I64], f:(I64):Unit) {
+let each(xs:[I64], f:(I64):()) {
   for x in xs { f(x) }
 }
 
@@ -107,8 +107,8 @@ the parentheses instead of inside them. If it is the only argument, the
 parentheses may go as well.
 
 ```typescript
-let each(xs:[I64], f:(I64):Unit) { for x in xs { f(x) } }
-let twice(f:():Unit) { f(); f() }
+let each(xs:[I64], f:(I64):()) { for x in xs { f(x) } }
+let twice(f:():()) { f(); f() }
 
 let main() {
   let squares = array(5) { i in i * i }
@@ -214,7 +214,7 @@ let main() {
 | Written          | Is the type of a function                          |
 | ---------------- | -------------------------------------------------- |
 | `(A, B):R`       | from an `A` and a `B` to an `R`                    |
-| `(A):Unit`       | from an `A`, returning nothing                     |
+| `(A):()`       | from an `A`, returning nothing                     |
 | `():R`           | from nothing to an `R`                             |
 | `(A):(B):R`      | from an `A` to a function from a `B` to an `R`     |
 | `(A):R?`         | from an `A` to an optional `R`                     |
@@ -274,7 +274,7 @@ var Counter.bump(by:I64):I64 {
 }
 
 let main() {
-  let show:(Text):Unit = say
+  let show:(Text):() = say
   show("say is a value")
 
   var c = Counter()
@@ -415,7 +415,7 @@ let main() {
 - `let n:I64` may be written for a parameter, and means what `n:I64`
   does.
 - It is part of the function's type, written as in the declaration:
-  `(var I64, I64):Unit`. A closure given where such a function is wanted
+  `(var I64, I64):()`. A closure given where such a function is wanted
   has its parameters `var` as the type says, and a trait's function and
   the one that implements it agree on it.
 - A closure declares one in either form: `{ (var n:I64) in ... }`, or
@@ -503,7 +503,7 @@ let greet(name:Text, greeting:Text = "hello", mark:Text = "!"):Text {
   greeting ++ ", " ++ name ++ mark
 }
 
-let repeat(times:I64 = 2, each:(I64):Unit = { _ in }) {
+let repeat(times:I64 = 2, each:(I64):() = { _ in }) {
   for i in 0 ..< times { each(i) }
 }
 

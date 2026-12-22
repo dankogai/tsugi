@@ -16,7 +16,7 @@ page for each type says what can be done with the value.
 | map      | `["a": 1, "b": 2]` `[:]` `[...m, "c": 3]` | [`[K:V]`](Dict.md)                          |
 | set      | `[3:, 1:]` `[:]`               | [`[T:]`](Set.md)                            |
 | tuple    | `(1, "one")` `(x: 1, y: 2)`    | [`(A, B)`](Tuple.md)                        |
-| unit     | `()`                           | `Unit`                                      |
+| nothing  | `()`                           | `()`                                        |
 | function | `{ x in x + 1 }` `{ $0 + 1 }`  | [`(A):R`](Function.md)                      |
 | regexp   | `/a+b?/` `/\w+/i`             | [`RegExp`](RegExp.md)                       |
 
@@ -238,7 +238,7 @@ let main() {
 - `[]` and `[:]` have nothing to say what they hold, so the context must: a
   declared type, a parameter, a field.
 - A tuple has two to eight members. `(x)` is just `x`, and `()` is the one value
-  of `Unit`.
+  of the type `()`.
 - A comma may follow the last item, so a list can be written a line each.
 - The values are worked out from left to right.
 

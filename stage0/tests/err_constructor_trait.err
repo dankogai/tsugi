@@ -1,0 +1,1 @@
+err_constructor_trait.tsugi:2:18: error: a constructor is of one type, and `T` is a trait

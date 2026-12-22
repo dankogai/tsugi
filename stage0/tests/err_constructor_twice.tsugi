@@ -1,0 +1,3 @@
+struct P { .a:I64, .b:I64 }
+let P::(n:I64):P { P(n, n) }
+let P::(n:Bytes):P { P(1, 1) }

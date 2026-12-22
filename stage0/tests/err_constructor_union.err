@@ -1,0 +1,1 @@
+err_constructor_union.tsugi:4:5: error: no constructor of `S` takes this: it has `(r:)`, `()`

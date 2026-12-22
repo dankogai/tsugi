@@ -259,6 +259,15 @@ function passed(t: Type & { k: "fn" }): Type[] {
 // The name of a concrete type, usable inside a WAT identifier.
 // The name of `t` in wasm: of its folded form, so that one type has one
 // name, however a self-named alias in it was come at.
+// A constructor's name, `P::(x:y:)`, without the parentheses, which no name
+// of WebAssembly's text has.
+function plainName(name: string): string {
+  const at = name.endsWith(")") ? name.lastIndexOf("::(") : -1;
+  return at < 0
+    ? name
+    : name.slice(0, at + 2) + name.slice(at + 3, name.length - 1);
+}
+
 function mangle(t: Type): string {
   return mangled(selfNamed.size === 0 ? t : folded(t));
 }
@@ -704,7 +713,7 @@ export function emit(program: Program, info: Info): string {
       );
     }
     const given = known?.some((k) => k !== "") === true;
-    const wasmName = "$" + name + mangleArgs(targs) +
+    const wasmName = "$" + plainName(name) + mangleArgs(targs) +
       (given ? "%with" + known!.map((k) => "." + k.slice(1)).join("") : "");
     if (!fnSeen.has(wasmName)) {
       if (targs.some((t) => depth(t) > MAX_TYPE_DEPTH)) {

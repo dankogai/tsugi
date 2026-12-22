@@ -120,6 +120,10 @@ export type AdtInfo = {
   recursive?: boolean;
   // `.old = .new`: the choice that each other name stands for.
   aliases?: Map<string, string>;
+  // The module that declares it.
+  home: string;
+  // The constructor that takes the place of the fields, by its full name.
+  instead?: string;
 };
 // bounds[i] lists the traits (full names) that type parameter i must
 // implement. `method` is set on a trait's method: a function generic in
@@ -226,6 +230,8 @@ export type Info = {
   // What a module declares without `export`, by its full name: the name
   // of the module, whose files alone may use it.
   local: Map<string, string>;
+  // The constructors of each type, by the type's head: their full names.
+  makers: Map<string, string[]>;
 };
 
 export function implKey(trait: string, head: string): string {
@@ -916,7 +922,138 @@ function taken(t: Type): string {
 }
 
 function memberKind(short: string): string {
-  return short.startsWith("[") ? "subscript" : "function";
+  return short.startsWith("[")
+    ? "subscript"
+    : short.startsWith("(")
+    ? "constructor"
+    : "function";
+}
+
+// Whether a function that returns a `ret` makes a value of the type `head`:
+// returns one, or one that may be missing or have failed.
+function made(ret: Type, head: string): Type | undefined {
+  const r = opened(ret);
+  if (typeHead(r) === head) return r;
+  if (r.k !== "adt") return undefined;
+  if (r.name !== "core.Option" && r.name !== "core.Result") return undefined;
+  const of = opened(r.args[0]);
+  return typeHead(of) === head ? of : undefined;
+}
+
+// Fails unless the constructor `m` of `target`, `shown`, returns one and has
+// a name for everything it takes.
+function makerFits(
+  m: FnDecl,
+  params: Type[],
+  ret: Type,
+  target: Type,
+  shown: string,
+) {
+  const of = made(ret, typeHead(target)!);
+  if (of === undefined || showType(of) !== showType(target)) {
+    fail(
+      m.pos,
+      "a constructor of `" + shown + "` returns a `Self`, a `Self?` or a " +
+        "`Result` of one, not " + showType(ret),
+    );
+  }
+  for (const [n, p] of m.params.entries()) {
+    if (p.variadic) {
+      fail(
+        p.pos,
+        "a constructor is given everything by name, which what is variadic " +
+          "has not: `" + p.name + ":" + showType(params[n]) + "`",
+      );
+    }
+    if (p.mut) {
+      fail(p.pos, "a constructor changes none of the caller's variables");
+    }
+  }
+}
+
+// What a call by names may give, and what it must.
+type Asks = { all: string[]; must: string[] };
+
+function asksOf(f: FnSig, skip = 0): Asks {
+  const all = f.names!.slice(skip);
+  return { all, must: all.filter((_, n) => !f.defaults?.[n + skip]) };
+}
+
+// Whether one call could be of both: it gives what each must have, and
+// nothing that either does not take.
+function meet(a: Asks, b: Asks): boolean {
+  return a.must.every((n) => b.all.includes(n)) &&
+    b.must.every((n) => a.all.includes(n));
+}
+
+// `fromAbs`, for the label `abs`.
+function fromOf(label: string): string {
+  return "from" + label[0].toUpperCase() + label.slice(1);
+}
+
+// Fails where a call could be of two constructors of a type, or of one and
+// of a function `from...` or the fields. One whose parameters are called as
+// all the fields are takes the place of the fields.
+function makersApart(info: Info, fns: FnDecl[]) {
+  for (const m of fns) {
+    if (!m.maker) continue;
+    const head = m.name.slice(0, m.name.lastIndexOf("::("));
+    const adt = info.adts.get(head);
+    if (adt?.fields === undefined) continue;
+    const { all } = asksOf(info.fns.get(m.name)!);
+    if (
+      all.length !== adt.fields.length ||
+      !adt.fields.every((f) => all.includes(f.name))
+    ) continue;
+    if (m.mod.name !== adt.home) {
+      fail(
+        m.pos,
+        "`" + m.short + "` takes the place of the fields of `" +
+          shownName(head) + "`, which only the file that declares it may do",
+      );
+    }
+    adt.instead ??= m.name;
+  }
+  for (const m of fns) {
+    if (!m.maker) continue;
+    const head = m.name.slice(0, m.name.lastIndexOf("::("));
+    const fields = info.adts.get(head)?.fields;
+    const mine = asksOf(info.fns.get(m.name)!);
+    const both = (other: string) =>
+      fail(
+        m.pos,
+        "a call could be of `" + m.short + "` or of " + other +
+          ": give them other names",
+      );
+    for (const other of info.makers.get(head)!) {
+      if (other === m.name) break;
+      if (meet(mine, asksOf(info.fns.get(other)!))) {
+        both("`" + other.slice(head.length + 2) + "`");
+      }
+    }
+    for (const label of mine.all) {
+      const from = info.fns.get(head + "::" + fromOf(label));
+      if (
+        from?.names === undefined || from.self || from.names.length === 0 ||
+        fields?.some((f) => f.name === label)
+      ) continue;
+      const rest = asksOf(from, 1);
+      const theirs = {
+        all: [label, ...rest.all],
+        must: [label, ...rest.must],
+      };
+      if (meet(mine, theirs)) both("`" + fromOf(label) + "`");
+    }
+    if (fields === undefined || info.adts.get(head)!.instead) continue;
+    const theirs = {
+      all: fields.map((f) => f.name),
+      must: fields.filter((f) => f.default === undefined && !f.variadic)
+        .map((f) => f.name),
+    };
+    if (meet(mine, theirs)) {
+      both("the fields of `" + shownName(head) + "`");
+    }
+  }
 }
 
 // What tells the types that two subscripts take apart: a type parameter,
@@ -1661,6 +1798,7 @@ export function check(program: Program): Info {
     impls: new Map(),
     conforms: new Map(),
     local: new Map(),
+    makers: new Map(),
   };
   // The functions of a JavaScript module are the host's to call, which a
   // program built for a JavaScript engine has one that can.
@@ -1739,6 +1877,7 @@ export function check(program: Program): Info {
       ctors: [],
       isEnum: d.isEnum,
       recursive: d.recursive,
+      home: d.mod.name,
     });
   }
   // `typealias Textable = Textable` is another name for a trait, not
@@ -2070,6 +2209,13 @@ export function check(program: Program): Info {
       ? boundArgsOf(d.tparams, info, d.mod, mine)
       : trait.params.map((): Type[][] => []);
     for (const m of d.methods) {
+      if (m.maker) {
+        fail(
+          m.pos,
+          "a constructor is of one type, and `" + trait.short +
+            "` is a trait",
+        );
+      }
       // The `set` of a subscript is a function of the type, given the
       // variable to change.
       const setter = m.short.startsWith("[") && m.short.endsWith("=");
@@ -2370,6 +2516,10 @@ export function check(program: Program): Info {
           );
         }
       }
+      if (m.maker) {
+        makerFits(m, params, ret, target, shown);
+        info.makers.set(head, [...(info.makers.get(head) ?? []), full]);
+      }
       m.name = full;
       m.tparams = all;
       m.selfTy = target;
@@ -2407,6 +2557,7 @@ export function check(program: Program): Info {
       refines.push({ trait, head, shown, pos: d.pos, d, impl, target });
     }
   }
+  makersApart(info, program.fns);
   // What a trait asks for and its extension does not give may be what the
   // type already has: what is built into it, a function of its own from
   // another extension, a field, for a property, or what an extension of
@@ -3285,12 +3436,37 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return opened(expr(e)).k === "fn";
   }
 
+  // Refuses to change what `e` is, or holds, where that is in a field of a
+  // struct of another file that has a constructor in place of its fields:
+  // `n` in `p.n = v`, and `xs` in `p.xs[i].x = v`.
+  function kept(e: Expr) {
+    while (e.k === "index" || (e.k === "field" && !e.follow)) {
+      if (e.k === "field") {
+        if (variable(e) !== undefined) return;
+        const t = e.e.ty === undefined ? undefined : opened(e.e.ty);
+        const adt = t?.k === "adt" ? info.adts.get(t.name) : undefined;
+        if (
+          adt?.instead !== undefined && adt.home !== mod.name &&
+          adt.fields!.some((f) => f.name === (e as { name: string }).name)
+        ) {
+          fail(
+            e.namePos,
+            "`" + e.name + "` is changed only in the file that declares `" +
+              shownName(adt.name) + "`, as it has a constructor for its fields",
+          );
+        }
+      }
+      e = e.e;
+    }
+  }
+
   // Refuses to change what `e` holds, which `how` says, when the variable
   // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
   // and `xs.push(v)`; and when it is a value that no variable holds, such
   // as what a call gives.
   // A function bound to a value, `made`, changes a `var` of its own.
   function changed(e: Expr, how: string, made = false) {
+    if (!made) kept(e);
     let root = e;
     while (
       root.k === "index" ||
@@ -4313,13 +4489,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const name = meant?.k === "adt" ? meant.name : named;
     const adt = info.adts.get(name);
     if (adt?.fields === undefined) return undefined;
-    const needed = adt.fields.filter((f) =>
-      f.default === undefined && !f.variadic
-    );
-    if (
-      e.labels === undefined &&
-      (needed.length < 2 || adt.fields.some((f) => f.variadic))
-    ) return undefined;
+    // What a constructor in place of the fields must have is what counts.
+    const { instead, fields } = adt;
+    const needed = instead !== undefined
+      ? asksOf(info.fns.get(instead)!).must
+      : fields.filter((f) => f.default === undefined && !f.variadic);
+    const rest = instead === undefined && fields.some((f) => f.variadic);
+    if (e.labels === undefined && (needed.length < 2 || rest)) {
+      return undefined;
+    }
     const t: Type = { k: "adt", name, args: adt.params.map(fresh) };
     if (e.written !== undefined) {
       unify(
@@ -4334,6 +4512,74 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       );
     } else if (meant !== undefined) unify(t, meant);
     return t;
+  }
+
+  // The head of the type that `e` is to make, if it is one.
+  function headMade(e: Expr & { k: "ctor" }): string | undefined {
+    if (e.std || e.of !== undefined || e.name === "") return undefined;
+    if (isSelf(e)) return selfType && typeHead(selfType);
+    if (e.mod === undefined) {
+      if (sig.tparams.includes(e.name)) return undefined;
+      if (INT_NAMES.includes(e.name)) return showType(INT_TYPES[e.name]);
+      if (FLOAT_NAMES.includes(e.name)) return "Float64";
+      if (FLOAT32_NAMES.includes(e.name)) return "Float32";
+      if (
+        vecNamed(e.name) !== undefined ||
+        ["Bool", "Byte", "Bytes", "Array"].includes(e.name)
+      ) return e.name;
+    }
+    const name = typeMade(e);
+    const alias = info.aliases.get(name);
+    if (alias !== undefined) return typeHead(aliasType(info, alias));
+    return name;
+  }
+
+  // The constructor that `e`, `T(x: 1, y: 2)`, calls: the one that takes
+  // every value given, by its name, and is given every one it must have. If
+  // there is none, the one that tells best what is wrong, if one does.
+  function makerOf(e: Expr & { k: "ctor" }): string | undefined {
+    const labels = e.labels ?? [];
+    if (labels.length !== e.args.length || labels.includes("")) return;
+    const head = headMade(e);
+    const all = head === undefined ? undefined : info.makers.get(head);
+    if (head === undefined || all === undefined) return undefined;
+    const asks = all.map((name) => asksOf(info.fns.get(name)!));
+    const fits = asks.findIndex((a) =>
+      labels.every((l) => a.all.includes(l)) &&
+      a.must.every((n) => labels.includes(n))
+    );
+    if (fits >= 0) return all[fits];
+    if (labels.length === 0) return undefined;
+    const adt = info.adts.get(head);
+    const field = adt?.fields?.some((f) => f.name === labels[0]) === true;
+    if (field ? !adt!.instead : info.fns.has(head + "::" + fromOf(labels[0]))) {
+      return undefined;
+    }
+    const near = asks.findIndex((a) => labels.every((l) => a.all.includes(l)));
+    if (near >= 0) return all[near];
+    if (field) return adt!.instead;
+    const first = asks.findIndex((a) => a.all.includes(labels[0]));
+    return first < 0 ? undefined : all[first];
+  }
+
+  // Makes `e` a call of the constructor `maker`.
+  function makes(
+    e: Expr & { k: "ctor" },
+    maker: string,
+    hint: Type | undefined,
+    drop: boolean,
+  ): Type {
+    const callee: Expr = {
+      k: "static",
+      pos: e.pos,
+      tyName: e.name,
+      mod: e.mod,
+      name: maker.slice(maker.lastIndexOf("::") + 2),
+      namePos: e.pos,
+      written: e.written,
+    };
+    Object.assign(e, { k: "call", callee, args: e.args, labels: e.labels });
+    return exprInner(e, hint, drop);
   }
 
   // What a function that returns a `ret` gives where it makes a `t`: a `t`,
@@ -6247,6 +6493,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (decl === undefined) {
           fail(e.pos, "`" + e.name + "` is not a record type");
         }
+        if (adt.instead !== undefined && adt.home !== mod.name) {
+          fail(
+            e.pos,
+            "only the file that declares `" + e.name + "` gives it its " +
+              "fields so, as it has a constructor for them: `" + e.name +
+              "(...)`",
+          );
+        }
         const targs = adt.params.map(fresh);
         if (meant !== undefined) {
           unify({ k: "adt", name: full, args: targs }, meant);
@@ -6793,6 +7047,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (e.of === undefined && !e.std) plainly(e);
         // `Self(x)` is wanted to be a `Self`, type arguments and all.
         if (isSelf(e)) hint = selfType;
+        // A constructor of the type makes one: `Complex(arg: t, abs: r)`.
+        const maker = makerOf(e);
+        if (maker !== undefined) return makes(e, maker, hint, drop);
         // Only a type that is made of one value takes one with no name
         // before others that have theirs: `BigFloat(x, precision: 64)`.
         if (e.labels?.[0] === "" && madeOf(e) === undefined) {
@@ -7066,7 +7323,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const builtin = e.mod === undefined &&
               ["Bool", "Byte", "Bytes", "Array"].includes(e.name);
             const head = builtin ? e.name : made;
-            const from = "from" + label[0].toUpperCase() + label.slice(1);
+            const from = fromOf(label);
             if (info.fns.has(head + "::" + from)) {
               const callee: Expr = {
                 k: "static",
@@ -7279,6 +7536,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               fail(e.pos, "name every field of `" + e.name + "` or none");
             }
           }
+          const instead = info.adts.get(made)?.instead;
+          if (decl !== undefined && instead !== undefined) {
+            // It takes the place of the fields, in the order declared too.
+            if ((e.labels?.length ?? e.args.length) < e.args.length) {
+              fail(e.pos, "name every field of `" + e.name + "` or none");
+            }
+            return makes(e, instead, hint, drop);
+          }
           if (decl !== undefined) {
             // A variadic field, the last, takes the values with no name
             // that are left when the others have theirs.
@@ -7321,6 +7586,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             );
           }
           notTrait(info, mod, e.mod, e.name, e.pos);
+          const makers = info.makers.get(made);
+          if (makers !== undefined) {
+            fail(
+              e.pos,
+              "no constructor of `" + e.name + "` takes this: it has " +
+                makers.map((m) => "`" + m.slice(made.length + 2) + "`")
+                  .join(", "),
+            );
+          }
           fail(
             e.pos,
             "unknown constructor `" + e.name +
@@ -8937,6 +9211,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (base.k !== "adt") {
             fail(target.namePos, "`" + target.name + "` cannot be assigned to");
           }
+          kept(target);
           changed(target.e, "whose fields cannot be assigned to");
           expect(e.value, t, "assigned value");
         }

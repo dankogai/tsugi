@@ -1,0 +1,1 @@
+err_constructor_from.tsugi:3:8: error: a call could be of `(by:n:)` or of `fromN`: give them other names

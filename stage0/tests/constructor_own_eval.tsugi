@@ -1,0 +1,15 @@
+// constructor_own.tsugi in short, evaluated: a World keeps the constructors of
+// a type from one text to the next.
+var w = World()
+say(w.eval(Text('''
+struct Even { .n:I64 }
+extend Even {
+  let ::(n:I64):Self? { n % 2 == 0 ? Self { n: n } : nil }
+  let ::(half:I64):Self { Self { n: half * 2 } }
+}
+[Even(4), Even(3), Even(half: 5)]
+''')))
+say(w.eval(Text('Even(half: 1).n')))
+say(w.eval(Text('Even(n: 1) == nil')))
+say(w.eval(Text('let Even::(third:I64):Even { Even { n: third } }')))
+say(w.eval(Text('Even(third: 3).n')))

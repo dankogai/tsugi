@@ -1,0 +1,3 @@
+use { Sorted } from './sorted.tsugi'
+var all = [Sorted([2, 1])]
+all[0].xs[1] += 1

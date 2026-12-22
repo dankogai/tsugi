@@ -2577,3 +2577,15 @@ turned up two faults: a `from` that returned a `T?` was taken to return a `T`,
 and `fromText` was not looked for where there was no `from`. "Fix both bugs".
 Two more came to light on the way: `Box<I8>(many: xs)` had dropped its `I8`,
 and `x.max` had two messages.
+
+"and I have an idea": a constructor is `var ::(arg:F64, abs:F64):Self { ... }`,
+"`::` followed immediately by `(` and returns `Self` (or `Self?` for failable
+constructors. That is more consistent than Swift's `init(...)`." A subscript was
+already a declaration without a name, so this was the second. Claude proposed
+`let`, since there is no value yet to change; that the names of the parameters
+tell constructors apart and a call that could be of two is an error; and that
+one with the names of all the fields takes their place, after which the braces
+are for the file of the type alone. "Build it". That was to keep an odd number
+out of an `Even`, and it did not: another file could still write `e.n = 3`.
+"Restrict the fields", and now the file of the type is the only one that changes
+them too.

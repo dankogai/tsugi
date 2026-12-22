@@ -1,0 +1,2 @@
+export struct Sorted { .xs:[I64] }
+export extend Sorted { let ::(xs:[I64]):Self { Self { xs: xs.sorted() } } }

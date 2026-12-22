@@ -483,8 +483,15 @@ first parameter of type `Self`. A `let` or `var` there is a top-level variable n
 as first argument, once the value's type is known, and `Type::name` into a
 reference to that function or variable. `slice`, `push` and `pop` on
 `Bytes` and arrays are the exception: they go to the emitter's helpers, and
-so does `value.count`, which is read like a field. A property,
-`let .name:Type { body }`, is a function of `self` marked as one, and
+so does `value.count`, which is read like a field.
+
+A constructor, `let ::(x:T, y:U):Self`, is such a function named by its
+parameters, `Type::(x:y:)`, or `$Type::x:y:` in wasm's text. `info.makers` lists
+those of each type, `makersApart` stops where a call could be of two, and
+`makerOf` picks one by the labels of `Type(x: a, y: b)`, which becomes a call of
+it. `AdtInfo.instead` is the one that takes the place of a struct's fields.
+
+A property, `let .name:Type { body }`, is a function of `self` marked as one, and
 reading `value.name` is rewritten into a call of it. A `var` property's
 `set` is a second function, `name=`, of `self` and `newValue`, and
 `value.name = x` is rewritten into a call of that.
@@ -718,6 +725,7 @@ to that extension's function instead.
 | `toText` of `Point`, of a `List<Bool>` | `$Point::toText`, `$List::toText<Bool>` |
 | closure number 0 inside `$f`       | `$f%fn0`, and `$f%fn0.env` if it captures |
 | wrapper making `$f` a value        | `$f%clo`                                 |
+| constructor `::(x:y:)` of `Point`  | `$Point::x:y:`                           |
 | top-level variable `x`             | global `$x`, initializer `$x%init`       |
 | array helpers                      | `$[Int64].get`, `.set`, `.slice`, ...    |
 | runtime functions                  | `$%rt.print_int`, ...                    |

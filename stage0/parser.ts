@@ -984,6 +984,8 @@ export function parse(
     );
   }
   const STATIC_LET = "a property of the type is declared with `let`";
+  const MAKER_LET = "a constructor is declared with `let`: there is no " +
+    "value yet that it could change";
   const FN_LET = "a function of a type is declared with `let`: only " +
     "`var .name(...)`, which changes the value it is called on, is " +
     "declared with `var`";
@@ -1052,15 +1054,19 @@ export function parse(
     const isAsync = asyncAt !== undefined;
     asyncAt = undefined;
     const tparams = typeParams();
-    const ps = params({ name: name.text, tparams });
+    const ps = params({ name: name.text || "constructor", tparams });
     if (isAsync) asyncParams(ps);
+    // A constructor is known by what its parameters are called.
+    const text = name.text === ""
+      ? "(" + ps.map((p) => p.name + ":").join("") + ")"
+      : name.text;
     if (kind === "method") ps.unshift(selfParam(name.pos, changes));
     let ret = accept(":") ? typeExpr() : undefined;
     const outer = owner;
     const inside = closures;
     const wasAsync = inAsync;
     const wasMade = made.n;
-    owner = { kind, name: name.text };
+    owner = { kind, name: text };
     closures = [];
     inAsync = isAsync;
     made.n = 0;
@@ -1080,8 +1086,8 @@ export function parse(
     }
     made.n = wasMade;
     return {
-      name: qualify(modName, name.text),
-      short: name.text,
+      name: qualify(modName, text),
+      short: text,
       mod,
       pos: name.pos,
       tparams,
@@ -1657,6 +1663,7 @@ export function parse(
   // One thing a type is given, after its `let` or `var`:
   //   let .name(...) { }     a function called on a value
   //   let ::name(...) { }    a function of the type
+  //   let ::(...) { }        a constructor
   //   let .name:Type { }     a property
   //   let ::name = value     a variable of the type
   // A generic type has no variables of its own: in an extension of one,
@@ -1684,6 +1691,15 @@ export function parse(
     if (at("op", "::") && atOperatorName(i + 1)) {
       if (settable) fail(kw.pos, FN_LET);
       methods.push(operatorFn());
+      return;
+    }
+    if (
+      at("op", "::") && (toks[i + 1].text === "(" || toks[i + 1].text === "<")
+    ) {
+      if (settable) fail(kw.pos, MAKER_LET);
+      i++;
+      const none: Tok = { k: "lower", text: "", pos: toks[i].pos };
+      methods.push({ ...fnRest("static", false, none), maker: true });
       return;
     }
     if (at("op", "::") ? called(i + 1, true) : called(i)) {

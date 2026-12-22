@@ -1,0 +1,1 @@
+err_constructor_module_braces/main.tsugi:2:5: error: only the file that declares `Even` gives it its fields so, as it has a constructor for them: `Even(...)`

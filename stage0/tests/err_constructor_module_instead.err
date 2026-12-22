@@ -1,0 +1,1 @@
+err_constructor_module_instead/main.tsugi:2:11: error: `(a:b:)` takes the place of the fields of `even.Pair`, which only the file that declares it may do

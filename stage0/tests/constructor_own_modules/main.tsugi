@@ -1,0 +1,24 @@
+use even from './even.tsugi'
+use { Even, Pair, Sorted, key } from './even.tsugi'
+typealias Whole = even.Even
+extend Pair { let ::(both:I64):Self { Self(both, both) } }
+let Even::(third:I64):Even? { Even(tag: 3, n: third * 3) }
+say(Even(4), ' ', Even(3), ' ', even.Even(n: 6, tag: 1), ' ', Whole(half: 1))
+say(Even(third: 2), ' ', Even(third: 1), ' ', Pair(both: 2), ' ', key(1))
+
+// Another file calls what the type's own has to change one, gives a variable
+// another, and changes a copy of a field and what a field links to.
+var s = Sorted([3, 1, 2])
+s.add(0)
+s.least = -1
+var xs = s.xs
+xs.push(9)
+s.seen^ = 4
+say(s.xs, ' ', xs, ' ', s.seen^)
+s = Sorted([5])
+var both = [s, Sorted([7, 6])]
+both[0] = both[1]
+say(both[0].xs)
+var pair = Pair(both: 1)
+pair.a = 2
+say(pair)

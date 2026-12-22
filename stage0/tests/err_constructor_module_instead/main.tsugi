@@ -1,0 +1,2 @@
+use { Pair } from './even.tsugi'
+let Pair::(a:I64, b:I64):Pair { Pair(b, a) }

@@ -1,0 +1,1 @@
+err_constructor_twice.tsugi:3:8: error: `P` already has a constructor `(n:)`

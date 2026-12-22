@@ -1,0 +1,5 @@
+some(Even(n: 4, tag: 0)) nil some(Even(n: 6, tag: 1)) Even(n: 2, tag: 0)
+some(Even(n: 6, tag: 3)) nil Pair(a: 2, b: 2) Key(n: 101)
+[-1, 0, 1, 2, 3] [-1, 0, 1, 2, 3, 9] 4
+[6, 7]
+Pair(a: 2, b: 1)

@@ -480,6 +480,14 @@ let mangled(t:ast.Type):Bytes {
   }
 }
 
+// A constructor's name, `P::(x:y:)`, without the parentheses, which no name
+// of WebAssembly's text has.
+let plainName(name:Bytes):Bytes {
+  let at = check.makerAt(name)
+  if at < 0 { return name }
+  name.slice(0, at) ++ name.slice(at + 1, name.count - 1)
+}
+
 let mangledAll(ts:[ast.Type]):[Bytes] {
   var out:[Bytes] = []
   for t in ts { out.push(mangled(t)) }
@@ -1053,7 +1061,7 @@ extend Emitter {
     }
     var given = false
     for k in known { if k != '' { given = true } }
-    var wasmName = '$' ++ name ++ mangleArgs(targs)
+    var wasmName = '$' ++ plainName(name) ++ mangleArgs(targs)
     if given {
       wasmName ++= '%with'
       for k in known {

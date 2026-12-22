@@ -1,0 +1,3 @@
+struct Path { .name:Bytes, .xs:I64... }
+let Path::(name:Bytes, xs:[I64]):Path { Path { name: name, xs: xs } }
+say(Path(name: 'a', 1, 2).name)

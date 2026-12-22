@@ -1,0 +1,1 @@
+err_constructor_module_maybe/main.tsugi:3:4: error: `xs` is changed only in the file that declares `sorted.Sorted`, as it has a constructor for its fields

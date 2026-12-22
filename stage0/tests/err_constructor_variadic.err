@@ -1,0 +1,1 @@
+err_constructor_variadic.tsugi:2:9: error: a constructor is given everything by name, which what is variadic has not: `ns:[Int64]`

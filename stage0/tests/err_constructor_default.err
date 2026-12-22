@@ -1,0 +1,1 @@
+err_constructor_default.tsugi:3:8: error: a call could be of `(n:)` or of `(n:m:)`: give them other names

@@ -1,0 +1,1 @@
+err_constructor_instead_few.tsugi:3:5: error: `P::(a:b:)` takes 2 argument(s), found 1

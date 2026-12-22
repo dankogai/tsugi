@@ -1,0 +1,1 @@
+err_constructor_type_arguments.tsugi:3:21: error: argument 1 of `Box::(one:)` must be Bytes, found Int64

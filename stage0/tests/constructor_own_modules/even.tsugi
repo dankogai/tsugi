@@ -1,0 +1,22 @@
+export struct Even { .n:I64, .tag:I64 = 0 }
+export extend Even {
+  let ::(n:I64, tag:I64 = 0):Self? {
+    n % 2 == 0 ? Self { n: n, tag: tag } : nil
+  }
+  let ::(half:I64):Self { Self { n: half * 2 } }
+}
+// Without `export` it is this file's own, and so is the making of one.
+export struct Key { .n:I64 }
+let Key::(n:I64):Key { Key { n: n } }
+export let key(n:I64):Key { Key(n + 100) }
+export struct Pair { .a:I64, .b:I64 }
+
+// What changes the fields of one is of this file, whoever calls it.
+export struct Sorted { .xs:[I64], .seen:I64^ = I64^(0) }
+export extend Sorted {
+  let ::(xs:[I64], seen:I64^ = I64^(0)):Self {
+    Self { xs: xs.sorted(), seen: seen }
+  }
+  var .add(x:I64) { .xs = (.xs ++ [x]).sorted() }
+  var .least:I64 { get { .xs[0] } set { .add(newValue) } }
+}

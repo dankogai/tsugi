@@ -1,0 +1,1 @@
+err_constructor_type.tsugi:3:10: error: argument 2 of `P::(n:m:)` must be Int64, found Bytes

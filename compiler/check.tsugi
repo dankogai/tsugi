@@ -46,6 +46,10 @@ export struct AdtInfo {
   .recursive:Bool = false,
   // `.old = .new`: the choice that each other name stands for.
   .aliases:[Bytes:Bytes] = [:],
+  // The module that declares it.
+  .home:Bytes = '',
+  // The constructor that takes the place of the fields, by its full name.
+  .instead:Bytes = '',
 }
 
 // A trait's function: the trait, and the function's name in it.
@@ -226,6 +230,8 @@ export struct Info {
   // What a module declares without `export`, by its full name: the name
   // of the module, whose files alone may use it.
   .local:[Bytes:Bytes] = [:],
+  // The constructors of each type, by the type's head: their full names.
+  .makers:[Bytes:[Bytes]] = [:],
 }
 
 export let implKey(forTrait:Bytes, head:Bytes):Bytes {
@@ -1938,6 +1944,7 @@ export let checkMore(
       declareImpl(var program, var info, ordered[n], var refines)
     }
   }
+  makersApart(var info, program.fns)
   // Every extension has been read: what one lacks, the type may have.
   for r in refines { adopt(var program, var info, r) }
   // A type of a trait is of every trait that one refines.
@@ -2157,6 +2164,7 @@ let declareTypes(program:ast.Program, var info:Info) {
       pos: d.pos,
       isEnum: d.isEnum,
       recursive: d.recursive,
+      home: d.mod.name,
     }
   }
   // `typealias Textable = Textable` is another name for a trait, not
@@ -2558,6 +2566,12 @@ let declareDefaults(
     }
   }
   for var m in d.methods {
+    if m.maker {
+      ast.fail(
+        m.pos,
+        'a constructor is of one type, and `' ++ t.short ++ '` is a trait',
+      )
+    }
     // The `set` of a subscript is a function of the type, given the
     // variable to change.
     let setter = m.short.startsWith('[') && m.short.endsWith('=')
@@ -2857,6 +2871,10 @@ let declareImpl(
             ) ++ '` to implement `' ++ written ++ '`',
         )
       }
+    }
+    if m.maker {
+      makerFits(m, params, ret, target, shown)
+      info.makers[head] = (info.makers[head] ?? []) ++ [full]
     }
     m.name = full
     m.tparams = all
@@ -4394,7 +4412,157 @@ let taken(t:ast.Type):Bytes {
 }
 
 let memberKind(short:Bytes):Bytes {
-  if short.startsWith('[') { 'subscript' } else { 'function' }
+  if short.startsWith('[') { 'subscript' } else if short.startsWith('(') {
+    'constructor'
+  } else {
+    'function'
+  }
+}
+
+// Where the `(` is of a constructor's full name, `P::(x:y:)`, or -1 for any
+// other name.
+export let makerAt(name:Bytes):I64 {
+  if !name.endsWith(')') { return -1 }
+  var at = name.count - 1
+  while at > 1 {
+    if name.slice(at - 2, at + 1) == '::(' { return at }
+    at -= 1
+  }
+  -1
+}
+
+// Fails unless the constructor `m` of `target`, `shown`, returns one, or one
+// that may be missing or have failed, and has a name for everything it takes.
+let makerFits(
+  m:ast.FnDecl,
+  params:[ast.Type],
+  ret:ast.Type,
+  target:ast.Type,
+  shown:Bytes,
+) {
+  let head = ast.sure(ast.typeHead(target))
+  var of = ast.opened(ret)
+  if (ast.typeHead(of) ?? '') != head {
+    match of {
+      .adtTy(name, args, _) => {
+        if name == 'core.Option' || name == 'core.Result' {
+          of = ast.opened(args[0])
+        }
+      }
+      _ => {}
+    }
+  }
+  if ast.showType(of) != ast.showType(target) {
+    ast.fail(
+      m.pos,
+      'a constructor of `' ++ shown ++ '` returns a `Self`, a `Self?` or a ' ++
+        '`Result` of one, not ' ++ ast.showType(ret),
+    )
+  }
+  var n = 0
+  for p in m.params {
+    if p.variadic {
+      ast.fail(
+        p.pos,
+        'a constructor is given everything by name, which what is variadic ' ++
+          'has not: `' ++ p.name ++ ':' ++ ast.showType(params[n]) ++ '`',
+      )
+    }
+    if p.mut {
+      ast.fail(p.pos, 'a constructor changes none of the caller\'s variables')
+    }
+    n += 1
+  }
+}
+
+// What a call by names may give, and what it must.
+struct Asks { .all:[Bytes], .must:[Bytes] }
+
+let asksOf(f:FnSig, skip:I64 = 0):Asks {
+  var asks = Asks([], [])
+  for n in skip ..< f.names.count {
+    asks.all.push(f.names[n])
+    if n >= f.defaults.count || f.defaults[n] == '' {
+      asks.must.push(f.names[n])
+    }
+  }
+  asks
+}
+
+// Whether every one of `xs` is among `ys`.
+let within(xs:[Bytes], ys:[Bytes]):Bool {
+  for x in xs { if !ast.has(ys, x) { return false } }
+  true
+}
+
+// Whether one call could be of both: it gives what each must have, and
+// nothing that either does not take.
+let meet(a:Asks, b:Asks):Bool { within(a.must, b.all) && within(b.must, a.all) }
+
+// `fromAbs`, for the label `abs`.
+let fromOf(label:Bytes):Bytes { 'from' ++ capital(label) }
+
+// Fails where a call could be of two constructors of a type, or of one and
+// of a function `from...` or the fields. One whose parameters are called as
+// all the fields are takes the place of the fields.
+let makersApart(var info:Info, fns:[ast.FnDecl]) {
+  for m in fns {
+    if !m.maker { continue }
+    let head = m.name.slice(0, makerAt(m.name) - 2)
+    var adt = info.adts[head] ?? continue
+    if !adt.isStruct { continue }
+    let all = asksOf(ast.sure(info.fns[m.name])).all
+    var same = all.count == adt.fields.count
+    for f in adt.fields { if !ast.has(all, f.name) { same = false } }
+    if !same { continue }
+    if m.mod.name != adt.home {
+      ast.fail(
+        m.pos,
+        '`' ++ m.short ++ '` takes the place of the fields of `' ++
+          shownName(head) ++ '`, which only the file that declares it may do',
+      )
+    }
+    if adt.instead == '' {
+      adt.instead = m.name
+      info.adts[head] = adt
+    }
+  }
+  for m in fns {
+    if !m.maker { continue }
+    let head = m.name.slice(0, makerAt(m.name) - 2)
+    let mine = asksOf(ast.sure(info.fns[m.name]))
+    let both = { (other:Bytes) in
+      ast.fail(
+        m.pos,
+        'a call could be of `' ++ m.short ++ '` or of ' ++ other ++
+          ': give them other names',
+      )
+    }
+    for other in ast.sure(info.makers[head]) {
+      if other == m.name { break }
+      if meet(mine, asksOf(ast.sure(info.fns[other]))) {
+        both('`' ++ other.slice(head.count + 2, other.count) ++ '`')
+      }
+    }
+    for label in mine.all {
+      if hasField(info, head, label) { continue }
+      let from = info.fns[head ++ '::' ++ fromOf(label)] ?? continue
+      if from.takesSelf || from.names.count == 0 { continue }
+      let rest = asksOf(from, 1)
+      let theirs = Asks([label] ++ rest.all, [label] ++ rest.must)
+      if meet(mine, theirs) { both('`' ++ fromOf(label) ++ '`') }
+    }
+    let adt = info.adts[head] ?? continue
+    if !adt.isStruct || adt.instead != '' { continue }
+    var theirs = Asks([], [])
+    for f in adt.fields {
+      theirs.all.push(f.name)
+      if !present(f.default) && !f.variadic { theirs.must.push(f.name) }
+    }
+    if meet(mine, theirs) {
+      both('the fields of `' ++ shownName(head) ++ '`')
+    }
+  }
 }
 
 // What tells the types that two subscripts take apart: a type parameter,
@@ -4877,12 +5045,42 @@ extend Checker {
     }
   }
 
+  // Refuses to change what `e` is, or holds, where that is in a field of a
+  // struct of another file that has a constructor in place of its fields:
+  // `n` in `p.n = v`, and `xs` in `p.xs[i].x = v`.
+  var .keptPath(e:ast.Expr) {
+    var at = e
+    while true {
+      match at.node {
+        .indexExpr(e: inner) => { at = inner }
+        .fieldExpr(e: inner, name: name, namePos: pos, follow: follow) => {
+          if follow || present(.variable(at)) { return }
+          if let t = inner.ty { .keptField(ast.opened(t), name, pos) }
+          at = inner
+        }
+        _ => { return }
+      }
+    }
+  }
+  // The same for the field `name` of a value of type `t`.
+  let .keptField(t:ast.Type, name:Bytes, pos:ast.Pos) {
+    let adt = .structOf(t) ?? return
+    if adt.instead == '' || adt.home == .mod.name { return }
+    if !hasField(.info, adt.name, name) { return }
+    ast.fail(
+      pos,
+      '`' ++ name ++ '` is changed only in the file that declares `' ++
+        shownName(adt.name) ++ '`, as it has a constructor for its fields',
+    )
+  }
+
   // Refuses to change what `e` holds, which `how` says, when the variable
   // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
   // and `xs.push(v)`; and when it is a value that no variable holds, such
   // as what a call gives.
   // A function bound to a value, `made`, changes a `var` of its own.
   var .changed(e:ast.Expr, how:Bytes, made:Bool = false) {
+    if !made { .keptPath(e) }
     var root = e
     while true {
       match root.node {
@@ -8241,6 +8439,13 @@ extend Checker {
     if !adt.isStruct {
       ast.fail(e.pos, '`' ++ name ++ '` is not a record type')
     }
+    if adt.instead != '' && adt.home != .mod.name {
+      ast.fail(
+        e.pos,
+        'only the file that declares `' ++ name ++ '` gives it its fields ' ++
+          'so, as it has a constructor for them: `' ++ name ++ '(...)`',
+      )
+    }
     let targs = freshAll(adt.params.count)
     if let m = meant { unify(.adtTy(name: full, args: targs), m) }
     wantedArgs(full, targs, hint)
@@ -9285,6 +9490,11 @@ extend Checker {
         needed += 1
       }
     }
+    if adt.instead != '' {
+      // What a constructor in place of the fields must have is what counts.
+      needed = asksOf(ast.sure(.info.fns[adt.instead])).must.count
+      variadic = false
+    }
     if labels.count == 0 && (needed < 2 || variadic) { return nil }
     let t = ast.Type.adtTy(name: full, args: freshAll(adt.params.count))
     if written.count > 0 {
@@ -9554,6 +9764,101 @@ extend Checker {
     ret
   }
 
+  // The head of the type that `name(...)` is to make, if it is one.
+  let .headMade(name:Bytes, q:Bytes?, pos:ast.Pos):Bytes? {
+    if name == '' { return nil }
+    if isSelf(name, q) {
+      let me = selfType ?? return nil
+      return ast.typeHead(me)
+    }
+    if !present(q) {
+      if ast.has(.sig.tparams, name) { return nil }
+      if let t = ast.intType(name) { return .some(ast.showType(t)) }
+      if ast.has(floatNames, name) { return .some('Float64') }
+      if ast.has(float32Names, name) { return .some('Float32') }
+      if present(ast.vecNamed(name)) ||
+        ast.has(['Bool', 'Byte', 'Bytes', 'Array'], name) {
+        return .some(name)
+      }
+    }
+    let full = .typeMade(name, q, pos)
+    if let alias = .info.aliases[full] {
+      return ast.typeHead(aliasType(.info, alias))
+    }
+    .some(full)
+  }
+
+  // The constructor that `name(x: 1, y: 2)` calls: the one that takes every
+  // value given, by its name, and is given every one it must have. If there
+  // is none, the one that tells best what is wrong, if one does.
+  let .makerOf(
+    name:Bytes,
+    q:Bytes?,
+    given:[ast.Expr],
+    labels:[Bytes],
+    pos:ast.Pos,
+  ):Bytes? {
+    if labels.count != given.count || ast.has(labels, '') { return nil }
+    let head = .headMade(name, q, pos) ?? return nil
+    let all = .info.makers[head] ?? return nil
+    var asks:[Asks] = []
+    for m in all { asks.push(asksOf(ast.sure(.info.fns[m]))) }
+    var n = 0
+    for a in asks {
+      if within(labels, a.all) && within(a.must, labels) {
+        return .some(all[n])
+      }
+      n += 1
+    }
+    if labels.count == 0 { return nil }
+    var instead = ''
+    if let adt = .info.adts[head] { instead = adt.instead }
+    let field = hasField(.info, head, labels[0])
+    if field {
+      if instead == '' { return nil }
+    } else if .info.fns.has(head ++ '::' ++ fromOf(labels[0])) {
+      return nil
+    }
+    n = 0
+    for a in asks {
+      if within(labels, a.all) { return .some(all[n]) }
+      n += 1
+    }
+    if field { return .some(instead) }
+    n = 0
+    for a in asks {
+      if ast.has(a.all, labels[0]) { return .some(all[n]) }
+      n += 1
+    }
+    nil
+  }
+
+  // Makes `e` a call of the constructor `maker`.
+  var .makes(
+    var e:ast.Expr,
+    maker:Bytes,
+    name:Bytes,
+    q:Bytes?,
+    given:[ast.Expr],
+    labels:[Bytes],
+    written:[ast.TypeExpr],
+    hint:ast.Type?,
+    drop:Bool,
+  ):ast.Type {
+    let callee = ast.expr(
+      pos: e.pos,
+      node: .staticExpr(
+        tyName: name,
+        mod: q,
+        name: maker.slice(makerAt(maker), maker.count),
+        namePos: e.pos,
+        written: written,
+      ),
+    )
+    e.node = .callExpr(callee: callee, args: given, labels: labels)
+    .inner(var e, hint, drop)
+  }
+
   var .ctor(
     var e:ast.Expr,
     name:Bytes,
@@ -9585,6 +9890,12 @@ extend Checker {
     // `Self(x)` is wanted to be a `Self`, type arguments and all.
     let own = !std && !present(of) && isSelf(name, q)
     let hint = if own { selfType } else { hint }
+    // A constructor of the type makes one: `Complex(arg: t, abs: r)`.
+    if !std && !present(of) {
+      if let maker = .makerOf(name, q, given, labels, e.pos) {
+        return .makes(var e, maker, name, q, given, labels, written, hint, drop)
+      }
+    }
     // Only a type that is made of one value takes one with no name before
     // others that have theirs: `BigFloat(x, precision: 64)`.
     if labels.count > 0 && labels[0] == '' {
@@ -9897,7 +10208,7 @@ extend Checker {
         }
         let builtin = ast.has(['Bool', 'Byte', 'Bytes', 'Array'], name)
         let head = if !present(q) && builtin { name } else { named }
-        let from = 'from' ++ capital(label)
+        let from = fromOf(label)
         if !field && .info.fns.has(head ++ '::' ++ from) {
           let callee = ast.expr(
             pos: e.pos,
@@ -10099,6 +10410,23 @@ extend Checker {
         }
       }
       if let adt = .info.adts[named] {
+        if adt.isStruct && adt.instead != '' {
+          // It takes the place of the fields, in the order declared too.
+          if labels.count > 0 && labels.count < given.count {
+            ast.fail(e.pos, 'name every field of `' ++ name ++ '` or none')
+          }
+          return .makes(
+            var e,
+            adt.instead,
+            name,
+            q,
+            given,
+            labels,
+            written,
+            hint,
+            drop,
+          )
+        }
         if adt.isStruct {
           // A variadic field, the last, takes the values with no name
           // that are left when the others have theirs.
@@ -10164,7 +10492,24 @@ extend Checker {
         )
       }
     }
-    if !present(found) { notTrait(.info, .mod, q, name, e.pos) }
+    if !present(found) {
+      notTrait(.info, .mod, q, name, e.pos)
+      if !std && !present(of) {
+        if let head = .headMade(name, q, e.pos) {
+          if let makers = .info.makers[head] {
+            var all = ''
+            for m in makers {
+              if all != '' { all ++= ', ' }
+              all ++= '`' ++ m.slice(head.count + 2, m.count) ++ '`'
+            }
+            ast.fail(
+              e.pos,
+              'no constructor of `' ++ name ++ '` takes this: it has ' ++ all,
+            )
+          }
+        }
+      }
+    }
     let c = found ?? ast.failAs(
       e.pos,
       'unknown constructor `' ++ name ++
@@ -11426,6 +11771,7 @@ extend Checker {
         if k != 'adt' {
           ast.fail(namePos, '`' ++ name ++ '` cannot be assigned to')
         }
+        .keptField(t, name, namePos)
         .changed(base, 'whose fields cannot be assigned to')
         .expect(var value, fieldTy, 'assigned value')
       }

@@ -1,0 +1,92 @@
+// `let ::(x:T, y:U):Self` is a constructor of a type's own, which has no name
+// but those of its parameters. A call says by them which one it means, in
+// whatever order.
+
+struct Vector { .x:F64, .y:F64 }
+extend Vector {
+  let ::(arg:F64, abs:F64):Self {
+    Self(abs * F64::cos(arg), abs * F64::sin(arg))
+  }
+  // One that may fail, as an optional or a `Result`.
+  let ::(axis:Bytes):Self? {
+    match axis { 'x' => Self(1.0, 0.0), 'y' => Self(0.0, 1.0), _ => nil }
+  }
+  let ::(turns:I64, of:I64 = 4):Result<Self, Bytes> {
+    if of == 0 { return .err('of nothing') }
+    .ok(Self(F64(turns), F64(of)))
+  }
+  let ::():Self { Self(0.0, 0.0) }
+}
+say('0: ', Vector(arg: 0.0, abs: 2.0), ' ', Vector(abs: 2.0, arg: 0.0))
+say('1: ', Vector(axis: 'y'), ' ', Vector(axis: 'z'))
+say('2: ', Vector(turns: 1), ' ', Vector(of: 0, turns: 1))
+// The fields still make one, and so do the braces.
+say('3: ', Vector(), ' ', Vector(1.0, 2.0), ' ', Vector(y: 1.0, x: 3.0))
+say('4: ', Vector { y: 1.0, x: 3.0 })
+
+// One whose parameters are called as the fields are takes their place, given
+// by name or in its own order. The braces fill the fields themselves.
+struct Even { .n:I64 }
+let Even::(n:I64):Even? { n % 2 == 0 ? Even { n: n } : nil }
+say('5: ', Even(4), ' ', Even(3), ' ', Even(n: 6), ' ', Even(n: 7))
+struct Span { .from:I64, .to:I64 }
+extend Span {
+  let ::(to:I64, from:I64 = 0):Self {
+    from < to ? Self { from: from, to: to } : Self { from: to, to: from }
+  }
+}
+say('6: ', Span(3), ' ', Span(3, 5), ' ', Span(from: 9, to: 1))
+say('7: ', Span(2) == Span { from: 0, to: 2 })
+
+// Of a union, an `enum`, a type that is built in and one of the library's.
+union Shape { .circle(F64), .none }
+extend Shape {
+  let ::(radius:F64):Self { .circle(radius) }
+  let ::():Self { .none }
+}
+enum Side { .left, .right }
+let Side::(sign:I64):Side? {
+  match sign { -1 => .left, 1 => .right, _ => nil }
+}
+let I64::(roman:Bytes):I64? { roman == 'V' ? 5 : nil }
+extend Array<T> { let ::(twice:T):Self { [twice, twice] } }
+extend Complex<F> { let ::(r:F, i:F):Self { Self(r, i) } }
+say('8: ', Shape(radius: 2.0), ' ', Shape(), ' ', Side(sign: 1))
+say('9: ', I64(roman: 'V'), ' ', Array(twice: 1), ' ', Complex(i: 1.0, r: 2.0))
+
+// Generic, with type parameters of the type and of its own, by an alias, and
+// through a link.
+struct Box<T> { .a:T, .b:T }
+extend Box<T> {
+  let ::(one:T):Self { Self(one, one) }
+  let ::<S:Textable>(named:S, of:T):Self? {
+    named.toText().count > 1 ? Self(of, of) : nil
+  }
+}
+typealias Small = Box<I8>
+let kind<T>(x:T):Bytes { T.name }
+say('10: ', kind(Box(one: 1)), ' ', kind(Box<I8>(one: 1)))
+say('11: ', kind(Small(one: 1)), ' ', Box(of: 'x', named: 12))
+let link = Box^(one: 7)
+say('12: ', link^.a)
+
+// `$` is the constructor it is written in, and `Self(...)` calls any.
+struct Steps { .n:I64, .all:[I64] }
+extend Steps {
+  let ::(down:I64):Self {
+    if down == 0 { return Self(0, []) }
+    let rest = $(down: down - 1)
+    Self(down, [down] ++ rest.all)
+  }
+  let .again():Self { Self(down: .n - 1) }
+}
+say('13: ', Steps(down: 3), ' ', Steps(down: 3).again())
+
+// What is given may be a closure, and may be awaited.
+struct Table { .xs:[I64] }
+let Table::(rows:I64, f:(I64):I64):Table { Table((0 ..< rows).map(f).toArray()) }
+async let later(n:I64):I64 { n }
+async let main() {
+  say('14: ', Table(f: { $0 * $0 }, rows: 4))
+  say('15: ', Table(rows: await later(2), f: { $0 }))
+}

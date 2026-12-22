@@ -1,0 +1,4 @@
+struct P { .a:I64, .b:I64 }
+extend P { let ::(n:I64):Self { Self(n, n) }
+  let ::(m:I64):I64 { m }
+}

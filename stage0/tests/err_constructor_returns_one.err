@@ -1,0 +1,1 @@
+err_constructor_returns_one.tsugi:2:23: error: a constructor of `Box` returns a `Self`, a `Self?` or a `Result` of one, not Box<Int64>

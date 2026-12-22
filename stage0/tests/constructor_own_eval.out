@@ -1,0 +1,5 @@
+ok([some(Even(n: 4)), nil, some(Even(n: 10))])
+ok(2)
+ok(true)
+ok(())
+ok(3)

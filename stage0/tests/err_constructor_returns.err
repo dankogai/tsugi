@@ -1,0 +1,1 @@
+err_constructor_returns.tsugi:3:9: error: a constructor of `P` returns a `Self`, a `Self?` or a `Result` of one, not Int64

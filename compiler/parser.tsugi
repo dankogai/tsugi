@@ -1429,11 +1429,20 @@ extend Parser {
     let isAsync = .asyncOn
     .asyncOn = false
     let tparams = .typeParams()
-    var ps = .params(Taker { name: name.text, tparams: tparams })
+    let maker = name.text == ''
+    let taker = if maker { 'constructor' } else { name.text }
+    var ps = .params(Taker { name: taker, tparams: tparams })
     if isAsync {
       for p in ps {
         if p.mut { noVarParam(p.pos) }
       }
+    }
+    // A constructor is known by what its parameters are called.
+    var text = name.text
+    if maker {
+      text = '('
+      for p in ps { text ++= p.name ++ ':' }
+      text ++= ')'
     }
     if kind == 'method' { ps = [selfParam(name.pos, changes)] ++ ps }
     var ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
@@ -1449,8 +1458,8 @@ extend Parser {
       if !main { ret = .some(promised(given, name.pos)) }
     }
     var decl = ast.fnDecl(
-      name: ast.qualify(.modName, name.text),
-      short: name.text,
+      name: ast.qualify(.modName, text),
+      short: text,
       mod: .mod,
       pos: name.pos,
       tparams: tparams,
@@ -1463,9 +1472,9 @@ extend Parser {
       let toks = .toks
       let start = .i
       .skipBlock()
-      decl.later = .some({ .bodyAt(toks, start, kind, name.text, how) })
+      decl.later = .some({ .bodyAt(toks, start, kind, text, how) })
     } else {
-      decl.body = .body(kind, name.text, how)
+      decl.body = .body(kind, text, how)
     }
     decl
   }
@@ -2098,6 +2107,7 @@ extend Parser {
   // One thing a type is given, after its `let` or `var`:
   //   let .name(...) { }     a function called on a value
   //   let ::name(...) { }    a function of the type
+  //   let ::(...) { }        a constructor
   //   let .name:Type { }     a property
   //   let ::name = value     a variable of the type
   // A generic type has no variables of its own: in an extension of one,
@@ -2129,6 +2139,16 @@ extend Parser {
     if .isOp('::') && .atOperatorName(.i + 1) {
       if settable { ast.fail(kw.pos, fnLet) }
       methods.push(.operatorFn())
+      return
+    }
+    if .isOp('::') && (.opAt(.i + 1, '(') || .opAt(.i + 1, '<')) {
+      if settable { ast.fail(kw.pos, makerLet) }
+      .i += 1
+      var none = .tok()
+      none.text = ''
+      var f = .fnRest('static', false, .some(none))
+      f.maker = true
+      methods.push(f)
       return
     }
     if if .isOp('::') { .memberCalled(.i + 1) } else { .called(.i) } {
@@ -4729,6 +4749,8 @@ let varPattern(var p:ast.Pattern) {
   }
 }
 
+let makerLet = 'a constructor is declared with `let`: there is no value ' ++
+  'yet that it could change'
 let fnLet = 'a function of a type is declared with `let`: only ' ++
   '`var .name(...)`, which changes the value it is called on, is declared ' ++
   'with `var`'

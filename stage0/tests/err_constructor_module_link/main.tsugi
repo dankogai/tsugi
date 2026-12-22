@@ -1,0 +1,3 @@
+use { Sorted } from './sorted.tsugi'
+let r = Sorted^([2, 1])
+r^.xs = []

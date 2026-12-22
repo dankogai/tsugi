@@ -1,0 +1,2 @@
+trait T { let .f:I64 }
+extend T { let ::(n:I64):Self { self } }

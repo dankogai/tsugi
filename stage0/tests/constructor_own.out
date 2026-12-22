@@ -1,0 +1,14 @@
+0: Vector(x: 2.0, y: 0.0) Vector(x: 2.0, y: 0.0)
+1: some(Vector(x: 0.0, y: 1.0)) nil
+2: ok(Vector(x: 1.0, y: 4.0)) err('of nothing')
+3: Vector(x: 0.0, y: 0.0) Vector(x: 1.0, y: 2.0) Vector(x: 3.0, y: 1.0)
+4: Vector(x: 3.0, y: 1.0)
+5: some(Even(n: 4)) nil some(Even(n: 6)) nil
+6: Span(from: 0, to: 3) Span(from: 3, to: 5) Span(from: 1, to: 9)
+7: true
+8: circle(2.0) none some(right)
+9: some(5) [1, 1] (2.0+1.0.i)
+10: Box<Int64> Box<Int8>
+11: Box<Int8> some(Box(a: 'x', b: 'x'))
+12: 7
+13: Steps(n: 3, all: [3, 2, 1]) Steps(n: 2, all: [2, 1])

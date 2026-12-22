@@ -437,9 +437,11 @@ and that is all the access control there is. Levels between, `internal`,
 `fileprivate`, `protected`, each answer a question that a file and its
 `export`s already answer. A struct's fields are not hidden one by one: a
 type that should keep its inside to itself is one the file does not
-export, behind functions that it does. And since what is exported may have
-only exported types in its type, a file's own types cannot leak out
-through an inferred result.
+export, behind functions that it does. How one is made can be kept: a
+[constructor](struct.md#constructors) in place of the fields is the only way
+other files have, and none if it is not exported, and they change none of
+the fields. And since what is exported may have only exported types in its
+type, a file's own types cannot leak out through an inferred result.
 
 A module may be at a URL, as in a browser or Deno, and no registry or
 manifest stands between: the URL in the source is the whole of it. What

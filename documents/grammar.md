@@ -399,6 +399,7 @@ memberRest  = "." label [ typeParams ] params [ ":" type ] block
             | "." label ":" type ( block | "=" expr end | accessors )
             | [ "::" ] lowerName [ typeParams ] params [ ":" type ] block
             | "::" operatorName params [ ":" type ] block
+            | "::" [ typeParams ] params ":" type block
             | [ "::" ] lowerName [ ":" type ] "=" expr end
             | subscriptHead ( block | "=" expr end | accessors ) ;
 accessors   = "{" ( "get" block "set" block | "set" block "get" block ) "}" ;
@@ -409,6 +410,7 @@ accessors   = "{" ( "get" block "set" block | "set" block "get" block ) "}" ;
 | `let .name(...) { }`                | a function called on a value, which is `self` |
 | `var .name(...) { }`                | one that changes the value                 |
 | `let ::name(...) { }`               | a function of the type, `Type::name(...)`; `::` may be left out |
+| `let ::(...):Self { }`              | a [constructor](struct.md#constructors), `Type(label: value)` |
 | `let ::(infix ±)(a:Self, b:Self) { }` | the function of an operator              |
 | `let .name:T { }`, `let .name:T = e` | a property, worked out each time it is read |
 | `var .name:T { get { } set { } }`   | a property that can be assigned to; `set` has `newValue` |

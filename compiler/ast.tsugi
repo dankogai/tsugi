@@ -1406,6 +1406,9 @@ export struct FnDecl {
   ._cell:FnCell^,
   // `let ::(infix ±)(...)`: the function of an operator.
   .isOperator:Bool = false,
+  // `let ::(x:T, y:U):Self`: a constructor, which has no name of its own and
+  // is known by those of its parameters, `(x:y:)`.
+  .maker:Bool = false,
   // A function of a JavaScript module, which a file uses with this type:
   // `use { name(x:T):R as local } from './file.js'`. There is no body.
   .js:JSUse = JSUse(),

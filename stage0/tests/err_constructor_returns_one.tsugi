@@ -1,0 +1,2 @@
+struct Box<T> { .a:T, .b:T }
+extend Box<T> { let ::(n:I64):Box<I64> { Box(n, n) } }

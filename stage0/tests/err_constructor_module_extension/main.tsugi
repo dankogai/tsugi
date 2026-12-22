@@ -1,0 +1,2 @@
+use { Sorted } from './sorted.tsugi'
+extend Sorted { var .clear() { .xs = [] } }

@@ -437,8 +437,8 @@ The name of the type makes a value of it. There is no `new`.
 - `Name^(a, b)` makes one and a [link](#links) to it.
 - The form in braces is the same value written as a literal, always by
   name.
-- Only a struct is made by the name of its type; a value of a union is
-  made by one of its [choices](#unions).
+- Only a struct is made of its fields by the name of its type; a value of a
+  union is made by one of its [choices](#unions), or by a constructor.
 - `Name(label: x)`, a first value with a label, is `Name::fromLabel(x)`
   when the type has that function and no field `label`: the label, its
   first letter made upper case, after `from`. Any values after the first
@@ -455,6 +455,16 @@ The name of the type makes a value of it. There is no `new`.
   with labels may follow: `BigFloat(x, precision: 64)` is
   `BigFloat::from(x, precision: 64)`. With none of them a field is missing.
   It too gives what the function returns.
+- A type may have [constructors](struct.md#constructors) of its own,
+  `let ::(arg:F64, abs:F64):Self { ... }`. `Name(abs: r, arg: t)`, where every
+  value has a label, calls the one that takes all of them and lacks none, and
+  `Name()` one that needs nothing. One returns a `Self`, a `Self?` or a
+  `Result<Self, E>`. That one call could be of two of them, or of one and of
+  the fields or a function `from...`, is an error where they are declared.
+- A constructor whose parameters have the names of all the fields takes the
+  place of the fields, with labels and without. Only the file that declares the
+  struct may have it, and `Name { field: a }` is then for that file alone, and
+  so is changing a field of one: `p.x = v`, `p.xs[i] = v`, `p.xs.push(v)`.
 - Type arguments that are written are the function's, `Box<I8>(many: xs)`
   being `Box<I8>::fromMany(xs)`, and what is given has to fit them.
 
@@ -778,6 +788,7 @@ so a top-level `var` can be read and assigned inside one.
 let Type.name(param:Type, ...):Type { body }
 var Type.name(param:Type, ...):Type { body }
 let Type::name(param:Type, ...):Type { body }
+let Type::(param:Type, ...):Type { body }
 let Type.name:Type { body }
 let Type.name:Type = expr
 var Type.name:Type { get { body } set { body } }
@@ -800,6 +811,7 @@ extend Type {
   let .name(param:Type, ...):Type { body }
   var .name(param:Type, ...):Type { body }
   let ::name(param:Type, ...):Type { body }
+  let ::(param:Type, ...):Self { body }
   let .name:Type { body }
   let ([name:Type]):Type { body }
   let ::name = expr

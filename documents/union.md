@@ -392,6 +392,10 @@ let main() {
 A union whose choices hold nothing is better declared an `enum`, which
 is `Comparable` too without being told; see [type.md](type.md#enum).
 
+A union or an enum may have [constructors](struct.md#constructors), which its
+name calls: `let Shape::(radius:F64):Shape { .circle(radius) }` makes
+`Shape(radius: 2.0)` a circle.
+
 ## Subscripts
 
 A union may be given a [subscript](reference.md#subscripts), as any type

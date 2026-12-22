@@ -207,6 +207,11 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `let ::origin = Point(0, 0)`. Inside, `.x` is short for `self.x`,
   `::origin` for `Self::origin`, and `Self` is the type: `Self(1, 2)` makes
   a `Point`
+- [constructors](struct.md#constructors): `let ::(arg:F64, abs:F64):Self`
+  makes `Point(abs: 2.0, arg: 0.0)` one. A type may have several, told apart
+  by the names of their parameters; one may return a `Self?` or a `Result`;
+  and one with the names of all the fields takes their place, so that a struct
+  can check what it is made of, and no other file changes its fields
 - properties: `let Point.norm:I64 { .x * .x + .y * .y }`, or
   `let .norm:I64 { ... }` in an extension, is
   worked out at each read, `p.norm`, and cannot be assigned to.

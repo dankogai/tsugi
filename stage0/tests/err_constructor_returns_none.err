@@ -1,0 +1,1 @@
+err_constructor_returns_none.tsugi:2:8: error: a constructor of `P` returns a `Self`, a `Self?` or a `Result` of one, not Unit

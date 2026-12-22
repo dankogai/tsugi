@@ -1,0 +1,1 @@
+err_constructor_var.tsugi:2:12: error: a constructor is declared with `let`: there is no value yet that it could change

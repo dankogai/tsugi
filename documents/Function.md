@@ -712,6 +712,7 @@ let main() {
 | `let Type.name(a:A):R { ... }`       | a function called on a value           |
 | `var Type.name(a:A):R { ... }`       | the same, which changes the value      |
 | `let Type::name(a:A):R { ... }`      | a function of the type                 |
+| `let Type::(a:A):Type { ... }`       | a [constructor](struct.md#constructors), `Type(a: x)` |
 | `let Type.name:R { ... }`            | a property that is read                |
 | `var Type.name:R { get { } set { } }` | a property that is read and assigned  |
 | `let Type::name = value`             | a variable of the type; `var` likewise |

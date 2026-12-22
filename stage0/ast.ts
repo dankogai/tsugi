@@ -933,6 +933,9 @@ export type FnDecl = {
   prop?: boolean;
   // `let ::(infix ±)(...)`: the function of an operator.
   operator?: boolean;
+  // `let ::(x:T, y:U):Self`: a constructor, which has no name of its own and
+  // is known by those of its parameters, `(x:y:)`.
+  maker?: boolean;
   // The locals of the body, lambdas included, that are a `var` a lambda
   // captures: each is kept in a box, which the lambda shares (set by the
   // checker).

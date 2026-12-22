@@ -1,0 +1,1 @@
+err_constructor_var_parameter.tsugi:2:13: error: a constructor changes none of the caller's variables

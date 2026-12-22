@@ -1,0 +1,4 @@
+union S { .c(F64), .n }
+let S::(r:F64):S { .c(r) }
+let S::():S { .n }
+say(S(q: 2.0) == S())

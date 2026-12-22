@@ -71,6 +71,86 @@ let main() {
 In an [extension](#functions-and-properties) `Self` is the type, and makes
 one as its name does: `Self(.y, .x)`.
 
+## Constructors
+
+A type is given another way to make one by a function of it that has no
+name: `let ::(...):Self` in an extension, or `let Point::(...):Point` at the
+top of a file. It is known by the names of its parameters, and a call says by
+them which one it means, in any order.
+
+```typescript
+struct Point { .x:F64, .y:F64 }
+
+extend Point {
+  let ::(arg:F64, abs:F64):Self {
+    Self(abs * F64::cos(arg), abs * F64::sin(arg))
+  }
+  let ::(axis:Text):Self? {
+    match axis { "x" => Self(1.0, 0.0), "y" => Self(0.0, 1.0), _ => nil }
+  }
+}
+
+let main() {
+  say("0: ", Point(abs: 2.0, arg: 0.0))
+  say("1: ", Point(axis: "y"))
+  say("2: ", Point(axis: "z"))
+  say("3: ", Point(3.0, 4.0))
+}
+```
+
+```text
+0: Point(x: 2.0, y: 0.0)
+1: some(Point(x: 0.0, y: 1.0))
+2: nil
+3: Point(x: 3.0, y: 4.0)
+```
+
+- It returns a `Self`, or a `Self?` or a `Result<Self, E>` where not
+  everything makes one, and is always declared with `let`.
+- A type may have several, as long as no call could be of two of them, or of
+  one and of the fields or a function `from...`: that is an error where the
+  second is declared. The types of what is given do not tell them apart, only
+  the names do.
+- Its last parameters may have default values. None is variadic, since what
+  is variadic is given without a name, and none is declared `var`.
+- [Unions and enums](union.md) may have them too, and so may the types of the
+  library and those that are built in.
+- `export` is written before it as before any
+  [function of a type](reference.md#modules).
+- To make one of a value with no name, `Point(x)`, there is still `::from`.
+
+One whose parameters have the names of all the fields takes their place:
+`Even(4)` and `Even(n: 4)` both call it below, so it can look at what it is
+given. Its body makes the value with braces, which fill the fields themselves.
+
+```typescript
+struct Even { .n:I64 }
+
+extend Even {
+  let ::(n:I64):Self? { n % 2 == 0 ? Self { n: n } : nil }
+}
+
+let main() {
+  say("0: ", Even(4))
+  say("1: ", Even(n: 3))
+}
+```
+
+```text
+0: some(Even(n: 4))
+1: nil
+```
+
+- Only the file that declares the struct may do that, and then only that file
+  may write the braces, `Even { n: 3 }`.
+- Only that file may change a field of one either: `e.n = 3`, `e.xs.push(1)`
+  and `e.at.x = 0` are errors in any other, through a link and in an extension
+  too. Another file calls the functions and sets the properties that this one
+  gives the type, gives a `var` another value, `e = f`, and changes a copy.
+- If the constructor is not exported and the struct is, no other file can make
+  one but by the functions that the file exports.
+- With no names, what is given goes to its parameters in the order it has them.
+
 ## Defaults
 
 A field may have a default, and can then be left out. The default is

@@ -25,6 +25,18 @@ what does not fit its type arguments, as the last part of this says.
   if its pattern fits and what follows `if` is true, and otherwise the arms
   after it are tried. It covers nothing, so the arms without one must cover
   every value.
+- **Constructors**, functions of a type that have no name:
+  `let ::(arg:F64, abs:F64):Self { ... }` makes `Point(abs: 2.0, arg: 0.0)`
+  one.
+  - The names of the values, in any order, say which one is meant, so that a
+    type may have several. That a call could be of two is an error where they
+    are declared.
+  - One returns a `Self`, a `Self?` or a `Result<Self, E>`.
+  - One whose parameters have the names of all the fields takes their place, so
+    that a struct can check what it is made of. Only the file that declares the
+    struct may then write `Point { x: 1.0, y: 2.0 }` or change a field of one,
+    `p.x = 3.0`.
+  - Structs, unions, enums, and the types of the library may have them.
 - **`Self(x, y)` and `Self { x: 1 }`** make a value of the type that is
   extended, as its name does, `let .flip():Self { Self(.y, .x) }`.
 

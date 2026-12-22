@@ -1,0 +1,2 @@
+use { Key } from './even.tsugi'
+say(Key(3))

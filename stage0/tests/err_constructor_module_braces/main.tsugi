@@ -1,0 +1,2 @@
+use { Even } from './even.tsugi'
+say(Even { n: 3 })

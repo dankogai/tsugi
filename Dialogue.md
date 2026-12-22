@@ -2535,3 +2535,10 @@ the program it called refused was right once written `await f()`. The fault
 was there, only narrower: a choice written before an `await`, not around it.
 `let Point(x, y) = p` is a `match` for each name, so that it has the rules and
 the messages of the patterns of 0.4.4.
+
+"Release 0.4.5", on the same day as 0.4.4: small, and asking no program to
+change. The slides were made again, and the tour is as it was.
+
+"Remove .key since keynote can open .pptx and it is a waste of time for you to
+fiddle with keynote just for that. No more .key from next release on." It had
+hung while the release was made. The slides are a `.pptx` and a `.pdf` now.

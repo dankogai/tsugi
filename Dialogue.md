@@ -2520,3 +2520,9 @@ bound round to one float, that is the answer, and if not, as for some one text
 in two hundred, the long way decides. 600,000 texts, half of them beside the
 middle of two floats, were read as exact fractions have them, as `Float64`
 and as `Float32`.
+
+"Release 0.4.4": a release that asks no program to change, of the three
+things the plan had, a `match` covered however deep its patterns, a struct
+taken apart as it is made, and a long float read fast. The slides were made
+again, and the tour in each language has the new paragraph on struct
+patterns.

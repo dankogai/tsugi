@@ -668,7 +668,7 @@ sh bootstrap/test.sh
 ```
 
 - **Needs**: wasmtime; Deno, Node or Bun for `--js`
-- **Status**: 0.4.3, so anything may still change
+- **Status**: 0.4.4, so anything may still change
 - **To read first**: `documents/tour.md`
 - **In VS Code**: `editors/vscode`, syntax coloring
 - **License**: MIT

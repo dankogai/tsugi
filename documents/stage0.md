@@ -436,6 +436,12 @@ type of what is matched. A choice's full name is `Type.name`, so two
 unions can share a name. `nil` is a choice like any other, of the union
 that is wanted or else of core's `Nil`.
 
+The default value of a parameter is a hidden function that takes nothing,
+which the checker calls where the argument is left out. For a closure in a
+body it is a closure too, that a hidden `let` before it names, so that it may
+use what is there. What a call may ask of a closure, its names, defaults and
+mark, is kept with the `let` that names it, and not in its type.
+
 A variadic parameter is likewise a parameter of `[T]` with a mark, and
 the checker makes one array literal of the arguments left for it where
 the function is called by name; an extension's function must carry the

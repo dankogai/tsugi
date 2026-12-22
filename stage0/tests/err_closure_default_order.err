@@ -1,0 +1,1 @@
+err_closure_default_order.tsugi:1:23: error: `y` follows a parameter with a default value, and needs one too

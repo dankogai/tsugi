@@ -1,0 +1,1 @@
+err_closure_default_result.tsugi:1:12: error: only a closure that a `let` names has default values

@@ -1,0 +1,55 @@
+// Default values and variadic parameters of closures that a `let` names.
+
+struct P { .x:I64 }
+extend P {
+  let ::scale = { (n:I64, by:I64 = 2) in n * by }
+  let ::many = { (ps:P...) in ps.count }
+  let .f(k:I64):I64 {
+    let g = { (a:I64, b:I64 = .x + k) in a * b }
+    g(10) + g(b: 1, a: 1)
+  }
+}
+let each<T:Equatable>(xs:[T], d:T):I64 {
+  let same = { (x:T, y:T = d) in x == y }
+  var n = 0
+  for x in xs { if same(x) { n += 1 } }
+  n
+}
+let fib = { (n:I64, a:I64 = 0, b:I64 = 1):I64 in
+  if n == 0 { a } else { fib(n - 1, b, a + b) }
+}
+let depth = { (n:I64, step:I64 = 1):I64 in
+  if n <= 0 { 0 } else { 1 + depth(n - 2) }
+}
+say(P::scale(5)); say(P::scale(5, 5)); say(P::many(P(1), P(2)))
+say(P(3).f(4))
+say(each([1, 2, 1], 1))
+say(fib(20)); say(depth(6))
+for i in 0 ..< 2 {
+  let f = { (x:I64, y:I64 = i * 10) in x + y }
+  say(f(1))
+}
+let opt = { (x:I64, y:I64? = nil, zs:[I64] = []) in x + (y ?? 7) + zs.count }
+say(opt(1)); say(opt(1, 2)); say(opt(1, zs: [1, 1]))
+let fnd = { (x:I64, f:(I64):I64 = { $0 * 2 }) in f(x) }
+say(fnd(4)); say(fnd(4) { $0 + 1 }); say(fnd(4, { n in n }))
+
+// In a body a default sees what is there, and is worked out at each call
+// that leaves the argument out.
+let main() {
+  let k = 3
+  var calls = 0
+  let f = { (x:I64, y:I64 = k, z:I64 = { calls += 1; calls }()) in
+    x * 100 + y * 10 + z
+  }
+  say(f(1)); say(f(1, 2)); say(f(1, z:9)); say(f(1, 2, 3))
+  let k = 7
+  say(f(0))
+  let g(n:I64, acc:I64 = 1):I64 { if n == 0 { acc } else { g(n - 1, acc * n) } }
+  say(g(5)); say(g(acc:2, n:3))
+  let sum = { (xs:I64...) in xs.reduce(0) { $0 + $1 } }
+  say(sum()); say(sum(1, 2, 3)); say(sum(...[4, 5], 6))
+  let h(a:I64, bs:Bytes...):I64 { a + bs.count }
+  say(h(1)); say(h(1, 'a', 'b'))
+}
+main()

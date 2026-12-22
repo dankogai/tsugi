@@ -1,0 +1,4 @@
+let f = { (xs:I64...) in xs.count }
+let g = f
+say(g([1, 2]))
+say(f([1, 2]))

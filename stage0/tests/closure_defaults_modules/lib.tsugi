@@ -1,0 +1,3 @@
+let base = 100
+export let add = { (x:I64, y:I64 = base) in x + y }
+export let count = { (xs:I64...) in xs.count }

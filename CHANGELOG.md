@@ -5,6 +5,27 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.4.6, not released yet
+
+No program has to be changed.
+
+### Added
+
+- **A closure that a `let` names is called as a declared function is.** After
+  `let f = { (x:F64, y:F64 = 4.0) in sqrt(x * x + y * y) }`:
+  - its arguments may be given by name, `f(y: 4.0, x: 3.0)`;
+  - its last parameters may have default values, `f(3.0)`, which in a body
+    may use what is there;
+  - its last one may be variadic, `let sum = { (xs:I64...) in ... }`.
+
+  So may those of a function declared with `let` in a body. Only a generic
+  function still has to be declared at the top of a file or for a type.
+
+### Fixed
+
+- An argument given by name to a function that has no parameters is said to
+  be that, `` `f` has no parameter `x` ``.
+
 ## 0.4.5, 2026-12-22
 
 No program has to be changed.

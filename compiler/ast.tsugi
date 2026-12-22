@@ -1176,6 +1176,10 @@ export struct LambdaParam {
   .ann:TypeExpr?,
   .local:Bytes = '',
   .mut:Bool = false,
+  // As a declared function's, of a closure that a `let` names. In a body
+  // `default` is a hidden local.
+  .variadic:Bool = false,
+  .default:Bytes = '',
 }
 
 export struct Capture { .local:Bytes, .ty:Type }
@@ -1536,6 +1540,7 @@ export struct GlobalDecl {
 
 // `exported` and `local`: as a function's.
 // `member`: declared in an `extend`, or as `let Type::name`: the type's.
+// `takes`: of a `late` one, the `takesOf` of the value it is given.
 export struct GlobalCell {
   .name:Bytes,
   .ty:Type?,
@@ -1543,6 +1548,7 @@ export struct GlobalCell {
   .exported:Bool = false,
   .local:Bool = false,
   .member:Bool = false,
+  .takes:Takes? = nil,
 }
 
 export let globalDecl(
@@ -1557,6 +1563,7 @@ export let globalDecl(
   result:Bool = false,
   late:Bool = false,
   callsMain:Bool = false,
+  takes:Takes? = nil,
 ):GlobalDecl {
   GlobalDecl(
     short,
@@ -1569,7 +1576,7 @@ export let globalDecl(
     result,
     late,
     callsMain,
-    GlobalCell^(name, nil, nil),
+    GlobalCell^(name: name, ty: nil, selfTy: nil, takes: takes),
   )
 }
 
@@ -1587,6 +1594,7 @@ export extend GlobalDecl {
   }
   let .member:Bool { ._cell^.member }
   let .asMember() { ._cell^.member = true }
+  let .takes:Takes? { ._cell^.takes }
 }
 
 // `id`: the module that `name` is to the file: see `moduleAt`.
@@ -1697,5 +1705,33 @@ export let endsNil(e:Expr):Bool {
       }
       false
     }
+  }
+}
+
+// What a call may ask of a function beside the types of its parameters:
+// their `names`, if they are known, the `defaults` of the last ones, each a
+// hidden function, and whether it is `variadic`.
+export struct Takes {
+  .names:[Bytes]?,
+  .defaults:[Bytes] = [],
+  .variadic:Bool = false,
+}
+
+// That of `e`, if it is a closure that names its parameters, for the `let`
+// whose value it is. It is the variable's and no part of its type, so a
+// `var`, which may be given another function, has none.
+export let takesOf(e:Expr):Takes? {
+  match e.node {
+    .lambdaExpr(params: params, implicit: implicit) => {
+      if implicit { return nil }
+      var given = false
+      for p in params { if p.default != '' { given = true } }
+      .some(Takes {
+        names: params.map { $0.name },
+        defaults: if given { params.map { $0.default } } else { [] },
+        variadic: params.count > 0 && params[params.count - 1].variadic,
+      })
+    }
+    _ => nil,
   }
 }

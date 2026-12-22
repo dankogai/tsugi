@@ -387,9 +387,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `let gcd(var a:I64, var b:I64):I64 { ... }`
 - the last parameters may have default values,
   `let greet(name:Text, greeting:Text = "hello")`, and a call may
-  leave them out: `greet("tsugi")`
+  leave them out: `greet("tsugi")`. So may those of a closure that a `let`
+  names, `let f = { (x:F64, y:F64 = 4.0) in ... }`, which may also be
+  variadic
 - an argument may be given by the name of its parameter, and then in any
-  order: `greet(greeting: "hi", name: "tsugi")`
+  order: `greet(greeting: "hi", name: "tsugi")`. A closure that a `let`
+  names takes them too: `let f = { a, b in a - b }` and `f(b: 1, a: 5)`
   Declared functions (generic ones too) can be passed by name. A name
   is always the function and `()` always the call: `print` is a value,
   `Point::norm` is the function taking a point, and `p.norm` is that

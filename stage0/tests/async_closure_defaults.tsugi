@@ -1,0 +1,16 @@
+// Those of closures that wait, or are made after an `await`.
+async let later(n:I64):I64 { n }
+async let inside():I64 {
+  let k = await later(5)
+  let f = { (a:I64, b:I64 = k):I64 in a * b }
+  let g = async { (a:I64, b:I64 = k + 1):I64 in await later(a) * b }
+  let n = await later(3)
+  f(await later(n)) + await g(1) + await g(1, await later(0))
+}
+let af = async { (x:I64, y:I64 = 2, z:I64 = 3):I64 in await later(x) + y * z }
+let av = async { (xs:I64...):I64 in await later(xs.count) }
+say(await af(1)); say(await af(1, z: await later(4))); say(await av(1, 2, 3))
+let late = { (x:I64, y:I64 = 9) in x + y }
+let lots = { (xs:I64...) in xs.count }
+say(late(1)); say(lots(1, 2)); say(late(await later(1)))
+say(await inside())

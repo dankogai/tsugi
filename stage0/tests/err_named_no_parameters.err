@@ -1,0 +1,1 @@
+err_named_no_parameters.tsugi:2:10: error: `f` has no parameter `x`

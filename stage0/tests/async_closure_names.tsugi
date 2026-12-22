@@ -1,0 +1,17 @@
+// Arguments by name of a closure that waits, of one made after an `await`,
+// and beside one.
+let sub = async { (x:I64, y:I64):I64 in x - y }
+async let later(n:I64):I64 { n }
+
+async let inside():I64 {
+  let f = { (a:I64, b:I64):I64 in a * b - a }
+  let n = await later(3)
+  f(b: await later(n), a: 7)
+}
+
+say(await sub(y: await later(3), x: 10))
+let after = { (x:I64, y:I64):I64 in x - y }
+say(after(y: await later(3), x: 20))
+let show() { say(after(y: 1, x: 2)) }
+show()
+say(await inside())

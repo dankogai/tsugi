@@ -189,7 +189,7 @@ export function dump(program: Program): string {
           line(
             d,
             "param " + p.name + " " + at(p.pos) + note("local", p.local) +
-              (p.mut ? " var" : ""),
+              (p.variadic ? " variadic" : "") + (p.mut ? " var" : ""),
           );
           if (p.ann !== undefined) type(p.ann, d + 1, "");
         }

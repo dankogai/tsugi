@@ -1,0 +1,1 @@
+err_closure_default_await.tsugi:2:40: error: `await` is for an `async` function: `async let name() { ... }`, or a closure, `async { ... }`

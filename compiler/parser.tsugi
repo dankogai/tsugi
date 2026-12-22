@@ -465,6 +465,17 @@ let stringOf(pos:ast.Pos, utf8:ast.Expr):ast.Expr {
 
 // An expression as a statement. `semi` is false for one that ended at its
 // own `}` and had the next statement after it on the same line.
+let lambdaParam(p:ast.Param):ast.LambdaParam {
+  ast.LambdaParam {
+    name: p.name,
+    pos: p.pos,
+    ann: .some(p.ty),
+    mut: p.mut,
+    variadic: p.variadic,
+    default: p.default,
+  }
+}
+
 let statement(e:ast.Expr, semi:Bool):ast.Stmt {
   ast.stmt(pos: e.pos, node: .exprStmt(e: e, semi: semi))
 }
@@ -620,6 +631,51 @@ struct SubscriptHead {
   .ret:ast.TypeExpr,
 }
 
+// Whose parameters are read. Its function may give them default values,
+// `name:T = value`, and a variadic last one, `name:T...`. A default is a
+// hidden function that takes nothing. That of a declared function, or of a
+// closure at the top of a file, is a function there, and sees what the top of
+// the file sees. `inBody` it is a closure that a hidden `let` before the
+// function names, and sees what is there. It never sees another parameter.
+// `why` says why there are no default values; `only`, why neither, as "only a
+// closure that a `let` names", which has them.
+struct Taker {
+  .name:Bytes = '',
+  .tparams:[ast.TypeParam] = [],
+  .inBody:Bool = false,
+  .why:Bytes = '',
+  .only:Bytes = '',
+}
+
+let onlyLet = 'only a closure that a `let` names'
+
+// A variadic parameter is the last one, and so are those with a default: an
+// argument left out is one at the end.
+let lastOnes(ps:[ast.Param]) {
+  for n in 0 ..< ps.count - 1 {
+    if ps[n].variadic {
+      ast.fail(ps[n].pos, 'a variadic parameter must be the last one')
+    }
+  }
+  var begun = false
+  for p in ps {
+    if p.default != '' {
+      begun = true
+    } else if begun && p.variadic {
+      ast.fail(
+        p.pos,
+        'a variadic parameter cannot follow one with a default value',
+      )
+    } else if begun {
+      ast.fail(
+        p.pos,
+        '`' ++ p.name ++ '` follows a parameter with a default value, ' ++
+          'and needs one too',
+      )
+    }
+  }
+}
+
 struct Parser {
   .toks:[lexer.Tok],
   .modName:Bytes,
@@ -629,6 +685,14 @@ struct Parser {
   // The operators of the modules this one uses, and its own.
   .table:Table = Table(),
   .quiet:I64 = 0,
+  // The `let` whose value begins at the token `valueAt`: a closure that is
+  // there may have what `taker` allows, and `given` is the first of it, with
+  // what `onlyLet` says of it.
+  .valueAt:I64 = -1,
+  .taker:Taker = Taker(),
+  .given:(ast.Pos, Bytes)? = nil,
+  // The hidden `let`s that go before the one being read.
+  .hidden:[ast.Stmt] = [],
   // We are in the condition of an `if` or `while`, or the value a `match`
   // or `for` goes over, where a `{` begins the body and not a closure
   // handed to a call. Parentheses, brackets and braces end that.
@@ -1238,16 +1302,82 @@ extend Parser {
     false
   }
 
-  // `owner` is the declared function whose parameters these are, which
-  // can give them default values, `name:T = value`, and `tparams` its
-  // type parameters; or else `why` says why they have none. A default is
-  // a hidden function that takes nothing: it sees what the top of the
-  // file sees, and no other parameter.
-  var .params(
-    owner:Bytes,
-    tparams:[ast.TypeParam],
-    why:Bytes,
-  ):[ast.Param] {
+  // What follows the name `p` of a parameter and its type `of`: a default
+  // value, or the mark of a variadic one.
+  var .paramRest(
+    owner:Taker,
+    p:lexer.Tok,
+    mut:Bool,
+    of:ast.TypeExpr,
+  ):ast.Param {
+    if .isOp('=') {
+      let pos = .next().pos
+      if owner.why != '' { ast.fail(pos, owner.why) }
+      if owner.only != '' { ast.fail(pos, owner.only ++ ' has default values') }
+      if mut {
+        ast.fail(
+          pos,
+          'a parameter declared `var` is the caller\'s variable, and has ' ++
+            'no default',
+        )
+      }
+      let wasAsync = .inAsync
+      if owner.inBody { .inAsync = false }
+      let value = .expr()
+      .inAsync = wasAsync
+      // The place keeps apart the functions of one name that types have.
+      let short = owner.name ++ '%' ++ p.pos.line.toText().bytes ++ '.' ++
+        p.pos.col.toText().bytes ++ '%default.' ++ p.text
+      let body = expression(pos, .blockExpr(stmts: [], tail: .some(value)))
+      if owner.inBody {
+        let node = ast.StmtNode.letStmt(
+          name: short,
+          ann: nil,
+          init: expression(
+            pos,
+            .lambdaExpr(params: [], ret: .some(of), body: body),
+          ),
+          mut: false,
+        )
+        .hidden.push(ast.stmt(pos: pos, node: node))
+        return ast.Param { name: p.text, pos: p.pos, ty: of, default: short }
+      }
+      let full = ast.qualify(.modName, short)
+      let tparams = .extending ++ owner.tparams
+      .program.fns.push(ast.fnDecl(
+        name: full,
+        short: short,
+        mod: .mod,
+        pos: pos,
+        tparams: tparams.filter { ast.mentions(of, $0.name) },
+        params: [],
+        ret: .some(of),
+        body: body,
+        takesSelf: false,
+      ))
+      return ast.Param { name: p.text, pos: p.pos, ty: of, default: full }
+    }
+    if !.accept('...') {
+      return ast.Param { name: p.text, pos: p.pos, ty: of, mut: mut }
+    }
+    if owner.only != '' { ast.fail(p.pos, owner.only ++ ' is variadic') }
+    if mut {
+      ast.fail(
+        .peek(-1).pos,
+        'a variadic parameter is an array the call makes, and is not ' ++
+          'declared `var`',
+      )
+    }
+    if .isOp('=') {
+      ast.fail(.tok().pos, 'a variadic parameter has no default: it is empty')
+    }
+    // `zs:T...` is a `[T]` of the arguments that follow the others.
+    let ty = ast.TypeExpr.namedType(pos: p.pos, name: 'Array', args: [of])
+    ast.Param { name: p.text, pos: p.pos, ty: ty, variadic: true }
+  }
+
+  // The parameters of a declared function, or of one that is a value.
+  var .params(owner:Taker):[ast.Param] {
     var ps:[ast.Param] = []
     .op('(')
     .quiet += 1
@@ -1263,87 +1393,12 @@ extend Parser {
       let p = .expect(.lower, 'a parameter name')
       .op(':')
       let of = .typeExpr()
-      if .isOp('=') {
-        let pos = .next().pos
-        if why != '' { ast.fail(pos, why) }
-        if mut {
-          ast.fail(
-            pos,
-            'a parameter declared `var` is the caller\'s variable, and has ' ++
-              'no default',
-          )
-        }
-        let value = .expr()
-        // The place keeps apart the functions of one name that types have.
-        let short = owner ++ '%' ++ p.pos.line.toText().bytes ++ '.' ++
-          p.pos.col.toText().bytes ++ '%default.' ++ p.text
-        let full = ast.qualify(.modName, short)
-        .program.fns.push(ast.fnDecl(
-          name: full,
-          short: short,
-          mod: .mod,
-          pos: pos,
-          tparams: (.extending ++ tparams).filter { ast.mentions(of, $0.name) },
-          params: [],
-          ret: .some(of),
-          body: expression(pos, .blockExpr(stmts: [], tail: .some(value))),
-          takesSelf: false,
-        ))
-        ps.push(ast.Param {
-          name: p.text,
-          pos: p.pos,
-          ty: of,
-          mut: mut,
-          default: full,
-        })
-      } else if .accept('...') {
-        if mut {
-          ast.fail(
-            .peek(-1).pos,
-            'a variadic parameter is an array the call makes, and is not ' ++
-              'declared `var`',
-          )
-        }
-        if .isOp('=') {
-          ast.fail(
-            .tok().pos,
-            'a variadic parameter has no default: it is empty',
-          )
-        }
-        // `zs:T...` is a `[T]` of the arguments that follow the others.
-        let ty = ast.TypeExpr.namedType(pos: p.pos, name: 'Array', args: [of])
-        ps.push(ast.Param(p.text, p.pos, ty, '', true, mut))
-      } else {
-        ps.push(ast.Param { name: p.text, pos: p.pos, ty: of, mut: mut })
-      }
+      ps.push(.paramRest(owner, p, mut, of))
       if !.accept(',') { break }
     }
     .quiet -= 1
     .op(')')
-    for n in 0 ..< ps.count - 1 {
-      if ps[n].variadic {
-        ast.fail(ps[n].pos, 'a variadic parameter must be the last one')
-      }
-    }
-    // An argument left out is one at the end, so the parameters with a
-    // default are the last ones.
-    var begun = false
-    for p in ps {
-      if p.default != '' {
-        begun = true
-      } else if begun && p.variadic {
-        ast.fail(
-          p.pos,
-          'a variadic parameter cannot follow one with a default value',
-        )
-      } else if begun {
-        ast.fail(
-          p.pos,
-          '`' ++ p.name ++ '` follows a parameter with a default value, ' ++
-            'and needs one too',
-        )
-      }
-    }
+    lastOnes(ps)
     ps
   }
 
@@ -1374,7 +1429,7 @@ extend Parser {
     let isAsync = .asyncOn
     .asyncOn = false
     let tparams = .typeParams()
-    var ps = .params(name.text, tparams, '')
+    var ps = .params(Taker { name: name.text, tparams: tparams })
     if isAsync {
       for p in ps {
         if p.mut { noVarParam(p.pos) }
@@ -1503,7 +1558,7 @@ extend Parser {
 
   // `(params):Ret { body }` after `let name` in a block, or after
   // `var name` anywhere: a function value that the variable holds.
-  var .fnValue(pos:ast.Pos, name:Bytes):ast.Expr {
+  var .fnValue(pos:ast.Pos, name:Bytes, inBody:Bool = false):ast.Expr {
     if .isOp('<') {
       ast.fail(
         .tok().pos,
@@ -1512,22 +1567,12 @@ extend Parser {
       )
     }
     var params:[ast.LambdaParam] = []
-    let valueOnly = 'only a function declared at the top of a file or in ' ++
-      'an extension has default values'
-    for p in .params('', [], valueOnly) {
-      if p.variadic {
-        ast.fail(
-          p.pos,
-          'only a function declared at the top of a file is variadic',
-        )
-      }
-      params.push(ast.LambdaParam {
-        name: p.name,
-        pos: p.pos,
-        ann: .some(p.ty),
-        mut: p.mut,
-      })
+    let taker = if name != '' && inBody {
+      Taker { name: name, inBody: true }
+    } else {
+      Taker { only: 'only a function declared with `let`' }
     }
+    for p in .params(taker) { params.push(lambdaParam(p)) }
     let isAsync = .asyncOn
     .asyncOn = false
     if isAsync {
@@ -1605,6 +1650,8 @@ extend Parser {
   // parameters are `$0`, `$1` and so on, as many as the body uses.
   var .closure(isAsync:Bool = false):ast.Expr {
     let pos = .tok().pos
+    let mine = .valueAt == (if isAsync { .i - 1 } else { .i })
+    let taker = if mine { .taker } else { Taker { only: onlyLet } }
     let head = .closureHead(.i + 1)
     .i += 1
     let wasAsync = .inAsync
@@ -1637,9 +1684,34 @@ extend Parser {
       params = .list('(', ')', {
         let mut = .paramWord()
         let p = .expect(.lower, 'a parameter name')
-        let ann = if .accept(':') { Option.some(.typeExpr()) } else { nil }
-        ast.LambdaParam { name: p.text, pos: p.pos, ann: ann, mut: mut }
+        if !.accept(':') {
+          if .isOp('=') {
+            ast.fail(
+              .tok().pos,
+              'a parameter with a default value is given its type: `' ++
+                p.text ++ ':T = value`',
+            )
+          }
+          ast.LambdaParam { name: p.text, pos: p.pos, ann: nil, mut: mut }
+        } else {
+          let made = .paramRest(taker, p, mut, .typeExpr())
+          if !present(.given) {
+            if made.default != '' {
+              .given = .some((p.pos, ' has default values'))
+            } else if made.variadic {
+              .given = .some((p.pos, ' is variadic'))
+            }
+          }
+          lambdaParam(made)
+        }
       })
+      lastOnes(params.map { p in ast.Param {
+        name: p.name,
+        pos: p.pos,
+        ty: .namedType(pos: p.pos, name: ''),
+        variadic: p.variadic,
+        default: p.default,
+      } })
       if .accept(':') { ret = .some(.typeExpr()) }
     } else {
       while true {
@@ -1918,12 +1990,10 @@ extend Parser {
         // of an operator, or of `+` and the rest for the method it is.
         if settable { ast.fail(kw.pos, fnLet) }
         let named = .operatorNamed()
-        var ps = .params(
-          '',
-          [],
-          'a trait asks for no default values: the function that keeps ' ++
-            'the promise may give them',
-        )
+        var ps = .params(Taker {
+          why: 'a trait asks for no default values: the function that ' ++
+            'keeps the promise may give them',
+        })
         var takesSelf = false
         if let p = .operatorParams(named, ps) {
           ps[0] = selfParam(p.pos)
@@ -1948,12 +2018,10 @@ extend Parser {
         // `let .name(...)` is called on a value and `let ::name(...)` on
         // the type; `var .name(...)` changes the value.
         if settable && !dotted { ast.fail(kw.pos, fnLet) }
-        var ps = .params(
-          '',
-          [],
-          'a trait asks for no default values: the function that keeps ' ++
-            'the promise may give them',
-        )
+        var ps = .params(Taker {
+          why: 'a trait asks for no default values: the function that ' ++
+            'keeps the promise may give them',
+        })
         if dotted { ps = [selfParam(m.pos, settable)] ++ ps }
         let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
         .end()
@@ -2127,11 +2195,9 @@ extend Parser {
         if t.kind != .lower {
           ast.fail(t.pos, 'a function has a name that begins in lower case')
         }
-        let ps = .params(
-          '',
-          [],
-          'a function of a JavaScript module has no defaults',
-        )
+        let ps = .params(Taker {
+          why: 'a function of a JavaScript module has no defaults',
+        })
         for p in ps {
           if p.variadic || p.mut {
             let what = if p.variadic { 'variadic' } else { '`var`' }
@@ -2905,9 +2971,9 @@ extend Parser {
     SubscriptHead { key: key, ty: ty, text: text, ret: ret }
   }
 
-  // `let name = value` or `var name: Type = value`, in a block or at the
-  // top of a file.
-  var .letDecl(kw:lexer.Tok):ast.GlobalDecl {
+  // `let name = value` or `var name: Type = value`, in a block, `inBody`, or
+  // at the top of a file.
+  var .letDecl(kw:lexer.Tok, inBody:Bool = false):ast.GlobalDecl {
     let mut = kw.text == 'var'
     let pos = kw.pos
     let name = .expect(.lower, 'a variable name').text
@@ -2926,7 +2992,21 @@ extend Parser {
     }
     let ann = if .accept(':') { Option.some(.typeExpr()) } else { nil }
     .op('=')
+    if !mut && !optional {
+      .valueAt = .i
+      .taker = Taker { name: name, inBody: inBody }
+    }
+    let outer = .given
+    .given = nil
     let value = .expr()
+    // `let n = { (x:I64 = 1) in x }()` names what the closure returns.
+    if let .some((at, what)) = .given {
+      match value.node {
+        .lambdaExpr => {}
+        _ => ast.fail(at, onlyLet ++ what),
+      }
+    }
+    .given = outer
     let init = if optional {
       expression(value.pos, .ctorExpr(
         name: 'some',
@@ -3013,6 +3093,8 @@ extend Parser {
         // `let name(x:T):R { ... }` is `let name = { (x:T):R in ... }`.
         let kw = .next()
         let name = .next()
+        let outer = .hidden
+        .hidden = []
         let node = ast.StmtNode.letStmt(
           name: name.text,
           ann: nil,
@@ -3020,14 +3102,21 @@ extend Parser {
           init: .fnValue(
             name.pos,
             if kw.text == 'let' { name.text } else { '' },
+            true,
           ),
           mut: kw.text == 'var',
         )
+        stmts ++= .hidden
+        .hidden = outer
         stmts.push(ast.stmt(pos: kw.pos, node: node))
         continue
       }
       if .isKw('let') || .isKw('var') {
-        let d = .letDecl(.next())
+        let outer = .hidden
+        .hidden = []
+        let d = .letDecl(.next(), true)
+        stmts ++= .hidden
+        .hidden = outer
         let node = ast.StmtNode.letStmt(
           name: d.short,
           ann: d.ann,

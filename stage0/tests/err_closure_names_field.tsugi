@@ -1,0 +1,3 @@
+struct S { .f:(I64):I64 }
+let s = S({ (x:I64):I64 in x })
+say((s.f)(x: 1))

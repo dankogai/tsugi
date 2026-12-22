@@ -179,6 +179,8 @@ export struct GlobalInfo {
   .mut:Bool,
   .ready:Bool,
   .grown:Bool^,
+  // What a call may ask of the closure that a `let` names.
+  .takes:ast.Takes?,
 }
 
 // `typealias Name<T> = Type`. `found` is shared by every copy, so that
@@ -252,6 +254,8 @@ struct Binding {
   .own:Bool = false,
   // Declared by a `let` or `var` statement.
   .stated:Bool = false,
+  // What a call may ask of the closure that a `let` names.
+  .takes:ast.Takes? = nil,
 }
 
 struct Scope { .level:I64, .vars:[Bytes:Binding] = [:] }
@@ -2009,6 +2013,7 @@ export let checkMore(
       mut: g.mut,
       ready: false,
       grown: false^,
+      takes: if g.mut { nil } else { g.takes ?? ast.takesOf(g.init) },
     }
     if g.local && keeps(g.mod) { info.local[g.name] = g.mod.name }
   }
@@ -3953,6 +3958,132 @@ let stripped(t:ast.Type):ast.Type {
   u
 }
 
+// The arguments `args` of a call of `shown`, as many as it has parameters,
+// `count`, and in their order. `labels` has the names they are given, '' for
+// none. The first `skip` are there already, have no labels and are not
+// counted among the arguments in messages.
+let arranged(
+  pos:ast.Pos,
+  shown:Bytes,
+  f:ast.Takes,
+  count:I64,
+  args:[ast.Expr],
+  labels:[Bytes],
+  skip:I64,
+):[ast.Expr] {
+  var least = count
+  for n in 0 ..< f.defaults.count {
+    if f.defaults[n] != '' && n < least { least = n }
+  }
+  var takes = '`' ++ shown ++ '` takes '
+  if least < count { takes ++= (least - skip).toText().bytes ++ ' to ' }
+  takes ++= (count - skip).toText().bytes ++ ' argument(s), found ' ++
+    (args.count - skip).toText().bytes
+  // A call of the hidden function that makes a default value.
+  let made = { (name:Bytes):ast.Expr in
+    let callee = variable(pos, name)
+    ast.expr(pos: pos, node: .callExpr(callee: callee, args: []))
+  }
+  if firstNamed(labels) >= 0 {
+    if let names = f.names {
+      // Arguments given by name go to the parameters of those names, in
+      // whatever order. Those before the first name go to the first
+      // parameters, and those after the last, a closure that follows the
+      // call, to the parameters still left. What is then left takes its
+      // default value.
+      if f.variadic {
+        ast.fail(
+          pos,
+          '`' ++ shown ++ '` takes any number of arguments, and none by name',
+        )
+      }
+      var slots:[ast.Expr?] = []
+      for n in 0 ..< count {
+        slots.push(if n < skip { .some(args[n]) } else { nil })
+      }
+      var rest:[ast.Expr] = []
+      var named = false
+      for n in skip ..< args.count {
+        let at = n - skip
+        let label = if at < labels.count { labels[at] } else { '' }
+        let arg = args[n]
+        if label == '' {
+          if named {
+            rest.push(arg)
+          } else if n < slots.count {
+            slots[n] = .some(arg)
+          } else {
+            ast.fail(pos, takes)
+          }
+          continue
+        }
+        named = true
+        var to = -1
+        for k in skip ..< names.count {
+          if to < 0 && names[k] == label { to = k }
+        }
+        if to < 0 {
+          ast.fail(
+            arg.pos,
+            '`' ++ shown ++ '` has no parameter `' ++ label ++ '`',
+          )
+        }
+        if present(slots[to]) {
+          ast.fail(arg.pos, '`' ++ label ++ '` is given twice')
+        }
+        slots[to] = .some(arg)
+      }
+      for arg in rest {
+        var at = -1
+        for k in 0 ..< slots.count {
+          if at < 0 && !present(slots[k]) { at = k }
+        }
+        if at < 0 { ast.fail(pos, takes) }
+        slots[at] = .some(arg)
+      }
+      var given:[ast.Expr] = []
+      for n in 0 ..< slots.count {
+        if let arg = slots[n] {
+          given.push(arg)
+        } else if n < f.defaults.count && f.defaults[n] != '' {
+          given.push(made(f.defaults[n]))
+        } else {
+          ast.fail(
+            pos,
+            '`' ++ shown ++ '` is given no `' ++ names[n] ++ '`',
+          )
+        }
+      }
+      return given
+    }
+  }
+  if f.defaults.count > 0 && args.count != count {
+    // The arguments left out, the last ones, take their default values.
+    if args.count < least || args.count > count { ast.fail(pos, takes) }
+    var given = args.slice(0, args.count)
+    for n in args.count ..< count { given.push(made(f.defaults[n])) }
+    return given
+  }
+  if f.variadic {
+    // The arguments past the other parameters make one array.
+    let own = count - 1
+    if args.count < own {
+      ast.fail(
+        pos,
+        '`' ++ shown ++ '` takes ' ++ (own - skip).toText().bytes ++
+          ' or more argument(s), found ' ++
+          (args.count - skip).toText().bytes,
+      )
+    }
+    let rest = args.slice(own, args.count)
+    let at = if rest.count > 0 { rest[0].pos } else { pos }
+    var given = args.slice(0, own)
+    given.push(ast.expr(pos: at, node: .arrayExpr(elems: rest, rest: true)))
+    return given
+  }
+  args
+}
+
 // Gives the closure `e` the name `name`, if it is one and has none.
 let naming(var e:ast.Expr, name:Bytes) {
   match e.node {
@@ -4476,6 +4607,7 @@ extend Checker {
     mut:Bool,
     through:Bool? = nil,
     stated:Bool = false,
+    takes:ast.Takes? = nil,
   ):Bytes {
     .bound.push(Bound { ty: ty, pos: pos })
     let n = .used[name] ?? 0
@@ -4489,6 +4621,7 @@ extend Checker {
       mut: mut,
       through: through ?? mut,
       stated: stated,
+      takes: takes,
     }
     local
   }
@@ -5338,12 +5471,6 @@ extend Checker {
     ast.expr(pos: pos, node: node, ty: .some(ty))
   }
 
-  // A call of the hidden function that makes a default value.
-  let .made(pos:ast.Pos, name:Bytes):ast.Expr {
-    let node = ast.Node.callExpr(callee: variable(pos, name), args: [])
-    ast.expr(pos: pos, node: node)
-  }
-
   // `skip` is 1 when the first of `es` is the value a function was called
   // on, which is not counted among its arguments.
   var .args(
@@ -5506,6 +5633,27 @@ extend Checker {
       }
     }
     nil
+  }
+
+  // The name of `callee`, a variable that has been checked, and what a call
+  // may ask of what it holds, if it is a `let` of a closure.
+  var .takenBy(callee:ast.Expr):(Bytes, ast.Takes)? {
+    let (name, global, function) = match callee.node {
+      .varExpr(name: n, global: g, function: f) => (n, g, f),
+      .fieldExpr(name: n, global: g) => (n, g, nil),
+      _ => return nil,
+    }
+    let takes = if let full = global {
+      ast.sure(.info.globals[full]).takes
+    } else if present(function) {
+      nil
+    } else {
+      match callee.node {
+        .varExpr => match .lookup(name) { .some(b) => b.takes, _ => nil },
+        _ => nil,
+      }
+    }
+    match takes { .some(asked) => .some((name, asked)), _ => nil }
   }
 
   // The top-level variable `full`, used at `pos`. One that is declared
@@ -8500,121 +8648,21 @@ extend Checker {
         shown = called.slice(at + 2, called.count)
       }
       if spelled != '' { shown = spelled }
-      var given = args
-      var least = params.count
-      for n in 0 ..< f.defaults.count {
-        if f.defaults[n] != '' && n < least { least = n }
+      let takes = ast.Takes {
+        // Some of the compiler's own have no names.
+        names: if f.names.count == params.count { .some(f.names) } else { nil },
+        defaults: f.defaults,
+        variadic: f.variadic,
       }
-      var takes = '`' ++ shown ++ '` takes '
-      if least < params.count {
-        takes ++= (least - skip).toText().bytes ++ ' to '
-      }
-      takes ++= (params.count - skip).toText().bytes ++
-        ' argument(s), found ' ++
-        (args.count - skip).toText().bytes
-      var byName = false
-      for l in labels {
-        if l != '' { byName = true }
-      }
-      if f.names.count > 0 && byName {
-        // Arguments given by name go to the parameters of those names,
-        // in whatever order. Those before the first name go to the first
-        // parameters, and those after the last, a closure that follows
-        // the call, to the parameters still left. What is then left takes
-        // its default value.
-        if f.variadic {
-          ast.fail(
-            e.pos,
-            '`' ++ shown ++ '` takes any number of arguments, and none ' ++
-              'by name',
-          )
-        }
-        var slots:[ast.Expr?] = []
-        for n in 0 ..< params.count {
-          slots.push(if n < skip { .some(args[n]) } else { nil })
-        }
-        var rest:[ast.Expr] = []
-        var named = false
-        for n in skip ..< args.count {
-          let at = n - skip
-          let label = if at < labels.count { labels[at] } else { '' }
-          let arg = args[n]
-          if label == '' {
-            if named {
-              rest.push(arg)
-            } else if n < slots.count {
-              slots[n] = .some(arg)
-            } else {
-              ast.fail(e.pos, takes)
-            }
-            continue
-          }
-          named = true
-          var to = -1
-          for k in skip ..< f.names.count {
-            if to < 0 && f.names[k] == label { to = k }
-          }
-          if to < 0 {
-            ast.fail(
-              arg.pos,
-              '`' ++ shown ++ '` has no parameter `' ++ label ++ '`',
-            )
-          }
-          if present(slots[to]) {
-            ast.fail(arg.pos, '`' ++ label ++ '` is given twice')
-          }
-          slots[to] = .some(arg)
-        }
-        for arg in rest {
-          var at = -1
-          for k in 0 ..< slots.count {
-            if at < 0 && !present(slots[k]) { at = k }
-          }
-          if at < 0 { ast.fail(e.pos, takes) }
-          slots[at] = .some(arg)
-        }
-        given = []
-        for n in 0 ..< slots.count {
-          if let arg = slots[n] {
-            given.push(arg)
-          } else if n < f.defaults.count && f.defaults[n] != '' {
-            given.push(.made(e.pos, f.defaults[n]))
-          } else {
-            ast.fail(
-              e.pos,
-              '`' ++ shown ++ '` is given no `' ++ f.names[n] ++ '`',
-            )
-          }
-        }
-      } else if f.defaults.count > 0 && args.count != params.count {
-        // The arguments left out, the last ones, take their default
-        // values.
-        if args.count < least || args.count > params.count {
-          ast.fail(e.pos, takes)
-        }
-        given = args.slice(0, args.count)
-        for n in args.count ..< params.count {
-          given.push(.made(e.pos, f.defaults[n]))
-        }
-      }
-      if f.variadic {
-        // The arguments past the other parameters make one array.
-        let own = params.count - 1
-        if args.count < own {
-          ast.fail(
-            e.pos,
-            '`' ++ shown ++ '` takes ' ++ (own - skip).toText().bytes ++
-              ' or more argument(s), found ' ++
-              (args.count - skip).toText().bytes,
-          )
-        }
-        let rest = args.slice(own, args.count)
-        let pos = if rest.count > 0 { rest[0].pos } else { e.pos }
-        given = args.slice(0, own)
-        given.push(
-          ast.expr(pos: pos, node: .arrayExpr(elems: rest, rest: true)),
-        )
-      }
+      var given = arranged(
+        e.pos,
+        shown,
+        takes,
+        params.count,
+        args,
+        labels,
+        skip,
+      )
       // One that an operator stands for is spoken of as the operator.
       let what = if let op = operator {
         'operand of `' ++ op ++ '`'
@@ -8637,13 +8685,22 @@ extend Checker {
     }
     // Anything else is a call through a function value.
     let t = ast.opened(.infer(var callee))
-    for l in labels {
-      if l != '' {
-        ast.fail(
-          e.pos,
-          'only a declared function, called by its name, takes ' ++
-            'arguments by name',
-        )
+    let taken = .takenBy(callee)
+    if firstNamed(labels) >= 0 && !present(taken) {
+      ast.fail(
+        e.pos,
+        'only a declared function, or a closure that a `let` names, ' ++
+          'takes arguments by name',
+      )
+    }
+    if let .some((shown, takes)) = taken {
+      match t {
+        .fnTy(params: params) => {
+          let n = params.count
+          args = arranged(e.pos, shown, takes, n, args, labels, 0)
+          e.node = .callExpr(callee: callee, args: args)
+        }
+        _ => {}
       }
     }
     match t {
@@ -8778,6 +8835,7 @@ extend Checker {
           mut: b.mut,
           through: b.through,
           own: true,
+          takes: ast.takesOf(e),
         }
       }
     }
@@ -8795,7 +8853,12 @@ extend Checker {
     }
     // A function that returns nothing may end in any expression.
     .expr(var body, .some(result), ast.isUnit(result))
-    .expect(var body, result, 'function body')
+    let what = if let at = name.find('%default.') {
+      'the default of `' ++ name.slice(at + 9, name.count) ++ '`'
+    } else {
+      'function body'
+    }
+    .expect(var body, result, what)
     .scopes.pop()
     .rets.pop()
     .loops.pop()
@@ -10561,6 +10624,7 @@ extend Checker {
           // its own.
           if arity == 0 && !.taken(name) { naming(var init, name) }
           .settleDot(name, init)
+          let takes = if mut { nil } else { ast.takesOf(init) }
           // What it is declared to be is what is wanted of its value.
           let (t, found) = if let written = ann {
             .toward(var init, resolveType(.info, .mod, .sig.tparams, written))
@@ -10607,7 +10671,7 @@ extend Checker {
             ann: ann,
             init: init,
             mut: mut,
-            local: .declare(name, declared, s.pos, mut, nil, true),
+            local: .declare(name, declared, s.pos, mut, nil, true, takes),
             arity: arity,
             unique: unique,
           )

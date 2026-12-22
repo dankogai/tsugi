@@ -425,8 +425,7 @@ let main() {
 
 ## Default values
 
-A parameter of a declared function may have a default value, and a call
-may then leave it out.
+A parameter may have a default value, and a call may then leave it out.
 
 ```typescript
 let greet(name:Text, greeting:Text = "hello", mark:Text = "!"):Text {
@@ -484,8 +483,10 @@ let main() {
 - It sees what the top of the file sees, not the other parameters:
   `let f(a:I64, b:I64 = a)` is an error.
 - Functions of a type have them too, as `wrap` has.
-- A closure has none, and neither has a function as a value: after
-  `let g = greet`, `g` takes all three arguments.
+- A closure that a `let` names has them too: see
+  [below](#a-closure-with-a-name).
+- A function as a value has none: after `let g = greet`, `g` takes all three
+  arguments.
 
 ## Arguments by name
 
@@ -533,10 +534,10 @@ let main() {
   parameter given twice, or one given nothing that has no default.
 - The arguments are worked out in the order of the parameters, whatever
   the order they are written in.
-- Only a declared function called by its name takes them. After
-  `let f = box`, `f` is a value of type `(I64, I64, I64):Text`, which
-  has no names: `f(1, 2, 3)`.
 - A variadic function takes none by name.
+
+A closure that a `let` names takes them too, by the names it gives its
+parameters: see [below](#a-closure-with-a-name).
 
 ## Spreading a sequence
 
@@ -581,39 +582,85 @@ let main() {
   those places it takes parentheses: `say((...3))`, `[(...3)]`. `xs[...3]` is
   an index, and needs none.
 
-## What only a declaration can do
+## A closure with a name
 
-A closure's type has no room for type parameters, so a generic function
-is declared, at the top of a file. So is one whose last parameter is
-variadic, and one with default values.
+A closure that a `let` names is called as a declared function is. Its
+arguments may be given by name, its last parameters may have default values,
+and the very last may be variadic:
 
 ```typescript
-let first<T>(xs:[T], other:T):T {
-  if xs.count > 0 { xs[0] } else { other }
-}
+let hypotenuse = { (x:F64, y:F64 = 4.0) in sqrt(x * x + y * y) }
 
-let sum(xs:I64...):I64 {
-  var total = 0
-  for x in xs { total += x }
-  total
-}
+let sum = { (xs:I64...) in xs.reduce(0) { $0 + $1 } }
 
 let main() {
-  say("0: ", first(["a", "b"], "none"))
-  say("1: ", first([], 0))
-  say("2: ", sum())
-  say("3: ", sum(1, 2, 3))
-  let pick:([Text], Text):Text = first
-  say("4: ", pick([], "empty"))
+  say("0: ", hypotenuse(3.0), " ", hypotenuse(y: 12.0, x: 5.0))
+  say("1: ", sum(), " ", sum(1, 2, 3), " ", sum(...[4, 5], 6))
+
+  let minus = { a, b in a - b }
+  say("2: ", minus(b: 1, a: 5))
+
+  var calls = 0
+  let tag = { (name:Text, n:I64 = { calls += 1; calls }()) in
+    name ++ n.toText()
+  }
+  say("3: ", tag("a"), " ", tag("b", 9), " ", tag("c"))
+
+  let power(base:I64, times:I64 = 2):I64 {
+    if times == 0 { 1 } else { base * power(base, times - 1) }
+  }
+  say("4: ", power(5), " ", power(times: 10, base: 2))
 }
 ```
 
 ```text
-0: a
-1: 0
+0: 5.0 13.0
+1: 0 6 15
+2: 4
+3: a1 b9 c2
+4: 25 1024
+```
+
+- So is a function declared with `let` in a body, as `power` is.
+- A parameter with a default is given its type, `y:F64 = 4.0`.
+- In a body a default sees what is there, as the closure does: `calls`,
+  above. It sees no other parameter, and it is worked out at each call that
+  leaves the argument out.
+- All this is the variable's and no part of the function's type: that of
+  `hypotenuse` is `(F64, F64):F64`, and that of `sum` `([I64]):I64`. So no
+  other value has it, and after `let f = minus` it is `f(5, 1)`.
+- A closure that is anything else, a `var`, which may be given another
+  function, an argument, a field, or one called where it is written, has
+  no default value and is not variadic: writing one there is an error.
+- One with `$0` and `$1` has no names to call it by.
+
+## What only a declaration can do
+
+A closure's type has no room for type parameters: which function it is would
+not be known until it is given a value. So a generic function is declared, at
+the top of a file or for a type.
+
+```typescript
+let id<T>(x:T):T { x }
+
+let first<T>(xs:[T], other:T):T {
+  if xs.count > 0 { xs[0] } else { other }
+}
+
+let main() {
+  say("0: ", id(1), " ", id("one"))
+  say("1: ", first(["a", "b"], "none"))
+  say("2: ", first([], 0))
+  let pick:([Text], Text):Text = first
+  say("3: ", pick([], "empty"))
+}
+```
+
+```text
+0: 1 one
+1: a
 2: 0
-3: 6
-4: empty
+3: empty
 ```
 
 A generic function is still a value: where it is used, it is the function

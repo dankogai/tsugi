@@ -1,0 +1,1 @@
+err_closure_names_type.tsugi:2:16: error: argument 1 of this function must be Int64, found Bytes

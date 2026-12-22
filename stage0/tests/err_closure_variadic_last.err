@@ -1,0 +1,1 @@
+err_closure_variadic_last.tsugi:1:12: error: a variadic parameter must be the last one

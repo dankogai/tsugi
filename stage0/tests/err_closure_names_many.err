@@ -1,0 +1,1 @@
+err_closure_names_many.tsugi:2:5: error: `f` takes 2 argument(s), found 3

@@ -1,0 +1,1 @@
+err_closure_variadic_few.tsugi:2:5: error: `f` takes 1 or more argument(s), found 0

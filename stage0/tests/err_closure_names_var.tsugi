@@ -1,0 +1,2 @@
+var f = { (x:I64, y:I64):I64 in x - y }
+say(f(x: 1, y: 2))

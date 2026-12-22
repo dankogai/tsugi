@@ -766,6 +766,10 @@ export type LambdaParam = {
   ann?: TypeExpr;
   local?: string;
   mut?: boolean;
+  // As a declared function's, of a closure that a `let` names. In a body
+  // `default` is a hidden local.
+  default?: string;
+  variadic?: boolean;
 };
 export type Capture = { local: string; ty: Type };
 
@@ -963,6 +967,8 @@ export type GlobalDecl = {
   // Such a statement, in a program whose main file has no statements of
   // its own: the last of them ends by calling `main`.
   callsMain?: boolean;
+  // Of a `late` one, the `takesOf` of the value it is given.
+  takes?: Takes;
   ty?: Type;
   // In an extension: the type `Self` stands for (set by the checker).
   selfTy?: Type;
@@ -1057,4 +1063,36 @@ export function sidesOf(e: Expr): Expr[] | undefined {
 export function endsNil(e: Expr): boolean {
   if (e.k === "block") return e.tail !== undefined && endsNil(e.tail);
   return sidesOf(e)?.some(endsNil) ?? bareNil(e);
+}
+
+// What a call may ask of a function beside the types of its parameters:
+// their `names`, the `defaults` of the last ones, each a hidden function,
+// and whether it is `variadic`.
+export type Takes = {
+  names?: string[];
+  defaults?: (string | undefined)[];
+  variadic?: boolean;
+};
+
+// That of `e`, if it is a closure that names its parameters, for the `let`
+// whose value it is. It is the variable's and no part of its type, so a
+// `var`, which may be given another function, has none.
+export function takesOf(e: Expr): Takes | undefined {
+  return e.k === "lambda" && !e.implicit
+    ? {
+      names: e.params.map((p) => p.name),
+      defaults: defaultsOf(e.params),
+      variadic: e.params.at(-1)?.variadic,
+    }
+    : undefined;
+}
+
+// The hidden functions that make the default values of `params`, if any
+// has one.
+export function defaultsOf(
+  params: { default?: string }[],
+): (string | undefined)[] | undefined {
+  return params.some((p) => p.default !== undefined)
+    ? params.map((p) => p.default)
+    : undefined;
 }

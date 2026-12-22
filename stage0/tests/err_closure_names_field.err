@@ -1,0 +1,1 @@
+err_closure_names_field.tsugi:3:6: error: only a declared function, or a closure that a `let` names, takes arguments by name

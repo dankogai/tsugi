@@ -852,13 +852,86 @@ export function parse(
   // The type parameters of the extension we are in.
   let extending: TypeParam[] = [];
 
-  // `owner` is the declared function whose parameters these are, which
-  // can give them default values, `name:T = value`; or else why they have
-  // none. A default is a hidden function that takes nothing: it sees what
-  // the top of the file sees, and no other parameter.
-  function params(
-    owner: { name: string; tparams: TypeParam[] } | string,
-  ): Param[] {
+  // Whose parameters are read. Its function may give them default values,
+  // `name:T = value`, and a variadic last one, `name:T...`. A default is a
+  // hidden function that takes nothing. That of a declared function, or of
+  // a closure at the top of a file, is a function there, and sees what the
+  // top of the file sees. In a body it is a closure that a hidden `let` in
+  // `into`, before the function, names, and sees what is there. It never
+  // sees another parameter.
+  // Or else why it gives neither, or, as a string, no default value.
+  type Taker =
+    | { name: string; tparams: TypeParam[]; into?: Stmt[] }
+    | string
+    | ((what: string) => string);
+
+  // What follows the name `p` of a parameter and its type `of`: a default
+  // value, or the mark of a variadic one.
+  function paramRest(
+    owner: Taker,
+    p: Tok,
+    mut: boolean,
+    of: TypeExpr,
+  ): { ty: TypeExpr; default?: string; variadic?: boolean } {
+    if (at("op", "=")) {
+      const pos = toks[i++].pos;
+      if (typeof owner === "string") fail(pos, owner);
+      if (typeof owner === "function") {
+        fail(pos, owner("has default values"));
+      }
+      if (mut) {
+        fail(
+          pos,
+          "a parameter declared `var` is the caller's variable, and has " +
+            "no default",
+        );
+      }
+      const wasAsync = inAsync;
+      if (owner.into !== undefined) inAsync = false;
+      const value = expr();
+      inAsync = wasAsync;
+      // The place keeps apart the functions of one name that types have.
+      const short = owner.name + "%" + p.pos.line + "." + p.pos.col +
+        "%default." + p.text;
+      const body: Expr = { k: "block", pos, stmts: [], tail: value };
+      if (owner.into !== undefined) {
+        const init: Expr = { k: "lambda", pos, params: [], ret: of, body };
+        owner.into.push({ k: "let", pos, name: short, init, mut: false });
+        return { ty: of, default: short };
+      }
+      program.fns.push({
+        name: qualify(modName, short),
+        short,
+        mod,
+        pos,
+        tparams: [...extending, ...owner.tparams].filter((t) =>
+          mentions(of, t.name)
+        ),
+        params: [],
+        ret: of,
+        body,
+      });
+      return { ty: of, default: qualify(modName, short) };
+    }
+    if (!accept("...")) return { ty: of };
+    if (typeof owner === "function") fail(p.pos, owner("is variadic"));
+    if (mut) {
+      fail(
+        toks[i - 1].pos,
+        "a variadic parameter is an array the call makes, and is not " +
+          "declared `var`",
+      );
+    }
+    if (at("op", "=")) {
+      fail(toks[i].pos, "a variadic parameter has no default: it is empty");
+    }
+    // `zs: T...` is a `[T]` of the arguments that follow the others.
+    const ty: TypeExpr = { k: "name", pos: p.pos, name: "Array", args: [of] };
+    return { ty, variadic: true };
+  }
+
+  // The parameters of a declared function, or of one that is a value.
+  function params(owner: Taker): Param[] {
     const ps = list("(", ")", (): Param => {
       if (at("kw", "self")) {
         fail(
@@ -871,50 +944,16 @@ export function parse(
       const p = expect("lower", undefined, "a parameter name");
       op(":");
       const of = typeExpr();
-      if (at("op", "=")) {
-        const pos = toks[i++].pos;
-        if (typeof owner === "string") fail(pos, owner);
-        if (mut) {
-          fail(
-            pos,
-            "a parameter declared `var` is the caller's variable, and has " +
-              "no default",
-          );
-        }
-        const value = expr();
-        // The place keeps apart the functions of one name that types have.
-        const short = owner.name + "%" + p.pos.line + "." + p.pos.col +
-          "%default." + p.text;
-        program.fns.push({
-          name: qualify(modName, short),
-          short,
-          mod,
-          pos,
-          tparams: [...extending, ...owner.tparams].filter((t) =>
-            mentions(of, t.name)
-          ),
-          params: [],
-          ret: of,
-          body: { k: "block", pos, stmts: [], tail: value },
-        });
-        const made = qualify(modName, short);
-        return { name: p.text, pos: p.pos, ty: of, mut, default: made };
-      }
-      if (!accept("...")) return { name: p.text, pos: p.pos, ty: of, mut };
-      if (mut) {
-        fail(
-          toks[i - 1].pos,
-          "a variadic parameter is an array the call makes, and is not " +
-            "declared `var`",
-        );
-      }
-      if (at("op", "=")) {
-        fail(toks[i].pos, "a variadic parameter has no default: it is empty");
-      }
-      // `zs: T...` is a `[T]` of the arguments that follow the others.
-      const ty: TypeExpr = { k: "name", pos: p.pos, name: "Array", args: [of] };
-      return { name: p.text, pos: p.pos, ty, variadic: true, mut };
+      return { name: p.text, pos: p.pos, mut, ...paramRest(owner, p, mut, of) };
     });
+    lastOnes(ps);
+    return ps;
+  }
+
+  // A variadic parameter is the last one, and so are those with a default.
+  function lastOnes(
+    ps: { name: string; pos: Pos; default?: string; variadic?: boolean }[],
+  ) {
     for (const p of ps.slice(0, -1)) {
       if (p.variadic) fail(p.pos, "a variadic parameter must be the last one");
     }
@@ -936,7 +975,6 @@ export function parse(
         );
       }
     }
-    return ps;
   }
 
   function noFn(): never {
@@ -1056,7 +1094,7 @@ export function parse(
 
   // `(params):Ret { body }` after `let name` in a block, or after
   // `var name` anywhere: a function value that the variable holds.
-  function fnValue(pos: Pos, name?: string): Expr {
+  function fnValue(pos: Pos, name?: string, into?: Stmt[]): Expr {
     if (at("op", "<")) {
       fail(
         toks[i].pos,
@@ -1065,17 +1103,10 @@ export function parse(
       );
     }
     const ps = params(
-      "only a function declared at the top of a file or in an extension " +
-        "has default values",
+      name !== undefined && into !== undefined
+        ? { name, tparams: [], into }
+        : (what) => "only a function declared with `let` " + what,
     );
-    for (const p of ps) {
-      if (p.variadic) {
-        fail(
-          p.pos,
-          "only a function declared at the top of a file is variadic",
-        );
-      }
-    }
     const isAsync = asyncAt !== undefined;
     asyncAt = undefined;
     if (isAsync) asyncParams(ps);
@@ -1098,6 +1129,8 @@ export function parse(
       pos: p.pos,
       ann: p.ty,
       mut: p.mut,
+      default: p.default,
+      variadic: p.variadic,
     }));
     return { k: "lambda", pos, params: params_, ret, body, name };
   }
@@ -1130,10 +1163,22 @@ export function parse(
     return j >= 0 && isIn(j) ? j : -1;
   }
 
+  // The `let` whose value begins at the token `at`: a closure that is there
+  // may have what `owner` allows, and `given` is the first of it.
+  type Named = {
+    at: number;
+    owner: Taker;
+    given?: { pos: Pos; what: string };
+  };
+  let named: Named | undefined = undefined as Named | undefined;
+  const ONLY_LET = (what: string) =>
+    "only a closure that a `let` names " + what;
+
   // `{ x, y in body }`, `{ (x:T, y:U):R in body }`, or `{ body }` whose
   // parameters are `$0`, `$1` and so on, as many as the body uses.
   function closure(isAsync = false): Expr {
     const pos = toks[i].pos;
+    const mine = named?.at === (isAsync ? i - 1 : i) ? named : undefined;
     const head = closureHead(i + 1);
     i++;
     const wasAsync = inAsync;
@@ -1157,8 +1202,32 @@ export function parse(
         const mut = paramWord();
         const p = expect("lower", undefined, "a parameter name");
         const ann = accept(":") ? typeExpr() : undefined;
-        return { name: p.text, pos: p.pos, ann, mut };
+        if (ann === undefined) {
+          if (at("op", "=")) {
+            fail(
+              toks[i].pos,
+              "a parameter with a default value is given its type: `" +
+                p.text + ":T = value`",
+            );
+          }
+          return { name: p.text, pos: p.pos, ann, mut };
+        }
+        const { ty, ...rest } = paramRest(
+          mine?.owner ?? ONLY_LET,
+          p,
+          mut,
+          ann,
+        );
+        if (mine !== undefined && mine.given === undefined) {
+          if (rest.default !== undefined) {
+            mine.given = { pos: p.pos, what: "has default values" };
+          } else if (rest.variadic) {
+            mine.given = { pos: p.pos, what: "is variadic" };
+          }
+        }
+        return { name: p.text, pos: p.pos, ann: ty, mut, ...rest };
       }));
+      lastOnes(params);
       if (accept(":")) ret = typeExpr();
     } else {
       do {
@@ -2297,8 +2366,8 @@ export function parse(
   const deriving: string[] = [];
 
   // The rest of `let name = value` or `var name:Type = value`, in a
-  // block or at the top of a file.
-  function letDecl(kw: Tok): GlobalDecl {
+  // block, whose statements so far are `into`, or at the top of a file.
+  function letDecl(kw: Tok, into?: Stmt[]): GlobalDecl {
     const mut = kw.text === "var";
     const pos = kw.pos;
     const name = expect("lower", undefined, "a variable name").text;
@@ -2317,7 +2386,13 @@ export function parse(
     }
     const ann = accept(":") ? typeExpr() : undefined;
     op("=");
+    const mine: Named = { at: i, owner: { name, tparams: [], into } };
+    if (!mut && !optional) named = mine;
     const value = expr();
+    // `let n = { (x:I64 = 1) in x }()` names what the closure returns.
+    if (mine.given !== undefined && value.k !== "lambda") {
+      fail(mine.given.pos, ONLY_LET(mine.given.what));
+    }
     const init: Expr = optional
       ? {
         k: "ctor",
@@ -2437,13 +2512,14 @@ export function parse(
           init: fnValue(
             name.pos,
             kw.text === "let" ? name.text : undefined,
+            stmts,
           ),
           mut: kw.text === "var",
         });
         continue;
       }
       if (at("kw", "let") || at("kw", "var")) {
-        const d = letDecl(toks[i++]);
+        const d = letDecl(toks[i++], stmts);
         stmts.push({
           k: "let",
           pos: d.pos,

@@ -2542,3 +2542,20 @@ change. The slides were made again, and the tour is as it was.
 "Remove .key since keynote can open .pptx and it is a waste of time for you to
 fiddle with keynote just for that. No more .key from next release on." It had
 hung while the release was made. The slides are a `.pptx` and a `.pdf` now.
+
+Asked what was left for 0.4.6, Claude had a list, and Dan "One more feature
+request": that `let f = { (x:F64, y:F64):F64 in sqrt(x*x+y*y) }` "work like an
+ordinary functions", with `f(y:4.0, x:3.0)`. The names went to the variable
+and not to the type of the function, so that two closures whose parameters are
+called differently are still of one type. A `var` has none, since it may be
+given another function. Functions declared in a body had been refused as well,
+with a message that said a declared function was not: they take them now.
+
+"Let's also accept `{ (x:F64, y:F64 = 4.0) in ... }` as well. The only case
+unaccepted is declaration with generics like `let id<T>(x:T):T{ x }` and the
+reason is simple: It is not instantiated until you feed the value. It is also
+hard to read and write". So a variadic closure is accepted too, which Dan had
+not named, and functions declared in a body with either. A default in a body
+is a closure of its own, so that it may use the variables there. Where nothing
+would ever use them, for a `var` or an argument, they are an error rather than
+left unsaid.

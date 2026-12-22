@@ -1,0 +1,1 @@
+err_closure_default_var_function.tsugi:1:26: error: only a function declared with `let` has default values

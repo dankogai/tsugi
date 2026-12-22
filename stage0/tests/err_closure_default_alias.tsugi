@@ -1,0 +1,4 @@
+let f = { (x:I64, y:I64 = 1) in x + y }
+let g = f
+say(g(1, 2))
+say(g(1))

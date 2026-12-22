@@ -1,0 +1,2 @@
+let f = { (x:I64, ys:I64...) in x }
+say(f())

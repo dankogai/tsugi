@@ -42,6 +42,7 @@ import {
   qualify,
   sidesOf,
   type Stmt,
+  takesOf,
   type TypeExpr,
 } from "./ast.ts";
 import { spreads } from "./parser.ts";
@@ -1170,6 +1171,7 @@ export function gatherTop(
         ...g,
         init: { k: "block", pos: g.pos, stmts: [] },
         late: true,
+        takes: takesOf(g.init),
       });
     }
   }

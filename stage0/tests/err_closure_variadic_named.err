@@ -1,0 +1,1 @@
+err_closure_variadic_named.tsugi:2:5: error: `f` takes any number of arguments, and none by name

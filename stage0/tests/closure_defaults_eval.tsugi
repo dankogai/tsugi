@@ -1,0 +1,11 @@
+// closure_defaults.tsugi in short, evaluated: a World keeps the default
+// values of a closure from one text to the next.
+var w = World()
+say(w.eval(Text('''
+let k = 3
+let f = { (x:I64, y:I64 = k) in x * 10 + y }
+let count = { (xs:I64...) in xs.count }
+let g(n:I64):I64 { let h = { (a:I64, b:I64 = n) in a - b }; h(1) + h(b: 0, a: 1) }
+[f(1), f(y: 2, x: 1), count(1, 2, 3), g(5)]
+''')))
+say(w.eval(Text('[f(2), count()]')))

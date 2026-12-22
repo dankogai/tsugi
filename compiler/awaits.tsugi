@@ -1357,6 +1357,7 @@ let topRun(
         mut: g.mut,
         result: g.result,
         late: true,
+        takes: ast.takesOf(g.init),
       )
       if g.exported || g.local { made.access(g.exported) }
       late.push(made)

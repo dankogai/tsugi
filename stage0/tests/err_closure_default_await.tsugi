@@ -1,0 +1,4 @@
+async let later(n:I64):I64 { n }
+async let f():I64 { let g = { (x:I64 = await later(1)) in x }
+g() }
+say(await f())

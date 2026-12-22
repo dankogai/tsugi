@@ -1,0 +1,1 @@
+err_closure_default_untyped.tsugi:1:14: error: a parameter with a default value is given its type: `x:T = value`

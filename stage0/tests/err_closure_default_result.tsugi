@@ -1,0 +1,2 @@
+let y = { (x:I64 = 1) in x }()
+say(y)

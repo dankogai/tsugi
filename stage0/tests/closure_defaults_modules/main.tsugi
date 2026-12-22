@@ -1,0 +1,7 @@
+use lib from './lib.tsugi'
+use { add } from './lib.tsugi'
+
+say(lib.add(1))
+say(add(1, 2))
+say(add(y: 5, x: 1))
+say(lib.count(1, 2, 3))

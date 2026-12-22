@@ -1,0 +1,49 @@
+// A closure that a `let` names takes arguments by the names of its
+// parameters, as a declared function does.
+
+struct P { .x:I64 }
+extend P { let ::sub = { (x:I64, y:I64):I64 in x - y } }
+
+let hyp = { (x:F64, y:F64):F64 in sqrt(x * x + y * y) }
+let typed:(I64, I64):I64 = { a, b in a - b }
+
+let traced(name:Bytes, n:I64):I64 { print(name, ' '); n }
+
+let main() {
+  say(hyp(y: 4.0, x: 3.0))
+  say(hyp(3.0, y: 4.0))
+  say(typed(b: 1, a: 5))
+  say(P::sub(y: 1, x: 5))
+
+  // One that captures, and whose parameters' types are inferred.
+  let k = 10
+  let sub = { x, y in x - y + k }
+  say(sub(y: 1, x: 2))
+
+  // The arguments are worked out in the order of the parameters.
+  say(sub(y: traced('y', 1), x: traced('x', 2)))
+
+  // It knows its own name, and so does a function declared in a body.
+  let fact = { (n:I64, acc:I64):I64 in
+    if n == 0 { acc } else { fact(acc: acc * n, n: n - 1) }
+  }
+  say(fact(acc: 1, n: 5))
+  let add(a:I64, b:I64):I64 {
+    if a == 0 { b } else { add(b: b + 1, a: a - 1) }
+  }
+  say(add(b: 2, a: 3))
+
+  // A closure after the call goes to the first parameter still left.
+  let times = { (n:I64, each:(I64):Unit) in for i in 0 ..< n { each(i) } }
+  times(n: 2) { say($0) }
+
+  // A `var` parameter, and a call inside another closure.
+  let grow = { (var x:I64, by:I64) in x += by }
+  var z = 1
+  grow(by: 4, x: var z)
+  say({ sub(y: z, x: 0) }())
+
+  // An inner variable hides an outer one, names and all.
+  let typed = { (p:I64, q:I64):I64 in p * 10 + q }
+  say(typed(q: 1, p: 2))
+}

@@ -1,0 +1,10 @@
+// closure_names.tsugi in short, evaluated: a World keeps the names of a
+// closure from one text to the next.
+var w = World()
+say(w.eval(Text('''
+let sub = { (x:I64, y:I64):I64 in x - y }
+let twice(n:I64) :I64 { let f = { a, b in a * b }; f(b: n, a: 2) }
+[sub(y: 1, x: 5), twice(4)]
+''')))
+say(w.eval(Text('sub(y: 2, x: 9)')))
+say(w.eval(Text('var g = sub; g(y: 2, x: 9)')))

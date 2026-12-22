@@ -442,8 +442,8 @@ assignOp    = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "++=" | "&="
   block's value. A block with none has the value `()`.
 - `let (a, (b, _)) = value` names the members of a tuple, and
   `(a, b) = value` assigns them: `(x, y) = (y, x)` swaps two.
-- A function in a block takes no type parameters, defaults or variadic
-  parameter. A `let` one can call itself by its name.
+- A function in a block takes no type parameters, and a `var` one no
+  defaults or variadic parameter. A `let` one can call itself by its name.
 - Assignment is a statement, not an expression. What is assigned to is a
   variable, an element, a field, `x^`, `x!`, or with `=` alone `Type::name`.
   An element or a field may be one that is asked for, `x?.name = v`.
@@ -563,7 +563,7 @@ staticName  = label | operatorName ;
 ```ebnf
 closure     = "{" [ closureHead "in" ] { item } "}" ;
 closureHead = commas1( [ "var" | "let" ] lowerName )
-            | "(" commas( [ "var" | "let" ] lowerName [ ":" type ] ) ")"
+            | "(" commas( [ "var" | "let" ] lowerName | param ) ")"
               [ ":" type ] ;
 if          = "if" [ ( "let" | "var" ) pattern "=" ] expr block
               [ "else" ( if | block ) ] ;
@@ -577,6 +577,8 @@ match       = "match" expr "{" { pattern "=>" ( block | expr ) [ "," ] } "}" ;
   is `while true { match e { p => ..., _ => break } }`.
 - After `=>`, braces are a block, unless they name parameters: then they
   are a closure.
+- Only a closure that a `let` names has a parameter with a default, or a
+  variadic one.
 
 ## Patterns
 

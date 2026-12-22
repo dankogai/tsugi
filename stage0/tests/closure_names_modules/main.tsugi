@@ -1,0 +1,5 @@
+use lib from './lib.tsugi'
+use { minus } from './lib.tsugi'
+
+say(lib.minus(y: 1, x: 5))
+say(minus(2, y: 3))

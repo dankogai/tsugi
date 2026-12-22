@@ -215,7 +215,9 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       head(e, depth, label, 'lambda', made)
       for p in params {
         line(d, 'param ' ++ p.name ++ ' ' ++ at(p.pos) ++
-          noted('local', p.local) ++ if p.mut { ' var' } else { '' })
+          noted('local', p.local) ++
+          if p.variadic { ' variadic' } else { '' } ++
+          if p.mut { ' var' } else { '' })
         if let a = p.ann { typeExpr(a, d + 1, '') }
       }
       if let r = ret { typeExpr(r, d, 'ret: ') }

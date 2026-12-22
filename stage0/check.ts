@@ -17,6 +17,7 @@ import {
   BYTE,
   BYTES,
   byteText,
+  defaultsOf,
   endsNil,
   type Expr,
   fail,
@@ -47,6 +48,8 @@ import {
   sidesOf,
   type Stmt,
   subst,
+  type Takes,
+  takesOf,
   type TraitRef,
   type Type,
   type TypeDecl,
@@ -177,6 +180,8 @@ export type GlobalInfo = {
   mut: boolean;
   ready: boolean;
   grown?: boolean;
+  // What a call may ask of the closure that a `let` names.
+  takes?: Takes;
 };
 // `typealias Name<T> = Type`. `ty` is what it stands for, in terms of its
 // `params`, once that has been worked out; `busy` is true while it is, to
@@ -242,6 +247,8 @@ type Binding = {
   own?: boolean;
   // Declared by a `let` or `var` statement.
   stated?: boolean;
+  // What a call may ask of the closure that a `let` names.
+  takes?: Takes;
 };
 type Scope = { level: number; vars: Map<string, Binding> };
 
@@ -511,6 +518,105 @@ function vecNative(op: string, shape: string): boolean {
 // Gives the closure `e` the name `name`, if it is one and has none.
 function naming(e: Expr, name: string) {
   if (e.k === "lambda" && e.name === undefined) e.name = name;
+}
+
+// The arguments `args` of a call of `shown`, as many as it has parameters,
+// `count`, and in their order. `labels` has the names they are given, `""`
+// for none. The first `skip` are there already, have no labels and are not
+// counted among the arguments in messages.
+function arranged(
+  pos: Pos,
+  shown: string,
+  f: Takes,
+  count: number,
+  args: Expr[],
+  labels: string[],
+  skip: number,
+): Expr[] {
+  const takes = () => {
+    const least = f.defaults?.findIndex((d) => d !== undefined) ?? count;
+    return "`" + shown + "` takes " +
+      (least < count ? (least - skip) + " to " : "") + (count - skip) +
+      " argument(s), found " + (args.length - skip);
+  };
+  // A call of the hidden function that makes a default value.
+  const made = (name: string): Expr => ({
+    k: "call",
+    pos,
+    callee: { k: "var", pos, name },
+    args: [],
+  });
+  const names = f.names;
+  if (names !== undefined && labels.some((l) => l !== "")) {
+    // Arguments given by name go to the parameters of those names, in
+    // whatever order. Those before the first name go to the first
+    // parameters, and those after the last, a closure that follows the
+    // call, to the parameters still left. What is then left takes its
+    // default value.
+    if (f.variadic) {
+      fail(
+        pos,
+        "`" + shown + "` takes any number of arguments, and none by name",
+      );
+    }
+    const slots: (Expr | undefined)[] = names.map((_, n) =>
+      n < skip ? args[n] : undefined
+    );
+    const rest: Expr[] = [];
+    let named = false;
+    for (let n = skip; n < args.length; n++) {
+      const label = labels[n - skip] ?? "";
+      const arg = args[n];
+      if (label === "") {
+        if (named) rest.push(arg);
+        else if (n < slots.length) slots[n] = arg;
+        else fail(pos, takes());
+        continue;
+      }
+      named = true;
+      const at = names.indexOf(label, skip);
+      if (at < 0) {
+        fail(arg.pos, "`" + shown + "` has no parameter `" + label + "`");
+      }
+      if (slots[at] !== undefined) {
+        fail(arg.pos, "`" + label + "` is given twice");
+      }
+      slots[at] = arg;
+    }
+    for (const arg of rest) {
+      const at = slots.indexOf(undefined);
+      if (at < 0) fail(pos, takes());
+      slots[at] = arg;
+    }
+    return slots.map((arg, n) => {
+      if (arg !== undefined) return arg;
+      const d = f.defaults?.[n];
+      if (d !== undefined) return made(d);
+      return fail(pos, "`" + shown + "` is given no `" + names[n] + "`");
+    });
+  }
+  if (f.defaults !== undefined && args.length !== count) {
+    // The arguments left out, the last ones, take their default values.
+    const least = f.defaults.findIndex((d) => d !== undefined);
+    if (args.length < least || args.length > count) fail(pos, takes());
+    return [...args, ...f.defaults.slice(args.length).map((d) => made(d!))];
+  }
+  if (f.variadic) {
+    // The arguments past the other parameters make one array.
+    const own = count - 1;
+    if (args.length < own) {
+      fail(
+        pos,
+        "`" + shown + "` takes " + (own - skip) +
+          " or more argument(s), found " + (args.length - skip),
+      );
+    }
+    const rest = args.slice(own);
+    const at = rest.length > 0 ? rest[0].pos : pos;
+    const array: Expr = { k: "array", pos: at, elems: rest, rest: true };
+    return [...args.slice(0, own), array];
+  }
+  return args;
 }
 
 // The fully solved form of `t`; fails if inference left a gap.
@@ -854,16 +960,6 @@ function noLoops(types: TypeDecl[], info: Info) {
         (d.fields !== undefined ? "struct " : "union ") + d.short + "`",
     );
   }
-}
-
-// The hidden functions that make the default values of `params`, if any
-// has one.
-function defaultsOf(
-  params: { default?: string }[],
-): (string | undefined)[] | undefined {
-  return params.some((p) => p.default !== undefined)
-    ? params.map((p) => p.default)
-    : undefined;
 }
 
 function typeParams(tparams: TypeParam[], info: Info, mod: Module): string[] {
@@ -2787,7 +2883,8 @@ export function check(program: Program): Info {
     selfType = g.selfTy;
     const ty = g.ann ? resolveType(info, g.mod, [], g.ann) : fresh();
     selfType = undefined;
-    info.globals.set(g.name, { ty, mut: g.mut, ready: false });
+    const takes = g.mut ? undefined : g.takes ?? takesOf(g.init);
+    info.globals.set(g.name, { ty, mut: g.mut, ready: false, takes });
     if (g.local && keeps(g.mod)) info.local.set(g.name, g.mod.name);
   }
   const inits: FnDecl[] = [];
@@ -4842,6 +4939,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return full;
   }
 
+  // What a call may ask of what `callee`, a variable that has been
+  // checked, holds, if it is a `let` of a closure.
+  function takenBy(callee: Expr): Takes | undefined {
+    if (callee.k !== "var" && callee.k !== "field") return undefined;
+    return callee.global !== undefined
+      ? info.globals.get(callee.global)!.takes
+      : callee.k === "var" && callee.fn === undefined
+      ? lookup(callee.name)?.takes
+      : undefined;
+  }
+
   // The top-level variable `full`, used at `pos`. One that is declared
   // further down has no value yet while this one's is being worked out.
   function useGlobal(full: string, name: string, pos: Pos): GlobalInfo {
@@ -6443,105 +6551,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : name.startsWith("core.")
             ? name.slice(5)
             : name;
-          const written = e.labels ?? [];
-          const takes = () => {
-            const least = f.defaults?.findIndex((d) => d !== undefined) ??
-              params.length;
-            return "`" + shown + "` takes " +
-              (least < params.length ? (least - skip) + " to " : "") +
-              (params.length - skip) + " argument(s), found " +
-              (e.args.length - skip);
-          };
-          // A call of the hidden function that makes a default value.
-          const made = (name: string): Expr => ({
-            k: "call",
-            pos: e.pos,
-            callee: { k: "var", pos: e.pos, name },
-            args: [],
-          });
-          if (f.names !== undefined && written.some((l) => l !== "")) {
-            // Arguments given by name go to the parameters of those
-            // names, in whatever order. Those before the first name go to
-            // the first parameters, and those after the last, a closure
-            // that follows the call, to the parameters still left. What
-            // is then left takes its default value.
-            if (f.variadic) {
-              fail(
-                e.pos,
-                "`" + shown + "` takes any number of arguments, and none " +
-                  "by name",
-              );
-            }
-            const names = f.names;
-            const slots: (Expr | undefined)[] = params.map((_, n) =>
-              n < skip ? e.args[n] : undefined
-            );
-            const rest: Expr[] = [];
-            let named = false;
-            for (let n = skip; n < e.args.length; n++) {
-              const label = written[n - skip] ?? "";
-              const arg = e.args[n];
-              if (label === "") {
-                if (named) rest.push(arg);
-                else if (n < slots.length) slots[n] = arg;
-                else fail(e.pos, takes());
-                continue;
-              }
-              named = true;
-              const at = names.indexOf(label, skip);
-              if (at < 0) {
-                fail(
-                  arg.pos,
-                  "`" + shown + "` has no parameter `" + label + "`",
-                );
-              }
-              if (slots[at] !== undefined) {
-                fail(arg.pos, "`" + label + "` is given twice");
-              }
-              slots[at] = arg;
-            }
-            for (const arg of rest) {
-              const at = slots.indexOf(undefined);
-              if (at < 0) fail(e.pos, takes());
-              slots[at] = arg;
-            }
-            e.args = slots.map((arg, n) => {
-              if (arg !== undefined) return arg;
-              const d = f.defaults?.[n];
-              if (d !== undefined) return made(d);
-              return fail(
-                e.pos,
-                "`" + shown + "` is given no `" + names[n] + "`",
-              );
-            });
-            e.labels = undefined;
-          } else if (
-            f.defaults !== undefined && e.args.length !== params.length
-          ) {
-            // The arguments left out, the last ones, take their default
-            // values.
-            const least = f.defaults.findIndex((d) => d !== undefined);
-            if (e.args.length < least || e.args.length > params.length) {
-              fail(e.pos, takes());
-            }
-            for (let n = e.args.length; n < params.length; n++) {
-              e.args.push(made(f.defaults[n]!));
-            }
-          }
-          if (f.variadic) {
-            // The arguments past the other parameters make one array.
-            const own = params.length - 1;
-            if (e.args.length < own) {
-              fail(
-                e.pos,
-                "`" + shown + "` takes " + (own - skip) +
-                  " or more argument(s), found " + (e.args.length - skip),
-              );
-            }
-            const rest = e.args.splice(own);
-            const pos = rest.length > 0 ? rest[0].pos : e.pos;
-            e.args.push({ k: "array", pos, elems: rest, rest: true });
-          }
+          e.args = arranged(
+            e.pos,
+            shown,
+            f,
+            params.length,
+            e.args,
+            e.labels ?? [],
+            skip,
+          );
+          if (f.names !== undefined) e.labels = undefined;
           // One that an operator stands for is spoken of as the operator.
           const op = callee.k === "field" && callee.namePos === callee.pos
             ? operatorOf(callee.name)
@@ -6572,12 +6591,26 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         // Anything else is a call through a function value.
         const t = opened(expr(e.callee));
-        if (e.labels?.some((l) => l !== "")) {
+        const takes = takenBy(e.callee);
+        if (e.labels?.some((l) => l !== "") && takes === undefined) {
           fail(
             e.pos,
-            "only a declared function, called by its name, takes " +
-              "arguments by name",
+            "only a declared function, or a closure that a `let` names, " +
+              "takes arguments by name",
           );
+        }
+        if (takes !== undefined && t.k === "fn") {
+          const shown = (e.callee as Expr & { k: "var" }).name;
+          e.args = arranged(
+            e.pos,
+            shown,
+            takes,
+            t.params.length,
+            e.args,
+            e.labels ?? [],
+            0,
+          );
+          e.labels = undefined;
         }
         if (t.k === "fn") {
           args(e.pos, "this function", e.args, t.params, 0, t.vars);
@@ -6647,7 +6680,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // A function declared in a body knows its own name.
         if (e.name !== undefined) {
           e.nameLocal = declare(e.name, made, e.pos);
-          scopes[scopes.length - 1].vars.get(e.name)!.own = true;
+          const b = scopes[scopes.length - 1].vars.get(e.name)!;
+          b.own = true;
+          b.takes = takesOf(e);
         }
         const seen: string[] = [];
         for (let i = 0; i < e.params.length; i++) {
@@ -6662,7 +6697,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         // A function that returns nothing may end in any expression.
         expr(e.body, ret, opened(ret).k === "unit");
-        expect(e.body, ret, "function body");
+        const of = e.name?.split("%default.")[1];
+        expect(
+          e.body,
+          ret,
+          of === undefined ? "function body" : "the default of `" + of + "`",
+        );
         scopes.pop();
         rets.pop();
         loops.pop();
@@ -7974,6 +8014,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               naming(s.init, s.name);
             }
             settleDot(s.name, s.init);
+            const takes = s.mut ? undefined : takesOf(s.init);
             // What it is declared to be is what is wanted of its value.
             const [t, found] = s.ann === undefined
               ? [expr(s.init), undefined]
@@ -8012,7 +8053,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               }
             }
             s.local = declare(s.name, declared, s.pos, s.mut);
-            scopes[scopes.length - 1].vars.get(s.name)!.stated = true;
+            const b = scopes[scopes.length - 1].vars.get(s.name)!;
+            b.stated = true;
+            b.takes = takes;
           } else {
             // A statement that only computes a value does nothing. Most
             // often it is the second line of an expression that was meant

@@ -591,12 +591,12 @@ let name:(Type, ...):Type = { param, ... in body }
 var name(param:Type, ...):Type { body }
 ```
 
-The first is the same function written as a variable with a
-[function value](#function-values); the declaration is the short way to
-write it, and the only way for a function with type parameters, or with a
-variadic one. `var` declares a variable that holds the function and can be
-assigned another of its type. In a body, `let name(...) { ... }` and
-`var name(...) { ... }` declare a local variable the same way.
+The first is the same function written as a variable with a [function
+value](#function-values); the declaration is the short way to write it, and
+the only way for a function with type parameters. `var` declares a variable
+that holds the function and can be assigned another of its type. In a body,
+`let name(...) { ... }` and `var name(...) { ... }` declare a local variable
+the same way.
 
 ```ts
 let name(param:Type, rest:Type...) { body }
@@ -606,8 +606,9 @@ The last parameter may be variadic. In the body it is a `[Type]`. A call
 gives the other parameters their arguments first, every one of them, and
 the arguments that follow, none or more, make the array.
 
-- No other parameter can be variadic, and only a function declared at
-  the top of a file, or one of a type, has one.
+- No other parameter can be variadic. A function declared at the top of a
+  file has one, or one of a type, or a
+  [closure that a `let` names](#function-values).
 - It holds for functions of a type and of a trait as well:
   `stack.put(1, 2, 3)`.
 - A trait's function and the extension's that implements it agree on
@@ -636,11 +637,13 @@ argument out: `name(1)` is `name(1, value)`.
   at each call that leaves the argument out, before the function is
   entered, and not otherwise.
 - It sees what the top of its file sees: functions, top-level variables,
-  types. It does not see the other parameters, nor `self`.
+  types. It does not see the other parameters, nor `self`. That of a closure
+  or a function in a body sees what is there, as the closure does, but not
+  the other parameters.
 - A function declared at the top of a file has them, and so has a
-  function of a type, called on a value or on the type. A function
-  declared in a body, a closure and what a trait asks for have none; the
-  function that keeps a trait's promise may, for calls on its own type.
+  function of a type, called on a value or on the type, and a
+  [closure that a `let` names](#function-values). What a trait asks for has
+  none; the function that keeps its promise may, for calls on its own type.
 - A function with a default value has no variadic parameter.
 - Defaults are not part of the function's type. As a
   [function value](#function-values) it takes every argument: after
@@ -673,9 +676,11 @@ by name may come in any order: for `let box(width:I64, height:I64)`,
 - A name may be a word of the language: `xs.prefix(while: f)`.
 - A declared function called by its name takes them: one at the top of
   a file, of a type, of a trait, by the names the trait gives, or of an
-  extension. A function value does not, since its type has no names, and
-  neither does a variadic function, nor a built-in one but
-  [`sequence`](#built-in-functions).
+  extension. So does a `let` whose value is written as a closure that names
+  its parameters, `let f = { (x:I64, y:I64):I64 in x - y }`, and a function
+  declared with `let` in a body. Any other function value does not, since
+  its type has no names, and neither does a variadic function, nor a
+  built-in one but [`sequence`](#built-in-functions).
 
 #### Calls with names
 
@@ -1840,6 +1845,13 @@ A function value is written in braces, a closure:
   parentheses or brackets.
 - A closure's parameter may be declared `var`, or `let`, in either form:
   `{ (var n:I64) in ... }`, `{ var total, x in ... }`.
+- A closure that is the value of a `let`, `let f = { (x:T, y:U = v) in ... }`,
+  may have default values and a variadic last parameter, `(xs:T...)`, and a
+  call of `f` may give arguments by name; so may a function declared with
+  `let` in a body. A parameter with a default states its type. They are the
+  variable's and no part of the function's type, so another variable that is
+  given `f` has none of it. Any other closure, a `var`'s too, with a default
+  or a variadic parameter is an error.
 - Braces where a statement or a value is expected are always a closure.
   `{ ... }()` calls it at once, and that is how a few statements are used
   as a value. After the `=>` of a `match` braces hold the arm's statements,

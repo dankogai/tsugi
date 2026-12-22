@@ -1,0 +1,1 @@
+err_closure_variadic_alias.tsugi:4:7: error: array element must be Int64, found [Int64]

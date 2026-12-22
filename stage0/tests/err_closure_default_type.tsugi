@@ -1,0 +1,2 @@
+let main() { let f = { (x:I64 = 'a') in x }
+say(f()) }

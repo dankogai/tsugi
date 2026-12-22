@@ -5,11 +5,11 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## 0.4.7, not released yet
+## 0.4.7, 2026-12-23
 
 A program has to be changed only if it writes the name of a type for a value
-of it, as the first part of this says: write `Counter()`, and `Self()` for
-`Self`.
+of it, or a value for its type, as this says: write `Counter()`, and `Self()`
+for `Self`; and for the name of the type `Counter.name`, not `Counter().name`.
 
 ### Fixed
 

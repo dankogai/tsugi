@@ -2616,3 +2616,6 @@ nothing; it now says `[a, b]`, and `[k: v]` of `Dict`. [TODO.md](TODO.md) had
 still wished for `xs.map(Point)`, which `T` not being a constructor rules out,
 and the changelog had not named `Self`. And the examples of the documents,
 which had been checked only by hand, are checked on GitHub too.
+
+"Release 0.4.7": a small one, a day after the last, that holds the compiler to
+what the tour says of `T` and `T()`.

@@ -1,0 +1,1 @@
+err_bytes_made.tsugi:1:18: error: no constructor of `Bytes` takes this: it has `(base64:)`, `(hex:)`, `(percent:)`

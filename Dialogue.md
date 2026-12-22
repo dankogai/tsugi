@@ -2619,3 +2619,8 @@ which had been checked only by hand, are checked on GitHub too.
 
 "Release 0.4.7": a small one, a day after the last, that holds the compiler to
 what the tour says of `T` and `T()`.
+
+"Check what is left to do for 0.4.8" found nothing that had to be done, and
+some ninety small programs run through both compilers found nothing wrong but
+in what they were told: `Link(...)` for `x^`, a hidden field of `Promise`, and
+of `Bytes(3)` the choices of a union. "Fix the messages".

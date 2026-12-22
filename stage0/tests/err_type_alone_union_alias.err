@@ -1,0 +1,1 @@
+err_type_alone_union_alias.tsugi:3:18: error: `Paint` is a type, not a value

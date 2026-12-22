@@ -9440,26 +9440,31 @@ extend Checker {
       if let why = unsized(short) { ast.fail(e.pos, why) }
     }
     let name = if let m = q { m ++ '.' ++ short } else { short }
-    let how = if let way = .howMade(short, q, e.pos, name ++ '(...)') {
-      ': `' ++ way ++ '` makes one'
+    let how = if let way = .howMade(short, q, e.pos, name) {
+      ': ' ++ way
     } else {
       ''
     }
     ast.fail(e.pos, '`' ++ name ++ '` is a type, not a value' ++ how)
   }
 
-  // What to write for a value of the type `name`: `called`, its name with
-  // what it is given, for a struct and numbers, but not for a union, unless
-  // it has a constructor. An array and a map have ways of their own.
-  let .howMade(name:Bytes, q:Bytes?, pos:ast.Pos, called:Bytes):Bytes? {
+  // What to write for a value of the type `name`, written `shown`: that with
+  // what it is given for a struct, numbers and what has a constructor, and the
+  // first choice of any other union, but not by an alias, which has none.
+  // An array and some types of the library have ways of their own, and `Sys`
+  // is only a name for its functions.
+  let .howMade(name:Bytes, q:Bytes?, pos:ast.Pos, shown:Bytes):Bytes? {
+    let makes = { (how:Bytes):Bytes in '`' ++ how ++ '` makes one' }
+    let called = makes(shown ++ '(...)')
     if !present(q) && ast.has(.sig.tparams, name) { return nil }
     let info = .info
     var full = .typeMade(name, q, pos)
+    let aliased = info.aliases.has(full)
     if let alias = info.aliases[full] {
       let t = aliasType(info, alias)
       match t {
         .adtTy(of, _, _) => { full = of }
-        .arrayTy(_) => { return '[a, b]' }
+        .arrayTy(_) => { return makes('[a, b]') }
         _ => {
           let plain = ast.isInteger(t) || isFloat(t) || isBit(t) ||
             ast.kind(t) == 'byte'
@@ -9467,15 +9472,57 @@ extend Checker {
         }
       }
     }
-    if full == 'core.Dict' { return '[k: v]' }
+    match full {
+      'core.Dict' => { return makes('[k: v]') }
+      'core.Range' => { return makes('a...b') }
+      'core.Link' => { return makes('x^') }
+      'core.Promise' => { return makes('async { ... }') }
+      // A literal does, and their first choice is an error.
+      'core.JSON' => { return nil }
+      'core.SION' => { return nil }
+      'core.Sys' => { return nil }
+      _ => {}
+    }
     if let adt = info.adts[full] {
-      return if adt.isStruct || info.makers.has(full) { called } else { nil }
+      if adt.isStruct || info.makers.has(full) { return called }
+      if aliased { return nil }
+      let choice = shown ++ '.' ++ adt.ctors[0].short
+      return if adt.ctors[0].fields.count > 0 {
+        makes(choice ++ '(...)')
+      } else {
+        '`' ++ choice ++ '` is one'
+      }
     }
     match name {
-      'Array' => '[a, b]',
+      'Array' => makes('[a, b]'),
       'Unit' => nil,
       _ => called,
     }
+  }
+
+  // The names that each call which makes a `head` gives its values by,
+  // `(hex:)`: those of its constructors, and for a type that is built in
+  // those of its functions `from...` too, `Bytes::fromHex(hex:)`.
+  let .waysToMake(head:Bytes):[Bytes] {
+    let info = .info
+    var ways:[Bytes] = []
+    for m in info.makers[head] ?? [] {
+      ways.push(m.slice(head.count + 2, m.count))
+    }
+    if info.adts.has(head) { return ways }
+    var froms:[Bytes] = []
+    for (full, sig) in info.fns {
+      let names = sig.names
+      if sig.takesSelf || names.count == 0 || names[0] == '' { continue }
+      if full != head ++ '::' ++ fromOf(names[0]) { continue }
+      if let home = info.local[full] {
+        if home != .mod.name { continue }
+      }
+      var way = '('
+      for n in names { way ++= n ++ ':' }
+      froms.push(way ++ ')')
+    }
+    ways ++ froms.sorted()
   }
 
   // What `Self` is here, where a value of it is made.
@@ -10545,11 +10592,12 @@ extend Checker {
       notTrait(.info, .mod, q, name, e.pos)
       if !std && !present(of) {
         if let head = .headMade(name, q, e.pos) {
-          if let makers = .info.makers[head] {
+          let ways = .waysToMake(head)
+          if ways.count > 0 {
             var all = ''
-            for m in makers {
+            for w in ways {
               if all != '' { all ++= ', ' }
-              all ++= '`' ++ m.slice(head.count + 2, m.count) ++ '`'
+              all ++= '`' ++ w ++ '`'
             }
             ast.fail(
               e.pos,

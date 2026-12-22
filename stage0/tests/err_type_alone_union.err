@@ -1,1 +1,1 @@
-err_type_alone_union.tsugi:2:18: error: `Shape` is a type, not a value
+err_type_alone_union.tsugi:2:18: error: `Shape` is a type, not a value: `Shape.dot` is one

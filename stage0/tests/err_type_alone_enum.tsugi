@@ -1,0 +1,2 @@
+enum Color { .red, .green }
+let main() { say(Color) }

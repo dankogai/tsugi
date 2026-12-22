@@ -1,0 +1,3 @@
+enum Color { .red, .green }
+typealias Paint = Color
+let main() { say(Paint) }

@@ -4476,40 +4476,72 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       fail(e.pos, UNSIZED[e.name]);
     }
     const name = (e.mod === undefined ? "" : e.mod + ".") + e.name;
-    const how = howMade(e, name + "(...)");
+    const how = howMade(e, name);
     fail(
       e.pos,
       "`" + name + "` is a type, not a value" +
-        (how === undefined ? "" : ": `" + how + "` makes one"),
+        (how === undefined ? "" : ": " + how),
     );
   }
 
-  // What to write for a value of the type that `e` names: `called`, its name
-  // with what it is given, for a struct and numbers, but not for a union,
-  // unless it has a constructor. An array and a map have ways of their own.
+  // What to write for a value of the type that `e` names, as `name`: that with
+  // what it is given for a struct, numbers and what has a constructor, and the
+  // first choice of any other union, but not by an alias, which has none.
+  // An array and some types of the library have ways of their own.
   function howMade(
     e: Expr & { k: "ctor" },
-    called: string,
+    name: string,
   ): string | undefined {
+    const makes = (how: string) => "`" + how + "` makes one";
+    const called = makes(name + "(...)");
     if (e.mod === undefined && sig.tparams.includes(e.name)) return undefined;
     const named = typeMade(e);
     const alias = info.aliases.get(named);
     const t = alias === undefined ? undefined : aliasType(info, alias);
     if (t !== undefined && t.k !== "adt") {
-      if (t.k === "array") return "[a, b]";
+      if (t.k === "array") return makes("[a, b]");
       const plain = isInteger(t) || isFloat(t) || t.k === "byte" ||
         t.k === "bool";
       return plain ? called : undefined;
     }
     const full = t === undefined ? named : t.name;
-    if (full === "core.Dict") return "[k: v]";
+    if (full === "core.Dict") return makes("[k: v]");
+    if (full === "core.Range") return makes("a...b");
+    if (full === "core.Link") return makes("x^");
+    if (full === "core.Promise") return makes("async { ... }");
+    // A literal does, and their first choice is an error.
+    if (full === "core.JSON" || full === "core.SION") return undefined;
     const adt = info.adts.get(full);
     if (adt === undefined) {
-      if (e.name === "Array") return "[a, b]";
+      if (e.name === "Array") return makes("[a, b]");
       return e.name === "Unit" ? undefined : called;
     }
-    const made = adt.fields !== undefined || info.makers.has(full);
-    return made ? called : undefined;
+    if (adt.fields !== undefined || info.makers.has(full)) return called;
+    if (alias !== undefined) return undefined;
+    const choice = name + "." + adt.ctors[0].short;
+    return adt.ctors[0].fields.length > 0
+      ? makes(choice + "(...)")
+      : "`" + choice + "` is one";
+  }
+
+  // The names that each call which makes a `head` gives its values by,
+  // `(hex:)`: those of its constructors, and for a type that is built in
+  // those of its functions `from...` too, `Bytes::fromHex(hex:)`.
+  function waysToMake(head: string): string[] {
+    const ways = (info.makers.get(head) ?? []).map((m) =>
+      m.slice(head.length + 2)
+    );
+    if (info.adts.has(head)) return ways;
+    const froms: string[] = [];
+    for (const [full, sig] of info.fns) {
+      const names = sig.names ?? [];
+      if (sig.self || names.length === 0 || names[0] === "") continue;
+      if (full !== head + "::" + fromOf(names[0])) continue;
+      const home = info.local.get(full);
+      if (home !== undefined && home !== mod.name) continue;
+      froms.push("(" + names.map((n) => n + ":").join("") + ")");
+    }
+    return [...ways, ...froms.sort()];
   }
 
   // The type that `e`, `T(x)` or `T(x, name: y)`, makes of the value `x`:
@@ -7632,13 +7664,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             );
           }
           notTrait(info, mod, e.mod, e.name, e.pos);
-          const makers = info.makers.get(made);
-          if (makers !== undefined) {
+          const head = headMade(e);
+          const ways = head === undefined ? [] : waysToMake(head);
+          if (ways.length > 0) {
             fail(
               e.pos,
               "no constructor of `" + e.name + "` takes this: it has " +
-                makers.map((m) => "`" + m.slice(made.length + 2) + "`")
-                  .join(", "),
+                ways.map((w) => "`" + w + "`").join(", "),
             );
           }
           fail(

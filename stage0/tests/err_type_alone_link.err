@@ -1,0 +1,1 @@
+err_type_alone_link.tsugi:1:18: error: `Link` is a type, not a value: `x^` makes one

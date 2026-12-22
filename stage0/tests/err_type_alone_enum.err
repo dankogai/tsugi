@@ -1,0 +1,1 @@
+err_type_alone_enum.tsugi:2:18: error: `Color` is a type, not a value: `Color.red` is one

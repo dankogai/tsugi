@@ -1,0 +1,5 @@
+extend Bytes {
+  let ::(twice:Bytes):Self { twice ++ twice }
+  let ::fromCount(count:I64, more:I64 = 0):Self { '' }
+}
+let main() { say(Bytes(3)) }

@@ -5,6 +5,22 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.4.8, not released yet
+
+No program has to be changed.
+
+### Fixed
+
+- What the compiler says of a type written for a value tells better how to
+  make one: `` `x^` `` of `Link`, `` `a...b` `` of `Range` and
+  `` `async { ... }` `` of `Promise`, where it had said `Link(...)` and so on;
+  and of a union or an enum one of its choices, `` `Color.red` is one ``,
+  where it had said nothing. Of `Sys`, which is only a name for its
+  functions, it no longer says that `Sys(...)` makes one.
+- `Bytes(3)` is told what `Bytes` can be made of: "no constructor of `Bytes`
+  takes this: it has `(base64:)`, `(hex:)`, `(percent:)`". It had been told
+  of the choices of a union.
+
 ## 0.4.7, 2026-12-23
 
 A program has to be changed only if it writes the name of a type for a value

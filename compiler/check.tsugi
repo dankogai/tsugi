@@ -545,6 +545,9 @@ let appended(value:ast.Expr, t:ast.Type, local:Bytes?, global:Bytes?):Bool {
   }
 }
 
+// Whether `name(...)` or `name { ... }` makes a `Self`.
+let isSelf(name:Bytes, q:Bytes?):Bool { !present(q) && name == 'Self' }
+
 let present<T>(found:T?):Bool {
   match found {
     .some(_) => true,
@@ -6561,6 +6564,7 @@ extend Checker {
     var arm = arms[i]
     var seen:[Bytes] = []
     .pattern(var arm.pat, scrut, var seen)
+    .guarded(arm)
     let t = .expr(var b, hint, false)
     .scopes.pop()
     t
@@ -6759,27 +6763,23 @@ extend Checker {
   }
 
   // `let %a1? = .name(x)`, which awaits.tsugi wrote: a call if `self` has a
-  // `name`, and otherwise a choice, which is put where `%a1?` stands.
+  // `name`, and otherwise a choice, which is put where `%a1?` stands. What is
+  // given to such a call, `let %a2?name = x`, is put there too.
   var .settleDot(name:Bytes, init:ast.Expr) {
-    if name[name.count - 1] != Byte(63) { return }
-    match init.node {
-      .callExpr(callee: callee) => {
-        match callee.node {
-          .fieldExpr(name: m) => {
-            .dots.remove(name)
-            if .selfHas(m) { return }
-            .dots[name] = awaits.copied(init)
-            var cell = init
-            cell.node = .blockExpr(stmts: [], tail: nil)
-          }
-          _ => {}
-        }
-      }
-      _ => {}
+    let within = awaits.callsAround(name)
+    if within.count == 0 { return }
+    .dots.remove(name)
+    var there = within.some({ m in m != '' && .selfHas(m) })
+    if let .some((m, _)) = awaits.dotCall(init) {
+      if !.selfHas(m) { there = true }
     }
+    if !there { return }
+    var cell = init
+    .dots[name] = ast.expr(pos: init.pos, node: init.node)
+    cell.node = .blockExpr(stmts: [], tail: nil)
   }
 
-  // Puts the choice there if `e` is such a `%a1?`.
+  // Puts it there if `e` is such a `%a1?` or `%a2?name`.
   let .placeDot(e:ast.Expr) {
     match e.node {
       .varExpr(name: name) => {
@@ -8165,11 +8165,7 @@ extend Checker {
     // types it gives it. A tuple's struct is core's whatever the file
     // declares.
     let info = .info
-    var full = if std {
-      'core.' ++ name
-    } else {
-      standard(info, .mod, q, name, e.pos, { n in isType(info, n) })
-    }
+    var full = if std { 'core.' ++ name } else { .typeMade(name, q, e.pos) }
     var meant:ast.Type? = nil
     if written.count > 0 {
       // With its type arguments written, it is that type.
@@ -8184,6 +8180,8 @@ extend Checker {
         false,
         [],
       ))
+    } else if !std && isSelf(name, q) {
+      meant = selfType
     } else if let alias = .info.aliases[full] {
       meant = .some(ast.subst(
         aliasType(.info, alias),
@@ -9152,6 +9150,14 @@ extend Checker {
   // `Real(x)`, where `Real` is another name for a Float64, an integer or a
   // Byte, is `Float64(x)`: that name.
   var .plain(name:Bytes, q:Bytes?, pos:ast.Pos):Bytes? {
+    if isSelf(name, q) {
+      let t = .ownType(pos)
+      return match ast.kind(t) {
+        'adt' => nil,
+        'array' => .some('Array'),
+        _ => .some(ast.showType(t)),
+      }
+    }
     if .info.aliases.count == 0 { return nil }
     let full = fullName(.mod, q, name, pos)
     let alias = .info.aliases[full] ?? return nil
@@ -9163,6 +9169,43 @@ extend Checker {
     }
     if present(q) { reach(.info, .mod, full, pos) }
     .some(ast.showType(t))
+  }
+
+  // The full name of the type that `name(x)` or `name { a: x }` is written to
+  // make one of: the module's own of that name, or else core's, or what
+  // `Self` is.
+  let .typeMade(name:Bytes, q:Bytes?, pos:ast.Pos):Bytes {
+    if isSelf(name, q) {
+      return match .ownType(pos) {
+        .adtTy(full, _, _) => full,
+        _ => 'Self',
+      }
+    }
+    let info = .info
+    standard(info, .mod, q, name, pos, { n in isType(info, n) })
+  }
+
+  // What `Self` is here, where a value of it is made.
+  let .ownType(pos:ast.Pos):ast.Type {
+    let tparams = .sig.tparams
+    let t = resolveNamed(
+      .info,
+      .mod,
+      tparams,
+      pos,
+      'Self',
+      nil,
+      [],
+      false,
+      [],
+    )
+    if ast.kind(t) == 'param' {
+      ast.fail(
+        pos,
+        '`Self` is any type here that has the trait, and is not made by name',
+      )
+    }
+    t
   }
 
   // The type that `T(x)` or `T(x, name: y)` makes of the value `x`: that of
@@ -9179,9 +9222,11 @@ extend Checker {
     if labels.count == 0 && given.count > 1 { return nil }
     if labels.count > 0 && labels[0] != '' { return nil }
     let info = .info
-    var full = standard(info, .mod, q, name, pos, { n in isType(info, n) })
+    var full = .typeMade(name, q, pos)
     var meant:ast.Type? = nil
-    if let alias = .info.aliases[full] {
+    if isSelf(name, q) {
+      meant = selfType
+    } else if let alias = .info.aliases[full] {
       let of = ast.subst(
         aliasType(.info, alias),
         ast.bind(alias.params, freshAll(alias.params.count)),
@@ -9484,6 +9529,9 @@ extend Checker {
         )
       }
     }
+    // `Self(x)` is wanted to be a `Self`, type arguments and all.
+    let own = !std && !present(of) && isSelf(name, q)
+    let hint = if own { selfType } else { hint }
     // Only a type that is made of one value takes one with no name before
     // others that have theirs: `BigFloat(x, precision: 64)`.
     if labels.count > 0 && labels[0] == '' {
@@ -9777,7 +9825,7 @@ extend Checker {
       // a field left out takes its default.
       // The module's own type of that name, or else core's.
       let info = .info
-      var named = standard(info, .mod, q, name, e.pos, { n in isType(info, n) })
+      var named = .typeMade(name, q, e.pos)
       if let alias = .info.aliases[named] {
         match aliasType(.info, alias) {
           .adtTy(real, _, _) => { named = real }
@@ -10547,6 +10595,7 @@ extend Checker {
       .pushScope()
       var seen:[Bytes] = []
       .pattern(var arm.pat, scrutTy, var seen)
+      .guarded(arm)
       if quiet {
         // An arm that is a bare expression is put in a block, which can
         // throw its value away.
@@ -11547,18 +11596,33 @@ extend Checker {
     nil
   }
 
+  // Looks at the guard of `arm`, if it has one, once its pattern has been.
+  var .guarded(arm:ast.Arm) {
+    if var g = arm.guard {
+      .expect(var g, .boolTy, 'the guard of an arm')
+    }
+  }
+
   // Fails unless the arms fit every value of `ty`, and names a value that
   // none of them fits.
   let .exhaustive(pos:ast.Pos, arms:[ast.Arm], ty:ast.Type) {
     var left = matchSteps
-    if let lacking = .missing(arms.map { [$0.pat] }, [ty], pos, var left) {
+    // An arm with a guard may not be taken, whatever its pattern fits.
+    var sure:[[ast.Pattern]] = []
+    for a in arms { if !present(a.guard) { sure.push([a.pat]) } }
+    if let lacking = .missing(sure, [ty], pos, var left) {
+      let but = if sure.count < arms.count {
+        ': an arm with an `if` covers nothing'
+      } else {
+        ''
+      }
       if left < 0 || lacking[0] == '_' {
         ast.fail(
           pos,
-          '`match` on ' ++ ast.showType(ty) ++ ' needs a catch-all arm',
+          '`match` on ' ++ ast.showType(ty) ++ ' needs a catch-all arm' ++ but,
         )
       }
-      ast.fail(pos, '`match` does not cover `' ++ lacking[0] ++ '`')
+      ast.fail(pos, '`match` does not cover `' ++ lacking[0] ++ '`' ++ but)
     }
   }
 
@@ -11976,6 +12040,9 @@ let still(
       }
       if !still(scrut, m, k, var reads, var seen) { return false }
       for a in arms {
+        if let g = a.guard {
+          if !still(g, m, k, var reads, var seen) { return false }
+        }
         if !still(a.body, m, k, var reads, var seen) { return false }
       }
       true

@@ -839,7 +839,11 @@ means the same, and is needed only to implement a [trait](#traits).
   they are read, as a trait's are: `Complex<F64>::origin`.
 - Inside these declarations `Self` means the type, so `Self::name` is another way
   to write `Type::name`, and `::name` alone is a shorter one: `.name` is
-  to `self` what `::name` is to `Self`.
+  to `self` what `::name` is to `Self`. `Self(x, y)` and `Self { x: 1 }` make
+  a value as `Type(x, y)` and `Type { x: 1 }` do, one with the type arguments
+  that `self` has: in an extension of `Box<T>`, `Self(x)` is a `Box<T>`. In a
+  function that a trait gives to every type of it, `Self` makes nothing,
+  since it may be any of them.
 - A type has at most one function, property or variable of a given name, counting all
   its extensions. `count`, `slice`, `push` and `pop` are taken on `Bytes` and
   arrays.
@@ -1746,6 +1750,12 @@ one that is not names a value left out, as a pattern that would take it:
 `` `match` does not cover `(.green, .blue)` ``. In it `_` is anything, or,
 where an arm has a literal, something other than that. If all that can be
 said is `_`, the error asks for a catch-all arm, `_` or a name.
+
+An arm may have a guard, `pattern if cond => body`. It is taken if its pattern
+fits and `cond`, a `Bool` that may use the names the pattern binds, is true;
+if not, the arms after it are tried. `cond` is worked out only when the
+pattern fits. An arm with a guard counts for nothing in what the arms cover,
+even one that says `if true`. There can be no `await` in a guard.
 
 Integers are covered if the integer and range patterns leave none of the type
 out: `..<0`, `0` and `1...` cover an `Int64`, and `...127` and `128...` a

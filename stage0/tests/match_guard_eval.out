@@ -1,0 +1,3 @@
+ok(['plus', 'zero', 'minus'])
+ok([0, 2, 4])
+err("1:1: `match` on Int64 needs a catch-all arm: an arm with an `if` covers nothing")

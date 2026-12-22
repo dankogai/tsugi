@@ -307,6 +307,7 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       expr(scrut, d, '')
       for arm in arms {
         pattern(arm.pat, d, 'arm: ')
+        if let g = arm.guard { expr(g, d + 1, 'if: ') }
         expr(arm.body, d + 1, '')
       }
     }

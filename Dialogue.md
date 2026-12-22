@@ -2559,3 +2559,13 @@ not named, and functions declared in a body with either. A default in a body
 is a closure of its own, so that it may use the variables there. Where nothing
 would ever use them, for a `var` or an argument, they are an error rather than
 left unsaid.
+
+"Let's get the remaining task you've listed for 0.4.6": a guard for an arm of a
+`match`, `Self(x, y)` to make a value, and what was left of the fault with
+choices before an `await`. "I forgot to say "done" but you got me righter than
+me 😉". A guard is after `if`, as in Rust, and an arm that has one covers
+nothing, which the message for a `match` that is not covered now says. The
+fault had more to it than the list said: outside of a type's functions,
+`.none` with nothing given to it was refused as well. What is left wants the
+union's name: a choice that an `if` gives before an `await`, whose type nobody
+knows yet when it is worked out.

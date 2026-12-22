@@ -1,0 +1,1 @@
+err_match_guard_open.tsugi:1:5: error: `match` on Int64 needs a catch-all arm: an arm with an `if` covers nothing

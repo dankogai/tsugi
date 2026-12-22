@@ -375,6 +375,8 @@ Not there yet:
   is not there to change once the call has returned.
 - `await` in what is assigned to, `xs[await i] = v`: name what is awaited
   first, with `let`.
-- In a function of a type, a choice `.name(x)` written before an `await` in
-  the same expression, where `x` calls a function or the choice is in an
-  array: it wants its union's name, `Shape.rect(f())`.
+- `await` in the `if` of an arm of a `match`: name what is awaited before
+  the `match`.
+- A choice `.name(x)` that an `if` or a `match` gives before an `await` in the
+  same expression: it wants its union's name,
+  `area(if q { Shape.circle(2) } else { Shape.none }, await n)`.

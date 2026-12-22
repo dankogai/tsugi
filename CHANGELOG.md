@@ -20,9 +20,21 @@ No program has to be changed.
 
   So may those of a function declared with `let` in a body. Only a generic
   function still has to be declared at the top of a file or for a type.
+- **A guard for an arm of a `match`**, `n if n > 4 => ...`: the arm is taken
+  if its pattern fits and what follows `if` is true, and otherwise the arms
+  after it are tried. It covers nothing, so the arms without one must cover
+  every value.
+- **`Self(x, y)` and `Self { x: 1 }`** make a value of the type that is
+  extended, as its name does, `let .flip():Self { Self(.y, .x) }`.
 
 ### Fixed
 
+- In an `async` function of a type, a choice before an `await` in the same
+  expression may be given what a function returns, `area(.circle(f()),
+  await n)`, and may stand in an array, `total([.circle(2), .none],
+  await n)`, without its union's name. In any `async` function so may a
+  choice with nothing given to it, `area(.none, await n)`, and one that waits
+  itself, `area(.circle(await m), await n)`.
 - An argument given by name to a function that has no parameters is said to
   be that, `` `f` has no parameter `x` ``.
 

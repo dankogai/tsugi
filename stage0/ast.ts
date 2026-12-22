@@ -558,7 +558,8 @@ export type Pattern =
     ctor?: string;
   };
 
-export type Arm = { pat: Pattern; body: Expr };
+// `guard`: with `pat if guard => body`, what is asked once `pat` fits.
+export type Arm = { pat: Pattern; guard?: Expr; body: Expr };
 
 export type Stmt =
   | {

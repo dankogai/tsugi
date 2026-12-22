@@ -1650,11 +1650,23 @@ export extend Machine {
         }
       }
       .matchExpr(scrut, arms, _) => {
+        // Step 1 has the value to match, and step `i + 2` what the guard of
+        // arm `i` says too, above it.
+        if at > 1 && boolOf(.vals.pop()) {
+          .vals.pop()
+          .start(arms[at - 2].body, f)
+          return
+        }
         let v = .vals.pop()
         let t = .typeOf(scrut, f)
-        for arm in arms {
-          if .matches(arm.pat, v, t, f) {
-            .start(arm.body, f)
+        for i in at - 1 ..< arms.count {
+          if .matches(arms[i].pat, v, t, f) {
+            if let g = arms[i].guard {
+              .give(v)
+              .after(e, f, g, i + 2)
+            } else {
+              .start(arms[i].body, f)
+            }
             return
           }
         }

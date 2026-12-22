@@ -64,6 +64,9 @@ let main() {
 1: 37.0
 ```
 
+In an [extension](#functions-and-properties) `Self` is the type, and makes
+one as its name does: `Self(.y, .x)`.
+
 ## Defaults
 
 A field may have a default, and can then be left out. The default is

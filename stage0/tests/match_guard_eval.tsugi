@@ -1,0 +1,16 @@
+// match_guard.tsugi in short, evaluated.
+var w = World()
+say(w.eval(Text('''
+let sign(n:I64):Bytes {
+  match n { x if x > 0 => 'plus', x if { x + 1 }() > 0 => 'zero', _ => 'minus' }
+}
+[sign(5), sign(0), sign(-5)]
+''')))
+say(w.eval(Text('''
+let sized(xs:[I64]):I64 {
+  match xs { var ys if { ys.push(9); ys.count }() > 3 => ys.count, _ => 0 }
+}
+let a = [1, 2]
+[sized(a), a.count, sized([1, 2, 3])]
+''')))
+say(w.eval(Text('match 3 { n if n > 4 => 1 }')))

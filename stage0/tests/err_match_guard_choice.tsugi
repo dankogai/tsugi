@@ -1,0 +1,2 @@
+let b = true
+say(match b { true if 1 < 2 => 1, false => 2 })

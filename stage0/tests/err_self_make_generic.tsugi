@@ -1,0 +1,2 @@
+struct Box<T> { .v:T }
+extend Box<T> { let .c():Self { Self(1) } }

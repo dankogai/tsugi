@@ -600,7 +600,7 @@ of patterns, at first of one column. The column is split by what its patterns
 ask, by choice, by `Bool`, by the spans of integers, and the rows left for
 each part are looked at again, with what is inside the choice as columns in
 its place. A row of nothing but names ends the search there. It ends as well,
-asking for a catch-all arm, after 100,000 rows.
+asking for a catch-all arm, after 100,000 rows. An arm with a guard is no row.
 
 ## The emitter
 
@@ -914,7 +914,11 @@ end of each `async` function and closure the parser hands its body to
   and a name the function cannot assign to. `.name(x)` in a function of a
   type may be a call, to be made at once, or a choice, which only the place
   it is written in tells the union of. Its `let` has a name that ends in
-  `?`, and the checker puts a choice back where that name stands.
+  `?`, and the checker puts a choice back where that name stands. What `x`
+  calls has a `let` of its own before it, `%a2?name`: if `name` turns out to
+  be a function of the type, the checker puts `x` back too, so that it is
+  worked out knowing what it is given to. The members of an array are named
+  one by one, and the array stays where it is.
 
 An `await` at the top of a file is the same rewriting of what the files
 have there, and it is the loader's work, `gatherTop` of `awaits.ts`, since

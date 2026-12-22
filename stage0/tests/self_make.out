@@ -1,0 +1,5 @@
+Point(x: 2, y: 1)Point(x: 2, y: 1)Point(x: 2, y: 7)
+Point(x: 1, y: 7)Point(x: 3, y: 3)Point(x: 1, y: 0)
+[Point(x: 1, y: 2), Point(x: 2, y: 2)]Point(x: 2, y: 1)
+Box(v: 1, rest: [1])Box(v: 'a', rest: [])true
+5[1:, 2:]

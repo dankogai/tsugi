@@ -1,0 +1,2 @@
+export struct Point { .x:I64, .y:I64 }
+extend Point { export let .flip():Self { Self(.y, .x) } }

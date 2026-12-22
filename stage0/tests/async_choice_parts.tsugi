@@ -1,0 +1,80 @@
+// What is given to a choice `.name(x)`, or stands in an array, before an
+// `await` in the same expression, in a function of a type and in another.
+// It is worked out in the order it is written, as without the `await`.
+union S { .c(I64), .n, .o(I64?), .l([S2]), .t(S2, I64), .f((I64):I64) }
+union S2 { .x(I64), .y }
+let v(s:S2):I64 { match s { .x(n) => n, .y => 7 } }
+let area(s:S, n:I64):I64 {
+  match s {
+    .c(k) => k * 100 + n
+    .n => n
+    .o(k) => (k ?? 9) * 100 + n
+    .l(xs) => { var t = n; for x in xs { t = t * 10 + v(x) }; t }
+    .t(x, k) => v(x) * 1000 + k * 100 + n
+    .f(f) => f(n)
+  }
+}
+let two(a:S, b:S, n:I64):I64 { print(n, ' '); area(a, 1) * 10000 + area(b, n) }
+let g(n:I64):I64 { print('g', n, ' '); n }
+let list(xs:[S], n:I64):I64 {
+  var t = 0
+  for x in xs { t = t * 1000 + area(x, n) }
+  t
+}
+async let later(n:I64):I64 { print('l', n, ' '); n }
+struct B { .k:I64 }
+extend B {
+  let .mk(n:I64?, m:I64):S { print('mk '); .o(n) }
+  let .all(xs:I64...):S { .c(xs.count) }
+  let .of(xs:[S2]):S { .l(xs) }
+  let .bump(var n:I64):S { n += 1; .c(n) }
+  async let .a(q:Bool):I64 {
+    area(.c(if q { g(1) } else { 2 }), await later(3))
+  }
+  async let .b(q:Bool):I64 {
+    area(.mk(if q { nil } else { g(2) }, g(5)), await later(3))
+  }
+  async let .d():I64 { area(.c(await later(1)), await later(2)) }
+  async let .e():I64 { two(.c(await later(1)), .c(g(2)), await later(3)) }
+  async let .ff(q:Bool):I64 {
+    area(.l([if q { S2.x(g(1)) } else { S2.y }, .x(g(2)), .y]), await later(3))
+  }
+  async let .g(q:Bool):I64 {
+    area(.of([if q { S2.x(g(1)) } else { S2.y }, .x(g(2)), .y]), await later(3))
+  }
+  async let .h():I64 {
+    let xs = [1, 2]
+    area(.all(...xs, g(5)), await later(3))
+  }
+  async let .i():I64 {
+    let ys = [S2.y]
+    area(.l([...ys, .x(g(4))]), await later(3))
+  }
+  async let .j():I64 {
+    var n = 4
+    let r = area(.bump(var n), await later(3))
+    r * 10 + n
+  }
+  async let .m():I64 { area(.t(.x(g(1)), g(2)), await later(3)) }
+  async let .n():I64 { area(.f { n in n + .k }, await later(3)) }
+  async let .o():I64 {
+    list([.c(g(1)), .n, .mk(.some(g(2)), 0)], await later(3))
+  }
+}
+async let p(q:Bool):I64 { area(.c(if q { g(1) } else { 2 }), await later(3)) }
+async let r():I64 { two(.c(await later(1)), .n, await later(3)) }
+async let s():I64 { list([.c(await later(1)), .n], await later(3)) }
+let b = B(1)
+say(await b.a(true), await b.a(false))
+say(await b.b(true))
+say(await b.b(false))
+say(await b.d())
+say(await b.e())
+say(await b.ff(true))
+say(await b.g(true))
+say(await b.h())
+say(await b.i())
+say(await b.j())
+say(await b.m())
+say(await b.n()); say(await b.o())
+say(await p(true)); say(await r()); say(await s())

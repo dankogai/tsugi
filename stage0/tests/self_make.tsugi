@@ -1,0 +1,31 @@
+// `Self(...)` and `Self { ... }` make a value of the type that is extended,
+// as its name does, and one of the same type arguments.
+struct Point { .x:I64, .y:I64 = 7 }
+struct Box<T> { .v:T, .rest:T... }
+trait Twin { let .twin():Self }
+extend Point {
+  let .flip():Self { Self(.y, .x) }
+  let .named():Self { Self(y: .x, x: .y) }
+  let .braces():Self { Self { x: .y } }
+  let ::one:Self = Self(1)
+  let ::fromAngle(a:I64):Self { Self(a, a) }
+  let ::angled():Self { Self(angle: 3) }
+  let .link():Self^ { Self^(.x, 0) }
+  let .all():[Self] { [1, 2].map { Self($0, .y) } }
+}
+extend Point:Twin { let .twin():Self { let Self(x, y) = self; Self(y, x) } }
+extend Box<T> {
+  let .again():Self { Self(.v, .v) }
+  let ::of(x:T):Self { Self { v: x } }
+}
+extend Box<T:Equatable> { let .same(o:T):Bool { Self(o).v == .v } }
+extend I64 { let .up():Self { Self(self) + Self(1.5) } }
+extend Set<T:Hashable> { let .copied():Self { Self(...self) } }
+let main() {
+  let p = Point(1, 2)
+  say(p.flip(), p.named(), p.braces())
+  say(Point::one, Point::angled(), p.link()^)
+  say(p.all(), p.twin())
+  say(Box(1).again(), Box::of('a'), Box('a').same('a'))
+  say((4).up(), [1:, 2:].copied())
+}

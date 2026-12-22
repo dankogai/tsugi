@@ -1,0 +1,1 @@
+err_self_make_field.tsugi:2:36: error: `Self` has no field `z`

@@ -1,0 +1,22 @@
+// An arm with an `if` in a function that waits, before and after it.
+async let later(n:I64):I64 { n }
+async let pick(k:I64):I64 {
+  match await later(4) {
+    n if n > k => await later(n) + 10
+    n if n == k => 5
+    _ => await later(k) * 100
+  }
+}
+async let total(xs:[I64]):I64 {
+  var sum = 0
+  for x in xs {
+    match x {
+      0 if sum > 0 => break
+      n if n % 2 == 0 => { sum += await later(n) }
+      _ => continue
+    }
+  }
+  sum
+}
+say(await pick(1), await pick(4), await pick(9))
+say(await total([0, 3, 2, 4, 0, 6]))

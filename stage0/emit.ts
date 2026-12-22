@@ -1766,7 +1766,10 @@ export function emit(program: Program, info: Info): string {
             (e.else === undefined || quiet(e.else, calls));
         case "match":
           return calls !== undefined && quiet(e.scrut, calls) &&
-            e.arms.every((a) => quiet(a.body, calls));
+            e.arms.every((a) =>
+              quiet(a.body, calls) &&
+              (a.guard === undefined || quiet(a.guard, calls))
+            );
         case "inout":
           // A variable's box: what is given it changes it later.
           return e.local !== undefined || quiet(e.e, calls);
@@ -2081,6 +2084,7 @@ export function emit(program: Program, info: Info): string {
             walk(e.scrut);
             for (const a of e.arms) {
               bound(a.pat);
+              walk(a.guard);
               walk(a.body);
             }
             return;
@@ -3093,7 +3097,10 @@ export function emit(program: Program, info: Info): string {
           ];
           for (const arm of e.arms) {
             const next = label("next");
-            const test = pattern(arm.pat, scrut, scrutTy, next).join(" ");
+            const test = pattern(arm.pat, scrut, scrutTy, next).join(" ") +
+              (arm.guard === undefined
+                ? ""
+                : " (br_if " + next + " (i32.eqz " + expr(arm.guard) + "))");
             const value = ty.k === "unit"
               ? body(arm.body) + " (br " + end + ")"
               : "(br " + end + " " + expr(arm.body) + ")";
@@ -3430,7 +3437,8 @@ export function emit(program: Program, info: Info): string {
       const from = e.scrut;
       if (
         e.arms.length !== 2 || e.arms[1].pat.k !== "wild" ||
-        p.k !== "ctor" || p.args.length !== 1 || from.k !== "index" ||
+        e.arms[0].guard !== undefined || p.k !== "ctor" ||
+        p.args.length !== 1 || from.k !== "index" ||
         !isMap(typeOf(from.e))
       ) return undefined;
       const sub = p.args[0];

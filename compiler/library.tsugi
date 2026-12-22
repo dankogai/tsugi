@@ -863,7 +863,8 @@ export recursive union PatternNode {
   ),
 }
 
-export struct Arm { .pat:Pattern, .body:Expr }
+// `guard`: with `pat if guard => body`, what is asked once `pat` fits.
+export struct Arm { .pat:Pattern, .body:Expr, .guard:Expr? = nil }
 
 export struct Stmt { .pos:Pos, ._cell:StmtCell^ }
 export struct StmtCell { .node:StmtNode }
@@ -1119,7 +1120,10 @@ export let quiet(e:Expr, calls:(Bytes):Bool, keeps:Bool = false):Bool {
     }
     .matchExpr(scrut: scrut, arms: arms) => {
       if keeps || !quiet(scrut, calls) { return false }
-      for a in arms { if !quiet(a.body, calls) { return false } }
+      for a in arms {
+        if !quiet(a.body, calls) { return false }
+        if let g = a.guard { if !quiet(g, calls) { return false } }
+      }
       true
     }
     // A variable\'s box: what is given it changes it later.
@@ -3012,7 +3016,10 @@ let kids(e:ast.Expr):[ast.Expr] {
     },
     .matchExpr(scrut: scrut, arms: arms) => {
       var out = [scrut]
-      for a in arms { out.push(a.body) }
+      for a in arms {
+        if let g = a.guard { out.push(g) }
+        out.push(a.body)
+      }
       out
     }
     .blockExpr(stmts, tail) => {
@@ -3116,6 +3123,56 @@ export let copied(e:ast.Expr):ast.Expr {
     _ => e.node,
   }
   ast.expr(pos: e.pos, node: node)
+}
+
+// Whether `e` is `.name` or `.name(x)`, which may be a choice of a union, or
+// has one among its members: that is known for one only where it stands.
+let dotted(e:ast.Expr):Bool {
+  match e.node {
+    .fieldExpr(dot: dot) => dot,
+    .callExpr(callee: callee) => dotted(callee),
+    .arrayExpr => kids(e).some(dotted),
+    .mapExpr => kids(e).some(dotted),
+    .ctorExpr => kids(e).some(dotted),
+    .recordExpr => kids(e).some(dotted),
+    _ => false,
+  }
+}
+
+// The names in `%a2?f?g`, which are `f` and `g`: see `.part`.
+export let callsAround(name:Bytes):[Bytes] {
+  var out:[Bytes] = []
+  var from = name.count
+  for i in 0 ..< name.count {
+    if name[i] == Byte(63) {
+      if from < i { out.push(name.slice(from, i)) }
+      from = i + 1
+    }
+  }
+  if from < name.count || name.count > 0 && name[name.count - 1] == Byte(63) {
+    out.push(name.slice(from, name.count))
+  }
+  out
+}
+
+// The name and what is given to it, if `e` is `.name(x)`. With a `var`
+// argument it can only be a call, and is none here.
+export let dotCall(e:ast.Expr):(Bytes, [ast.Expr])? {
+  match e.node {
+    .callExpr(callee: callee, args: args) => {
+      for a in args {
+        match a.node {
+          .inoutExpr => return nil,
+          _ => {}
+        }
+      }
+      match callee.node {
+        .fieldExpr(name: name, dot: true) => .some((name, args)),
+        _ => nil,
+      }
+    }
+    _ => nil,
+  }
 }
 
 // Puts `by` in the place of the `%maybe` that `e` is asked of, as the parser
@@ -3338,7 +3395,8 @@ extend Rewriter {
         .fieldExpr(dot: dot) => !.inMethod && dot && .allPure(args),
         _ => false,
       },
-      .fieldExpr => .allPure(kids(e)),
+      // `.name` alone is a choice too, where there is no `self`.
+      .fieldExpr(dot: dot) => dot && !.inMethod || .allPure(kids(e)),
       .optionalExpr => .allPure(kids(e)),
       .unaryExpr => .allPure(kids(e)),
       .indexExpr => .allPure(kids(e)),
@@ -3390,10 +3448,12 @@ extend Rewriter {
       return .later(e, Then {
         gen: { v in
           let got = v ?? nothing(e.pos)
-          if i < last && !isMade(got) {
-            return .hoist(es, keep, last, i, got, done)
-          }
           put(e, got.node)
+          if i < last && !isMade(got) {
+            var before:[ast.Stmt] = []
+            .part(e, [], var before, true)
+            return before ++ .seqFrom(es, keep, last, i + 1, done)
+          }
           .seqFrom(es, keep, last, i + 1, done)
         },
         light: false,
@@ -3406,85 +3466,60 @@ extend Rewriter {
       return .seqFrom(es, keep, last, i + 1, done)
     }
     var before:[ast.Stmt] = []
-    if let v = .choice(e, var before) {
-      put(e, v.node)
-      return before ++ .seqFrom(es, keep, last, i + 1, done)
-    }
-    .hoist(es, keep, last, i, .plain(e), done)
+    .part(e, [], var before, false)
+    before ++ .seqFrom(es, keep, last, i + 1, done)
   }
 
-  // What stands for `e` after an `await` if it is `.name(x)`, once the
-  // statements put in `before` are done, which work out what is given to
-  // it; nil if `e` is anything else. In a function of a type it may be a
-  // call of one of the type\'s own, to be made at once, or a choice, which
-  // is known for one only where it stands. The checker can tell: it is
-  // given a name that ends with `?`, for `settleDot` there.
-  let .choice(e:ast.Expr, var before:[ast.Stmt]):ast.Expr? {
-    match e.node {
-      .callExpr(
-        callee: callee,
-        args: var args,
-        reads: reads,
-        labels: labels,
-      ) => {
-        match callee.node {
-          .fieldExpr(dot: dot) => { if !dot { return nil } }
-          _ => { return nil }
-        }
-        var made:[ast.Stmt] = []
-        for i in 0 ..< args.count {
-          let a = args[i]
-          if .pure(a) {
-            args[i] = .plain(a)
-            continue
-          }
-          if let v = .choice(a, var made) {
-            args[i] = v
-            continue
-          }
-          // What has a type of its own can be named. Anything else may want
-          // to know what it is given to, if that is a function.
-          let typed = match a.node {
-            .varExpr => true,
-            .fieldExpr => true,
-            .indexExpr => true,
-            .inoutExpr => false,
-            _ => !.inMethod && !ast.spreads(a),
-          }
-          if !typed { return nil }
-          let h = .fresh()
-          made.push(bindTo(h, .plain(a)))
-          args[i] = named(h, a.pos)
-        }
-        for s in made { before.push(s) }
-        let call = ast.expr(pos: e.pos, node: .callExpr(
-          callee: callee,
-          args: args,
-          reads: reads,
-          labels: labels,
-        ))
-        if !.inMethod { return .some(call) }
-        let h = .fresh() ++ \'?\'
-        before.push(bindTo(h, call))
-        .some(named(h, e.pos))
-      }
-      _ => nil,
+  // Leaves in `e` what stands for it after an `await`, once the statements
+  // put in `before` are done, which work out what is in it. What has a type
+  // of its own is given a name. What may want to know what it is given to,
+  // `.name(x)` or an array, stays, with names in it. `ready` says that `e`
+  // is as it stands in the rewritten function already.
+  //
+  // In a function of a type `.name(x)` may be a call of one of the type\'s
+  // own, to be made at once and to be given `x` where it stands, or a
+  // choice. The checker can tell, by the names here, for `settleDot` there:
+  // `%a1?` is such a call, and `%a2?name` is what is given to `.name`,
+  // within which it is. Within more than one it has the names of all.
+  let .part(
+    e:ast.Expr,
+    within:[Bytes],
+    var before:[ast.Stmt],
+    ready:Bool,
+  ) {
+    if .pure(e) {
+      if !ready { .plain(e) }
+      return
     }
-  }
-
-  // `let h = v`, and `h` where expression `i` was.
-  let .hoist(
-    es:[ast.Expr],
-    keep:[Bool],
-    last:I64,
-    i:I64,
-    v:ast.Expr,
-    done:():[ast.Stmt],
-  ):[ast.Stmt] {
-    let h = .fresh()
-    let moved = ast.expr(pos: v.pos, node: v.node)
-    put(es[i], .varExpr(name: h))
-    [bindTo(h, moved)] ++ .seqFrom(es, keep, last, i + 1, done)
+    if let inner = ast.spread(e) {
+      return .part(inner, within, var before, ready)
+    }
+    let whole = match e.node {
+      .arrayExpr => true,
+      .mapExpr => true,
+      .ctorExpr => dotted(e),
+      .recordExpr => dotted(e),
+      _ => false,
+    }
+    if whole {
+      for x in kids(e) { .part(x, within, var before, ready) }
+      return
+    }
+    var dot = false
+    if let .some((name, args)) = dotCall(e) {
+      let inside = within ++ [name]
+      for a in args { .part(a, inside, var before, ready) }
+      if !.inMethod { return }
+      dot = true
+    } else if !ready {
+      .plain(e)
+    }
+    var h = .fresh()
+    if .inMethod && (dot || within.count > 0) {
+      h ++= \'?\' ++ within.joined(separator: \'?\')
+    }
+    before.push(bindTo(h, ast.expr(pos: e.pos, node: e.node)))
+    put(e, .varExpr(name: h))
   }
 
   // `e` once the expressions `es` inside it hold their values.
@@ -3842,6 +3877,18 @@ s),
       }),
       .matchExpr(scrut, arms, quiet) => {
         if ast.chained(arms) { return .chain(pos, scrut, arms, then) }
+        for a in arms {
+          if let g = a.guard {
+            if waits(g) {
+              ast.fail(
+                g.pos,
+                \'the guard of an arm cannot `await`: give what is awaited \' +\
++
+                  \'a name before the `match`\',
+              )
+            }
+          }
+        }
         .sub(scrut, Then {
           gen: { s in
             .branch(pos, then, { inner in
@@ -3849,7 +3896,12 @@ s),
               let sides = ast.sidesOf(e)
               for a in arms {
                 let follows = lifted(a.body, sides, inner)
-                out.push(ast.Arm { pat: a.pat, body: .arm(a.body, follows) })
+                if let g = a.guard { .plain(g) }
+                out.push(ast.Arm {
+                  pat: a.pat,
+                  body: .arm(a.body, follows),
+                  guard: a.guard,
+                })
               }
               let choice = ast.Node.matchExpr(
                 scrut: s ?? nothing(scrut.pos),
@@ -8264,6 +8316,11 @@ prefix) {
       .bare = false
       while !.isOp(\'}\') {
         let pat = .pattern()
+        var guard:ast.Expr? = nil
+        if .isKw(\'if\') {
+          .i += 1
+          guard = .some(.expr())
+        }
         .op(\'=>\')
         // After `=>` braces are a block, unless they name parameters.
         let body = if .isOp(\'{\') && .closureHead(.i + 1) < 0 {
@@ -8271,7 +8328,7 @@ prefix) {
         } else {
           .expr()
         }
-        arms.push(ast.Arm { pat: pat, body: body })
+        arms.push(ast.Arm { pat: pat, body: body, guard: guard })
         // An arm ends at a comma, at the end of its line, or with its block.
         if !.accept(\',\') && !.newline() && !isBlock(body) { break }
       }
@@ -9567,6 +9624,9 @@ let appended(value:ast.Expr, t:ast.Type, local:Bytes?, global:Bytes?):Bool {
     _ => false,
   }
 }
+
+// Whether `name(...)` or `name { ... }` makes a `Self`.
+let isSelf(name:Bytes, q:Bytes?):Bool { !present(q) && name == \'Self\' }
 
 let present<T>(found:T?):Bool {
   match found {
@@ -15633,6 +15693,7 @@ e) {
     var arm = arms[i]
     var seen:[Bytes] = []
     .pattern(var arm.pat, scrut, var seen)
+    .guarded(arm)
     let t = .expr(var b, hint, false)
     .scopes.pop()
     t
@@ -15834,27 +15895,23 @@ e) {
   }
 
   // `let %a1? = .name(x)`, which awaits.tsugi wrote: a call if `self` has a
-  // `name`, and otherwise a choice, which is put where `%a1?` stands.
+  // `name`, and otherwise a choice, which is put where `%a1?` stands. What is
+  // given to such a call, `let %a2?name = x`, is put there too.
   var .settleDot(name:Bytes, init:ast.Expr) {
-    if name[name.count - 1] != Byte(63) { return }
-    match init.node {
-      .callExpr(callee: callee) => {
-        match callee.node {
-          .fieldExpr(name: m) => {
-            .dots.remove(name)
-            if .selfHas(m) { return }
-            .dots[name] = awaits.copied(init)
-            var cell = init
-            cell.node = .blockExpr(stmts: [], tail: nil)
-          }
-          _ => {}
-        }
-      }
-      _ => {}
+    let within = awaits.callsAround(name)
+    if within.count == 0 { return }
+    .dots.remove(name)
+    var there = within.some({ m in m != \'\' && .selfHas(m) })
+    if let .some((m, _)) = awaits.dotCall(init) {
+      if !.selfHas(m) { there = true }
     }
+    if !there { return }
+    var cell = init
+    .dots[name] = ast.expr(pos: init.pos, node: init.node)
+    cell.node = .blockExpr(stmts: [], tail: nil)
   }
 
-  // Puts the choice there if `e` is such a `%a1?`.
+  // Puts it there if `e` is such a `%a1?` or `%a2?name`.
   let .placeDot(e:ast.Expr) {
     match e.node {
       .varExpr(name: name) => {
@@ -17248,11 +17305,7 @@ a
     // types it gives it. A tuple\'s struct is core\'s whatever the file
     // declares.
     let info = .info
-    var full = if std {
-      \'core.\' ++ name
-    } else {
-      standard(info, .mod, q, name, e.pos, { n in isType(info, n) })
-    }
+    var full = if std { \'core.\' ++ name } else { .typeMade(name, q, e.pos) }
     var meant:ast.Type? = nil
     if written.count > 0 {
       // With its type arguments written, it is that type.
@@ -17267,6 +17320,8 @@ a
         false,
         [],
       ))
+    } else if !std && isSelf(name, q) {
+      meant = selfType
     } else if let alias = .info.aliases[full] {
       meant = .some(ast.subst(
         aliasType(.info, alias),
@@ -18240,6 +18295,14 @@ a
   // `Real(x)`, where `Real` is another name for a Float64, an integer or a
   // Byte, is `Float64(x)`: that name.
   var .plain(name:Bytes, q:Bytes?, pos:ast.Pos):Bytes? {
+    if isSelf(name, q) {
+      let t = .ownType(pos)
+      return match ast.kind(t) {
+        \'adt\' => nil,
+        \'array\' => .some(\'Array\'),
+        _ => .some(ast.showType(t)),
+      }
+    }
     if .info.aliases.count == 0 { return nil }
     let full = fullName(.mod, q, name, pos)
     let alias = .info.aliases[full] ?? return nil
@@ -18251,6 +18314,44 @@ a
     }
     if present(q) { reach(.info, .mod, full, pos) }
     .some(ast.showType(t))
+  }
+
+  // The full name of the type that `name(x)` or `name { a: x }` is written to
+  // make one of: the module\'s own of that name, or else core\'s, or what
+  // `Self` is.
+  let .typeMade(name:Bytes, q:Bytes?, pos:ast.Pos):Bytes {
+    if isSelf(name, q) {
+      return match .ownType(pos) {
+        .adtTy(full, _, _) => full,
+        _ => \'Self\',
+      }
+    }
+    let info = .info
+    standard(info, .mod, q, name, pos, { n in isType(info, n) })
+  }
+
+  // What `Self` is here, where a value of it is made.
+  let .ownType(pos:ast.Pos):ast.Type {
+    let tparams = .sig.tparams
+    let t = resolveNamed(
+      .info,
+      .mod,
+      tparams,
+      pos,
+      \'Self\',
+      nil,
+      [],
+      false,
+      [],
+    )
+    if ast.kind(t) == \'param\' {
+      ast.fail(
+        pos,
+        \'`Self` is any type here that has the trait, and is not made by name\'\
+,
+      )
+    }
+    t
   }
 
   // The type that `T(x)` or `T(x, name: y)` makes of the value `x`: that of
@@ -18267,9 +18368,11 @@ a
     if labels.count == 0 && given.count > 1 { return nil }
     if labels.count > 0 && labels[0] != \'\' { return nil }
     let info = .info
-    var full = standard(info, .mod, q, name, pos, { n in isType(info, n) })
+    var full = .typeMade(name, q, pos)
     var meant:ast.Type? = nil
-    if let alias = .info.aliases[full] {
+    if isSelf(name, q) {
+      meant = selfType
+    } else if let alias = .info.aliases[full] {
       let of = ast.subst(
         aliasType(.info, alias),
         ast.bind(alias.params, freshAll(alias.params.count)),
@@ -18575,6 +18678,9 @@ a
         )
       }
     }
+    // `Self(x)` is wanted to be a `Self`, type arguments and all.
+    let own = !std && !present(of) && isSelf(name, q)
+    let hint = if own { selfType } else { hint }
     // Only a type that is made of one value takes one with no name before
     // others that have theirs: `BigFloat(x, precision: 64)`.
     if labels.count > 0 && labels[0] == \'\' {
@@ -18871,8 +18977,7 @@ a
       // a field left out takes its default.
       // The module\'s own type of that name, or else core\'s.
       let info = .info
-      var named = standard(info, .mod, q, name, e.pos, { n in isType(info, n) }\
-)
+      var named = .typeMade(name, q, e.pos)
       if let alias = .info.aliases[named] {
         match aliasType(.info, alias) {
           .adtTy(real, _, _) => { named = real }
@@ -19648,6 +19753,7 @@ t))
       .pushScope()
       var seen:[Bytes] = []
       .pattern(var arm.pat, scrutTy, var seen)
+      .guarded(arm)
       if quiet {
         // An arm that is a bare expression is put in a block, which can
         // throw its value away.
@@ -20658,18 +20764,34 @@ n \' ++
     nil
   }
 
+  // Looks at the guard of `arm`, if it has one, once its pattern has been.
+  var .guarded(arm:ast.Arm) {
+    if var g = arm.guard {
+      .expect(var g, .boolTy, \'the guard of an arm\')
+    }
+  }
+
   // Fails unless the arms fit every value of `ty`, and names a value that
   // none of them fits.
   let .exhaustive(pos:ast.Pos, arms:[ast.Arm], ty:ast.Type) {
     var left = matchSteps
-    if let lacking = .missing(arms.map { [$0.pat] }, [ty], pos, var left) {
+    // An arm with a guard may not be taken, whatever its pattern fits.
+    var sure:[[ast.Pattern]] = []
+    for a in arms { if !present(a.guard) { sure.push([a.pat]) } }
+    if let lacking = .missing(sure, [ty], pos, var left) {
+      let but = if sure.count < arms.count {
+        \': an arm with an `if` covers nothing\'
+      } else {
+        \'\'
+      }
       if left < 0 || lacking[0] == \'_\' {
         ast.fail(
           pos,
-          \'`match` on \' ++ ast.showType(ty) ++ \' needs a catch-all arm\',
+          \'`match` on \' ++ ast.showType(ty) ++ \' needs a catch-all arm\' ++ \
+but,
         )
       }
-      ast.fail(pos, \'`match` does not cover `\' ++ lacking[0] ++ \'`\')
+      ast.fail(pos, \'`match` does not cover `\' ++ lacking[0] ++ \'`\' ++ but)
     }
   }
 
@@ -21089,6 +21211,9 @@ let still(
       }
       if !still(scrut, m, k, var reads, var seen) { return false }
       for a in arms {
+        if let g = a.guard {
+          if !still(g, m, k, var reads, var seen) { return false }
+        }
         if !still(a.body, m, k, var reads, var seen) { return false }
       }
       true
@@ -22903,11 +23028,23 @@ export extend Machine {
         }
       }
       .matchExpr(scrut, arms, _) => {
+        // Step 1 has the value to match, and step `i + 2` what the guard of
+        // arm `i` says too, above it.
+        if at > 1 && boolOf(.vals.pop()) {
+          .vals.pop()
+          .start(arms[at - 2].body, f)
+          return
+        }
         let v = .vals.pop()
         let t = .typeOf(scrut, f)
-        for arm in arms {
-          if .matches(arm.pat, v, t, f) {
-            .start(arm.body, f)
+        for i in at - 1 ..< arms.count {
+          if .matches(arms[i].pat, v, t, f) {
+            if let g = arms[i].guard {
+              .give(v)
+              .after(e, f, g, i + 2)
+            } else {
+              .start(arms[i].body, f)
+            }
             return
           }
         }

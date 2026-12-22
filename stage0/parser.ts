@@ -3677,10 +3677,11 @@ export function parse(
       bare = false;
       while (!at("op", "}")) {
         const pat = pattern();
+        const guard = at("kw", "if") ? (i++, expr()) : undefined;
         op("=>");
         // After `=>` braces are a block, unless they name parameters.
         const body = at("op", "{") && closureHead(i + 1) < 0 ? block() : expr();
-        arms.push({ pat, body });
+        arms.push({ pat, guard, body });
         // An arm ends at a comma, at the end of its line, or with its block.
         if (!accept(",") && !newline() && body.k !== "block") break;
       }

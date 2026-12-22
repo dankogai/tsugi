@@ -62,7 +62,7 @@ golden tests there. What is left before stage0 can go:
 - More of `Text`: a literal for a `Character`, and a way of keeping where a
   character is, so that `s[n]` need not walk.
 - A struct's pattern for what a link leads to.
-- A guard for an arm of a `match`, `n if n > 4 => ...`.
+- An `await` in the guard of an arm, `n if await f(n) => ...`.
 - An arm of a `match` that is never reached, because those before it take all
   it fits, is not told of.
 - More of [JavaScript modules](documents/JavaScript.md): `T?` for what
@@ -88,9 +88,8 @@ golden tests there. What is left before stage0 can go:
   input and files without holding everything else up.
 - A Promise that can be given up, and a time limit that does more than
   race a `sleep`.
-- In a function of a type, a choice written `.name(f())`, or in an array,
-  before an `await` in the same expression is taken for a function of the
-  type, and wants its union's name.
+- A choice in an `if` or a `match` before an `await` in the same expression,
+  `area(if q { .c(1) } else { .n }, await n)`, wants its union's name.
 - A `var` parameter of an `async` function, as far as its first `await`.
 
 ## eval

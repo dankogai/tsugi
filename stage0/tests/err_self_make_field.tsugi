@@ -1,0 +1,2 @@
+struct P { .x:I64 }
+extend P { let .c():Self { Self(z: 2) } }

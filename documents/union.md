@@ -145,6 +145,37 @@ Covering them all is looked at as deep as the patterns go. Without the arm
 `.add(a, b)` the error is `` `match` does not cover `.add(.num(_), _)` ``,
 where the `_` of `.num` is a number other than the `0` that has an arm.
 
+An arm may ask for more than its pattern can say, after `if`. If the answer is
+false, the arms after it are tried:
+
+```typescript
+union Shape { .circle(I64), .rect(I64, I64) }
+
+let kind(s:Shape):Text {
+  match s {
+    .rect(w, h) if w == h => "square"
+    .rect(_, _) => "rectangle"
+    .circle(r) if r > 10 => "big circle"
+    .circle(_) => "circle"
+  }
+}
+
+let main() {
+  say("0: ", kind(.rect(2, 2)))
+  say("1: ", kind(.rect(2, 3)))
+  say("2: ", kind(.circle(4)))
+}
+```
+
+```text
+0: square
+1: rectangle
+2: circle
+```
+
+Such an arm covers nothing: without `.rect(_, _)` the error is
+`` `match` does not cover `.rect(_, _)`: an arm with an `if` covers nothing ``.
+
 A union may refer to itself, as `Expr` does, and to types declared later.
 
 ## Named fields

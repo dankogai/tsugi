@@ -73,7 +73,7 @@ anywhere else:
 | `precedencegroup`, `infix`, `prefix`, `postfix`, `operator` | at the start of a line at the top of a file |
 | `higherThan`, `lowerThan`, `associativity`, `assignment`, `left`, `right`, `none` | in a `precedencegroup` |
 | `STD`                                               | before `::`, for the standard library   |
-| `Self`                                              | as a type, in a trait or an extension   |
+| `Self`                                              | as a type or a struct's name, in a trait or an extension |
 
 After `.` or `::` a keyword can be a name, all but `nil`: `a.union(b)`,
 `let .in(other:Self):Bool`. So can a label: `xs.prefix(while: f)`.
@@ -569,7 +569,8 @@ if          = "if" [ ( "let" | "var" ) pattern "=" ] expr block
               [ "else" ( if | block ) ] ;
 while       = "while" [ ( "let" | "var" ) pattern "=" ] expr block ;
 for         = "for" [ "var" ] names "in" expr block ;
-match       = "match" expr "{" { pattern "=>" ( block | expr ) [ "," ] } "}" ;
+match       = "match" expr "{" { arm [ "," ] } "}" ;
+arm         = pattern [ "if" expr ] "=>" ( block | expr ) ;
 ```
 
 - In `if let` and `while let`, a bare name stands for `.some(name)`, and

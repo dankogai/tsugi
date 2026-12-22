@@ -1,0 +1,1 @@
+let x = Self { a: 1 }

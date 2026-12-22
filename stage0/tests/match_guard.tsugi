@@ -1,0 +1,74 @@
+// An arm of a `match` with an `if` is taken if its pattern fits and what
+// the `if` asks is true, and otherwise the arms after it are looked at.
+union Shape { .circle(I64), .rect(I64, I64), .none }
+let kind(s:Shape):Bytes {
+  match s {
+    .circle(r) if r > 10 => 'big circle'
+    .circle(_) => 'circle'
+    .rect(w, h) if w == h => 'square',
+    .rect(var w, h) if { w += 1; w }() > h => { 'wide' }
+    .rect(_, _) => 'rect'
+    .none => 'none'
+  }
+}
+// What a `var` of the pattern is changed to is not seen by the next arm.
+let sized(xs:[I64]):I64 {
+  match xs {
+    var ys if { ys.push(9); ys.count }() > 3 => ys.count
+    ys if ys.count == 2 => ys[0] * 100 + ys.count
+    _ => xs.count
+  }
+}
+// The arms are optionals beside a `nil`, as they are without an `if`.
+let half(n:I64):I64? {
+  match n {
+    x if x % 2 == 0 => x / 2
+    _ => nil
+  }
+}
+let asked(n:I64):Bool { print('?', n, ' '); n > 1 }
+let main() {
+  for s in [
+    Shape.circle(11), .circle(1), .rect(2, 2), .rect(3, 2), .rect(1, 5), .none,
+  ] { say(kind(s)) }
+  let a = [1, 2]
+  say(sized(a), a, sized([1, 2, 3]), sized([]))
+  say(half(4), half(3))
+  let m = ['a': 5, 'b': 50]
+  for k in ['a', 'b', 'c'] {
+    say(match m[k] {
+      .some(_) if k == 'b' => 1
+      .some(v) if v < 10 => v * 2
+      .some(_) => 3
+      nil => 0
+    })
+  }
+  // Each `if` is asked in turn, and none after the arm that is taken.
+  say(match 5 {
+    1 if asked(0) => 'a'
+    5 if asked(1) => 'b'
+    _ if asked(2) => 'c'
+    _ if asked(3) => 'd'
+    _ => 'e'
+  })
+  match (1, 2) {
+    (a, b) if a > b => say('more')
+    (a, b) if a < b => say('less')
+    _ => say('equal')
+  }
+  var i = 0
+  while true {
+    match i {
+      3 if i > 2 => break
+      n if n < 9 => { i += 1 }
+      _ => {}
+    }
+  }
+  say(i)
+  // The `if` can use what is outside of the `match`, and be of any kind.
+  let low = 3
+  let fits = { n in
+    match n { 0 ... 9 if n > low && n != 5 => true, _ => false }
+  }
+  say([2, 4, 5, 6, 12].map(fits))
+}

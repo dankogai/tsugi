@@ -2554,6 +2554,7 @@ extend Code {
         .walkIndexed(scrut, var found)
         for a in arms {
           bound(a.pat, var found)
+          .walkSome(a.guard, var found)
           .walkIndexed(a.body, var found)
         }
       }
@@ -3859,7 +3860,10 @@ extend Code {
     var out = ['(local.set ' ++ v ++ ' ' ++ .expr(scrut) ++ ')']
     for arm in arms {
       let next = .label('next')
-      let test = .pattern(arm.pat, v, scrutTy, next).joined(separator: ' ')
+      var test = .pattern(arm.pat, v, scrutTy, next).joined(separator: ' ')
+      if let g = arm.guard {
+        test ++= ' (br_if ' ++ next ++ ' (i32.eqz ' ++ .expr(g) ++ '))'
+      }
       let value = if ast.kind(ty) == 'unit' {
         .body(arm.body) ++ ' (br ' ++ end ++ ')'
       } else {
@@ -3883,6 +3887,7 @@ extend Code {
     arms:[ast.Arm],
   ):Bytes? {
     if arms.count != 2 { return nil }
+    if let _ = arms[0].guard { return nil }
     match arms[1].pat.node {
       .wildPat => {}
       _ => return nil,

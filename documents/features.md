@@ -205,7 +205,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   them, built-in ones too, and `extend Point { ... }` holds several at
   once, each without the type's name: `let .plus(q:Point):Point`,
   `let ::origin = Point(0, 0)`. Inside, `.x` is short for `self.x`,
-  `::origin` for `Self::origin`, and `Self` is the type
+  `::origin` for `Self::origin`, and `Self` is the type: `Self(1, 2)` makes
+  a `Point`
 - properties: `let Point.norm:I64 { .x * .x + .y * .y }`, or
   `let .norm:I64 { ... }` in an extension, is
   worked out at each read, `p.norm`, and cannot be assigned to.
@@ -529,6 +530,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `T` is there
 - unions with positional fields; nested, literal and wildcard patterns,
   and ranges as patterns: `match n { ..<0 => ..., 1...9 => ... }`
+- a guard for an arm: `match n { x if x % 2 == 0 => ..., _ => ... }`
 - a struct in a pattern as it is made, `match p { Point(x: 0) => ... }`,
   in every field's order or by the names of those that matter; and
   `let Point(x, y) = p` and `for Point(x, y) in ps`, which name the fields

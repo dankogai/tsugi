@@ -273,6 +273,7 @@ export function dump(program: Program): string {
         expr(e.scrut, d, "");
         for (const arm of e.arms) {
           pattern(arm.pat, d, "arm: ");
+          if (arm.guard !== undefined) expr(arm.guard, d + 1, "if: ");
           expr(arm.body, d + 1, "");
         }
         return;

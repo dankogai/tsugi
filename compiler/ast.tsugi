@@ -852,7 +852,8 @@ export recursive union PatternNode {
   ),
 }
 
-export struct Arm { .pat:Pattern, .body:Expr }
+// `guard`: with `pat if guard => body`, what is asked once `pat` fits.
+export struct Arm { .pat:Pattern, .body:Expr, .guard:Expr? = nil }
 
 export struct Stmt { .pos:Pos, ._cell:StmtCell^ }
 export struct StmtCell { .node:StmtNode }
@@ -1108,7 +1109,10 @@ export let quiet(e:Expr, calls:(Bytes):Bool, keeps:Bool = false):Bool {
     }
     .matchExpr(scrut: scrut, arms: arms) => {
       if keeps || !quiet(scrut, calls) { return false }
-      for a in arms { if !quiet(a.body, calls) { return false } }
+      for a in arms {
+        if !quiet(a.body, calls) { return false }
+        if let g = a.guard { if !quiet(g, calls) { return false } }
+      }
       true
     }
     // A variable's box: what is given it changes it later.

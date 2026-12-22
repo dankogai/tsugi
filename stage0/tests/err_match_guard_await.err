@@ -1,0 +1,1 @@
+err_match_guard_await.tsugi:3:20: error: the guard of an arm cannot `await`: give what is awaited a name before the `match`

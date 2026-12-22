@@ -120,7 +120,12 @@ function kids(e: Expr): Expr[] {
     case "if":
       return e.else === undefined ? [e.cond, e.then] : [e.cond, e.then, e.else];
     case "match":
-      return [e.scrut, ...e.arms.map((a) => a.body)];
+      return [
+        e.scrut,
+        ...e.arms.flatMap((a) =>
+          a.guard === undefined ? [a.body] : [a.guard, a.body]
+        ),
+      ];
     case "block":
       return [
         ...e.stmts.map((s) => s.k === "let" ? s.init : s.e),
@@ -301,7 +306,11 @@ export function rewriteAsync(
         return {
           ...e,
           scrut: f(e.scrut),
-          arms: e.arms.map((a): Arm => ({ pat: a.pat, body: f(a.body) })),
+          arms: e.arms.map((a): Arm => ({
+            pat: a.pat,
+            guard: a.guard === undefined ? undefined : f(a.guard),
+            body: f(a.body),
+          })),
         };
       case "block":
         return {
@@ -421,6 +430,8 @@ export function rewriteAsync(
         return !inMethod && e.callee.k === "field" && e.callee.dot === true &&
           e.args.every(pure);
       case "field":
+        // `.name` alone is a choice too, where there is no `self`.
+        return (e.dot === true && !inMethod) || pure(e.e);
       case "optional":
       case "unary":
       case "index":
@@ -435,38 +446,57 @@ export function rewriteAsync(
     }
   }
 
-  // What stands for `e` after an `await` if it is `.name(x)`, once the
-  // statements put in `before` are done, which work out what is given to
-  // it; undefined if `e` is anything else. In a function of a type it may
-  // be a call of one of the type's own, to be made at once, or a choice,
-  // which is known for one only where it stands. The checker can tell: it
-  // is given a name that ends with `?`, for `settleDot` there.
-  function choice(e: Expr, before: Stmt[]): Expr | undefined {
+  // Whether `e` is `.name` or `.name(x)`, which may be a choice of a union,
+  // or has one among its members: that is known for one only where it
+  // stands.
+  function dotted(e: Expr): boolean {
+    if (e.k === "field") return e.dot === true;
+    if (e.k === "call") return dotted(e.callee);
+    return (e.k === "array" || e.k === "map" || e.k === "ctor" ||
+      e.k === "record") && kids(e).some(dotted);
+  }
+
+  // What stands for `e` after an `await`, once the statements put in
+  // `before` are done, which work out what is in it. What has a type of its
+  // own is given a name. What may want to know what it is given to,
+  // `.name(x)` or an array, stays, with names in it. `ready` says that `e`
+  // is as it stands in the rewritten function already.
+  //
+  // In a function of a type `.name(x)` may be a call of one of the type's
+  // own, to be made at once and to be given `x` where it stands, or a
+  // choice. The checker can tell, by the names here, for `settleDot` there:
+  // `%a1?` is such a call, and `%a2?name` is what is given to `.name`,
+  // within which it is. Within more than one it has the names of all.
+  function part(
+    e: Expr,
+    within: string[],
+    before: Stmt[],
+    ready: boolean,
+  ): Expr {
+    const own = (x: Expr) => ready ? x : plain(x);
+    if (pure(e)) return own(e);
+    if (spreads(e)) return { ...e, e: part(e.e, within, before, ready) };
+    let v: Expr | undefined;
+    let dot = false;
     if (
-      e.k !== "call" || e.callee.k !== "field" || e.callee.dot !== true
-    ) return undefined;
-    const made: Stmt[] = [];
-    const args: Expr[] = [];
-    for (const a of e.args) {
-      let v = pure(a) ? plain(a) : choice(a, made);
-      if (v === undefined) {
-        // What has a type of its own can be named. Anything else may want
-        // to know what it is given to, if that is a function.
-        if (
-          a.k !== "var" && a.k !== "field" && a.k !== "index" &&
-          (inMethod || a.k === "inout" || spreads(a))
-        ) return undefined;
-        const h = fresh();
-        made.push(bind(h, plain(a)));
-        v = name(h, a.pos);
-      }
-      args.push(v);
+      e.k === "array" || e.k === "map" ||
+      ((e.k === "ctor" || e.k === "record") && dotted(e))
+    ) return mapped(e, (x) => part(x, within, before, ready));
+    if (
+      e.k === "call" && e.callee.k === "field" && e.callee.dot === true &&
+      !e.args.some((a) => a.k === "inout")
+    ) {
+      const inside = [...within, e.callee.name];
+      v = {
+        ...e,
+        args: e.args.map((a) => part(a, inside, before, ready)),
+      };
+      if (!inMethod) return v;
+      dot = true;
     }
-    before.push(...made);
-    const call: Expr = { ...e, args };
-    if (!inMethod) return call;
-    const h = fresh() + "?";
-    before.push(bind(h, call));
+    const h = fresh() +
+      (inMethod && (dot || within.length > 0) ? "?" + within.join("?") : "");
+    before.push(bind(h, v ?? own(e)));
     return name(h, e.pos);
   }
 
@@ -503,10 +533,10 @@ export function rewriteAsync(
       if (waits(e)) last = i;
     });
     const vs: Expr[] = [];
-    const named = (v: Expr, i: number): Stmt[] => {
-      const h = fresh();
-      vs.push(name(h, v.pos));
-      return [bind(h, v), ...step(i + 1)];
+    const named = (e: Expr, i: number, ready: boolean): Stmt[] => {
+      const before: Stmt[] = [];
+      vs.push(part(e, [], before, ready));
+      return [...before, ...step(i + 1)];
     };
     const step = (i: number): Stmt[] => {
       if (i === es.length) return done(vs);
@@ -520,7 +550,7 @@ export function rewriteAsync(
           e,
           heavy((v) => {
             const got = v ?? unit(e.pos);
-            if (i < last && !made(got)) return named(got, i);
+            if (i < last && !made(got)) return named(got, i, true);
             vs.push(got);
             return step(i + 1);
           }),
@@ -530,13 +560,7 @@ export function rewriteAsync(
         vs.push(plain(e));
         return step(i + 1);
       }
-      const before: Stmt[] = [];
-      const dotted = choice(e, before);
-      if (dotted !== undefined) {
-        vs.push(dotted);
-        return [...before, ...step(i + 1)];
-      }
-      return named(plain(e), i);
+      return named(e, i, false);
     };
     return step(0);
   }
@@ -927,6 +951,15 @@ export function rewriteAsync(
       }
       case "match":
         if (chained(e)) return chain(e, then);
+        for (const a of e.arms) {
+          if (a.guard !== undefined && waits(a.guard)) {
+            fail(
+              a.guard.pos,
+              "the guard of an arm cannot `await`: give what is awaited " +
+                "a name before the `match`",
+            );
+          }
+        }
         return sub(
           e.scrut,
           heavy((s) =>
@@ -936,6 +969,7 @@ export function rewriteAsync(
                 scrut: s ?? unit(e.scrut.pos),
                 arms: e.arms.map((a): Arm => ({
                   pat: a.pat,
+                  guard: a.guard === undefined ? undefined : plain(a.guard),
                   body: arm(a.body, lifted(a.body, sidesOf(e), inner)),
                 })),
               }),

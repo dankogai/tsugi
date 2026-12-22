@@ -1,0 +1,1 @@
+err_self_make_generic.tsugi:2:38: error: field `v` must be T, found Int64

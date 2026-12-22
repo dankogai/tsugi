@@ -1,0 +1,1 @@
+say(match 5 { n if n > 4 => 1 })

@@ -1,0 +1,3 @@
+async let f():Bool { true }
+say(await f())
+say(match 5 { n if await f() => 1, _ => 2 })

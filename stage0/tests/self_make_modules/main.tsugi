@@ -1,0 +1,8 @@
+// `Self` is the type that is extended, whatever this file calls it.
+use shapes from './shapes.tsugi'
+struct Point { .name:Bytes }
+extend shapes.Point { let .doubled():Self { Self(x: .x * 2, y: .y * 2) } }
+let main() {
+  let p = shapes.Point(1, 2)
+  say(p.flip(), p.doubled(), Point('p'))
+}

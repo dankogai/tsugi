@@ -223,6 +223,12 @@ export function implKey(trait: string, head: string): string {
   return trait + " for " + head;
 }
 
+// Whether `e` is `Self(...)` or `Self { ... }`.
+function isSelf(e: Expr & { k: "ctor" | "record" }): boolean {
+  return !e.std && e.mod === undefined && e.name === "Self" &&
+    (e.k === "record" || e.of === undefined);
+}
+
 const NOT_VALUE =
   "this is a type, not a value: only its `.name` can be asked for";
 const NOT_OPTIONAL =
@@ -3699,7 +3705,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           reads.push(e);
           return true;
         }
-        return all([e.scrut, ...e.arms.map((a) => a.body)]);
+        return all([
+          e.scrut,
+          ...e.arms.flatMap((a) =>
+            a.guard === undefined ? [a.body] : [a.guard, a.body]
+          ),
+        ]);
       }
       case "index": {
         if (sameVar(e.e, m) && sameKey(e.i, k)) {
@@ -4227,6 +4238,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // `Real(x)`, where `Real` is another name for a Float64, an integer or a
   // Byte, is `Float64(x)`: that name is put in its place.
   function plainly(e: Expr & { k: "ctor" }) {
+    if (isSelf(e)) {
+      const t = ownType(e.pos);
+      if (t.k !== "adt") {
+        e.name = t.k === "array" ? "Array" : showType(t);
+      }
+      return;
+    }
     if (info.aliases.size === 0) return;
     const full = fullName(mod, e.mod, e.name, e.pos);
     const alias = info.aliases.get(full);
@@ -4240,6 +4258,30 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     e.mod = undefined;
   }
 
+  // The full name of the type that `e`, `T(x)` or `T { a: x }`, is written
+  // to make one of: the module's own of that name, or else core's, or what
+  // `Self` is.
+  function typeMade(e: Expr & { k: "ctor" | "record" }): string {
+    if (e.mod === undefined && e.name === "Self") {
+      const t = ownType(e.pos);
+      return t.k === "adt" ? t.name : "Self";
+    }
+    return standard(info, mod, e.mod, e.name, e.pos, (n) => isType(info, n));
+  }
+
+  // What `Self` is here, where a value of it is made.
+  function ownType(pos: Pos): Type {
+    const none = { k: "name", pos, name: "Self", args: [] } as TypeExpr;
+    const t = resolveType(info, mod, sig.tparams, none);
+    if (t.k === "param") {
+      fail(
+        pos,
+        "`Self` is any type here that has the trait, and is not made by name",
+      );
+    }
+    return t;
+  }
+
   // The type that `e`, `T(x)` or `T(x, name: y)`, makes of the value `x`:
   // that of a struct, unless `x` would be all of its fields.
   function madeOf(
@@ -4249,19 +4291,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       e.of !== undefined || e.std || e.args.length === 0 ||
       (e.labels === undefined ? e.args.length > 1 : e.labels[0] !== "")
     ) return undefined;
-    const named = standard(
-      info,
-      mod,
-      e.mod,
-      e.name,
-      e.pos,
-      (n) => isType(info, n),
-    );
+    const named = typeMade(e);
     const alias = info.aliases.get(named);
-    const meant = alias === undefined ? undefined : subst(
-      aliasType(info, alias),
-      bind(alias.params, alias.params.map(fresh)),
-    );
+    const meant = isSelf(e)
+      ? selfType
+      : alias === undefined
+      ? undefined
+      : subst(
+        aliasType(info, alias),
+        bind(alias.params, alias.params.map(fresh)),
+      );
     const name = meant?.k === "adt" ? meant.name : named;
     const adt = info.adts.get(name);
     if (adt?.fields === undefined) return undefined;
@@ -5689,6 +5728,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       if (arms === undefined) return expr(sides[i], h);
       pushScope();
       pattern(arms[i].pat, scrut!, new Set());
+      guarded(arms[i]);
       const t = expr(sides[i], h);
       scopes.pop();
       return t;
@@ -5823,8 +5863,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return t;
   }
 
-  // The choices `.name(x)` that an `await` was written after, in a function
-  // of a type, by the names that awaits.ts gave them.
+  // What an `await` was written after, in a function of a type, and is to be
+  // put where it stood, by the names that awaits.ts gave it: a choice
+  // `.name(x)`, or what is given to a function of the type.
   const dots = new Map<string, Expr>();
 
   // Whether `.m(...)` is a call of something that `self` has.
@@ -5849,20 +5890,24 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // `let %a1? = .name(x)`, which awaits.ts wrote: a call if `self` has a
-  // `name`, and otherwise a choice, which is put where `%a1?` stands.
+  // `name`, and otherwise a choice, which is put where `%a1?` stands. What
+  // is given to such a call, `let %a2?name = x`, is put there too.
   function settleDot(name: string, init: Expr) {
-    if (
-      !name.endsWith("?") || init.k !== "call" || init.callee.k !== "field"
-    ) return;
+    const [, ...within] = name.split("?");
+    if (within.length === 0) return;
     dots.delete(name);
-    if (selfHas(init.callee.name)) return;
+    if (
+      !within.some((m) => m !== "" && selfHas(m)) &&
+      (init.k !== "call" || init.callee.k !== "field" ||
+        init.callee.dot !== true || selfHas(init.callee.name))
+    ) return;
     dots.set(name, structuredClone(init));
     become(init, { k: "block", pos: init.pos, stmts: [] });
   }
 
-  // Puts the choice there if `e` is such a `%a1?`.
+  // Puts it there if `e` is such a `%a1?` or `%a2?name`.
   function placeDot(e: Expr) {
-    if (e.k !== "var" || !e.name.endsWith("?")) return;
+    if (e.k !== "var" || !e.name.includes("?")) return;
     const dot = dots.get(e.name);
     if (dot !== undefined) become(e, structuredClone(dot));
   }
@@ -6139,9 +6184,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return fnType(f, targs);
       }
       case "record": {
-        const named = e.std
-          ? "core." + e.name
-          : standard(info, mod, e.mod, e.name, e.pos, (n) => isType(info, n));
+        const named = e.std ? "core." + e.name : typeMade(e);
         // By another name, the struct is the one that name stands for, at
         // the types it gives it.
         const alias = info.aliases.get(named);
@@ -6154,6 +6197,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             mod: e.mod,
             args: e.written,
           })
+          : isSelf(e)
+          ? selfType
           : alias === undefined
           ? undefined
           : subst(
@@ -6714,6 +6759,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "ctor": {
         if (e.of === undefined && !e.std) plainly(e);
+        // `Self(x)` is wanted to be a `Self`, type arguments and all.
+        if (isSelf(e)) hint = selfType;
         // Only a type that is made of one value takes one with no name
         // before others that have theirs: `BigFloat(x, precision: 64)`.
         if (e.labels?.[0] === "" && madeOf(e) === undefined) {
@@ -6970,14 +7017,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // in the order declared, `Point(y: 2, x: 1)` by name in any
           // order, and a field left out takes its default.
           // The module's own type of that name, or else core's.
-          const named = standard(
-            info,
-            mod,
-            e.mod,
-            e.name,
-            e.pos,
-            (n) => isType(info, n),
-          );
+          const named = typeMade(e);
           const alias = info.aliases.get(named);
           const meant = alias === undefined
             ? undefined
@@ -7952,6 +7992,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         for (const arm of result === undefined ? e.arms : []) {
           pushScope();
           pattern(arm.pat, scrut, new Set());
+          guarded(arm);
           if (drop || e.quiet) {
             // An arm that is a bare expression is put in a block, which
             // can throw its value away.
@@ -9116,16 +9157,26 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
 
+  // The guard of `arm`, if it has one, once its pattern has been checked.
+  function guarded(arm: Arm) {
+    if (arm.guard !== undefined) expect(arm.guard, BOOL, "the guard of an arm");
+  }
+
   // Fails unless the arms fit every value of `ty`, and names a value that
   // none of them fits.
   function exhaustive(pos: Pos, arms: Arm[], ty: Type) {
     const steps = { left: MATCH_STEPS };
-    const lacking = missing(arms.map((a) => [a.pat]), [ty], pos, steps);
+    // An arm with a guard may not be taken, whatever its pattern fits.
+    const sure = arms.filter((a) => a.guard === undefined);
+    const lacking = missing(sure.map((a) => [a.pat]), [ty], pos, steps);
     if (lacking === undefined) return;
+    const but = sure.length < arms.length
+      ? ": an arm with an `if` covers nothing"
+      : "";
     if (steps.left < 0 || lacking[0] === "_") {
-      fail(pos, "`match` on " + showType(ty) + " needs a catch-all arm");
+      fail(pos, "`match` on " + showType(ty) + " needs a catch-all arm" + but);
     }
-    fail(pos, "`match` does not cover `" + lacking[0] + "`");
+    fail(pos, "`match` does not cover `" + lacking[0] + "`" + but);
   }
 
   // Values of the types `tys`, one of each and as patterns, that together

@@ -434,6 +434,41 @@ export function rewriteAsync(
     }
   }
 
+  // What stands for `e` after an `await` if it is `.name(x)`, once the
+  // statements put in `before` are done, which work out what is given to
+  // it; undefined if `e` is anything else. In a function of a type it may
+  // be a call of one of the type's own, to be made at once, or a choice,
+  // which is known for one only where it stands. The checker can tell: it
+  // is given a name that ends with `?`, for `settleDot` there.
+  function choice(e: Expr, before: Stmt[]): Expr | undefined {
+    if (
+      e.k !== "call" || e.callee.k !== "field" || e.callee.dot !== true
+    ) return undefined;
+    const made: Stmt[] = [];
+    const args: Expr[] = [];
+    for (const a of e.args) {
+      let v = pure(a) ? plain(a) : choice(a, made);
+      if (v === undefined) {
+        // What has a type of its own can be named. Anything else may want
+        // to know what it is given to, if that is a function.
+        if (
+          a.k !== "var" && a.k !== "field" && a.k !== "index" &&
+          (inMethod || a.k === "inout" || spreads(a))
+        ) return undefined;
+        const h = fresh();
+        made.push(bind(h, plain(a)));
+        v = name(h, a.pos);
+      }
+      args.push(v);
+    }
+    before.push(...made);
+    const call: Expr = { ...e, args };
+    if (!inMethod) return call;
+    const h = fresh() + "?";
+    before.push(bind(h, call));
+    return name(h, e.pos);
+  }
+
   // The statements that work out `e` and go on with `then`, whether or
   // not `e` has an `await`.
   function sub(e: Expr, then: Then): Stmt[] {
@@ -493,6 +528,12 @@ export function rewriteAsync(
       if (pure(e) || (keep[i] && place(e))) {
         vs.push(plain(e));
         return step(i + 1);
+      }
+      const before: Stmt[] = [];
+      const dotted = choice(e, before);
+      if (dotted !== undefined) {
+        vs.push(dotted);
+        return [...before, ...step(i + 1)];
       }
       return named(plain(e), i);
     };

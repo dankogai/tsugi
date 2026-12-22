@@ -1,0 +1,58 @@
+// In a function of a type, `.name(x)` before an `await` is a choice of the
+// union that is wanted there, or a call of one of the type's own functions,
+// which is made before the `await`.
+recursive union Shape { .circle(I64), .rect(w:I64, h:I64), .many([Shape]), .none }
+
+let area(s:Shape, n:I64):I64 {
+  match s {
+    .circle(r) => r * r * n,
+    .rect(w, h) => w * h * n,
+    .many(all) => all.count * n,
+    .none => n,
+  }
+}
+let first(s:Shape?, n:I64):I64 {
+  match s { .some(x) => area(x, n), nil => 0 }
+}
+async let later(n:I64):I64 {
+  await sleep(0.001)
+  say('waited')
+  n
+}
+
+struct Box { .n:I64, .f:(I64):I64 }
+extend Box {
+  let .own(x:I64):I64 {
+    say('own')
+    .n + x
+  }
+  async let .choices():I64 {
+    var r = 2
+    let a = area(.circle(3), await later(1))
+    let b = area(.circle(r), await later({ r += 100; 1 }()))
+    let c = area(.rect(w: 2, h: r), await later(1))
+    let d = first(.some(.circle(.n)), await later(1))
+    let e = area(.none, await later(1))
+    a * 1000000 + b * 100000 + c * 100 + d * 10 + e
+  }
+  async let .calls():I64 { .own(1) + .f(2) + await later(3) }
+  async let ::make():I64 { area(.circle(2), await later(10)) }
+}
+extend I64 {
+  async let .disks():I64 { area(.circle(self), await later(2)) }
+}
+extend Array<T> {
+  async let .size():I64 { area(.circle(.count), await later(1)) }
+}
+async let outside():I64 {
+  var r = 4
+  area(.circle(r + 1), await later({ r = 0; 1 }()))
+}
+
+let box = Box(1, { x in x * 10 })
+say(await box.choices())
+say(await box.calls())
+say(await Box::make())
+say(await 5.disks())
+say(await ['a', 'b'].size())
+say(await outside())

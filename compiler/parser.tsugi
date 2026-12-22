@@ -140,7 +140,7 @@ let prefixMethods:[Bytes:Bytes] = ['-': 'unaryMinus', '+': 'unaryPlus']
 struct Declared { .end:I64, .group:Group? = nil, .op:OpDecl? = nil }
 
 let shown(t:lexer.Tok):Bytes {
-  if t.kind == .eof { 'end of file' } else { '`' ++ t.text ++ '`' }
+  if t.kind == .eof { 'end of file' } else { '`' ++ t.written ++ '`' }
 }
 
 let isOpAt(toks:[lexer.Tok], k:I64, text:Bytes):Bool {
@@ -412,7 +412,7 @@ let describe(t:lexer.Tok):Bytes {
   if t.kind == .eof { return 'end of file' }
   // What goes on with a template, or ends it, begins with a `}`.
   if t.kind == .tmplMid || t.kind == .tmplTail { return '`}`' }
-  if t.text != '' { return '`' ++ t.text ++ '`' }
+  if t.text != '' { return '`' ++ t.written ++ '`' }
   if t.kind == .strLit { '`\'\'`' } else { '`""`' }
 }
 
@@ -678,10 +678,18 @@ let promised(t:ast.TypeExpr, pos:ast.Pos):ast.TypeExpr {
 }
 
 // `let (a, (b, _)) = value`: the names in the parentheses. One name, or a
-// tuple of them.
+// tuple of them, or with a struct before them, `let Point(x, y) = value`,
+// those of its fields.
 recursive union Names {
   .one(pos:ast.Pos, name:Bytes),
   .tuple(pos:ast.Pos, parts:[Names]),
+  .record(
+    pos:ast.Pos,
+    name:Bytes,
+    mod:Bytes?,
+    parts:[Names],
+    labels:[Bytes],
+  ),
 }
 
 extend Names {
@@ -689,8 +697,54 @@ extend Names {
     match self {
       .one(pos, _) => pos,
       .tuple(pos, _) => pos,
+      .record(pos: pos) => pos,
     }
   }
+
+  // Each name in it that a variable is wanted for.
+  let .wanted():[(ast.Pos, Bytes)] {
+    match self {
+      .one(pos, name) => if name == '_' { [] } else { [(pos, name)] },
+      .tuple(_, parts) => wantedOf(parts),
+      .record(parts: parts) => wantedOf(parts),
+    }
+  }
+
+  // The pattern of it that binds `%p` to the `pick`th of those, and nothing
+  // to the others. `seen` counts them.
+  let .only(pick:I64, var seen:I64):ast.Pattern {
+    let node:ast.PatternNode = match self {
+      .one(_, name) => {
+        if name == '_' {
+          .wildPat
+        } else {
+          seen += 1
+          if seen - 1 == pick { .bindPat(name: '%p') } else { .wildPat }
+        }
+      }
+      .tuple(_, parts) => .tuplePat(args: onlyOf(parts, pick, var seen)),
+      .record(name: name, mod: mod, parts: parts, labels: labels) =>
+        .recordPat(
+          name: name,
+          mod: mod,
+          args: onlyOf(parts, pick, var seen),
+          labels: labels,
+        ),
+    }
+    ast.pattern(pos: .pos, node: node)
+  }
+}
+
+let wantedOf(parts:[Names]):[(ast.Pos, Bytes)] {
+  var out:[(ast.Pos, Bytes)] = []
+  for p in parts { for w in p.wanted() { out.push(w) } }
+  out
+}
+
+let onlyOf(parts:[Names], pick:I64, var seen:I64):[ast.Pattern] {
+  var out:[ast.Pattern] = []
+  for p in parts { out.push(p.only(pick, var seen)) }
+  out
 }
 
 let isTupleExpr(e:ast.Expr):Bool {
@@ -819,15 +873,20 @@ extend Parser {
 
   // At `module.Name`: a lower-case name, a dot, an upper-case name; or at
   // `STD::Name`, a name of the standard library.
-  let .atQualified():Bool {
-    if .atStd() && .peek(2).kind == .upper { return true }
-    .tok().kind == .lower && .peek(1).kind == .op &&
-      .peek(1).text == '.' && .peek(2).kind == .upper
+  let .atQualified():Bool { .qualifiedAt(0) }
+
+  // The same `n` tokens on.
+  let .qualifiedAt(n:I64):Bool {
+    if .stdAt(n) && .peek(n + 2).kind == .upper { return true }
+    .peek(n).kind == .lower && .peek(n + 1).kind == .op &&
+      .peek(n + 1).text == '.' && .peek(n + 2).kind == .upper
   }
 
-  let .atStd():Bool {
-    .tok().kind == .upper && .tok().text == 'STD' && .peek(1).kind == .op &&
-      .peek(1).text == '::'
+  let .atStd():Bool { .stdAt(0) }
+
+  let .stdAt(n:I64):Bool {
+    .peek(n).kind == .upper && .peek(n).text == 'STD' &&
+      .peek(n + 1).kind == .op && .peek(n + 1).text == '::'
   }
 
   // Consumes the `module.` or `STD::` of a qualified name, if there is one.
@@ -2940,8 +2999,9 @@ extend Parser {
     var stmts:[ast.Stmt] = []
     var tail:ast.Expr? = nil
     while !.isOp('}') {
-      if (.isKw('let') || .isKw('var')) && .opAt(.i + 1, '(') {
-        // `let (a, b) = pair` names the members of a tuple.
+      if (.isKw('let') || .isKw('var')) && .atParts(1) {
+        // `let (a, b) = pair` names the members of a tuple, and
+        // `let Point(x, y) = p` the fields of a struct.
         .tupleDecl(.next(), var stmts)
         continue
       }
@@ -3050,7 +3110,41 @@ extend Parser {
     expression(pos, .blockExpr(stmts: stmts, tail: nil))
   }
 
+  // Whether what is `n` tokens on is such parentheses, and not one name.
+  // With a `[` in them, `let Type([i:I64]):T { ... }`, they are a
+  // subscript's.
+  let .atParts(n:I64):Bool {
+    let j = .i + n
+    if .opAt(j, '(') { return true }
+    let k = if .qualifiedAt(n) { j + 2 } else { j }
+    .toks[k].kind == .upper && .opAt(k + 1, '(') && !.opAt(k + 2, '[')
+  }
+
   var .names():Names {
+    if .atParts(0) && !.isOp('(') {
+      let pos = .tok().pos
+      let mod = .qualifier()
+      let name = .next().text
+      let (parts, labels) = .fieldsOf(name, pos, {
+        // `let Point(x:I64) ...`, written as a function is.
+        if .tok().kind == .upper && !.atParts(0) {
+          ast.fail(
+            .tok().pos,
+            'expected a variable name, found ' ++ describe(.tok()) ++
+              ': `let ' ++ name ++ '(x, y) = value` takes a `' ++ name ++
+              '` apart',
+          )
+        }
+        .names()
+      })
+      return .record(
+        pos: pos,
+        name: name,
+        mod: mod,
+        parts: parts,
+        labels: labels,
+      )
+    }
     if .isOp('(') {
       let pos = .tok().pos
       let parts = .list('(', ')', .names)
@@ -3079,8 +3173,9 @@ extend Parser {
     .tupleDecl(kw, var made)
     for s in made {
       match s.node {
-        .letStmt(name: name, init: init, mut: mut, arity: arity) => {
-          let value = if arity == 0 { init } else {
+        .letStmt(name: name, ann: ann, init: init, mut: mut, arity: arity) =>
+        {
+          let value = if arity == 0 && !present(ann) { init } else {
             expression(
               s.pos,
               .blockExpr(
@@ -3106,6 +3201,35 @@ extend Parser {
     }
   }
 
+  // A struct's fields are read by a `match` for each name, with a pattern
+  // that binds it alone. If there is no name, one `match` still says
+  // whether the pattern is right.
+  var .letStruct(to:Names, tmp:Bytes, mut:Bool, var out:[ast.Stmt]) {
+    let found = to.wanted()
+    for n in 0 ..< (if found.count == 0 { 1 } else { found.count }) {
+      let from = expression(to.pos, .varExpr(name: tmp))
+      var pos = to.pos
+      var name = ''
+      var body = expression(to.pos, .varExpr(name: tmp))
+      if found.count == 0 {
+        name = '%t' ++ .temps.toText().bytes
+        .temps += 1
+      } else {
+        (pos, name) = found[n]
+        body = expression(pos, .varExpr(name: '%p'))
+      }
+      var seen = 0
+      let arm = ast.Arm { pat: to.only(n, var seen), body: body }
+      let node:ast.StmtNode = .letStmt(
+        name: name,
+        ann: nil,
+        init: expression(to.pos, .matchExpr(scrut: from, arms: [arm])),
+        mut: mut,
+      )
+      out.push(ast.stmt(pos: pos, node: node))
+    }
+  }
+
   var .letTuple(
     to:Names,
     init:ast.Expr,
@@ -3113,12 +3237,24 @@ extend Parser {
     mut:Bool,
     var out:[ast.Stmt],
   ) {
-    let parts = match to {
-      .tuple(_, parts) => parts,
-      _ => [],
-    }
     let tmp = '%t' ++ .temps.toText().bytes
     .temps += 1
+    var parts:[Names] = []
+    match to {
+      .tuple(_, members) => { parts = members }
+      .record => {
+        let whole:ast.StmtNode = .letStmt(
+          name: tmp,
+          ann: ann,
+          init: init,
+          mut: false,
+        )
+        out.push(ast.stmt(pos: to.pos, node: whole))
+        .letStruct(to, tmp, mut, var out)
+        return
+      }
+      _ => {}
+    }
     let first = ast.StmtNode.letStmt(
       name: tmp,
       ann: ann,
@@ -3132,6 +3268,7 @@ extend Parser {
       let from = member(tmp, n, part.pos)
       match part {
         .tuple => .letTuple(part, from, nil, mut, var out),
+        .record => .letTuple(part, from, nil, mut, var out),
         .one(pos, name) => {
           if name != '_' {
             let node:ast.StmtNode = .letStmt(
@@ -3786,7 +3923,7 @@ extend Parser {
       // `for var x in xs` makes `x` a `var`.
       let mut = .isKw('var')
       if mut { .i += 1 }
-      if .isOp('(') { return .forTuple(pos, label, mut) }
+      if .atParts(0) { return .forTuple(pos, label, mut) }
       let name = .expect(.lower, 'a variable name')
       .kw('in')
       let (iter, to, through) = ranged(.plain())
@@ -4111,13 +4248,13 @@ extend Parser {
     .some(I64(t.text[0]).toText().bytes)
   }
 
-  // The patterns for the fields of `name`, in parentheses, and the names
-  // they are given with, if they are.
-  var .fieldPatterns(name:Bytes, pos:ast.Pos):([ast.Pattern], [Bytes]) {
+  // What is written for the fields of `name`, in parentheses, each as `one`
+  // reads it, and the names they are given with, if they are.
+  var .fieldsOf<T>(name:Bytes, pos:ast.Pos, one:():T):([T], [Bytes]) {
     var labels:[Bytes] = []
     let args = .list('(', ')', {
       if let l = .fieldLabel() { labels.push(l) }
-      .pattern()
+      one()
     })
     if labels.count > 0 && labels.count < args.count {
       ast.fail(pos, 'name every field of `' ++ name ++ '` or none')
@@ -4134,7 +4271,7 @@ extend Parser {
       let name = .tok().text
       .i += 1
       if !.isOp('(') { ast.fail(pos, noDot) }
-      let (args, labels) = .fieldPatterns(name, pos)
+      let (args, labels) = .fieldsOf(name, pos, .pattern)
       return ast.pattern(
         pos: pos,
         node: .recordPat(name: name, mod: mod, args: args, labels: labels),
@@ -4143,7 +4280,9 @@ extend Parser {
     if .isOp('.') {
       .i += 1
       let name = .expect(.lower, 'the name of a choice').text
-      let (args, labels) = if .isOp('(') { .fieldPatterns(name, pos) } else {
+      let (args, labels) = if .isOp('(') {
+        .fieldsOf(name, pos, .pattern)
+      } else {
         ([], [])
       }
       return ast.pattern(
@@ -4364,7 +4503,7 @@ extend Parser {
         continue
       } else if .isKw('let') || .isKw('var') {
         let kw = .next()
-        if .tok().kind == .upper || .atQualified() {
+        if (.tok().kind == .upper || .atQualified()) && !.atParts(0) {
           .program.impls.push(.memberDecl(kw, exported))
         } else if .called(.i) && kw.text == 'let' {
           let f = .fnRest('fn')
@@ -4388,7 +4527,7 @@ extend Parser {
           // A file may wait here: `gatherTop` of awaits does the rest,
           // when the whole program is there.
           .inAsync = true
-          if .isOp('(') {
+          if .atParts(0) {
             .topTuple(kw, exported)
           } else {
             let g = .letDecl(kw)

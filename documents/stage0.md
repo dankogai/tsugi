@@ -584,6 +584,9 @@ trait, type or function.
 
 **A struct's pattern** is made a tuple's, with a pattern for every field in the
 order declared, so that the emitter has nothing new to do.
+`let Point(x, y) = p` is written out by the parser, as a hidden variable for
+`p` and a `let` for each name, whose value is a `match` on it with a pattern
+that binds that name alone: the parser does not know the fields.
 
 **Exhaustiveness**, as described in [reference.md](reference.md#patterns), is
 checked by looking for a value that no arm fits (`missing`). The arms are rows
@@ -902,7 +905,10 @@ end of each `async` function and closure the parser hands its body to
 - What is written before an `await` in one expression is worked out
   before it: each such operand gets a `let` of its own, unless nothing
   that runs meanwhile can change it, which is so of a literal, a closure
-  and a name the function cannot assign to.
+  and a name the function cannot assign to. `.name(x)` in a function of a
+  type may be a call, to be made at once, or a choice, which only the place
+  it is written in tells the union of. Its `let` has a name that ends in
+  `?`, and the checker puts a choice back where that name stands.
 
 An `await` at the top of a file is the same rewriting of what the files
 have there, and it is the loader's work, `gatherTop` of `awaits.ts`, since

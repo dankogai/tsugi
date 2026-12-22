@@ -742,12 +742,13 @@ let name = expr
 let name:Type = expr
 var name = expr
 let (name, name) = expr
+let Point(name, name) = expr
 ```
 
 Declares one variable for the whole program, or one for each name in the
-parentheses that take a [tuple](#tuples) apart. The type is that of the
-initializer, which an annotation may state and sometimes must (`[]`, `[:]`);
-it cannot be generic or `Unit`. A `var` can be assigned to, from any
+parentheses that take a [tuple](#tuples) or a struct apart. The type is that
+of the initializer, which an annotation may state and sometimes must (`[]`,
+`[:]`); it cannot be generic or `Unit`. A `var` can be assigned to, from any
 function. The name must differ from every function and other top-level
 variable of the module, and a local variable of the same name hides it.
 
@@ -1767,6 +1768,11 @@ defaults may be left out. It begins with the struct's name, `Self`, or a
 no type arguments. The parentheses are never left out. A struct of the
 standard library has no pattern, and a link to a struct does not fit the
 struct's. If all the sub-patterns are names or `_`, it is a catch-all.
+
+`let Point(x, y) = p` and `var Point(x: a) = p` declare a variable for each
+name in such a pattern, in a block or at the top of a file, and
+`for Point(x, y) in ps` for each element. Every field is then a name, `_`, or
+a tuple or a struct in parentheses again.
 
 There are no patterns for floats or arrays, and a tuple pattern has no names
 for its members.

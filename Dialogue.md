@@ -2526,3 +2526,12 @@ things the plan had, a `match` covered however deep its patterns, a struct
 taken apart as it is made, and a long float read fast. The slides were made
 again, and the tour in each language has the new paragraph on struct
 patterns.
+
+"Check what is left to do for 0.4.5", and then "Start on 0.4.5". Nothing had
+to be done, so Claude tried what `TODO.md` said was missing, and found that a
+float out of place was quoted by its bits. Its report of the `async` fault was
+wrong, though: it had written `f().await`, which is no `await` in tsugi, and
+the program it called refused was right once written `await f()`. The fault
+was there, only narrower: a choice written before an `await`, not around it.
+`let Point(x, y) = p` is a `match` for each name, so that it has the rules and
+the messages of the patterns of 0.4.4.

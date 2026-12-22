@@ -294,7 +294,7 @@ let allCopied(es:[ast.Expr]):[ast.Expr] {
 
 // Another of `e`, which has no closure in it: the checker changes what it is
 // given. `e` is the place that `a?.b` asks of, once `settled`.
-let copied(e:ast.Expr):ast.Expr {
+export let copied(e:ast.Expr):ast.Expr {
   let node = match e.node {
     .optionalExpr(inner) => ast.Node.optionalExpr(e: copied(inner)),
     .caretExpr(e: inner) => .caretExpr(e: copied(inner)),
@@ -635,7 +635,71 @@ extend Rewriter {
       .plain(e)
       return .seqFrom(es, keep, last, i + 1, done)
     }
+    var before:[ast.Stmt] = []
+    if let v = .choice(e, var before) {
+      put(e, v.node)
+      return before ++ .seqFrom(es, keep, last, i + 1, done)
+    }
     .hoist(es, keep, last, i, .plain(e), done)
+  }
+
+  // What stands for `e` after an `await` if it is `.name(x)`, once the
+  // statements put in `before` are done, which work out what is given to
+  // it; nil if `e` is anything else. In a function of a type it may be a
+  // call of one of the type's own, to be made at once, or a choice, which
+  // is known for one only where it stands. The checker can tell: it is
+  // given a name that ends with `?`, for `settleDot` there.
+  let .choice(e:ast.Expr, var before:[ast.Stmt]):ast.Expr? {
+    match e.node {
+      .callExpr(
+        callee: callee,
+        args: var args,
+        reads: reads,
+        labels: labels,
+      ) => {
+        match callee.node {
+          .fieldExpr(dot: dot) => { if !dot { return nil } }
+          _ => { return nil }
+        }
+        var made:[ast.Stmt] = []
+        for i in 0 ..< args.count {
+          let a = args[i]
+          if .pure(a) {
+            args[i] = .plain(a)
+            continue
+          }
+          if let v = .choice(a, var made) {
+            args[i] = v
+            continue
+          }
+          // What has a type of its own can be named. Anything else may want
+          // to know what it is given to, if that is a function.
+          let typed = match a.node {
+            .varExpr => true,
+            .fieldExpr => true,
+            .indexExpr => true,
+            .inoutExpr => false,
+            _ => !.inMethod && !ast.spreads(a),
+          }
+          if !typed { return nil }
+          let h = .fresh()
+          made.push(bindTo(h, .plain(a)))
+          args[i] = named(h, a.pos)
+        }
+        for s in made { before.push(s) }
+        let call = ast.expr(pos: e.pos, node: .callExpr(
+          callee: callee,
+          args: args,
+          reads: reads,
+          labels: labels,
+        ))
+        if !.inMethod { return .some(call) }
+        let h = .fresh() ++ '?'
+        before.push(bindTo(h, call))
+        .some(named(h, e.pos))
+      }
+      _ => nil,
+    }
   }
 
   // `let h = v`, and `h` where expression `i` was.

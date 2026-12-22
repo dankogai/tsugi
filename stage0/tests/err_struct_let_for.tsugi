@@ -1,0 +1,2 @@
+struct Point { .x:I64, .y:I64 }
+let main() { for Point(x, y) in [1, 2] { say(x) } }

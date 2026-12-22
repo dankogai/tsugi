@@ -15,7 +15,14 @@ export type TokKind =
 // Where an operator stands, by the spaces around it: between two values,
 // before one or after one.
 export type Fix = "infix" | "prefix" | "postfix";
-export type Tok = { k: TokKind; text: string; pos: Pos; fix?: Fix };
+// `raw` is a number as it is written, for messages, where `text` is not.
+export type Tok = {
+  k: TokKind;
+  text: string;
+  pos: Pos;
+  fix?: Fix;
+  raw?: string;
+};
 
 const KEYWORDS = [
   "fn",
@@ -418,8 +425,9 @@ export function lex(src: string, file?: string): Tok[] {
           fail(pos, "identifier cannot start with a digit");
         }
         const text = BigInt((radix === 8 ? "0o" : "0b") + digits).toString();
-        toks.push({ k: big ? "big" : "int", text, pos });
-        advance(j + (big ? 1 : 0) - i);
+        const raw = src.slice(i, j + (big ? 1 : 0));
+        toks.push({ k: big ? "big" : "int", text, pos, raw });
+        advance(raw.length);
         continue;
       }
       const hex = c === "0" && (at(i + 1) === "x" || at(i + 1) === "X");
@@ -451,14 +459,16 @@ export function lex(src: string, file?: string): Tok[] {
         // `42n` is a BigInt, of as many digits as are written. It is
         // handed on in decimal, as a hex integer is.
         const digits = src.slice(i, j).replaceAll("_", "");
-        toks.push({ k: "big", text: BigInt(digits).toString(), pos });
+        const raw = src.slice(i, j + 1);
+        toks.push({ k: "big", text: BigInt(digits).toString(), pos, raw });
         advance(j + 1 - i);
         continue;
       }
       if (isIdent(at(j))) {
         fail(pos, "identifier cannot start with a digit");
       }
-      const text = src.slice(i, j).replaceAll("_", "");
+      const raw = src.slice(i, j);
+      const text = raw.replaceAll("_", "");
       if (float) {
         const bits = floatBits(text);
         if (bits === undefined) fail(pos, "float literal is out of range");
@@ -467,6 +477,7 @@ export function lex(src: string, file?: string): Tok[] {
           k: "float",
           text: bits.toString() + " " + floatBits32(text).toString(),
           pos,
+          raw,
         });
       } else {
         // Hex integers are handed on in decimal.
@@ -474,6 +485,7 @@ export function lex(src: string, file?: string): Tok[] {
           k: "int",
           text: hex ? BigInt(text).toString() : text,
           pos,
+          raw,
         });
       }
       advance(j - i);

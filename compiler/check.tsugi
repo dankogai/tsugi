@@ -9,6 +9,7 @@
 // a function is an error asking for an annotation.
 
 use ast
+use awaits
 use parser
 
 // Field, parameter and return types mention type parameters as `.paramTy`.
@@ -4309,6 +4310,9 @@ struct Checker {
   // The type of each of those lambdas, which is what `$` is inside it.
   .selves:[ast.Type] = [],
   .lambdaCount:I64 = 0,
+  // The choices `.name(x)` that an `await` was written after, in a function
+  // of a type, by the names that awaits.tsugi gave them.
+  .dots:[Bytes:ast.Expr] = [:],
   .bound:[Bound] = [],
   // The hidden variables made for `var` arguments so far.
   .copies:I64 = 0,
@@ -6229,6 +6233,7 @@ extend Checker {
   // Whether `e` is written `.name` or `.name(...)`, a choice of `whole`:
   // `e`, what a block ends in, or one way through an `if` or a `match`.
   let .choiceWritten(e:ast.Expr, whole:ast.Type?):Bool {
+    .placeDot(e)
     match e.node {
       .blockExpr(_, tail) => {
         if let last = tail { return .choiceWritten(last, whole) }
@@ -6576,7 +6581,71 @@ extend Checker {
     .some(t)
   }
 
+  // Whether `.m(...)` is a call of something that `self` has.
+  var .selfHas(m:Bytes):Bool {
+    let of = if let b = .lookup('self') { ast.opened(b.ty) } else {
+      return false
+    }
+    var fields:[FieldInfo] = []
+    match of {
+      .paramTy(name) => {
+        for b in .boundsFor(name) {
+          if .info.fns.has(b ++ '::' ++ m) { return true }
+        }
+        return false
+      }
+      .adtTy(name: name) => {
+        if let adt = .info.adts[name] { fields = adt.fields }
+      }
+      _ => {}
+    }
+    let k = ast.kind(of)
+    if (k == 'bytes' || k == 'array') && ast.has(builtinMethods, m) {
+      return true
+    }
+    if let h = ast.typeHead(of) {
+      return .info.fns.has(h ++ '::' ++ m) || present(inherited(.info, h, m)) ||
+        fields.some({ $0.name == m })
+    }
+    true
+  }
+
+  // `let %a1? = .name(x)`, which awaits.tsugi wrote: a call if `self` has a
+  // `name`, and otherwise a choice, which is put where `%a1?` stands.
+  var .settleDot(name:Bytes, init:ast.Expr) {
+    if name[name.count - 1] != Byte(63) { return }
+    match init.node {
+      .callExpr(callee: callee) => {
+        match callee.node {
+          .fieldExpr(name: m) => {
+            .dots.remove(name)
+            if .selfHas(m) { return }
+            .dots[name] = awaits.copied(init)
+            var cell = init
+            cell.node = .blockExpr(stmts: [], tail: nil)
+          }
+          _ => {}
+        }
+      }
+      _ => {}
+    }
+  }
+
+  // Puts the choice there if `e` is such a `%a1?`.
+  let .placeDot(e:ast.Expr) {
+    match e.node {
+      .varExpr(name: name) => {
+        if let dot = .dots[name] {
+          var cell = e
+          cell.node = awaits.copied(dot).node
+        }
+      }
+      _ => {}
+    }
+  }
+
   var .inner(var e:ast.Expr, hint:ast.Type?, drop:Bool):ast.Type {
+    .placeDot(e)
     if let plain = .softened(var e, hint) { return plain }
     if ast.isNil(e) {
       // `nil` is the choice `nil` of the union that is wanted, an optional
@@ -10491,6 +10560,7 @@ extend Checker {
           // is given the name, as a function declared in a body has
           // its own.
           if arity == 0 && !.taken(name) { naming(var init, name) }
+          .settleDot(name, init)
           // What it is declared to be is what is wanted of its value.
           let (t, found) = if let written = ann {
             .toward(var init, resolveType(.info, .mod, .sig.tparams, written))
@@ -10518,8 +10588,12 @@ extend Checker {
             let want = resolveType(.info, .mod, .sig.tparams, written)
             declared = want
             if !unify(t, want) {
-              let what = if arity == 0 { '`' ++ name ++ '`' } else {
+              let what = if arity > 0 {
                 'the tuple'
+              } else if name.startsWith('%') {
+                'the struct'
+              } else {
+                '`' ++ name ++ '`'
               }
               ast.fail(
                 init.pos,

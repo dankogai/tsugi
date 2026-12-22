@@ -1,0 +1,2 @@
+union Shape { .circle(I64), .none }
+let main() { let Shape(x) = Shape.circle(1) }

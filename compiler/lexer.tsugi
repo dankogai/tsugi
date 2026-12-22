@@ -30,11 +30,18 @@ export enum TokKind {
 // before one or after one. Other tokens have none.
 export enum Fix { .unset, .infix, .prefix, .postfix }
 
+// `raw` is a number as it is written, for messages, where `text` is not.
 export struct Tok {
   .kind:TokKind,
   .text:Bytes,
   .pos:ast.Pos,
   .fix:Fix = .unset,
+  .raw:Bytes = '',
+}
+
+export extend Tok {
+  // The token as a message quotes it.
+  let .written:Bytes { if .raw == '' { .text } else { .raw } }
 }
 
 let keywords = [
@@ -448,6 +455,13 @@ extend Lexer {
     .toks.push(Tok { kind: kind, text: text, pos: pos })
   }
 
+  // The number that ends before `to`, which is `text`.
+  var .pushNumber(kind:TokKind, text:Bytes, pos:ast.Pos, to:I64) {
+    let raw = .src.slice(.i, to)
+    .toks.push(Tok { kind: kind, text: text, pos: pos, raw: raw })
+    .advance(to - .i)
+  }
+
   var .pushOperator(text:Bytes, pos:ast.Pos, fix:Fix) {
     .toks.push(Tok { kind: .op, text: text, pos: pos, fix: fix })
   }
@@ -515,8 +529,9 @@ extend Lexer {
       if !big && isIdent(.at(to)) {
         ast.fail(pos, 'identifier cannot start with a digit')
       }
-      .push(if big { .bigLit } else { .intLit }, inDecimal(digits, radix), pos)
-      .advance(to + (if big { 1 } else { 0 }) - i)
+      let kind:TokKind = if big { .bigLit } else { .intLit }
+      let end = to + (if big { 1 } else { 0 })
+      .pushNumber(kind, inDecimal(digits, radix), pos, end)
       return
     }
     let hex = .at(i) == 48 && lower(.at(i + 1)) == 120
@@ -547,8 +562,7 @@ extend Lexer {
       // handed on in decimal, as a hex integer is.
       let digits = unscored(.src.slice(start, j))
       let decimal = if hex { hexToDecimal(digits) } else { unpadded(digits) }
-      .push(.bigLit, decimal, pos)
-      .advance(j + 1 - i)
+      .pushNumber(.bigLit, decimal, pos, j + 1)
       return
     }
     if isIdent(.at(j)) {
@@ -567,13 +581,13 @@ extend Lexer {
       let near = if F64(single) == value { single } else { F32(text) }
       let both = value.toBits().toText().bytes ++ ' ' ++
         near.toBits().toText().bytes
-      .push(.floatLit, both, pos)
+      .pushNumber(.floatLit, both, pos, j)
     } else if hex {
-      .push(.intLit, hexToDecimal(unscored(.src.slice(start, j))), pos)
+      let decimal = hexToDecimal(unscored(.src.slice(start, j)))
+      .pushNumber(.intLit, decimal, pos, j)
     } else {
-      .push(.intLit, text, pos)
+      .pushNumber(.intLit, text, pos, j)
     }
-    .advance(j - i)
   }
 
   // A name, which may be of any letters Swift takes for one.

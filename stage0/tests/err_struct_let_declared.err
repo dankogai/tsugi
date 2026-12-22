@@ -1,0 +1,1 @@
+err_struct_let_declared.tsugi:2:25: error: the struct is declared Point but initialized with Int64

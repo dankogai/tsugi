@@ -210,8 +210,32 @@ let main() {
 - The library's own structs, `Range` and `Text` among them, are not taken
   apart so: ask them for what they have. Nor is a struct behind a
   [link](Link.md): `Node(n)` fits a `Node` and not a `Node^`.
-- It is for `match`, `if let` and `while let`; `let Point(x, y) = p` is an
-  error.
+- `let Point(x, y) = p` declares a variable for each name in it, and
+  `for Point(x, y) in ps` does for each element, as they do for a
+  [tuple](Tuple.md). There every field is a name, `_` or parentheses again,
+  since any other pattern might not fit. `var` makes the names variables
+  that can change, which changes nothing in `p`. At the top of a file they
+  are [top-level variables](reference.md#top-level-variables).
+
+```typescript
+struct Point { .x:I64, .y:I64 }
+struct Line { .from:Point, .to:Point }
+
+let main() {
+  let Point(x, y) = Point(3, 4)
+  say("0: ", x * x + y * y)
+  let Line(from: _, to: Point(x: far)) = Line(Point(0, 0), Point(9, 5))
+  say("1: ", far)
+  for Point(a, b) in [Point(1, 2), Point(3, 4)] { say("2: ", a * b) }
+}
+```
+
+```text
+0: 25
+1: 9
+2: 2
+2: 12
+```
 
 ## A struct is a value
 

@@ -1,0 +1,1 @@
+let main() { match 1.5 { 1.5 => say(1), _ => say(2) } }

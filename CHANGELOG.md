@@ -5,6 +5,27 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.4.5, not released yet
+
+No program has to be changed.
+
+### Added
+
+- **`let Point(x, y) = p`** names the fields of a struct, as
+  `let (a, b) = pair` does the members of a tuple: in order or by name,
+  `let Point(x: a) = p`, with `var` for `let`, at the top of a file, and in
+  `for Point(x, y) in ps`.
+
+### Fixed
+
+- A message about a number that is out of place quotes it as it is written.
+  Of `1.5` it gave the bits, ``found `4609434218613702656 1069547520` ``,
+  and of `0x1F` the decimal.
+- In an `async` function of a type, `.circle(2)` before an `await` in the
+  same expression, `area(.circle(2), await n)`, is a choice of the union
+  that is wanted, where it was taken for a function of the type. In any
+  `async` function it may be given a `var` there, `.circle(r)`.
+
 ## 0.4.4, 2026-12-22
 
 No program has to be changed.

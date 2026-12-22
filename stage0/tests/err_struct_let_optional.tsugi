@@ -1,0 +1,5 @@
+struct Point { .x:I64, .y:I64 }
+let main() {
+  let p:Point? = Point(1, 2)
+  let Point(x, y) = p
+}

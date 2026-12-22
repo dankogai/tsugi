@@ -342,15 +342,18 @@ functionDecl = [ "async" ] "let" lowerName [ typeParams ] params
              | "var" lowerName params [ ":" type ] block ;
 variableDecl = ( "let" | "var" ) ( names [ ":" type ] | lowerName "?" )
                "=" expr end ;
-names        = lowerName | "(" names "," names { "," names } [ "," ] ")" ;
+names        = lowerName | "(" names "," names { "," names } [ "," ] ")"
+             | [ qualifier ] upperName "(" commas( [ label ":" ] names ) ")" ;
 params       = "(" commas(param) ")" ;
 param        = [ "var" | "let" ] lowerName ":" type [ "=" expr | "..." ] ;
 ```
 
 - `var name(...) { ... }` is a variable that holds a function, and can be
   given another.
-- `let (a, (b, _)) = value` names the members of a tuple, and declares a
-  variable for each name but `_`.
+- `let (a, (b, _)) = value` names the members of a tuple, and
+  `let Point(x, y) = value` the fields of a struct, all by name or none; each
+  declares a variable for each name but `_`. With a `[` after the `(`,
+  `let Point([i:I64]):T { ... }`, it is a [subscript](#extensions).
 - `var name? = value` declares an optional of what `value` is; the `?`
   touches the name. See [Optional.md](Optional.md#where-one-is-wanted).
 - A parameter declared `var` is the caller's variable, which the function

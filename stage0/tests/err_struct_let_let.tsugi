@@ -1,0 +1,3 @@
+struct Point { .x:I64, .y:I64 }
+let Point(x, y) = Point(1, 2)
+x = 3

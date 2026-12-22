@@ -1,0 +1,6 @@
+union Shape { .circle(I64), .none }
+let area(s:Shape, n:I64):I64 { n }
+async let later(n:I64):I64 { n }
+struct Box { .n:I64 }
+extend Box { async let .f():I64 { area(.square(2), await later(1)) } }
+let main() { say(1) }

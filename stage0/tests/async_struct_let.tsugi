@@ -1,0 +1,14 @@
+// A struct that an `await` gives taken apart by `let`.
+struct Point { .x:I64, .y:I64 }
+async let later(n:I64):Point {
+  await sleep(0.001)
+  Point(n, n + 1)
+}
+let Point(a, b) = await later(1)
+say(a, ' ', b)
+async let both():I64 {
+  let Point(x, y) = await later(5)
+  let Point(x: z) = await later(x + y)
+  z * y
+}
+say(await both())

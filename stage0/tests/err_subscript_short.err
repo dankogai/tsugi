@@ -1,1 +1,1 @@
-err_subscript_short.tsugi:2:6: error: expected `.` or `::` and a name after the type, found `(`
+err_subscript_short.tsugi:2:9: error: expected a variable name, found `I64`: `let P(x, y) = value` takes a `P` apart

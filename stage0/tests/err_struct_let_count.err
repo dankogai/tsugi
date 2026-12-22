@@ -1,0 +1,1 @@
+err_struct_let_count.tsugi:2:18: error: `Point` has 2 field(s), found 1

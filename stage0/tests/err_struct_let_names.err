@@ -1,0 +1,1 @@
+err_struct_let_names.tsugi:2:18: error: name every field of `Point` or none

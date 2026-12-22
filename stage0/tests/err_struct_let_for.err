@@ -1,0 +1,1 @@
+err_struct_let_for.tsugi:2:18: error: `Point` cannot match Int64

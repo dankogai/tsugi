@@ -1,0 +1,56 @@
+// `let Point(x, y) = p` declares a variable for each field of a struct.
+struct Point { .x:I64, .y:I64 }
+struct Line { .from:Point, .to:Point, .name:Bytes = 'line' }
+struct Pair<A, B> { .a:A, .b:B }
+typealias Spot = Point
+
+extend Point {
+  let .swapped():Self {
+    let Self(x, y) = self
+    Point(y, x)
+  }
+}
+
+let made():Point {
+  say('made once')
+  Point(7, 8)
+}
+
+// At the top of a file, in order and by name.
+let Point(top, _) = made()
+var Point(y: low):Point = Point(1, 2)
+low += 10
+say(top, ' ', low)
+
+let inside() {
+  let Point(x, y) = Point(1, 2)
+  say(x, ' ', y)
+  // Only the fields that are wanted, in any order.
+  let Line(to: Point(x: far), from: from) = Line(Point(0, 1), Point(9, 5))
+  say(far, ' ', from)
+  // Those at the end that have defaults may be left out.
+  let Line(a, b) = Line(Point(0, 1), Point(9, 5))
+  say(a, ' ', b)
+  // Tuples in structs, and structs in tuples.
+  let (Point(p, q), n) = (Point(3, 4), 'n')
+  let Pair((r, _), Point(_, s)) = Pair((5, 'five'), Point(6, 7))
+  say(p, q, n, r, s)
+  // `var`, a `typealias`, a type, and a name that hides another.
+  var Spot(x, z):Point = Point(20, 30)
+  x += 1
+  z += x
+  say(x, ' ', z, ' ', Point(1, 2).swapped())
+  // None is wanted, but the value is still made.
+  let Point(_, _) = made()
+  for Point(u, v) in [Point(1, 2), Point(3, 4)] { say(u * v) }
+  for var Point(x: w) in [Point(1, 2)] {
+    w += 1
+    say(w)
+  }
+  let sum = { (p:Point) in
+    let Point(x, y) = p
+    x + y
+  }
+  say(sum(Point(2, 3)))
+}
+inside()

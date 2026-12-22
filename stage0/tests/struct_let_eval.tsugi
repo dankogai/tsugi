@@ -1,0 +1,13 @@
+// struct_let.tsugi in short, evaluated.
+var w = World()
+let r = w.eval(Text('''
+struct Point { .x:I64, .y:I64 = 5 }
+let Point(a) = Point(4)
+var Point(y: b) = Point(1, 2)
+b += 1
+var s = 0
+for Point(x, y) in [Point(1, 2), Point(3, 4)] { s += x * y }
+let (Point(_, c), d) = (Point(6), 7)
+[a, b, s, c, d]
+'''))
+say(r)

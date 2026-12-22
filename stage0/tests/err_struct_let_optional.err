@@ -1,0 +1,1 @@
+err_struct_let_optional.tsugi:4:7: error: `Point` cannot match Point?

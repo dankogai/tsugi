@@ -1,0 +1,7 @@
+// A struct of another module taken apart by `let`, and variables that a
+// module exports, taken out of one.
+use shapes
+use { left as l } from './shapes.tsugi'
+let shapes.Point(x, y) = shapes.Point(1, 2)
+say(x, ' ', y, ' ', shapes.top, ' ', l)
+for shapes.Point(y: b) in [shapes.Point(5, 6)] { say(b) }

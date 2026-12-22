@@ -155,11 +155,11 @@ export const PREFIX_METHODS: Record<string, string> = {
   "+": "unaryPlus",
 };
 
-// How a message shows the token `t`. What a `Bytes` literal holds is shown
-// as the text that its bytes are.
+// How a message shows the token `t`: a number as it is written, and what a
+// `Bytes` literal holds as the text that its bytes are.
 function shownTok(t: Tok): string {
   if (t.k === "eof") return "end of file";
-  if (t.k !== "str") return "`" + t.text + "`";
+  if (t.k !== "str") return "`" + (t.raw ?? t.text) + "`";
   const bytes = Uint8Array.from(t.text, (c) => c.charCodeAt(0));
   return "`" + (new TextDecoder().decode(bytes) || "''") + "`";
 }
@@ -469,14 +469,14 @@ export function parse(
 
   // At `module.Name`: a lower-case name, a dot, an upper-case name; or at
   // `STD::Name`, a name of the standard library.
-  function atQualified(): boolean {
-    if (atStd() && toks[i + 2].k === "upper") return true;
-    return toks[i].k === "lower" && toks[i + 1].k === "op" &&
-      toks[i + 1].text === "." && toks[i + 2].k === "upper";
+  function atQualified(j = i): boolean {
+    if (atStd(j) && toks[j + 2].k === "upper") return true;
+    return toks[j].k === "lower" && toks[j + 1].k === "op" &&
+      toks[j + 1].text === "." && toks[j + 2].k === "upper";
   }
-  function atStd(): boolean {
-    return toks[i].k === "upper" && toks[i].text === "STD" &&
-      toks[i + 1].k === "op" && toks[i + 1].text === "::";
+  function atStd(j = i): boolean {
+    return toks[j].k === "upper" && toks[j].text === "STD" &&
+      toks[j + 1].k === "op" && toks[j + 1].text === "::";
   }
   // Consumes the `module.` or `STD::` of a qualified name, if there is one.
   // `STD` is no module: it stands for core, and is a namespace alone.
@@ -2414,11 +2414,9 @@ export function parse(
     const stmts: Stmt[] = [];
     let tail: Expr | undefined = undefined;
     while (!at("op", "}")) {
-      if (
-        (at("kw", "let") || at("kw", "var")) && toks[i + 1].k === "op" &&
-        toks[i + 1].text === "("
-      ) {
-        // `let (a, b) = pair` names the members of a tuple.
+      if ((at("kw", "let") || at("kw", "var")) && atParts(i + 1)) {
+        // `let (a, b) = pair` names the members of a tuple, and
+        // `let Point(x, y) = p` the fields of a struct.
         tupleDecl(toks[i++], stmts);
         continue;
       }
@@ -2546,9 +2544,42 @@ export function parse(
     return { k: "block", pos, stmts };
   }
 
-  // `let (a, (b, _)) = value`: the names in the parentheses.
-  type Names = { pos: Pos; name?: string; parts?: Names[] };
+  // `let (a, (b, _)) = value`: the names in the parentheses. Before them
+  // may be a struct, `of`: `let Point(x, y) = value`.
+  type Names = {
+    pos: Pos;
+    name?: string;
+    parts?: Names[];
+    of?: { name: string; mod?: string; labels?: string[] };
+  };
+  // Whether what is at `j` is such parentheses, and not one name. With a
+  // `[` in them, `let Type([i:I64]):T { ... }`, they are a subscript's.
+  function atParts(j: number): boolean {
+    const is = (k: number, c: string) =>
+      toks[k].k === "op" && toks[k].text === c;
+    if (is(j, "(")) return true;
+    const k = atQualified(j) ? j + 2 : j;
+    return toks[k].k === "upper" && is(k + 1, "(") && !is(k + 2, "[");
+  }
   function names(): Names {
+    if (atParts(i) && !at("op", "(")) {
+      const pos = toks[i].pos;
+      const mod = qualifier();
+      const name = toks[i++].text;
+      const { args, labels } = fieldsOf(name, pos, () => {
+        // `let Point(x:I64) ...`, written as a function is.
+        if (at("upper") && !atParts(i)) {
+          fail(
+            toks[i].pos,
+            "expected a variable name, found " + describe(toks[i]) +
+              ": `let " + name + "(x, y) = value` takes a `" + name +
+              "` apart",
+          );
+        }
+        return names();
+      });
+      return { pos, parts: args, of: { name, mod, labels } };
+    }
     if (at("op", "(")) {
       const pos = toks[i].pos;
       const parts = list("(", ")", names);
@@ -2581,7 +2612,7 @@ export function parse(
         short: s.name,
         mod,
         pos,
-        init: s.arity === undefined ? s.init : {
+        init: s.arity === undefined && s.ann === undefined ? s.init : {
           k: "block",
           pos,
           stmts: [s],
@@ -2591,6 +2622,39 @@ export function parse(
       };
     });
   }
+  // A struct's fields are read by a `match` for each name, with a pattern
+  // that binds it alone. If there is no name, one `match` still says
+  // whether the pattern is right.
+  function letStruct(to: Names, tmp: string, mut: boolean, out: Stmt[]) {
+    const found: Names[] = [];
+    const find = (n: Names) => {
+      if (n.parts !== undefined) n.parts.forEach(find);
+      else if (n.name !== "_") found.push(n);
+    };
+    find(to);
+    const only = (n: Names, one: Names | undefined): Pattern => {
+      const pos = n.pos;
+      if (n.parts === undefined) {
+        return n === one ? { k: "bind", pos, name: "%p" } : { k: "wild", pos };
+      }
+      const args = n.parts.map((p) => only(p, one));
+      return n.of === undefined
+        ? { k: "tuple", pos, args }
+        : { k: "record", pos, ...n.of, args };
+    };
+    const read = (one: Names | undefined, name: string) => {
+      const pos = (one ?? to).pos;
+      const from: Expr = { k: "var", pos: to.pos, name: tmp };
+      const body: Expr = one === undefined
+        ? { ...from }
+        : { k: "var", pos, name: "%p" };
+      const arms = [{ pat: only(to, one), body }];
+      const init: Expr = { k: "match", pos: to.pos, scrut: from, arms };
+      out.push({ k: "let", pos, name, init, mut });
+    };
+    for (const n of found) read(n, n.name!);
+    if (found.length === 0) read(undefined, "%t" + temps++);
+  }
   function letTuple(
     to: Names,
     init: Expr,
@@ -2599,6 +2663,11 @@ export function parse(
     out: Stmt[],
   ) {
     const tmp = "%t" + temps++;
+    if (to.of !== undefined) {
+      out.push({ k: "let", pos: to.pos, name: tmp, ann, init, mut: false });
+      letStruct(to, tmp, mut, out);
+      return;
+    }
     const arity = to.parts!.length;
     out.push({
       k: "let",
@@ -3475,7 +3544,7 @@ export function parse(
       // `for var x in xs` makes `x` a `var`.
       const mut = at("kw", "var");
       if (mut) i++;
-      if (at("op", "(")) {
+      if (atParts(i)) {
         // `for (a, b) in pairs` names the members of each element: a
         // hidden variable is the element, and the body begins by naming
         // them.
@@ -3578,22 +3647,25 @@ export function parse(
     else if ("args" in p) p.args.forEach(varPattern);
   }
 
+  // What is written for the fields of `name`, in parentheses, each as `one`
+  // reads it, and the names they are given with, if they are.
+  function fieldsOf<T>(name: string, pos: Pos, one: () => T) {
+    const labels: string[] = [];
+    const args = list("(", ")", () => {
+      const l = fieldLabel();
+      if (l !== undefined) labels.push(l);
+      return one();
+    });
+    if (labels.length > 0 && labels.length < args.length) {
+      fail(pos, "name every field of `" + name + "` or none");
+    }
+    return { args, labels: labels.length > 0 ? labels : undefined };
+  }
+
   function pattern(): Pattern {
     const t = toks[i];
     const pos = t.pos;
-    // The patterns for the fields of `name`, in parentheses.
-    const fields = (name: string) => {
-      const labels: string[] = [];
-      const args = list("(", ")", () => {
-        const l = fieldLabel();
-        if (l !== undefined) labels.push(l);
-        return pattern();
-      });
-      if (labels.length > 0 && labels.length < args.length) {
-        fail(pos, "name every field of `" + name + "` or none");
-      }
-      return { args, labels: labels.length > 0 ? labels : undefined };
-    };
+    const fields = (name: string) => fieldsOf(name, pos, pattern);
     if (t.k === "upper" || atQualified()) {
       // `Point(x: p)`, or `shapes.Point(x: p)`.
       const mod = qualifier();
@@ -3819,7 +3891,7 @@ export function parse(
       continue;
     } else if (at("kw", "let") || at("kw", "var")) {
       const kw = toks[i++];
-      if (toks[i].k === "upper" || atQualified()) {
+      if ((toks[i].k === "upper" || atQualified()) && !atParts(i)) {
         program.impls.push(memberDecl(kw, exported));
       } else if (called(i) && kw.text === "let") {
         program.fns.push(access(fnRest("fn"), exported));
@@ -3839,7 +3911,7 @@ export function parse(
         // A file may wait here: `gatherTop` of awaits.ts does the rest,
         // when the whole program is there.
         inAsync = true;
-        if (at("op", "(")) {
+        if (atParts(i)) {
           for (const g of topTuple(kw)) {
             program.globals.push(access(g, exported && g.short[0] !== "%"));
           }

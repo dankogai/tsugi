@@ -5521,6 +5521,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Whether `e` is written `.name` or `.name(...)`, a choice of `whole`:
   // `e`, what a block ends in, or one way through an `if` or a `match`.
   function choiceWritten(e: Expr, whole: Type | undefined): boolean {
+    placeDot(e);
     if (e.k === "block") {
       return e.tail !== undefined && choiceWritten(e.tail, whole);
     }
@@ -5714,7 +5715,60 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return t;
   }
 
+  // The choices `.name(x)` that an `await` was written after, in a function
+  // of a type, by the names that awaits.ts gave them.
+  const dots = new Map<string, Expr>();
+
+  // Whether `.m(...)` is a call of something that `self` has.
+  function selfHas(m: string): boolean {
+    const t = lookup("self")?.ty;
+    if (t === undefined) return false;
+    const of = opened(t);
+    if (of.k === "param") {
+      const i = sig.tparams.indexOf(of.name);
+      return i >= 0 &&
+        sig.bounds[i].some((b) => info.fns.has(b + "::" + m));
+    }
+    if (
+      (of.k === "bytes" || of.k === "array") && BUILTIN_METHODS.includes(m)
+    ) return true;
+    const head = typeHead(of);
+    if (head === undefined) return true;
+    return info.fns.has(head + "::" + m) ||
+      inherited(info, head, m) !== undefined ||
+      (of.k === "adt" &&
+        (info.adts.get(of.name)?.fields?.some((f) => f.name === m) ?? false));
+  }
+
+  // `let %a1? = .name(x)`, which awaits.ts wrote: a call if `self` has a
+  // `name`, and otherwise a choice, which is put where `%a1?` stands.
+  function settleDot(name: string, init: Expr) {
+    if (
+      !name.endsWith("?") || init.k !== "call" || init.callee.k !== "field"
+    ) return;
+    dots.delete(name);
+    if (selfHas(init.callee.name)) return;
+    dots.set(name, structuredClone(init));
+    become(init, { k: "block", pos: init.pos, stmts: [] });
+  }
+
+  // Puts the choice there if `e` is such a `%a1?`.
+  function placeDot(e: Expr) {
+    if (e.k !== "var" || !e.name.endsWith("?")) return;
+    const dot = dots.get(e.name);
+    if (dot !== undefined) become(e, structuredClone(dot));
+  }
+
+  // Makes `e` what `by` is.
+  function become(e: Expr, by: Expr) {
+    for (const key of Object.keys(e)) {
+      delete (e as Record<string, unknown>)[key];
+    }
+    Object.assign(e, by);
+  }
+
   function exprInner(e: Expr, hint?: Type, drop = false): Type {
+    placeDot(e);
     const plain = softened(e, hint);
     if (plain !== undefined) return plain;
     if (e.k === "ctor" && e.std && e.name === "nil" && e.of === undefined) {
@@ -7919,6 +7973,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             if (s.arity === undefined && !taken(s.name)) {
               naming(s.init, s.name);
             }
+            settleDot(s.name, s.init);
             // What it is declared to be is what is wanted of its value.
             const [t, found] = s.ann === undefined
               ? [expr(s.init), undefined]
@@ -7946,7 +8001,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               if (!unify(t, want)) {
                 fail(
                   s.init.pos,
-                  (s.arity === undefined ? "`" + s.name + "`" : "the tuple") +
+                  (s.arity !== undefined
+                    ? "the tuple"
+                    : s.name[0] === "%"
+                    ? "the struct"
+                    : "`" + s.name + "`") +
                     " is declared " + showType(want) +
                     " but initialized with " + showType(found ?? t),
                 );

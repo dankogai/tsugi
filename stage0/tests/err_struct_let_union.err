@@ -1,0 +1,1 @@
+err_struct_let_union.tsugi:2:18: error: a choice is written with a dot in a pattern: `.name`

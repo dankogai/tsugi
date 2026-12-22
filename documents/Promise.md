@@ -375,6 +375,6 @@ Not there yet:
   is not there to change once the call has returned.
 - `await` in what is assigned to, `xs[await i] = v`: name what is awaited
   first, with `let`.
-- In a function of a type, `.name(x)` written before an `await` in the
-  same expression is read as a function of the type, so a choice of a
-  union there wants its union's name, `Shape.rect(x)`.
+- In a function of a type, a choice `.name(x)` written before an `await` in
+  the same expression, where `x` calls a function or the choice is in an
+  array: it wants its union's name, `Shape.rect(f())`.

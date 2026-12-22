@@ -1,6 +1,6 @@
 // Renders a deck's Markdown to a .pptx beside it, with editable text:
 //   node build.js [pet-peeves.md]
-// keynote.applescript makes the .key and the .pdf from it. The form of the
+// keynote.applescript makes the .pdf from it. The form of the
 // Markdown, and much of this, is that of Kelvin's intro slides.
 const fs = require("fs"), path = require("path");
 const pptxgen = require("pptxgenjs");

@@ -2,7 +2,7 @@
 
 Talks about tsugi. Each is a Markdown source, of the form that
 [Kelvin's intro slides](https://github.com/dankogai/kelvin/tree/main/intro)
-use; the `.pptx`, `.key` and `.pdf` beside it are made from it.
+use; the `.pptx` and `.pdf` beside it are made from it.
 
 | Source | Is |
 | --- | --- |
@@ -13,7 +13,7 @@ use; the `.pptx`, `.key` and `.pdf` beside it are made from it.
 ```sh
 cd slides
 npm install
-npm run render      # checks the code, then writes the .pptx, .key and .pdf
+npm run render      # checks the code, then writes the .pptx and .pdf
 ```
 
 - `npm run check`, or `node check.js`, runs each ```` ```tsugi ```` block
@@ -21,7 +21,8 @@ npm run render      # checks the code, then writes the .pptx, .key and .pdf
   ```` ```text ```` block after it. A ```` ```tsugi-error ```` block must
   fail, saying what the block after it says. Blocks in other languages show
   what those languages do, and are not run.
-- `npm run pptx` writes only the `.pptx`, with no need for Keynote.
+- `npm run pptx` writes only the `.pptx`, with no need for Keynote,
+  which opens it as it is.
 - `npm run render` needs Keynote, on macOS. The first run may ask to let
   your terminal control Keynote: allow it.
 

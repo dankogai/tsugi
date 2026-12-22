@@ -1,4 +1,4 @@
--- Opens a .pptx in Keynote, saves it as a .key and exports a .pdf beside it:
+-- Opens a .pptx in Keynote and exports a .pdf beside it:
 -- osascript keynote.applescript /absolute/path/pet-peeves.pptx [image-folder]
 -- Works on the document this opens, whatever else Keynote has open, and
 -- leaves those alone.
@@ -22,7 +22,6 @@ on run argv
 			delay 1
 		end repeat
 		if theDoc is missing value then error "Keynote did not open " & pptxPath
-		save theDoc in (POSIX file (stem & ".key"))
 		export theDoc to (POSIX file (stem & ".pdf")) as PDF with properties {PDF image quality:Best}
 		if (count of argv) > 1 then
 			export theDoc to (POSIX file (item 2 of argv)) as slide images with properties {image format:PNG}

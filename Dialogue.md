@@ -2599,3 +2599,13 @@ and the documents do.
 "Release 0.4.6", the third release of the day. The tour is as it was but for
 its `Unit`s, and three things that constructors do not do went to
 [TODO.md](TODO.md).
+
+"Prefer `()` over `Unit`", "emphasize functions more. especially
+`{ (x:T, y:U):R in ... }` form", "and the constructors which are just
+functions": that was for the tour, which got a chapter on constructors.
+"`::` matters because `T` is a type and not just function. `T()` is always a
+constructor but `T` itself is not." Trying that out before the tour said so
+showed that the compiler did not hold to it: of a struct whose fields all have
+defaults, `let f = C` made a `C`. "Fix the bare type name bug in the compiler".
+The parser had made one tree of `C` and `C()`, so the checker could not tell;
+now it can, and `C().name` is no longer the name of the type.

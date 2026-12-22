@@ -5,6 +5,22 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.4.7, not released yet
+
+A program has to be changed only if it writes the name of a type for a value
+of it, as the first part of this says: write `Counter()`.
+
+### Fixed
+
+- The name of a type is not a value. `Counter`, where every field has a
+  default value, had been taken for `Counter()`, and `Counter.n` for
+  `Counter().n`. Now it is an error, and is said to be one wherever a type is
+  written for a value or for a function, as in `xs.map(Point)`:
+  `` `Point` is a type, not a value: `Point(...)` makes one ``. It had been
+  "missing field `x` of `Point`".
+- `Counter()` is not a type. `Counter().name` had been the name of the type,
+  also of a struct with a field `name`; now it is that field.
+
 ## 0.4.6, 2026-12-22
 
 No program has to be changed, but for one whose `Box<I8>(many: xs)` is given

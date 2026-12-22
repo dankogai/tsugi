@@ -1,0 +1,2 @@
+union Shape { .dot, .circle(F64) }
+let main() { say(Shape) }

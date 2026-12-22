@@ -1003,6 +1003,9 @@ export recursive union Node {
     // Written by the parser for `var x? = v`: a `.some(v)` that is only
     // `v` if `v` is an optional already.
     declared:Bool = false,
+    // Written by the parser for a name with no parentheses after it: `C`,
+    // which is the type, and not `C()`, which makes a value of it.
+    bare:Bool = false,
   ),
   // `Point { x: 1, y: 2 }`; `adt` is the struct's full name, from the
   // checker.

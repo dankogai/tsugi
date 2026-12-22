@@ -263,7 +263,9 @@ parameters of a function type have no names.
 
 `f` is a function and `f()` is what it returns, for every function there
 is. A function of a type is a value under its full name, and after a
-value its name is the function with that value already in hand.
+value its name is the function with that value already in hand. The name of
+a type is not a function, though `Point(1, 2)` calls one of its
+[constructors](struct.md#constructors): give `{ Point($0, $1) }` instead.
 
 ```typescript
 struct Counter { .n:I64 = 0 }

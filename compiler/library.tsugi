@@ -1014,6 +1014,9 @@ export recursive union Node {
     // Written by the parser for `var x? = v`: a `.some(v)` that is only
     // `v` if `v` is an optional already.
     declared:Bool = false,
+    // Written by the parser for a name with no parentheses after it: `C`,
+    // which is the type, and not `C()`, which makes a value of it.
+    bare:Bool = false,
   ),
   // `Point { x: 1, y: 2 }`; `adt` is the struct\'s full name, from the
   // checker.
@@ -3099,6 +3102,7 @@ export let copied(e:ast.Expr):ast.Expr {
       written: written,
       soft: soft,
       declared: declared,
+      bare: bare,
     ) => .ctorExpr(
       name: name,
       mod: mod,
@@ -3108,6 +3112,7 @@ export let copied(e:ast.Expr):ast.Expr {
       written: written,
       soft: soft,
       declared: declared,
+      bare: bare,
     ),
     .recordExpr(name: name, mod: mod, fields: fields, written: written) => {
       var out = fields
@@ -8414,7 +8419,8 @@ prefix) {
     // `BigFloat(x, precision: 64)`.
     var labels:[Bytes] = []
     var bare:[Bool] = []
-    let args:[ast.Expr] = if .isOp(\'(\') {
+    let called = .isOp(\'(\')
+    let args:[ast.Expr] = if called {
       .list(\'(\', \')\', {
         let label = .fieldLabel()
         let named = if let _ = label { true } else { false }
@@ -8435,6 +8441,7 @@ prefix) {
       args: args,
       labels: labels,
       written: written,
+      bare: !called,
     ))
     if boxed { expression(pos, .caretExpr(e: made)) } else { made }
   }
@@ -16394,7 +16401,9 @@ e) {
         std: std,
         written: written,
         of: of,
+        bare: bare,
       ) => {
+        if bare && !std && !present(of) { .typeAlone(e, name, q) }
         .ctor(var e, name, q, var args, labels, std, written, of, hint, drop)
       }
       .arrayExpr(elems, rest) => {
@@ -17414,7 +17423,7 @@ a
           std: true,
         ))
       }
-      .ctorExpr(name: name, mod: q, args: args, std: std) => {
+      .ctorExpr(name: name, mod: q, args: args, std: std, bare: alone) => {
         if std && name == \'Set\' {
           if args.count != 1 { return nil }
           let elem = try .typeWritten(args[0])
@@ -17439,7 +17448,7 @@ a
             std: true,
           ))
         }
-        if args.count != 0 || std { return nil }
+        if !alone || std { return nil }
         let bare = !present(q)
         let known = bare && (ast.has(.sig.tparams, name) ||
           ast.has(builtinTypes, name) || present(unsized(name)))
@@ -18605,6 +18614,41 @@ a
     }
     let info = .info
     standard(info, .mod, q, name, pos, { n in isType(info, n) })
+  }
+
+  // Fails if `e`, a name with no parentheses after it, is that of a type:
+  // `C(...)` calls what makes a `C`, but `C` is no function, nor any other
+  // value. What is no type\'s name is told of where a value is made.
+  let .typeAlone(e:ast.Expr, short:Bytes, q:Bytes?) {
+    if !present(.typeWritten(e)) { return }
+    let name = if let m = q { m ++ \'.\' ++ short } else { short }
+    let how = if .madeByName(short, q, e.pos) {
+      \': `\' ++ name ++ \'(...)` makes one\'
+    } else {
+      \'\'
+    }
+    ast.fail(e.pos, \'`\' ++ name ++ \'` is a type, not a value\' ++ how)
+  }
+
+  // Whether values of the type `name` are made by that name, as those of a
+  // struct and numbers are, and those of a union are not unless it has a
+  // constructor.
+  let .madeByName(name:Bytes, q:Bytes?, pos:ast.Pos):Bool {
+    if !present(q) && ast.has(.sig.tparams, name) { return false }
+    let info = .info
+    var full = .typeMade(name, q, pos)
+    if let alias = info.aliases[full] {
+      let t = aliasType(info, alias)
+      match t {
+        .adtTy(of, _, _) => { full = of }
+        _ => {
+          return ast.isInteger(t) || isFloat(t) || isBit(t) ||
+            ast.kind(t) == \'byte\'
+        }
+      }
+    }
+    let adt = info.adts[full] ?? return name != \'Unit\'
+    adt.isStruct || info.makers.has(full)
   }
 
   // What `Self` is here, where a value of it is made.

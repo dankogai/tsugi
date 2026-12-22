@@ -676,6 +676,9 @@ export type Expr =
       // Written by the parser for `var x? = v`: a `.some(v)` that is only
       // `v` if `v` is an optional already.
       declared?: boolean;
+      // Written by the parser for a name with no parentheses after it: `C`,
+      // which is the type, and not `C()`, which makes a value of it.
+      bare?: boolean;
       adt?: string;
       ctor?: string; // full name, set by the checker
       // Set instead of `ctor` when this is a number conversion such as

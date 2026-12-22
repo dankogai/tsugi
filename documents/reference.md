@@ -422,6 +422,9 @@ The name of the type makes a value of it. There is no `new`.
 - Without labels, the values are the fields in the order declared. There
   may be fewer values than fields if the fields left over have defaults,
   so `Name()` builds a struct whose fields all have them.
+- `Name` with nothing after it is a type and no value, also where `Name()`
+  would do. It is not a function either: where one is wanted, write
+  `{ (x:A):Name in Name(x) }`, or `{ Name($0) }`.
 - With labels the order is free: `Point(y: 4, x: 3)` is `Point(x: 3, y: 4)`.
   The values are worked out in the order the fields are declared,
   whichever way they are written, defaults in their places.

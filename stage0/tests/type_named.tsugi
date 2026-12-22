@@ -1,0 +1,20 @@
+// `Tag` is the type and `Tag()` a value of it, whose fields may be named as
+// what is asked of a type is.
+struct Tag { .name:Bytes = 'plain', .n:I64 = 7 }
+
+let Tag::(times:I64):Self { Self('many', times) }
+let Tag::zero = Tag('zero', 0)
+
+struct Box<T> { .items:[T] = [] }
+
+typealias Label = Tag
+
+let main() {
+  say('0: ', Tag().name, ' ', Tag.name)
+  say('1: ', Tag().n, ' ', Tag::zero.n, ' ', Tag(times: 3).name)
+  say('2: ', [Tag].name, ' ', [Tag()].count)
+  say('3: ', Label().name, ' ', Label.name)
+  say('4: ', Box<I64>().items.count, ' ', Box<I64>.name)
+  say('5: ', [1, 2].map({ Tag(times: $0).n }))
+  say('6: ', (Tag(), 1).0.name, ' ', (Tag, I64).name)
+}

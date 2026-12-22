@@ -199,8 +199,8 @@ export function dump(program: Program): string {
       case "ctor": {
         const labels = e.labels ? " labels=" + e.labels.join(",") : "";
         head(
-          " " + path(e.mod, e.name) + labels + note("adt", e.adt) +
-            note("ctor", e.ctor) + note("conv", e.conv),
+          " " + path(e.mod, e.name) + (e.bare ? " bare" : "") + labels +
+            note("adt", e.adt) + note("ctor", e.ctor) + note("conv", e.conv),
         );
         for (const t of e.written ?? []) type(t, d, "of: ");
         for (const a of e.args) expr(a, d, "");

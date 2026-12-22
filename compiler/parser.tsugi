@@ -4151,7 +4151,8 @@ extend Parser {
     // `BigFloat(x, precision: 64)`.
     var labels:[Bytes] = []
     var bare:[Bool] = []
-    let args:[ast.Expr] = if .isOp('(') {
+    let called = .isOp('(')
+    let args:[ast.Expr] = if called {
       .list('(', ')', {
         let label = .fieldLabel()
         let named = if let _ = label { true } else { false }
@@ -4172,6 +4173,7 @@ extend Parser {
       args: args,
       labels: labels,
       written: written,
+      bare: !called,
     ))
     if boxed { expression(pos, .caretExpr(e: made)) } else { made }
   }

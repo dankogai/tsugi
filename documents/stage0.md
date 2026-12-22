@@ -395,10 +395,12 @@ token that cannot follow a comparison, which it reads with the parser for
 types into a `type` node; and a `?` after any expression, an `optional`
 node. The checker looks at what stands before `.name`, and if that is one
 of these, or the name of a type, or `[T]`, `[K:V]` or `[T:]` of such, it reads
-it as a type and leaves a `typename` node holding it. A `type` or
-`optional` node met anywhere else is an error. The emitter writes the name out as a string
-literal for each copy of a generic function, after putting the copy's
-types in place of its parameters.
+it as a type and leaves a `typename` node holding it. The parser marks the
+constructor node of a name with no parentheses after it as `bare`, for `C`
+is a type where `C()` is a value. A `type` or `optional` node met anywhere
+else is an error, and so is a `bare` one that names a type. The emitter
+writes the name out as a string literal for each copy of a generic function,
+after putting the copy's types in place of its parameters.
 
 **Tuples.** A tuple of n members is a value of the generic struct
 `Tuple`n that core declares, for n from 2 to 8, with the fields `_0`,

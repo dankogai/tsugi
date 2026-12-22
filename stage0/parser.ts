@@ -3399,7 +3399,8 @@ export function parse(
       // in `BigFloat(x, precision: 64)`.
       const labels: string[] = [];
       let bare = 0;
-      const args = at("op", "(")
+      const called = at("op", "(");
+      const args = called
         ? list("(", ")", () => {
           const l = fieldLabel();
           if (bare === 1 && l !== undefined && labels.length === 0) {
@@ -3423,6 +3424,7 @@ export function parse(
         args,
         labels: labels.length > 0 ? labels : undefined,
         written,
+        bare: !called,
       };
       return boxed ? { k: "caret", pos, e: made } : made;
     }

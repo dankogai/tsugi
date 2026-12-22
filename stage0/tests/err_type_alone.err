@@ -1,0 +1,1 @@
+err_type_alone.tsugi:2:18: error: `Counter` is a type, not a value: `Counter(...)` makes one

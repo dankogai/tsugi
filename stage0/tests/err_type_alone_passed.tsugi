@@ -1,0 +1,3 @@
+struct Point { .x:I64, .y:I64 }
+let Point::(both:I64):Self { Self(both, both) }
+let main() { say([1, 2].map(Point)) }

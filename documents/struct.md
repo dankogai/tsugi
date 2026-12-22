@@ -38,6 +38,9 @@ Every value has a name or none has: `Point(3, y: 4)` is an error. The
 values are worked out in the order the fields are declared, however they
 are written. No dot is written when a field is given a value.
 
+`Point` with nothing after it is the type, and neither a value nor a function:
+`xs.map(Point)` is an error, and `xs.map { Point($0, 0) }` is what it means.
+
 A first value with a name the type has no field of calls a function of
 the type: `Celsius(fahrenheit: 212.0)` is `Celsius::fromFahrenheit(212.0)`,
 if `Celsius` has that function. It gives what the function returns. Any

@@ -1,0 +1,1 @@
+err_type_alone_number.tsugi:1:33: error: `I64` is a type, not a value: `I64(...)` makes one

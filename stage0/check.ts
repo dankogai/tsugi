@@ -4467,6 +4467,36 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return t;
   }
 
+  // Fails if `e`, a name with no parentheses after it, is that of a type:
+  // `C(...)` calls what makes a `C`, but `C` is no function, nor any other
+  // value. What is no type's name is told of where a value is made.
+  function typeAlone(e: Expr & { k: "ctor" }) {
+    if (typeWritten(e) === undefined) return;
+    const name = (e.mod === undefined ? "" : e.mod + ".") + e.name;
+    fail(
+      e.pos,
+      "`" + name + "` is a type, not a value" +
+        (madeByName(e) ? ": `" + name + "(...)` makes one" : ""),
+    );
+  }
+
+  // Whether values of the type that `e` names are made by that name, as
+  // those of a struct and numbers are, and those of a union are not unless
+  // it has a constructor.
+  function madeByName(e: Expr & { k: "ctor" }): boolean {
+    if (e.mod === undefined && sig.tparams.includes(e.name)) return false;
+    const named = typeMade(e);
+    const alias = info.aliases.get(named);
+    const t = alias === undefined ? undefined : aliasType(info, alias);
+    if (t !== undefined && t.k !== "adt") {
+      return isInteger(t) || isFloat(t) || t.k === "byte" || t.k === "bool";
+    }
+    const full = t === undefined ? named : t.name;
+    const adt = info.adts.get(full);
+    if (adt === undefined) return e.name !== "Unit";
+    return adt.fields !== undefined || info.makers.has(full);
+  }
+
   // The type that `e`, `T(x)` or `T(x, name: y)`, makes of the value `x`:
   // that of a struct, unless `x` would be all of its fields.
   function madeOf(
@@ -5742,7 +5772,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       return { k: "name", pos, name: e.name, args, std: true };
     }
-    if (e.k !== "ctor" || e.args.length !== 0 || e.std) return undefined;
+    if (e.k !== "ctor" || !e.bare || e.std) return undefined;
     const known = e.mod === undefined &&
       (sig.tparams.includes(e.name) || BUILTIN_TYPES.includes(e.name) ||
         UNSIZED[e.name] !== undefined);
@@ -7044,6 +7074,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return made;
       }
       case "ctor": {
+        if (e.bare && e.of === undefined && !e.std) typeAlone(e);
         if (e.of === undefined && !e.std) plainly(e);
         // `Self(x)` is wanted to be a `Self`, type arguments and all.
         if (isSelf(e)) hint = selfType;

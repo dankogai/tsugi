@@ -1,0 +1,1 @@
+err_type_alone_passed.tsugi:3:29: error: `Point` is a type, not a value: `Point(...)` makes one

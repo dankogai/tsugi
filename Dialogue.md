@@ -2595,3 +2595,7 @@ an alternate notation `()` and you can even omit it as a return value. Use
 symbolical notations over English name". The compiler had shown `[T]`, `[K:V]`
 and `T?` for as long as it has had them, and `Unit` for `()`; now it says `()`,
 and the documents do.
+
+"Release 0.4.6", the third release of the day. The tour is as it was but for
+its `Unit`s, and three things that constructors do not do went to
+[TODO.md](TODO.md).

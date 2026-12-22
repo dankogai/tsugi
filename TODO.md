@@ -55,6 +55,9 @@ golden tests there. What is left before stage0 can go:
   bounds on a trait's parameters, functions of the type in an extension
   of a trait, one `extend` for several traits, and two traits that ask
   one type for the same name in different ways.
+- More of [constructors](documents/struct.md#constructors): one that a trait
+  asks for, `let ::(n:I64):Self`; a variadic one; and the name of a type
+  given as a function, `xs.map(Point)` for `xs.map { Point($0) }`.
 - More of extensions: `array(n, f)` and `bytes(xs)` as functions of their
   types, an extension for one instance of a generic
   type (`Array<Bytes>`).

@@ -3040,7 +3040,7 @@ bin/tsugi check FILE.tsugi                 # say what is wrong, or nothing
 bin/tsugi fetch FILE.tsugi                 # fetch the modules it uses by URL
 bin/tsugi wat   FILE.tsugi                 # print the WebAssembly text
 bin/tsugi help                             # say all this
-bin/tsugi --version                        # tsugi 0.5.0 (118e367)
+bin/tsugi --version                        # tsugi 0.5.1 (118e367)
 ```
 
 `run`, `build`, `check` and `wat` take `--js` before the file, for a
@@ -3053,7 +3053,7 @@ stage0, the compiler in TypeScript, from the `stage0` directory:
 deno task tsugi0 run   FILE.tsugi [ARG...] # compile and run, with arguments
 deno task tsugi0 wat   FILE.tsugi          # print the WebAssembly text
 deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
-deno task tsugi0 --version                 # tsugi0 0.5.0 (118e367)
+deno task tsugi0 --version                 # tsugi0 0.5.1 (118e367)
 ```
 
 The version is as Semantic Versioning has it, the same of

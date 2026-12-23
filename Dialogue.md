@@ -2661,3 +2661,6 @@ a `Float32` where `z` is one.
 "Write `examples/memoized.tsugi` based upon your examples above. Include both
 examples, with and without `var`." It counts the calls too: `fib(25)` takes
 242,785 as it is and 26 with a memory, whichever way.
+
+"Release 0.5.1", on the day of 0.5.0: no program has to be changed for it
+unless it read the insides of a map.

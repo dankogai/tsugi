@@ -115,7 +115,7 @@ The [documents](documents/) folder has the full story:
 - [World](documents/World.md): `eval`, which runs tsugi source while the
   program runs
 - [JavaScript](documents/JavaScript.md): the functions of JavaScript
-  modules, and `JSValue`
+  modules, `JSValue`, and `JSWorld`, which evaluates JavaScript
 - [features](documents/features.md): everything the language has, a
   line or a few each
 - [design](documents/design.md): the decisions and their reasons

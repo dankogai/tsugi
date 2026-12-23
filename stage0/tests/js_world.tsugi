@@ -1,0 +1,44 @@
+// JavaScript evaluated a piece at a time in a JSWorld, which keeps what
+// each piece declares for the next.
+let main() {
+  var js = JSWorld()
+  say(js.eval(String('var x = []+[];')))
+  say(js.eval(String('typeof x + " " + x.length')))
+  js.eval(String('let n = 41; const k = 1; class P { a = 5 }'))
+  js.eval(String('function up() { return ++n }'))
+  say(js.eval(String('up() + k + new P().a')))
+  // Declared again, and what was made before has the one it had.
+  say(js.eval(String('let n = 100; n')))
+  say(js.eval(String('up()')))
+  // A piece that throws takes what it declared with it, and no more.
+  match js.eval(String('let bad = 1; n = 7; nope')) {
+    .ok(_) => say('no'),
+    .err(_) => say('failed'),
+  }
+  say(js.eval(String('typeof bad + " " + n')))
+  match js.eval(String('k = 2')) {
+    .ok(_) => say('no'),
+    .err(_) => say('constant'),
+  }
+  // Another has none of it, but the same globals.
+  var other = JSWorld()
+  say(other.eval(String('typeof x + typeof n + typeof up')))
+  js.eval(String('globalThis.shared = 5'))
+  say(other.eval(String('shared')))
+  // A copy is the same one.
+  var same = js
+  same.eval(String('n = 8'))
+  say(js.eval(String('n')))
+  // A function that it gives has its scope.
+  if let .ok(add) = js.eval(String('(m) => n += m')) {
+    say(add.call([2]))
+    say(js.eval(String('n')))
+  }
+  // Many pieces, one in another's scope.
+  var count = JSWorld()
+  count.eval(String('let sum = 0'))
+  for i in 1 ... 100 {
+    count.eval(String('sum += ') ++ i.toText())
+  }
+  say(count.eval(String('sum')))
+}

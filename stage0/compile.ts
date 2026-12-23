@@ -96,7 +96,8 @@ function byteString(text: string): string {
 }
 
 // Whether a file names what the eval library has: `World`, `eval` or
-// `global`, where it is not a field or a method (after a dot), a label or a
+// `global`, where it is not a field or a method (after a dot), a function of
+// a type's, as `JSValue::eval` is but `STD::eval` is not, a label or a
 // parameter (before a colon), a variable being declared, or something the
 // file declares itself.
 function wantsLibrary(toks: Tok[], parsed: Program): boolean {
@@ -110,6 +111,7 @@ function wantsLibrary(toks: Tok[], parsed: Program): boolean {
       (t.text === "eval" || t.text === "global")) &&
     !own.includes(t.text) &&
     (i === 0 || ![".", "let", "var"].includes(toks[i - 1].text)) &&
+    (i < 2 || toks[i - 1].text !== "::" || toks[i - 2].text === "STD") &&
     toks[i + 1]?.text !== ":"
   );
 }

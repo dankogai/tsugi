@@ -2664,3 +2664,17 @@ examples, with and without `var`." It counts the calls too: `fib(25)` takes
 
 "Release 0.5.1", on the day of 0.5.0: no program has to be changed for it
 unless it read the insides of a map.
+
+"But do we have a simple way to `eval` JS? If no, how do you implement it?"
+There was none, but for a line of JavaScript in a file of its own. The first
+answer was `JSValue::eval`, and it kept nothing: "I want to preserve the
+context. Something like `var jsctx = JSWorld()`". Then "Which looks better?
+`JSWorld()` or `World(lang:.javascript)`?", and the second does look better.
+But a `World` gives a `Value`, where JavaScript has a `JSValue`, and it brings
+two and a half megabytes of compiler along. "You win. after all we are in JS
+engine so it is always there for the future to come. Let's build JSWorld AND
+JSValue::eval() for casual evaluation. Maybe `inline JS { ... }` is too much."
+
+JavaScript's own `eval` forgets a `let` at once. So each piece of a `JSWorld`
+leaves behind a function that evaluates the next one inside its scope, and
+nothing more is needed than what every engine has.

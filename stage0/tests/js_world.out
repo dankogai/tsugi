@@ -1,0 +1,14 @@
+ok(undefined)
+ok(string 0)
+ok(48)
+ok(100)
+ok(43)
+failed
+ok(undefined 7)
+constant
+ok(undefinedundefinedundefined)
+ok(5)
+ok(8)
+ok(10)
+ok(10)
+ok(5050)

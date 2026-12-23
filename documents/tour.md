@@ -2012,6 +2012,9 @@ it uses has, and [JavaScript.md](JavaScript.md) has the rest:
 use { now():Float64, label(seconds:Float64):Text } from './clock.js'
 ```
 
+Such a program can evaluate JavaScript too: `JSValue::eval("6 * 7")`, or
+piece by piece in a `JSWorld`, which keeps what each piece declares.
+
 `export` is the one access control. `geometry.width(a, b)` in `main.tsugi`
 is an error, `` `geometry.width` is not exported by its module ``, and an
 exported function cannot take or give a type that is not exported. A

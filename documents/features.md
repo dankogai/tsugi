@@ -314,6 +314,11 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   it. Numbers, `Bool`, `Text`, `Bytes` and `BigInt` cross; a `JSValue`
   is any value of JavaScript's, to hold and hand back; and a function
   that gives a Promise is declared to give a `Promise<T>`, to `await`
+- JavaScript [evaluated](JavaScript.md#evaluating-javascript) in such a
+  program: `js.eval("let n = 1")` of a `JSWorld`, which keeps what each
+  piece declares, and `JSValue::eval("6 * 7")` for a piece alone. Either is
+  a `Result<JSValue, Text>`; `v.number`, `v.text` and the like are what the
+  value is, and `f.call([1, "a"])` calls a function
 - `makeDirectory(path)`, beside `readFile` and `writeFile`: the directory
   and those above it that are missing. Only the main file's statements, or else its `main`, run.
   `import geometry` is the older spelling of `use geometry`, kept for now

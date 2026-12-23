@@ -62,7 +62,7 @@ And four pages cut across the types:
 | [literals.md](literals.md)   | every way to write a value out                 |
 | [operators.md](operators.md) | every operator, its binding and its meaning    |
 | [Toplevel.md](Toplevel.md)   | the functions and values known by bare name    |
-| [JavaScript.md](JavaScript.md) | the functions of JavaScript modules, and `JSValue` |
+| [JavaScript.md](JavaScript.md) | the functions of JavaScript modules, `JSValue`, and JavaScript evaluated in a `JSWorld` |
 
 The modules in [`../modules`](../modules) are no part of the standard library.
 Each has a page beside it:

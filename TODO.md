@@ -69,6 +69,9 @@ golden tests there. What is left before stage0 can go:
   typed one; a value that a module exports and is no function; a module
   by its URL or by a name such as `node:fs`; and a way to keep the
   JavaScript with the `.wasm`.
+- More of [evaluated JavaScript](documents/JavaScript.md#evaluating-javascript):
+  awaiting a Promise that a `JSValue` is, a `JSON` of an object, and a
+  `[JSValue]` of an array.
 - For modules by URL: a way to take a module anew without editing
   `tsugi.lock` by hand, fetching in the browser's host, a URL with `?` or
   `%` in it, and a `fetch` for the Worlds of evaluated code.

@@ -1,0 +1,1 @@
+js_err_value_integer.tsugi:4:7: error: `Int64` does not implement `JSConvertible`

@@ -1,0 +1,1 @@
+js_err_world_let.tsugi:4:3: error: `js` is a `let`, which `eval` changes: declare it with `var`

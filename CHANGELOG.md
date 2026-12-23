@@ -5,6 +5,37 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.5.2, not released yet
+
+### Added
+
+- **`JSWorld` evaluates JavaScript**, in a program built with `--js`, as a
+  `World` does tsugi: `var js = JSWorld()`, and then `js.eval("let n = 1")`
+  and `js.eval("n + 1")`, each a `Result<JSValue, Text>`. What a piece
+  declares is there for the next, `let` and `const` too.
+  `JSValue::eval("6 * 7")` evaluates a piece alone. See
+  [JavaScript.md](documents/JavaScript.md#evaluating-javascript).
+- A `JSValue` can be made and looked into: `JSValue(x)` of a `F64`, `Bool`,
+  `Text`, `Bytes` or `BigInt`, and `v.number`, `v.bool`, `v.text`, `v.bytes`
+  and `v.bigInt`, each `nil` if `v` is no such thing. `f.call([1, "a"])`
+  calls a function, and is a `Result<JSValue, Text>`.
+
+### Changed
+
+- `JSValue` in a program built without `--js` is told what it needs:
+  `` `JSValue` needs a JavaScript engine: build with `--js` ``. It was an
+  unknown type.
+- `say` of a `JSValue` that JavaScript's `String` cannot make text of, such as
+  `Object.create(null)`, writes `an object`. It ended the program.
+
+### Fixed
+
+- `JSValue()` was compiled to a module that no engine would load. It is an
+  error now.
+- A program that has a function `eval` or `global` of a type of its own,
+  `Money::eval(x)`, no longer carries the library of the tsugi `eval`, which
+  is over two megabytes.
+
 ## 0.5.1, 2026-12-23
 
 ### Changed

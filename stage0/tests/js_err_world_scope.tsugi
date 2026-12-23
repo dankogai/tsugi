@@ -1,0 +1,2 @@
+// What a JSWorld holds is not a program's to give.
+let main() { let js = JSWorld(JSValue(1)) }

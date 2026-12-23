@@ -1,0 +1,2 @@
+// A JSValue is made of something.
+let main() { say(JSValue()) }

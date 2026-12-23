@@ -25,6 +25,84 @@ extend JSValue:Textable {
 // `a === b` of two: what JavaScript's `Object.is` says.
 let jsSameValue(a:JSValue, b:JSValue):Bool { jsSame(a, b) }
 
+// What `JSValue(x)` takes: a Float64, a Bool, a Text, Bytes or a BigInt,
+// each as what it crosses to JavaScript as. An Int64 is none of them: it
+// would be a BigInt there, where a number is more often what is meant, so a
+// program says which, `JSValue(F64(n))` or `JSValue(BigInt(n))`.
+trait JSConvertible {
+  let ._js:JSValue
+}
+
+extend F64:JSConvertible { let ._js:JSValue { jsNumber(self) } }
+extend Bool:JSConvertible { let ._js:JSValue { jsBool(self) } }
+extend Text:JSConvertible { let ._js:JSValue { jsString(._bytes) } }
+extend Bytes:JSConvertible { let ._js:JSValue { jsBytes(self) } }
+extend BigInt:JSConvertible { let ._js:JSValue { jsOfBig(self) } }
+
+extend JSValue {
+  let ::from<T:JSConvertible>(x:T):JSValue { x._js }
+
+  // And of what is written out where a JSValue is wanted: `[1, "a"]` is
+  // a `[JSValue]` there. A number is a number, with a point or without.
+  let ::fromIntegerLiteral(n:I64):JSValue { jsNumber(F64(n)) }
+  let ::fromFloatLiteral(x:F64):JSValue { jsNumber(x) }
+  let ::fromBoolLiteral(b:Bool):JSValue { jsBool(b) }
+  let ::fromTextLiteral(text:Text):JSValue { jsString(text._bytes) }
+  let ::fromBytesLiteral(bytes:Bytes):JSValue { jsBytes(bytes) }
+
+  // What the value is, if it is one of those, and else `nil`.
+  let .number:F64? {
+    if jsKind(self) == 'number' { .some(jsFloat(self)) } else { nil }
+  }
+  let .bool:Bool? {
+    if jsKind(self) == 'boolean' { .some(jsTruth(self)) } else { nil }
+  }
+  let .text:Text? {
+    if jsKind(self) == 'string' {
+      .some(Text { _bytes: jsUTF8(self) })
+    } else {
+      nil
+    }
+  }
+  let .bytes:Bytes? {
+    if jsIsBytes(self) { .some(jsData(self)) } else { nil }
+  }
+  let .bigInt:BigInt? {
+    if jsKind(self) == 'bigint' { .some(jsBig(self)) } else { nil }
+  }
+
+  // What the function that this is gives of `args`, or what it threw, as
+  // text; or that it is no function.
+  let .call(args:[JSValue] = []):Result<JSValue, Text> {
+    for x in args { jsGive(x) }
+    jsOutcomeOf(jsCall(self))
+  }
+
+  // The value of `source`, a piece of JavaScript, evaluated by itself:
+  // what it declares is gone when it is done. A `JSWorld` keeps it.
+  let ::eval(source:Text):Result<JSValue, Text> {
+    jsOutcomeOf(jsEvaluate(jsWorld(), jsString(source._bytes)))
+  }
+}
+
+// What the host came to, or if it did not get there, what was thrown.
+let jsOutcomeOf(done:Bool):Result<JSValue, Text> {
+  let x = jsOutcome()
+  if done { .ok(x) } else { .err(Text { _bytes: jsUTF8(x) }) }
+}
+
+// JavaScript evaluated a piece at a time, as a World is of tsugi: what a
+// piece declares is there for the next. The scope is the host's, and a
+// copy of a JSWorld has the same one.
+struct JSWorld { ._scope:JSValue = jsWorld() }
+
+extend JSWorld {
+  // The value of `source`, or what it threw, as text.
+  var .eval(source:Text):Result<JSValue, Text> {
+    jsOutcomeOf(jsEvaluate(._scope, jsString(source._bytes)))
+  }
+}
+
 // What goes to JavaScript as a value of its own: a Bool as `true` or
 // `false`, a Text as a string and Bytes as a Uint8Array, both copied.
 // A Float64 goes as it is, a number, an Int64 as a BigInt and a BigInt

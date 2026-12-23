@@ -237,7 +237,8 @@ what is made of those, the same for both. See
 A [`Promise`](Promise.md) is the same: `promise.tsugi` or, with `--js`,
 `promise_js.tsugi`. See [async and await](#async-and-await). And with
 `--js` there is `value_js.tsugi` besides, for
-[the functions of JavaScript modules](#functions-of-javascript-modules).
+[the functions of JavaScript modules](#functions-of-javascript-modules) and
+for `JSWorld`, which evaluates JavaScript.
 
 Top-level variables are kept in the order they are made: core's first, then
 each module's after those of the modules it imports. The checker turns each
@@ -1045,6 +1046,20 @@ imports. See [JavaScript.md](JavaScript.md) for what a program sees.
   to WebAssembly as they are.
 - A `JSValue` is `extern` to the emitter as a `JSPromise` is, and
   `a === b` of two is `jsSameValue` of core.
+- `JSValue(x)` is `JSValue::from(x)`, whose `x` is `JSConvertible`: the one
+  struct without fields that the checker lets a value alone make. What is
+  written out goes by `fromIntegerLiteral` and the like, as for a `JSON`.
+- `eval` and `call` cannot have two answers from the host, so `jsEvaluate`
+  and `jsCall` say whether it got there, and `jsOutcome` then hands over the
+  value, or the text of what was thrown. `jsGive` gives the host each
+  argument of a `call` before it.
+- A `JSWorld` holds an object of the host's with a function in it, which
+  evaluates source by an `eval` of its own, in the scope it was made in.
+  What it is given begins with making the next such function, so that one is
+  made in the scope of the piece, where its `let` and `const` are. The first
+  is made by an `eval` of the global scope, and sees nothing of the host's.
+- A file has the eval library if it names `eval`, but not by `JSValue::eval`
+  or a method: `wantsLibrary` in `compile.ts` tells them apart.
 
 ### Unicode tables
 

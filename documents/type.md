@@ -30,6 +30,7 @@ a program declares, and how types are written.
 | `Date`                   | a moment, in seconds since 1970      | [Date.md](Date.md)                   |
 | `Duration`               | a length of time, in seconds         | [Duration.md](Duration.md)           |
 | `JSValue`                | a value of JavaScript's, with `--js` | [JavaScript.md](JavaScript.md#jsvalue) |
+| `JSWorld`                | JavaScript evaluated a piece at a time, with `--js` | [JavaScript.md](JavaScript.md#evaluating-javascript) |
 | `(A, B)`                 | a tuple of an `A` and a `B`          | [Tuple.md](Tuple.md)                 |
 | `(A, B):R`               | a function                           | [Function.md](Function.md)           |
 | `()`, or `Unit`          | nothing; its one value is `()`       |                                      |

@@ -1,0 +1,3 @@
+// Nor the type.
+let show(x:JSValue) { say(x) }
+let main() {}

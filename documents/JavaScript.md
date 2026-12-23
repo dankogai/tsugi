@@ -1,8 +1,9 @@
-# JavaScript modules and `JSValue`
+# JavaScript modules, `JSValue` and `JSWorld`
 
 A program built for a JavaScript engine, with `--js`, can call the
-functions of JavaScript modules. JavaScript says nothing of types, so the
-file that uses a function says what type it has:
+functions of JavaScript modules, and [evaluate
+JavaScript](#evaluating-javascript) as it runs. JavaScript says nothing of
+types, so the file that uses a function says what type it has:
 
 ```js
 // clock.js
@@ -101,8 +102,8 @@ Optional, a tuple, a struct, nor a function.
 ## `JSValue`
 
 A `JSValue` is a value of JavaScript's, whatever it is: an object, a
-function, a number, `null`, `undefined`. tsugi does not look inside it.
-It is held, in a variable, a field or an array, and handed back.
+function, a number, `null`, `undefined`. It is held, in a variable, a field
+or an array, and handed back.
 
 ```js
 // dates.js
@@ -127,13 +128,90 @@ let main() {
 }
 ```
 
-- `say(v)` and `v.toText()` are what JavaScript's `String(v)` is.
-- `v.kind` is what `typeof v` is, a `Text`, but `null` for null.
-- `a === b` is what `Object.is(a, b)` is. There is no `==`.
-- What a value is made of is JavaScript's to say, so a function of
-  JavaScript's is how to ask: `same` above, the function that gives what it
-  was given, is under the type `(JSValue):Float64` the number that a value
-  is, and a `TypeError` if it is none.
+| Written               | Type                    | Is                                          |
+| --------------------- | ----------------------- | ------------------------------------------- |
+| `JSValue(x)`          | `JSValue`               | `x`, a `F64`, `Bool`, `Text`, `Bytes` or `BigInt`, as it [crosses](#what-crosses) |
+| `v.number`            | `F64?`                  | the number that `v` is, if it is one        |
+| `v.bool`              | `Bool?`                 | the truth that it is                        |
+| `v.text`              | `Text?`                 | the string that it is                       |
+| `v.bigInt`            | `BigInt?`               | the BigInt that it is                       |
+| `v.bytes`             | `Bytes?`                | the bytes of the `Uint8Array` that it is    |
+| `v.call([x, y])`      | `Result<JSValue, Text>` | what the function that `v` is gives of `x` and `y`; `v.call()` gives it nothing |
+| `v.kind`              | `Text`                  | what `typeof v` is, but `null` for null     |
+| `v.toText()`, `say(v)` | `Text`                 | what `String(v)` is                         |
+| `a === b`             | `Bool`                  | what `Object.is(a, b)` is; there is no `==` |
+| `JSValue::eval(code)` | `Result<JSValue, Text>` | what `code` is, [evaluated by itself](#evaluating-javascript) |
+
+- What is written out where a `JSValue` is wanted is one: `f.call([1, "a"])`
+  gives `f` the number `1` and the string `a`. A variable is named,
+  `f.call([JSValue(x)])`.
+- `JSValue(n)` of an `I64` is an error. It would be a BigInt, as it is
+  wherever it crosses, and a number is more often what is meant. So say
+  which: `JSValue(F64(n))` or `JSValue(BigInt(n))`. A `1` that is written
+  out is a number.
+- `v.call` is `.err` with what was thrown, as text, if the function throws
+  or `v` is no function. The function has no `this`: for a method, evaluate
+  `(o, x) => o.method(x)` and call that.
+- What else a value is made of is JavaScript's to say, so a function of
+  JavaScript's is how to ask: `year` above, or one that was evaluated.
+- An object that `String` cannot make text of, such as
+  `Object.create(null)`, is written `an object`.
+
+## Evaluating JavaScript
+
+A `JSWorld` evaluates JavaScript a piece at a time, as a
+[`World`](World.md) does tsugi. What one piece declares is there for the
+next:
+
+```ts
+let main() {
+  var js = JSWorld()
+  js.eval("let n = 40; const add = (x) => n += x")
+  say(js.eval("add(2)"))                  // ok(42)
+  say(js.eval("n").map { $0.number })     // ok(some(42.0))
+  say(js.eval("nope"))   // err("ReferenceError: nope is not defined")
+  if let .ok(add) = js.eval("add") {
+    say(add.call([8]))                    // ok(50)
+  }
+  say(js.eval("n"))                       // ok(50)
+}
+```
+
+For a piece alone there is `JSValue::eval`, which keeps nothing of it:
+
+```ts
+say(JSValue::eval("Math.hypot(3, 4)"))    // ok(5)
+```
+
+- Either is a `Result<JSValue, Text>`: `.ok` with the value of the last
+  statement, as JavaScript's own `eval` has it, or `.err` with what was
+  thrown, as text. A piece that does not parse is an `.err` too. The words
+  are the engine's, and differ from one to another.
+- A declaration has no value, in JavaScript: `js.eval("var x = 1")` is
+  `ok(undefined)`, and `js.eval("var x = 1; x")` is `ok(1)`.
+- `var`, `let`, `const`, functions and classes all stay. A name may be
+  declared again, also a `let`, and what was made before has the one it had.
+- What a piece that throws has declared is gone. What it did before it threw
+  is done, such as giving another value to an `n` that was there.
+- `eval` changes the `JSWorld`, so that is kept in a `var`. A copy of one is
+  the same one: `var other = js` has all that `js` declares later.
+- Each piece is a scope inside that of the one before, so thousands of
+  pieces in one `JSWorld` make each a little slower.
+- A piece is not strict, and a `"use strict"` at its beginning does nothing.
+  A function that begins with one is strict.
+- There is no `await` outside a function.
+
+**It is no sandbox.** Code that is evaluated can do whatever the engine
+lets the program do: `import("node:fs")`, `fetch`, or change `Array.prototype`
+for everyone. The globals are the engine's and every `JSWorld` has the same,
+so `y = 7` without a `let` is seen in all of them. Evaluate only what you
+trust, and hand it values by `call`, not by writing them into the source.
+
+An engine may forbid evaluating, as a page does whose
+`Content-Security-Policy` has no `'unsafe-eval'`. Every `eval` is an `.err`
+there, and the rest of the program runs. Without `--js` a program that names
+`JSWorld` or `JSValue` is an error: `` `JSWorld` needs a JavaScript engine:
+build with `--js` ``.
 
 ## A Promise
 

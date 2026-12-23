@@ -1,0 +1,2 @@
+// Without `--js` there is no JavaScript to evaluate.
+let main() { var js = JSWorld() }

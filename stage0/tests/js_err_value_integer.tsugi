@@ -1,0 +1,5 @@
+// An Int64 would be a BigInt in JavaScript: a program says what it means.
+let main() {
+  let n = 1
+  say(JSValue(n))
+}

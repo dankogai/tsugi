@@ -1,0 +1,2 @@
+// Nor a function of JSValue's.
+let main() { say(JSValue::eval(String('1'))) }

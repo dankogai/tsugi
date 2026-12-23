@@ -1,0 +1,1 @@
+js_err_value_none.tsugi:2:18: error: a `JSValue` is made of a value: `JSValue(x)`

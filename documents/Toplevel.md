@@ -431,6 +431,7 @@ Every standard type is known by its bare name, and several by two:
 | `Sequence<T>`, `Iterator<T>`, `Lazy<T>`           | [Sequence.md](Sequence.md)           |
 | `()`, `Unit`                                      | [type.md](type.md)                   |
 | `World`, `Value`                                  | [World.md](World.md)                 |
+| `JSValue`, `JSWorld`, `JSConvertible`, with `--js` | [JavaScript.md](JavaScript.md)      |
 
 and so is every standard trait: `Textable`, `Equatable`, `Comparable`,
 `Hashable`, `Sequence`, `Arithmetic`, `Numeric`, `Integer`,

@@ -1,0 +1,1 @@
+js_err_world_scope.tsugi:2:23: error: no constructor of `JSWorld` takes this: `JSWorld()` makes one

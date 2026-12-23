@@ -420,8 +420,10 @@ let main() {
 A program has `World`, `Value`, `eval` and `global` when one of its files
 names `World`, `eval` or `global`, and does not declare its own. Such a
 program carries the compiler's lexer, parser and checker, an interpreter,
-and the source of the standard library: about a megabyte more. Every other
-program is as it would be without them.
+and the source of the standard library: about two and a half megabytes more.
+Every other program is as it would be without them. The `eval` of a
+[`JSWorld` or of `JSValue`](JavaScript.md#evaluating-javascript), which
+evaluates JavaScript, is the engine's work and needs none of this.
 
 The first `eval` in a World reads the standard library's declarations,
 which takes about forty milliseconds, and about ten in each World after

@@ -1,0 +1,5 @@
+// A JSWorld is changed by `eval`, as a World is.
+let main() {
+  let js = JSWorld()
+  js.eval(String('1'))
+}

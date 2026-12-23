@@ -1,0 +1,30 @@
+ok(42)
+ok(2)
+undefined
+undefinedundefinedundefined
+true
+true
+true
+err("Error: mine")
+err("null")
+err("an object")
+an object
+number some(1.5) nil nil nil nil
+boolean nil some(true) nil nil nil
+string nil nil some("text") nil nil
+bigint nil nil nil some(100000000000000000000n) nil
+object nil nil nil nil some('hi')
+null nil nil nil nil nil
+undefined nil nil nil nil nil
+object nil nil nil nil nil
+ok(number 2.5,string a,object 104,105,boolean true)
+ok(number 3,bigint 3,number 7)
+ok(number 1,number 2.5,number -3,boolean true,object 104,105,string b,object null)
+ok()
+ok(null)
+true
+1 true
+err("TypeError: null is not a function")
+err("TypeError: an object is not a function")
+err("Error: thrown")
+ok(number 4)

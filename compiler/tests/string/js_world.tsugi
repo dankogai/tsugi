@@ -1,0 +1,12 @@
+// A JSWorld with `Text`s written out, some of them not ASCII.
+let main() {
+  var js = JSWorld()
+  say(js.eval("var x = []+[];"))
+  say(js.eval("let 名前 = '世界'; `こんにちは、${名前}`"))
+  say(js.eval("名前.length").map { $0.number })
+  say(JSValue::eval("throw new Error('だめ')"))
+  if let .ok(f) = js.eval("(...xs) => xs.join() + 名前") {
+    let t = "é"
+    say(f.call(["🎉", 1, 'b', JSValue(t)]))
+  }
+}

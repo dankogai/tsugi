@@ -1,0 +1,65 @@
+// JavaScript evaluated by itself, `JSValue::eval`, and what a JSValue is
+// made of and gives back. What is thrown has the engine's words, so only
+// what a program throws itself is printed whole.
+let get(source:Bytes):JSValue {
+  match JSValue::eval(String(source)) {
+    .ok(v) => v,
+    .err(e) => JSValue(e),
+  }
+}
+
+let failed(r:Result<JSValue, String>):Bool {
+  match r { .ok(_) => false, .err(_) => true }
+}
+
+let parts(v:JSValue) {
+  say(v.kind, ' ', v.number, ' ', v.bool, ' ', v.text, ' ', v.bigInt, ' ',
+    v.bytes)
+}
+
+let main() {
+  say(JSValue::eval(String('6 * 7')))
+  say(JSValue::eval(String('let n = 1; n + 1')))
+  // Nothing declared stays, nor does it see the host's own names.
+  say(get('typeof n'))
+  say(get('typeof attempt + typeof held + typeof FIRST'))
+  say(get('this === globalThis'))
+  say(failed(JSValue::eval(String('nope'))))
+  say(failed(JSValue::eval(String('1 +'))))
+  say(JSValue::eval(String('throw new Error("mine")')))
+  say(JSValue::eval(String('throw null')))
+  say(JSValue::eval(String('throw Object.create(null)')))
+  say(get('Object.create(null)'))
+
+  // What a value is.
+  parts(get('1.5'))
+  parts(get('true'))
+  parts(get('"text"'))
+  parts(get('10n ** 20n'))
+  parts(get('new Uint8Array([104, 105])'))
+  parts(get('null'))
+  parts(get('undefined'))
+  parts(get('[1, 2]'))
+
+  // What one is made of: a value, and what is written out.
+  let show = get('(...xs) => xs.map((x) => typeof x + " " + x).join()')
+  let x = 2.5
+  let t = String('a')
+  let b = 'hi'
+  let n = 3
+  say(show.call([JSValue(x), JSValue(t), JSValue(b), JSValue(n > 2)]))
+  say(show.call([JSValue(F64(n)), JSValue(BigInt(n)), JSValue(7)]))
+  say(show.call([1, 2.5, -3, true, 'hi', JSValue(String('b')), get('null')]))
+  say(show.call([]))
+  say(get('() => null').call())
+  say(JSValue(show) === show)
+  let one:JSValue = 1
+  say(one, ' ', one === get('1'))
+
+  // What cannot be called, or throws.
+  say(get('null').call())
+  say(get('({})').call([1]))
+  say(get('() => { throw new Error("thrown") }').call())
+  // What was given to a call that failed is not given to the next.
+  say(show.call([4]))
+}

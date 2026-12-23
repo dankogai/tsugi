@@ -145,6 +145,7 @@ own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 | `(A):()`               | functions from `A` that return nothing                    |
 | `Promise<T>`             | a `T` that may not be there yet; see [Promise.md](Promise.md) |
 | `JSValue`                | any value of JavaScript's, in a program built with `--js`; see [JavaScript.md](JavaScript.md#jsvalue) |
+| `JSWorld`                | what [evaluates JavaScript](#javascript-evaluated), in such a program |
 | `Name`, `Name<A, B>`     | a declared type, with type arguments if it is generic     |
 | `module.Name`            | a type declared in an imported module                     |
 
@@ -3027,6 +3028,29 @@ use { now():Float64, label(seconds:Float64):Text as stamp } from './clock.js'
   loads it when the program starts, by its path from the main file.
 - It is an error without `--js`, in a module that is used by its URL, and
   in what a [World](World.md) evaluates.
+
+### JavaScript evaluated
+
+```ts
+var js = JSWorld()
+js.eval("let n = 40")
+js.eval("n + 2")            // .ok, of the number 42
+JSValue::eval("6 * 7")      // the same, and nothing is kept
+```
+
+- In a program built with `--js`, `w.eval(source)` of a `JSWorld` evaluates
+  `source`, a `Text` of JavaScript, and is a `Result<JSValue, Text>`: the
+  value of its last statement, or what it threw. What it declares, `let` and
+  `const` too, is there for the next piece. `eval` changes the `JSWorld`,
+  which is kept in a `var`; a copy of one is the same one.
+- `JSValue::eval(source)` evaluates it in a scope of its own.
+- `JSValue(x)` is `x`, a `F64`, `Bool`, `Text`, `Bytes` or `BigInt`, as
+  JavaScript has it, and what is written out where a `JSValue` is wanted is
+  one. `v.number`, `v.bool`, `v.text`, `v.bytes` and `v.bigInt` are what `v`
+  is, or `nil`. `v.call([x, y])` calls the function that `v` is, and is a
+  `Result<JSValue, Text>` as well.
+- The code can do what the engine lets the program do. It is no sandbox.
+  [JavaScript.md](JavaScript.md#evaluating-javascript) has the rest.
 
 ## The compiler
 

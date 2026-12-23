@@ -1,0 +1,7 @@
+// A program may have a JSWorld of its own, and a type's own `eval`.
+struct JSWorld { .n:Int64 }
+extend JSWorld { let ::eval(n:Int64):Int64 { n * 2 } }
+let main() {
+  say(JSWorld(3).n)
+  say(JSWorld::eval(21))
+}

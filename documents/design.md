@@ -464,15 +464,24 @@ not a wrong value some time later.
 - An `Int64` crosses as a BigInt, as WebAssembly itself has it, and not
   as a number: it is exact and costs nothing, and what JavaScript has as
   a number is declared `Float64` or `Int32`, which says what it is.
-- A `JSValue` is any value of JavaScript's and nothing tsugi looks into.
-  What it is made of is asked of JavaScript, by a function declared with
-  the type of the answer, so the language needs no second way to reach
-  into an object.
+- A `JSValue` is any value of JavaScript's. tsugi asks whether it is a
+  number, a string or another of what crosses, and calls it if it is a
+  function. What an object is made of is asked of JavaScript, by a function
+  declared with the type of the answer or by one that is evaluated, so the
+  language needs no second way to reach into an object.
+- JavaScript is evaluated by a type of its own, `JSWorld`, and not by a
+  `World(lang: .javascript)`. A `World` gives a `Value`, which has no place
+  for an object of JavaScript's, and a function has one type for what it
+  gives. A program that evaluates only JavaScript would also have carried
+  the tsugi compiler, two and a half megabytes of it, since `lang` is known
+  only as it runs.
 - Nothing of tsugi's own crosses but values: a `Text` is copied, and
   no array, struct or function is handed over. JavaScript cannot then
   hold a part of the program's memory or call into it when it likes.
 - A function that throws, or a Promise that is rejected, ends the
   program, as a trap does. Catching either is for a later type to say.
+  What is evaluated, and a function that is called by `call`, has said so
+  already: each is a `Result`.
 
 ## Mistakes trap
 

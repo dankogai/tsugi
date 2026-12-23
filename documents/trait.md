@@ -1394,6 +1394,9 @@ library is `Textable`. What each type is of them is this table:
   [`fetch`](Promise.md#in-a-javascript-engine---js-and-fetch) is given; and
   `Elapsing` is what `sleep` takes, a [`Duration`](Duration.md) or
   seconds as a `Float64`.
+- A program built with `--js` has one more, which is not drawn:
+  `JSConvertible`, what [`JSValue(x)`](JavaScript.md#jsvalue) takes. A
+  `Float64`, a `Bool`, a `Text`, `Bytes` and a `BigInt` are of it.
 - A type that is of the gray traits only is in the table and not drawn:
   `Character`, `Date`, `nil`, `()`, an optional, a `Result`, a tuple, a
   `RegExp`, a `GaussianInt<I>`, the [vectors](Vector.md), the enums and

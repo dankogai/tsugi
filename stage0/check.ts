@@ -1209,6 +1209,14 @@ function notTrait(
         "` is a trait, not a type",
     );
   }
+  if (q === undefined && (name === "JSValue" || name === "JSWorld")) {
+    const adt = (n: string) => info.adts.has(n);
+    if (adt(standard(info, mod, q, name, pos, adt))) return;
+    fail(
+      pos,
+      "`" + name + "` needs a JavaScript engine: build with `--js`",
+    );
+  }
 }
 
 // Fails unless `full`, named at `pos` in a file of `mod`, is that module's
@@ -1386,6 +1394,16 @@ function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
     jsWhole: { params: [V, INT, INT], ret: INT },
     jsBig: { params: [V], ret: J },
     jsSame: { params: [V, V], ret: BOOL },
+    jsNumber: { params: [FLOAT], ret: V },
+    jsBool: { params: [BOOL], ret: V },
+    jsBytes: { params: [BYTES], ret: V },
+    jsOfBig: { params: [J], ret: V },
+    jsIsBytes: { params: [V], ret: BOOL },
+    jsWorld: { params: [], ret: V },
+    jsEvaluate: { params: [V, V], ret: BOOL },
+    jsGive: { params: [V], ret: UNIT },
+    jsCall: { params: [V], ret: BOOL },
+    jsOutcome: { params: [], ret: V },
     jsAdopt: { params: [V], ret: P },
     jsSettled: { params: [P], ret: V },
   };
@@ -4739,9 +4757,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       ? asksOf(info.fns.get(instead)!).must
       : fields.filter((f) => f.default === undefined && !f.variadic);
     const rest = instead === undefined && fields.some((f) => f.variadic);
-    if (e.labels === undefined && (needed.length < 2 || rest)) {
-      return undefined;
-    }
+    // A `JSValue` has no field that `x` could be.
+    if (
+      e.labels === undefined && (needed.length < 2 || rest) &&
+      name !== "core.JSValue"
+    ) return undefined;
     const t: Type = { k: "adt", name, args: adt.params.map(fresh) };
     if (e.written !== undefined) {
       unify(
@@ -7803,6 +7823,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // One of a JavaScript engine's has no fields to give: it is
             // the host's to make.
             fail(e.pos, "a `BigInt` is made of a number: `BigInt(x)`");
+          }
+          if (made === "core.JSValue" && e.args.length === 0) {
+            fail(e.pos, "a `JSValue` is made of a value: `JSValue(x)`");
           }
           if (made === "core.JSPromise") {
             fail(e.pos, "a `JSPromise` is the engine's to make");

@@ -1,0 +1,1 @@
+err_js_value_type.tsugi:2:12: error: `JSValue` needs a JavaScript engine: build with `--js`

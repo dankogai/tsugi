@@ -1045,7 +1045,18 @@ lt (ref extern))))
   (import "value" "unsigned"
     (func $%rt.jsUnsigned (param i64) (result (ref extern))))
   (import "value" "same"
-    (func $%rt.jsSame (param (ref extern) (ref extern)) (result i32)))'''
+    (func $%rt.jsSame (param (ref extern) (ref extern)) (result i32)))
+  (import "value" "number"
+    (func $%rt.jsNumber (param f64) (result (ref extern))))
+  (import "value" "isBytes"
+    (func $%rt.jsIsBytes (param (ref extern)) (result i32)))
+  (import "value" "world" (func $%rt.jsWorld (result (ref extern))))
+  (import "value" "evaluate"
+    (func $%rt.jsEvaluate (param (ref extern) (ref extern)) (result i32)))
+  (import "value" "give" (func $%rt.jsGive (param (ref extern))))
+  (import "value" "call"
+    (func $%rt.jsCall (param (ref extern)) (result i32)))
+  (import "value" "outcome" (func $%rt.jsOutcome (result (ref extern))))'''
 
 export let jsFuncs = '''\
 
@@ -1253,4 +1264,8 @@ export let jsFuncs = '''\
     (call $%rt.jsTake (call $%jv.show (local.get $x))))
 
   (func $%rt.jsKind (param $x (ref extern)) (result (ref $Bytes))
-    (call $%rt.jsTake (call $%jv.kind (local.get $x))))'''
+    (call $%rt.jsTake (call $%jv.kind (local.get $x))))
+
+  ;; A BigInt is a value of the engine\'s already.
+  (func $%rt.jsOfBig (param $x (ref extern)) (result (ref extern))
+    (local.get $x))'''

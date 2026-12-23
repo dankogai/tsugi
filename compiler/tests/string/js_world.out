@@ -1,0 +1,5 @@
+ok(undefined)
+ok(こんにちは、世界)
+ok(some(2.0))
+err("Error: だめ")
+ok(🎉,1,98,é世界)

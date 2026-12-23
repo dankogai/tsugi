@@ -10177,6 +10177,14 @@ let notTrait(info:Info, mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos) {
     let shown = if present(q) { shownName(full) } else { name }
     ast.fail(pos, \'`\' ++ shown ++ \'` is a trait, not a type\')
   }
+  if !present(q) && (name == \'JSValue\' || name == \'JSWorld\') {
+    let isType:(Bytes):Bool = { n in info.adts.has(n) }
+    if isType(standard(info, mod, q, name, pos, isType)) { return }
+    ast.fail(
+      pos,
+      \'`\' ++ name ++ \'` needs a JavaScript engine: build with `--js`\',
+    )
+  }
 }
 
 let reach(info:Info, mod:ast.Module, full:Bytes, pos:ast.Pos) {
@@ -10443,6 +10451,16 @@ let intrinsics:[Bytes:Intrinsic] = [
   \'jsWhole\': Intrinsic { params: [jsValue, .intTy, .intTy], ret: .intTy },
   \'jsBig\': Intrinsic { params: [jsValue], ret: jsBig },
   \'jsSame\': Intrinsic { params: [jsValue, jsValue], ret: .boolTy },
+  \'jsNumber\': Intrinsic { params: [.floatTy], ret: jsValue },
+  \'jsBool\': Intrinsic { params: [.boolTy], ret: jsValue },
+  \'jsBytes\': Intrinsic { params: [.bytesTy], ret: jsValue },
+  \'jsOfBig\': Intrinsic { params: [jsBig], ret: jsValue },
+  \'jsIsBytes\': Intrinsic { params: [jsValue], ret: .boolTy },
+  \'jsWorld\': Intrinsic { params: [], ret: jsValue },
+  \'jsEvaluate\': Intrinsic { params: [jsValue, jsValue], ret: .boolTy },
+  \'jsGive\': Intrinsic { params: [jsValue], ret: .unitTy },
+  \'jsCall\': Intrinsic { params: [jsValue], ret: .boolTy },
+  \'jsOutcome\': Intrinsic { params: [], ret: jsValue },
   \'jsAdopt\': Intrinsic { params: [jsValue], ret: jsPromise },
   \'jsSettled\': Intrinsic { params: [jsPromise], ret: jsValue },
   // And what the host says of where the program runs, for `Sys`.
@@ -19281,7 +19299,9 @@ a
       needed = asksOf(ast.sure(.info.fns[adt.instead])).must.count
       variadic = false
     }
-    if labels.count == 0 && (needed < 2 || variadic) { return nil }
+    // A `JSValue` has no field that `x` could be.
+    if labels.count == 0 && (needed < 2 || variadic) &&
+      full != \'core.JSValue\' { return nil }
     let t = ast.Type.adtTy(name: full, args: freshAll(adt.params.count))
     if written.count > 0 {
       unify(t, resolveNamed(
@@ -20147,6 +20167,9 @@ a
             ast.fail(e.pos, \'a `BigInt` is made of a number: `BigInt(x)`\')
           }
         }
+      }
+      if named == \'core.JSValue\' && given.count == 0 {
+        ast.fail(e.pos, \'a `JSValue` is made of a value: `JSValue(x)`\')
       }
       if named == \'core.JSPromise\' {
         ast.fail(e.pos, \'a `JSPromise` is the engine\\\'s to make\')

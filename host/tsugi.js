@@ -176,6 +176,29 @@ function unfit(x, wanted) {
   );
 }
 
+// What a value is as text: what `String` makes of it, or what kind of
+// thing it is where that throws, as of `Object.create(null)`.
+/** @param {unknown} x */
+function shown(x) {
+  try {
+    return String(x);
+  } catch {
+    return described(x);
+  }
+}
+
+// How a `JSWorld` keeps what its pieces declare, `let` and `const` too:
+// each piece is evaluated in the scope of the one before it, and leaves a
+// function that evaluates the next in its own. The first is made by an
+// `eval` of the global scope, so that a piece sees no name of this file.
+const FIRST = "(function(){return eval(arguments[0])})";
+const NEXT = "arguments[1](function(){return eval(arguments[0])});void 0;";
+
+/**
+ * Evaluates a piece, and hands over what evaluates the next.
+ * @typedef {(source: string, leave: (next: Scope) => void) => unknown} Scope
+ */
+
 /**
  * @typedef {{
  *   platform?: string,
@@ -227,6 +250,22 @@ export function jsValue(memory, about = {}) {
     return bytes.length;
   };
   const encoder = new TextEncoder();
+  // What `evaluate` or `call` came to, or what it threw, as text; and the
+  // values that the next `call` is given.
+  /** @type {unknown} */
+  let outcome;
+  /** @type {unknown[]} */
+  let given = [];
+  /** @param {() => unknown} work */
+  const attempt = (work) => {
+    try {
+      outcome = work();
+      return 1;
+    } catch (e) {
+      outcome = shown(e);
+      return 0;
+    }
+  };
   /** @type {Record<string, (...given: any[]) => any>} */
   const made = {
     part: (at, n) => {
@@ -240,7 +279,7 @@ export function jsValue(memory, about = {}) {
       typeof x === "string" ? hand(encoder.encode(x)) : unfit(x, "a Text"),
     data: (x) =>
       x instanceof Uint8Array ? hand(x.slice()) : unfit(x, "a Bytes"),
-    show: (x) => hand(encoder.encode(String(real(x)))),
+    show: (x) => hand(encoder.encode(shown(real(x)))),
     kind: (x) => hand(encoder.encode(x === NULL ? "null" : typeof x)),
     copy: (from, at, n) => {
       new Uint8Array(memory().buffer, at, n).set(
@@ -267,6 +306,40 @@ export function jsValue(memory, about = {}) {
     big: (x) => typeof x === "bigint" ? x : unfit(x, "a BigInt"),
     unsigned: (n) => BigInt.asUintN(64, n),
     same: (x, y) => Object.is(x, y) ? 1 : 0,
+    number: (x) => x,
+    isBytes: (x) => x instanceof Uint8Array ? 1 : 0,
+    // What a `JSWorld` is: the scope its last piece left, if any has run.
+    world: () => ({ scope: undefined }),
+    // A piece that throws leaves no scope: what it declared is gone.
+    evaluate: (/** @type {{ scope?: Scope }} */ world, source) =>
+      attempt(() => {
+        /** @type {Scope} */
+        const scope = world.scope ?? (0, eval)(FIRST);
+        let left = scope;
+        const value = scope(NEXT + source, (next) => {
+          left = next;
+        });
+        world.scope = left;
+        return value;
+      }),
+    give: (x) => {
+      given.push(real(x));
+    },
+    call: (f) => {
+      const all = given;
+      given = [];
+      return attempt(() => {
+        if (typeof f !== "function") {
+          throw new TypeError(described(real(f)) + " is not a function");
+        }
+        return f(...all);
+      });
+    },
+    outcome: () => {
+      const x = outcome;
+      outcome = undefined;
+      return held(x);
+    },
   };
   return made;
 }

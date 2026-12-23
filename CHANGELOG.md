@@ -5,7 +5,7 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## 0.5.0, not released yet
+## 0.5.0, 2026-12-23
 
 A program has to be changed only if it has one of these, which are errors now:
 
@@ -54,7 +54,6 @@ A program has to be changed only if it has one of these, which are errors now:
 - `Array(3)`, `Unit(3)` and `Row(3)`, of an alias of an array, are told what
   makes one: "`Array` has no constructor: `[a, b]` makes one". They had been
   told of the choices of a union.
-
 - What the compiler says of a type written for a value tells better how to
   make one: `` `x^` `` of `Link`, `` `a...b` `` of `Range` and
   `` `async { ... }` `` of `Promise`, where it had said `Link(...)` and so on;

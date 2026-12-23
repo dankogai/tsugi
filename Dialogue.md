@@ -2637,3 +2637,7 @@ implements it; but they follow from what it asks for already, by the sign of `x`
 and of `x - x`, so it gives them, and nobody pays. On the way it came out that
 in `eval` two equal `BigInt`s were not `===`, and that a `300` could wait
 forever for a `U8`.
+
+"Release 0.5.0": the middle number goes up for the first time since 0.4.0,
+because a program with an arm that is never reached has to be changed. The
+general benchmark, run again before it, found tsugi as fast as it was.

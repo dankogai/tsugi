@@ -1,0 +1,1 @@
+err_closure_apart_var.tsugi:1:34: error: a parameter that is taken apart is not a `var`

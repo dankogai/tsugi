@@ -1,0 +1,18 @@
+// The same in what is evaluated as the program runs, and in what waits.
+struct Point { .x:I64, .y:I64 }
+
+async let twice(n:I64):I64 { n * 2 }
+
+async let main() {
+  let sum = async { ((a, b):(I64, I64)):I64 in await twice(a) + b }
+  say(await sum((3, 4)))
+  let far = async { (Point(x, y):Point):I64 in x * y + await twice(y) }
+  say(await far(Point(3, 4)))
+  say(eval("""
+[(1, 2), (3, 4)].map { ((a, b)) in a * b }
+"""))
+  say(eval("""
+struct P { .x:I64, .y:I64 }
+[P(1, 2), P(3, 4)].map { (P(y: b, x: a)) in a * 10 + b }
+"""))
+}

@@ -1,6 +1,8 @@
 import {
   type AliasDecl,
   type Arm,
+  bigLiteral,
+  bigPattern,
   type CtorAlias,
   type CtorDecl,
   type Expr,
@@ -1202,10 +1204,32 @@ export function parse(
       return { k: "lambda", pos, params, body, implicit: true };
     }
     const params: LambdaParam[] = [];
+    // The parameters that are taken apart, by the names they are given.
+    const apart: { to: Names; name: string }[] = [];
     let ret: TypeExpr | undefined = undefined;
     if (at("op", "(")) {
       params.push(...list("(", ")", (): LambdaParam => {
+        const word = toks[i].pos;
         const mut = paramWord();
+        if (atParts(i)) {
+          // `{ ((a, b), c) in ... }` names the members of a tuple, and
+          // `{ (Point(x, y)) in ... }` the fields of a struct.
+          if (mut) {
+            fail(word, "a parameter that is taken apart is not a `var`");
+          }
+          const to = names();
+          const name = "%t" + temps++;
+          apart.push({ to, name });
+          const ann = accept(":") ? typeExpr() : undefined;
+          if (at("op", "=") || at("op", "...")) {
+            fail(
+              toks[i].pos,
+              "a parameter that is taken apart has no default value and is " +
+                "not variadic",
+            );
+          }
+          return { name, pos: to.pos, ann, mut };
+        }
         const p = expect("lower", undefined, "a parameter name");
         const ann = accept(":") ? typeExpr() : undefined;
         if (ann === undefined) {
@@ -1244,9 +1268,30 @@ export function parse(
     }
     if (isAsync) asyncParams(params);
     expect("kw", "in", "`in`");
+    // Each name is of one parameter, whether that is taken apart or not.
+    const seen = new Set<string>();
+    const once = (n: Names) => {
+      if (n.parts !== undefined) return n.parts.forEach(once);
+      if (n.name === "_") return;
+      if (seen.has(n.name!)) {
+        fail(n.pos, "parameter `" + n.name + "` is defined twice");
+      }
+      seen.add(n.name!);
+    };
+    for (const p of apart.length === 0 ? [] : params) {
+      once(apart.find((a) => a.name === p.name)?.to ?? p);
+    }
     closures.push(-2);
     let body = block(pos);
     closures.pop();
+    if (apart.length > 0) {
+      const stmts: Stmt[] = [];
+      for (const { to, name } of apart) {
+        const from: Expr = { k: "var", pos: to.pos, name };
+        letTuple(to, from, undefined, false, stmts);
+      }
+      body = { k: "block", pos, stmts, tail: body };
+    }
     inAsync = wasAsync;
     if (isAsync) {
       const names = [...params.map((p) => p.name), ...selfName()];
@@ -1571,6 +1616,28 @@ export function parse(
           params: ps,
           ret,
           self: first !== undefined,
+        });
+        continue;
+      }
+      if (typed && (at("op", "(") || at("op", "<"))) {
+        // `let ::(n:I64):Self` asks for a constructor, which is known by
+        // what its parameters are called.
+        if (settable) fail(kw.pos, MAKER_LET);
+        const pos = toks[i].pos;
+        const own = typeParams();
+        const ps = params(
+          "a trait asks for no default values: the function that keeps " +
+            "the promise may give them",
+        );
+        const ret = accept(":") ? typeExpr() : undefined;
+        end();
+        methods.push({
+          name: "(" + ps.map((p) => p.name + ":").join("") + ")",
+          pos,
+          params: ps,
+          ret,
+          self: false,
+          tparams: own,
         });
         continue;
       }
@@ -2360,7 +2427,7 @@ export function parse(
           : c.fields.map((_, k) =>
             "x" + k + " == y" + k
           ).join(" && ")) +
-        ", _ => false }"
+        (ctors.length > 1 ? ", _ => false }" : " }")
       );
       hash = arms((c, n) => xs(c, "x").reduce(mix, String(n)));
       text = arms((c) =>
@@ -3129,7 +3196,9 @@ export function parse(
       case "optional":
         return true;
       case "ctor":
-        return e.std ? e.name !== "nil" && e.args.every(typeLike) : true;
+        return e.std
+          ? e.name !== "nil" && e.args.every(typeLike)
+          : e.bare === true;
       case "array":
         return e.elems.length === 1 && typeLike(e.elems[0]);
       case "map":
@@ -3287,22 +3356,8 @@ export function parse(
       return { k: "int", pos, text: t.text };
     }
     if (t.k === "big") {
-      // `42n` is `BigInt::fromI64(42)`, and one of more digits than an
-      // Int64 is sure to hold is `BigInt::literal` of them.
       i++;
-      const small = t.text.length <= 18;
-      const callee: Expr = {
-        k: "static",
-        pos,
-        tyName: "BigInt",
-        name: small ? "fromI64" : "literal",
-        namePos: pos,
-        head: "core.BigInt",
-      };
-      const digits: Expr = small
-        ? { k: "int", pos, text: t.text }
-        : { k: "str", pos, value: t.text };
-      return { k: "call", pos, callee, args: [digits] };
+      return bigLiteral(pos, t.text);
     }
     if (t.k === "float") {
       i++;
@@ -3699,7 +3754,7 @@ export function parse(
         op("=>");
         // After `=>` braces are a block, unless they name parameters.
         const body = at("op", "{") && closureHead(i + 1) < 0 ? block() : expr();
-        arms.push({ pat, guard, body });
+        arms.push({ pat, guard, body, own: true });
         // An arm ends at a comma, at the end of its line, or with its block.
         if (!accept(",") && !newline() && body.k !== "block") break;
       }
@@ -3803,6 +3858,18 @@ export function parse(
         );
       }
       return { k: "range", pos, hi, closed };
+    }
+    // `3n` or `-3n`.
+    const minus = at("op", "-") ? 1 : 0;
+    if (toks[i + minus].k === "big") {
+      i += minus + 1;
+      if (at("op", "...") || at("op", "..<")) {
+        fail(
+          toks[i].pos,
+          "a range in a pattern is of integers or `Byte`s, not of `BigInt`s",
+        );
+      }
+      return bigPattern(pos, (minus ? "-" : "") + toks[i - 1].text);
     }
     const lo = patternInt();
     if (lo !== undefined) {

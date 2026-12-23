@@ -172,10 +172,11 @@ let main() {
 | `x.nextUp`          | as `x`  | the next float above: `-0.0` is `0.0` first, `inf` stays |
 | `x.nextDown`        | as `x`  | the next float below, `-(-x).nextUp`            |
 
-- They are of `Float64` and `Float32`. `BigFloat` and `BigRat` have
-  `isZero`, `isFinite`, `isInfinite` and `isNaN` too, but the trait
-  [`FloatingPoint`](trait.md#the-number-traits) does not ask for them, so
-  a generic function of a `T:FloatingPoint` cannot.
+- They are of `Float64` and `Float32`. `isZero`, `isFinite`, `isInfinite` and
+  `isNaN` are of every [`FloatingPoint`](trait.md#the-number-traits), so a
+  generic function of a `T:FloatingPoint` has them, `BigFloat` and `BigRat`
+  do, and so does a type of a program's own that implements it, with nothing
+  more to write.
 - `x.sign`, `x.exponent` and `x.significand` are not Swift's: they are
   integers, as [below](#from-a-sign-an-exponent-and-a-significand).
 - With these the hash of a float, which makes every NaN one key, is

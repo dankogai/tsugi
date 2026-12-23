@@ -631,8 +631,8 @@ let keyRange(t:ast.Type):(I64, I64) {
   }
 }
 
-// An end of a range pattern, `text`, which must be an integer of `t`, as
-// `patternKey` has it.
+// An integer pattern, or an end of a range one, `text`, which must be an
+// integer of `t`, as `patternKey` has it.
 let patternEnd(pos:ast.Pos, text:Bytes?, t:ast.Type):I64? {
   if let s = text {
     if !fits(s, t) {
@@ -2469,6 +2469,9 @@ let declareTraits(program:ast.Program, var info:Info) {
           }
         }
       }
+      if ast.isMaker(m.name) {
+        makerFits(m.pos, m.params, params, ret, ast.sure(selfType), d.short)
+      }
       let all = ['Self'] ++ names
       info.fns[full] = FnSig {
         tparams: all,
@@ -2781,7 +2784,9 @@ let declareImpl(
       if !present(wanted) && !extra && !given {
         ast.fail(
           m.pos,
-          '`' ++ written ++ '` has no function `' ++ m.short ++ '`' ++
+          '`' ++ written ++ '` has no ' ++
+            (if m.maker { 'constructor' } else { 'function' }) ++ ' `' ++
+            m.short ++ '`' ++
             renamed(m.short, { n in info.fns.has(t ++ '::' ++ n) }),
         )
       }
@@ -2873,7 +2878,7 @@ let declareImpl(
       }
     }
     if m.maker {
-      makerFits(m, params, ret, target, shown)
+      makerFits(m.pos, m.params, params, ret, target, shown)
       info.makers[head] = (info.makers[head] ?? []) ++ [full]
     }
     m.name = full
@@ -2955,10 +2960,12 @@ let asked(
   }
   let head = if w.takesSelf { '.' } else { '::' }
   if w.prop { return 'let ' ++ head ++ short ++ ':' ++ ast.showType(wantRet) }
+  let maker = ast.isMaker(short)
   var all:[Bytes] = []
   for i in 0 ..< wantParams.count {
+    let label = if maker { w.names[i] ++ ':' } else { '' }
     let mark = if i < w.vars.count && w.vars[i] { 'var ' } else { '' }
-    all.push(mark ++ ast.showType(wantParams[i]))
+    all.push(label ++ mark ++ ast.showType(wantParams[i]))
   }
   if w.variadic {
     let last = all.count - 1
@@ -2970,8 +2977,8 @@ let asked(
   let shown = if w.takesSelf { all.slice(1, all.count) } else { all }
   let r = if ast.isUnit(wantRet) { '' } else { ':' ++ ast.showType(wantRet) }
   let word = if w.changes { 'var ' } else { 'let ' }
-  word ++ head ++ short ++ own ++ '(' ++ shown.joined(separator: ', ') ++
-    ')' ++ r
+  word ++ head ++ (if maker { '' } else { short }) ++ own ++ '(' ++
+    shown.joined(separator: ', ') ++ ')' ++ r
 }
 
 // The type parameters of `f`'s own, those after its first `skip`, as they
@@ -3324,6 +3331,21 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
         continue
       }
     }
+    if !present(own) && ast.isMaker(name) &&
+      filled(info.adts[r.head], w.names) {
+      made.methods[name] = byFields(
+        var program,
+        var info,
+        r,
+        made,
+        name,
+        w,
+        wantParams,
+        wantRet,
+      )
+      info.impls[key] = made
+      continue
+    }
     // A field is a property that is read, and one that is set.
     var found:FieldInfo? = nil
     var typeParams:[Bytes] = []
@@ -3448,7 +3470,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           r.written ++ '`',
       )
     }
-    let lacks = if subscript {
+    let lacks = if subscript || ast.isMaker(name) {
       asked(name, w, wantParams, wantRet, settable)
     } else {
       name
@@ -3616,6 +3638,88 @@ let wherever(
       }
     }
   }
+}
+
+// What the trait `r` is of asks for, a constructor `name` that takes the
+// values of all the fields of a struct by their names, `w`: the fields make
+// one as it would. The name of the function that does.
+let byFields(
+  var program:ast.Program,
+  var info:Info,
+  r:Refines,
+  made:ImplInfo,
+  name:Bytes,
+  w:FnSig,
+  wantParams:[ast.Type],
+  wantRet:ast.Type,
+):Bytes {
+  var mine:[ast.Type] = []
+  for p in made.tparams { mine.push(.paramTy(name: p)) }
+  let adt = ast.sure(info.adts[r.head])
+  let env = ast.bind(adt.params, mine)
+  let pos = r.pos
+  // The checker goes by the signature, not by the types written here.
+  let own = ast.TypeExpr.namedType(pos: pos, name: 'Self')
+  var params:[ast.Param] = []
+  var fields:[ast.FieldInit] = []
+  for n in 0 ..< w.names.count {
+    let short = w.names[n]
+    for f in adt.fields {
+      if f.name != short { continue }
+      let ty = ast.subst(f.ty, env)
+      if !unify(ty, wantParams[n]) {
+        ast.fail(
+          pos,
+          'the field `' ++ short ++ '` of `' ++ r.shown ++ '` is ' ++
+            ast.showType(ty) ++ ', and `' ++ r.written ++ '` asks for ' ++
+            ast.showType(wantParams[n]),
+        )
+      }
+    }
+    params.push(ast.Param { name: short, pos: pos, ty: own })
+    fields.push(ast.FieldInit {
+      name: short,
+      pos: pos,
+      value: ast.expr(pos, .varExpr(name: short)),
+    })
+  }
+  var value = ast.expr(pos, .recordExpr(name: 'Self', mod: nil, fields: fields))
+  // It may be missing or have failed, as far as the trait knows.
+  let given = ast.opened(wantRet)
+  if (ast.typeHead(given) ?? '') != r.head {
+    let failed = isNamed(given, 'core.Result')
+    value = ast.expr(pos, .ctorExpr(
+      name: if failed { 'ok' } else { 'some' },
+      mod: nil,
+      args: [value],
+      labels: [],
+      std: true,
+    ))
+  }
+  let hidden = r.head ++ '%' ++ r.forTrait ++ '::' ++ name
+  info.fns[hidden] = FnSig {
+    tparams: made.tparams,
+    bounds: made.bounds,
+    boundArgs: made.boundArgs,
+    params: wantParams,
+    ret: wantRet,
+    names: w.names,
+    owner: .some(r.target),
+  }
+  if let from = info.local[r.forTrait] { info.local[hidden] = from }
+  program.fns.push(ast.fnDecl(
+    name: hidden,
+    short: name,
+    mod: r.d.mod,
+    pos: pos,
+    tparams: r.d.tparams,
+    params: params,
+    ret: nil,
+    body: ast.expr(pos, .blockExpr(stmts: [], tail: .some(value))),
+    takesSelf: false,
+    selfTy: .some(r.target),
+  ))
+  hidden
 }
 
 // Gives the trait of `r` a function that does what `name` of the type
@@ -4385,6 +4489,15 @@ let anything(n:I64, pos:ast.Pos):[ast.Pattern] {
   array(n) { _ in ast.pattern(pos: pos, node: .wildPat) }
 }
 
+// Whether `a` and `b` are the same literal, of Bytes, a Text or a BigInt.
+let sameLiteral(a:ast.Pattern, b:ast.Pattern):Bool {
+  match (a.node, b.node) {
+    (.strPat(value: x), .strPat(value: y)) => x == y,
+    (.bigPat(text: x), .bigPat(text: y)) => x == y,
+    _ => false,
+  }
+}
+
 // The rows of patterns that look at `n` parts of the first value, `parts`
 // of each, in place of it; one that does not fit has none.
 let split(
@@ -4433,14 +4546,17 @@ export let makerAt(name:Bytes):I64 {
 
 // Fails unless the constructor `m` of `target`, `shown`, returns one, or one
 // that may be missing or have failed, and has a name for everything it takes.
+// It is at `pos`, and takes `given`, of the types `params`.
 let makerFits(
-  m:ast.FnDecl,
+  pos:ast.Pos,
+  given:[ast.Param],
   params:[ast.Type],
   ret:ast.Type,
   target:ast.Type,
   shown:Bytes,
 ) {
-  let head = ast.sure(ast.typeHead(target))
+  // That of a `Self` that a trait does not know is none.
+  let head = ast.typeHead(target) ?? ''
   var of = ast.opened(ret)
   if (ast.typeHead(of) ?? '') != head {
     match of {
@@ -4454,13 +4570,13 @@ let makerFits(
   }
   if ast.showType(of) != ast.showType(target) {
     ast.fail(
-      m.pos,
+      pos,
       'a constructor of `' ++ shown ++ '` returns a `Self`, a `Self?` or a ' ++
         '`Result` of one, not ' ++ ast.showType(ret),
     )
   }
   var n = 0
-  for p in m.params {
+  for p in given {
     if p.variadic {
       ast.fail(
         p.pos,
@@ -4473,6 +4589,20 @@ let makerFits(
     }
     n += 1
   }
+}
+
+// Whether `names` are those of fields of the struct `adt`, whose place no
+// constructor takes, and every other field has a default.
+let filled(adt:AdtInfo?, names:[Bytes]):Bool {
+  let of = adt ?? return false
+  if !of.isStruct || of.instead != '' { return false }
+  var found = 0
+  for f in of.fields {
+    if ast.has(names, f.name) { found += 1 } else if !present(f.default) {
+      return false
+    }
+  }
+  found == names.count
 }
 
 // What a call by names may give, and what it must.
@@ -9456,7 +9586,9 @@ extend Checker {
   let .howMade(name:Bytes, q:Bytes?, pos:ast.Pos, shown:Bytes):Bytes? {
     let makes = { (how:Bytes):Bytes in '`' ++ how ++ '` makes one' }
     let called = makes(shown ++ '(...)')
-    if !present(q) && ast.has(.sig.tparams, name) { return nil }
+    if !present(q) && ast.has(.sig.tparams, name) {
+      return if .makersOf(name, q, pos).count > 0 { called } else { nil }
+    }
     let info = .info
     var full = .typeMade(name, q, pos)
     let aliased = info.aliases.has(full)
@@ -9495,20 +9627,40 @@ extend Checker {
     }
     match name {
       'Array' => makes('[a, b]'),
-      'Unit' => nil,
+      'Unit' => '`()` is one',
       _ => called,
     }
   }
 
-  // The names that each call which makes a `head` gives its values by,
-  // `(hex:)`: those of its constructors, and for a type that is built in
-  // those of its functions `from...` too, `Bytes::fromHex(hex:)`.
-  let .waysToMake(head:Bytes):[Bytes] {
+  // The full names of the constructors of the type that `name(...)` is to
+  // make: of a type parameter, those its traits ask for.
+  let .makersOf(name:Bytes, q:Bytes?, pos:ast.Pos):[Bytes] {
+    if name == '' { return [] }
+    let info = .info
+    let i = if present(q) { -1 } else { ast.indexOf(.sig.tparams, name) }
+    if i >= 0 {
+      var all:[Bytes] = []
+      for t in .sig.bounds[i] {
+        for m in ast.sure(info.traits[t]).methods {
+          if ast.isMaker(m) { all.push(t ++ '::' ++ m) }
+        }
+      }
+      return all
+    }
+    let head = .headMade(name, q, pos) ?? return []
+    info.makers[head] ?? []
+  }
+
+  // The names that each call which makes what `name(...)` is to be gives its
+  // values by, `(hex:)`: those of its constructors, and for a type that is
+  // built in those of its functions `from...` too, `Bytes::fromHex(hex:)`.
+  let .waysToMake(name:Bytes, q:Bytes?, pos:ast.Pos):[Bytes] {
     let info = .info
     var ways:[Bytes] = []
-    for m in info.makers[head] ?? [] {
-      ways.push(m.slice(head.count + 2, m.count))
+    for m in .makersOf(name, q, pos) {
+      ways.push(m.slice(makerAt(m), m.count))
     }
+    let head = .headMade(name, q, pos) ?? return ways
     if info.adts.has(head) { return ways }
     var froms:[Bytes] = []
     for (full, sig) in info.fns {
@@ -9895,8 +10047,9 @@ extend Checker {
     pos:ast.Pos,
   ):Bytes? {
     if labels.count != given.count || ast.has(labels, '') { return nil }
-    let head = .headMade(name, q, pos) ?? return nil
-    let all = .info.makers[head] ?? return nil
+    let all = .makersOf(name, q, pos)
+    if all.count == 0 { return nil }
+    let head = .headMade(name, q, pos) ?? ''
     var asks:[Asks] = []
     for m in all { asks.push(asksOf(ast.sure(.info.fns[m]))) }
     var n = 0
@@ -9968,7 +10121,11 @@ extend Checker {
     drop:Bool,
   ):ast.Type {
     if !std && !present(of) {
-      if let plain = .plain(name, q, e.pos) {
+      // Of any type that has the trait, what the trait asks for makes one.
+      let asked = isSelf(name, q) && ast.has(.sig.tparams, name) &&
+        present(.makerOf(name, q, given, labels, e.pos))
+      let plain = if asked { nil } else { .plain(name, q, e.pos) }
+      if let plain = plain {
         return .ctor(
           var e,
           plain,
@@ -10591,19 +10748,35 @@ extend Checker {
     if !present(found) {
       notTrait(.info, .mod, q, name, e.pos)
       if !std && !present(of) {
-        if let head = .headMade(name, q, e.pos) {
-          let ways = .waysToMake(head)
-          if ways.count > 0 {
-            var all = ''
-            for w in ways {
-              if all != '' { all ++= ', ' }
-              all ++= '`' ++ w ++ '`'
-            }
-            ast.fail(
-              e.pos,
-              'no constructor of `' ++ name ++ '` takes this: it has ' ++ all,
-            )
+        let ways = .waysToMake(name, q, e.pos)
+        if ways.count > 0 {
+          var all = ''
+          for w in ways {
+            if all != '' { all ++= ', ' }
+            all ++= '`' ++ w ++ '`'
           }
+          ast.fail(
+            e.pos,
+            'no constructor of `' ++ name ++ '` takes this: it has ' ++ all,
+          )
+        }
+        let alone = ast.expr(pos: e.pos, node: .ctorExpr(
+          name: name,
+          mod: q,
+          args: [],
+          labels: [],
+          bare: true,
+        ))
+        let head = .headMade(name, q, e.pos) ?? ''
+        if !.info.adts.has(head) && present(.typeWritten(alone)) {
+          // A type that no call makes: `Array`, `Unit`, a `T`.
+          let how = .howMade(name, q, e.pos, name) ?? ''
+          let told = how != '' && !present(how.find('(...)'))
+          ast.fail(
+            e.pos,
+            '`' ++ name ++ '` has no constructor' ++
+              if told { ': ' ++ how } else { '' },
+          )
         }
       }
     }
@@ -11934,15 +12107,29 @@ extend Checker {
           ast.fail(p.pos, 'Bytes pattern cannot match ' ++ ast.showType(ty))
         }
       }
+      .bigPat(_, var value) => {
+        if !unify(ty, bigType()) {
+          ast.fail(p.pos, 'BigInt pattern cannot match ' ++ ast.showType(ty))
+        }
+        let _ = .expr(var value, nil, false)
+      }
       .intPat(byte: true) => {
         if !unify(ty, .byteTy) {
           ast.fail(p.pos, 'Byte pattern cannot match ' ++ ast.showType(ty))
         }
       }
-      .intPat => {
+      .intPat(text: text) => {
+        if isBig(ast.opened(ty)) {
+          // Where a BigInt is matched, `3` is `3n`.
+          p.node = ast.bigPattern(p.pos, text).node
+          .pattern(var p, ty, var seen)
+          return
+        }
         if ast.kind(ast.opened(ty)) != 'sized' && !unify(ty, .intTy) {
           ast.fail(p.pos, 'integer pattern cannot match ' ++ ast.showType(ty))
         }
+        // It must be of the type.
+        let _ = patternEnd(p.pos, .some(text), ast.opened(ty))
       }
       .rangePat(lo, hi, closed, byte) => {
         if byte {
@@ -12125,13 +12312,14 @@ extend Checker {
   }
 
   // Fails unless the arms fit every value of `ty`, and names a value that
-  // none of them fits.
+  // none of them fits; or if an arm fits only what those before it do.
   let .exhaustive(pos:ast.Pos, arms:[ast.Arm], ty:ast.Type) {
     var left = matchSteps
     // An arm with a guard may not be taken, whatever its pattern fits.
     var sure:[[ast.Pattern]] = []
     for a in arms { if !present(a.guard) { sure.push([a.pat]) } }
-    if let lacking = .missing(sure, [ty], pos, var left) {
+    let any = anything(1, pos)
+    if let lacking = .missing(sure, [ty], any, pos, var left) {
       let but = if sure.count < arms.count {
         ': an arm with an `if` covers nothing'
       } else {
@@ -12145,16 +12333,31 @@ extend Checker {
       }
       ast.fail(pos, '`match` does not cover `' ++ lacking[0] ++ '`' ++ but)
     }
+    var before:[[ast.Pattern]] = []
+    for a in arms {
+      if a.own && before.count > 0 {
+        var left = matchSteps
+        if !present(.missing(before, [ty], [a.pat], pos, var left)) {
+          ast.fail(
+            a.pat.pos,
+            'this arm is never reached: those before it take all it fits',
+          )
+        }
+      }
+      if !present(a.guard) { before.push([a.pat]) }
+    }
   }
 
-  // Values of the types `tys`, one of each and as patterns, that together
-  // fit no row of patterns, or nil if there are none. The first column is
-  // split by what its patterns ask, and the rows that are left for each
-  // part are looked at without it. This can take time that grows as a power
-  // of the rows: when no steps are `left`, any value will do.
+  // Values of the types `tys`, one of each and as patterns, that `of`, a
+  // row of patterns, fits and none of `rows` does, or nil if there are
+  // none. The first column is split by what its patterns ask, and the rows
+  // that are left for each part are looked at without it. This can take
+  // time that grows as a power of the rows: when no steps are `left`, any
+  // value will do.
   let .missing(
     rows:[[ast.Pattern]],
     tys:[ast.Type],
+    of:[ast.Pattern],
     pos:ast.Pos,
     var left:I64,
   ):[Bytes]? {
@@ -12166,7 +12369,7 @@ extend Checker {
     }
     let ty = ast.opened(tys[0])
     let rest = tys.slice(1, tys.count)
-    var head = rows[0][0]
+    var head = of[0]
     for r in rows {
       if nameOnly(head) { head = r[0] }
     }
@@ -12177,13 +12380,13 @@ extend Checker {
         let adt = ast.sure(.structOf(ty))
         let env = ast.bind(adt.params, argsOf(ty))
         let types = adt.fields.map { ast.subst($0.ty, env) }
-        let inner = split(rows, n, pos) { p in
+        let parts = { (p:ast.Pattern):[ast.Pattern]? in
           match p.node {
             .tuplePat(args) => args,
             _ => nil,
           }
         }
-        if let found = .missing(inner, types ++ rest, pos, var left) {
+        if let found = .inside(rows, types, rest, of, pos, var left, parts) {
           return [structShown(adt, found.slice(0, n))] ++
             found.slice(n, found.count)
         }
@@ -12194,7 +12397,7 @@ extend Checker {
         let env = ast.bind(adt.params, argsOf(ty))
         for c in adt.ctors {
           let n = c.fields.count
-          let inner = split(rows, n, pos) { p in
+          let parts = { (p:ast.Pattern):[ast.Pattern]? in
             match p.node {
               .ctorPat(args: args, ctor: ctor) =>
                 ctor == c.name ? args : nil,
@@ -12202,7 +12405,7 @@ extend Checker {
             }
           }
           let types = c.fields.map { ast.subst($0, env) }
-          if let found = .missing(inner, types ++ rest, pos, var left) {
+          if let found = .inside(rows, types, rest, of, pos, var left, parts) {
             return [choiceShown(c, found.slice(0, n))] ++
               found.slice(n, found.count)
           }
@@ -12211,30 +12414,51 @@ extend Checker {
       }
       .boolPat => {
         for v in [true, false] {
-          let inner = split(rows, 0, pos) { p in
+          let parts = { (p:ast.Pattern):[ast.Pattern]? in
             match p.node {
               .boolPat(value) => value == v ? [] : nil,
               _ => nil,
             }
           }
-          if let found = .missing(inner, rest, pos, var left) {
+          if let found = .inside(rows, [], rest, of, pos, var left, parts) {
             return [v.toText().bytes] ++ found
           }
         }
         nil
       }
-      .intPat => .missingInteger(rows, ty, rest, pos, var left),
-      .rangePat => .missingInteger(rows, ty, rest, pos, var left),
+      .intPat => .missingInteger(rows, ty, rest, of, pos, var left),
+      .rangePat => .missingInteger(rows, ty, rest, of, pos, var left),
       _ => {
-        // Names alone, or literals: no list of them has every Text or all
-        // Bytes in it.
-        let inner = split(rows, 0, pos) { _ in nil }
-        if let found = .missing(inner, rest, pos, var left) {
+        // Names alone, or literals: no list of them has every Text, all
+        // Bytes or every BigInt in it. One that is none of them is looked
+        // for, unless `of` is one.
+        let parts = { (p:ast.Pattern):[ast.Pattern]? in
+          sameLiteral(p, of[0]) ? [] : nil
+        }
+        if let found = .inside(rows, [], rest, of, pos, var left, parts) {
           return ['_'] ++ found
         }
         nil
       }
     }
+  }
+
+  // What is missing of the first values that have `parts`, patterns of the
+  // types `types`: the rows look at those in place of the first value, and
+  // one that does not fit has none.
+  let .inside(
+    rows:[[ast.Pattern]],
+    types:[ast.Type],
+    rest:[ast.Type],
+    of:[ast.Pattern],
+    pos:ast.Pos,
+    var left:I64,
+    parts:(ast.Pattern):[ast.Pattern]?,
+  ):[Bytes]? {
+    let mine = split([of], types.count, pos, parts)
+    if mine.count == 0 { return nil }
+    let inner = split(rows, types.count, pos, parts)
+    .missing(inner, types ++ rest, mine[0], pos, var left)
   }
 
   // The same, where the first value is an integer, or a Byte, by its
@@ -12243,10 +12467,12 @@ extend Checker {
     rows:[[ast.Pattern]],
     ty:ast.Type,
     rest:[ast.Type],
+    of:[ast.Pattern],
     pos:ast.Pos,
     var left:I64,
   ):[Bytes]? {
     let (least, most) = keyRange(ty)
+    let (from, to) = try spanOf(of[0], ty)
     var starts = [least]
     var ranged = false
     for r in rows {
@@ -12254,6 +12480,8 @@ extend Checker {
         .rangePat => { ranged = true }
         _ => {}
       }
+    }
+    for r in [of] ++ rows {
       if let .some((lo, hi)) = spanOf(r[0], ty) {
         if lo > least { starts.push(lo) }
         if hi < most { starts.push(hi + 1) }
@@ -12262,18 +12490,15 @@ extend Checker {
     starts.sort()
     for i in 0 ..< starts.count {
       let n = starts[i]
-      if i > 0 && n == starts[i - 1] { continue }
-      var bare = true
-      var inner:[[ast.Pattern]] = []
-      for r in rows {
-        if let .some((lo, hi)) = spanOf(r[0], ty) {
-          if lo <= n && n <= hi {
-            inner.push(r.slice(1, r.count))
-            if !nameOnly(r[0]) { bare = false }
-          }
-        }
+      if i > 0 && n == starts[i - 1] || n < from || n > to { continue }
+      let at = { (p:ast.Pattern):Bool in
+        let (lo, hi) = spanOf(p, ty) ?? return false
+        lo <= n && n <= hi
       }
-      if let found = .missing(inner, rest, pos, var left) {
+      var bare = true
+      for r in rows { if !nameOnly(r[0]) && at(r[0]) { bare = false } }
+      let parts = { (p:ast.Pattern):[ast.Pattern]? in at(p) ? [] : nil }
+      if let found = .inside(rows, [], rest, of, pos, var left, parts) {
         let shown = if bare && !ranged { '_' } else if ast.kind(ty) == 'byte' {
           ast.byteText(n)
         } else {

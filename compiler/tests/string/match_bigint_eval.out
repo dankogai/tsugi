@@ -1,0 +1,4 @@
+ok(1)
+ok((0, 1, 2, 3, 4, 4))
+ok((true, false, false, true))
+err("2:20: this arm is never reached: those before it take all it fits")

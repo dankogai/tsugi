@@ -1,0 +1,1 @@
+err_match_bigint_range.tsugi:1:38: error: a range in a pattern is of integers or `Byte`s, not of `BigInt`s

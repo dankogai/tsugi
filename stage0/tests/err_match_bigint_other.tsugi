@@ -1,0 +1,1 @@
+let name(n:I64):I64 { match n { 1n => 1, _ => 2 } }

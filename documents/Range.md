@@ -434,7 +434,8 @@ ABCF?
   `grade` leaves out 70 to 255 of a `U8`, and so has its `_`.
 - Only the arms' own integers and ranges count toward that; one inside a
   tuple or a choice, as `(0..<10, _)` or `.some(1...3)`, does not.
-- Arms are tried in order, so a range may overlap one before it.
+- Arms are tried in order, so a range may overlap one before it. One that
+  those before it leave nothing of is an error.
 - A range pattern is written, not computed: `0...m` is an error, with
   `m` a name. Use `if` for that, or `r.has(x)`.
 

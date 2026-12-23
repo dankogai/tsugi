@@ -1,0 +1,7 @@
+let name(n:I64):Bytes {
+  match n {
+    ..<0 => 'less'
+    0... => 'more'
+    _ => 'none'
+  }
+}

@@ -712,6 +712,17 @@ extend Numeric {
   }
 }
 
+// What kind of number it is, which a type may say for itself. A
+// FloatingPoint need not be Equatable, and a small number or a large one
+// may have no Float64: its sign has one, 0 for 0 and nan for nan. What is
+// between a number and itself is 0, and nan if it is infinite.
+extend FloatingPoint {
+  let .isNaN:Bool { Self::sign(self).f64.isNaN }
+  let .isInfinite:Bool { !.isNaN && !.isFinite }
+  let .isFinite:Bool { Self::sign(self - self).f64.isZero }
+  let .isZero:Bool { Self::sign(self).f64.isZero }
+}
+
 extend I8:Arithmetic {
   let .plus(y:I8):I8 { self + y }
   let .minus(y:I8):I8 { self - y }
@@ -1056,6 +1067,10 @@ extend U64:FixedWidthInteger {
 extend U64:UnsignedInteger {}
 
 extend F64:FloatingPoint {
+  let .isNaN:Bool { self != self }
+  let .isInfinite:Bool { .magnitude == F64::infinity }
+  let .isFinite:Bool { .exponentBitPattern != 0x7ff }
+  let .isZero:Bool { self == 0.0 }
   let .unaryMinus():F64 { -self }
   // A quiet NaN of positive sign, as Swift\'s, the same on every machine:
   // one that arithmetic makes, as `0.0 / 0.0`, may have either sign.
@@ -1121,6 +1136,10 @@ extend F64:ElementaryFunctions {
   let ::tanh(x:F64):F64 { mathTanh(x) }
 }
 extend F32:FloatingPoint {
+  let .isNaN:Bool { self != self }
+  let .isInfinite:Bool { .magnitude == F32::infinity }
+  let .isFinite:Bool { .exponentBitPattern != 0xff }
+  let .isZero:Bool { self == 0.0 }
   let .unaryMinus():F32 { -self }
   let ::nan = floatFromBits32(0x7fc00000)
   let ::infinity = 1.0 / 0.0
@@ -1248,14 +1267,11 @@ extend Float64 {
   // `self != self`, a NaN with its first bit of significand clear
   // `isSignalingNaN`, a number with an exponent of all zeros and a
   // significand that is not `isSubnormal`, one of neither all zeros nor
-  // all ones `isNormal`; and every float `isCanonical`.
-  let .isNaN:Bool { self != self }
+  // all ones `isNormal`; and every float `isCanonical`. The
+  // others are above, where it is a FloatingPoint.
   let .isSignalingNaN:Bool {
     .isNaN && (.significandBitPattern & 0x8000000000000) == 0
   }
-  let .isInfinite:Bool { .magnitude == F64::infinity }
-  let .isFinite:Bool { .exponentBitPattern != 0x7ff }
-  let .isZero:Bool { self == 0.0 }
   let .isNormal:Bool {
     .exponentBitPattern != 0 && .exponentBitPattern != 0x7ff
   }
@@ -1390,13 +1406,9 @@ extend Float32 {
   let .copysign(b:F32):F32 { copysign32(self, b) }
 
   // The same of a Float32: 8 bits of exponent and 23 of significand.
-  let .isNaN:Bool { self != self }
   let .isSignalingNaN:Bool {
     .isNaN && (.significandBitPattern & 0x400000) == 0
   }
-  let .isInfinite:Bool { .magnitude == F32::infinity }
-  let .isFinite:Bool { .exponentBitPattern != 0xff }
-  let .isZero:Bool { self == 0.0 }
   let .isNormal:Bool {
     .exponentBitPattern != 0 && .exponentBitPattern != 0xff
   }

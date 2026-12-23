@@ -1,0 +1,1 @@
+let main() { let f = { ((a, b):(I64, I64) = (1, 2)) in a + b } }

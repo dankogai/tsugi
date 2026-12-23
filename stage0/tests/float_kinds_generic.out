@@ -1,0 +1,8 @@
+zero zero zero (false, false, true, true)
+zero zero zero (false, false, true, true)
+finite finite finite (false, false, true, false)
+finite zero finite (false, false, true, false)
+finite infinite finite (false, false, true, false)
+infinite infinite infinite (false, true, false, false)
+infinite infinite infinite (false, true, false, false)
+nan nan nan (true, false, false, false)

@@ -154,6 +154,57 @@ let main() {
   one but by the functions that the file exports.
 - With no names, what is given goes to its parameters in the order it has them.
 
+### One that a trait asks for
+
+A [trait](trait.md) asks for a constructor as it asks for any function, with
+no body. What is generic can then make a value of a type it does not know, by
+the name of the type parameter, and so can what the trait's own extension
+gives, by the name `Self`.
+
+```typescript
+trait Counted { let ::(count:I64):Self }
+
+struct Plain { .count:I64 }
+extend Plain:Counted {}
+
+struct Stars { .text:Text }
+extend Stars:Counted {
+  let ::(count:I64):Self { Self("*".repeat(count)) }
+}
+
+extend Counted {
+  let .next(n:I64):Self { Self(count: n + 1) }
+}
+
+let make<T:Counted>(n:I64):T { T(count: n) }
+
+let main() {
+  let a:Plain = make(3)
+  let b:Stars = make(3)
+  say("0: ", a)
+  say("1: ", b)
+  say("2: ", b.next(4))
+  say("3: ", Stars(count: 2))
+}
+```
+
+```text
+0: Plain(count: 3)
+1: Stars(text: "***")
+2: Stars(text: "*****")
+3: Stars(text: "**")
+```
+
+- A struct that has a field of each name that the trait asks for, and a default
+  for every other field, keeps the promise as it is, as `Plain` does. So does a
+  type that has such a constructor already.
+- Any other type gives one in the extension, and the type then has it like
+  any constructor of its own.
+- The names must be the ones asked for, and the types too. What it returns is
+  a `Self`, a `Self?` or a `Result<Self, E>`, whichever the trait says; the
+  fields of a struct do for each of them.
+- It has no default values: the function that keeps the promise may.
+
 ## Defaults
 
 A field may have a default, and can then be left out. The default is

@@ -40,10 +40,6 @@ golden tests there. What is left before stage0 can go:
 - `Type.name` on a function type and on `T??`, which can now be asked
   only by way of a `typealias` or a type parameter; and more to ask of a
   type than its name.
-- `FloatingPoint` asking for `isNaN`, `isInfinite`, `isFinite` and
-  `isZero`, so that generic code has them: a type of a program's own
-  that implements it would have to add them, so it waits for a version
-  that may ask that.
 - More of [`Any`](documents/Any.md): `==` and a hash of two that hold
   `Equatable` and `Hashable` values, so that one can be compared and be a
   key, which wants trait values.
@@ -55,8 +51,7 @@ golden tests there. What is left before stage0 can go:
   bounds on a trait's parameters, functions of the type in an extension
   of a trait, one `extend` for several traits, and two traits that ask
   one type for the same name in different ways.
-- More of [constructors](documents/struct.md#constructors): one that a trait
-  asks for, `let ::(n:I64):Self`; and a variadic one.
+- More of [constructors](documents/struct.md#constructors): a variadic one.
 - More of extensions: `array(n, f)` and `bytes(xs)` as functions of their
   types, an extension for one instance of a generic
   type (`Array<Bytes>`).
@@ -65,8 +60,8 @@ golden tests there. What is left before stage0 can go:
   character is, so that `s[n]` need not walk.
 - A struct's pattern for what a link leads to.
 - An `await` in the guard of an arm, `n if await f(n) => ...`.
-- An arm of a `match` that is never reached, because those before it take all
-  it fits, is not told of.
+- A `BigInt` as the end of a range, `1n...9n`, as a value and in a pattern.
+- A parameter taken apart, `((a, b))`, in a function declared with its name.
 - More of [JavaScript modules](documents/JavaScript.md): `T?` for what
   may be `null` or `undefined`; a `Result` for a function that throws or
   a Promise that is rejected, which now end the program; a function of

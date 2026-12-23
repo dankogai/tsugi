@@ -515,6 +515,8 @@ export type Pattern =
   // `byte` for `'a'` where a Byte is matched: the number of that Byte,
   // which the checker makes of a `str`.
   | { k: "int"; pos: Pos; text: string; byte?: boolean }
+  // `3n`: the BigInt that is that number. `value` is what makes it.
+  | { k: "big"; pos: Pos; text: string; value: Expr }
   // `'yes'`: the Bytes that are equal to these.
   | { k: "str"; pos: Pos; value: string }
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
@@ -559,7 +561,8 @@ export type Pattern =
   };
 
 // `guard`: with `pat if guard => body`, what is asked once `pat` fits.
-export type Arm = { pat: Pattern; guard?: Expr; body: Expr };
+// `own`: written in a `match`, and not made of an `if let` or the like.
+export type Arm = { pat: Pattern; guard?: Expr; body: Expr; own?: boolean };
 
 export type Stmt =
   | {
@@ -1043,6 +1046,39 @@ export function typeHead(t: Type): string | undefined {
     default:
       return undefined;
   }
+}
+
+// `42n` is `BigInt::fromI64(42)`, and one of more digits than an Int64 is
+// sure to hold is `BigInt::literal` of them. In a pattern `-` may be before
+// the digits.
+export function bigLiteral(pos: Pos, text: string): Expr {
+  const small = text.length <= 18;
+  const callee: Expr = {
+    k: "static",
+    pos,
+    tyName: "BigInt",
+    name: small ? "fromI64" : "literal",
+    namePos: pos,
+    head: "core.BigInt",
+  };
+  const digits: Expr = small
+    ? { k: "int", pos, text }
+    : { k: "str", pos, value: text };
+  return { k: "call", pos, callee, args: [digits] };
+}
+
+// The pattern `text`, an integer with `-` before it or not, of a BigInt.
+export function bigPattern(pos: Pos, text: string): Pattern {
+  const minus = text.startsWith("-");
+  const digits = text.slice(minus ? 1 : 0).replace(/^0+(?=.)/, "");
+  const shown = minus && digits !== "0" ? "-" + digits : digits;
+  return { k: "big", pos, text: shown, value: bigLiteral(pos, shown) };
+}
+
+// Whether a function of a type by the name `short` is a constructor, which
+// is known by what its parameters are called: `(x:y:)`.
+export function isMaker(short: string): boolean {
+  return short === "()" || (short.startsWith("(") && short.endsWith(":)"));
 }
 
 // Whether `e` is `nil` as it is written, or a block that ends in one.

@@ -819,6 +819,8 @@ export recursive union PatternNode {
   // `byte` for `'a'` where a Byte is matched: the number of that Byte,
   // which the checker makes of a `.strPat`.
   .intPat(text:Bytes, byte:Bool = false),
+  // `3n`: the BigInt that is that number. `value` is what makes it.
+  .bigPat(text:Bytes, value:Expr),
   // `'yes'`: the Bytes that are equal to these. `text` for `"yes"`: the
   // Text of these, which are its UTF-8.
   .strPat(value:Bytes, text:Bool = false),
@@ -853,7 +855,13 @@ export recursive union PatternNode {
 }
 
 // `guard`: with `pat if guard => body`, what is asked once `pat` fits.
-export struct Arm { .pat:Pattern, .body:Expr, .guard:Expr? = nil }
+// `own`: written in a `match`, and not made of an `if let` or the like.
+export struct Arm {
+  .pat:Pattern,
+  .body:Expr,
+  .guard:Expr? = nil,
+  .own:Bool = false,
+}
 
 export struct Stmt { .pos:Pos, ._cell:StmtCell^ }
 export struct StmtCell { .node:StmtNode }
@@ -1652,6 +1660,44 @@ export let isNil(e:Expr):Bool {
     },
     _ => false,
   }
+}
+
+// `42n` is `BigInt::fromI64(42)`, and one of more digits than an Int64 is
+// sure to hold is `BigInt::literal` of them. In a pattern `-` may be before
+// the digits.
+export let bigLiteral(pos:Pos, text:Bytes):Expr {
+  let small = text.count <= 18
+  let callee = expr(pos: pos, node: .staticExpr(
+    tyName: 'BigInt',
+    mod: nil,
+    name: if small { 'fromI64' } else { 'literal' },
+    namePos: pos,
+    head: 'core.BigInt',
+  ))
+  let digits = expr(
+    pos: pos,
+    node: if small { .intExpr(text: text) } else { .strExpr(value: text) },
+  )
+  expr(pos: pos, node: .callExpr(callee: callee, args: [digits]))
+}
+
+// The pattern `text`, an integer with `-` before it or not, of a BigInt.
+export let bigPattern(pos:Pos, text:Bytes):Pattern {
+  let minus = text.startsWith('-')
+  var from = if minus { 1 } else { 0 }
+  while from < text.count - 1 && text[from] == '0' { from += 1 }
+  let digits = text.slice(from, text.count)
+  let shown = if minus && digits != '0' { '-' ++ digits } else { digits }
+  pattern(
+    pos: pos,
+    node: .bigPat(text: shown, value: bigLiteral(pos, shown)),
+  )
+}
+
+// Whether a function of a type by the name `short` is a constructor, which
+// is known by what its parameters are called: `(x:y:)`.
+export let isMaker(short:Bytes):Bool {
+  short == '()' || (short.startsWith('(') && short.endsWith(':)'))
 }
 
 // Whether `e` is `nil` as it is written, or a block that ends in one.

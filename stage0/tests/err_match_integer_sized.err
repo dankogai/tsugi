@@ -1,0 +1,1 @@
+err_match_integer_sized.tsugi:1:42: error: integer literal is out of range for UInt8

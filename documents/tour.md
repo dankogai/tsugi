@@ -475,6 +475,39 @@ let main() {
 1: 15
 ```
 
+An arm can ask for more than a pattern says, with a guard: `if` and a
+condition after the pattern, which may use the names it binds. If the
+condition is false, the arms below are tried. A guard promises nothing, so
+the arms without one must still cover every case:
+
+```typescript
+let size(n:I64):Text {
+  match n {
+    0 => "none",
+    n if n < 0 => "less than none",
+    n if n % 2 == 0 => "even",
+    _ => "odd",
+  }
+}
+
+let main() {
+  say("0: ", size(0))
+  say("1: ", size(-4))
+  say("2: ", size(4))
+  say("3: ", size(7))
+}
+```
+
+```text
+0: none
+1: less than none
+2: even
+3: odd
+```
+
+The compiler also says so if an arm can never be reached, because those above
+it take everything it fits.
+
 A choice's fields can have names instead of positions. They are then
 given by name, in any order, and a pattern names only the fields it wants.
 A field with a default value can be left out.
@@ -712,8 +745,9 @@ map, whenever its members can. Its members cannot be assigned to: make
 another tuple.
 
 A pattern in parentheses takes a tuple apart, in `match` and `if let`, and
-`for` names the members of each element the same way. Putting two values
-in a tuple is how to `match` on both at once:
+`for` names the members of each element the same way. So does a closure that
+is given one: `pairs.map { ((a, b)) in a + b }`. Putting two values in a tuple
+is how to `match` on both at once:
 
 ```typescript
 let both(a:I64?, b:I64?):I64 {

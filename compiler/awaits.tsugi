@@ -1127,6 +1127,7 @@ extend Rewriter {
                   pat: a.pat,
                   body: .arm(a.body, follows),
                   guard: a.guard,
+                  own: a.own,
                 })
               }
               let choice = ast.Node.matchExpr(

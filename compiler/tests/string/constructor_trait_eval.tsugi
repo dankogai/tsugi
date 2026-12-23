@@ -1,0 +1,21 @@
+// The same in what is evaluated as the program runs.
+let main() {
+  say(eval("""
+trait Counted { let ::(count:I64):Self }
+struct Plain { .count:I64 }
+extend Plain:Counted {}
+struct Double { .size:I64 }
+extend Double:Counted {
+  let ::(count:I64):Self { Self { size: count * 2 } }
+}
+let make<T:Counted>(n:I64):T { T(count: n) }
+let a:Plain = make(3)
+let b:Double = make(3)
+(a, b)
+"""))
+  say(eval("""
+struct Other { .size:I64 }
+extend Other:Counted {}
+0
+"""))
+}

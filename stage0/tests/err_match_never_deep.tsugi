@@ -1,0 +1,9 @@
+// The first two together take what the third fits.
+let name(a:Byte, b:Bool):I64 {
+  match (a, b) {
+    ('a', true) => 1,
+    (_, false) => 2,
+    ('a', _) => 3,
+    _ => 4,
+  }
+}

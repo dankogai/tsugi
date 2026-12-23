@@ -1,0 +1,1 @@
+trait Counted { let ::(count:I64):I64 }

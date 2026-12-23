@@ -211,7 +211,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   makes `Point(abs: 2.0, arg: 0.0)` one. A type may have several, told apart
   by the names of their parameters; one may return a `Self?` or a `Result`;
   and one with the names of all the fields takes their place, so that a struct
-  can check what it is made of, and no other file changes its fields
+  can check what it is made of, and no other file changes its fields. A trait
+  may ask for one, and `T(count: 3)` then makes a value of a type parameter
 - properties: `let Point.norm:I64 { .x * .x + .y * .y }`, or
   `let .norm:I64 { ... }` in an extension, is
   worked out at each read, `p.norm`, and cannot be assigned to.
@@ -540,7 +541,11 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   in every field's order or by the names of those that matter; and
   `let Point(x, y) = p` and `for Point(x, y) in ps`, which name the fields
 - a `match` that leaves something out says what, however deep:
-  `` `match` does not cover `(.green, .blue)` ``
+  `` `match` does not cover `(.green, .blue)` ``; and an arm that those before
+  it leave nothing for is an error too
+- a `BigInt` as a pattern: `match n { 0n => ..., 1n => ..., _ => ... }`
+- a tuple or a struct taken apart where a closure is given it:
+  `pairs.map { ((a, b)) in a * b }`, `ps.map { (Point(x, y)) in x - y }`
 - a literal of one byte, `'a'`, `'\t'` or `'\x9f'`, is a `Byte` where
   one is wanted, and a pattern of one: `b == 'a'`,
   `match b { '\n' => ..., _ => ... }`

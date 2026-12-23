@@ -1,0 +1,4 @@
+enum Color { .red, .green }
+let name(c:Color):Bytes {
+  match c { .red => 'red', .green => 'green', _ => 'other' }
+}

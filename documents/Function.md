@@ -65,7 +65,8 @@ let main() {
 | `{ x, y in body }`           | of `x` and `y`, their types from where it stands |
 | `{ (x:T, y:U):R in body }`   | of `x` and `y`, with the types stated            |
 | `{ (x, y) in body }`         | the first again: any of the types may be left out |
-| `{ body }`                   | of `$0`, `$1`..., as many as `body` uses         |
+| `{ ((a, b), c) in body }`    | of a tuple and `c`, the tuple [taken apart](#a-parameter-taken-apart) |
+| `{ body }`                   | of `$0`, `$1`... as many as `body` uses         |
 | `{ () in body }`             | of nothing, said outright                        |
 
 Types that are not written come from where the closure is used: the type
@@ -99,6 +100,39 @@ let main() {
 3: 9
 4: [0, 1, 4, 9]
 ```
+
+### A parameter taken apart
+
+A parameter of a closure that is a tuple may name its members, in parentheses
+of their own, and one that is a struct its fields, as they are named after
+`let`. The parentheses around the parameters are written too: `{ (a, b) in
+... }` takes two values, and `{ ((a, b)) in ... }` one tuple of two.
+
+```typescript
+struct Point { .x:I64, .y:I64 }
+
+let main() {
+  let stock = [("apple", 3), ("pear", 5)]
+  say("0: ", stock.map { ((name, n)) in `${n} of ${name}` })
+  say("1: ", stock.reduce(0) { (sum, (_, n)) in sum + n })
+  say("2: ", [Point(1, 2), Point(3, 4)].map { (Point(x, y)) in x * y })
+  let less = { ((a, b):(I64, I64), by:I64):I64 in a - b - by }
+  say("3: ", less((9, 2), 3))
+}
+```
+
+```text
+0: ["3 of apple", "5 of pear"]
+1: 8
+2: [2, 12]
+3: 4
+```
+
+- `_` in place of a name takes none, and parentheses nest.
+- Its type, where it has to be written, comes after the whole.
+- It is not a `var`, has no default value and is not variadic.
+- A function declared with its name does not take one: write
+  `let (a, b) = pair` in its body.
 
 ## A closure after the call
 

@@ -1,0 +1,1 @@
+err_constructor_none_alias.tsugi:2:18: error: `Row` has no constructor: `[a, b]` makes one

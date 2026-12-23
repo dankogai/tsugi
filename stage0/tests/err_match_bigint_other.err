@@ -1,0 +1,1 @@
+err_match_bigint_other.tsugi:1:33: error: BigInt pattern cannot match Int64

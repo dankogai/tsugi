@@ -33,7 +33,8 @@ let main() {
   digits as it takes, with `_` between digits. `1.5n` and `1e9n` are
   errors.
 - A minus sign is not part of it: `-42n` is `-` applied to `42n`.
-- It is no pattern of a `match` and no end of a range.
+- It is a pattern of a `match`, `3n` or `-3n`, and so is `3` where a `BigInt`
+  is matched. Such a `match` needs a catch-all arm. It is no end of a range.
 
 ## Arithmetic
 

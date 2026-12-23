@@ -1,0 +1,4 @@
+// The fields make one only if they are of the types asked for.
+trait Counted { let ::(count:I64):Self }
+struct Other { .count:Bytes }
+extend Other:Counted {}

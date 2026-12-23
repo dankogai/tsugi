@@ -1,0 +1,1 @@
+err_constructor_trait_type.tsugi:3:30: error: `(count:)` must be `let ::(count:Int64):Other` to implement `Counted`

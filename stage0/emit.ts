@@ -3490,6 +3490,11 @@ export function emit(program: Program, info: Info): string {
             "(br_if " + next + " (i64.ne " + get(v, t) + " (i64.const " +
             p.text + ")))",
           ];
+        case "big":
+          return [
+            "(br_if " + next + " (i32.eqz " +
+            identical(t, get(v, t), expr(p.value), p.pos) + "))",
+          ];
         case "str":
           return [
             "(br_if " + next + " (i32.eqz (call " + helper(t, "eq") + " " +

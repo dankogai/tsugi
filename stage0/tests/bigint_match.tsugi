@@ -1,0 +1,48 @@
+// A BigInt is matched by the numbers it may be: `3n`, `-3n`, one of as
+// many digits as it takes, and `3`, which is `3n` where one is matched.
+let name(n:BigInt):Bytes {
+  match n {
+    0 => 'zero'
+    1n => 'one'
+    -1n => 'minus one'
+    007n => 'seven'
+    123456789012345678901234567890 => 'long'
+    -123456789012345678901234567890n => 'minus long'
+    1000000000000000000n => 'nineteen digits'
+    _ if n > 0n => 'more'
+    _ => 'less'
+  }
+}
+
+// Inside a tuple, a struct and an optional.
+struct Pair { .n:BigInt, .on:Bool }
+let place(p:(BigInt, Bool)):I64 {
+  match p {
+    (1n, true) => 1,
+    (1n, _) => 2,
+    (_, true) => 3,
+    (_, false) => 4,
+  }
+}
+let deep(p:Pair?):I64 {
+  match p {
+    .some(Pair(n: 2n, on: true)) => 1,
+    .some(Pair(2, _)) => 2,
+    .some(_) => 3,
+    nil => 4,
+  }
+}
+
+let main() {
+  let long = 123456789012345678901234567890n
+  for n in [0n, 1n, -1n, 7n, long, -long, 1000000000000000000n, 5n, -5n] {
+    say(name(n))
+  }
+  say(name(long + 1n - 1n), ' ', name(3n - 2n))
+  say(place((1n, true)), place((1n, false)), place((2n, true)),
+    place((0n, false)))
+  say(deep(Pair(2n, true)), deep(Pair(2n, false)), deep(Pair(3n, true)),
+    deep(nil))
+  if let 3n = 1n + 2n { say('three') }
+  if let 4n = 1n + 2n { say('four') } else { say('not four') }
+}

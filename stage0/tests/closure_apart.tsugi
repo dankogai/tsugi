@@ -1,0 +1,32 @@
+// A closure's parameters in parentheses may be a tuple's members, or a
+// struct before the names of its fields, as they may be after `let`.
+struct Point { .x:I64, .y:I64 }
+
+let main() {
+  let pairs = [(1, 2), (3, 4)]
+  say(pairs.map { ((a, b)) in a * b })
+  say(pairs.reduce(0) { (sum, (a, b)) in sum + a * b })
+  say(pairs.filter({ ((_, b)) in b > 2 }))
+  let points = [Point(1, 2), Point(3, 4)]
+  say(points.map { (Point(x, y)) in x - y })
+  say(points.map { (Point(y: up, x: along)) in along * 10 + up })
+  // As deep as they go, and beside other parameters.
+  say([(1, (2, Point(3, 4)))].map { ((a, (_, Point(x, y)))) in a + x + y })
+  let both = { ((a, b), n, Point(x, _)) in (a + b) * n + x }
+  say(both((1, 2), 3, Point(4, 5)))
+  // With the types, of all or of one, and of what is returned.
+  let less = { ((a, b):(I64, I64), c:I64):I64 in a - b - c }
+  say(less((9, 2), 3))
+  let f:((I64, Bytes)):Bytes = { ((n, s)) in s ++ n.toText().bytes }
+  say(f((7, 'n')))
+  // The names are the closure's own, which a variable inside may hide.
+  let a = 100
+  say(pairs.map { ((a, b)) in
+    let b = b * 2
+    a + b
+  }, a)
+  // Two of them share `_`, and one inside another keeps its names apart.
+  say({ ((a, _), (_, b)) in a * b }((2, 3), (4, 5)))
+  let nested = { ((a, b)) in { ((c, d)) in a * c + b * d } }
+  say(nested((1, 2))((3, 4)))
+}

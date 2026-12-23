@@ -2624,3 +2624,16 @@ what the tour says of `T` and `T()`.
 some ninety small programs run through both compilers found nothing wrong but
 in what they were told: `Link(...)` for `x^`, a hidden field of `Promise`, and
 of `Bytes(3)` the choices of a union. "Fix the messages".
+
+"Should we consider deleting stale releases?" No, was the answer: they cost
+nothing, and a program may need an old one. And then, of everything that had
+been put off for being larger or for asking programs to change: "Let's get all
+the issues you listed fixed, including **Larger:** and **Better kept for
+0.5.0**. Yes. we are going for 0.5.0!!" So a trait asks for a constructor, a
+closure takes a tuple apart, `3n` is a pattern, and an arm that is never reached
+is an error. The last found four such arms in tsugi's own tests. `FloatingPoint`
+was to ask for `isNaN` and the three beside it, at the price of every type that
+implements it; but they follow from what it asks for already, by the sign of `x`
+and of `x - x`, so it gives them, and nobody pays. On the way it came out that
+in `eval` two equal `BigInt`s were not `===`, and that a `300` could wait
+forever for a `U8`.

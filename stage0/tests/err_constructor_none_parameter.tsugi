@@ -1,0 +1,1 @@
+let make<T>(x:T):T { T(3) }

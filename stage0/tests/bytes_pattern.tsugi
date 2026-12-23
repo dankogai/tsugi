@@ -78,7 +78,7 @@ let main() {
   let words = ['on', 'off', 'x']
   say(words.map({ match $0 { 'on' => 1, 'off' => 0, _ => -1 } }))
   // Arms are tried in order, so the first that is equal is taken.
-  say(match 'twice' { 'twice' => 1, 'twice' => 2, _ => 0 })
+  say(match 'twice' { 'twice' if words.count > 1 => 1, 'twice' => 2, _ => 0 })
   // In what is evaluated as the program runs.
   var w = World()
   show(var w, 'let pick(s:Bytes):I64 { match s { \'on\' => 1, _ => 0 } }')

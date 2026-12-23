@@ -1,0 +1,1 @@
+err_match_never_literal.tsugi:2:36: error: this arm is never reached: those before it take all it fits

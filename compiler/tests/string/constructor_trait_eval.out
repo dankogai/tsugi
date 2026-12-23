@@ -1,0 +1,2 @@
+ok((Plain(count: 3), Double(size: 6)))
+err("3:1: this extension lacks `let ::(count:Int64):Other`, which `Counted` asks for")

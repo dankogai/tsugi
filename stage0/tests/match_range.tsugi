@@ -3,7 +3,6 @@ let sign(n:I64):Bytes {
     ..<0 => 'negative'
     0 => 'zero'
     1... => 'positive'
-    _ => 'none'
   }
 }
 
@@ -21,7 +20,6 @@ let size(b:U8):Bytes {
   match b {
     0...127 => 'low'
     128... => 'high'
-    _ => 'none'
   }
 }
 

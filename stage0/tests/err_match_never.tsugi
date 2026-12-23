@@ -1,0 +1,8 @@
+// An arm that the ones before it leave nothing for is a mistake.
+let name(n:I64):Bytes {
+  match n {
+    0...9 => 'digit'
+    5 => 'five'
+    _ => 'more'
+  }
+}

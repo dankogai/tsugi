@@ -1,0 +1,1 @@
+err_constructor_trait_default.tsugi:1:34: error: a trait asks for no default values: the function that keeps the promise may give them

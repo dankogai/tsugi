@@ -1,0 +1,4 @@
+// A field that nothing is given for needs a default.
+trait Counted { let ::(count:I64):Self }
+struct Other { .count:I64, .size:I64 }
+extend Other:Counted {}

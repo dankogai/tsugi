@@ -1,0 +1,1 @@
+err_match_bigint_open.tsugi:1:26: error: `match` on BigInt needs a catch-all arm

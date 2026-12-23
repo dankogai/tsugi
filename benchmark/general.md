@@ -150,28 +150,27 @@ way took.
 
 | Task | C | tsugi in wasmtime | tsugi in V8 | Swift | Go | Rust | JS | Python | Ruby | Perl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| fib | 118 ms | 2.3x | 1.0x | 1.3x | 1.1x | 1.0x | 3.2x | 26x | 28x | 123x |
-| nbody | 46 ms | 3.7x | 1.8x | 2.4x | 1.1x | 0.5x | 1.6x | 79x | 133x | 161x |
-| binarytrees | 287 ms | 0.4x | 0.2x | 1.8x | 0.6x | 1.2x | 0.4x | 7.4x | 6.5x | 14x |
-| sort | 89 ms | 3.0x | 1.6x | 1.2x | 0.8x | 0.1x | 4.5x | 6.3x | 2.6x | 4.4x |
-| wordcount | 45 ms | 7.4x | 7.5x | 10x | 2.0x | 1.3x | 9.8x | 39x | 33x | 33x |
-| json | 241 ms | 2.1x | 1.2x | 4.3x | 1.8x | 0.7x | 0.4x | 3.8x | 1.7x | 37x |
-| sieve | 198 ms | 2.3x | 1.7x | 1.8x | 1.0x | 1.0x | 1.3x | 1.1x | 25x | 66x |
-| spectralnorm | 46 ms | 3.8x | 1.7x | 1.2x | 1.0x | 0.7x | 1.6x | 81x | 99x | 175x |
-| mandelbrot | 56 ms | 1.1x | 1.1x | 1.0x | 1.0x | 1.0x | 1.1x | 102x | 53x | 67x |
-| fannkuch | 147 ms | 2.5x | 1.4x | 1.2x | 1.1x | 1.1x | 1.4x | 23x | 53x | 63x |
-| stringbuild | 52 ms | 1.7x | 1.4x | 1.0x | 0.5x | 0.3x | 2.3x | 4.1x | 3.8x | 3.1x |
-| regex | 72 ms | 1.5x | 0.7x | 3.4x | 1.3x | 1.0x | 0.3x | 2.4x | 1.7x | 1.9x |
+| fib | 120 ms | 2.3x | 1.0x | 1.3x | 1.1x | 1.0x | 3.2x | 25x | 28x | 121x |
+| nbody | 48 ms | 3.7x | 1.8x | 2.3x | 1.1x | 0.6x | 1.5x | 75x | 128x | 154x |
+| binarytrees | 289 ms | 0.4x | 0.1x | 1.8x | 0.6x | 1.2x | 0.4x | 7.3x | 6.5x | 14x |
+| sort | 91 ms | 3.1x | 1.5x | 1.2x | 0.8x | 0.2x | 4.2x | 6.1x | 2.6x | 4.3x |
+| wordcount | 46 ms | 7.4x | 7.2x | 9.6x | 2.0x | 1.3x | 8.7x | 36x | 32x | 32x |
+| json | 224 ms | 2.2x | 1.2x | 4.3x | 1.7x | 0.7x | 0.4x | 3.7x | 1.6x | 36x |
+| sieve | 208 ms | 2.2x | 1.6x | 1.8x | 1.1x | 1.0x | 1.3x | 0.9x | 24x | 64x |
+| spectralnorm | 49 ms | 3.5x | 1.6x | 1.0x | 1.0x | 0.8x | 1.5x | 79x | 94x | 166x |
+| mandelbrot | 58 ms | 1.1x | 1.1x | 1.0x | 1.0x | 1.0x | 1.1x | 100x | 52x | 65x |
+| fannkuch | 149 ms | 2.4x | 1.4x | 1.2x | 1.1x | 1.1x | 1.4x | 22x | 52x | 62x |
+| stringbuild | 51 ms | 1.7x | 1.4x | 1.0x | 0.5x | 0.3x | 2.2x | 3.9x | 3.6x | 3.0x |
+| regex | 74 ms | 1.4x | 0.7x | 3.4x | 1.3x | 1.0x | 0.3x | 2.3x | 1.7x | 1.9x |
 
-Starting a program that does nothing: 3.53 ms C, 4.52 ms tsugi in
-wasmtime, 0.12 ms tsugi in V8, 3.25 ms Swift, 4.36 ms Go, 4.08 ms Rust,
-30 ms JS, 13 ms Python, 33 ms Ruby, 48 ms Perl.
+Starting a program that does nothing: 1.88 ms C, 4.52 ms tsugi in
+wasmtime, 0.12 ms tsugi in V8, 1.94 ms Swift, 2.63 ms Go, 2.42 ms Rust,
+29 ms JS, 13 ms Python, 33 ms Ruby, 48 ms Perl.
 
 Measured on an Apple M1 with:
 
 - C: Apple clang version 21.0.0 (clang-2100.5.3.3)
-- tsugi in wasmtime: tsugi 0.4.2 (1c96ef7 and maps, JSON and a heap of
-  1 GiB made faster), wasmtime 51.0.0
+- tsugi in wasmtime: tsugi 0.5.0, just before its release, wasmtime 51.0.0
 - tsugi in V8: Deno 2.9.9 (V8 15.8.62.23-rusty)
 - Swift: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
 - Go: go version go1.27.5 darwin/arm64
@@ -182,20 +181,9 @@ Measured on an Apple M1 with:
   [arm64-darwin25]
 - Perl: Perl v5.44.0
 
-C, tsugi, Ruby and Perl were timed in a run of their own, after `json`
-was made faster; Swift, JS and Python are of the run before, and Go and
-Rust of one of their own. Each time is divided by C's in its own run,
-and C's times were within a tenth of one run and the next. C and tsugi
-were timed at `wordcount` again after `m[k] = (m[k] ?? 0) + 1` was made
-to look for `k` once, at `fannkuch` after `a[i] = v` in a loop was
-made to ask no more whether anything else holds `a`, at `nbody` after
-`a[k].f = v` was made to ask no more of `a` and `a[k]` either, at
-`sort` after a lambda given to core was made to be called by name, at
-`wordcount` after a count found was put in place, at `regex` after a
-search was made to try only where a match can begin, and at
-`stringbuild` after a number's decimal digits were made to be written
-by the runtime, and at `json` and `sieve` after an array of Bool, Byte
-or a smaller integer was made to keep each in as few bytes as hold it.
+All of them were timed in one run. The table before it was put together from
+several, with tsugi 0.4.2, and no number of tsugi's is more than 0.3 from what
+it was there.
 
 Times of one run and the next differ by as much as a fifth: an earlier
 run had `fib` at 150 ms in C and 540 ms in wasmtime. V8 runs every task
@@ -222,14 +210,14 @@ runs between them, and 2.6 otherwise.
   `sieve` from 4.2 to 3.4; in V8 `fib` from 2.2 to 1.0, as fast as C,
   and `spectralnorm` from 2.3 to 1.7. The compiler is 1.4% larger and
   builds itself as fast.
-- In V8, tsugi is as fast as C at calls, `fib`, and 1.6 times at `sort`,
+- In V8, tsugi is as fast as C at calls, `fib`, and 1.5 times at `sort`,
   faster than Node at both: its types are known before it runs. In
-  wasmtime it is 2.3 and 3.0 times. `sort` was 1.9 and 7.2 until core's
+  wasmtime it is 2.3 and 3.1 times. `sort` was 1.9 and 7.2 until core's
   sort, given the default `{ $0 < $1 }`, was made to call it by name
   rather than through its closure, 2 * 10^7 times: wasmtime took longer
   over those calls than over all the rest.
 - `nbody` is 1.8 times C's time in V8 and 3.7 in wasmtime, where JS is
-  1.6, Swift 2.4 and Go 1.1. Each body is a struct, a value, in an array
+  1.5, Swift 2.3 and Go 1.1. Each body is a struct, a value, in an array
   of the collector's, and each `bodies[i].vx -= ...` goes through both.
   It was 6.3 and 22 until that took fewer calls: it was six, making the
   array and the Body ones that nothing else holds and getting the Body
@@ -239,14 +227,14 @@ runs between them, and 2.6 otherwise.
   once before the loop over `j`, and `bodies[j]` once for the three
   statements that change it, none by a call; and `.sqrt()` was made
   the instruction it is.
-- `binarytrees` is where tsugi is fastest of all, at half C's time in
-  wasmtime and a fifth in V8. It makes half as many objects, see above,
+- `binarytrees` is where tsugi is fastest of all, at 0.4 of C's time in
+  wasmtime and 0.1 in V8. It makes half as many objects, see above,
   and a collector that drops a young tree all at once costs less than
   `malloc` and `free` a node at a time. A tree of a `recursive struct`
   with two optional children, which makes every node as the others do,
   takes 0.37 s in wasmtime, 1.3 times C's.
-- `wordcount` is 7.5 times C's time in V8 and 7.4 in wasmtime, where
-  Node is 9.8 and Swift 10, Go 2.0 and Rust 1.3. It was 11 and 39 until
+- `wordcount` is 7.2 times C's time in V8 and 7.4 in wasmtime, where
+  Node is 8.7 and Swift 9.6, Go 2.0 and Rust 1.3. It was 11 and 39 until
   `Bytes.splitted` and `joined` were made faster. `splitted` looked for
   each separator with `findFrom`, which gave an optional for each piece
   and compared a byte at a time through a function: 0.98 s in wasmtime
@@ -267,7 +255,7 @@ runs between them, and 2.6 otherwise.
   and splitting them out again, each piece an array of its own, which
   wasmtime takes some 5 ns to make: no one thing costs much more than
   another.
-- `json` is 2.1 times C's time in V8, half of Swift's 4.3, and 4.8 in
+- `json` is 1.2 times C's time in V8, where Swift is 4.3, and 2.2 in
   wasmtime. It was 7.4 and 36 until a float as text was made faster.
   Each was written by the long way, of exact decimal digits of 2^e
   multiplied out in limbs, some 3 microseconds for `1.0` too, and the
@@ -298,20 +286,20 @@ runs between them, and 2.6 otherwise.
   digits or fewer is read without cutting it out and reading it the
   long way; and `true`, `false`, `null`, `Infinity` and `NaN` are no
   longer made for each number to be compared with. The run makes 0.9
-  GiB now, which needs no collection: 1.2 and 2.1.
+  GiB now, which needs no collection: 1.2 and 2.2 now.
 - At floats in loops tsugi is as fast as JS: `mandelbrot` 1.1 times
-  C's time in both engines, as Node is, and `spectralnorm` 1.7 in V8 and
-  3.8 in wasmtime, where Node is 1.6. `spectralnorm` calls `a(i, j)`
+  C's time in both engines, as Node is, and `spectralnorm` 1.6 in V8 and
+  3.5 in wasmtime, where Node is 1.5. `spectralnorm` calls `a(i, j)`
   4 * 10^7 times, which works out the element with integer `+` and `*`,
   and wasmtime makes a call of each.
 - `fannkuch`, small arrays read and written in place, is 1.4 times C's
-  time in V8, as Node is, where Swift is 1.2, and 2.5 in wasmtime. It
+  time in V8, as Node is, where Swift is 1.2, and 2.4 in wasmtime. It
   was 2.1 and 5.7 until `a[i] = v` was put in place, not a call of the
   runtime's, and a loop that only indexes a local Array was made to ask
   once, before it, whether anything else holds it, not at each
   `a[i] = v`. That test, and the copy it may make, kept wasmtime from
   keeping the array where it was from one write to the next.
-- `sieve` is 1.7 times C's time in V8 and 2.3 in wasmtime. It was 4.8
+- `sieve` is 1.6 times C's time in V8 and 2.2 in wasmtime. It was 4.8
   and 23 until `for` over a stride was made faster:
   `for j in (i * i ..< n).stride(by: i)` called the stride's iterator, a
   closure, for each integer, and took 6.06 s in wasmtime. A stride of
@@ -321,7 +309,7 @@ runs between them, and 2.6 otherwise.
   Python is as fast as C here: its slices cross out in loops of C's
   own.
 - `stringbuild` is 1.4 times C's time in V8 and 1.7 in wasmtime, where
-  Swift is as fast as C and Node 2.3. Each number is made `Text`, and
+  Swift is as fast as C and Node 2.2. Each number is made `Text`, and
   its Bytes are put after the rest by `++=`. That made new Bytes of the
   whole each time, and 400,000 numbers took 24 s, until a variable given
   more by `++=` was made to keep room at the end of its bytes to grow
@@ -330,7 +318,7 @@ runs between them, and 2.6 otherwise.
   rather than pushed one by one into an array, each after a call that
   divides, and the array reversed and copied; and digits with no sign
   or prefix to go before them were no longer copied again.
-- `regex` is 0.7 times C's time in V8 and 1.5 in wasmtime, where Swift's
+- `regex` is 0.7 times C's time in V8 and 1.4 in wasmtime, where Swift's
   `Regex` is 3.4. tsugi's `RegExp` backtracks and in its default mode
   reads characters, not bytes. It was 4.2 and 8.2 until a search was
   made to try only where the first byte is one that a match can begin
@@ -339,8 +327,8 @@ runs between them, and 2.6 otherwise.
   units begins made for each search; and to make no new arrays for each
   place it tries. Node, whose engine compiles a pattern to machine code,
   takes a third of the time of C with `regex.h`.
-- Go takes from half of C's time to twice it, and Rust from a tenth to
-  1.3 times. Rust's `sort_unstable` takes a tenth of the time of C's
+- Go takes from half of C's time to twice it, and Rust from a fifth to
+  1.3 times. Rust's `sort_unstable` takes a fifth of the time of C's
   `qsort`, which calls a function to compare each pair; its `nbody` and
   `json` are faster than C's too. Both build a string in less time than
   C, whose buffer is grown by `realloc`, and Go makes trees in less, as
@@ -355,15 +343,15 @@ runs between them, and 2.6 otherwise.
   `wordcount` 2.1, 0.68 and 0.51; `binarytrees` 0.23, 0.17 and 0.17. A
   program that makes little takes 23 MB rather than 10.
 - Starting a program costs wasmtime 5 ms and V8, in the process that is
-  already running, a ninth of a millisecond. Node takes 30 ms, Python
+  already running, a ninth of a millisecond. Node takes 29 ms, Python
   13, Ruby 33 and Perl 48 to start, which the times above leave out.
-- Python is 1.1 to 102 times C's time; its own JSON, sort, slices and
+- Python is 0.9 to 100 times C's time; its own JSON, sort, slices and
   `re` are C, which is why those are its nearest.
-- Ruby is 1.7 to 133 times C's time, and Perl 1.9 to 175. Where the
+- Ruby is 1.6 to 128 times C's time, and Perl 1.9 to 166. Where the
   work is the library's, written in C, they are near C and faster than
-  tsugi in wasmtime: Ruby's `json` 1.7 and `sort` 2.6; at `regex`, 1.7
-  and 1.9, they are near it, and at `stringbuild`, 3.8 and 3.1, slower.
+  tsugi in wasmtime: Ruby's `json` 1.6 and `sort` 2.6; at `regex`, 1.7
+  and 1.9, they are near it, and at `stringbuild`, 3.6 and 3.0, slower.
   Where it is the
   language's own, calls and arithmetic, they are as slow as Python or
-  slower: Ruby 28 at `fib` and 133 at `nbody`, Perl 123 and 161. Perl's
-  `JSON::PP`, written in Perl, takes 37 times C's time.
+  slower: Ruby 28 at `fib` and 128 at `nbody`, Perl 121 and 154. Perl's
+  `JSON::PP`, written in Perl, takes 36 times C's time.

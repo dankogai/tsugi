@@ -1,0 +1,7 @@
+Plain(count: 3) Double(size: 6) Past(end: 103) dot line(3)
+Plain(count: 5) Double(size: 10) Past(end: 105)
+Full(xs: [], count: 3, step: 2) Full(xs: [], count: 5, step: 2)
+Plain(count: 5) Double(size: 10) line(5)
+some(Half(n: 2)) nil some(Any1(even: 5))
+ok(Little(small: 50)) ok(Tiny(n: 5)) err('too large')
+Crate(times: 3, value: 'abc')

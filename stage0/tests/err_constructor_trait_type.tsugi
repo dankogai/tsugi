@@ -1,0 +1,3 @@
+trait Counted { let ::(count:I64):Self }
+struct Other { .size:I64 }
+extend Other:Counted { let ::(count:Bytes):Self { Self { size: 0 } } }

@@ -373,6 +373,7 @@ requirement = ( "let" | "var" ) "." label [ typeParams ] params
               [ ":" type ] end
             | "let" [ "::" ] label [ typeParams ] params [ ":" type ] end
             | "let" "::" operatorName params [ ":" type ] end
+            | "let" "::" [ typeParams ] params ":" type end
             | ( "let" | "var" ) "." label ":" type end
             | "let" "::" label ":" type end
             | ( "let" | "var" ) subscriptHead end ;
@@ -565,8 +566,9 @@ staticName  = label | operatorName ;
 ```ebnf
 closure     = "{" [ closureHead "in" ] { item } "}" ;
 closureHead = commas1( [ "var" | "let" ] lowerName )
-            | "(" commas( [ "var" | "let" ] lowerName | param ) ")"
+            | "(" commas( [ "var" | "let" ] lowerName | param | apart ) ")"
               [ ":" type ] ;
+apart       = names [ ":" type ] ;    (* of more than one name *)
 if          = "if" [ ( "let" | "var" ) pattern "=" ] expr block
               [ "else" ( if | block ) ] ;
 while       = "while" [ ( "let" | "var" ) pattern "=" ] expr block ;
@@ -593,6 +595,7 @@ pattern     = "_"
             | [ qualifier ] upperName "(" commas( [ label ":" ] pattern ) ")"
             | "nil" | "true" | "false"
             | int [ ( "..." | "..<" ) int | "..." ]
+            | [ "-" ] bigLit
             | ( "..." | "..<" ) ( int | bytesLit )
             | bytesLit [ ( "..." | "..<" ) bytesLit | "..." ]
             | textLit
@@ -606,6 +609,7 @@ int         = [ "-" ] intLit ;
   `Point(x: 0)`. The fields of either are named all or none.
 - `1...9`, `..<0` and `10...` are ranges of integers, and `'a'...'z'` one of
   bytes, whose `Bytes` literals are one byte each.
+- `3n` matches a `BigInt`, and so does `3` where one is matched.
 - `'yes'` matches `Bytes`, or the one `Byte` it is, and `"yes"` a `Text`.
 
 See [union.md](union.md#taking-one-apart) and the

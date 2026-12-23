@@ -1,0 +1,1 @@
+err_closure_apart_default.tsugi:1:43: error: a parameter that is taken apart has no default value and is not variadic

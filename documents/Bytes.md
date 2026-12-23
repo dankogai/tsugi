@@ -500,8 +500,8 @@ let main() {
   [escapes](#escapes) a literal takes anywhere.
 - A `match` on `Bytes` always needs a catch-all arm, `_` or a name: no
   list of literals has every `Bytes` in it.
-- Arms are tried in order, each compared in turn, so of two that are
-  equal the first is taken.
+- Arms are tried in order, each compared in turn. A second one that is equal
+  to one before it is never reached, which is an error.
 - It nests, in a tuple's pattern or a choice's, and `if let` takes it as
   it takes any pattern.
 - What is matched says what a literal of one byte is: on a `Byte` it is

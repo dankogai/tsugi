@@ -5,11 +5,55 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## 0.4.8, not released yet
+## 0.5.0, not released yet
 
-No program has to be changed.
+A program has to be changed only if it has one of these, which are errors now:
+
+- an arm of a `match` that is never reached, because the arms before it take
+  all that it fits. Delete it; or put it before them, if it was meant to be
+  taken.
+- an integer in a pattern that is not of the type matched, as `300` for a
+  `U8`, which nothing could be. Delete that arm.
+- an extension of its own of `FloatingPoint` that gives `isNaN`, `isInfinite`,
+  `isFinite` or `isZero`, which every `FloatingPoint` now has. Delete those.
+
+### Added
+
+- **A trait may ask for a constructor**, `let ::(count:I64):Self`, which may
+  also return a `Self?` or a `Result<Self, E>`. A generic function makes a value
+  of its type parameter with it, `T(count: 3)`, and what the trait's own
+  extension gives does so with `Self(count: 3)`. A struct whose fields have
+  the names asked for, and defaults if there are more, keeps the promise with
+  an empty extension.
+- **A closure takes a tuple or a struct apart** where it is given one:
+  `pairs.map { ((a, b)) in a * b }`, `points.map { (Point(x, y)) in x - y }`,
+  and beside other parameters, `{ (sum, (a, b)) in sum + a * b }`.
+- **A `BigInt` in a pattern**: `match n { 0n => ..., -3n => ..., _ => ... }`,
+  and `3` where one is matched is `3n`.
+- **Every `FloatingPoint` has `isNaN`, `isInfinite`, `isFinite` and `isZero`**,
+  so that a generic function can ask. A type of a program's own that
+  implements the trait has them without a change to it.
+
+### Changed
+
+- **An arm of a `match` that is never reached is an error**: "this arm is never
+  reached: those before it take all it fits". It looks as deep as the patterns
+  do: after `(1, _)` and `(_, true)` the arm `(1, true)` is one. An arm with a
+  guard takes nothing for certain, so what is after it may be the same.
+- An integer in a pattern that is not of the type matched is an error, as an end
+  of a range has been: "integer literal is out of range for UInt8". It had
+  been a pattern that nothing fits.
 
 ### Fixed
+
+- `===` of two `BigInt`s in what [`eval`](documents/World.md) evaluates is
+  whether they are the same number. It had been `false` but for one and the
+  same value.
+- What makes a value of a type may be followed by `?`: `Even(4)?.n`, where a
+  constructor returns a `Self?`. It had been taken for the name of a type.
+- `Array(3)`, `Unit(3)` and `Row(3)`, of an alias of an array, are told what
+  makes one: "`Array` has no constructor: `[a, b]` makes one". They had been
+  told of the choices of a union.
 
 - What the compiler says of a type written for a value tells better how to
   make one: `` `x^` `` of `Link`, `` `a...b` `` of `Range` and

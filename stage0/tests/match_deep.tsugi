@@ -58,7 +58,6 @@ let byte(a:Byte, b:Bool):Bytes {
     (_, false) => 'no',
     (..<'a', _) => 'before',
     ('b'..., _) => 'after',
-    ('a', true) => 'never',
   }
 }
 

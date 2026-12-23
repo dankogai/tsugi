@@ -1,0 +1,1 @@
+err_constructor_trait_more.tsugi:4:1: error: this extension lacks `let ::(count:Int64):Other`, which `Counted` asks for

@@ -1,0 +1,1 @@
+let main() { say({ ((a, b), a) in a + b }((1, 2), 3)) }

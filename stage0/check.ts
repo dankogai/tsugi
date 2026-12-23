@@ -12,6 +12,7 @@ import {
   type Arm,
   bare,
   bareNil,
+  bigPattern,
   bind,
   BOOL,
   BYTE,
@@ -31,6 +32,7 @@ import {
   INT_TYPES,
   intRange,
   isInteger,
+  isMaker,
   isSelfNamed,
   isTupleName,
   type Module,
@@ -788,8 +790,10 @@ function asked(
   }
   const head = wanted.self ? "." : "::";
   if (wanted.prop) return "let " + head + short + ":" + showType(want.ret);
+  const maker = isMaker(short);
   const all = want.params.map((t, i) =>
-    (want.vars?.[i] ? "var " : "") + showType(t)
+    (maker ? wanted.names![i] + ":" : "") + (want.vars?.[i] ? "var " : "") +
+    showType(t)
   );
   const last = want.params.at(-1);
   if (wanted.variadic && last?.k === "array") {
@@ -797,7 +801,8 @@ function asked(
   }
   if (wanted.self) all.shift();
   const r = want.ret.k === "unit" ? "" : ":" + showType(want.ret);
-  return (wanted.changes ? "var" : "let") + " " + head + short + own + "(" +
+  return (wanted.changes ? "var" : "let") + " " + head +
+    (maker ? "" : short) + own + "(" +
     all.join(", ") + ")" + r;
 }
 
@@ -931,7 +936,8 @@ function memberKind(short: string): string {
 
 // Whether a function that returns a `ret` makes a value of the type `head`:
 // returns one, or one that may be missing or have failed.
-function made(ret: Type, head: string): Type | undefined {
+// A `head` that is none is that of a `Self` that a trait does not know.
+function made(ret: Type, head: string | undefined): Type | undefined {
   const r = opened(ret);
   if (typeHead(r) === head) return r;
   if (r.k !== "adt") return undefined;
@@ -940,16 +946,37 @@ function made(ret: Type, head: string): Type | undefined {
   return typeHead(of) === head ? of : undefined;
 }
 
+// An integer pattern, or an end of a range one, `text`, which must be an
+// integer of `t`.
+function patternEnd(
+  pos: Pos,
+  text: string | undefined,
+  t: Type,
+): bigint | undefined {
+  if (text === undefined) return undefined;
+  const n = BigInt(text);
+  const [least, most] = intRange(t);
+  if (n < least || n > most) {
+    fail(
+      pos,
+      t.k === "sized"
+        ? "integer literal is out of range for " + showType(t)
+        : "integer literal too large",
+    );
+  }
+  return n;
+}
+
 // Fails unless the constructor `m` of `target`, `shown`, returns one and has
 // a name for everything it takes.
 function makerFits(
-  m: FnDecl,
+  m: { pos: Pos; params: Param[] },
   params: Type[],
   ret: Type,
   target: Type,
   shown: string,
 ) {
-  const of = made(ret, typeHead(target)!);
+  const of = made(ret, typeHead(target));
   if (of === undefined || showType(of) !== showType(target)) {
     fail(
       m.pos,
@@ -969,6 +996,15 @@ function makerFits(
       fail(p.pos, "a constructor changes none of the caller's variables");
     }
   }
+}
+
+// Whether `names` are those of fields of the struct `adt`, whose place no
+// constructor takes, and every other field has a default.
+function filled(adt: AdtInfo | undefined, names: string[]): boolean {
+  const fields = adt?.fields;
+  return fields !== undefined && adt!.instead === undefined &&
+    names.every((n) => fields.some((f) => f.name === n)) &&
+    fields.every((f) => names.includes(f.name) || f.default !== undefined);
 }
 
 // What a call by names may give, and what it must.
@@ -2100,6 +2136,7 @@ export function check(program: Program): Info {
           }
         }
       }
+      if (isMaker(m.name)) makerFits(m, params, ret, self, d.short);
       info.fns.set(full, {
         tparams: ["Self", ...names],
         bounds: [[d.name], ...outer.map((): string[] => [])].concat(
@@ -2421,7 +2458,8 @@ export function check(program: Program): Info {
         if (wanted === undefined && !extra && !given) {
           fail(
             m.pos,
-            "`" + d.trait.name + "` has no function `" + m.short + "`" +
+            "`" + d.trait.name + "` has no " +
+              (m.maker ? "constructor" : "function") + " `" + m.short + "`" +
               renamed(m.short, (n) => info.fns.has(trait + "::" + n)),
           );
         }
@@ -2791,8 +2829,81 @@ export function check(program: Program): Info {
         r.impl.methods.set(name, full);
         continue;
       }
-      // A field is a property that is read, and one that is set.
       const adt = info.adts.get(r.head);
+      if (own === undefined && isMaker(name) && filled(adt, wanted.names!)) {
+        // The fields of a struct make one as a constructor would that has
+        // their names. The checker goes by the signature, not by the types
+        // written here.
+        const env = bind(adt!.params, mine);
+        for (const [n, short] of wanted.names!.entries()) {
+          const ty = subst(
+            adt!.fields!.find((f) => f.name === short)!.ty,
+            env,
+          );
+          if (!unify(ty, want.params[n])) {
+            fail(
+              r.pos,
+              "the field `" + short + "` of `" + r.shown + "` is " +
+                showType(ty) + ", and `" + written + "` asks for " +
+                showType(want.params[n]),
+            );
+          }
+        }
+        const pos = r.pos;
+        const self: TypeExpr = { k: "name", pos, name: "Self", args: [] };
+        const params = wanted.names!.map((name): Param => ({
+          name,
+          pos,
+          ty: self,
+          mut: false,
+        }));
+        const fields = params.map(({ name }): FieldInit => ({
+          name,
+          pos,
+          value: { k: "var", pos, name },
+        }));
+        const value: Expr = { k: "record", pos, name: "Self", fields };
+        // It may be missing or have failed, as far as the trait knows.
+        const given = opened(want.ret);
+        const choice = typeHead(given) === r.head
+          ? undefined
+          : given.k === "adt" && given.name === "core.Result"
+          ? "ok"
+          : "some";
+        const tail: Expr = choice === undefined ? value : {
+          k: "ctor",
+          pos,
+          name: choice,
+          args: [value],
+          std: true,
+        };
+        const hidden = r.head + "%" + r.trait + "::" + name;
+        info.fns.set(hidden, {
+          tparams: r.impl.tparams,
+          bounds: r.impl.bounds,
+          boundArgs: r.impl.boundArgs,
+          params: want.params,
+          ret: want.ret,
+          self: false,
+          names: wanted.names,
+          owner: r.target,
+        });
+        const from = info.local.get(r.trait);
+        if (from !== undefined) info.local.set(hidden, from);
+        program.fns.push({
+          name: hidden,
+          short: name,
+          mod: r.d.mod,
+          pos,
+          tparams: r.d.tparams,
+          params,
+          body: { k: "block", pos, stmts: [], tail },
+          selfTy: r.target,
+        });
+        r.impl.methods.set(name, hidden);
+        continue;
+      }
+      // A field is a property that is read, and one that is set.
       const field = adt?.fields?.find((f) => f.name === read);
       if (
         own === undefined && field !== undefined && adt !== undefined &&
@@ -2967,7 +3078,9 @@ export function check(program: Program): Info {
       fail(
         r.pos,
         "this extension lacks `" +
-          (subscript ? asked(name, wanted, want, settable) : name) +
+          (subscript || isMaker(name)
+            ? asked(name, wanted, want, settable)
+            : name) +
           "`, which `" +
           written + "` asks for",
       );
@@ -4424,6 +4537,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Byte, is `Float64(x)`: that name is put in its place.
   function plainly(e: Expr & { k: "ctor" }) {
     if (isSelf(e)) {
+      // Of any type that has the trait, what the trait asks for makes one.
+      if (selfType?.k === "param" && makerOf(e) !== undefined) return;
       const t = ownType(e.pos);
       if (t.k !== "adt") {
         e.name = t.k === "array" ? "Array" : showType(t);
@@ -4494,7 +4609,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   ): string | undefined {
     const makes = (how: string) => "`" + how + "` makes one";
     const called = makes(name + "(...)");
-    if (e.mod === undefined && sig.tparams.includes(e.name)) return undefined;
+    if (e.mod === undefined && sig.tparams.includes(e.name)) {
+      return makersOf(e).length > 0 ? called : undefined;
+    }
     const named = typeMade(e);
     const alias = info.aliases.get(named);
     const t = alias === undefined ? undefined : aliasType(info, alias);
@@ -4514,7 +4631,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const adt = info.adts.get(full);
     if (adt === undefined) {
       if (e.name === "Array") return makes("[a, b]");
-      return e.name === "Unit" ? undefined : called;
+      return e.name === "Unit" ? "`()` is one" : called;
     }
     if (adt.fields !== undefined || info.makers.has(full)) return called;
     if (alias !== undefined) return undefined;
@@ -4524,14 +4641,27 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       : "`" + choice + "` is one";
   }
 
-  // The names that each call which makes a `head` gives its values by,
-  // `(hex:)`: those of its constructors, and for a type that is built in
+  // The full names of the constructors of the type that `e` is to make: of
+  // a type parameter, those its traits ask for.
+  function makersOf(e: Expr & { k: "ctor" }): string[] {
+    if (e.std || e.of !== undefined || e.name === "") return [];
+    const i = e.mod === undefined ? sig.tparams.indexOf(e.name) : -1;
+    if (i >= 0) {
+      return sig.bounds[i].flatMap((t) =>
+        info.traits.get(t)!.methods.filter(isMaker).map((m) => t + "::" + m)
+      );
+    }
+    const head = headMade(e);
+    return head === undefined ? [] : info.makers.get(head) ?? [];
+  }
+
+  // The names that each call which makes what `e` is to be gives its values
+  // by, `(hex:)`: those of its constructors, and for a type that is built in
   // those of its functions `from...` too, `Bytes::fromHex(hex:)`.
-  function waysToMake(head: string): string[] {
-    const ways = (info.makers.get(head) ?? []).map((m) =>
-      m.slice(head.length + 2)
-    );
-    if (info.adts.has(head)) return ways;
+  function waysToMake(e: Expr & { k: "ctor" }): string[] {
+    const ways = makersOf(e).map((m) => m.slice(m.lastIndexOf("::") + 2));
+    const head = headMade(e);
+    if (head === undefined || info.adts.has(head)) return ways;
     const froms: string[] = [];
     for (const [full, sig] of info.fns) {
       const names = sig.names ?? [];
@@ -4617,9 +4747,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function makerOf(e: Expr & { k: "ctor" }): string | undefined {
     const labels = e.labels ?? [];
     if (labels.length !== e.args.length || labels.includes("")) return;
+    const all = makersOf(e);
+    if (all.length === 0) return undefined;
     const head = headMade(e);
-    const all = head === undefined ? undefined : info.makers.get(head);
-    if (head === undefined || all === undefined) return undefined;
     const asks = all.map((name) => asksOf(info.fns.get(name)!));
     const fits = asks.findIndex((a) =>
       labels.every((l) => a.all.includes(l)) &&
@@ -4627,7 +4757,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     );
     if (fits >= 0) return all[fits];
     if (labels.length === 0) return undefined;
-    const adt = info.adts.get(head);
+    const adt = head === undefined ? undefined : info.adts.get(head);
     const field = adt?.fields?.some((f) => f.name === labels[0]) === true;
     if (field ? !adt!.instead : info.fns.has(head + "::" + fromOf(labels[0]))) {
       return undefined;
@@ -7664,13 +7794,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             );
           }
           notTrait(info, mod, e.mod, e.name, e.pos);
-          const head = headMade(e);
-          const ways = head === undefined ? [] : waysToMake(head);
+          const ways = waysToMake(e);
           if (ways.length > 0) {
             fail(
               e.pos,
               "no constructor of `" + e.name + "` takes this: it has " +
                 ways.map((w) => "`" + w + "`").join(", "),
+            );
+          }
+          const head = headMade(e);
+          if (
+            typeWritten({ ...e, bare: true }) !== undefined &&
+            (head === undefined || !info.adts.has(head))
+          ) {
+            // A type that no call makes: `Array`, `Unit`, a `T`.
+            const how = howMade(e, e.name);
+            fail(
+              e.pos,
+              "`" + e.name + "` has no constructor" +
+                (how === undefined || how.includes("(...)") ? "" : ": " + how),
             );
           }
           fail(
@@ -9331,7 +9473,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         return;
       }
+      case "big":
+        if (!unify(ty, BIG)) {
+          fail(p.pos, "BigInt pattern cannot match " + showType(ty));
+        }
+        expr(p.value);
+        return;
       case "int":
+        if (!p.byte && isBig(opened(ty))) {
+          // Where a BigInt is matched, `3` is `3n`.
+          Object.assign(p, bigPattern(p.pos, p.text));
+          pattern(p, ty, seen);
+          return;
+        }
         if (p.byte) {
           if (!unify(ty, BYTE)) {
             fail(p.pos, "Byte pattern cannot match " + showType(ty));
@@ -9341,6 +9495,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (opened(ty).k !== "sized" && !unify(ty, INT)) {
           fail(p.pos, "integer pattern cannot match " + showType(ty));
         }
+        patternEnd(p.pos, p.text, opened(ty));
         return;
       case "range": {
         if (p.byte) {
@@ -9359,22 +9514,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(p.pos, "range pattern cannot match " + showType(ty));
         }
         // The ends must be of the type, and have an integer between them.
-        const [least, most] = intRange(opened(ty));
-        const end = (text: string | undefined, or: bigint) => {
-          if (text === undefined) return or;
-          const n = BigInt(text);
-          if (n < least || n > most) {
-            fail(
-              p.pos,
-              t.k === "sized"
-                ? "integer literal is out of range for " + showType(t)
-                : "integer literal too large",
-            );
-          }
-          return n;
-        };
-        const lo = end(p.lo, least);
-        const hi = end(p.hi, most);
+        const [least, most] = intRange(t);
+        const lo = patternEnd(p.pos, p.lo, t) ?? least;
+        const hi = patternEnd(p.pos, p.hi, t) ?? most;
         if (lo > (p.closed ? hi : hi - 1n)) {
           fail(p.pos, "the range `" + rangeText(p) + "` matches nothing");
         }
@@ -9565,30 +9707,50 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // Fails unless the arms fit every value of `ty`, and names a value that
-  // none of them fits.
+  // none of them fits; or if an arm fits only what those before it do.
   function exhaustive(pos: Pos, arms: Arm[], ty: Type) {
     const steps = { left: MATCH_STEPS };
     // An arm with a guard may not be taken, whatever its pattern fits.
     const sure = arms.filter((a) => a.guard === undefined);
-    const lacking = missing(sure.map((a) => [a.pat]), [ty], pos, steps);
-    if (lacking === undefined) return;
-    const but = sure.length < arms.length
-      ? ": an arm with an `if` covers nothing"
-      : "";
-    if (steps.left < 0 || lacking[0] === "_") {
-      fail(pos, "`match` on " + showType(ty) + " needs a catch-all arm" + but);
+    const any: Pattern = { k: "wild", pos };
+    const lacking = missing(sure.map((a) => [a.pat]), [ty], [any], pos, steps);
+    if (lacking !== undefined) {
+      const but = sure.length < arms.length
+        ? ": an arm with an `if` covers nothing"
+        : "";
+      if (steps.left < 0 || lacking[0] === "_") {
+        fail(
+          pos,
+          "`match` on " + showType(ty) + " needs a catch-all arm" + but,
+        );
+      }
+      fail(pos, "`match` does not cover `" + lacking[0] + "`" + but);
     }
-    fail(pos, "`match` does not cover `" + lacking[0] + "`" + but);
+    const before: Pattern[][] = [];
+    for (const a of arms) {
+      if (a.own && before.length > 0) {
+        const steps = { left: MATCH_STEPS };
+        if (missing(before, [ty], [a.pat], pos, steps) === undefined) {
+          fail(
+            a.pat.pos,
+            "this arm is never reached: those before it take all it fits",
+          );
+        }
+      }
+      if (a.guard === undefined) before.push([a.pat]);
+    }
   }
 
-  // Values of the types `tys`, one of each and as patterns, that together
-  // fit no row of patterns, or undefined if there are none. The first
-  // column is split by what its patterns ask, and the rows that are left
-  // for each part are looked at without it. This can take time that grows
-  // as a power of the rows: when no `steps` are left, any value will do.
+  // Values of the types `tys`, one of each and as patterns, that `of`, a
+  // row of patterns, fits and none of `rows` does, or undefined if there
+  // are none. The first column is split by what its patterns ask, and the
+  // rows that are left for each part are looked at without it. This can
+  // take time that grows as a power of the rows: when no `steps` are left,
+  // any value will do.
   function missing(
     rows: Pattern[][],
     tys: Type[],
+    of: Pattern[],
     pos: Pos,
     steps: { left: number },
   ): string[] | undefined {
@@ -9598,22 +9760,33 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (rows.some((r) => r.every(fitsAll))) return undefined;
     const ty = opened(tys[0]);
     const rest = tys.slice(1);
-    const head = rows.find((r) => !nameOnly(r[0]))?.[0];
-    // The rows that look at `n` parts of the first value, `parts` of each,
-    // in place of it; one that does not fit has none.
-    const split = (n: number, parts: (p: Pattern) => Pattern[] | undefined) => {
-      const out: Pattern[][] = [];
-      for (const r of rows) {
+    const head = [of, ...rows].find((r) => !nameOnly(r[0]))?.[0];
+    // What is missing of the first values that have `parts`, patterns of
+    // the types `types`: the rows look at those in place of the first value,
+    // and one that does not fit has none.
+    const within = (
+      types: Type[],
+      parts: (p: Pattern) => Pattern[] | undefined,
+    ) => {
+      const inside = (r: Pattern[]) => {
         const args = nameOnly(r[0])
-          ? Array.from({ length: n }, (): Pattern => ({ k: "wild", pos }))
+          ? types.map((): Pattern => ({ k: "wild", pos }))
           : parts(r[0]);
-        if (args !== undefined) out.push([...args, ...r.slice(1)]);
-      }
-      return out;
+        return args === undefined ? [] : [[...args, ...r.slice(1)]];
+      };
+      const [mine] = inside(of);
+      if (mine === undefined) return undefined;
+      const all = [...types, ...rest];
+      return missing(rows.flatMap(inside), all, mine, pos, steps);
     };
-    if (head === undefined || head.k === "str") {
-      // No list of literals has every Text or all Bytes in it.
-      const found = missing(split(0, () => undefined), rest, pos, steps);
+    if (head === undefined || head.k === "str" || head.k === "big") {
+      // No list of literals has every Text, all Bytes or every BigInt in
+      // it: one that is none of them is looked for, unless `of` is one.
+      const same = (p: Pattern) =>
+        p.k === "str"
+          ? of[0].k === "str" && p.value === of[0].value
+          : p.k === "big" && of[0].k === "big" && p.text === of[0].text;
+      const found = within([], (p) => same(p) ? [] : undefined);
       return found && ["_", ...found];
     }
     if (head.k === "tuple") {
@@ -9622,11 +9795,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const { name, args } = ty as Type & { k: "adt" };
       const adt = info.adts.get(name)!;
       const env = bind(adt.params, args);
-      const found = missing(
-        split(n, (p) => p.k === "tuple" ? p.args : undefined),
-        [...adt.fields!.map((f) => subst(f.ty, env)), ...rest],
-        pos,
-        steps,
+      const found = within(
+        adt.fields!.map((f) => subst(f.ty, env)),
+        (p) => p.k === "tuple" ? p.args : undefined,
       );
       return found && [
         isTupleName(name)
@@ -9641,14 +9812,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const env = bind(adt.params, args);
       for (const c of adt.ctors) {
         const n = c.fields.length;
-        const found = missing(
-          split(
-            n,
-            (p) => p.k === "ctor" && p.ctor === c.name ? p.args : undefined,
-          ),
-          [...c.fields.map((f) => subst(f, env)), ...rest],
-          pos,
-          steps,
+        const found = within(
+          c.fields.map((f) => subst(f, env)),
+          (p) => p.k === "ctor" && p.ctor === c.name ? p.args : undefined,
         );
         if (found !== undefined) {
           return [choiceShown(c, found.slice(0, n)), ...found.slice(n)];
@@ -9658,11 +9824,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     if (head.k === "bool") {
       for (const v of [true, false]) {
-        const found = missing(
-          split(0, (p) => p.k === "bool" && p.value === v ? [] : undefined),
-          rest,
-          pos,
-          steps,
+        const found = within(
+          [],
+          (p) => p.k === "bool" && p.value === v ? [] : undefined,
         );
         if (found !== undefined) return [String(v), ...found];
       }
@@ -9682,7 +9846,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       ];
     };
     const starts = [least];
-    for (const r of rows) {
+    for (const r of [of, ...rows]) {
       const [lo, hi] = spanOf(r[0]);
       if (lo > least && lo <= most) starts.push(lo);
       if (hi >= least && hi < most) starts.push(hi + 1n);
@@ -9691,14 +9855,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const ranged = rows.some((r) => r[0].k === "range");
     for (const [i, n] of starts.entries()) {
       if (i > 0 && n === starts[i - 1]) continue;
-      let bare = true;
-      const fits = split(0, (p) => {
+      const [from, to] = spanOf(of[0]);
+      if (n < from || n > to) continue;
+      const at = (p: Pattern) => {
         const [lo, hi] = spanOf(p);
-        if (n < lo || n > hi) return undefined;
-        bare = false;
-        return [];
-      });
-      const found = missing(fits, rest, pos, steps);
+        return lo <= n && n <= hi;
+      };
+      const bare = !rows.some((r) => !nameOnly(r[0]) && at(r[0]));
+      const found = within([], (p) => at(p) ? [] : undefined);
       if (found !== undefined) {
         const shown = byte ? byteText(Number(n)) : String(n);
         return [bare && !ranged ? "_" : shown, ...found];

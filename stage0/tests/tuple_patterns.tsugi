@@ -23,7 +23,6 @@ let area(s:(Bytes, Shape)):I64 {
   match s {
     (_, .dot) => 0,
     (_, .box(w, h)) => w * h,
-    _ => -1,
   }
 }
 

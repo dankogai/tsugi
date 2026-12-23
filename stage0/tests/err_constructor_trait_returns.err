@@ -1,0 +1,1 @@
+err_constructor_trait_returns.tsugi:1:23: error: a constructor of `Counted` returns a `Self`, a `Self?` or a `Result` of one, not Int64

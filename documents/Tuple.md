@@ -81,6 +81,8 @@ let main() {
   side is worked out whole before anything is assigned, so
   `(x, y) = (y, x)` swaps `x` and `y`.
 - `for (a, b) in xs` takes each tuple of an array apart.
+- `{ ((a, b)) in a + b }` takes apart the tuple that a closure
+  [is given](Function.md#a-parameter-taken-apart).
 
 ## Patterns
 

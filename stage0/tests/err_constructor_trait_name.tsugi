@@ -1,0 +1,2 @@
+trait Counted { let ::(count:I64):Self }
+let make<T:Counted>():T { T(size: 3) }

@@ -1,0 +1,10 @@
+// An arm with a guard leaves what it fits to the ones after it, and is
+// itself never reached where those before it have no guard.
+let name(n:I64):I64 {
+  match n {
+    3 if n > 9 => 1,
+    3 => 2,
+    3 if n > 1 => 3,
+    _ => 4,
+  }
+}

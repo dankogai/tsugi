@@ -217,6 +217,10 @@ let main() {
   for one that the trait asks for with as many:
   [generic functions](#generic-functions).
 
+- A trait may ask for a [constructor](struct.md#one-that-a-trait-asks-for),
+  `let ::(n:I64):Self`, which the fields of a struct meet if they have the
+  names.
+
 ## Bounds
 
 A type parameter followed by `: Trait` takes only types that implement

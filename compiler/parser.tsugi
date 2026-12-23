@@ -551,8 +551,8 @@ let typeLike(e:ast.Expr):Bool {
   match e.node {
     .writtenType => true,
     .optionalExpr => true,
-    .ctorExpr(name: name, args: args, std: std) => {
-      if !std { return true }
+    .ctorExpr(name: name, args: args, std: std, bare: bare) => {
+      if !std { return bare }
       for a in args { if !typeLike(a) { return false } }
       name != 'nil'
     }
@@ -1688,10 +1688,38 @@ extend Parser {
       ))
     }
     var params:[ast.LambdaParam] = []
+    // The parameters that are taken apart, by the names they are given.
+    var apart:[(Names, Bytes)] = []
     var ret:ast.TypeExpr? = nil
     if .isOp('(') {
       params = .list('(', ')', {
+        let word = .tok().pos
         let mut = .paramWord()
+        if .atParts(0) {
+          // `{ ((a, b), c) in ... }` names the members of a tuple, and
+          // `{ (Point(x, y)) in ... }` the fields of a struct.
+          if mut {
+            ast.fail(word, 'a parameter that is taken apart is not a `var`')
+          }
+          let to = .names()
+          let name = '%t' ++ .temps.toText().bytes
+          .temps += 1
+          apart.push((to, name))
+          let ann = if .accept(':') { Option.some(.typeExpr()) } else { nil }
+          if .isOp('=') || .isOp('...') {
+            ast.fail(
+              .tok().pos,
+              'a parameter that is taken apart has no default value and is ' ++
+                'not variadic',
+            )
+          }
+          return ast.LambdaParam {
+            name: name,
+            pos: to.pos,
+            ann: ann,
+            mut: mut,
+          }
+        }
         let p = .expect(.lower, 'a parameter name')
         if !.accept(':') {
           if .isOp('=') {
@@ -1741,9 +1769,31 @@ extend Parser {
       }
     }
     .kw('in')
+    // Each name is of one parameter, whether that is taken apart or not.
+    if apart.count > 0 {
+      var seen:[Bytes] = []
+      for p in params {
+        var to = Names.one(pos: p.pos, name: p.name)
+        for a in apart { if a.1 == p.name { to = a.0 } }
+        for (at, name) in to.wanted() {
+          if ast.has(seen, name) {
+            ast.fail(at, 'parameter `' ++ name ++ '` is defined twice')
+          }
+          seen.push(name)
+        }
+      }
+    }
     .closures.push(-2)
     var body = .blockFrom(pos)
     .closures.pop()
+    if apart.count > 0 {
+      var stmts:[ast.Stmt] = []
+      for a in apart {
+        let from = expression(a.0.pos, .varExpr(name: a.1))
+        .letTuple(a.0, from, nil, false, var stmts)
+      }
+      body = expression(pos, .blockExpr(stmts: stmts, tail: .some(body)))
+    }
     .inAsync = wasAsync
     if isAsync {
       var names:[Bytes] = []
@@ -2016,6 +2066,30 @@ extend Parser {
           params: ps,
           ret: ret,
           takesSelf: takesSelf,
+        })
+        continue
+      }
+      if typed && (.isOp('(') || .isOp('<')) {
+        // `let ::(n:I64):Self` asks for a constructor, which is known by
+        // what its parameters are called.
+        if settable { ast.fail(kw.pos, makerLet) }
+        let pos = .tok().pos
+        let own = .typeParams()
+        let ps = .params(Taker {
+          why: 'a trait asks for no default values: the function that ' ++
+            'keeps the promise may give them',
+        })
+        let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
+        .end()
+        var name = '('
+        for p in ps { name ++= p.name ++ ':' }
+        methods.push(ast.MethodSig {
+          name: name ++ ')',
+          pos: pos,
+          params: ps,
+          ret: ret,
+          takesSelf: false,
+          tparams: own,
         })
         continue
       }
@@ -2742,8 +2816,9 @@ extend Parser {
         if c.fields.count == 0 { same = 'true' }
         let comma = if n > 0 { ', ' } else { '' }
         let mine = chosen(c, 'x')
+        let others = if ctors.count > 1 { ', _ => false }' } else { ' }' }
         equal ++= comma ++ mine ++ ' => match b { ' ++ chosen(c, 'y') ++
-          ' => ' ++ same ++ ', _ => false }'
+          ' => ' ++ same ++ others
         hash ++= comma ++ mine ++ ' => ' ++ mixed(n, xs)
         text ++= comma ++ mine ++ ' => ' ++ if c.fields.count == 0 {
           '\'' ++ ascii(c.name) ++ '\''
@@ -3840,22 +3915,8 @@ extend Parser {
       return expression(pos, .intExpr(text: t.text))
     }
     if t.kind == .bigLit {
-      // `42n` is `BigInt::fromI64(42)`, and one of more digits than an
-      // Int64 is sure to hold is `BigInt::literal` of them.
       .i += 1
-      let small = t.text.count <= 18
-      let callee = expression(pos, .staticExpr(
-        tyName: 'BigInt',
-        mod: nil,
-        name: if small { 'fromI64' } else { 'literal' },
-        namePos: pos,
-        head: 'core.BigInt',
-      ))
-      let digits = expression(
-        pos,
-        if small { .intExpr(text: t.text) } else { .strExpr(value: t.text) },
-      )
-      return expression(pos, .callExpr(callee: callee, args: [digits]))
+      return ast.bigLiteral(pos, t.text)
     }
     if t.kind == .floatLit {
       .i += 1
@@ -4088,7 +4149,7 @@ extend Parser {
         } else {
           .expr()
         }
-        arms.push(ast.Arm { pat: pat, body: body, guard: guard })
+        arms.push(ast.Arm { pat: pat, body: body, guard: guard, own: true })
         // An arm ends at a comma, at the end of its line, or with its block.
         if !.accept(',') && !.newline() && !isBlock(body) { break }
       }
@@ -4460,6 +4521,19 @@ extend Parser {
         pos: pos,
         node: .rangePat(lo: .some(lo), hi: hi, closed: closed, byte: true),
       )
+    }
+    // `3n` or `-3n`.
+    let minus = if .isOp('-') { 1 } else { 0 }
+    if .peek(minus).kind == .bigLit {
+      .i += minus + 1
+      if .isOp('...') || .isOp('..<') {
+        ast.fail(
+          .tok().pos,
+          'a range in a pattern is of integers or `Byte`s, not of `BigInt`s',
+        )
+      }
+      let sign = if minus > 0 { '-' } else { '' }
+      return ast.bigPattern(pos, sign ++ .peek(-1).text)
     }
     if let lo = .patternInt() {
       if !.isOp('...') && !.isOp('..<') {

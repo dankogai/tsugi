@@ -466,6 +466,9 @@ The name of the type makes a value of it. There is no `new`.
   `Name()` one that needs nothing. One returns a `Self`, a `Self?` or a
   `Result<Self, E>`. That one call could be of two of them, or of one and of
   the fields or a function `from...`, is an error where they are declared.
+- A [trait may ask for one](struct.md#one-that-a-trait-asks-for),
+  `let ::(n:I64):Self`, and `T(n: 3)` then makes a value of a type parameter
+  that has the trait.
 - A constructor whose parameters have the names of all the fields takes the
   place of the fields, with labels and without. Only the file that declares the
   struct may have it, and `Name { field: a }` is then for that file alone, and
@@ -1277,6 +1280,9 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Textable {
   // and the rest
   let .f64:Float64; let ::fromF64(x:Float64):Self; let .hex:Text
 }
+extend FloatingPoint {
+  let .isNaN:Bool; let .isInfinite:Bool; let .isFinite:Bool; let .isZero:Bool
+}
 ```
 
 `Arithmetic` is what can be added, subtracted, multiplied and divided:
@@ -1729,6 +1735,7 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | `name`                | anything, and binds it                                    |
 | `var name`            | anything, and binds it as a `var`                         |
 | `42` `-1`             | that integer, of the type matched                         |
+| `42n` `-1n`           | that `BigInt`; where one is matched, `42` is `42n`        |
 | `1...9` `0..<10`      | an integer of the type matched in that range              |
 | `1...` `...9` `..<10` | likewise, with one end                                    |
 | `true` `false`        | that `Bool`                                               |
@@ -1744,9 +1751,10 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | `.choice` `.choice(p, q)` | that choice, if its fields fit the sub-patterns       |
 | `.choice(field: p)`   | that choice, if the named fields fit; others are not looked at |
 
-The ends of a range pattern are integer literals, `-` before them or
-not, of the type matched: `0...300` cannot match a `U8`. A range that has
-no integer in it, as `5...1` and `0..<0` have not, is an error.
+An integer in a pattern, and an end of a range pattern, is a literal, `-`
+before it or not, of the type matched: neither `300` nor `0...300` can match
+a `U8`. A range that has no integer in it, as `5...1` and `0..<0` have not,
+is an error, and there is none of `BigInt`s.
 
 A `Bytes` literal in a pattern is what the type matched makes it. On
 `Bytes`, and where nothing says what is matched, it matches the `Bytes`
@@ -1771,6 +1779,10 @@ one that is not names a value left out, as a pattern that would take it:
 where an arm has a literal, something other than that. If all that can be
 said is `_`, the error asks for a catch-all arm, `_` or a name.
 
+An arm that is never reached is an error as well: one whose pattern fits only
+what the arms before it, those without a guard, take already. So `5` is after
+`0...9`, a second `.none`, and `_` after arms that cover everything.
+
 An arm may have a guard, `pattern if cond => body`. It is taken if its pattern
 fits and `cond`, a `Bool` that may use the names the pattern binds, is true;
 if not, the arms after it are tried. `cond` is worked out only when the
@@ -1782,12 +1794,13 @@ out: `..<0`, `0` and `1...` cover an `Int64`, and `...127` and `128...` a
 `U8`. If they leave some out and one of them is a range, the error names the
 least: `` `match` does not cover `0` ``. `Byte`s are the same, by their
 numbers: `..<'\x80'` and `'\x80'...` cover them. No list of literals covers
-`Bytes` or a `Text`.
+`Bytes`, a `Text` or a `BigInt`.
 
 The work this takes can grow as a power of the number of arms. A `match` that
 would take too much of it, which no ordinary one does, is asked for a
 catch-all arm, whether it needs one or not. How much is too much is the same
-on every machine, and a catch-all arm is always seen.
+on every machine, and a catch-all arm is always seen. That an arm is never
+reached goes untold where telling it would take too much.
 
 A choice with named fields can also be matched with a pattern for each
 field in the order declared, or as `.choice` alone, which looks at none.

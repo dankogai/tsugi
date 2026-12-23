@@ -1,0 +1,1 @@
+trait Counted { var ::(count:I64):Self }

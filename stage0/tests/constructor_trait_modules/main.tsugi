@@ -1,0 +1,20 @@
+use { Made, Open, Shut, make, More } from './made.tsugi'
+extend Open:Made {}
+struct Mine { .n:I64 }
+extend Mine:Made {}
+extend Mine:More {}
+struct Gen<T> { .n:I64, .xs:[T] = [] }
+extend Gen<T>:Made { }
+let two<T:More>(a:I64, t:T):I64 { let u:T = make(a); let v = T(n: a); u.n + v.up(5).n + t.n }
+enum C { .red, .green }
+extend C:Made { let ::(n:I64):Self { n == 0 ? .red : .green } }
+extend I64:Made { let ::(n:I64):Self { n } }
+let main() {
+  let o:Open = make(1)
+  let s:Shut = make(2)
+  let m:Mine = make(3)
+  let g:Gen<Bytes> = make(4)
+  let c:C = make(1)
+  let i:I64 = make(7)
+  say(o, s, m, g, c, i, two(3, m), I64(n: 3))
+}

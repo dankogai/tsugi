@@ -98,6 +98,8 @@ export function dump(program: Program): string {
         );
       case "int":
         return line(depth, head + " " + p.text + (p.byte ? " byte" : ""));
+      case "big":
+        return line(depth, head + " " + p.text);
       case "str":
         return line(depth, head + " " + hex(p.value));
       case "range":

@@ -1,0 +1,28 @@
+// In what is evaluated as the program runs, where `===` of BigInts is of
+// the numbers as well.
+let show(r:Result<Value, Text>) { say(r) }
+
+let main() {
+  show(eval("""
+match 3n { 0 => 0, 3n => 1, _ => 2 }
+"""))
+  show(eval("""
+let f(n:BigInt):I64 {
+  match n {
+    0 => 0
+    -12n => 1
+    123456789012345678901234567890n => 2
+    -123456789012345678901234567890n => 3
+    _ => 4
+  }
+}
+let long = 123456789012345678901234567890n
+(f(0n), f(2n - 14n), f(long), f(-long), f(12n), f(long * 2n))
+"""))
+  show(eval("""
+(3n === 1n + 2n, 3n === 4n, -3n === 3n, 0n === 1n - 1n)
+"""))
+  show(eval("""
+match 3n { 3 => 1, 3n => 2, _ => 3 }
+"""))
+}

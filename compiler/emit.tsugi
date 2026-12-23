@@ -4306,6 +4306,10 @@ extend Code {
         out.push('(br_if ' ++ next ++ ' (i64.ne ' ++ localGet(v, t) ++
           ' (i64.const ' ++ text ++ ')))')
       }
+      .bigPat(_, value) => {
+        let same = .identical(t, localGet(v, t), .expr(value), p.pos)
+        out.push('(br_if ' ++ next ++ ' (i32.eqz ' ++ same ++ '))')
+      }
       .strPat(value, text) => {
         // A Text is matched by the Bytes it keeps, its one field.
         let got = if text {

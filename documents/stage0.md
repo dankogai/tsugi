@@ -492,6 +492,9 @@ parameters, `Type::(x:y:)`, or `$Type::x:y:` in wasm's text. `info.makers` lists
 those of each type, `makersApart` stops where a call could be of two, and
 `makerOf` picks one by the labels of `Type(x: a, y: b)`, which becomes a call of
 it. `AdtInfo.instead` is the one that takes the place of a struct's fields.
+One that a trait asks for is `Trait::(x:y:)`, and `makersOf` finds it by the
+bounds of a type parameter. Where the fields of a struct keep the promise, the
+checker writes a hidden function that fills them, `Type%Trait::(x:y:)`.
 
 A property, `let .name:Type { body }`, is a function of `self` marked as one, and
 reading `value.name` is rewritten into a call of it. A `var` property's
@@ -610,6 +613,12 @@ ask, by choice, by `Bool`, by the spans of integers, and the rows left for
 each part are looked at again, with what is inside the choice as columns in
 its place. A row of nothing but names ends the search there. It ends as well,
 asking for a catch-all arm, after 100,000 rows. An arm with a guard is no row.
+
+An arm that is never reached is found in the same way: it is one for which
+there is no value that its pattern fits and none of the rows before it does.
+What `missing` looks for is so always a value that one row fits, `_` for the
+first of the two. Only the arms that a program writes in a `match` are asked,
+and not those that the compiler makes of an `if let` or an `a?.b`.
 
 ## The emitter
 

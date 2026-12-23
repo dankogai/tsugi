@@ -1,0 +1,88 @@
+// A trait may ask for a constructor, by the names of what it is given and
+// their types: what is generic then makes a value of the type.
+trait Counted { let ::(count:I64):Self }
+
+let make<T:Counted>(n:I64):T { T(count: n) }
+
+// The fields of a struct that have the names make one.
+struct Plain { .count:I64 }
+extend Plain:Counted {}
+
+// If it has more, each needs a default.
+struct Full<T> { .xs:[T] = [], .count:I64, .step:I64 = 2 }
+extend Full<T>:Counted {}
+
+// The extension may have its own, which is the type's from then on.
+struct Double { .size:I64 }
+extend Double:Counted {
+  let ::(count:I64):Self { Self { size: count * 2 } }
+}
+
+// Or the type has one already.
+struct Past { .end:I64 }
+extend Past { let ::(count:I64):Self { Self { end: count + 100 } } }
+extend Past:Counted {}
+
+// A choice of a union has no such fields, so it needs one.
+union Shape { .dot, .line(I64) }
+extend Shape:Counted {
+  let ::(count:I64):Self { if count == 0 { .dot } else { .line(count) } }
+}
+
+// What a trait gives may make one too, by the name `Self`.
+extend Counted {
+  let .next(n:I64):Self { Self(count: n + 1) }
+}
+
+// It may be missing, or have failed, and then so may any; and one with
+// more than one name and a type parameter of the trait's.
+trait Even { let ::(even:I64):Self? }
+trait Small { let ::(small:I64):Result<Self, Bytes> }
+trait Boxed<T> { let ::(value:T, times:I64):Self }
+
+struct Half { .n:I64 }
+extend Half:Even {
+  let ::(even:I64):Self? {
+    if even % 2 == 0 { Self { n: even / 2 } } else { nil }
+  }
+}
+struct Any1 { .even:I64 }
+extend Any1:Even {}
+struct Little { .small:I64 }
+extend Little:Small {}
+struct Tiny { .n:I64 }
+extend Tiny:Small {
+  let ::(small:I64):Result<Self, Bytes> {
+    if small < 10 { .ok(Self { n: small }) } else { .err('too large') }
+  }
+}
+struct Crate<T> { .times:I64, .value:T }
+extend Crate<T>:Boxed<T> {}
+
+let halved<T:Even>(n:I64):T? { T(even: n) }
+let little<T:Small>(n:I64):Result<T, Bytes> { T(small: n) }
+let crated<B:Boxed<Bytes>>(s:Bytes):B { B(value: s, times: s.count) }
+
+let main() {
+  let plain:Plain = make(3)
+  let double:Double = make(3)
+  let past:Past = make(3)
+  let dot:Shape = make(0)
+  let line:Shape = make(3)
+  say(plain, ' ', double, ' ', past, ' ', dot, ' ', line)
+  say(plain.next(4), ' ', double.next(4), ' ', past.next(4))
+  let full:Full<Bytes> = make(3)
+  say(full, ' ', full.next(4))
+  // By the name of the type as well.
+  say(Plain(count: 5), ' ', Double(count: 5), ' ', Shape(count: 5))
+  let two:Half? = halved(4)
+  let none:Half? = halved(5)
+  let any:Any1? = halved(5)
+  say(two, ' ', none, ' ', any)
+  let a:Result<Little, Bytes> = little(50)
+  let b:Result<Tiny, Bytes> = little(5)
+  let c:Result<Tiny, Bytes> = little(50)
+  say(a, ' ', b, ' ', c)
+  let crate:Crate<Bytes> = crated('abc')
+  say(crate)
+}

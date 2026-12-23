@@ -1,0 +1,1 @@
+err_constructor_trait_field.tsugi:4:1: error: the field `count` of `Other` is Bytes, and `Counted` asks for Int64

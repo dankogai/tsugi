@@ -310,6 +310,7 @@ export function rewriteAsync(
             pat: a.pat,
             guard: a.guard === undefined ? undefined : f(a.guard),
             body: f(a.body),
+            own: a.own,
           })),
         };
       case "block":
@@ -971,6 +972,7 @@ export function rewriteAsync(
                   pat: a.pat,
                   guard: a.guard === undefined ? undefined : plain(a.guard),
                   body: arm(a.body, lifted(a.body, sidesOf(e), inner)),
+                  own: a.own,
                 })),
               }),
             ])

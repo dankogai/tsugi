@@ -1,0 +1,1 @@
+err_constructor_hidden_text.tsugi:1:22: error: no constructor of `Text` takes this: `Text(x)` makes one

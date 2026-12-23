@@ -1,0 +1,1 @@
+err_constructor_none_option.tsugi:1:22: error: `Option` has no constructor: `Option.some(...)` makes one

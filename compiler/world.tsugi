@@ -71,7 +71,7 @@ let makeRoom() {
 
 // A program being evaluated a piece at a time. It is made empty, and core
 // is checked the first time it evaluates anything.
-struct World { .state:WorldState^? = nil }
+struct World { ._state:WorldState^? = nil }
 
 extend World {
   // The value of `source`, a piece of tsugi: of its last statement, or `()`
@@ -121,12 +121,12 @@ extend World {
   // Only a JavaScript engine has anything to fetch with.
   let .fetch(source:Text):Promise<Result<[Text], Text>> {
     var has:[Bytes] = []
-    if let s = .state { has = s^.loaded.slice(0, s^.loaded.count) }
+    if let s = ._state { has = s^.loaded.slice(0, s^.loaded.count) }
     fetchLacking(source._bytes, has)
   }
 
   var .started():WorldState^ {
-    if let s = .state { return s }
+    if let s = ._state { return s }
     makeRoom()
     ast.mainFile = 'eval'
     // Core's functions are parsed, and checked, as they are first called.
@@ -141,7 +141,7 @@ extend World {
     var machine = interp.Machine { info: info }
     machine.learn(program.fns)
     let s = WorldState { machine: machine }^
-    .state = .some(s)
+    ._state = .some(s)
     // The World that the program is: this one, as it now is.
     s^.machine.worlds.push(self)
     s
@@ -406,15 +406,15 @@ let keepValue(var g:ast.GlobalDecl) {
 // How many keys each of the checker's tables has had.
 let marks(info:check.Info):[I64] {
   [
-    info.adts.allKeys.count,
-    info.aliases.allKeys.count,
-    info.ctors.allKeys.count,
-    info.fns.allKeys.count,
-    info.globals.allKeys.count,
-    info.traits.allKeys.count,
-    info.impls.allKeys.count,
-    info.conforms.allKeys.count,
-    info.local.allKeys.count,
+    info.adts._allKeys.count,
+    info.aliases._allKeys.count,
+    info.ctors._allKeys.count,
+    info.fns._allKeys.count,
+    info.globals._allKeys.count,
+    info.traits._allKeys.count,
+    info.impls._allKeys.count,
+    info.conforms._allKeys.count,
+    info.local._allKeys.count,
   ]
 }
 
@@ -432,7 +432,7 @@ let forgetAll(var info:check.Info, at:[I64]) {
 
 // Takes out of `m` every key it was given after it had had `mark`.
 let forget<V>(var m:[Bytes:V], mark:I64) {
-  let keys = m.allKeys
+  let keys = m._allKeys
   var i = keys.count - 1
   while i >= mark {
     m.remove(keys[i])

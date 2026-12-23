@@ -3315,7 +3315,7 @@ struct RandomState { .a:U64, .b:U64, .c:U64, .d:U64 }
 // makes the same, on any machine: xoshiro256** by Blackman and Vigna. The
 // copies of a stream share its state, so that what one draws, the others
 // do not draw again.
-struct Random { .state:RandomState^? = nil }
+struct Random { ._state:RandomState^? = nil }
 
 extend Random {
   // A stream of the seed, or, without one, of a seed from the host's random
@@ -3332,7 +3332,7 @@ extend Random {
 
   // The next of its Int64s.
   let .next():I64 {
-    match .state {
+    match ._state {
       .some(r) => xoshiroNext(r),
       nil => randomBits(),
     }
@@ -5295,20 +5295,20 @@ extend Array<T:Hashable>:Hashable {
 
 // Keys to values, kept in the order the keys were first set.
 //
-// Entry i is keys[i], values[i], live[i], which turns false when the
-// entry is removed, and hashes[i], the hash of its key. `slots` is the hash
+// Entry i is _allKeys[i], _allValues[i], _live[i], which turns false when the
+// entry is removed, and _hashes[i], the hash of its key. `_slots` is the hash
 // table: each slot is the number of an entry or -1, and a key is looked for
 // from the slot its hash names onward until an empty slot. At most half the
 // slots are ever taken, so there is always an empty one. Removed entries
 // keep their slots until the table is next rebuilt. A map of `mapSmall`
 // entries or fewer has no table: a key is looked for among the hashes.
 struct Dict<K, V> {
-  .allKeys:[K],
-  .allValues:[V],
-  .live:[Bool],
-  .slots:[I64],
+  ._allKeys:[K],
+  ._allValues:[V],
+  ._live:[Bool],
+  ._slots:[I64],
   .count:I64,
-  .hashes:[I64],
+  ._hashes:[I64],
 }
 
 // The same type by the names that other languages have for it, which
@@ -5326,12 +5326,12 @@ let mapSmall = 8
 
 let mapNew<K, V>():[K:V] {
   Dict {
-    allKeys: [],
-    allValues: [],
-    live: [],
-    slots: [],
+    _allKeys: [],
+    _allValues: [],
+    _live: [],
+    _slots: [],
     count: 0,
-    hashes: [],
+    _hashes: [],
   }
 }
 
@@ -5356,11 +5356,11 @@ let mapFind<K:Hashable, V>(m:[K:V], k:K):I64 {
 
 // The entry holding `k`, whose hash is `h`, or -1.
 let mapFindHashed<K:Hashable, V>(m:[K:V], k:K, h:I64):I64 {
-  let n = m.slots.count
+  let n = m._slots.count
   if n == 0 {
     var e = 0
-    while e < m.allKeys.count {
-      if m.live[e] && m.hashes[e] == h && mapSame(m.allKeys[e], k) {
+    while e < m._allKeys.count {
+      if m._live[e] && m._hashes[e] == h && mapSame(m._allKeys[e], k) {
         return e
       }
       e = e + 1
@@ -5368,58 +5368,58 @@ let mapFindHashed<K:Hashable, V>(m:[K:V], k:K, h:I64):I64 {
     return 0 - 1
   }
   var s = mapSlot(h, n)
-  var e = m.slots[s]
+  var e = m._slots[s]
   while e >= 0 {
-    if m.live[e] && m.hashes[e] == h && mapSame(m.allKeys[e], k) {
+    if m._live[e] && m._hashes[e] == h && mapSame(m._allKeys[e], k) {
       return e
     }
     s = (s + 1) & (n - 1)
-    e = m.slots[s]
+    e = m._slots[s]
   }
   0 - 1
 }
 
 // Gives entry `e`, whose key's hash is `h`, the first free slot.
 let mapPlace<K:Hashable, V>(var m:[K:V], h:I64, e:I64) {
-  let n = m.slots.count
+  let n = m._slots.count
   var s = mapSlot(h, n)
-  while m.slots[s] >= 0 { s = (s + 1) & (n - 1) }
-  m.slots[s] = e
+  while m._slots[s] >= 0 { s = (s + 1) & (n - 1) }
+  m._slots[s] = e
 }
 
 // Drops removed entries and makes a table with room to spare, or none if
 // the map is small. No key is hashed again.
 let mapRebuild<K:Hashable, V>(var m:[K:V]) {
-  if m.count != m.allKeys.count {
-    let keys = m.allKeys
-    let values = m.allValues
-    let live = m.live
-    let hashes = m.hashes
-    m.allKeys = []
-    m.allValues = []
-    m.live = []
-    m.hashes = []
+  if m.count != m._allKeys.count {
+    let keys = m._allKeys
+    let values = m._allValues
+    let live = m._live
+    let hashes = m._hashes
+    m._allKeys = []
+    m._allValues = []
+    m._live = []
+    m._hashes = []
     var i = 0
     while i < keys.count {
       if live[i] {
-        m.allKeys.push(keys[i])
-        m.allValues.push(values[i])
-        m.live.push(true)
-        m.hashes.push(hashes[i])
+        m._allKeys.push(keys[i])
+        m._allValues.push(values[i])
+        m._live.push(true)
+        m._hashes.push(hashes[i])
       }
       i = i + 1
     }
   }
   if m.count < mapSmall {
-    m.slots = []
+    m._slots = []
     return
   }
   var n = 8
   while n < m.count * 4 + 4 { n = n * 2 }
-  m.slots = array(n, { i in 0 - 1 })
+  m._slots = array(n, { i in 0 - 1 })
   var e = 0
   while e < m.count {
-    mapPlace(var m, m.hashes[e], e)
+    mapPlace(var m, m._hashes[e], e)
     e = e + 1
   }
 }
@@ -5434,7 +5434,7 @@ let mapSure<K:Hashable, V>(m:[K:V], k:K):I64 {
 // m[k]
 let mapGet<K:Hashable, V>(m:[K:V], k:K):V? {
   let e = mapFind(m, k)
-  if e < 0 { nil } else { .some(m.allValues[e]) }
+  if e < 0 { nil } else { .some(m._allValues[e]) }
 }
 
 // m[k] = v
@@ -5442,7 +5442,7 @@ let mapSet<K:Hashable, V>(var m:[K:V], k:K, v:V) {
   let h = k.hashValue
   let e = mapFindHashed(m, k, h)
   if e >= 0 {
-    m.allValues[e] = v
+    m._allValues[e] = v
     return
   }
   mapAdd(var m, k, h, v)
@@ -5453,7 +5453,7 @@ let mapSet<K:Hashable, V>(var m:[K:V], k:K, v:V) {
 // that the entry is found once.
 let mapPut<K:Hashable, V>(var m:[K:V], k:K, e:I64, v:V) {
   if e >= 0 {
-    m.allValues[e] = v
+    m._allValues[e] = v
   } else {
     mapAdd(var m, k, k.hashValue, v)
   }
@@ -5461,26 +5461,26 @@ let mapPut<K:Hashable, V>(var m:[K:V], k:K, e:I64, v:V) {
 
 // `m[k]` where `e` is `mapFind(m, k)`.
 let mapValueAt<K, V>(m:[K:V], e:I64):V? {
-  if e < 0 { nil } else { .some(m.allValues[e]) }
+  if e < 0 { nil } else { .some(m._allValues[e]) }
 }
 
 // `m[k] ?? d` where `e` is `mapFind(m, k)`, and `d` is no harm to work out.
 let mapValueOr<K, V>(m:[K:V], e:I64, d:V):V {
-  if e < 0 { d } else { m.allValues[e] }
+  if e < 0 { d } else { m._allValues[e] }
 }
 
 // A new key `k`, whose hash is `h`, given the value `v`.
 let mapAdd<K:Hashable, V>(var m:[K:V], k:K, h:I64, v:V) {
-  let n = m.slots.count
-  if n == 0 && m.allKeys.count >= mapSmall ||
-    n > 0 && (m.allKeys.count + 1) * 2 > n {
+  let n = m._slots.count
+  if n == 0 && m._allKeys.count >= mapSmall ||
+    n > 0 && (m._allKeys.count + 1) * 2 > n {
     mapRebuild(var m)
   }
-  if m.slots.count > 0 { mapPlace(var m, h, m.allKeys.count) }
-  m.allKeys.push(k)
-  m.allValues.push(v)
-  m.live.push(true)
-  m.hashes.push(h)
+  if m._slots.count > 0 { mapPlace(var m, h, m._allKeys.count) }
+  m._allKeys.push(k)
+  m._allValues.push(v)
+  m._live.push(true)
+  m._hashes.push(h)
   m.count = m.count + 1
 }
 
@@ -5494,34 +5494,34 @@ let mapOf<K:Hashable, V>(keys:[K], values:[V]):[K:V] {
   var size = 8
   while size < n * 2 { size = size * 2 }
   var m = Dict {
-    allKeys: keys,
-    allValues: values,
-    live: array(n, { i in true }),
-    slots: if small { [] } else { array(size, { i in 0 - 1 }) },
+    _allKeys: keys,
+    _allValues: values,
+    _live: array(n, { i in true }),
+    _slots: if small { [] } else { array(size, { i in 0 - 1 }) },
     count: n,
-    hashes: array(n, { i in keys[i].hashValue }),
+    _hashes: array(n, { i in keys[i].hashValue }),
   }
   var e = 0
   while e < n {
-    let h = m.hashes[e]
+    let h = m._hashes[e]
     if small {
       var o = 0
       while o < e {
-        if m.hashes[o] == h && mapSame(keys[o], keys[e]) {
+        if m._hashes[o] == h && mapSame(keys[o], keys[e]) {
           return mapOne(keys, values)
         }
         o = o + 1
       }
     } else {
       var s = mapSlot(h, size)
-      while m.slots[s] >= 0 {
-        let o = m.slots[s]
-        if m.hashes[o] == h && mapSame(keys[o], keys[e]) {
+      while m._slots[s] >= 0 {
+        let o = m._slots[s]
+        if m._hashes[o] == h && mapSame(keys[o], keys[e]) {
           return mapOne(keys, values)
         }
         s = (s + 1) & (size - 1)
       }
-      m.slots[s] = e
+      m._slots[s] = e
     }
     e = e + 1
   }
@@ -5538,23 +5538,23 @@ let mapOne<K:Hashable, V>(keys:[K], values:[V]):[K:V] {
 
 // `[...m]`: each entry of `more`, in the place of one with its key.
 let mapSetAll<K:Hashable, V>(var m:[K:V], more:[K:V]) {
-  for i in 0 ..< more.allKeys.count {
-    if more.live[i] { mapSet(var m, more.allKeys[i], more.allValues[i]) }
+  for i in 0 ..< more._allKeys.count {
+    if more._live[i] { mapSet(var m, more._allKeys[i], more._allValues[i]) }
   }
 }
 
 // `a.merge(b, f)`: each entry of `more`, where `f` makes the value of a key
 // that both have.
 let mapMerge<K:Hashable, V>(var m:[K:V], more:[K:V], resolver:(K, V, V):V) {
-  for i in 0 ..< more.allKeys.count {
-    if !more.live[i] { continue }
-    let k = more.allKeys[i]
-    let v = more.allValues[i]
+  for i in 0 ..< more._allKeys.count {
+    if !more._live[i] { continue }
+    let k = more._allKeys[i]
+    let v = more._allValues[i]
     let e = mapFind(m, k)
     if e < 0 {
       mapSet(var m, k, v)
     } else {
-      m.allValues[e] = resolver(k, m.allValues[e], v)
+      m._allValues[e] = resolver(k, m._allValues[e], v)
     }
   }
 }
@@ -5570,9 +5570,9 @@ extend Dict<K:Hashable, V> {
   }
   let ::(infix |>)(lhs:Self, rhs:Self):Self {
     var out = lhs
-    for i in 0 ..< rhs.allKeys.count {
-      if rhs.live[i] && mapFind(out, rhs.allKeys[i]) < 0 {
-        mapSet(var out, rhs.allKeys[i], rhs.allValues[i])
+    for i in 0 ..< rhs._allKeys.count {
+      if rhs._live[i] && mapFind(out, rhs._allKeys[i]) < 0 {
+        mapSet(var out, rhs._allKeys[i], rhs._allValues[i])
       }
     }
     out
@@ -5601,7 +5601,7 @@ extend Dict<K:Hashable, V> {
   var .remove(k:K):Bool {
     let e = mapFind(self, k)
     if e < 0 { return false }
-    .live[e] = false
+    ._live[e] = false
     .count = .count - 1
     true
   }
@@ -5613,18 +5613,18 @@ extend Dict<K, V> {
   let .keys():[K:] {
     var marks:[Bool] = []
     var i = 0
-    while i < .allKeys.count {
+    while i < ._allKeys.count {
       marks.push(true)
       i = i + 1
     }
     Set {
       index: Dict {
-        allKeys: .allKeys,
-        allValues: marks,
-        live: .live,
-        slots: .slots,
+        _allKeys: ._allKeys,
+        _allValues: marks,
+        _live: ._live,
+        _slots: ._slots,
         count: .count,
-        hashes: .hashes,
+        _hashes: ._hashes,
       },
     }
   }
@@ -5633,8 +5633,8 @@ extend Dict<K, V> {
   let ._keys():[K] {
     var out:[K] = []
     var i = 0
-    while i < .allKeys.count {
-      if .live[i] { out.push(.allKeys[i]) }
+    while i < ._allKeys.count {
+      if ._live[i] { out.push(._allKeys[i]) }
       i = i + 1
     }
     out
@@ -5644,8 +5644,8 @@ extend Dict<K, V> {
   let .values():[V] {
     var out:[V] = []
     var i = 0
-    while i < .allKeys.count {
-      if .live[i] { out.push(.allValues[i]) }
+    while i < ._allKeys.count {
+      if ._live[i] { out.push(._allValues[i]) }
       i = i + 1
     }
     out
@@ -5657,10 +5657,10 @@ extend Dict<K, V> {
 extend Dict<K:Hashable, V:Hashable>:Hashable {
   let .hashValue:I64 {
     var h = .count
-    for i in 0 ..< .allKeys.count {
-      if .live[i] {
-        let kv = (.allKeys[i].hashValue &+ 1) &* 0x100000001b3
-        h = h &+ hashScrambled(kv &+ .allValues[i].hashValue)
+    for i in 0 ..< ._allKeys.count {
+      if ._live[i] {
+        let kv = (._allKeys[i].hashValue &+ 1) &* 0x100000001b3
+        h = h &+ hashScrambled(kv &+ ._allValues[i].hashValue)
       }
     }
     h
@@ -5680,10 +5680,10 @@ let hashScrambled(h:I64):I64 {
 extend Dict<K:Hashable, V:Equatable>:Equatable {
   let .equals(b:[K:V]):Bool {
     if .count != b.count { return false }
-    for i in 0 ..< .allKeys.count {
-      if .live[i] {
-        let e = mapFind(b, .allKeys[i])
-        if e < 0 || .allValues[i] != b.allValues[e] { return false }
+    for i in 0 ..< ._allKeys.count {
+      if ._live[i] {
+        let e = mapFind(b, ._allKeys[i])
+        if e < 0 || ._allValues[i] != b._allValues[e] { return false }
       }
     }
     true
@@ -5695,11 +5695,11 @@ extend Dict<K:Textable, V:Textable>:Textable {
     if self.count == 0 { return textOf('[:]') }
     var out = '['
     var i = 0
-    while i < self.allKeys.count {
-      if self.live[i] {
+    while i < self._allKeys.count {
+      if self._live[i] {
         if out.count > 1 { out = out ++ ', ' }
-        out = out ++ quotedKey(self.allKeys[i]) ++ ': ' ++
-          quotedText(self.allValues[i])
+        out = out ++ quotedKey(self._allKeys[i]) ++ ': ' ++
+          quotedText(self._allValues[i])
       }
       i = i + 1
     }
@@ -6396,10 +6396,10 @@ extend Dict<K, V>:Sequence<(key:K, value:V)> {
     let m = self
     var at = [0]
     Iterator({
-      while at[0] < m.allKeys.count && !m.live[at[0]] { at[0] += 1 }
-      if at[0] >= m.allKeys.count { return nil }
+      while at[0] < m._allKeys.count && !m._live[at[0]] { at[0] += 1 }
+      if at[0] >= m._allKeys.count { return nil }
       at[0] += 1
-      .some((key: m.allKeys[at[0] - 1], value: m.allValues[at[0] - 1]))
+      .some((key: m._allKeys[at[0] - 1], value: m._allValues[at[0] - 1]))
     })
   }
 }

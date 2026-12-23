@@ -1,0 +1,1 @@
+let main() { let f = { x in x * x }; say(f(2.5)) }

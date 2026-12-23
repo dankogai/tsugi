@@ -1342,7 +1342,7 @@ between its braces, optionally followed by a final expression.
 - A statement ends at `;`, at the end of its line, or at the `}` that closes
   the block. The `;` is needed only between two statements on one line. The
   same holds for `use`, top-level `let` and `var`, and the functions
-  listed in a `trait`.
+  listed in a `trait`. A `;` may also follow a declaration that ends in `}`.
 - The end of a line does not end a statement inside `( )` or `[ ]`, or when
   the line stops in the middle of an expression, as after an operator or a
   dot. A line that begins with `+`, `-`, `~`, `...`, `..<`, `(`, `[` or
@@ -1955,6 +1955,14 @@ of `Byte` where `b` is one. Only an argument of the parameter itself is
 waited for, not one of `[T]` or `(T):T`. With no such argument the
 literal is what it is alone: `after('a')` is of `Bytes`, and
 `after(Byte('a'))` of `Byte`.
+
+A closure called where it is written takes the types of its parameters from
+what it is given: `{ x in x * x }(2.5)` is of `Float64`, and of `BigInt` with
+`2n`. What is written out there still takes the type that the closure wants
+of it: with a `z` of `Float32`, so is the `2.5` of `{ x in x * z }(2.5)`. A
+closure that is given a name has one type, which is settled where it is
+declared: after `let f = { x in x * x }`, `f(2.5)` is an error, and
+`{ (x:F64) in x * x }` is what takes it.
 
 A type parameter that asks for `Matchable`, which `Text` and `Bytes` are,
 is `Bytes` if nothing else says which: `fetch(url)` leaves out the body, and

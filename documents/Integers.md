@@ -51,9 +51,8 @@ let main() {
   leaves 0, or -1 for a negative number shifted right, and a negative
   amount shifts the other way: Swift's smart shifts. `&<<` and `&>>`
   shift by the amount modulo 64.
-- The smallest integer, -9223372036854775808, cannot be written as a literal,
-  since `9223372036854775808` alone is too large. Write
-  `-9223372036854775807 - 1`.
+- The smallest integer is written `-9223372036854775808`, though
+  `9223372036854775808` alone is too large. It is `I64::min` too.
 
 ## Bits
 

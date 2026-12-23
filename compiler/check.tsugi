@@ -564,6 +564,15 @@ let present<T>(found:T?):Bool {
 // Whether a decimal integer is more than an Int64 can hold.
 let tooLarge(text:Bytes):Bool { exceeds(text, intMax) }
 
+// Whether `e` is written `9223372036854775808`, which only a `-` makes an
+// Int64.
+let isLeast(e:ast.Expr):Bool {
+  match e.node {
+    .intExpr(text) => tooLarge(text) && !exceeds(text, '9223372036854775808'),
+    _ => false,
+  }
+}
+
 // Whether a decimal integer is more than `most`, another.
 let exceeds(text:Bytes, most:Bytes):Bool {
   var from = 0
@@ -4085,6 +4094,40 @@ let standalone(e:ast.Expr):Bool {
   }
 }
 
+// Whether `e` is a Text written out, which the parser makes a call.
+let isText(e:ast.Expr):Bool {
+  match e.node {
+    .callExpr(callee: callee) => match callee.node {
+      .varExpr(name: called) => called == 'core.stringLiteral',
+      _ => false,
+    },
+    _ => false,
+  }
+}
+
+// Whether `a` and `b` are the same open type.
+let sameMeta(a:ast.Type, b:ast.Type):Bool {
+  match a {
+    .metaTy(m) => occurs(m, b),
+    _ => false,
+  }
+}
+
+// Whether the element `e` of an array, or a part of an entry of a map, says
+// what type it is.
+let says(e:ast.Expr):Bool {
+  if standalone(e) || numeral(e) || isText(e) { return true }
+  match e.node {
+    .boolExpr => true,
+    .strExpr => true,
+    .recordExpr => true,
+    .arrayExpr => true,
+    .mapExpr => true,
+    .ctorExpr(name: name, std: std) => !std || name.startsWith('Tuple'),
+    _ => false,
+  }
+}
+
 // What `t` is an optional of, if it is one.
 let optionOf(t:ast.Type):ast.Type? {
   match t {
@@ -4780,6 +4823,12 @@ struct Checker {
   // The type of each of those lambdas, which is what `$` is inside it.
   .selves:[ast.Type] = [],
   .lambdaCount:I64 = 0,
+  // What each parameter of a closure that is called where it is written,
+  // `{ x in x * x }(2.5)`, is where the closure does not say: what is
+  // written out for it has the type that the closure wants of it, and only
+  // where that asks what type it is, this one. By the parameter's type,
+  // which is open.
+  .leanings:[(ast.Type, ast.Type)] = [],
   // The choices `.name(x)` that an `await` was written after, in a function
   // of a type, by the names that awaits.tsugi gave them.
   .dots:[Bytes:ast.Expr] = [:],
@@ -5734,15 +5783,88 @@ extend Checker {
     // A literal of one byte may be a Byte, if the other side is one.
     if (literal(l) || oneByte(l)) && !literal(r) && !oneByte(r) {
       let t = .infer(var r)
+      .settled(t)
       .expect(var l, t, what)
       return t
     }
     let t = .infer(var l)
+    if numeral(r) { .settled(t) }
     .beside(var l, t, var r, what)
   }
 
   // An expression checked with nothing known of what is wanted of it.
   var .infer(var e:ast.Expr):ast.Type { .expr(var e, nil, false) }
+
+  // The type of a parameter that is given `e` where its closure is written:
+  // that of `e` if it has one of its own, and otherwise an open one that
+  // leans to what `e` is where nothing else is wanted of it.
+  var .lent(var e:ast.Expr):ast.Type {
+    let own = match e.node {
+      .ctorExpr(name: name, args: given, labels: labels, std: std) => {
+        if std && name.startsWith('Tuple') {
+          var args:[ast.Type] = []
+          for var a in given { args.push(.lent(var a)) }
+          return .adtTy(name: 'core.' ++ name, args: args, labels: labels)
+        }
+        !std
+      }
+      .recordExpr => true,
+      _ => standalone(e),
+    }
+    if own { return .infer(var e) }
+    let t = fresh()
+    if let plain = .plainType(e) { .leanings.push((t, plain)) }
+    t
+  }
+
+  // The type of `e`, which is written out, where nothing else is wanted.
+  var .plainType(e:ast.Expr):ast.Type? {
+    if numeral(e) { return if floating(e) { .floatTy } else { .intTy } }
+    if isText(e) { return .adtTy(name: stringName, args: []) }
+    match e.node {
+      .boolExpr => .boolTy,
+      .strExpr => .bytesTy,
+      .binaryExpr(op, l, r) => {
+        if op != '...' && op != '..<' { return nil }
+        var end = if numeral(l) { r } else { l }
+        .adtTy(name: rangeName, args: [.lent(var end)])
+      }
+      // Of an array or a map each part has to say, and the first one does.
+      .arrayExpr(elems: elems) => {
+        if elems.count == 0 { return nil }
+        for x in elems { if ast.spreads(x) || !says(x) { return nil } }
+        var first = elems[0]
+        .arrayTy(elem: .lent(var first))
+      }
+      .mapExpr(entries) => {
+        if entries.count == 0 { return nil }
+        for x in entries {
+          if ast.spreads(x.key) || !says(x.key) || ast.spreads(x.value) ||
+            !says(x.value) {
+            return nil
+          }
+        }
+        var key = entries[0].key
+        var value = entries[0].value
+        .adtTy(name: 'core.Dict', args: [.lent(var key), .lent(var value)])
+      }
+      _ => nil,
+    }
+  }
+
+  // `t`, opened, where what it is is asked: what it leans to, if it is open
+  // and does.
+  let .settled(t:ast.Type):ast.Type {
+    let open = ast.opened(t)
+    if .leanings.count == 0 || ast.kind(open) != 'meta' { return open }
+    for (lent, plain) in .leanings {
+      if sameMeta(ast.opened(lent), open) {
+        unify(open, plain)
+        return ast.opened(open)
+      }
+    }
+    open
+  }
 
   // `[a, ...xs, b]`, whose elements are of type `elem`: the arrays `[a]`, `xs`
   // and `[b]` joined, and of `xs` alone `xs`. A sequence of another type is
@@ -5765,7 +5887,7 @@ extend Checker {
     // their type: `[0, ...bytes]`.
     for x in elems {
       var inner = ast.spread(x) ?? continue
-      let t = ast.opened(.expr(var inner, .some(want), false))
+      let t = .settled(.expr(var inner, .some(want), false))
       if isMap(t) {
         if only {
           var entries:[ast.MapEntry] = []
@@ -6174,7 +6296,7 @@ extend Checker {
 
   // As sequence, but a `[K:V]` will do too.
   var .container(var e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
-    let t = ast.opened(.expr(var e, hint, false))
+    let t = .settled(.expr(var e, hint, false))
     let k = ast.kind(t)
     if k == 'meta' {
       ast.fail(e.pos, 'cannot infer the type of this value; annotate it')
@@ -7469,7 +7591,7 @@ extend Checker {
         .inner(var e, .some(mapTy), false)
       }
       .indexExpr(var base, var i) => {
-        let on = ast.opened(.infer(var base))
+        let on = .settled(.infer(var base))
         if isNamed(on, stringName) { return .place(var e, base, var i, on) }
         if let sub = .subscriptOf(on, var i, e.pos) {
           // A subscript is its function, called on the value.
@@ -7509,12 +7631,28 @@ extend Checker {
           return .range(var e, name, var ends, hint)
         }
         if op == '-' || op == '+' {
+          let sized = if let want = hint {
+            ast.kind(ast.opened(want)) == 'sized'
+          } else {
+            false
+          }
+          if op == '-' && !sized && isLeast(operand) {
+            // The least Int64 is one more than any has before its `-`: it
+            // is `-9223372036854775807 - 1`.
+            let most = ast.expr(e.pos, .intExpr(text: intMax))
+            e.node = .binaryExpr(
+              op: '-',
+              l: ast.expr(e.pos, .unaryExpr(op: '-', e: most)),
+              r: ast.expr(e.pos, .intExpr(text: '1')),
+            )
+            return .inner(var e, hint, drop)
+          }
           // `-128` fits an Int8 though `128` does not.
           negated = op == '-' && match operand.node {
             .intExpr => true,
             _ => false,
           }
-          let t = ast.opened(.expr(var operand, hint, false))
+          let t = .settled(.expr(var operand, hint, false))
           negated = false
           // `-v` of a vector of integers traps as `-x` of its lanes does.
           let shape = ast.vecShape(t)
@@ -8082,7 +8220,7 @@ extend Checker {
     )
     let values = ast.expr(
       pos: pos,
-      node: .fieldExpr(e: copy(m), name: 'allValues', namePos: pos),
+      node: .fieldExpr(e: copy(m), name: '_allValues', namePos: pos),
     )
     let there = ast.Node.assignExpr(
       target: ast.expr(
@@ -8425,7 +8563,7 @@ extend Checker {
   ):ast.Type {
     if name == someName {
       // `e!`, the value of an optional.
-      let t = ast.opened(.infer(var base))
+      let t = .settled(.infer(var base))
       if let held = optionOf(t) { return held }
       let held = fresh()
       if !unify(t, .adtTy(name: 'core.Option', args: [held])) {
@@ -8466,7 +8604,7 @@ extend Checker {
       return .fnType(f, targs)
     }
     .unknownBase(base)
-    let t = ast.opened(.infer(var base))
+    let t = .settled(.infer(var base))
     if let at = tupleMember(t, name) {
       // A member of a tuple by its name is the member at its place.
       let place = '_' ++ at.toText().bytes
@@ -8839,7 +8977,7 @@ extend Checker {
           // its first argument.
           // The value of a property has been looked at already.
           if !reads { .unknownBase(base) }
-          let t = ast.opened(.infer(var base))
+          let t = .settled(.infer(var base))
           if !.hasField(t, short) {
             // `xs.prefix(while: f)` is the function `prefixWhile`, if
             // the type has one: the first name given to an argument tells
@@ -9058,7 +9196,12 @@ extend Checker {
       return ast.subst(f.ret, env)
     }
     // Anything else is a call through a function value.
-    let t = ast.opened(.infer(var callee))
+    // A closure called where it is written has the types of what it is
+    // given, but for the parameters that say theirs.
+    let leant = .leanings.count
+    let wanted = .lending(callee, var args, labels)
+    let t = ast.opened(.expr(var callee, wanted, false))
+    while .leanings.count > leant { .leanings.pop() }
     let taken = .takenBy(callee)
     if firstNamed(labels) >= 0 && !present(taken) {
       ast.fail(
@@ -9093,6 +9236,41 @@ extend Checker {
         e.pos,
         'cannot call a value of type ' ++ ast.showType(t),
       ),
+    }
+  }
+
+  // The type wanted of `callee`, if it is a closure, by what it is given.
+  var .lending(
+    callee:ast.Expr,
+    var args:[ast.Expr],
+    labels:[Bytes],
+  ):ast.Type? {
+    match callee.node {
+      .lambdaExpr(params: written) => {
+        if args.count == 0 || written.count != args.count ||
+          firstNamed(labels) >= 0 {
+          return nil
+        }
+        for a in args {
+          let place = match a.node {
+            .inoutExpr => true,
+            _ => false,
+          }
+          if place || ast.spreads(a) { return nil }
+        }
+        var params:[ast.Type] = []
+        for i in 0 ..< args.count {
+          params.push(
+            if present(written[i].ann) || written[i].mut {
+              fresh()
+            } else {
+              .lent(var args[i])
+            },
+          )
+        }
+        .some(.fnTy(params: params, ret: fresh()))
+      }
+      _ => nil,
     }
   }
 
@@ -9604,21 +9782,24 @@ extend Checker {
         }
       }
     }
+    // By an alias, a choice is written with its dot alone.
+    let head = if aliased { '' } else { shown }
     match full {
       'core.Dict' => { return makes('[k: v]') }
       'core.Range' => { return makes('a...b') }
       'core.Link' => { return makes('x^') }
       'core.Promise' => { return makes('async { ... }') }
-      // A literal does, and their first choice is an error.
-      'core.JSON' => { return nil }
-      'core.SION' => { return nil }
+      'core.Character' => { return .some('`text[0]` is one') }
+      'core.CodePoints' => { return .some('`text.codePoints` is one') }
+      // The first choice of these is an error.
+      'core.JSON' => { return makes(head ++ '.number(...)') }
+      'core.SION' => { return makes(head ++ '.int(...)') }
       'core.Sys' => { return nil }
       _ => {}
     }
     if let adt = info.adts[full] {
       if adt.isStruct || info.makers.has(full) { return called }
-      if aliased { return nil }
-      let choice = shown ++ '.' ++ adt.ctors[0].short
+      let choice = head ++ '.' ++ adt.ctors[0].short
       return if adt.ctors[0].fields.count > 0 {
         makes(choice ++ '(...)')
       } else {
@@ -9630,6 +9811,50 @@ extend Checker {
       'Unit' => '`()` is one',
       _ => called,
     }
+  }
+
+  // Fails if `name(...)` would give the struct `full` of the library, of
+  // `fields`, one that is no program's to give, whose name begins with `_`:
+  // those are not spoken of, but what does make one.
+  let .hidden(
+    pos:ast.Pos,
+    name:Bytes,
+    q:Bytes?,
+    full:Bytes,
+    fields:[FieldInfo],
+    count:I64,
+    labels:[Bytes],
+  ) {
+    if .mod.name == 'core' || .mod.library || !full.startsWith('core.') {
+      return
+    }
+    for l in labels { if l.startsWith('_') { return } }
+    let given = if labels.count == 0 { count } else { 0 }
+    // `Link(x)` is `x^`.
+    if full == 'core.Link' && given == 1 { return }
+    var needed = false
+    var filled = false
+    for i in 0 ..< fields.count {
+      if !fields[i].name.startsWith('_') { continue }
+      if !present(fields[i].default) { needed = true }
+      if i < given { filled = true }
+    }
+    if !needed && !filled { return }
+    let plain = ast.has(['core.Text', 'core.Any', 'core.BigInt'], full)
+    if plain || !needed {
+      ast.fail(
+        pos,
+        'no constructor of `' ++ name ++ '` takes this: `' ++ name ++
+          (plain ? '(x)' : '()') ++ '` makes one',
+      )
+    }
+    let how = .howMade(name, q, pos, name) ?? ''
+    let told = how != '' && !present(how.find('(...)'))
+    ast.fail(
+      pos,
+      '`' ++ name ++ '` has no constructor' ++
+        if told { ': ' ++ how } else { '' },
+    )
   }
 
   // The full names of the constructors of the type that `name(...)` is to
@@ -10234,7 +10459,7 @@ extend Checker {
       if given.count != 1 {
         ast.fail(e.pos, '`' ++ name ++ '` takes 1 or 3 arguments')
       }
-      var t = ast.opened(.infer(var given[0]))
+      var t = .settled(.infer(var given[0]))
       if ast.kind(t) == 'meta' {
         ast.fail(given[0].pos, 'cannot infer the type of this argument')
       }
@@ -10298,7 +10523,7 @@ extend Checker {
         e.node = given[0].node
         return .byteTy
       }
-      let t = ast.opened(.infer(var given[0]))
+      let t = .settled(.infer(var given[0]))
       let k = ast.kind(t)
       if k == 'meta' {
         ast.fail(given[0].pos, 'cannot infer the type of this argument')
@@ -10681,6 +10906,10 @@ extend Checker {
           )
         }
         if adt.isStruct {
+          if !std {
+            let n = given.count
+            .hidden(e.pos, name, q, named, adt.fields, n, labels)
+          }
           // A variadic field, the last, takes the values with no name
           // that are left when the others have theirs.
           let count = adt.fields.count
@@ -10768,6 +10997,12 @@ extend Checker {
           bare: true,
         ))
         let head = .headMade(name, q, e.pos) ?? ''
+        if .info.adts.has(head) && present(.typeWritten(alone)) {
+          // A union, which one of its choices makes.
+          if let how = .howMade(name, q, e.pos, name) {
+            ast.fail(e.pos, '`' ++ name ++ '` has no constructor: ' ++ how)
+          }
+        }
         if !.info.adts.has(head) && present(.typeWritten(alone)) {
           // A type that no call makes: `Array`, `Unit`, a `T`.
           let how = .howMade(name, q, e.pos, name) ?? ''
@@ -10870,7 +11105,7 @@ extend Checker {
       // of the number as it is: `x ** 2` of a BigInt.
       if numeral(l) != numeral(r) {
         let left = numeral(l)
-        let t = ast.opened(if left { .infer(var r) } else { .infer(var l) })
+        let t = .settled(if left { .infer(var r) } else { .infer(var l) })
         let plain = if floating(if left { l } else { r }) {
           ast.Type.floatTy
         } else {
@@ -10899,9 +11134,9 @@ extend Checker {
         rt = ast.opened(.expr(var r, nil, false))
         lt = ast.opened(.expr(var l, numberOr(rt), false))
       } else {
-        lt = ast.opened(.expr(var l, nil, false))
+        lt = .settled(.expr(var l, nil, false))
         let wanted = if numeral(r) { numberOr(lt) } else { nil }
-        rt = ast.opened(.expr(var r, wanted, false))
+        rt = .settled(.expr(var r, wanted, false))
       }
       if let callee = .operatorFn([lt, rt], 'infix' ++ op, e.pos) {
         e.node = .callExpr(callee: callee, args: [l, r])
@@ -10952,7 +11187,7 @@ extend Checker {
       // Any type that is `Comparable`. If neither operand says which type
       // that is, they are Ints.
       let t = .sides(var l, var r, what)
-      if ast.isMeta(t) { unify(t, .intTy) }
+      if ast.isMeta(.settled(t)) { unify(t, .intTy) }
       .duties.push(Duty { forTrait: 'core.Comparable', ty: t, pos: e.pos })
       return .boolTy
     }
@@ -11072,7 +11307,7 @@ extend Checker {
     }
     if op == '++' {
       // On a type that has `concat`, a Text, `a ++ b` is `a.concat(b)`.
-      let on = ast.opened(.expr(var l, hint, false))
+      let on = .settled(.expr(var l, hint, false))
       let onType = match on {
         .adtTy(_, _, _) => true,
         .paramTy(_) => true,
@@ -11120,11 +11355,29 @@ extend Checker {
       } else {
         false
       }
-      let big = if let t = lt { isBig(t) } else { false }
       var rt:ast.Type? = nil
       if !literal(r) {
         rt = .some(ast.opened(.expr(var r, nil, false)))
       }
+      if let a = lt {
+        if let b = rt {
+          if let want = hint {
+            if ast.kind(a) == 'meta' && ast.kind(b) == 'meta' &&
+              isBig(ast.opened(want)) &&
+              ast.kind(.settled(a)) == 'meta' &&
+              ast.kind(.settled(b)) == 'meta' {
+              // Nothing is known of either but that a BigInt is wanted:
+              // `$(n - 1n) + $(n - 2n)`.
+              unify(a, want)
+              unify(b, want)
+              lt = .some(ast.opened(a))
+              rt = lt
+              leftOwned = true
+            }
+          }
+        }
+      }
+      let big = if let t = lt { isBig(t) } else { false }
       // A BigInt before a value of another such type is the number, and so
       // is what the `fromReal` of the one on the right takes.
       if let t = rt {
@@ -11190,7 +11443,7 @@ extend Checker {
     // that from the other operand.
     let wanted = numberHint(hint)
     if !present(wanted) && literal(l) && !literal(r) {
-      let right = ast.opened(.infer(var r))
+      let right = .settled(.infer(var r))
       if isFloat(right) || ast.kind(right) == 'sized' {
         .expect(var l, right, what)
         return .integral(var e, op, l, r, right)
@@ -11206,11 +11459,22 @@ extend Checker {
       return first
     }
     var left = ast.opened(.expr(var l, wanted, false))
+    if numeral(r) { left = .settled(left) }
     if ast.kind(left) == 'meta' {
       // The left operand does not say which: the right one decides, and
       // if it cannot either, they are Ints.
-      let right = ast.opened(.infer(var r))
-      if !isFloat(right) && !unify(right, .intTy) {
+      var right = ast.opened(.infer(var r))
+      if ast.kind(right) == 'meta' {
+        // One that leans to a type makes the other of it.
+        .settled(left)
+        right = .settled(right)
+        if ast.kind(right) == 'meta' {
+          unify(right, left)
+          right = ast.opened(right)
+        }
+      }
+      let known = isFloat(right) || ast.kind(right) == 'sized'
+      if !known && !unify(right, .intTy) {
         ast.fail(
           r.pos,
           what ++ ' must be a number, found ' ++ ast.showType(right),
@@ -11594,8 +11858,8 @@ extend Checker {
                 match of.node {
                   .varExpr(name: v) => {
                     if v == whole {
-                      let from = if member == '_0' { 'allKeys' } else {
-                        'allValues'
+                      let from = if member == '_0' { '_allKeys' } else {
+                        '_allValues'
                       }
                       s.node = .letStmt(
                         name: n,
@@ -11620,12 +11884,12 @@ extend Checker {
         node: .blockExpr(stmts: rest, tail: tail),
       )
     } else if set {
-      first.push(letStmt(namePos, name, at('allKeys'), mut))
+      first.push(letStmt(namePos, name, at('_allKeys'), mut))
     } else {
       let pair = ast.Node.ctorExpr(
         name: 'Tuple2',
         mod: nil,
-        args: [at('allKeys'), at('allValues')],
+        args: [at('_allKeys'), at('_allValues')],
         labels: ['key', 'value'],
         std: true,
       )
@@ -11638,7 +11902,7 @@ extend Checker {
       value: ast.expr(pos: pos, node: next),
     )
     let live = ast.Node.ifExpr(
-      cond: at('live'),
+      cond: at('_live'),
       then: ast.expr(pos: pos, node: .blockExpr(stmts: first, tail: nil)),
       otherwise: nil,
     )
@@ -11652,7 +11916,7 @@ extend Checker {
     )
     let size = ast.expr(
       pos: pos,
-      node: .fieldExpr(e: field('allKeys'), name: count, namePos: pos),
+      node: .fieldExpr(e: field('_allKeys'), name: count, namePos: pos),
     )
     let cond = ast.Node.binaryExpr(
       op: '<',
@@ -11725,7 +11989,7 @@ extend Checker {
     }
     if !counted {
       var iter = whole
-      let t = ast.opened(.infer(var iter))
+      let t = .settled(.infer(var iter))
       let k = ast.kind(t)
       if k == 'meta' {
         ast.fail(iter.pos, 'cannot infer the type of what `for` loops over')

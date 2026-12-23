@@ -1,0 +1,1 @@
+err_closure_called_named.tsugi:1:44: error: argument 1 of this function must be Int64, found Float64

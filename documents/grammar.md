@@ -205,7 +205,7 @@ A line ending matters in these places, and nowhere else:
 
 ```ebnf
 file        = { topItem } ;
-topItem     = [ "export" ] declaration
+topItem     = [ "export" ] declaration [ ";" ]
             | use
             | operatorDecl end
             | statement ;

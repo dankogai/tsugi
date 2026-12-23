@@ -1,0 +1,1 @@
+let main() { let s = Text(1, 2) }

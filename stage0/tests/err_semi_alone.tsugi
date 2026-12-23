@@ -1,0 +1,1 @@
+struct P { .x:I64 };; let main() { }

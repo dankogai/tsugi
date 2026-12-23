@@ -4119,6 +4119,8 @@ export function parse(
         stmt: true,
       });
     }
+    // A `;` may end a declaration that ends in `}` too.
+    if (toks[i - 1].k === "op" && toks[i - 1].text === "}") accept(";");
     exportAt = undefined;
   }
   return program;

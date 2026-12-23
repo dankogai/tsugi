@@ -1,1 +1,1 @@
-err_self_make_union.tsugi:2:28: error: unknown constructor `Self`: a choice of a union is written with a dot
+err_self_make_union.tsugi:2:28: error: `Self` has no constructor: `Self.a` is one

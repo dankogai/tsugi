@@ -1,1 +1,1 @@
-err_type_called_choice.tsugi:2:18: error: unknown constructor `Shape`: a choice of a union is written with a dot
+err_type_called_choice.tsugi:2:18: error: `Shape` has no constructor: `Shape.dot` is one

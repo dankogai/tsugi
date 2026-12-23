@@ -1,0 +1,1 @@
+err_closure_called_literal.tsugi:1:29: error: operand of `>` must be Float64, found Int64

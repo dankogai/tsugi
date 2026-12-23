@@ -1,0 +1,1 @@
+err_constructor_hidden_alias.tsugi:2:22: error: `M` has no constructor: `[k: v]` makes one

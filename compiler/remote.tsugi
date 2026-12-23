@@ -160,7 +160,7 @@ export extend Lock {
   var .write():Result<(), FileError> {
     if !.added { return .ok(()) }
     .added = false
-    var urls = .known.allKeys
+    var urls = .known.keys().toArray()
     urls.sort(by: { a, b in a < b })
     var text = ''
     for url in urls { text ++= ast.sure(.known[url]) ++ '  ' ++ url ++ '\n' }

@@ -1,0 +1,8 @@
+say("0: ", { s in s ++ s }("ab"), " ", { s in s.count }("h\u{e9}llo"), " ",
+  { m in m["a"] }(["a": 1]))
+say("1: ", eval("{ x in x * x }(2.5)"))
+say("2: ", eval("{ x in x * x }(2n)"))
+say("3: ", eval("{ ((a, b)) in a * b }((1.5, 2.5))"))
+say("4: ", eval("-9223372036854775808"))
+say("5: ", eval("struct P { .x:I64 }; P(x: 3).x"))
+say("6: ", eval("Dict(3)"))

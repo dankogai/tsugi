@@ -1,1 +1,1 @@
-err_type_alone_json.tsugi:1:18: error: `JSON` is a type, not a value
+err_type_alone_json.tsugi:1:18: error: `JSON` is a type, not a value: `JSON.number(...)` makes one

@@ -1,0 +1,1 @@
+err_integer_least_unsigned.tsugi:1:27: error: integer literal is out of range for UInt64

@@ -1,0 +1,1 @@
+err_constructor_none_enum.tsugi:2:22: error: `C` has no constructor: `C.red` is one

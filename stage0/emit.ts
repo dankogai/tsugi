@@ -2350,7 +2350,7 @@ export function emit(program: Program, info: Info): string {
         const values: Type = { k: "array", elem: mt.args[1] };
         const m = temp(mt);
         const i = temp({ k: "int" });
-        const path = heapType(mt) + " " + fieldIndex(mt, "allValues") + " " +
+        const path = heapType(mt) + " " + fieldIndex(mt, "_allValues") + " " +
           get(m, mt);
         const all = "(struct.get " + path + ")";
         const read = "(call " + helper(values, "get") + " " + all +
@@ -3000,7 +3000,7 @@ export function emit(program: Program, info: Info): string {
                 read(
                   "(call " + helper({ k: "array", elem: mt.args[1] }, "get") +
                     " (struct.get " + heapType(mt) + " " +
-                    fieldIndex(mt, "allValues") + " (local.tee " + m + " " +
+                    fieldIndex(mt, "_allValues") + " (local.tee " + m + " " +
                     code + ")) " + entry(mt, get(m, mt), of.i, e.namePos) +
                     at(e.namePos) + ")",
                 ),
@@ -3460,7 +3460,7 @@ export function emit(program: Program, info: Info): string {
       const target = fnRef("core.mapFind", mt.args, e.pos);
       const values: Type = { k: "array", elem: mt.args[1] };
       const value = "(call " + helper(values, "get") + " (struct.get " +
-        heapType(mt) + " " + fieldIndex(mt, "allValues") + " " + get(m, mt) +
+        heapType(mt) + " " + fieldIndex(mt, "_allValues") + " " + get(m, mt) +
         ") (local.get " + i + ")" + at(e.pos) + ")";
       const find = "(local.set " + i + " (call " + target +
         " (ref.as_non_null" +

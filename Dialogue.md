@@ -2641,3 +2641,19 @@ forever for a `U8`.
 "Release 0.5.0": the middle number goes up for the first time since 0.4.0,
 because a program with an arm that is never reached has to be changed. The
 general benchmark, run again before it, found tsugi as fast as it was.
+
+"Make the code below work as expected. It does not memoize well": a `memoized`
+that took a closure and gave one with a map before it, and `fib(32)` as slow
+as ever. The closure called itself by `$`, which is the closure and not what
+had been made of it, so only the first call was looked up. A `memoized` that
+hands the function to call to the closure works, and
+[Function.md](documents/Function.md#a-function-that-remembers) has it now.
+
+"Check what is left to do for 0.5.1" found seven small things: a map whose
+insides could be read, messages that spoke of them, the smallest integer, a
+`;` that could not follow a `}`. "Fix all seven plus type inference problem.
+`{ x in x*x }(2)` correctly yields 4 but `{x in x*x}(2.5)`is error." The
+closure had been looked at before what it was given, and an unknown `x * x` is
+of `Int64`. Now what it is given is looked at first. A number written out only
+leans to its type, though, so that `{ x in x * z }(2.5)` still makes the `2.5`
+a `Float32` where `z` is one.

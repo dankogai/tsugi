@@ -1,0 +1,1 @@
+err_constructor_hidden_random.tsugi:1:22: error: no constructor of `Random` takes this: `Random()` makes one

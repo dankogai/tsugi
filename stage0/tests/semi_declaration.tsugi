@@ -1,0 +1,8 @@
+// A `;` may end any declaration, one that ends in `}` too.
+struct P { .x:I64 }; enum C { .red, .blue }; union U { .a(I64), .b };
+trait Doubled { let .doubled():I64 }; typealias N = I64;
+extend P:Doubled { let .doubled():I64 { .x * 2 } };
+let I64.next():I64 { self + 1 };
+let twice(n:N):N { n * 2 }; var count = 1; count += 1;
+say('0: ', P(x: 4).doubled(), ' ', twice(5), ' ', 1.next(), ' ', count);
+say('1: ', C.blue)

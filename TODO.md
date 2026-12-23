@@ -101,9 +101,8 @@ golden tests there. What is left before stage0 can go:
 - An operation on small [`BigInt`](documents/BigInt.md)s built with `--js`
   that is not a call to the host each: they take some twice the engine's
   own time.
-- A `BigInt` as a pattern of `match` and as the end of a range; and a
-  quotient and decimal text of very large ones in less than the square
-  of their size.
+- A quotient and decimal text of very large `BigInt`s in less than the
+  square of their size.
 - More of the [vectors](documents/Vector.md): converting one shape to
   another, lane by lane and bit for bit; comparing lane by lane into a
   mask, and choosing by one; the functions of the floats, `sqrt`, `abs`,

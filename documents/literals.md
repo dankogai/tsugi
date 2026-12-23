@@ -65,7 +65,8 @@ let main() {
   integers only: `0o1.5` is an error, and only a [hex
   float](FloatingPoint.md) is a float in another base.
 - A minus sign is not part of a number: `-5` is the operator `-` applied to `5`.
-  The smallest integer is therefore written `-9223372036854775807 - 1`.
+  The smallest integer is written `-9223372036854775808` all the same,
+  though the number after its `-` is an error alone.
 - A float has a point with a digit on both sides, an exponent after `e`, or
   both: `1.5`, `1e9`, `2.5e-3`. `1.` and `.5` are not floats.
 - A hex float is hex digits with an optional point, then `p` and a power of two

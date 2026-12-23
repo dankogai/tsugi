@@ -1,0 +1,2 @@
+typealias O = I64?
+let main() { let o = O(3) }

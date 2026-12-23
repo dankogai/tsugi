@@ -101,6 +101,27 @@ let main() {
 4: [0, 1, 4, 9]
 ```
 
+A closure called right where it is written has the types of what it is
+given. One with a name has one type for good, as any variable does, so its
+types are written if they are not to be `Int64`:
+
+```typescript
+let main() {
+  say("0: ", { x in x * x }(2))
+  say("1: ", { x in x * x }(2.5))
+  say("2: ", { $0 * $0 }(2n))
+  let square = { (x:F64) in x * x }
+  say("3: ", square(2.5))
+}
+```
+
+```text
+0: 4
+1: 6.25
+2: 4n
+3: 6.25
+```
+
 ### A parameter taken apart
 
 A parameter of a closure that is a tuple may name its members, in parentheses
@@ -815,6 +836,44 @@ bodies of `if`, `else`, `while` and `for` are not functions either.
   a function `twice` that the file declares, as it did before there was
   this; and of two closures that call each other, the second is reached
   through a `var` that is assigned afterwards.
+
+## A function that remembers
+
+`memoized` makes a function that works each result out once and keeps it in a
+map. The closure it is given calls itself by its first parameter, `fib`,
+which is the function that remembers:
+
+```typescript
+let memoized<Q:Hashable, R>(fun:((Q):R, Q):R):(Q):R {
+  var memo:[Q:R] = [:]
+  { (q:Q):R in
+    if let known = memo[q] {
+      known
+    } else {
+      let r = fun($, q)
+      memo[q] = r
+      r
+    }
+  }
+}
+
+let main() {
+  let fib:(I64):I64 = memoized { fib, n in
+    n < 2 ? n : fib(n - 2) + fib(n - 1)
+  }
+  say("0: ", fib(32))
+  say("1: ", fib(90))
+}
+```
+
+```text
+0: 2178309
+1: 2880067194370816120
+```
+
+- A closure that calls itself by `$`, or by its own name, is not helped by
+  such a function: both are the closure itself, so only the first call would
+  be looked up in the map, and `fib(90)` would take years.
 
 ## What functions do not have
 

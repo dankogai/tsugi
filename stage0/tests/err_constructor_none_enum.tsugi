@@ -1,0 +1,2 @@
+enum C { .red, .blue }
+let main() { let c = C(1) }

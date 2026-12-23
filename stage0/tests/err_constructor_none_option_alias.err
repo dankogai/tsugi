@@ -1,0 +1,1 @@
+err_constructor_none_option_alias.tsugi:2:22: error: `O` has no constructor: `.some(...)` makes one

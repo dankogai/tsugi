@@ -1,0 +1,1 @@
+err_constructor_none_json.tsugi:1:22: error: `JSON` has no constructor: `JSON.number(...)` makes one

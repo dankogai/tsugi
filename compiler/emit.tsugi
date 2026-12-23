@@ -2844,7 +2844,7 @@ extend Code {
           let m = .temp(mt)
           let i = .temp(.intTy)
           let path = .em^.heapType(mt) ++ ' ' ++
-            .em^.fieldIndex(mt, 'allValues').toText().bytes ++ ' ' ++
+            .em^.fieldIndex(mt, '_allValues').toText().bytes ++ ' ' ++
             localGet(m, mt)
           let all = '(struct.get ' ++ path ++ ')'
           let old = '(call ' ++ .em^.helper(values, 'get') ++ ' ' ++ all ++
@@ -3086,7 +3086,7 @@ extend Code {
                 let m = .temp(mt)
                 let (code, after) = .given([of, k], 0, .some('%get'))
                 let get = .em^.helper(valuesOf(mt), 'get')
-                let at = .em^.fieldIndex(mt, 'allValues').toText().bytes
+                let at = .em^.fieldIndex(mt, '_allValues').toText().bytes
                 let got = read('(call ' ++ get ++ ' (struct.get ' ++
                   .em^.heapType(mt) ++ ' ' ++ at ++ ' (local.tee ' ++ m ++
                   ' ' ++ code ++ ')) ' ++
@@ -3924,7 +3924,7 @@ extend Code {
     let target = .em^.fnRef('core.mapFind', adtArgs(mt), e.pos)
     let value = '(call ' ++ .em^.helper(valuesOf(mt), 'get') ++
       ' (struct.get ' ++ .em^.heapType(mt) ++ ' ' ++
-      .em^.fieldIndex(mt, 'allValues').toText().bytes ++ ' ' ++
+      .em^.fieldIndex(mt, '_allValues').toText().bytes ++ ' ' ++
       localGet(m, mt) ++ ') (local.get ' ++ i ++ ')' ++ .at(e.pos) ++ ')'
     let find = '(local.set ' ++ i ++ ' (call ' ++ target ++
       ' (ref.as_non_null (local.tee ' ++ m ++ ' ' ++ code ++ ')) ' ++

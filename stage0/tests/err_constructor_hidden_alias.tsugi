@@ -1,0 +1,2 @@
+typealias M = [I64:I64]
+let main() { let m = M() }

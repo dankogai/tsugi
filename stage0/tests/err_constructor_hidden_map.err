@@ -1,0 +1,1 @@
+err_constructor_hidden_map.tsugi:1:22: error: `Dict` has no constructor: `[k: v]` makes one

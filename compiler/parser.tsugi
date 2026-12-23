@@ -4766,6 +4766,9 @@ extend Parser {
           stmt: true,
         ))
       }
+      // A `;` may end a declaration that ends in `}` too.
+      let last = .toks[.i - 1]
+      if last.kind == .op && last.text == '}' { .accept(';') }
       .exportAt = nil
     }
   }

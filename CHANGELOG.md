@@ -5,6 +5,29 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.5.1, not released yet
+
+### Changed
+
+- **A closure called where it is written has the types of what it is given**:
+  `{ x in x * x }(2.5)` is `6.25` and `{ x in x * x }(2n)` is `4n`. Both were
+  errors, since `x` was taken to be an `Int64`. A closure with a name still
+  has one type, settled at its `let`.
+- `-9223372036854775808`, the smallest integer, can be written as it is. It
+  was "integer literal too large" anywhere but in a pattern.
+- A `;` may follow any declaration at the top of a file, also one that ends in
+  `}`: `struct P { .x:I64 }; say(1)`.
+- What is called as a constructor and has none is told what makes a value:
+  `` `JSON` has no constructor: `JSON.number(...)` makes one ``, and likewise of
+  `Option`, `Result`, any other union or enum, a map and a `Character`. The
+  messages for a map, a `Character` and a `World` spoke of fields that no
+  program can give.
+
+### Fixed
+
+- The inner workings of a map, a `World` and a `Random`, such as `m.hashes`,
+  could be read by a program. They were never documented, and are hidden now.
+
 ## 0.5.0, 2026-12-23
 
 A program has to be changed only if it has one of these, which are errors now:

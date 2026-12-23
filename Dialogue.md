@@ -2686,3 +2686,6 @@ the program had, and a `JSWorld` of twenty thousand pieces did not finish.
 and twenty thousand of them are done in a moment. The await is
 `await v.promise()`, and not `await v`: a Promise of JavaScript's may be
 rejected and one of tsugi's may not, so what it gives is a `Result`.
+
+"Release 0.5.2", in the small hours of Christmas Eve: no program has to be
+changed for it.

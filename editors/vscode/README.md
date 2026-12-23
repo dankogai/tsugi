@@ -52,7 +52,7 @@ To install it, package it with `vsce` and hand the package to VS Code:
 ```sh
 cd editors/vscode
 vsce package
-code --install-extension tsugi-0.5.1.vsix
+code --install-extension tsugi-0.5.2.vsix
 ```
 
 - `vsce` is `npm install -g @vscode/vsce`. It may ask about the missing

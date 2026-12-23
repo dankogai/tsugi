@@ -10,6 +10,7 @@ Whole programs in tsugi, each with what it prints beside it in `NAME.out`.
 | [bfi.tsugi](bfi.tsugi)       | a Brainf*ck interpreter: `bfi FILE` runs a program, and with no file it runs Hello World |
 | [bfc.tsugi](bfc.tsugi)       | a Brainf*ck compiler to WebAssembly: `bfc FILE` writes a WASI module as text, which `wasmtime` runs |
 | [vonNeumannInt.tsugi](vonNeumannInt.tsugi) | von Neumann's natural numbers, each the collection of those before it: as a set and as an array, with `recursive typealias` |
+| [memoized.tsugi](memoized.tsugi) | functions that remember what they have worked out: Fibonacci's numbers without `var` and with it, and the ways through a grid |
 
 ## Running one
 

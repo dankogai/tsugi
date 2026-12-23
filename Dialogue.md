@@ -2657,3 +2657,7 @@ closure had been looked at before what it was given, and an unknown `x * x` is
 of `Int64`. Now what it is given is looked at first. A number written out only
 leans to its type, though, so that `{ x in x * z }(2.5)` still makes the `2.5`
 a `Float32` where `z` is one.
+
+"Write `examples/memoized.tsugi` based upon your examples above. Include both
+examples, with and without `var`." It counts the calls too: `fib(25)` takes
+242,785 as it is and 26 with a memory, whichever way.

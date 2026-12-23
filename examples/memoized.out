@@ -1,0 +1,13 @@
+Not memoized:
+  fib(25) = 75025, calls: 242785
+Without `var`:
+  fib(25) = 75025, calls: 26
+  fib(90) = 2880067194370816120, calls: 91
+  fib(90) = 2880067194370816120, calls: 91
+With `var`:
+  fib(25) = 75025, calls: 26
+  fib(90) = 2880067194370816120, calls: 91
+  fib(90) = 2880067194370816120, calls: 91
+Ways through a grid:
+  2 by 2: 6n, calls: 8
+  40 by 40: 107507208733336176461620n, calls: 1680

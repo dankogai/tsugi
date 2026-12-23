@@ -874,6 +874,8 @@ let main() {
 - A closure that calls itself by `$`, or by its own name, is not helped by
   such a function: both are the closure itself, so only the first call would
   be looked up in the map, and `fib(90)` would take years.
+- [memoized.tsugi](../examples/memoized.tsugi) has this, and the way to do it
+  with a `var` in place of a first parameter.
 
 ## What functions do not have
 

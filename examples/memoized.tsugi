@@ -1,0 +1,96 @@
+// Memoizing: a function that keeps each result it has worked out in a map,
+// and looks there before it works one out again.
+//
+// It is easily done for a function that does not call itself. One that
+// does, as Fibonacci's, has to call the function that remembers and not
+// itself, or only the first call is ever looked up. There are two ways to
+// see to that: without `var` and with it.
+
+// ---- Without `var` ----
+
+// `fun` is given the function to call, and then the argument. `$` is the
+// closure it stands in, which is the function that remembers.
+let memoized<Q:Hashable, R>(fun:((Q):R, Q):R):(Q):R {
+  var memo:[Q:R] = [:]
+  { (q:Q):R in
+    if let known = memo[q] {
+      known
+    } else {
+      let r = fun($, q)
+      memo[q] = r
+      r
+    }
+  }
+}
+
+// ---- With `var` ----
+
+// `fun` is an ordinary function of the argument alone.
+let remembered<Q:Hashable, R>(fun:(Q):R):(Q):R {
+  var memo:[Q:R] = [:]
+  { (q:Q):R in
+    if let known = memo[q] {
+      known
+    } else {
+      let r = fun(q)
+      memo[q] = r
+      r
+    }
+  }
+}
+
+// ---- Fibonacci's numbers ----
+
+// How many times a function below did its work.
+var calls = 0
+
+say('Not memoized:')
+let slow:(I64):I64 = { n in
+  calls += 1
+  n < 2 ? n : $(n - 2) + $(n - 1)
+}
+say('  fib(25) = ', slow(25), ', calls: ', calls)
+
+say('Without `var`:')
+calls = 0
+// The first parameter is the function that remembers, under the name that
+// it has outside too.
+let fib:(I64):I64 = memoized { fib, n in
+  calls += 1
+  n < 2 ? n : fib(n - 2) + fib(n - 1)
+}
+say('  fib(25) = ', fib(25), ', calls: ', calls)
+say('  fib(90) = ', fib(90), ', calls: ', calls)
+say('  fib(90) = ', fib(90), ', calls: ', calls)
+
+say('With `var`:')
+calls = 0
+// The variable is there first, with a function that is never called. The
+// closure then calls whatever the variable holds, which by that time is the
+// function that remembers.
+var fibo:(I64):I64 = { $0 }
+fibo = remembered { n in
+  calls += 1
+  n < 2 ? n : fibo(n - 2) + fibo(n - 1)
+}
+say('  fib(25) = ', fibo(25), ', calls: ', calls)
+say('  fib(90) = ', fibo(90), ', calls: ', calls)
+say('  fib(90) = ', fibo(90), ', calls: ', calls)
+
+// ---- Of any types ----
+
+// Whatever is `Hashable` can be looked up, as a tuple is, and anything can
+// be kept. These are the ways from one corner of a grid to the other, a step
+// right or down at a time.
+say('Ways through a grid:')
+calls = 0
+let ways:((I64, I64)):BigInt = memoized { (ways, (right, down)) in
+  calls += 1
+  if right == 0 || down == 0 {
+    1n
+  } else {
+    ways((right - 1, down)) + ways((right, down - 1))
+  }
+}
+say('  2 by 2: ', ways((2, 2)), ', calls: ', calls)
+say('  40 by 40: ', ways((40, 40)), ', calls: ', calls)

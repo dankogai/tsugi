@@ -1,0 +1,12 @@
+// A type that has no `fromBigIntLiteral` is not made of a BigInt.
+struct Cents { .n:I64 }
+
+extend Cents {
+  let ::fromIntegerLiteral(n:I64):Cents { Cents(n) }
+}
+
+let main() {
+  let price:Cents = 3
+  say(price.n)
+  let more:Cents = 3n
+}

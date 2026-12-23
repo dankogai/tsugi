@@ -46,6 +46,7 @@ extend JSValue {
   // a `[JSValue]` there. A number is a number, with a point or without.
   let ::fromIntegerLiteral(n:I64):JSValue { jsNumber(F64(n)) }
   let ::fromFloatLiteral(x:F64):JSValue { jsNumber(x) }
+  let ::fromBigIntLiteral(n:BigInt):JSValue { jsOfBig(n) }
   let ::fromBoolLiteral(b:Bool):JSValue { jsBool(b) }
   let ::fromTextLiteral(text:Text):JSValue { jsString(text._bytes) }
   let ::fromBytesLiteral(bytes:Bytes):JSValue { jsBytes(bytes) }
@@ -78,6 +79,18 @@ extend JSValue {
     jsOutcomeOf(jsCall(self))
   }
 
+  // What the Promise that this is comes to, or what it was rejected with,
+  // as text. A value that is no Promise is what it comes to, at once.
+  let .promise():Promise<Result<JSValue, Text>> {
+    let p = Promise<Result<JSValue, Text>>()
+    let waited = jsWait(self)
+    jsThen(waited, asyncWait {
+      let x = jsSettled(waited)
+      p.resolve(jsResult(jsReached(waited), x))
+    })
+    p
+  }
+
   // The value of `source`, a piece of JavaScript, evaluated by itself:
   // what it declares is gone when it is done. A `JSWorld` keeps it.
   let ::eval(source:Text):Result<JSValue, Text> {
@@ -87,7 +100,10 @@ extend JSValue {
 
 // What the host came to, or if it did not get there, what was thrown.
 let jsOutcomeOf(done:Bool):Result<JSValue, Text> {
-  let x = jsOutcome()
+  jsResult(done, jsOutcome())
+}
+
+let jsResult(done:Bool, x:JSValue):Result<JSValue, Text> {
   if done { .ok(x) } else { .err(Text { _bytes: jsUTF8(x) }) }
 }
 

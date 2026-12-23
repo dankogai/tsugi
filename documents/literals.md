@@ -286,6 +286,7 @@ literal is given to that function and is what it makes:
 | ------------------------------------------ | ---------------------- | ---------- |
 | a number with no point: `7`, `-7`, `1 + 2` | `::fromIntegerLiteral` | an integer |
 | a number with one: `2.5`, `-0.5`           | `::fromFloatLiteral`   | a float    |
+| one with an `n`: `7n`, `-7n`, `1n + 2n`   | `::fromBigIntLiteral`  | a `BigInt` |
 | `true`, `false`                            | `::fromBoolLiteral`    | a `Bool`   |
 | `"text"`, or a template                    | `::fromTextLiteral`    | a `Text`   |
 | `'bytes'`                                  | `::fromBytesLiteral`   | `Bytes`    |

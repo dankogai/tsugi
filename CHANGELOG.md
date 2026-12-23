@@ -19,6 +19,12 @@ that a program has to be changed too; this file will say how.
   `Text`, `Bytes` or `BigInt`, and `v.number`, `v.bool`, `v.text`, `v.bytes`
   and `v.bigInt`, each `nil` if `v` is no such thing. `f.call([1, "a"])`
   calls a function, and is a `Result<JSValue, Text>`.
+- `await v.promise()` waits for the Promise that a `JSValue` is, and is a
+  `Result<JSValue, Text>`: one that is rejected is an `.err`. See
+  [JavaScript.md](documents/JavaScript.md#awaiting-one).
+- A type with a `::fromBigIntLiteral` can be made of a BigInt that is written
+  out, `3n`, where it is wanted, as with `::fromIntegerLiteral` of a `3`.
+  `JSValue` has it: `f.call([3n])`.
 
 ### Changed
 

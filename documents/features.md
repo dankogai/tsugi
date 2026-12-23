@@ -318,7 +318,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   program: `js.eval("let n = 1")` of a `JSWorld`, which keeps what each
   piece declares, and `JSValue::eval("6 * 7")` for a piece alone. Either is
   a `Result<JSValue, Text>`; `v.number`, `v.text` and the like are what the
-  value is, and `f.call([1, "a"])` calls a function
+  value is, `f.call([1, "a"])` calls a function, and `await p.promise()`
+  waits for a Promise
 - `makeDirectory(path)`, beside `readFile` and `writeFile`: the directory
   and those above it that are missing. Only the main file's statements, or else its `main`, run.
   `import geometry` is the older spelling of `use geometry`, kept for now

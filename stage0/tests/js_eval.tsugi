@@ -50,6 +50,7 @@ let main() {
   say(show.call([JSValue(x), JSValue(t), JSValue(b), JSValue(n > 2)]))
   say(show.call([JSValue(F64(n)), JSValue(BigInt(n)), JSValue(7)]))
   say(show.call([1, 2.5, -3, true, 'hi', JSValue(String('b')), get('null')]))
+  say(show.call([3n, -4n, 123456789012345678901234567890n]))
   say(show.call([]))
   say(get('() => null').call())
   say(JSValue(show) === show)

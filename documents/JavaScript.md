@@ -137,14 +137,15 @@ let main() {
 | `v.bigInt`            | `BigInt?`               | the BigInt that it is                       |
 | `v.bytes`             | `Bytes?`                | the bytes of the `Uint8Array` that it is    |
 | `v.call([x, y])`      | `Result<JSValue, Text>` | what the function that `v` is gives of `x` and `y`; `v.call()` gives it nothing |
+| `v.promise()`         | `Promise<Result<JSValue, Text>>` | what the Promise that `v` is comes to, [to `await`](#awaiting-one) |
 | `v.kind`              | `Text`                  | what `typeof v` is, but `null` for null     |
 | `v.toText()`, `say(v)` | `Text`                 | what `String(v)` is                         |
 | `a === b`             | `Bool`                  | what `Object.is(a, b)` is; there is no `==` |
 | `JSValue::eval(code)` | `Result<JSValue, Text>` | what `code` is, [evaluated by itself](#evaluating-javascript) |
 
 - What is written out where a `JSValue` is wanted is one: `f.call([1, "a"])`
-  gives `f` the number `1` and the string `a`. A variable is named,
-  `f.call([JSValue(x)])`.
+  gives `f` the number `1` and the string `a`, and `3n` is a BigInt. A
+  variable is named, `f.call([JSValue(x)])`.
 - `JSValue(n)` of an `I64` is an error. It would be a BigInt, as it is
   wherever it crosses, and a number is more often what is meant. So say
   which: `JSValue(F64(n))` or `JSValue(BigInt(n))`. A `1` that is written
@@ -195,11 +196,15 @@ say(JSValue::eval("Math.hypot(3, 4)"))    // ok(5)
   is done, such as giving another value to an `n` that was there.
 - `eval` changes the `JSWorld`, so that is kept in a `var`. A copy of one is
   the same one: `var other = js` has all that `js` declares later.
-- Each piece is a scope inside that of the one before, so thousands of
-  pieces in one `JSWorld` make each a little slower.
+- Each piece that declares something is a scope inside that of the one
+  before, which the engine looks names up through. A thousand of them in one
+  `JSWorld` are not noticed; four thousand take some two seconds, and it
+  grows as their square. Pieces that declare nothing, `n += 1`, are free of
+  this.
 - A piece is not strict, and a `"use strict"` at its beginning does nothing.
   A function that begins with one is strict.
-- There is no `await` outside a function.
+- There is no `await` outside a function. A piece that gives a Promise is
+  [waited for in tsugi](#awaiting-one).
 
 **It is no sandbox.** Code that is evaluated can do whatever the engine
 lets the program do: `import("node:fs")`, `fetch`, or change `Array.prototype`
@@ -211,7 +216,40 @@ An engine may forbid evaluating, as a page does whose
 `Content-Security-Policy` has no `'unsafe-eval'`. Every `eval` is an `.err`
 there, and the rest of the program runs. Without `--js` a program that names
 `JSWorld` or `JSValue` is an error: `` `JSWorld` needs a JavaScript engine:
-build with `--js` ``.
+build with `--js` ``. What a [`World`](World.md) evaluates has neither,
+however the program was built.
+
+### Awaiting one
+
+What is evaluated or called may give a Promise, which is a `JSValue` like any
+other. `v.promise()` is a [Promise](Promise.md) of tsugi's for it, of a
+`Result<JSValue, Text>`: `.ok` with what it comes to, or `.err` with what it
+was rejected with, as text. With `try` a function goes on only while all is
+well:
+
+```ts
+async let read(url:Text):Result<Text?, Text> {
+  let ask = try JSValue::eval("async (url) => (await fetch(url)).text()")
+  let asked = try ask.call([JSValue(url)])
+  let answer = try await asked.promise()
+  .ok(answer.text)
+}
+
+async let main() {
+  say(await read("data:,hello"))   // ok(some("hello"))
+  say(await read("nowhere"))       // err("TypeError: ...")
+}
+```
+
+- A `v` that is no Promise is what it comes to, as `await` has it in
+  JavaScript.
+- A Promise that is rejected while nobody has asked for its `promise()` is
+  the engine's to deal with: `eval` was `.ok`, and then Deno and Node end
+  the program, with status 1, and Bun writes the error and goes on. So ask at
+  once, before the program waits for anything else.
+- A program that waits for a Promise which never settles does not end as it
+  should: Deno and Node stop it with an error, and Bun and a page go on
+  waiting.
 
 ## A Promise
 
@@ -223,6 +261,8 @@ Promise comes to at once.
 - What it comes to is held to `T`, as what a function gives is.
 - A Promise that is rejected ends the program with what it was rejected
   with, as a function that throws does: tsugi's Promise has no rejection.
+  To have an `.err` instead, declare the function to give a `JSValue`, and
+  await [its `promise()`](#awaiting-one).
 
 ## Where the module is
 

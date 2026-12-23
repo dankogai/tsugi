@@ -1406,6 +1406,8 @@ function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
     jsOutcome: { params: [], ret: V },
     jsAdopt: { params: [V], ret: P },
     jsSettled: { params: [P], ret: V },
+    jsWait: { params: [V], ret: P },
+    jsReached: { params: [P], ret: BOOL },
   };
   for (const op of ["Add", "Sub", "Mul", "Div", "Rem", "And", "Or", "Xor"]) {
     out["js" + op] = { params: [J, J], ret: J };
@@ -4398,6 +4400,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       numeral(e.l) && numeral(e.r);
   }
 
+  // Whether `e` is a BigInt written out: `1n`, `-2n`, `1n + 2n`.
+  function bigNumeral(e: Expr): boolean {
+    if (e.k === "call") {
+      return e.callee.k === "static" && e.callee.head === "core.BigInt" &&
+        e.args.length === 1 &&
+        (e.args[0].k === "int" || e.args[0].k === "str");
+    }
+    if (e.k === "unary") {
+      return (e.op === "-" || e.op === "+") && bigNumeral(e.e);
+    }
+    return e.k === "binary" && ["+", "-", "*", "/"].includes(e.op) &&
+      bigNumeral(e.l) && bigNumeral(e.r);
+  }
+
   // The types of both sides of `l <| r` or `l |> r`. A map written out is
   // made of the type of the other side, or of the one that is wanted.
   function merging(l: Expr, r: Expr, hint: Type | undefined): [Type, Type] {
@@ -6237,7 +6253,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     let name: string;
     if (numeral(e)) {
       name = floating(e) ? "fromFloatLiteral" : "fromIntegerLiteral";
-    } else if (e.k === "bool") name = "fromBoolLiteral";
+    } else if (bigNumeral(e)) name = "fromBigIntLiteral";
+    else if (e.k === "bool") name = "fromBoolLiteral";
     else if (e.k === "str") name = "fromBytesLiteral";
     else if (e.k === "array") name = "fromArrayLiteral";
     else if (e.k === "map") name = "fromMapLiteral";

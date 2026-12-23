@@ -480,8 +480,8 @@ not a wrong value some time later.
   hold a part of the program's memory or call into it when it likes.
 - A function that throws, or a Promise that is rejected, ends the
   program, as a trap does. Catching either is for a later type to say.
-  What is evaluated, and a function that is called by `call`, has said so
-  already: each is a `Result`.
+  What is evaluated, a function that is called by `call`, and a Promise that
+  is waited for by `promise()` have said so already: each is a `Result`.
 
 ## Mistakes trap
 

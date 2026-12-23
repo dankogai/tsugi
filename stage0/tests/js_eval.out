@@ -20,6 +20,7 @@ object nil nil nil nil nil
 ok(number 2.5,string a,object 104,105,boolean true)
 ok(number 3,bigint 3,number 7)
 ok(number 1,number 2.5,number -3,boolean true,object 104,105,string b,object null)
+ok(bigint 3,bigint -4,bigint 123456789012345678901234567890)
 ok()
 ok(null)
 true

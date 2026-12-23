@@ -1,0 +1,8 @@
+// A World has no JSValue, in a program that is built with `--js` either.
+let main() {
+  var world = World()
+  say(world.eval("JSValue(1.0)"))
+  say(world.eval("var js = JSWorld()"))
+  say(world.eval("let f(x:JSValue) {}"))
+  say(world.eval("6 * 7"))
+}

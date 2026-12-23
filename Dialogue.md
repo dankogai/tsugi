@@ -2678,3 +2678,11 @@ JSValue::eval() for casual evaluation. Maybe `inline JS { ... }` is too much."
 JavaScript's own `eval` forgets a `let` at once. So each piece of a `JSWorld`
 leaves behind a function that evaluates the next one inside its scope, and
 nothing more is needed than what every engine has.
+
+"Check what is left to do for 0.5.2" went through what had just been made: a
+`3n` was not a `JSValue` where a `3` was, a `World` asked for a `--js` that
+the program had, and a `JSWorld` of twenty thousand pieces did not finish.
+"Fix and add await." A piece that declares nothing now leaves no scope behind,
+and twenty thousand of them are done in a moment. The await is
+`await v.promise()`, and not `await v`: a Promise of JavaScript's may be
+rejected and one of tsugi's may not, so what it gives is a `Result`.

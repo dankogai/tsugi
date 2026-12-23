@@ -1053,11 +1053,17 @@ imports. See [JavaScript.md](JavaScript.md) for what a program sees.
   and `jsCall` say whether it got there, and `jsOutcome` then hands over the
   value, or the text of what was thrown. `jsGive` gives the host each
   argument of a `call` before it.
+- `v.promise()` is `jsWait(v)`, which is as `jsAdopt` but for a Promise that
+  is rejected: `jsReached` says that it was, and `jsSettled` is then the text
+  of what with.
 - A `JSWorld` holds an object of the host's with a function in it, which
   evaluates source by an `eval` of its own, in the scope it was made in.
   What it is given begins with making the next such function, so that one is
   made in the scope of the piece, where its `let` and `const` are. The first
   is made by an `eval` of the global scope, and sees nothing of the host's.
+  A piece with none of the words that declare, `DECLARES` in
+  `host/tsugi.js`, is evaluated in the scope that is there: the engine looks
+  names up through every scope, so that 20,000 of `n += 1` took minutes.
 - A file has the eval library if it names `eval`, but not by `JSValue::eval`
   or a method: `wantsLibrary` in `compile.ts` tells them apart.
 

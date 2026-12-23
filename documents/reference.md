@@ -107,9 +107,10 @@ backtick.
 A literal where a type other than its own is wanted is given to a
 function of that type, if it has the one for it, and is what the
 function makes: `T::fromIntegerLiteral` for a number written without a
-point, `::fromFloatLiteral` for one with, `::fromBoolLiteral`,
-`::fromTextLiteral`, `::fromBytesLiteral`, `::fromArrayLiteral` for
-`[a, b]` and `::fromMapLiteral` for `[key: value]`. The literal is
+point, `::fromFloatLiteral` for one with, `::fromBigIntLiteral` for one
+with an `n`, `::fromBoolLiteral`, `::fromTextLiteral`,
+`::fromBytesLiteral`, `::fromArrayLiteral` for `[a, b]` and
+`::fromMapLiteral` for `[key: value]`. The literal is
 checked as the function's parameter, so what is in an array or a map is
 wanted as that parameter's items are. A number may have a sign, or be
 arithmetic of numbers written out. [`JSON`](JSON.md) and
@@ -3049,6 +3050,9 @@ JSValue::eval("6 * 7")      // the same, and nothing is kept
   one. `v.number`, `v.bool`, `v.text`, `v.bytes` and `v.bigInt` are what `v`
   is, or `nil`. `v.call([x, y])` calls the function that `v` is, and is a
   `Result<JSValue, Text>` as well.
+- `v.promise()` is a `Promise<Result<JSValue, Text>>`: what the Promise that
+  `v` is comes to, or what it was rejected with. A `v` that is none is what
+  it comes to.
 - The code can do what the engine lets the program do. It is no sandbox.
   [JavaScript.md](JavaScript.md#evaluating-javascript) has the rest.
 

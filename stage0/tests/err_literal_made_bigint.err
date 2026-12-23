@@ -1,0 +1,1 @@
+err_literal_made_bigint.tsugi:11:20: error: `more` is declared Cents but initialized with BigInt

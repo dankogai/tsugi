@@ -9463,6 +9463,8 @@ export struct Info {
   .local:[Bytes:Bytes] = [:],
   // The constructors of each type, by the type\'s head: their full names.
   .makers:[Bytes:[Bytes]] = [:],
+  // It is of what a World evaluates.
+  .evaluated:Bool = false,
 }
 
 export let implKey(forTrait:Bytes, head:Bytes):Bytes {
@@ -10180,6 +10182,10 @@ let notTrait(info:Info, mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos) {
   if !present(q) && (name == \'JSValue\' || name == \'JSWorld\') {
     let isType:(Bytes):Bool = { n in info.adts.has(n) }
     if isType(standard(info, mod, q, name, pos, isType)) { return }
+    // Nor has it one in a program that is built so.
+    if info.evaluated {
+      ast.fail(pos, \'what a World evaluates has no `\' ++ name ++ \'`\')
+    }
     ast.fail(
       pos,
       \'`\' ++ name ++ \'` needs a JavaScript engine: build with `--js`\',
@@ -10463,6 +10469,8 @@ let intrinsics:[Bytes:Intrinsic] = [
   \'jsOutcome\': Intrinsic { params: [], ret: jsValue },
   \'jsAdopt\': Intrinsic { params: [jsValue], ret: jsPromise },
   \'jsSettled\': Intrinsic { params: [jsPromise], ret: jsValue },
+  \'jsWait\': Intrinsic { params: [jsValue], ret: jsPromise },
+  \'jsReached\': Intrinsic { params: [jsPromise], ret: .boolTy },
   // And what the host says of where the program runs, for `Sys`.
   \'jsAbout\': Intrinsic { params: [.intTy], ret: jsValue },
 ]
@@ -11110,6 +11118,7 @@ export let checkMore(
   selfType = nil
   atTop = false
   negated = false
+  info.evaluated = !whole
   // The functions of a JavaScript module are the host\'s to call, which a
   // program built for a JavaScript engine has one that can.
   for f in program.fns {
@@ -13629,6 +13638,33 @@ let numeral(e:ast.Expr):Bool {
 ,
     .binaryExpr(op, l, r) => {
       ast.has([\'+\', \'-\', \'*\', \'/\'], op) && numeral(l) && numeral(r)
+    }
+    _ => false,
+  }
+}
+
+// Whether `e` is a BigInt written out: `1n`, `-2n`, `1n + 2n`.
+let bigNumeral(e:ast.Expr):Bool {
+  match e.node {
+    .callExpr(callee: callee, args: args) => {
+      match callee.node {
+        .staticExpr(head: head) => {
+          if args.count != 1 || head != \'core.BigInt\' { return false }
+          match args[0].node {
+            .intExpr => true,
+            .strExpr => true,
+            _ => false,
+          }
+        }
+        _ => false,
+      }
+    }
+    .unaryExpr(op, operand) => {
+      (op == \'-\' || op == \'+\') && bigNumeral(operand)
+    }
+    .binaryExpr(op, l, r) => {
+      ast.has([\'+\', \'-\', \'*\', \'/\'], op) && bigNumeral(l) && bigNumeral(\
+r)
     }
     _ => false,
   }
@@ -16389,6 +16425,8 @@ e) {
       name = if floating(e) { \'fromFloatLiteral\' } else {
         \'fromIntegerLiteral\'
       }
+    } else if bigNumeral(e) {
+      name = \'fromBigIntLiteral\'
     } else {
       match e.node {
         .boolExpr => { name = \'fromBoolLiteral\' }

@@ -1,0 +1,8 @@
+big 3n
+int 3
+big -3n
+big 9n
+big 123456789012345678901234567890n
+[int 1, big 2n, [big 3n]]
+big 255n
+30n [1n, 2n]

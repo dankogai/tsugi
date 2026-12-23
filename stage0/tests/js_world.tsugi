@@ -34,11 +34,17 @@ let main() {
     say(add.call([2]))
     say(js.eval(String('n')))
   }
-  // Many pieces, one in another's scope.
+  // An `eval` in a piece declares for the next too.
+  js.eval(String('eval("var q = 9")'))
+  say(js.eval(String('q')))
+  // Many pieces that declare, one in another's scope, and many more that
+  // do not, which are all in the last one's.
   var count = JSWorld()
   count.eval(String('let sum = 0'))
   for i in 1 ... 100 {
-    count.eval(String('sum += ') ++ i.toText())
+    count.eval(String('let last = sum += ') ++ i.toText())
   }
-  say(count.eval(String('sum')))
+  say(count.eval(String('sum + " " + last')))
+  for _ in 0 ..< 10000 { count.eval(String('sum += 1')) }
+  say(count.eval(String('sum + " " + last')))
 }

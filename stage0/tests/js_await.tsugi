@@ -1,0 +1,53 @@
+// What a Promise that a JSValue is comes to, or was rejected with. What is
+// thrown has the engine's words, so only what a program throws is printed.
+let get(source:Bytes):JSValue {
+  match JSValue::eval(String(source)) {
+    .ok(v) => v,
+    .err(e) => JSValue(e),
+  }
+}
+
+async let main() {
+  let later = get('(x) => new Promise((ok) => setTimeout(() => ok(x), 5))')
+  if let .ok(p) = later.call([42]) {
+    say(p, ' ', p.kind)
+    say(await p.promise())
+    // The same again: it has come to that.
+    say(await p.promise())
+  }
+
+  // Rejected, at once and in time, and by what is no Error.
+  say(await get('Promise.reject(new Error("at once"))').promise())
+  let slow = get('(ms) => new Promise((_, no) => setTimeout(no, ms, "late"))')
+  if let .ok(p) = slow.call([5]) { say(await p.promise()) }
+  say(await get('Promise.reject(null)').promise())
+  say(await get('Promise.reject(Object.create(null))').promise())
+
+  // What is no Promise is what it comes to, and what has a `then` is asked.
+  say(await JSValue(7).promise())
+  say(await get('null').promise())
+  say(await get('({ then: (ok) => ok("then") })').promise())
+  say(await get('({ get then() { throw "none"; } })').promise())
+
+  // An `async` function kept in a JSWorld.
+  var js = JSWorld()
+  js.eval(String('let n = 1; const wait = async (x) => (await null, n += x)'))
+  if let .ok(p) = js.eval(String('wait(2)')) {
+    match await p.promise() {
+      .ok(v) => say(v.number)
+      .err(e) => say(e)
+    }
+  }
+  say(js.eval(String('n')))
+
+  // Two that wait at once, and one that nothing waits for.
+  if let .ok(a) = later.call([1]) {
+    if let .ok(b) = later.call([2]) {
+      let first = a.promise()
+      let second = b.promise()
+      say(await second, ' ', await first)
+      a.promise().then { r in say('then ', r) }
+    }
+  }
+  say('end')
+}

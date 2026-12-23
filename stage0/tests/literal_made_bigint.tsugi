@@ -1,0 +1,36 @@
+// What a BigInt that is written out makes where a type with a
+// `fromBigIntLiteral` is wanted.
+recursive union Cell { .big(BigInt), .int(I64), .cells([Cell]) }
+
+extend Cell {
+  let ::fromBigIntLiteral(n:BigInt):Cell { .big(n) }
+  let ::fromIntegerLiteral(n:I64):Cell { .int(n) }
+  let ::fromArrayLiteral(cells:[Cell]):Cell { .cells(cells) }
+}
+
+extend Cell:Textable {
+  let .toText():Text {
+    match self {
+      .big(n) => String('big ') ++ n.toText(),
+      .int(n) => String('int ') ++ n.toText(),
+      .cells(cells) => cells.toText(),
+    }
+  }
+}
+
+let show(cell:Cell) { say(cell) }
+
+let main() {
+  show(3n)
+  show(3)
+  show(-3n)
+  show(1n + 2n * 4n)
+  show(123456789012345678901234567890n)
+  show([1, 2n, [3n]])
+  let cell:Cell = 0xffn
+  say(cell)
+  // One that is no literal is what it is, and so is one that is.
+  let n = 5n
+  let m:BigInt = 6n
+  say(n * m, ' ', [1n, 2n])
+}

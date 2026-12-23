@@ -194,9 +194,15 @@ function shown(x) {
 const FIRST = "(function(){return eval(arguments[0])})";
 const NEXT = "arguments[1](function(){return eval(arguments[0])});void 0;";
 
+// What a piece that declares something has in it: one of these words, an
+// `eval` that may do it, or a `\` that may spell one of them. A piece with
+// none is evaluated in the scope that is there, and leaves no other: an
+// engine looks a name up through all of them.
+const DECLARES = /\b(?:var|let|const|using|function|class|eval)\b|\\/;
+
 /**
  * Evaluates a piece, and hands over what evaluates the next.
- * @typedef {(source: string, leave: (next: Scope) => void) => unknown} Scope
+ * @typedef {(source: string, leave?: (next: Scope) => void) => unknown} Scope
  */
 
 /**
@@ -315,6 +321,11 @@ export function jsValue(memory, about = {}) {
       attempt(() => {
         /** @type {Scope} */
         const scope = world.scope ?? (0, eval)(FIRST);
+        if (!DECLARES.test(source)) {
+          const value = scope(source);
+          world.scope = scope;
+          return value;
+        }
         let left = scope;
         const value = scope(NEXT + source, (next) => {
           left = next;
@@ -495,6 +506,23 @@ function jsPromise(memory, call, count, fail, ask) {
       return p;
     },
     value: (/** @type {Waited} */ p) => held(p.value),
+    // The same for a program that asks what became of it: one that is
+    // rejected comes to that, as text, and `reached` says which it was.
+    wait: (x) => {
+      const p = make();
+      count(1);
+      Promise.resolve(real(x)).then((value) => {
+        p.value = value;
+      }, (e) => {
+        p.status = -1;
+        p.value = shown(e);
+      }).then(() => {
+        settle(p);
+        count(-1);
+      });
+      return p;
+    },
+    reached: (/** @type {Waited} */ p) => p.status < 0 ? 0 : 1,
   };
   return made;
 }

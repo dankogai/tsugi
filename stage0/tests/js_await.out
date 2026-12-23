@@ -1,0 +1,16 @@
+[object Promise] object
+ok(42)
+ok(42)
+err("Error: at once")
+err("late")
+err("null")
+err("an object")
+ok(7)
+ok(null)
+ok(then)
+err("none")
+some(3.0)
+ok(3)
+ok(2) ok(1)
+end
+then ok(1)

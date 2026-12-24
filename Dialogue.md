@@ -2773,3 +2773,7 @@ one the new is written after it.
 "The point is that Text must behave like a primitive like String of JS even
 though it is Sequence", said Dan. "How it is handled internally does not
 matter."
+
+"Release 0.5.4", on Christmas Day itself. This one asks for changes: a program
+that trims, slices or sorts says now whether it changes a thing or makes a new
+one, and is told so where it does not.

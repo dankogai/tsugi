@@ -26,7 +26,7 @@ const USAGE =
 
 // The version of tsugi, the same as compiler/main.tsugi says: `-dev`
 // until the release it leads to is made.
-const VERSION = "0.5.3";
+const VERSION = "0.5.4";
 
 // The commit of the checkout this file is in, as git has it, or "" where
 // there is no git, no checkout, or no leave to run it.

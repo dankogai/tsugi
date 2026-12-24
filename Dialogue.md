@@ -2714,3 +2714,6 @@ doing it made a program that does nothing but index two fifths slower: the
 function that worked out the place was a call that comes back, and every loop
 had to keep its things out of its way. The sum is written where it is needed
 now, and costs about one part in twenty-five.
+
+"Release 0.5.3", later on the same Christmas Eve: no program has to be changed
+for it, unless it counted on `xs[-1]` to trap.

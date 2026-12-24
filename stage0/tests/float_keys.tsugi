@@ -10,7 +10,8 @@ let main() {
   var z:Set<Float64> = [:]
   z.push(0.0)
   say(z.has(-0.0), z.has(0.0))
-  say(s.remove(nan), s.has(nan), s)
+  s.remove(nan)
+  say(s.has(nan), s)
 
   // A map, and a Float32.
   var m:[F64:I64] = [:]

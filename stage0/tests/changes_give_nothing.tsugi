@@ -1,0 +1,30 @@
+// What changes a value gives `()`, but for `pop`, `shift` and `pick`,
+// which give the element that they take out.
+let main() {
+  var xs = [3, 1, 2]
+  var given:[()] = []
+  given.push(xs.push(4))
+  given.push(xs.unshift(0))
+  given.push(xs.sort())
+  given.push(xs.reverse())
+  given.push(xs.splice(1, 2, 7))
+  given.push(xs.slice(0, 3))
+  given.push(xs.shuffle(using: Random::stream(seed: 1)))
+  say(given, ' ', xs.sorted())
+  xs = [5, 6, 7]
+  let last:I64 = xs.pop()
+  let first:I64 = xs.shift()
+  let one:I64? = xs.pick()
+  say((last, first, one, xs, xs.pick()))
+  var s = [1:, 2:]
+  given = [s.push(3), s.insert(4), s.remove(1)]
+  say(given, s)
+  let some:I64? = s.pick()
+  say(s.count, ' ', s.has(some!))
+  var m = ['a': 1]
+  m['b'] = 2
+  given = [m.remove('a')]
+  say(given, m)
+  let entry:(key:Bytes, value:I64)? = m.pick()
+  say(entry, m)
+}

@@ -34,9 +34,9 @@ let main() {
   t = "ß\n"
   t.fold()
   t.escape()
-  say(t, " ", t.unescape(), " ", t.count)
+  say(t, " ", t.unescaped(), " ", t.count)
   t = "\\"
-  say(t.unescape(), " ", t.count)
+  say(t.unescaped(), " ", t.count)
   t = " x "
   t.trimEnd()
   say("[", t, "]")

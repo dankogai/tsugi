@@ -1,0 +1,3 @@
+var s = Text('abc')
+s.push('d')
+say(s)

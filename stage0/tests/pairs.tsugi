@@ -61,9 +61,9 @@ let main() {
   say(b)
   b = 'a\n'
   b.escape()
-  say(b, ' ', b.unescape(), ' ', b.count)
+  say(b, ' ', b.unescaped(), ' ', b.count)
   b = '\\'
-  say(b.unescape(), ' ', b.count)
+  say(b.unescaped(), ' ', b.count)
   var h = Held(' x ', [' y ', 'zw'], xs)
   h.b.trim()
   h.bs[0].trim()

@@ -193,7 +193,7 @@ let hexOf(n:I64):Bytes {
   var out = ''
   var rest = n
   while true {
-    out = bytes([hexDigits[rest % 16]]) ++ out
+    out = [hexDigits[rest % 16]] ++ out
     rest /= 16
     if rest == 0 { return out }
   }
@@ -236,7 +236,7 @@ let inDecimal(digits:Bytes, base:I64):Bytes {
   }
   var text = ''
   for k in 0 ..< out.count {
-    text ++= bytes([Byte(48 + out[out.count - 1 - k])])
+    text ++= [Byte(48 + out[out.count - 1 - k])]
   }
   text
 }
@@ -646,7 +646,7 @@ extend Lexer {
       if d != backslash {
         // Only printable ASCII is written as it is.
         if d > 126 || (d < 32 && !(many && d == newline)) { .unprintable(d) }
-        parts.push(bytes([Byte(d)]))
+        parts.push([Byte(d)])
         .advance(1)
         continue
       }
@@ -656,7 +656,7 @@ extend Lexer {
           ast.fail(.pos(), '`\\x` needs two hex digits')
         }
         let x = hexDigit(.at(.i + 2)) * 16 + hexDigit(.at(.i + 3))
-        parts.push(bytes([Byte(x)]))
+        parts.push([Byte(x)])
         .advance(4)
         continue
       }
@@ -684,7 +684,7 @@ extend Lexer {
         ast.fail(.pos(), 'unknown escape in a literal')
         0
       }
-      parts.push(bytes([Byte(byte)]))
+      parts.push([Byte(byte)])
       .advance(2)
     }
     let value = if parts.count == 1 {
@@ -807,7 +807,7 @@ extend Lexer {
         ast.fail(.pos(), 'unknown escape in a literal')
         0
       }
-      value ++= bytes([Byte(byte)])
+      value ++= [Byte(byte)]
       .advance(2)
     }
     value
@@ -824,7 +824,7 @@ extend Lexer {
   // the next `${` or to its end. `first` is false after a value.
   var .template(pos:ast.Pos, first:Bool) {
     .advance(1)
-    let value = .piece(pos, bytes([Byte(backtick)]), true, true)
+    let value = .piece(pos, [Byte(backtick)], true, true)
     if first && .more {
       .push(.tmplHead, value, pos)
       .braces.push(0)
@@ -855,7 +855,7 @@ extend Lexer {
     var escaped = ''
     for b in ch {
       let n = I64(b)
-      escaped ++= '\\x' ++ bytes([hexDigits[n / 16], hexDigits[n % 16]])
+      escaped ++= '\\x' ++ [hexDigits[n / 16], hexDigits[n % 16]]
     }
     let what = if d < 128 { 'a control character' } else { '`' ++ ch ++ '`' }
     ast.fail(
@@ -1005,5 +1005,5 @@ let unscored(text:Bytes):Bytes {
   for b in text {
     if b.u8 != 95 { out.push(b) }
   }
-  bytes(out)
+  out
 }

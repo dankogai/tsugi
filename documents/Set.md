@@ -10,13 +10,13 @@ let main() {
   say("1: ", seen.count)
   say("2: ", seen.has(2))
   say("3: ", seen.has(7))
-  say("4: ", seen.push(7))
-  say("5: ", seen.insert(7))
-  say("6: ", seen.remove(1))
-  say("7: ", seen.remove(1))
-  say("8: ", seen)
+  seen.push(7)
+  seen.insert(7)
+  seen.remove(1)
+  say("4: ", seen)
+  say("5: ", seen.pushed(8, 9), " ", seen.removed(2), " ", seen)
   let empty:[Text:] = [:]
-  say("9: ", empty.count)
+  say("6: ", empty.count)
 }
 ```
 
@@ -25,12 +25,9 @@ let main() {
 1: 3
 2: true
 3: false
-4: true
-5: false
-6: true
-7: false
-8: [3:, 2:, 7:]
-9: 0
+4: [3:, 2:, 7:]
+5: [3:, 2:, 7:, 8:, 9:] [3:, 7:] [3:, 2:, 7:]
+6: 0
 ```
 
 | Written              | Result    | Does                                              |
@@ -40,9 +37,9 @@ let main() {
 | `[:]`, `Set<T>()`    | `[T:]`    | a new empty set                                   |
 | `s.count`            | `Int64`   | how many elements there are                       |
 | `s.has(x)`           | `Bool`    | whether `x` is an element                         |
-| `s.push(x)`          | `Bool`    | puts `x` in; `true` if it was not there           |
-| `s.insert(x)`        | `Bool`    | the same as `s.push(x)`                           |
-| `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
+| `s.push(x)`          |           | puts `x` in, if it is not there; several too      |
+| `s.insert(x)`        |           | the same as `s.push(x)`                           |
+| `s.remove(x)`        |           | takes `x` out, if it is there                     |
 | `s.pushed(xs...)`    | `[T:]`    | a new set with `xs` in; also `s.inserted(xs...)`  |
 | `s.removed(x)`       | `[T:]`    | a new set without `x`                             |
 | `s.pick()`           | `T?`      | takes one out, chosen at random, and gives it     |
@@ -61,7 +58,8 @@ let main() {
 - A set is a value, like an array: `push` and `remove` change the set
   of the variable they are called on, and no other name of it.
   `union`, `intersection`, `difference` and `symmetricDifference` make
-  a new one.
+  a new one. What changes a set gives nothing, but for `pick`: whether
+  `x` was there is `s.has(x)`, asked before.
 - A set is `Hashable` when its elements are, so a set may hold
   [sets](#sets-of-sets) and be the key of a map.
 - `[:]` is an empty set where one is wanted, as in `let s:[I64:] = [:]`, and

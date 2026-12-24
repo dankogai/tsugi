@@ -1,3 +1,0 @@
-trait Grows { var .push(x:Byte) }
-extend Bytes:Grows {}
-let main() { }

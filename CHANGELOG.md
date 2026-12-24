@@ -23,7 +23,6 @@ that a program has to be changed too; this file will say how.
 - `Type::name += 1`, of such a property and of a variable of the type.
 - `xs[... -2]`, a range with no start before an end with a sign. `...-` is one
   operator, as it was, and the error says to put a space in it.
-
 - `xs.pushed(x)`, `unshifted`, `spliced`, `sliced` and `picked`, of every
   sequence, and `inserted` and `removed` of sets and `removed` of maps: the new
   value that `push` and the rest would make of it. See
@@ -31,8 +30,13 @@ that a program has to be changed too; this file will say how.
 - `xs.slice(a, b)`, `xs.shift()` and `xs.pick()`, which change the array: the
   first leaves only the slice, and the others take out the first element, or
   one at random, and give it. Sets and maps have `pick` too.
-- The same of `Text`, `s.trim()`, `s.upper()` and so on, and of `Bytes`, `trim`,
-  `slice`, `sort`, `reverse`, `escape` and `unescape`: each changes a `var`.
+- The same of `Text`, `s.trim()`, `s.upper()` and so on, and `trim` and `escape`
+  of `Bytes`: each changes a `var`. There is none for `unescaped`, which may be
+  `nil`.
+- The sets and maps of the modules `hashTrie` and `critBitTree` have the pairs
+  too: `pushed`, `inserted`, `removed` and `pick`.
+- `bs.lastIndexOf(part)` and `bs.includes(part)` of `Bytes`, where `part` is
+  `Bytes` or a `Byte`, as it may be for `indexOf` and `splitted`.
 - `s[1...]`, `s[a ..< b]` of any sequence, and lazily of a lazy one.
 - An error for changing what is a `let`, or held by nothing, names what gives
   a new one: `` `sorted` gives a new one ``.
@@ -56,9 +60,33 @@ that a program has to be changed too; this file will say how.
   | `s.escape()` `unescape`                    | `escaped` `unescaped`                          |
   | `json.removing(k)`, and of a `SION`        | `removed`                                      |
 
-  On a `var` the old name compiles still, and changes it: `let t = s.trim()`
-  gives `t` the value `()`.
+  On a `var` the old name changes it, and `let t = s.trim()` is an error which
+  says that `trimmed` gives a new one. So is a new value that is not used,
+  `xs.sorted()` by itself.
 
+- **`Bytes` is `[Byte]`**, one type by two names. So `Bytes` can be changed as an
+  array can, `b[i] = 'x'`, `b.push('x')`, `b.splice(1, 2)`, and a `[Byte]` is
+  written as `Bytes` are: `say(['a', 'b'])` of `Byte`s is `ab`, and traps if one
+  is past ASCII. `bytes(xs)` is no longer needed, and gives `xs`. What looked for
+  a part has the names that a `Text` and an array have:
+
+  | 0.5.3                  | 0.5.4                        |
+  | ---------------------- | ---------------------------- |
+  | `bs.find(part)`        | `bs.indexOf(part)`           |
+  | `bs.findFrom(part, i)` | `bs.indexOf(part, from: i)`  |
+
+  `bs.find(f)` is that of every array, the first `Byte` of which `f` is true. The
+  same `Bytes` written twice are one object, `'a' === 'a'`. See
+  [Bytes.md](documents/Bytes.md).
+- **A `Text` is no array**, but one value, as a string of JavaScript's is. It has
+  no `reversed`, `sorted`, `shuffled`, `picked`, `pushed`, `unshifted` or
+  `spliced`: `Text(s.toArray().reversed())` is its characters the other way
+  round. It is walked as before, by `for`, `map`, `filter` and the rest.
+- **What changes a value gives nothing**, but for `pop`, `shift` and `pick`, which
+  give the element that they take out. `xs.splice(i, n)` gave the elements it
+  took, which are `xs[i ..< i + n]` before, and `push`, `insert` and `remove` of
+  a set, `remove` of a map, and `set` of a map of the two modules gave a `Bool`:
+  ask `s.has(x)` before.
 - `Person::name` is no longer a function of the values for a property `name`
   of theirs, which 0.5.3 made it: `Type::name` is a property of the type, and
   `value.name` one of its value. Write `people.map { $0.name }`. The example
@@ -75,12 +103,14 @@ that a program has to be changed too; this file will say how.
 
 ### Fixed
 
+- An array in an array that `++`, `++=` or a slice had copied was still the same
+  one: after `let b = a ++ [[2]]`, `a[0][0] = 9` changed `b` as well.
 - `struct S { ... }` in a program that has an `enum` was an error, "type
   parameter `S` shadows a type".
 - The names of the arguments of the built-in `slice` and `push` were not looked
   at: `xs.slice(foo: 1, bar: 3)` was taken.
 - A function declared `var` that gave its `self` to one that changes it did
-  nothing where `self` is a number, a `Bool`, `Bytes`, an optional or a value of
+  nothing where `self` is a number, a `Bool`, an optional or a value of
   an `enum` or a `union`. It is an error now: there is nothing in such a value
   to change.
 

@@ -5,10 +5,11 @@
 //   Bool    i32
 //   Float64 f64
 //   VI32x4  v128, and so every vector
-//   Bytes   (ref $Bytes), a GC array of i8
 //   Array   (ref $Array<T>), a struct of a GC array of T's representation
 //           ($Array<T>.data) and how many of its elements are in use, so
 //           that an array can grow
+//   Bytes   (ref $Array<Byte>), the array of Byte, whose GC array is a
+//           $Bytes, of i8, which the runtime takes and gives by itself
 //   record  (ref $T), a struct with one mutable field per field
 //   ADT T   (ref $T); each constructor C is a final subtype $T.C whose
 //           fields are the constructor's arguments. Matching is ref.test.
@@ -31,12 +32,14 @@
 
 import {
   bind,
+  BYTES,
   type Capture,
   type Expr,
   fail,
   type FnDecl,
   folded,
   intRange,
+  isBytes,
   opened,
   type Pattern,
   type Pos,
@@ -47,9 +50,17 @@ import {
   type Type,
   typeHead,
   typeKey,
+  UNIT,
   vecName,
 } from "./ast.ts";
-import { type FnSig, implKey, type Info, MATH_ONE, MATH_TWO } from "./check.ts";
+import {
+  type FnSig,
+  implOf,
+  type Info,
+  INTRINSICS,
+  MATH_ONE,
+  MATH_TWO,
+} from "./check.ts";
 import {
   RUNTIME_FUNCS,
   RUNTIME_JS_FUNCS,
@@ -78,7 +89,6 @@ type Work = {
   boxed: Set<string>;
   // The locals of Bytes given more, `s ++= x`, that keep room at the end
   // of their array to grow into: see `grows`.
-  grown: Set<string>;
   // In a function declared `var .name`, and the lambdas in it, the local
   // that is `self`: the value it changes, which its caller has made sure
   // nothing else holds.
@@ -290,8 +300,6 @@ function mangled(t: Type): string {
       return "Float32";
     case "vec":
       return vecName(t.shape);
-    case "bytes":
-      return "Bytes";
     case "array":
       return "Array<" + mangled(t.elem) + ">";
     case "unit":
@@ -315,7 +323,7 @@ function mangledArgs(args: Type[]): string {
 }
 
 function isRef(t: Type): boolean {
-  return t.k === "bytes" || t.k === "array" || t.k === "adt" || t.k === "fn";
+  return t.k === "array" || t.k === "adt" || t.k === "fn";
 }
 
 const INT_OPS: Record<string, string> = {
@@ -522,9 +530,7 @@ export function emit(program: Program, info: Info): string {
     }
     t = opened(t);
     const head = typeHead(t);
-    const impl = head === undefined
-      ? undefined
-      : info.impls.get(implKey(trait, head));
+    const impl = implOf(info, trait, head);
     if (impl === undefined) return false;
     const args = t.k === "adt" ? t.args : t.k === "array" ? [t.elem] : [];
     return impl.tparams.every((p, i) =>
@@ -589,7 +595,10 @@ export function emit(program: Program, info: Info): string {
             : name === "UInt64"
             ? "$%rt.jsUnsigned"
             : "$%rt.js" + name) +
-          " " + x + ")");
+          " " + (name === "Bytes"
+            ? "(call " + helper(BYTES, "raw") + " " + x + ")"
+            : x) +
+          ")");
       }
     }
     call += ")";
@@ -657,11 +666,37 @@ export function emit(program: Program, info: Info): string {
     return "(call " + name + ")";
   }
 
+  // Bytes written out, which are made once and kept too. They are flagged
+  // as held twice, so that what changes them changes a copy.
+  function bytesOnce(value: string): string {
+    const bytes = stringLit(value);
+    const s = strings.get(value)!;
+    const name = "$%bytes." + s.id.slice(5);
+    if (!helpers.has(name)) {
+      const h = heapType(BYTES);
+      constants.push(
+        "  (global " + name + " (mut (ref null " + h + ")) (ref.null " + h +
+          "))",
+      );
+      helpers.set(
+        name,
+        "  " + [
+          "(func " + name + " (result (ref " + h + "))",
+          "(if (ref.is_null (global.get " + name + "))",
+          "  (then (global.set " + name + " (struct.new " + h + " " + bytes +
+          " (i32.const " + s.len + ") (i32.const 1)))))",
+          "(ref.as_non_null (global.get " + name + ")))",
+        ].join("\n    "),
+      );
+    }
+    return "(call " + name + ")";
+  }
+
   // A Text written out, made once and kept: each time it is used it is the
   // same Text, flagged as held twice, so that what changes it changes a
   // copy, as it does any Text held twice. Its bytes are never changed.
   function textOnce(value: string): string {
-    const bytes = stringLit(value);
+    const bytes = bytesOnce(value);
     const name = "$%text." + strings.get(value)!.id.slice(5);
     if (!helpers.has(name)) {
       const h = heapType({ k: "adt", name: "core.Text", args: [] });
@@ -698,7 +733,7 @@ export function emit(program: Program, info: Info): string {
     const method = info.fns.get(name)!.method;
     if (method !== undefined) {
       const self = opened(targs[0]);
-      const impl = info.impls.get(implKey(method.trait, typeHead(self)!))!;
+      const impl = implOf(info, method.trait, typeHead(self))!;
       const args = self.k === "adt"
         ? self.args
         : self.k === "array"
@@ -714,6 +749,14 @@ export function emit(program: Program, info: Info): string {
         pos,
         known,
       );
+    }
+    // What every array has by a trait, of `[Byte]`, is what Bytes has.
+    if (name.startsWith("Array::") && opened(targs[0]).k === "byte") {
+      const own = "Bytes::" + name.slice(7);
+      const trait = [...info.impls.values()].find((i) =>
+        i.head === "Bytes" && i.methods.get(name.slice(7)) === own
+      );
+      if (trait !== undefined) return fnRef(own, targs.slice(1), pos, known);
     }
     const given = known?.some((k) => k !== "") === true;
     const wasmName = "$" + plainName(name) + mangleArgs(targs) +
@@ -744,7 +787,6 @@ export function emit(program: Program, info: Info): string {
         ret: subst(sig.ret, env),
         body: decl.body,
         boxed: decl.boxed ?? new Set(),
-        grown: decl.grown ?? new Set(),
         self: sig.changes ? decl.params[0].local : undefined,
         mine,
         known: given
@@ -791,7 +833,6 @@ export function emit(program: Program, info: Info): string {
   }
 
   function heapType(t: Type): string {
-    if (t.k === "bytes") return "$Bytes";
     // A BigInt of a JavaScript engine's is a value of the host's.
     if (isHost(t)) return "extern";
     const name = "$" + mangle(t);
@@ -995,7 +1036,7 @@ export function emit(program: Program, info: Info): string {
           a + ")) (else " + a + ")))",
       );
     } else if (t.k === "array") {
-      const d = h + ".data";
+      const d = dataType(t);
       const data = (x: string) => "(struct.get " + h + " 0 " + x + ")";
       const elem = (x: string, i: string) => moveElem(t.elem, d, x, i);
       lines.push(
@@ -1046,8 +1087,14 @@ export function emit(program: Program, info: Info): string {
     return name;
   }
 
-  // Operations on Bytes and on each array type are wasm functions written
-  // out on first use, named like `$Bytes.concat` or `$Array<Int64>.get`.
+  // The type of the GC array that is in an array `t`. That of Bytes is
+  // `$Bytes`, which is what the runtime takes and gives: see `raw`.
+  function dataType(t: Type): string {
+    return isBytes(t) ? "$Bytes" : heapType(t) + ".data";
+  }
+
+  // Operations on each array type are wasm functions written out on first
+  // use, named like `$Array<Int64>.concat`.
   const helpers = new Map<string, string>();
 
   // Makes the local `k` a place among `n` elements, an i64: one below zero
@@ -1070,40 +1117,41 @@ export function emit(program: Program, info: Info): string {
     helpers.set(name, "");
     const ref = "(ref " + h + ")";
     const a = "(local.get $a)";
-    const getOp = t.k === "bytes" ? "array.get_u " : "array.get ";
-    // Bytes is a GC array. An array is a struct around one, of which only
-    // the first `size` elements count. `d` is the GC array's type, `data`
-    // gets at it, and `whole` makes a value of a GC array that is all in use.
-    const isArray = t.k === "array";
-    const d = isArray ? h + ".data" : h;
-    const data = (x: string) =>
-      isArray ? "(struct.get " + h + " 0 " + x + ")" : x;
-    const size = (x: string) =>
-      isArray ? "(struct.get " + h + " 1 " + x + ")" : "(array.len " + x + ")";
+    // An array is a struct around a GC array, of which only the first
+    // `size` elements count. `d` is the GC array's type, `data` gets at it,
+    // and `whole` makes a value of a GC array that is all in use.
+    const d = t.k === "array" ? dataType(t) : "";
+    const data = (x: string) => "(struct.get " + h + " 0 " + x + ")";
+    const size = (x: string) => "(struct.get " + h + " 1 " + x + ")";
     const whole = (x: string) =>
-      isArray
-        ? "(struct.new " + h + " " + x + " (array.len " + x + ") (i32.const 0))"
-        : x;
+      "(struct.new " + h + " " + x + " (array.len " + x + ") (i32.const 0))";
     const empty = whole("(array.new_fixed " + d + " 0)");
-    // The type of an array's elements; Bytes have none.
-    const elemOf: Type = t.k === "array" ? t.elem : { k: "byte" };
+    const elemOf: Type = t.k === "array" ? t.elem : UNIT;
     // An element as it is kept, to be put into an array of the same type.
-    const at = (arr: string, i: string) =>
-      isArray
-        ? moveElem(elemOf, d, data(arr), i)
-        : "(" + getOp + d + " " + data(arr) + " " + i + ")";
+    const at = (arr: string, i: string) => moveElem(elemOf, d, data(arr), i);
     // An element as a value of its type.
     const valueAt = (arr: string, i: string) =>
-      isArray
-        ? readElem(elemOf, d, data(arr), i)
-        : "(i64.extend_i32_u " + at(arr, i) + ")";
-    // A value of the element type as the array keeps it.
-    const keep = (code: string) => isArray ? storeElem(elemOf, code) : code;
-    // How an element sits in the array, and how it travels outside it.
-    const stored = t.k === "array" ? valType(t.elem) : "i32";
-    const passed = t.k === "array" ? valType(t.elem) : "i64";
+      readElem(elemOf, d, data(arr), i);
+    // A value of the element type as the array keeps it, and how it
+    // travels outside it.
+    const keep = (code: string) => storeElem(elemOf, code);
+    const stored = t.k === "array" ? valType(t.elem) : "";
     // What `at` gives.
-    const moved = t.k === "array" ? moveType(t.elem) : "i32";
+    const moved = t.k === "array" ? moveType(t.elem) : "";
+    // What is in the GC array `arr` from `$i` until `end` is held by the
+    // array it was copied from as well.
+    const sharing = (arr: string, end: string): string[] => {
+      if (!cow(elemOf)) return [];
+      const i = "(local.get $i)";
+      return [
+        "(block $done (loop $next",
+        "  (br_if $done (i32.ge_u " + i + " " + end + "))",
+        "  (array.set " + d + " " + arr + " " + i + " (call " +
+        cowHelper(elemOf, "share") + " " + moveElem(elemOf, d, arr, i) + "))",
+        "  (local.set $i (i32.add " + i + " (i32.const 1)))",
+        "  (br $next)))",
+      ];
+    };
     const lines: string[] = [];
     // What the operation does where it cannot be done.
     const trap = (why: string) =>
@@ -1123,10 +1171,9 @@ export function emit(program: Program, info: Info): string {
         "(ref.cast " + some + " " + a + "))",
       );
     } else if (op === "set") {
-      // Only an array: Bytes are not changed.
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $i i64) (param $v " +
-          passed + ")" + given,
+          stored + ")" + given,
         inside(size(a)),
         "(array.set " + d + " " + data(a) + " (i32.wrap_i64 (local.get $i)) " +
           keep("(local.get $v)") + "))",
@@ -1155,8 +1202,7 @@ export function emit(program: Program, info: Info): string {
     } else if (op === "get") {
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $i i64)" + given +
-          " (result " +
-          (t.k === "array" ? valType(t.elem) : "i64") + ")",
+          " (result " + stored + ")",
         inside(size(a)),
         valueAt(a, "(i32.wrap_i64 (local.get $i))") + ")",
       );
@@ -1180,6 +1226,8 @@ export function emit(program: Program, info: Info): string {
           " (local.get $n)))",
         "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
           data(a) + " (local.get $i) (local.get $n))",
+        ...(cow(elemOf) ? ["(local.set $i (i32.const 0))"] : []),
+        ...sharing("(local.get $r)", "(local.get $n)"),
         whole("(ref.as_non_null (local.get $r))") + ")",
       );
     } else if (op === "concat") {
@@ -1187,7 +1235,8 @@ export function emit(program: Program, info: Info): string {
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $b " + ref +
           ") (result " + ref + ")",
-        "(local $r (ref null " + d + ")) (local $n i32) (local $m i32)",
+        "(local $r (ref null " + d + ")) (local $n i32) (local $m i32)" +
+          (cow(elemOf) ? " (local $i i32)" : ""),
         "(local.set $n " + size(a) + ")",
         "(local.set $m " + size(b) + ")",
         "(if (i32.lt_u (i32.add (local.get $n) (local.get $m)) (local.get $n))" +
@@ -1203,46 +1252,64 @@ export function emit(program: Program, info: Info): string {
           data(a) + " (i32.const 0) (local.get $n))",
         "(array.copy " + d + " " + d + " (local.get $r) (local.get $n) " +
           data(b) + " (i32.const 0) (local.get $m))",
+        ...sharing(
+          "(local.get $r)",
+          "(i32.add (local.get $n) (local.get $m))",
+        ),
         whole("(ref.as_non_null (local.get $r))") + ")",
       );
-    } else if (op === "grow") {
-      // `s ++ x` of a variable of Bytes that grows: `x` written at `n`, in
-      // the room at the end of `a` if `same` and there is room, or else
-      // in a new array of twice the length, of which the first `n` are
-      // those of `a`.
+    } else if (op === "append") {
+      // `s ++= x`: the elements of `$b` put after those of `$a`, in the
+      // room at the end of its GC array, or else in one of twice the
+      // length.
+      const b = "(local.get $b)";
+      const n = "(local.get $n)";
+      const m = "(local.get $m)";
+      const all = "(local.get $size)";
       lines.push(
-        "(func " + name + " (param $a " + ref + ") (param $n i32)" +
-          " (param $same i32) (param $b " + ref + ") (result " + ref + ")",
-        "(local $r (ref null " + d + ")) (local $m i32) (local $size i32)",
-        "(local.set $m (array.len (local.get $b)))",
-        "(local.set $size (i32.add (local.get $n) (local.get $m)))",
-        "(if (i32.lt_u (local.get $size) (local.get $n))" +
-          " (then (unreachable)))",
-        "(if (i32.and (local.get $same) (i32.le_u (local.get $size)" +
-          " (array.len (local.get $a)))) (then (array.copy " + d + " " + d +
-          " (local.get $a) (local.get $n) (local.get $b) (i32.const 0)" +
-          " (local.get $m)) (return (local.get $a))))",
-        "(local.set $r (array.new_default " + d + " (select (i32.shl" +
-          " (local.get $size) (i32.const 1)) (local.get $size) (i32.lt_u" +
-          " (local.get $size) (i32.const 0x40000000)))))",
-        "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0)" +
-          " (local.get $a) (i32.const 0) (local.get $n))",
-        "(array.copy " + d + " " + d + " (local.get $r) (local.get $n)" +
-          " (local.get $b) (i32.const 0) (local.get $m))",
+        "(func " + name + " (param $a " + ref + ") (param $b " + ref + ")",
+        "(local $r (ref null " + d + ")) (local $n i32) (local $m i32)" +
+          " (local $size i32)" + (cow(elemOf) ? " (local $i i32)" : ""),
+        "(local.set $m " + size(b) + ")",
+        "(if (i32.eqz " + m + ") (then (return)))",
+        "(local.set $n " + size(a) + ")",
+        "(local.set $size (i32.add " + n + " " + m + "))",
+        "(if (i32.lt_u " + all + " " + n + ") (then (unreachable)))",
+        "(if (i32.gt_u " + all + " (array.len " + data(a) + ")) (then",
+        "  (local.set $r (array.new " + d + " " + at(b, "(i32.const 0)") +
+          " (select (i32.shl " + all + " (i32.const 1)) " + all +
+          " (i32.lt_u " + all + " (i32.const 0x40000000)))))",
+        "  (array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
+          data(a) + " (i32.const 0) " + n + ")",
+        "  (array.copy " + d + " " + d + " (local.get $r) " + n + " " +
+          data(b) + " (i32.const 0) " + m + ")",
+        "  (struct.set " + h + " 0 " + a +
+          " (ref.as_non_null (local.get $r))))",
+        " (else (array.copy " + d + " " + d + " " + data(a) + " " + n + " " +
+          data(b) + " (i32.const 0) " + m + ")))",
+        ...(cow(elemOf) ? ["(local.set $i " + n + ")"] : []),
+        ...sharing(data(a), all),
+        "(struct.set " + h + " 1 " + a + " " + all + "))",
+      );
+    } else if (op === "raw") {
+      // The bytes of `$a` as the runtime takes them, all in use: the GC
+      // array it has, or a new one that it has from here on.
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (result (ref " + d + "))",
+        "(local $r (ref null " + d + "))",
+        "(if (i32.eq (array.len " + data(a) + ") " + size(a) +
+          ") (then (return " + data(a) + ")))",
+        "(local.set $r (array.new_default " + d + " " + size(a) + "))",
+        "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
+          data(a) + " (i32.const 0) " + size(a) + ")",
+        "(struct.set " + h + " 0 " + a + " (ref.as_non_null (local.get $r)))",
         "(ref.as_non_null (local.get $r)))",
       );
-    } else if (op === "held") {
-      // The bytes of `a` but the last `spare`, in an array of their own.
+    } else if (op === "wrap") {
+      // Bytes of what the runtime gives.
       lines.push(
-        "(func " + name + " (param $a " + ref + ") (param $spare i32)" +
-          " (result " + ref + ")",
-        "(local $r (ref null " + d + ")) (local $n i32)",
-        "(local.set $n (i32.sub (array.len (local.get $a))" +
-          " (local.get $spare)))",
-        "(local.set $r (array.new_default " + d + " (local.get $n)))",
-        "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0)" +
-          " (local.get $a) (i32.const 0) (local.get $n))",
-        "(ref.as_non_null (local.get $r)))",
+        "(func " + name + " (param $a (ref " + d + ")) (result " + ref + ")",
+        whole(a) + ")",
       );
     } else if (op === "fill") {
       // array(n, f) where f gives the same number or Bool every time.
@@ -1282,33 +1349,6 @@ export function emit(program: Program, info: Info): string {
         "  (br $next)))",
         whole("(ref.as_non_null (local.get $r))") + ")",
       );
-    } else if (op === "from") {
-      // bytes(xs): every element must already be a byte.
-      const ints = heapType({ k: "array", elem: { k: "byte" } });
-      lines.push(
-        "(func " + name + " (param $a (ref " + ints + "))" + given +
-          " (result " + ref + ")",
-        "(local $r (ref null " + h + ")) (local $i i32) (local $x i64)",
-        "(local.set $r (array.new_default " + h + " (struct.get " + ints +
-          " 1 " + a + ")))",
-        "(block $done (loop $next",
-        "  (br_if $done (i32.ge_u (local.get $i) (struct.get " + ints + " 1 " +
-          a + ")))",
-        "  (local.set $x " +
-          readElem(
-            { k: "byte" },
-            ints + ".data",
-            "(struct.get " + ints + " 0 " + a + ")",
-            "(local.get $i)",
-          ) + ")",
-        "  (if (i64.gt_u (local.get $x) (i64.const 255))" +
-          trap("the number does not fit in Byte"),
-        "  (array.set " + h +
-          " (local.get $r) (local.get $i) (i32.wrap_i64 (local.get $x)))",
-        "  (local.set $i (i32.add (local.get $i) (i32.const 1)))",
-        "  (br $next)))",
-        "(ref.as_non_null (local.get $r)))",
-      );
     } else if (op === "push") {
       // Room is made by doubling, filled with the new element until used.
       lines.push(
@@ -1342,16 +1382,31 @@ export function emit(program: Program, info: Info): string {
         "(struct.set " + h + " 1 " + a + " (local.get $n))",
         valueAt(a, "(local.get $n)") + ")",
       );
+    } else if (op === "shift") {
+      // The first is given back, and the rest are moved a place down.
+      lines.push(
+        "(func " + name + " (param $a " + ref + ")" + given + " (result " +
+          stored + ")",
+        "(local $n i32)",
+        "(local.set $n " + size(a) + ")",
+        "(if (i32.eqz (local.get $n))" + trap("shift from an empty array"),
+        "(local.set $n (i32.sub (local.get $n) (i32.const 1)))",
+        valueAt(a, "(i32.const 0)"),
+        "(array.copy " + d + " " + d + " " + data(a) + " (i32.const 0) " +
+          data(a) + " (i32.const 1) (local.get $n))",
+        "(struct.set " + h + " 1 " + a + " (local.get $n)))",
+      );
     } else if (op === "eq") {
+      // Only of Bytes.
       const b = "(local.get $b)";
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $b " + ref +
           ") (result i32)",
         "(local $i i32)",
-        "(if (i32.ne (array.len " + a + ") (array.len " + b +
-          ")) (then (return (i32.const 0))))",
+        "(if (i32.ne " + size(a) + " " + size(b) +
+          ") (then (return (i32.const 0))))",
         "(block $done (loop $next",
-        "  (br_if $done (i32.ge_u (local.get $i) (array.len " + a + ")))",
+        "  (br_if $done (i32.ge_u (local.get $i) " + size(a) + "))",
         "  (if (i32.ne " + at(a, "(local.get $i)") + " " +
           at(b, "(local.get $i)") + ") (then (return (i32.const 0))))",
         "  (local.set $i (i32.add (local.get $i) (i32.const 1)))",
@@ -1587,44 +1642,8 @@ export function emit(program: Program, info: Info): string {
       const g = "(local.get " + local + ")";
       return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
     }
-    // A variable of Bytes that is given more, `s ++= x`, keeps room at the
-    // end of its array to grow into: `%spare`, beside it, says how many
-    // bytes at the end are not its own. Reading it makes the array as long
-    // as the value, if it is not, and keeps that.
-    function grows(local: string): boolean {
-      return w.grown.has(local) && !w.boxed.has(local) && local !== w.self;
-    }
-    function grownGlobal(name: string): boolean {
-      return info.globals.get(name)?.grown === true;
-    }
-    // `code` read where `spare` is the number of bytes at the end that
-    // are not its own, and `keep` keeps the array of the value alone.
-    function trimmed(
-      code: string,
-      spare: string,
-      keep: (code: string) => string,
-    ): string {
-      return "(block (result (ref $Bytes)) (if " + spare + " (then " +
-        keep(
-          "(call " + helper({ k: "bytes" }, "held") + " " + code + " " +
-            spare + ")",
-        ) + ")) " + code + ")";
-    }
-    function spareOf(local: string): string {
-      return "(local.get $" + local + "%spare)";
-    }
-
     // The value of the local variable `local`, kept in a box or not.
     function readLocal(local: string, t: Type): string {
-      if (grows(local)) {
-        return trimmed(
-          get("$" + local, t),
-          spareOf(local),
-          (code) =>
-            "(local.set $" + local + " " + code + ") (local.set $" + local +
-            "%spare (i32.const 0))",
-        );
-      }
       if (!w.boxed.has(local)) return get("$" + local, t);
       const g = "(struct.get " + boxType(t) + " 0 (local.get $" + local + "))";
       return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
@@ -1639,27 +1658,12 @@ export function emit(program: Program, info: Info): string {
           "))";
       }
       locals.push("(local $" + local + " " + localType(t) + ")");
-      if (grows(local)) {
-        locals.push("(local $" + local + "%spare i32)");
-        return "(local.set $" + local + " " + code + ") (local.set $" + local +
-          "%spare (i32.const 0))";
-      }
       return "(local.set $" + local + " " + code + ")";
     }
     // A top-level variable. Like a local it is nullable if a reference,
     // and null until its initializer has run. Only the program's own may
     // be read before that, as core's are made first.
     function globalGet(name: string, t: Type, pos?: Pos): string {
-      if (grownGlobal(name)) {
-        const spare = "(global.get $" + name + "%spare)";
-        return trimmed(
-          globalMade(name, t, pos),
-          spare,
-          (code) =>
-            "(global.set $" + name + " " + code + ") (global.set $" + name +
-            "%spare (i32.const 0))",
-        );
-      }
       return globalMade(name, t, pos);
     }
     // The value of the top-level variable `name` as it is held.
@@ -1755,6 +1759,7 @@ export function emit(program: Program, info: Info): string {
     // work on.
     function changing(direct?: string): boolean {
       return direct === "%push" || direct === "%pop" ||
+        direct === "%shift" ||
         (direct !== undefined && info.fns.get(direct)?.changes === true);
     }
 
@@ -1891,7 +1896,7 @@ export function emit(program: Program, info: Info): string {
         const side = e.k === "if" || e.k === "match" || e.k === "block";
         return side ? lent() : [value(e), ""];
       }
-      if (direct !== undefined && (direct[0] === "%" || direct === "bytes")) {
+      if (direct !== undefined && direct[0] === "%") {
         // Read at once, and by nothing of the program's.
         const calm = reachable(e) ? after.every((x) => quiet(x)) : still;
         return calm ? [value(e), ""] : self ? [owned(e), ""] : lent();
@@ -1961,10 +1966,12 @@ export function emit(program: Program, info: Info): string {
         ") (local.set " + k + " " + i + ") " +
         inside(k, "(struct.get " + h + " 1 " + arr + ")", pos) +
         " (local.set " + v + " (array.get " +
-        h + ".data " + data + " " + n + ")) (if (i32.and (struct.get " + he +
+        dataType(t) + " " + data + " " + n + ")) (if (i32.and (struct.get " +
+        he +
         " " + flagField(e) + " " + val + ") (i32.const -65535)) (then " +
         "(local.set " + v + " (call " + cowHelper(e, "copy") + " " + val +
-        ")) (array.set " + h + ".data " + data + " " + n + " " + val + "))) " +
+        ")) (array.set " + dataType(t) + " " + data + " " + n + " " + val +
+        "))) " +
         val + ")";
     }
 
@@ -1983,8 +1990,8 @@ export function emit(program: Program, info: Info): string {
     }
     // A number, Bool or Bytes: what no code of the program's works on.
     function plainTy(t: Type): boolean {
-      return ["int", "sized", "byte", "bool", "float", "float32", "bytes"]
-        .includes(t.k);
+      return isBytes(t) ||
+        ["int", "sized", "byte", "bool", "float", "float32"].includes(t.k);
     }
     // The key of `i` as an index that a loop does not change: a number
     // written out, or a local not in `assigned`.
@@ -2045,8 +2052,7 @@ export function emit(program: Program, info: Info): string {
             const o = ownOf(e.e);
             if (o !== undefined) whole.add(o.key);
             else walk(e.e);
-            const k = typeOf(e.e).k;
-            if (k !== "array" && k !== "bytes") pure = false;
+            if (typeOf(e.e).k !== "array") pure = false;
             return walk(e.i);
           }
           case "assign": {
@@ -2071,8 +2077,7 @@ export function emit(program: Program, info: Info): string {
           }
           case "field": {
             if (e.e.k === "index" && ownOf(e.e.e) !== undefined) {
-              const k = typeOf(e.e.e).k;
-              if (k !== "array" && k !== "bytes") pure = false;
+              if (typeOf(e.e.e).k !== "array") pure = false;
               return walk(e.e.i);
             }
             return walk(e.e);
@@ -2150,7 +2155,7 @@ export function emit(program: Program, info: Info): string {
         cow(o.t) && !other.has(o.key) && !ownArrays.has(o.key) &&
         (o.local !== undefined
           ? !w.boxed.has(o.local) && o.local !== w.self
-          : pure && !grownGlobal(o.global!))
+          : pure)
       );
       const owners = new Set(arrays.map((o) => o.key));
       const elems: { own: Own; i: Expr; key: string }[] = [];
@@ -2297,31 +2302,24 @@ export function emit(program: Program, info: Info): string {
       return unique(expr(e));
     }
 
-    // The element at `i` of `from`, an array or Bytes `t`, read where it
+    // The element at `i` of `from`, an array `t`, read where it
     // is rather than by a call of `$T.get`, which wasmtime does not put in
     // place: the same bounds checked, the same trap.
     function element(t: Type, from: string, i: string, pos: Pos): string {
-      if (t.k !== "array" && t.k !== "bytes") {
-        return "(call " + helper(t, "get") + " " + from + " " + i + at(pos) +
-          ")";
-      }
+      if (t.k !== "array") throw new Error("not an array");
       const c = temp(t);
       const k = temp({ k: "int" });
       const arr = get(c, t);
       const h = heapType(t);
       const n = "(i32.wrap_i64 (local.get " + k + "))";
-      const size = t.k === "array"
-        ? "(struct.get " + h + " 1 " + arr + ")"
-        : "(array.len " + arr + ")";
-      const elem = t.k === "array"
-        ? readElem(
-          t.elem,
-          h + ".data",
-          "(struct.get " + h + " 0 " + arr + ")",
-          n,
-        )
-        : "(i64.extend_i32_u (array.get_u " + h + " " + arr + " " + n + "))";
-      const out = t.k === "array" ? valType(t.elem) : "i64";
+      const size = "(struct.get " + h + " 1 " + arr + ")";
+      const elem = readElem(
+        t.elem,
+        dataType(t),
+        "(struct.get " + h + " 0 " + arr + ")",
+        n,
+      );
+      const out = valType(t.elem);
       return "(block (result " + out + ") (local.set " + c + " " + from +
         ") (local.set " + k + " " + i + ") " + inside(k, size, pos) + " " +
         elem + ")";
@@ -2347,8 +2345,8 @@ export function emit(program: Program, info: Info): string {
       return "(block (local.set " + c + " " + to + ") (local.set " + k + " " +
         i + ") (local.set " + x + " " + v + ") " +
         inside(k, "(struct.get " + h + " 1 " + arr + ")", pos) +
-        " (array.set " + h +
-        ".data (struct.get " + h + " 0 " + arr + ") (i32.wrap_i64 (local.get " +
+        " (array.set " + dataType(t) +
+        " (struct.get " + h + " 0 " + arr + ") (i32.wrap_i64 (local.get " +
         k + ")) " + storeElem(elem, get(x, elem)) + "))";
     }
 
@@ -2417,17 +2415,14 @@ export function emit(program: Program, info: Info): string {
       }
       if ((e.k === "var" || e.k === "field") && e.global !== undefined) {
         return "(global.set $" + e.global + " " +
-          by(globalGet(e.global, t, e.pos)) + ")" + allOwn(e.global);
+          by(globalGet(e.global, t, e.pos)) + ")";
       }
       if (e.k === "var") {
         const v = by(readLocal(e.local!, t));
         return w.boxed.has(e.local!)
           ? "(struct.set " + boxType(t) + " 0 (local.get $" + e.local! + ") " +
             v + ")"
-          : "(local.set $" + e.local! + " " + v + ")" +
-            (grows(e.local!)
-              ? " (local.set $" + e.local! + "%spare (i32.const 0))"
-              : "");
+          : "(local.set $" + e.local! + " " + v + ")";
       }
       if (e.k !== "field" && e.k !== "index") throw new Error("not a place");
       const ct = typeOf(e.e);
@@ -2515,18 +2510,14 @@ export function emit(program: Program, info: Info): string {
           fnType + " 0 " + get(clo, fnTy) + "))";
       }
       if (e.direct === "%len") {
-        const t = typeOf(e.args[0]);
-        if (t.k === "array") {
-          return "(i64.extend_i32_u (struct.get " + heapType(t) + " 1" +
-            args + "))";
-        }
-        return "(i64.extend_i32_u (array.len" + args + "))";
+        return "(i64.extend_i32_u (struct.get " +
+          heapType(typeOf(e.args[0])) + " 1" + args + "))";
       }
-      if (e.direct === "%push" || e.direct === "%pop") {
+      if (["%push", "%pop", "%shift"].includes(e.direct)) {
         const code = "(call " +
           helper(typeOf(e.args[0]), e.direct.slice(1)) + args +
-          (e.direct === "%pop" ? at(e.pos) : "") + ")";
-        return e.direct === "%pop" && ty.k === "unit"
+          (e.direct === "%push" ? "" : at(e.pos)) + ")";
+        return e.direct !== "%push" && ty.k === "unit"
           ? "(drop " + code + ")"
           : code;
       }
@@ -2536,9 +2527,6 @@ export function emit(program: Program, info: Info): string {
       }
       if (e.direct === "array") {
         return "(call " + helper(ty, "make") + args + at(e.pos) + ")";
-      }
-      if (e.direct === "bytes") {
-        return "(call " + helper(ty, "from") + args + at(e.pos) + ")";
       }
       const math = /^%([a-z]+)(64|32)$/.exec(e.direct);
       if (math !== null && [...MATH_ONE, ...MATH_TWO].includes(math[1])) {
@@ -2568,11 +2556,12 @@ export function emit(program: Program, info: Info): string {
         const fnType = heapType(fnTy);
         const clo = temp(fnTy);
         const caught = label("caught");
-        return "(block " + caught + " (result (ref $Bytes)) (try_table" +
+        return "(call " + helper(BYTES, "wrap") + " (block " + caught +
+          " (result (ref $Bytes)) (try_table" +
           " (catch $%fail " + caught + ") (call_ref " + fnType +
           ".code (ref.as_non_null (local.tee " + clo + args + "))" +
           " (struct.get " + fnType + " 0 " + get(clo, fnTy) + ")))" +
-          " (array.new_fixed $Bytes 0))";
+          " (array.new_fixed $Bytes 0)))";
       }
       if (e.direct === "%exit") {
         // Nothing follows; saying so lets it stand where a value is due.
@@ -2585,8 +2574,8 @@ export function emit(program: Program, info: Info): string {
       if (e.direct === "%any") {
         // `Any(x)`: `x` with its type, and a way to write it if it can be.
         const t = subst(e.targs![0], w.env);
-        const key = stringLit(typeKey(folded(t))) + " " +
-          stringLit(showType(t));
+        const key = bytesOnce(typeKey(folded(t))) + " " +
+          bytesOnce(showType(t));
         if (!implementsTrait("core.Textable", t)) {
           return "(call " + fnRef("core.anyPlain", [], e.pos) + " " +
             hold(t, args.slice(1)) + " " + key + ")";
@@ -2607,14 +2596,17 @@ export function emit(program: Program, info: Info): string {
         return "(if (result " + valType(ty) + ") (call " +
           fnRef("core.anyIs", [], e.pos) + " (ref.as_non_null (local.tee " +
           a + args + ")) " +
-          stringLit(typeKey(folded(t))) + ") (then (call " +
+          bytesOnce(typeKey(folded(t))) + ") (then (call " +
           fnRef("core.anySome", [t], e.pos) + " " + unhold(t, held) +
           ")) (else (call " + fnRef("core.anyNone", [t], e.pos) + ")))";
       }
       if (e.direct.startsWith("%")) {
         // The host's BigInt: the module then asks for all of it.
         if (e.direct.startsWith("%js")) js = true;
-        return "(call $%rt." + e.direct.slice(1) + args + ")";
+        const code = "(call $%rt." + e.direct.slice(1) + args + ")";
+        return isBytes(ty)
+          ? "(call " + helper(BYTES, "wrap") + " " + code + ")"
+          : code;
       }
       // A function of core's that is an instruction of WebAssembly's,
       // as `.sqrt()` is, is that instruction, not a call of it.
@@ -2653,7 +2645,7 @@ export function emit(program: Program, info: Info): string {
       const ordering = [">", "<", "<=", ">="].includes(e.op);
       const simple = wide(lt) || lt.k === "float" ||
         lt.k === "float32" || lt.k === "vec" ||
-        (equality && (lt.k === "bool" || lt.k === "bytes"));
+        (equality && (lt.k === "bool" || isBytes(lt)));
       if ((equality || ordering) && !simple) {
         // Not a machine comparison: the type's `Equatable` or `Comparable` impl, or
         // for the other orderings core's functions built on `lt`.
@@ -2677,7 +2669,7 @@ export function emit(program: Program, info: Info): string {
         }
         return vecBinary(e.op, lt.shape, l, r);
       }
-      if (typeOf(e.l).k === "bytes") {
+      if (isBytes(typeOf(e.l))) {
         const eq = "(call " + helper(typeOf(e.l), "eq") + " " + l + " " +
           r + ")";
         return e.op === "==" ? eq : "(i32.eqz " + eq + ")";
@@ -2785,9 +2777,9 @@ export function emit(program: Program, info: Info): string {
           }
           return "(f64.reinterpret_i64 (i64.const " + e.bits + "))";
         case "str":
-          return stringLit(e.value);
+          return bytesOnce(e.value);
         case "typename":
-          return stringLit(showType(subst(e.of, w.env)));
+          return bytesOnce(showType(subst(e.of, w.env)));
         case "static":
           throw new Error("the checker replaces `Type::name`");
         case "type":
@@ -2845,6 +2837,12 @@ export function emit(program: Program, info: Info): string {
             } else {
               code = given(e.args, i, e.direct);
             }
+            // The runtime takes the bytes alone.
+            if (
+              e.direct?.[0] === "%" &&
+              INTRINSICS[e.direct.slice(1)] !== undefined &&
+              isBytes(typeOf(a))
+            ) code[0] = "(call " + helper(BYTES, "raw") + " " + code[0] + ")";
             after += code[1];
             if (i === 0 || !ahead) return " " + code[0];
             const t = typeOf(a);
@@ -2907,7 +2905,6 @@ export function emit(program: Program, info: Info): string {
             body: e.body,
             closure: { fnType, struct, captures, self: e.nameLocal },
             boxed: w.boxed,
-            grown: w.grown,
             self: w.self,
             mine: w.mine,
           });
@@ -2968,7 +2965,7 @@ export function emit(program: Program, info: Info): string {
                 ? "(f32.reinterpret_i32 (i32.wrap_i64 " + code + "))"
                 : "(f64.reinterpret_i64 " + code + ")";
             if (e.args.length === 3) return bits(of("compose"));
-            if (from === "bytes") return bits(of("parse"));
+            if (isBytes(source)) return bits(of("parse"));
             const f = single ? "f32" : "f64";
             const how = from === "sized" && source.bits === 64
               ? f + ".convert_i64_u"
@@ -3042,7 +3039,7 @@ export function emit(program: Program, info: Info): string {
         }
         case "array":
           return "(struct.new " + heapType(ty) + " (array.new_fixed " +
-            heapType(ty) + ".data " + e.elems.length +
+            dataType(ty) + " " + e.elems.length +
             e.elems.map((x) =>
               " " + storeElem((ty as Type & { k: "array" }).elem, owned(x))
             ).join("") + ") (i32.const " +
@@ -3253,7 +3250,7 @@ export function emit(program: Program, info: Info): string {
             target.global !== undefined
           ) {
             const g = target.global;
-            return "(global.set $" + g + " " + stored + ")" + allOwn(g);
+            return "(global.set $" + g + " " + stored + ")";
           }
           if (target.k === "field") {
             const t = typeOf(target.e);
@@ -3288,104 +3285,57 @@ export function emit(program: Program, info: Info): string {
               " 0 (local.get $" +
               target.local! + ") " + stored + ")";
           }
-          const l = target.local!;
-          if (grows(l)) {
-            return "(local.set $" + l + " " + stored + ") (local.set $" + l +
-              "%spare (i32.const 0))";
-          }
-          return "(local.set $" + l + " " + stored + ")";
+          return "(local.set $" + target.local! + " " + stored + ")";
         }
       }
     }
 
-    // `target = target ++ x`, if `target` is a variable of Bytes that
-    // grows.
+    // `target = target ++ x`, if `target` is a variable: what is in `x` is
+    // put at the end of the array it has, made its own if something else
+    // holds it too. Where working out `x` may do anything, the array is lent
+    // meanwhile, so that what changes the variable changes a copy; then the
+    // two are joined anew.
     function appended(target: Expr, value: Expr): string | undefined {
-      const g = target.k === "var" || target.k === "field"
-        ? target.global
-        : undefined;
-      if (g !== undefined) {
-        if (!grownGlobal(g) || !appends(value, (l) => l.global === g)) {
-          return undefined;
-        }
-        return growing(
-          globalMade(g, typeOf(value), target.pos),
-          "(global.get $" + g + ")",
-          "(global.get $" + g + "%spare)",
-          (code) => "(global.set $" + g + " " + code + ")",
-          (code) => "(global.set $" + g + "%spare " + code + ")",
-          value,
-        );
-      }
-      if (target.k !== "var" || target.local === undefined) return undefined;
-      const l = target.local;
-      if (!grows(l) || !appends(value, (x) => x.k === "var" && x.local === l)) {
+      if (target.k !== "var" && target.k !== "field") return undefined;
+      if (value.k !== "binary" || value.op !== "++") return undefined;
+      const l = value.l;
+      const t = typeOf(value);
+      if (t.k !== "array" || (l.k !== "var" && l.k !== "field")) {
         return undefined;
       }
-      return growing(
-        get("$" + l, typeOf(value)),
-        "(local.get $" + l + ")",
-        spareOf(l),
-        (code) => "(local.set $" + l + " " + code + ")",
-        (code) => "(local.set $" + l + "%spare " + code + ")",
-        value,
-      );
-    }
-
-    // After a top-level variable is given a value: of one that grows, the
-    // array is all its own.
-    function allOwn(name: string): string {
-      return grownGlobal(name)
-        ? " (global.set $" + name + "%spare (i32.const 0))"
-        : "";
-    }
-
-    // Whether `value` is the Bytes of a variable with more after it,
-    // `s ++ x`, where `same` says whether `l` is the variable.
-    function appends(
-      value: Expr,
-      same: (l: Expr & { k: "var" | "field" }) => boolean,
-    ): value is Expr & { k: "binary" } {
-      if (value.k !== "binary" || value.op !== "++") return false;
-      const l = value.l;
-      return typeOf(value).k === "bytes" &&
-        (l.k === "var" || l.k === "field") && l.fn === undefined && same(l);
-    }
-
-    // `s = s ++ x` of a variable that grows: `held` is its array as it is
-    // held, `now` that again as nullable, `spare` how many bytes at the end
-    // are not its own, and `set` and `setSpare` give it an array and that
-    // number. `x` is written into the room at the end, if there is room
-    // and working out `x` changed nothing of the variable; else the two
-    // are copied into an array of their own, with room to grow.
-    function growing(
-      held: string,
-      now: string,
-      spare: string,
-      set: (code: string) => string,
-      setSpare: (code: string) => string,
-      value: Expr & { k: "binary" },
-    ): string {
-      // A Bool is an i32, as a count of bytes is.
-      const i32: Type = { k: "bool" };
-      const bytes: Type = { k: "bytes" };
-      const b = temp(bytes);
-      const was = temp(i32);
-      const x = temp(bytes);
-      const n = "(i32.sub (array.len " + get(b, bytes) + ") (local.get " +
-        was + "))";
-      const same = "(i32.and (ref.eq " + get(b, bytes) + " " + now +
-        ") (i32.eq " + spare + " (local.get " + was + ")))";
-      return "(block (local.set " + b + " " + held + ") (local.set " + was +
-        " " + spare + ") (local.set " + x + " " + expr(value.r) + ") " +
-        set(
-          "(call " + helper(bytes, "grow") + " " + get(b, bytes) + " " + n +
-            " " + same + " " + get(x, bytes) + ")",
-        ) + " " +
-        setSpare(
-          "(i32.sub (array.len (ref.as_non_null " + now + ")) (i32.add " + n +
-            " (array.len " + get(x, bytes) + ")))",
-        ) + ")";
+      const g = target.global;
+      if (g === undefined ? target.k !== "var" : l.global !== g) {
+        return undefined;
+      }
+      if (
+        g === undefined &&
+        (target.k !== "var" || l.k !== "var" || l.fn !== undefined ||
+          l.local !== target.local ||
+          l.local === undefined || l.local === w.self || asked(l))
+      ) return undefined;
+      const append = helper(t, "append");
+      const place: Expr = { ...l, k: "var" } as Expr;
+      if (quiet(value.r)) {
+        return "(call " + append + " " + mutable(place) + " " +
+          expr(value.r) + ")";
+      }
+      const b = temp(t);
+      const x = temp(t);
+      const joined = "(call " + helper(t, "concat") + " " + get(b, t) + " " +
+        get(x, t) + ")";
+      return "(block (local.set " + b + " " + expr(place) + ")" +
+        mark(b, t, "add", 65536) + " (local.set " + x + " " + expr(value.r) +
+        ")" + mark(b, t, "sub", 65536) + " (if (ref.eq " + get(b, t) + " " +
+        expr(place) + ") (then (call " + append + " " + mutable(place) + " " +
+        get(x, t) + ")) (else " +
+        (g !== undefined
+          ? "(global.set $" + g + " " + joined + ")"
+          : w.boxed.has(target.k === "var" ? target.local! : "")
+          ? "(struct.set " + boxType(t) + " 0 (local.get $" +
+            (target as Expr & { k: "var" }).local! + ") " + joined + ")"
+          : "(local.set $" + (target as Expr & { k: "var" }).local! + " " +
+            joined + ")") +
+        ")))";
     }
 
     // A sequence of instructions for `e`, for places that allow a sequence.
@@ -3405,8 +3355,7 @@ export function emit(program: Program, info: Info): string {
         if (s.k === "let" && s.global !== undefined) {
           // A top-level variable made after an `await`.
           out.push(
-            "(global.set $" + s.global + " " + owned(s.init) + ")" +
-              allOwn(s.global),
+            "(global.set $" + s.global + " " + owned(s.init) + ")",
           );
         } else if (s.k === "let") {
           // A copy given to a parameter declared `var`, `unique`, is the
@@ -3516,7 +3465,7 @@ export function emit(program: Program, info: Info): string {
         case "str":
           return [
             "(br_if " + next + " (i32.eqz (call " + helper(t, "eq") + " " +
-            get(v, t) + " " + stringLit(p.value) + ")))",
+            get(v, t) + " " + bytesOnce(p.value) + ")))",
           ];
         case "range": {
           // A UInt64 is ordered as one; the rest are numbers an Int64 holds.
@@ -3680,9 +3629,6 @@ export function emit(program: Program, info: Info): string {
     globals.push(
       "  (global $" + g.name + " (mut " + localType(t) + ") " + zero + ")",
     );
-    if (info.globals.get(g.name)?.grown) {
-      globals.push("  (global $" + g.name + "%spare (mut i32) (i32.const 0))");
-    }
     // One made after an `await` is set by the statement that waits.
     if (g.late) continue;
     start += " (global.set $" + g.name + " (call " +
@@ -3741,9 +3687,11 @@ export function emit(program: Program, info: Info): string {
       }
     } else if (t.k === "array") {
       types.push(
-        "(type " + name + ".data (array (mut " + storeType(t.elem) + ")))",
-        "(type " + name + " (struct (field (mut (ref " + name +
-          ".data))) (field (mut i32)) (field (mut i32))))",
+        ...(isBytes(t) ? [] : [
+          "(type " + name + ".data (array (mut " + storeType(t.elem) + ")))",
+        ]),
+        "(type " + name + " (struct (field (mut (ref " + dataType(t) +
+          "))) (field (mut i32)) (field (mut i32))))",
       );
     } else if (t.k === "fn") {
       const params = passed(t).map((p) => " (param " + valType(p) + ")").join(

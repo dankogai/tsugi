@@ -1,0 +1,1 @@
+err_text_reversed.tsugi:1:17: error: `Text` has no function `reversed`: it is not an array, and `.toArray()` makes one of its characters

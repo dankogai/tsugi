@@ -1,0 +1,86 @@
+// Bytes is a `[Byte]`: all that changes an array changes them, and a copy
+// is a value of its own.
+trait Grows { var .push(x:Byte) }
+extend Bytes:Grows {}
+trait Cells<E> { var ([i:I64]):E }
+extend Bytes:Cells<Byte> {}
+let grow<T:Grows>(var x:T) { x.push('!') }
+let first<T:Cells<Byte>>(var x:T) { x[0] = 'J' }
+
+extend Bytes { var .cut() { .slice(0, -1); .trim() } }
+
+let place<T:Equatable>(xs:[T], x:T):I64? { xs.indexOf(x) }
+let shown<T:Textable>(xs:[T]):Text { xs.toText() }
+
+struct Line { .text:Bytes, .n:I64 = 0 }
+
+let main() {
+  var a = 'abc'
+  let b = a
+  a[0] = 'A'
+  a[-1] = 'C'
+  a.push('d', 'e')
+  say('0: ', a, ' ', b, ' ', a == b, ' ', b == ['a', 'b', 'c'])
+  say('1: ', a.pop(), a.shift(), ' ', a)
+  a.splice(1, 1, 'x', 'y')
+  a.unshift('>')
+  say('2: ', a, ' ', a.sorted(), ' ', a.reversed(), ' ', a.count)
+  a.sort()
+  a.reverse()
+  say('3: ', a)
+
+  // The same array, and so the same type.
+  let xs:[Byte] = b
+  var ys:[Byte] = []
+  for x in xs { ys.push(x) }
+  let zs:Bytes = ys
+  say('4: ', xs, ' ', zs == b, ' ', Bytes.name, ' ', [Byte].name)
+  say('5: ', shown(ys), ' ', shown('ab'), ' ', place('abc', 'c'), ' ', [xs, zs])
+  say('6: ', xs.map { $0 }, ' ', xs.map { $0.u8 }, ' ', xs.filter { $0 > 'a' })
+
+  // A literal is as it was, whatever is done to a variable of it.
+  for i in 0 ..< 2 {
+    var s = 'same'
+    s[0] = Byte(65 + i)
+    s ++= '.'
+    say('7: ', s, ' ', 'same')
+  }
+
+  // In a struct, an array and a map.
+  var line = Line(text: 'one')
+  let was = line
+  line.text.push('s')
+  line.text[0] = 'O'
+  var all = ['x', 'y']
+  let old = all
+  all[0].push('z')
+  all[1] ++= all[0]
+  var m:[Bytes:Bytes] = ['k': 'v']
+  m['k']!.push('w')
+  m[['k', '2']] = 'two'
+  say('8: ', line, ' ', was, ' ', all, ' ', old, ' ', m, ' ', m['k2'])
+
+  // By a trait, and as a `var` parameter.
+  var word = 'jay '
+  grow(var word)
+  first(var word)
+  say('9: ', word)
+  word.cut()
+  say('10: ', word)
+
+  // Longer by itself, and read while it is made longer.
+  var s = 'ab'
+  for _ in 0 ..< 4 { s ++= s }
+  let longer = { s ++= '-'; 'end' }
+  s ++= longer()
+  say('11: ', s, ' ', s.count)
+
+  // Looked for: a Byte or Bytes.
+  let t = 'a,b,,c'
+  say('12: ', t.indexOf(','), t.indexOf(',,'), t.indexOf(t[2]), t.indexOf('?'))
+  say('13: ', t.lastIndexOf(','), t.indexOf(',', from: 2), t.includes('b,'),
+    t.includes(t[5]))
+  say('14: ', t.splitted(','), ' ', t.splitted(separator: t[1]))
+  say('15: ', t.find { $0 > 'a' }, ' ', t.findIndex { $0 == 'c' })
+  say('16: ', 'ab'.hashValue == ['a', 'b'].joined(separator: '').hashValue)
+}

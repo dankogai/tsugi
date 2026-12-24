@@ -34,7 +34,7 @@ let classify(pair:(Byte, I64)):Bytes {
 let isLower(b:Byte):Bool { b >= 'a' && b <= 'z' }
 
 let upper(s:Bytes):Bytes {
-  bytes(s.map({ if isLower($0) { ($0.u8 - 32).byte } else { $0 } }))
+  s.map { if isLower($0) { ($0.u8 - 32).byte } else { $0 } }
 }
 
 let main() {
@@ -70,7 +70,7 @@ let main() {
   let first:Byte? = .some('a')
   if let b = first { say(b == 'a') }
   let none:Byte? = nil
-  say((first ?? '-', none ?? '-', s.find('g')))
+  say((first ?? '-', none ?? '-', s.indexOf('g')))
   // With nothing wanted it is Bytes still.
   let one = 'a'
   say((one.count, one == 'a', 'a' == one, one[0] == 'a', 'a' ++ 'b'))

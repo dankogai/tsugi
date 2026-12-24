@@ -5,11 +5,14 @@ use { CBTDict, CBTSet, CBADict, CBASet } from './modules/critBitTree.tsugi'
 var t = CBTDict<Text, I64>()
 t["pear"] = 3
 t["apple"] = 5
-say("0: ", t.set("apricot", 7), " ", t.set("apple", 6), " ", t)
+t.set("apricot", 7)
+t.set("apple", 6)
+say("0: ", t)
 say("1: ", t["apple"], " ", t["fig"], " ", t.has("pear"), " ", t.count)
 let before = t
 t["pear"] = nil
-say("2: ", t.remove("fig"), " ", t, " ", before)
+t.remove("fig")
+say("2: ", t, " ", before)
 say("3: ", before.withPrefix("ap"), " ", before.withPrefix("b").isEmpty)
 say("4: ", before.first, " ", before.last, " ", CBTDict<I64, I64>().first)
 say("5: ", before.keys(), " ", before.values())
@@ -37,7 +40,11 @@ let b = CBTSet(elements: [3, 4, 5])
 say("16: ", a | b, " ", a & b, " ", a - b, " ", a ~ b, " ", a + b)
 say("17: ", (a & b).isSubset(a), " ", b.isSubset(a), " ", a == a | a)
 var c = a
-say("18: ", c.push(9), " ", c.push(9), " ", c.remove(1), " ", c, " ", a)
+c.push(9)
+c.push(9)
+c.insert(10)
+c.remove(1)
+say("18: ", c, " ", a)
 say("19: ", c.first, " ", c.last, " ", c.toSet(), " ", [a:, a:].count)
 
 // The same in arrays, which remember the order the keys came in.
@@ -70,15 +77,15 @@ var wrong = 0
 for step in 0 ..< 4000 {
   let k = random(400) - 200
   if random(3) == 0 {
-    let was = d.remove(k)
-    if tree.remove(k) != was || inArrays.remove(k) != was { wrong += 1 }
+    d.remove(k)
+    tree.remove(k)
+    inArrays.remove(k)
   } else {
-    let isNew = !d.has(k)
     d[k] = step
-    if tree.set(k, step) != isNew || inArrays.set(k, step) != isNew {
-      wrong += 1
-    }
+    tree.set(k, step)
+    inArrays.set(k, step)
   }
+  if tree.count != d.count || inArrays.count != d.count { wrong += 1 }
   if step % 500 == 0 { copies.push((tree, inArrays, d)) }
 }
 var keys = d.keys().toArray()
@@ -100,3 +107,19 @@ for k in keys {
 say("27: ", tree.count, " ", inArrays.count, " ", tree, " ", inArrays.first)
 inArrays.set(1, 1)
 say("28: ", inArrays, " ", inArrays.insertionOrder())
+
+// What gives a new one, and what takes one out at random.
+say("29: ", a.pushed(7, 8, 7), " ", a.inserted(0), " ", a.removed(2), " ", a)
+let flat = CBASet(elements: [3, 1, 2])
+say("30: ", flat.pushed(0), " ", flat.inserted(5), " ", flat.removed(3))
+say("31: ", before.removed("pear"), " ", inArrays.removed(1), " ", before)
+var some = a
+let one = some.pick()!
+say("32: ", some == a.removed(one), " ", some.count, " ", some.has(one))
+var few = flat
+let other = few.pick()!
+say("33: ", few == flat.removed(other), " ", few.count, " ", few.has(other))
+var left = before
+let entry = left.pick()!
+say("34: ", left == before.removed(entry.key), " ",
+  before[entry.key] == entry.value, " ", CBTSet<I64>().picked())

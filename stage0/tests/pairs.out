@@ -21,7 +21,7 @@ olleh
 ehllo
 ollhe
 hll
-a\n true 2
-false 1
+a\n some('a\n') 3
+nil 1
 x ['y', 'wz'] [3] [3, 1, 2]
 ['y', 'w']

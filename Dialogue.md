@@ -2748,3 +2748,17 @@ them `s.trim()` read as a command and was none. Three things were asked before
 it was done: whether `popped` should be, and it should not, `xs.last` and
 `xs[..< -1]` being that already; whether `map` and `filter` should change, and
 they stay, as in Swift; and whether it goes for Text, and it does.
+
+"Fix all four", said Dan of what was left, and went further: "Mutating
+functions like `xs.sort()` returns just `()` except for `.pop()` and `.shift()`
+which returns `Element`." And of `pick`: "Of course it does. And `.pick()` even
+removes the element from the array." Then the two kinds of text, which had
+grown alike. "Remove array manipulation functions from `Text` because we want
+to treat it like a 'primitive' in JS. On the other hand, `Bytes` must be 100%
+`[Byte]`."
+
+`Bytes` had been a type of its own from the first day, and could not be changed.
+Now it is another name of an array, and what every program did to get round it,
+to work out a `[Byte]` and call `bytes(xs)`, is gone, from the compiler too. On
+the way an old fault came to light that had nothing to do with bytes: the
+arrays inside an array joined to another were still shared with it.

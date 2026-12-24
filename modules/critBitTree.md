@@ -124,8 +124,10 @@ say("0: ", days.map { `${$0.month}/${$0.day}` })
 | `t[k]`               | `V?`: `.some(v)` if the key is there, else `nil`          |
 | `t[k] = v`           | sets the value of `k`, adding the key if it is new        |
 | `t[k] = nil`         | takes the key out                                         |
-| `t.set(k, v)`        | sets it too; `true` if the key is new                     |
-| `t.remove(k)`        | takes it out; `true` if it was there                      |
+| `t.set(k, v)`        | sets it too                                               |
+| `t.remove(k)`        | takes it out, if it is there                              |
+| `t.removed(k)`       | a new one without it                                      |
+| `t.pick()`           | takes out an entry at random, and gives it: `(key:K, value:V)?` |
 | `t.has(k)`           | whether the key is there                                  |
 | `t.count`, `t.isEmpty` | how many keys, and whether none                         |
 | `t.first`, `t.last`  | the entry of the least key and of the greatest, `(key:K, value:V)?` |
@@ -151,8 +153,11 @@ say("0: ", days.map { `${$0.month}/${$0.day}` })
 | Written              | Is                                                        |
 | -------------------- | --------------------------------------------------------- |
 | `s.has(x)`           | whether `x` is an element                                 |
-| `s.push(x)`, `s.insert(x)` | puts `x` in; `true` if it was not there             |
-| `s.remove(x)`        | takes `x` out; `true` if it was there                     |
+| `s.push(x)`, `s.insert(x)` | puts `x` in, if it is not there                     |
+| `s.pushed(x)`, `s.inserted(x)` | a new one with `x` in it                        |
+| `s.remove(x)`        | takes `x` out, if it is there                             |
+| `s.removed(x)`       | a new one without it                                      |
+| `s.pick()`           | takes out an element at random, and gives it: `T?`        |
 | `s.count`, `s.isEmpty` | how many, and whether none                              |
 | `s.first`, `s.last`  | the least and the greatest, `T?`                          |
 | `s.withPrefix(p)`    | the elements that begin with `p`                          |

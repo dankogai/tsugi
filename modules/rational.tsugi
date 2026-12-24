@@ -1672,7 +1672,7 @@ export let written(s:Bytes):Written? {
     i += 1
   }
   if i != end { return nil }
-  let read = BigInt::parse((if hex { '0x' } else { '' }) ++ bytes(digits))
+  let read = BigInt::parse((if hex { '0x' } else { '' }) ++ digits)
   let size = read ?? return nil
   let n = if minus { -size } else { size }
   .some(if hex {
@@ -1690,7 +1690,7 @@ let digit(b:Byte, hex:Bool):Bool {
     hex && (b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F')
 }
 let lowered(s:Bytes):Bytes {
-  bytes(s.map({ b in if b >= 'A' && b <= 'Z' { Byte(b.u8 + 32) } else { b } }))
+  s.map({ b in if b >= 'A' && b <= 'Z' { Byte(b.u8 + 32) } else { b } })
 }
 
 // The most zeros that a BigRat is given, of either base: past them a number

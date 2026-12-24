@@ -156,7 +156,7 @@ extend Reader {
 }
 
 // The bytes that the numbers in `xs` are.
-let packed(xs:[I64]):Bytes { bytes(xs.map { Byte($0) }) }
+let packed(xs:[I64]):Bytes { xs.map { Byte($0) } }
 
 let digit(c:I64):I64 {
   if c >= 48 && c <= 57 { return c - 48 }

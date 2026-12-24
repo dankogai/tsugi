@@ -41,7 +41,6 @@ let main() {
 | `fetch(url)`, `fetch(url, method: m, headers: h, body: b)` | `Promise<Result<Response, FetchError>>` | what a server answers, [with `--js`](Promise.md#in-a-javascript-engine---js-and-fetch) |
 | a name from `use { name():T } from './file.js'` | as declared | a function of a [JavaScript module](JavaScript.md), with `--js` |
 | `array(n, f)`                 | `[T]`                      | `[f(0), f(1), ..., f(n-1)]`              |
-| `bytes(xs)`                   | `Bytes`                    | the bytes of `xs`, a `[Byte]`            |
 | `sequence(first: x, next: f)` | `Iterator<T>`              | `x`, `f(x)`, `f(f(x))`, ... until `nil`  |
 | `sequence(state: s, next: f)` | `Iterator<T>`              | `f(s)`, `f(s)`, ... until `nil`          |
 | `true` `false`                | `Bool`                     | the two truths                           |
@@ -254,25 +253,23 @@ standard error and ends with status 2.
   the closure is.
 - `eprint` and `exit` are the two without the place.
 
-## `array` and `bytes`
+## `array`
 
 `array(n, f)` makes an array of `n` elements by asking `f` for each, in
-order, with its index. `bytes(xs)` makes `Bytes` of an array of `Byte`.
+order, with its index. Of `Byte`s that is [`Bytes`](Bytes.md).
 
 ```typescript
 let main() {
   say("0: ", array(4) { $0 * 10 })
   say("1: ", array(3) { i in "ab"[0 ..< i] })
-  say("2: ", bytes([Byte(116), Byte(115), Byte(117), Byte(103), Byte(105)]))
-  say("3: ", bytes(array(26) { Byte(97 + $0) }))
+  say("2: ", array(26) { Byte(97 + $0) })
 }
 ```
 
 ```text
 0: [0, 10, 20, 30]
 1: ["", "a", "ab"]
-2: tsugi
-3: abcdefghijklmnopqrstuvwxyz
+2: abcdefghijklmnopqrstuvwxyz
 ```
 
 ## `sequence`

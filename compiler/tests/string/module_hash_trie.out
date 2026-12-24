@@ -1,4 +1,4 @@
-0: true false 3
+0: 3
 1: some(6) nil true false
 2: false 2 3 some(3)
 3: true true
@@ -9,10 +9,14 @@
 8: 16 3
 9: true true true true true
 10: true false true
-11: true false true 4 4
+11: 5 4 false true
 12: 1 ["x":]
 13: 2000 true true
 14: 20 some(4) nil 300
 15: 0 684 684 true
 16: 0 12
 17: 0 [:] true
+18: 6 true 4
+19: 5 true false true nil
+20: ["apple": 6, "apricot": 7] 3
+21: 1 true nil

@@ -2,7 +2,11 @@
 // whether it was new; `insert` is another name of it.
 let main() {
   var s = [3:, 1:]
-  say(s.push(2), ' ', s.push(2), ' ', s.insert(5), ' ', s.insert(5))
+  s.push(2)
+  s.push(2)
+  s.insert(5)
+  s.insert(5)
+  say(s, ' ', s.pushed(2, 6), ' ', s.inserted(6))
   s.push(7)
   s.insert(8)
   say(s, ' ', s.count)

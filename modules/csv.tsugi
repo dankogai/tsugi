@@ -168,7 +168,7 @@ extend CSV {
 }
 
 // The Text of bytes cut from a Text at its ASCII, which are UTF-8 still.
-let csvText(bs:[Byte]):Text { Text::fromUTF8(bytes(bs)) ?? "" }
+let csvText(bs:[Byte]):Text { Text::fromUTF8(bs) ?? "" }
 
 // A field as it is written: in quotes, each doubled, if it needs them.
 let csvQuoted(field:Text, separator:Byte):Text {

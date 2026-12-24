@@ -38,7 +38,7 @@ let main() {
   say("次".paddedStart(4, with: "・"))
   say("次".paddedEnd(4, with: "👍🏽"))
   say("🇯🇵".repeated(3))
-  say("naïve 👨‍👩‍👧 é".reversed())
+  say(Text("naïve 👨‍👩‍👧 é".toArray().reversed()))
   say("👨‍👩‍👧 e\u{301}".graphemes)
 
   let e = "é".codepoints.toArray()[0]

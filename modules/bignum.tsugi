@@ -1056,7 +1056,7 @@ let shortest(x:BigFloat):(Bytes, I64) {
       let odd = d.i64 & 1 == 1
       let next = high && (!low || twice > s || twice == s && odd)
       digits.push(digitOf(d.i64 + (if next { 1 } else { 0 })))
-      return (bytes(digits), k)
+      return (digits, k)
     }
     digits.push(digitOf(d.i64))
     r = r * 10

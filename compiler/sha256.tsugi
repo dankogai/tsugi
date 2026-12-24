@@ -84,5 +84,5 @@ export let hex(text:Bytes):Bytes {
   for x in h {
     for i in 0 ..< 8 { out.push(digits[(x >> (28 - 4 * i)) & 15]) }
   }
-  bytes(out)
+  out
 }

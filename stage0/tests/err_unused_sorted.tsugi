@@ -1,0 +1,3 @@
+let xs = [3, 1]
+xs.sorted()
+say(xs)

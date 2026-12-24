@@ -1,0 +1,3 @@
+var xs = [1]
+let ys = xs.push(2)
+say(ys)

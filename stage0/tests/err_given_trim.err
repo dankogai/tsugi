@@ -1,0 +1,1 @@
+err_given_trim.tsugi:2:9: error: `trim` changes the one it is called on, and gives nothing; `trimmed` gives a new one

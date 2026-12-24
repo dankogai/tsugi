@@ -18,7 +18,7 @@ export let hex(text:Bytes):Bytes {
     out.push(hexDigits[n / 16])
     out.push(hexDigits[n % 16])
   }
-  bytes(out)
+  out
 }
 
 // One line of the dump.

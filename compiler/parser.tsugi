@@ -559,7 +559,7 @@ let chosen(c:ast.CtorDecl, v:Bytes):Bytes {
 let lowerFirst(name:Bytes):Bytes {
   let c = name[0].u8
   if c < 65 || c > 90 { return name }
-  bytes([(c + 32).byte]) ++ name.sliced(1, name.count)
+  [(c + 32).byte] ++ name.sliced(1, name.count)
 }
 
 // The standard `some` around a pattern.
@@ -4033,7 +4033,7 @@ extend Parser {
     }
     if t.kind == .floatLit {
       .i += 1
-      let at = t.text.find(' ') ?? t.text.count
+      let at = t.text.indexOf(' ') ?? t.text.count
       return expression(pos, .floatExpr(
         bits: t.text.sliced(0, at),
         bits32: t.text.sliced(at + 1, t.text.count),
@@ -4052,7 +4052,7 @@ extend Parser {
       // `/source/switches`, checked now with core.tsugi's own RegExp, and
       // compiled by `regexpLiteral` there.
       .i += 1
-      let cut = t.text.find('/') ?? 0
+      let cut = t.text.indexOf('/') ?? 0
       let switches = t.text.sliced(0, cut)
       let source = t.text.sliced(cut + 1, t.text.count)
       if let .err(why) = RegExp(source, switches) { ast.fail(pos, why) }

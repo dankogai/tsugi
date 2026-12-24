@@ -459,6 +459,6 @@ let main() {
 | Written               | Is       | `nil` when                 |
 | --------------------- | -------- | -------------------------- |
 | `m[k]` on a map       | `V?`     | `m` has no key `k`         |
-| `s.find(part)`        | `I64?`   | `part` is not in `s`       |
+| `s.indexOf(part)`     | `I64?`   | `part` is not in `s`       |
 | `Int64::parse(s)`     | `I64?`   | `s` is not an integer      |
 | `readLine()`          | `Bytes?` | there is no more input     |

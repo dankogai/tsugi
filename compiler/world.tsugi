@@ -485,6 +485,7 @@ let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
     x.types.push(of)
   }
   match t {
+    .arrayTy(.byteTy) => {}
     .arrayTy(elem) => { for e in interp.arrayOf(v) { add(e, elem) } }
     .adtTy(name, args, _) => {
       if name == 'core.Dict' {
@@ -562,6 +563,8 @@ let liveOf(map:Value):([Value], [Value]) {
 // `v`, of type `t`, exported, `inside` what is inside it.
 let exportOne(m:interp.Machine, v:Value, t:ast.Type, inside:[Value]):Value {
   match t {
+    // Bytes are Bytes, however the machine holds them.
+    .arrayTy(.byteTy) => .bytes(interp.bytesOf(v)),
     .arrayTy(_) => .array(inside),
     .adtTy(name, _, _) => {
       if name == 'core.Dict' {
@@ -607,6 +610,7 @@ let decoded(v:Value, inside:[Value]):Value {
     let text = interp.bytesOf(interp.fieldsOf(fields[0])[0])
     return .string(Text { _bytes: text })
   }
+  if name == 'bytes' { return .bytes(interp.bytesOf(fields[0])) }
   if name == 'unit' { return .unit }
   if name == 'array' { return .array(inside) }
   if name == 'map' {

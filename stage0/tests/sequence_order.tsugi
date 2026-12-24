@@ -54,17 +54,17 @@ let main() {
   say(c)
   say('a,b,,c'.splitted(separator: ','))
 
-  // Strings give Strings.
+  // A String is put in order as an array of its characters.
   let s = String('banana')
-  say(s.reversed())
-  say(s.sorted(by: { x, y in x < y }))
+  say(String(s.toArray().reversed()))
+  say(String(s.toArray().sorted(by: { x, y in x < y })))
   say(String('a-b-c').splitted(separator: String('-')))
   say([String('x'), String('y')].joined(separator: String(', ')))
-  var t = String('abc')
+  var t = String('abc').toArray()
   t.reverse()
-  say(t)
+  say(String(t))
   t.sort(by: { x, y in x < y })
-  say(t)
+  say(String(t))
 
   // Splitting and joining arrays.
   say([1, 0, 2, 3, 0, 0, 4].splitted(separator: 0))

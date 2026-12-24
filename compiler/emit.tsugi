@@ -5,10 +5,9 @@
 //   Bool    i32
 //   Float64 f64
 //   VI32x4  v128, and so every vector
-//   Bytes   (ref $Bytes), a GC array of i8
 //   Array   (ref $Array<T>), a struct of a GC array of T's representation
 //           ($Array<T>.data) and how many of its elements are in use, so
-//           that an array can grow
+//           that an array can grow. That of Bytes, a [Byte], is $Bytes
 //   struct  (ref $T), a struct with one mutable field per field
 //   union T (ref $T); each constructor C is a final subtype $T.C whose
 //           fields are the constructor's arguments. Matching is ref.test.
@@ -61,9 +60,6 @@ struct Work {
   .closure:Closure? = nil,
   // The locals kept in a box: a `var` that a lambda captures.
   .boxed:[Bytes:Bool] = [:],
-  // The locals of Bytes given more, `s ++= x`, that keep room at the end
-  // of their array to grow into: see `grows`.
-  .grown:[Bytes:Bool] = [:],
   // In a function declared `var .name`, and the lambdas in it, the local
   // that is `self`: the value it changes, which its caller has made sure
   // nothing else holds.
@@ -470,7 +466,6 @@ let mangled(t:ast.Type):Bytes {
     .floatTy => 'Float64',
     .float32Ty => 'Float32',
     .vecTy(shape) => ast.vecName(shape),
-    .bytesTy => 'Bytes',
     .arrayTy(elem) => 'Array<' ++ mangled(elem) ++ '>',
     .unitTy => 'Unit',
     .adtTy(name, args, _) => name ++ mangledArgs(args),
@@ -528,7 +523,7 @@ let written(direct:Bytes, args:[ast.Expr]):Bytes? {
 
 let isRef(t:ast.Type):Bool {
   let k = ast.kind(t)
-  k == 'bytes' || k == 'array' || k == 'adt' || k == 'fn'
+  k == 'array' || k == 'adt' || k == 'fn'
 }
 
 // What the closure `f` gives, if it gives the same every time without
@@ -810,64 +805,33 @@ let fieldType(fields:[Field], name:Bytes):ast.Type {
   bug('no field ' ++ name)
 }
 
-// Bytes is a GC array. An array is a struct around one, of which only the
-// first `size` elements count. `h` is the type itself and `d` the GC
-// array's type.
-struct Seq {
-  .h:Bytes,
-  .d:Bytes,
-  .isArray:Bool,
-  .getOp:Bytes,
-  // The type of an array's elements; Bytes have none.
-  .elem:ast.Type,
-}
+// An array is a struct around a GC array, of which only the first `size`
+// elements count. `h` is the type itself, `d` the GC array's type and
+// `elem` that of its elements.
+struct Seq { .h:Bytes, .d:Bytes, .elem:ast.Type }
 
 extend Seq {
   // The GC array of `x`.
-  let .data(x:Bytes):Bytes {
-    if .isArray { '(struct.get ' ++ .h ++ ' 0 ' ++ x ++ ')' } else { x }
-  }
+  let .data(x:Bytes):Bytes { '(struct.get ' ++ .h ++ ' 0 ' ++ x ++ ')' }
 
-  let .size(x:Bytes):Bytes {
-    if .isArray {
-      '(struct.get ' ++ .h ++ ' 1 ' ++ x ++ ')'
-    } else {
-      '(array.len ' ++ x ++ ')'
-    }
-  }
+  let .size(x:Bytes):Bytes { '(struct.get ' ++ .h ++ ' 1 ' ++ x ++ ')' }
 
   // A value made of a GC array that is all in use.
   let .whole(x:Bytes):Bytes {
-    if .isArray {
-      '(struct.new ' ++ .h ++ ' ' ++ x ++ ' (array.len ' ++ x ++
-        ') (i32.const 0))'
-    } else {
-      x
-    }
+    '(struct.new ' ++ .h ++ ' ' ++ x ++ ' (array.len ' ++ x ++
+      ') (i32.const 0))'
   }
 
   // An element as it is kept, to be put into an array of the same type.
-  let .at(arr:Bytes, i:Bytes):Bytes {
-    if .isArray {
-      moveElem(.elem, .d, .data(arr), i)
-    } else {
-      '(' ++ .getOp ++ .d ++ ' ' ++ .data(arr) ++ ' ' ++ i ++ ')'
-    }
-  }
+  let .at(arr:Bytes, i:Bytes):Bytes { moveElem(.elem, .d, .data(arr), i) }
 
   // An element as a value of its type.
   let .valueAt(arr:Bytes, i:Bytes):Bytes {
-    if .isArray {
-      readElem(.elem, .d, .data(arr), i)
-    } else {
-      '(i64.extend_i32_u ' ++ .at(arr, i) ++ ')'
-    }
+    readElem(.elem, .d, .data(arr), i)
   }
 
   // A value of the element type as the array keeps it.
-  let .keep(code:Bytes):Bytes {
-    if .isArray { storeElem(.elem, code) } else { code }
-  }
+  let .keep(code:Bytes):Bytes { storeElem(.elem, code) }
 }
 
 // What is being made of the whole program. The lists are work lists:
@@ -877,9 +841,8 @@ extend Seq {
 //   wrappers  functions that adapt a top-level function to the closure
 //             convention
 //   funcRefs  every function named by a ref.func; wasm wants them declared
-//   helpers   operations on Bytes and on each array type: wasm functions
-//             written out on first use, named like `$Bytes.concat` or
-//             `$Array<Int64>.get`
+//   helpers   operations on each array type: wasm functions written out
+//             on first use, named like `$Array<Int64>.concat`
 //   strings   string literals, which become passive data segments, one
 //             per distinct value
 struct Emitter {
@@ -952,7 +915,7 @@ extend Places {
       n += 1
     }
     (
-      '  (data ' ++ name ++ '.data "' ++ bytes(data) ++ '")',
+      '  (data ' ++ name ++ '.data "' ++ data ++ '")',
       '  (func ' ++ name ++ ' (result (ref $Bytes)) (array.new_data $Bytes ' ++
         name ++ '.data (i32.const 0) (i32.const ' ++ n.toText().bytes ++ ')))',
     )
@@ -1045,8 +1008,8 @@ extend Emitter {
     // here. The checker has made sure there is one.
     if let method = sig.method {
       let mine = ast.opened(targs[0])
-      let key = check.implKey(method.forTrait, ast.sure(ast.typeHead(mine)))
-      let impl = ast.sure(.info.impls[key])
+      let head = ast.sure(ast.typeHead(mine))
+      let impl = ast.sure(check.implOf(.info, method.forTrait, head))
       let given:[ast.Type] = match mine {
         .adtTy(_, args, _) => args,
         .arrayTy(elem) => [elem],
@@ -1061,6 +1024,10 @@ extend Emitter {
       let outer = 1 + ast.sure(.info.traits[method.forTrait]).params.count
       for n in outer ..< targs.count { implArgs.push(targs[n]) }
       return .fnRef(ast.sure(impl.methods[method.short]), implArgs, pos, known)
+    }
+    // What every array has by a trait, of `[Byte]`, is what Bytes has.
+    if let own = check.bytesOwn(.info, name, targs) {
+      return .fnRef(own, targs.sliced(1, targs.count), pos, known)
     }
     var given = false
     for k in known { if k != '' { given = true } }
@@ -1107,7 +1074,6 @@ extend Emitter {
         ret: ast.subst(sig.ret, env),
         body: decl.body,
         boxed: decl.boxed,
-        grown: decl.grown,
         selfLocal: if sig.changes { .some(decl.params[0].local) } else { nil },
         mine: mine,
         known: knownOf(decl.params, if given { known } else { [] }),
@@ -1195,8 +1161,13 @@ extend Emitter {
         } else {
           '$%rt.js' ++ name
         }
+        let one = if name == 'Bytes' {
+          '(call ' ++ .helper(ast.bytesType, 'raw') ++ ' ' ++ x ++ ')'
+        } else {
+          x
+        }
         wires ++= ' (ref extern)'
-        call ++= ' (call ' ++ by ++ ' ' ++ x ++ ')'
+        call ++= ' (call ' ++ by ++ ' ' ++ one ++ ')'
       }
     }
     call ++= ')'
@@ -1277,11 +1248,33 @@ extend Emitter {
     '(call ' ++ name ++ ')'
   }
 
+  // Bytes written out, which are made once and kept too. They are flagged
+  // as held twice, so that what changes them changes a copy.
+  var .bytesOnce(value:Bytes):Bytes {
+    let bytes = .stringLit(value)
+    let s = ast.sure(.strings[value])
+    let name = '$%bytes.' ++ s.id.sliced(5, s.id.count)
+    if !.helpers.has(name) {
+      let h = .heapType(ast.bytesType)
+      .constants.push('  (global ' ++ name ++ ' (mut (ref null ' ++ h ++
+        ')) (ref.null ' ++ h ++ '))')
+      .helpers[name] = '  ' ++ [
+        '(func ' ++ name ++ ' (result (ref ' ++ h ++ '))',
+        '(if (ref.is_null (global.get ' ++ name ++ '))',
+        '  (then (global.set ' ++ name ++ ' (struct.new ' ++ h ++ ' ' ++
+          bytes ++ ' (i32.const ' ++ s.len.toText().bytes ++
+          ') (i32.const 1)))))',
+        '(ref.as_non_null (global.get ' ++ name ++ ')))',
+      ].joined(separator: '\n    ')
+    }
+    '(call ' ++ name ++ ')'
+  }
+
   // A Text written out, made once and kept: each time it is used it is the
   // same Text, flagged as held twice, so that what changes it changes a
   // copy, as it does any Text held twice. Its bytes are never changed.
   var .textOnce(value:Bytes):Bytes {
-    let bytes = .stringLit(value)
+    let bytes = .bytesOnce(value)
     let id = ast.sure(.strings[value]).id
     let name = '$%text.' ++ id.sliced(5, id.count)
     if !.helpers.has(name) {
@@ -1299,8 +1292,13 @@ extend Emitter {
     '(call ' ++ name ++ ')'
   }
 
+  // The type of the GC array that is in an array `t`. That of Bytes is
+  // `$Bytes`, which is what the runtime takes and gives: see `raw`.
+  var .dataType(t:ast.Type):Bytes {
+    if ast.isBytes(t) { '$Bytes' } else { .heapType(t) ++ '.data' }
+  }
+
   var .heapType(t:ast.Type):Bytes {
-    if ast.kind(t) == 'bytes' { return '$Bytes' }
     // A BigInt of a JavaScript engine's is a value of the host's.
     if .isHost(t) { return 'extern' }
     let name = '$' ++ mangle(t)
@@ -1470,7 +1468,7 @@ extend Emitter {
         ' (i32.const -65535)) (then (call ' ++ .cowHelper(t, 'copy') ++
         ' ' ++ a ++ ')) (else ' ++ a ++ ')))')
     } else if ast.kind(t) == 'array' {
-      let d = h ++ '.data'
+      let d = .dataType(t)
       let data = '(struct.get ' ++ h ++ ' 0 ' ++ a ++ ')'
       lines.push(head)
       lines.push('(local $r (ref null ' ++ d ++
@@ -1553,22 +1551,16 @@ extend Emitter {
     let ref = '(ref ' ++ h ++ ')'
     let a = '(local.get $a)'
     let b = '(local.get $b)'
-    let isBytes = ast.kind(t) == 'bytes'
     let isArray = ast.kind(t) == 'array'
-    let s = Seq {
-      h: h,
-      d: if isArray { h ++ '.data' } else { h },
-      isArray: isArray,
-      getOp: if isBytes { 'array.get_u ' } else { 'array.get ' },
-      elem: if isArray { elemOf(t) } else { .byteTy },
-    }
+    let of = if isArray { elemOf(t) } else { ast.Type.unitTy }
+    let s = Seq { h: h, d: if isArray { .dataType(t) } else { '' }, elem: of }
     let d = s.d
     let empty = s.whole('(array.new_fixed ' ++ d ++ ' 0)')
-    // How an element sits in the array, and how it travels outside it.
-    let stored = if isArray { .valType(elemOf(t)) } else { 'i32' }
-    let passed = if isArray { .valType(elemOf(t)) } else { 'i64' }
-    // What `s.at` gives.
-    let moved = if isArray { .moveType(elemOf(t)) } else { 'i32' }
+    // How an element travels outside the array, and what `s.at` gives.
+    let stored = if isArray { .valType(of) } else { '' }
+    let moved = if isArray { .moveType(of) } else { '' }
+    // Whether another may hold an element that is copied.
+    let holds = isArray && .cow(of)
     var lines:[Bytes] = []
     let at = ' (param $at i32)'
     if op == 'sure' {
@@ -1580,9 +1572,8 @@ extend Emitter {
         .trap('`!` found nil'))
       lines.push('(ref.cast ' ++ some ++ ' ' ++ a ++ '))')
     } else if op == 'set' {
-      // Only an array: Bytes are not changed.
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
-        ') (param $i i64) (param $v ' ++ passed ++ ')' ++ at)
+        ') (param $i i64) (param $v ' ++ stored ++ ')' ++ at)
       lines.push(.inside(s.size(a)))
       lines.push('(array.set ' ++ d ++ ' ' ++ s.data(a) ++
         ' (i32.wrap_i64 (local.get $i)) ' ++ s.keep('(local.get $v)') ++ '))')
@@ -1606,9 +1597,8 @@ extend Emitter {
         s.data(a) ++ ' (i32.wrap_i64 (local.get $i)) ' ++ v ++ ')))')
       lines.push(v ++ ')')
     } else if op == 'get' {
-      let out = if isArray { .valType(elemOf(t)) } else { 'i64' }
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
-        ') (param $i i64)' ++ at ++ ' (result ' ++ out ++ ')')
+        ') (param $i i64)' ++ at ++ ' (result ' ++ stored ++ ')')
       lines.push(.inside(s.size(a)))
       lines.push(s.valueAt(a, '(i32.wrap_i64 (local.get $i))') ++ ')')
     } else if op == 'sliced' {
@@ -1637,12 +1627,17 @@ extend Emitter {
       lines.push('(array.copy ' ++ d ++ ' ' ++ d ++
         ' (local.get $r) (i32.const 0) ' ++ s.data(a) ++
         ' (local.get $i) (local.get $n))')
+      if holds {
+        lines.push('(local.set $i (i32.const 0))')
+        .sharing(s, '(local.get $r)', '(local.get $n)', var lines)
+      }
       lines.push(s.whole('(ref.as_non_null (local.get $r))') ++ ')')
     } else if op == 'concat' {
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (param $b ' ++
         ref ++ ') (result ' ++ ref ++ ')')
       lines.push('(local $r (ref null ' ++ d ++
-        ')) (local $n i32) (local $m i32)')
+        ')) (local $n i32) (local $m i32)' ++
+        (if holds { ' (local $i i32)' } else { '' }))
       lines.push('(local.set $n ' ++ s.size(a) ++ ')')
       lines.push('(local.set $m ' ++ s.size(b) ++ ')')
       lines.push(
@@ -1662,49 +1657,71 @@ extend Emitter {
       lines.push('(array.copy ' ++ d ++ ' ' ++ d ++
         ' (local.get $r) (local.get $n) ' ++ s.data(b) ++
         ' (i32.const 0) (local.get $m))')
+      if holds {
+        let all = '(i32.add (local.get $n) (local.get $m))'
+        .sharing(s, '(local.get $r)', all, var lines)
+      }
       lines.push(s.whole('(ref.as_non_null (local.get $r))') ++ ')')
-    } else if op == 'grow' {
-      // `s ++ x` of a variable of Bytes that grows: `x` written at `n`, in
-      // the room at the end of `a` if `same` and there is room, or else in
-      // a new array of twice the length, of which the first `n` are those
-      // of `a`.
-      lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
-        ') (param $n i32) (param $same i32) (param $b ' ++ ref ++
-        ') (result ' ++ ref ++ ')')
+    } else if op == 'append' {
+      // `s ++= x`: the elements of `$b` put after those of `$a`, in the
+      // room at the end of its GC array, or else in one of twice the
+      // length.
+      let n = '(local.get $n)'
+      let m = '(local.get $m)'
+      let all = '(local.get $size)'
+      lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (param $b ' ++
+        ref ++ ')')
       lines.push('(local $r (ref null ' ++ d ++
-        ')) (local $m i32) (local $size i32)')
-      lines.push('(local.set $m (array.len (local.get $b)))')
-      lines.push('(local.set $size (i32.add (local.get $n) (local.get $m)))')
-      lines.push('(if (i32.lt_u (local.get $size) (local.get $n))' ++
-        ' (then (unreachable)))')
-      lines.push('(if (i32.and (local.get $same) (i32.le_u (local.get $size)' ++
-        ' (array.len (local.get $a)))) (then (array.copy ' ++ d ++ ' ' ++ d ++
-        ' (local.get $a) (local.get $n) (local.get $b) (i32.const 0)' ++
-        ' (local.get $m)) (return (local.get $a))))')
-      lines.push('(local.set $r (array.new_default ' ++ d ++
-        ' (select (i32.shl (local.get $size) (i32.const 1))' ++
-        ' (local.get $size) (i32.lt_u (local.get $size)' ++
+        ')) (local $n i32) (local $m i32) (local $size i32)' ++
+        (if holds { ' (local $i i32)' } else { '' }))
+      lines.push('(local.set $m ' ++ s.size(b) ++ ')')
+      lines.push('(if (i32.eqz ' ++ m ++ ') (then (return)))')
+      lines.push('(local.set $n ' ++ s.size(a) ++ ')')
+      lines.push('(local.set $size (i32.add ' ++ n ++ ' ' ++ m ++ '))')
+      lines.push('(if (i32.lt_u ' ++ all ++ ' ' ++ n ++
+        ') (then (unreachable)))')
+      lines.push('(if (i32.gt_u ' ++ all ++ ' (array.len ' ++ s.data(a) ++
+        ')) (then')
+      lines.push('  (local.set $r (array.new ' ++ d ++ ' ' ++
+        s.at(b, '(i32.const 0)') ++ ' (select (i32.shl ' ++ all ++
+        ' (i32.const 1)) ' ++ all ++ ' (i32.lt_u ' ++ all ++
         ' (i32.const 0x40000000)))))')
-      lines.push('(array.copy ' ++ d ++ ' ' ++ d ++
-        ' (local.get $r) (i32.const 0) (local.get $a) (i32.const 0)' ++
-        ' (local.get $n))')
-      lines.push('(array.copy ' ++ d ++ ' ' ++ d ++
-        ' (local.get $r) (local.get $n) (local.get $b) (i32.const 0)' ++
-        ' (local.get $m))')
-      lines.push('(ref.as_non_null (local.get $r)))')
-    } else if op == 'held' {
-      // The bytes of `a` but the last `spare`, in an array of their own.
+      lines.push('  (array.copy ' ++ d ++ ' ' ++ d ++
+        ' (local.get $r) (i32.const 0) ' ++ s.data(a) ++
+        ' (i32.const 0) ' ++ n ++ ')')
+      lines.push('  (array.copy ' ++ d ++ ' ' ++ d ++ ' (local.get $r) ' ++
+        n ++ ' ' ++ s.data(b) ++ ' (i32.const 0) ' ++ m ++ ')')
+      lines.push('  (struct.set ' ++ h ++ ' 0 ' ++ a ++
+        ' (ref.as_non_null (local.get $r))))')
+      lines.push(' (else (array.copy ' ++ d ++ ' ' ++ d ++ ' ' ++
+        s.data(a) ++ ' ' ++ n ++ ' ' ++ s.data(b) ++ ' (i32.const 0) ' ++
+        m ++ ')))')
+      if holds {
+        lines.push('(local.set $i ' ++ n ++ ')')
+        .sharing(s, s.data(a), all, var lines)
+      }
+      lines.push('(struct.set ' ++ h ++ ' 1 ' ++ a ++ ' ' ++ all ++ '))')
+    } else if op == 'raw' {
+      // The bytes of `$a` as the runtime takes them, all in use: the GC
+      // array it has, or a new one that it has from here on.
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
-        ') (param $spare i32) (result ' ++ ref ++ ')')
-      lines.push('(local $r (ref null ' ++ d ++ ')) (local $n i32)')
-      lines.push('(local.set $n (i32.sub (array.len (local.get $a))' ++
-        ' (local.get $spare)))')
-      lines.push('(local.set $r (array.new_default ' ++ d ++
-        ' (local.get $n)))')
+        ') (result (ref ' ++ d ++ '))')
+      lines.push('(local $r (ref null ' ++ d ++ '))')
+      lines.push('(if (i32.eq (array.len ' ++ s.data(a) ++ ') ' ++
+        s.size(a) ++ ') (then (return ' ++ s.data(a) ++ ')))')
+      lines.push('(local.set $r (array.new_default ' ++ d ++ ' ' ++
+        s.size(a) ++ '))')
       lines.push('(array.copy ' ++ d ++ ' ' ++ d ++
-        ' (local.get $r) (i32.const 0) (local.get $a) (i32.const 0)' ++
-        ' (local.get $n))')
+        ' (local.get $r) (i32.const 0) ' ++ s.data(a) ++
+        ' (i32.const 0) ' ++ s.size(a) ++ ')')
+      lines.push('(struct.set ' ++ h ++ ' 0 ' ++ a ++
+        ' (ref.as_non_null (local.get $r)))')
       lines.push('(ref.as_non_null (local.get $r)))')
+    } else if op == 'wrap' {
+      // Bytes of what the runtime gives.
+      lines.push('(func ' ++ name ++ ' (param $a (ref ' ++ d ++
+        ')) (result ' ++ ref ++ ')')
+      lines.push(s.whole(a) ++ ')')
     } else if op == 'fill' {
       // array(n, f) where f gives the same number or Bool every time.
       lines.push('(func ' ++ name ++ ' (param $n i64) (param $v ' ++ stored ++
@@ -1743,32 +1760,6 @@ extend Emitter {
       lines.push('  (local.set $i (i32.add (local.get $i) (i32.const 1)))')
       lines.push('  (br $next)))')
       lines.push(s.whole('(ref.as_non_null (local.get $r))') ++ ')')
-    } else if op == 'from' {
-      // bytes(xs): every element must already be a byte.
-      let ints = .heapType(.arrayTy(elem: .byteTy))
-      lines.push('(func ' ++ name ++ ' (param $a (ref ' ++ ints ++
-        '))' ++ at ++ ' (result ' ++ ref ++ ')')
-      lines.push('(local $r (ref null ' ++ h ++
-        ')) (local $i i32) (local $x i64)')
-      lines.push('(local.set $r (array.new_default ' ++ h ++ ' (struct.get ' ++
-        ints ++ ' 1 ' ++ a ++ ')))')
-      lines.push('(block $done (loop $next')
-      lines.push('  (br_if $done (i32.ge_u (local.get $i) (struct.get ' ++
-        ints ++ ' 1 ' ++ a ++ ')))')
-      lines.push('  (local.set $x ' ++
-        readElem(
-          .byteTy,
-          ints ++ '.data',
-          '(struct.get ' ++ ints ++ ' 0 ' ++ a ++ ')',
-          '(local.get $i)',
-        ) ++ ')')
-      lines.push('  (if (i64.gt_u (local.get $x) (i64.const 255))' ++
-        .trap('the number does not fit in Byte'))
-      lines.push('  (array.set ' ++ h ++
-        ' (local.get $r) (local.get $i) (i32.wrap_i64 (local.get $x)))')
-      lines.push('  (local.set $i (i32.add (local.get $i) (i32.const 1)))')
-      lines.push('  (br $next)))')
-      lines.push('(ref.as_non_null (local.get $r)))')
     } else if op == 'push' {
       // Room is made by doubling, filled with the new element until used.
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (param $v ' ++
@@ -1802,15 +1793,29 @@ extend Emitter {
       lines.push('(local.set $n (i32.sub (local.get $n) (i32.const 1)))')
       lines.push('(struct.set ' ++ h ++ ' 1 ' ++ a ++ ' (local.get $n))')
       lines.push(s.valueAt(a, '(local.get $n)') ++ ')')
+    } else if op == 'shift' {
+      // The first is given back, and the rest are moved a place down.
+      lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++ ')' ++ at ++
+        ' (result ' ++ stored ++ ')')
+      lines.push('(local $n i32)')
+      lines.push('(local.set $n ' ++ s.size(a) ++ ')')
+      lines.push('(if (i32.eqz (local.get $n))' ++
+        .trap('shift from an empty array'))
+      lines.push('(local.set $n (i32.sub (local.get $n) (i32.const 1)))')
+      lines.push(s.valueAt(a, '(i32.const 0)'))
+      lines.push('(array.copy ' ++ d ++ ' ' ++ d ++ ' ' ++ s.data(a) ++
+        ' (i32.const 0) ' ++ s.data(a) ++ ' (i32.const 1) (local.get $n))')
+      lines.push('(struct.set ' ++ h ++ ' 1 ' ++ a ++ ' (local.get $n)))')
     } else if op == 'eq' {
+      // Only of Bytes.
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (param $b ' ++
         ref ++ ') (result i32)')
       lines.push('(local $i i32)')
-      lines.push('(if (i32.ne (array.len ' ++ a ++ ') (array.len ' ++ b ++
-        ')) (then (return (i32.const 0))))')
+      lines.push('(if (i32.ne ' ++ s.size(a) ++ ' ' ++ s.size(b) ++
+        ') (then (return (i32.const 0))))')
       lines.push('(block $done (loop $next')
-      lines.push('  (br_if $done (i32.ge_u (local.get $i) (array.len ' ++ a ++
-        ')))')
+      lines.push('  (br_if $done (i32.ge_u (local.get $i) ' ++ s.size(a) ++
+        '))')
       lines.push('  (if (i32.ne ' ++ s.at(a, '(local.get $i)') ++ ' ' ++
         s.at(b, '(local.get $i)') ++ ') (then (return (i32.const 0))))')
       lines.push('  (local.set $i (i32.add (local.get $i) (i32.const 1)))')
@@ -1823,6 +1828,19 @@ extend Emitter {
     name
   }
 
+  // What is in the GC array `arr` of `s`, from `$i` until `end`, is held by
+  // the array it was copied from as well.
+  var .sharing(s:Seq, arr:Bytes, end:Bytes, var lines:[Bytes]) {
+    let i = '(local.get $i)'
+    lines.push('(block $done (loop $next')
+    lines.push('  (br_if $done (i32.ge_u ' ++ i ++ ' ' ++ end ++ '))')
+    lines.push('  (array.set ' ++ s.d ++ ' ' ++ arr ++ ' ' ++ i ++
+      ' (call ' ++ .cowHelper(s.elem, 'share') ++ ' ' ++
+      moveElem(s.elem, s.d, arr, i) ++ '))')
+    lines.push('  (local.set $i (i32.add ' ++ i ++ ' (i32.const 1)))')
+    lines.push('  (br $next)))')
+  }
+
   var .stringLit(value:Bytes):Bytes {
     if !.strings.has(value) {
       // Collected a byte at a time, and made Bytes once: a long literal
@@ -1832,7 +1850,7 @@ extend Emitter {
       .strings[value] = Str {
         id: '$str.' ++ .strings.count.toText().bytes,
         len: value.count,
-        data: bytes(data),
+        data: data,
       }
     }
     let s = ast.sure(.strings[value])
@@ -1914,7 +1932,7 @@ let bound(p:ast.Pattern, var found:Indexed) {
 let plainTy(t:ast.Type):Bool {
   let k = ast.kind(t)
   k == 'int' || k == 'sized' || k == 'byte' || k == 'bool' ||
-    k == 'float' || k == 'float32' || k == 'bytes'
+    k == 'float' || k == 'float32' || ast.isBytes(t)
 }
 
 // Whether `direct` is one of core's that read a map, given the map `t`,
@@ -1987,17 +2005,6 @@ extend Code {
   // Only the program's own may be read before that, as core's are made
   // first.
   var .readGlobal(name:Bytes, t:ast.Type, pos:ast.Pos):Bytes {
-    if .grownGlobal(name) {
-      let spare = '(global.get $' ++ name ++ '%spare)'
-      return .trimmed(
-        .globalMade(name, t, pos),
-        spare,
-        { code in
-          '(global.set $' ++ name ++ ' ' ++ code ++ ') (global.set $' ++
-            name ++ '%spare (i32.const 0))'
-        },
-      )
-    }
     .globalMade(name, t, pos)
   }
 
@@ -2265,7 +2272,7 @@ extend Code {
   // of one declared `var .name`, or the array `push` and `pop` work on.
   let .changing(direct:Bytes?):Bool {
     let name = direct ?? ''
-    if name == '%push' || name == '%pop' { return true }
+    if name == '%push' || name == '%pop' || name == '%shift' { return true }
     if let sig = .em^.info.fns[name] { sig.changes } else { false }
   }
 
@@ -2344,7 +2351,7 @@ extend Code {
       return if side { .lent(e, t) } else { (.value(e), '') }
     }
     let name = direct ?? ''
-    if name.startsWith('%') || name == 'bytes' {
+    if name.startsWith('%') {
       // Read at once, and by nothing of the program's.
       let calm = if .reachable(e) { ast.stillFrom(args, i + 1) } else { still }
       if calm { return (.value(e), '') }
@@ -2444,7 +2451,7 @@ extend Code {
         let me = if let s = .w.selfLocal { s == o.local } else { false }
         !.w.boxed.has(o.local) && !me
       } else {
-        found.pure && !.grownGlobal(o.global)
+        found.pure
       }
       if .em^.cow(o.t) && !found.other.has(o.key) &&
         !.ownArrays.has(o.key) && ok {
@@ -2475,11 +2482,8 @@ extend Code {
     for x in es { .walkIndexed(x, var found) }
   }
 
-  // Whether `t`, the type of what is indexed, is an array or Bytes.
-  let .indexable(t:ast.Type):Bool {
-    let k = ast.kind(t)
-    k == 'array' || k == 'bytes'
-  }
+  // Whether `t`, the type of what is indexed, is an array.
+  let .indexable(t:ast.Type):Bool { ast.kind(t) == 'array' }
 
   let .walkIndexed(e:ast.Expr, var found:Indexed) {
     if found.unknown { return }
@@ -2717,12 +2721,13 @@ extend Code {
     '(block (result (ref ' ++ he ++ ')) (local.set ' ++ c ++ ' ' ++ from ++
       ') (local.set ' ++ k ++ ' ' ++ i ++ ') ' ++
       .inside(k, '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ ')', pos) ++
-      ' (local.set ' ++ v ++ ' (array.get ' ++ h ++ '.data ' ++
+      ' (local.set ' ++ v ++ ' (array.get ' ++ .em^.dataType(t) ++ ' ' ++
       data ++ ' ' ++ n ++ ')) (if (i32.and (struct.get ' ++ he ++ ' ' ++
       .em^.flagField(e).toText().bytes ++ ' ' ++ val ++
       ') (i32.const -65535)) (then (local.set ' ++ v ++ ' (call ' ++
-      .em^.cowHelper(e, 'copy') ++ ' ' ++ val ++ ')) (array.set ' ++ h ++
-      '.data ' ++ data ++ ' ' ++ n ++ ' ' ++ val ++ '))) ' ++ val ++ ')'
+      .em^.cowHelper(e, 'copy') ++ ' ' ++ val ++ ')) (array.set ' ++
+      .em^.dataType(t) ++ ' ' ++ data ++ ' ' ++ n ++ ' ' ++ val ++
+      '))) ' ++ val ++ ')'
   }
 
   // The value at the place `e`, about to be changed: one that nothing
@@ -2798,36 +2803,19 @@ extend Code {
     .em^.placed(k, '(i64.extend_i32_u ' ++ n ++ ')', .at(pos))
   }
 
-  // The element at `i` of `from`, an array or Bytes `t`, read where it is
+  // The element at `i` of `from`, an array `t`, read where it is
   // rather than by a call of `$T.get`, which wasmtime does not put in
   // place: the same bounds checked, the same trap.
   var .element(t:ast.Type, from:Bytes, i:Bytes, pos:ast.Pos):Bytes {
-    let kind = ast.kind(t)
-    if kind != 'array' && kind != 'bytes' {
-      return '(call ' ++ .em^.helper(t, 'get') ++ ' ' ++ from ++ ' ' ++ i ++
-        .at(pos) ++ ')'
-    }
     let c = .temp(t)
     let k = .temp(.intTy)
     let arr = localGet(c, t)
     let h = .em^.heapType(t)
     let n = '(i32.wrap_i64 (local.get ' ++ k ++ '))'
-    let size = if kind == 'array' {
-      '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ ')'
-    } else {
-      '(array.len ' ++ arr ++ ')'
-    }
-    let elem = if kind == 'array' {
-      readElem(
-        elemOf(t),
-        h ++ '.data',
-        '(struct.get ' ++ h ++ ' 0 ' ++ arr ++ ')',
-        n,
-      )
-    } else {
-      '(i64.extend_i32_u (array.get_u ' ++ h ++ ' ' ++ arr ++ ' ' ++ n ++ '))'
-    }
-    let out = if kind == 'array' { .em^.valType(elemOf(t)) } else { 'i64' }
+    let size = '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ ')'
+    let data = '(struct.get ' ++ h ++ ' 0 ' ++ arr ++ ')'
+    let elem = readElem(elemOf(t), .em^.dataType(t), data, n)
+    let out = .em^.valType(elemOf(t))
     '(block (result ' ++ out ++ ') (local.set ' ++ c ++ ' ' ++ from ++
       ') (local.set ' ++ k ++ ' ' ++ i ++ ') ' ++ .inside(k, size, pos) ++
       ' ' ++ elem ++ ')'
@@ -2846,7 +2834,7 @@ extend Code {
     '(block (local.set ' ++ c ++ ' ' ++ to ++ ') (local.set ' ++ k ++ ' ' ++
       i ++ ') (local.set ' ++ x ++ ' ' ++ v ++ ') ' ++
       .inside(k, '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ ')', pos) ++
-      ' (array.set ' ++ h ++ '.data (struct.get ' ++ h ++
+      ' (array.set ' ++ .em^.dataType(t) ++ ' (struct.get ' ++ h ++
       ' 0 ' ++ arr ++ ') (i32.wrap_i64 (local.get ' ++ k ++ ')) ' ++
       storeElem(elem, localGet(x, elem)) ++ '))'
   }
@@ -2905,7 +2893,7 @@ extend Code {
     Spot {
       before: before,
       old: .readGlobal(g, t, pos),
-      after: ')' ++ .allOwn(g),
+      after: ')',
     }
   }
 
@@ -2947,10 +2935,7 @@ extend Code {
         } else {
           '(local.set $' ++ l ++ ' '
         }
-        let after = if .w.boxed.has(l) || !.grows(l) { ')' } else {
-          ') (local.set $' ++ l ++ '%spare (i32.const 0))'
-        }
-        Spot { before: before, old: .readLocal(l, t), after: after }
+        Spot { before: before, old: .readLocal(l, t), after: ')' }
       }
       .indexExpr(inner, k) => {
         let ct = .typeOf(inner)
@@ -3030,9 +3015,9 @@ extend Code {
         }
         '(f64.reinterpret_i64 (i64.const ' ++ bits ++ '))'
       }
-      .strExpr(value) => .em^.stringLit(value),
+      .strExpr(value) => .em^.bytesOnce(value),
       .typeNameExpr(of) => {
-        .em^.stringLit(ast.showType(ast.subst(of, .w.env)))
+        .em^.bytesOnce(ast.showType(ast.subst(of, .w.env)))
       }
       .staticExpr => bug('the checker replaces `Type::name`'),
       .forExpr => bug('the checker replaces `for`'),
@@ -3133,8 +3118,8 @@ extend Code {
         var all = ''
         for x in elems { all ++= ' ' ++ storeElem(elemOf(ty), .owned(x)) }
         let n = elems.count.toText().bytes
-        '(struct.new ' ++ h ++ ' (array.new_fixed ' ++ h ++ '.data ' ++ n ++
-          all ++ ') (i32.const ' ++ n ++ ') (i32.const 0))'
+        '(struct.new ' ++ h ++ ' (array.new_fixed ' ++ .em^.dataType(ty) ++
+          ' ' ++ n ++ all ++ ') (i32.const ' ++ n ++ ') (i32.const 0))'
       }
       .mapExpr => bug('the checker replaces a map literal'),
       .indexExpr(inner, i) => {
@@ -3292,7 +3277,7 @@ extend Code {
     var given = ''
     var after = ''
     for i in 0 ..< args.count {
-      let (code, then) = if i == 0 && changes {
+      let (made, then) = if i == 0 && changes {
         let t = .typeOf(args[i])
         if .em^.cow(t) && !name.startsWith('%') {
           .during(.mutable(args[i]), t, '2')
@@ -3303,6 +3288,14 @@ extend Code {
         (.owned(args[i]), '')
       } else {
         .given(args, i, direct)
+      }
+      // The runtime takes the bytes alone.
+      let code = if name.startsWith('%') &&
+        check.intrinsics.has(name.sliced(1, name.count)) &&
+        ast.isBytes(.typeOf(args[i])) {
+        '(call ' ++ .em^.helper(ast.bytesType, 'raw') ++ ' ' ++ made ++ ')'
+      } else {
+        made
       }
       after ++= then
       if i == 0 || !ahead {
@@ -3364,7 +3357,7 @@ extend Code {
         if caps.count == 0 { .w.root ++ '%fn' ++ id.toText().bytes } else { '' }
       }
       .callExpr(args: inner, direct: .some(d), targs: targs) => {
-        if d.find('%default.') == nil || inner.count > 0 { return '' }
+        if d.indexOf('%default.') == nil || inner.count > 0 { return '' }
         let decl = .em^.decls[d] ?? return ''
         match decl.body.node {
           .blockExpr(stmts: stmts, tail: .some(t)) => {
@@ -3406,27 +3399,22 @@ extend Code {
     targs:[ast.Type],
   ):Bytes {
     if d == '%len' {
-      let t = .typeOf(args[0])
-      if ast.kind(t) == 'array' {
-        return '(i64.extend_i32_u (struct.get ' ++ .em^.heapType(t) ++ ' 1' ++
-          given ++ '))'
-      }
-      return '(i64.extend_i32_u (array.len' ++ given ++ '))'
+      return '(i64.extend_i32_u (struct.get ' ++
+        .em^.heapType(.typeOf(args[0])) ++ ' 1' ++ given ++ '))'
     }
-    if d == '%push' || d == '%pop' || d == '%sliced' {
+    if d == '%push' || d == '%pop' || d == '%shift' || d == '%sliced' {
       let op = d.sliced(1, d.count)
       let where = if d == '%push' { '' } else { .at(e.pos) }
       let code = '(call ' ++ .em^.helper(.typeOf(args[0]), op) ++ given ++
         where ++ ')'
       // What `pop` hands back of an array of `()` is the 0 kept there.
-      if d == '%pop' && ast.isUnit(ty) { return '(drop ' ++ code ++ ')' }
+      if (d == '%pop' || d == '%shift') && ast.isUnit(ty) {
+        return '(drop ' ++ code ++ ')'
+      }
       return code
     }
     if d == 'array' {
       return '(call ' ++ .em^.helper(ty, 'make') ++ given ++ .at(e.pos) ++ ')'
-    }
-    if d == 'bytes' {
-      return '(call ' ++ .em^.helper(ty, 'from') ++ given ++ .at(e.pos) ++ ')'
     }
     if d.count > 3 {
       // An instruction of WebAssembly's own, such as `%sqrt64`.
@@ -3457,11 +3445,12 @@ extend Code {
       let fnType = .em^.heapType(fnTy)
       let clo = .temp(fnTy)
       let caught = .label('caught')
-      return '(block ' ++ caught ++ ' (result (ref $Bytes)) (try_table' ++
+      return '(call ' ++ .em^.helper(ast.bytesType, 'wrap') ++ ' (block ' ++
+        caught ++ ' (result (ref $Bytes)) (try_table' ++
         ' (catch $%fail ' ++ caught ++ ') (call_ref ' ++ fnType ++
         '.code (ref.as_non_null (local.tee ' ++ clo ++ given ++ '))' ++
         ' (struct.get ' ++ fnType ++ ' 0 ' ++ localGet(clo, fnTy) ++ ')))' ++
-        ' (array.new_fixed $Bytes 0))'
+        ' (array.new_fixed $Bytes 0)))'
     }
     if d == '%exit' {
       // Nothing follows; saying so lets it stand where a value is due.
@@ -3473,8 +3462,8 @@ extend Code {
     if d == '%any' {
       // `Any(x)`: `x` with its type, and a way to write it if it can be.
       let t = ast.subst(targs[0], .w.env)
-      let key = .em^.stringLit(ast.typeKey(ast.folded(t))) ++ ' ' ++
-        .em^.stringLit(ast.showType(t))
+      let key = .em^.bytesOnce(ast.typeKey(ast.folded(t))) ++ ' ' ++
+        .em^.bytesOnce(ast.showType(t))
       var asking:[Bytes] = []
       if !check.implementsTrait(.em^.info, 'core.Textable', t, var asking) {
         return '(call ' ++ .em^.fnRef('core.anyPlain', [], e.pos) ++ ' ' ++
@@ -3500,14 +3489,17 @@ extend Code {
       return '(if (result ' ++ .em^.valType(ty) ++ ') (call ' ++
         .em^.fnRef('core.anyIs', [], e.pos) ++
         ' (ref.as_non_null (local.tee ' ++ a ++ given ++ ')) ' ++
-        .em^.stringLit(ast.typeKey(ast.folded(t))) ++ ') (then (call ' ++
+        .em^.bytesOnce(ast.typeKey(ast.folded(t))) ++ ') (then (call ' ++
         .em^.fnRef('core.anySome', [t], e.pos) ++ ' ' ++ .unhold(t, held) ++
         ')) (else (call ' ++ .em^.fnRef('core.anyNone', [t], e.pos) ++ ')))'
     }
     if d.startsWith('%') {
       // The host's BigInt: the module then asks for all of it.
       if d.startsWith('%js') { .em^.js = true }
-      return '(call $%rt.' ++ d.sliced(1, d.count) ++ given ++ ')'
+      let code = '(call $%rt.' ++ d.sliced(1, d.count) ++ given ++ ')'
+      if !ast.isBytes(ty) { return code }
+      return '(call ' ++ .em^.helper(ast.bytesType, 'wrap') ++ ' ' ++ code ++
+        ')'
     }
     // A function of core's that is an instruction of WebAssembly's, as
     // `.sqrt()` is, is that instruction, not a call of it.
@@ -3591,7 +3583,6 @@ extend Code {
         named: nameLocal,
       }),
       boxed: .w.boxed,
-      grown: .w.grown,
       selfLocal: .w.selfLocal,
       mine: .w.mine,
     })
@@ -3653,7 +3644,7 @@ extend Code {
       let single = conv == 'Float32'
       let source = .typeOf(args[0])
       let from = ast.kind(source)
-      if args.count == 3 || from == 'bytes' {
+      if args.count == 3 || ast.isBytes(source) {
         let name = if args.count == 3 { 'compose' } else { 'parse' }
         let none:[ast.Type] = []
         let full = 'core.' ++ name ++ if single { '32' } else { '' }
@@ -3751,7 +3742,7 @@ extend Code {
     let equality = op == '==' || op == '!='
     let ordering = op == '>' || op == '<' || op == '<=' || op == '>='
     let simple = wide(lt) || k == 'float' || k == 'float32' || k == 'vec' ||
-      (equality && (k == 'bool' || k == 'bytes'))
+      (equality && (k == 'bool' || ast.isBytes(lt)))
     if (equality || ordering) && !simple {
       // Not a machine comparison.
       let f = .em^.fnRef(ast.sure(compareFns[op]), [lt], e.pos)
@@ -3767,7 +3758,7 @@ extend Code {
       }
       return vecBinary(op, shape, l, r)
     }
-    if k == 'bytes' {
+    if ast.isBytes(lt) {
       let eq = '(call ' ++ .em^.helper(lt, 'eq') ++ ' ' ++ l ++ ' ' ++ r ++ ')'
       return if op == '==' { eq } else { '(i32.eqz ' ++ eq ++ ')' }
     }
@@ -4000,7 +3991,7 @@ extend Code {
       }
       .varExpr(local: local, global: glob) => {
         if let g = glob {
-          return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' ++ .allOwn(g)
+          return '(global.set $' ++ g ++ ' ' ++ stored ++ ')'
         }
         let name = ast.sure(local)
         if .isSelf(target) {
@@ -4023,15 +4014,11 @@ extend Code {
           return '(struct.set ' ++ .em^.boxType(.typeOf(value)) ++
             ' 0 (local.get $' ++ name ++ ') ' ++ stored ++ ')'
         }
-        if .grows(name) {
-          return '(local.set $' ++ name ++ ' ' ++ stored ++ ') (local.set $' ++
-            name ++ '%spare (i32.const 0))'
-        }
         '(local.set $' ++ name ++ ' ' ++ stored ++ ')'
       }
       .fieldExpr(e: inner, name: name, global: glob) => {
         if let g = glob {
-          return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' ++ .allOwn(g)
+          return '(global.set $' ++ g ++ ' ' ++ stored ++ ')'
         }
         if name == '%some' {
           let t = .typeOf(value)
@@ -4059,7 +4046,11 @@ extend Code {
     }
   }
 
-  // `target = target ++ x`, if `target` is a variable of Bytes that grows.
+  // `target = target ++ x`, if `target` is a variable: what is in `x` is put
+  // at the end of the array it has, made its own if something else holds
+  // it too. Where working out `x` may do anything, the array is lent
+  // meanwhile, so that what changes the variable changes a copy; then the
+  // two are joined anew.
   var .appended(target:ast.Expr, value:ast.Expr):Bytes? {
     var local:Bytes? = nil
     var global:Bytes? = nil
@@ -4071,54 +4062,48 @@ extend Code {
       .fieldExpr(global: g) => { global = g }
       _ => {}
     }
-    if let g = global {
-      if !.grownGlobal(g) { return nil }
-      if let right = .appends(value, nil, global) {
-        let held = .globalMade(g, .typeOf(value), target.pos)
-        return .some(.growing(
-          held,
-          '(global.get $' ++ g ++ ')',
-          '(global.get $' ++ g ++ '%spare)',
-          { code in '(global.set $' ++ g ++ ' ' ++ code ++ ')' },
-          { code in '(global.set $' ++ g ++ '%spare ' ++ code ++ ')' },
-          right,
-        ))
-      }
-      return nil
+    if local == nil && global == nil { return nil }
+    let (place, right) = .appends(value, local, global) ?? return nil
+    let t = .typeOf(value)
+    let append = .em^.helper(t, 'append')
+    if ast.stillFrom([right], 0) {
+      return .some('(call ' ++ append ++ ' ' ++ .mutable(place) ++ ' ' ++
+        .expr(right) ++ ')')
     }
-    if let l = local {
-      if !.grows(l) { return nil }
-      if let right = .appends(value, local, nil) {
-        return .some(.growing(
-          localGet('$' ++ l, .typeOf(value)),
-          '(local.get $' ++ l ++ ')',
-          .spareOf(l),
-          { code in '(local.set $' ++ l ++ ' ' ++ code ++ ')' },
-          { code in '(local.set $' ++ l ++ '%spare ' ++ code ++ ')' },
-          right,
-        ))
-      }
-    }
-    nil
-  }
-
-  // After a top-level variable is given a value: of one that grows, the
-  // array is all its own.
-  let .allOwn(name:Bytes):Bytes {
-    if .grownGlobal(name) {
-      ' (global.set $' ++ name ++ '%spare (i32.const 0))'
+    let b = .temp(t)
+    let x = .temp(t)
+    let joined = '(call ' ++ .em^.helper(t, 'concat') ++ ' ' ++
+      localGet(b, t) ++ ' ' ++ localGet(x, t) ++ ')'
+    var code = '(block (local.set ' ++ b ++ ' ' ++ .expr(place) ++ ')' ++
+      .mark(b, t, 'add', '65536')
+    code ++= ' (local.set ' ++ x ++ ' ' ++ .expr(right) ++ ')' ++
+      .mark(b, t, 'sub', '65536')
+    code ++= ' (if (ref.eq ' ++ localGet(b, t) ++ ' ' ++ .expr(place) ++
+      ') (then (call ' ++ append ++ ' '
+    code ++= .mutable(place) ++ ' ' ++ localGet(x, t) ++ ')) (else '
+    let l = local ?? ''
+    code ++= if let g = global {
+      '(global.set $' ++ g ++ ' ' ++ joined ++ ')'
+    } else if .w.boxed.has(l) {
+      '(struct.set ' ++ .em^.boxType(t) ++ ' 0 (local.get $' ++ l ++ ') ' ++
+        joined ++ ')'
     } else {
-      ''
+      '(local.set $' ++ l ++ ' ' ++ joined ++ ')'
     }
+    .some(code ++ ')))')
   }
 
-  // What is put after a variable of Bytes, if `value` is that variable
-  // with more after it, `s ++ x`: the local `local`, or else the top-level
-  // variable `global`.
-  let .appends(value:ast.Expr, local:Bytes?, global:Bytes?):ast.Expr? {
+  // The variable, and what is put after it, if `value` is the array of a
+  // variable with more after it, `s ++ x`: the local `local`, or else the
+  // top-level variable `global`.
+  let .appends(
+    value:ast.Expr,
+    local:Bytes?,
+    global:Bytes?,
+  ):(ast.Expr, ast.Expr)? {
     match value.node {
       .binaryExpr(op: op, l: l, r: r) => {
-        if op != '++' || ast.kind(.typeOf(value)) != 'bytes' { return nil }
+        if op != '++' || ast.kind(.typeOf(value)) != 'array' { return nil }
         let same = match l.node {
           .varExpr(local: lo, function: f, global: g) => {
             if f != nil {
@@ -4126,57 +4111,26 @@ extend Code {
             } else if let want = global {
               g == .some(want)
             } else {
-              lo == local
+              lo == local && !.isSelf(l) && !isAsked(l)
             }
           }
-          .fieldExpr(function: f, global: g) => {
-            if let want = global { f == nil && g == .some(want) } else {
-              false
-            }
-          }
+          .fieldExpr(global: g) => global != nil && g == global,
           _ => false,
         }
-        if same { .some(r) } else { nil }
+        if !same { return nil }
+        // A top-level variable written `file.name` is read as `name` is.
+        let place = match l.node {
+          .fieldExpr(name: name, global: g) => ast.expr(
+            pos: l.pos,
+            node: .varExpr(name: name, global: g),
+            ty: l.ty,
+          ),
+          _ => l,
+        }
+        .some((place, r))
       }
       _ => nil,
     }
-  }
-
-  // `s = s ++ x` of a variable that grows: `held` is its array as it is
-  // held, `now` that again as nullable, `spare` how many bytes at the end
-  // are not its own, and `set` and `setSpare` give it an array and that
-  // number. `x` is written into the room at the end, if there is room and
-  // working out `x` changed nothing of the variable; else the two are
-  // copied into an array of their own, with room to grow.
-  var .growing(
-    held:Bytes,
-    now:Bytes,
-    spare:Bytes,
-    set:(Bytes):Bytes,
-    setSpare:(Bytes):Bytes,
-    right:ast.Expr,
-  ):Bytes {
-    // A Bool is an i32, as a count of bytes is.
-    let b = .temp(.bytesTy)
-    let was = .temp(.boolTy)
-    let x = .temp(.bytesTy)
-    let n = '(i32.sub (array.len ' ++ localGet(b, .bytesTy) ++
-      ') (local.get ' ++ was ++ '))'
-    let same = '(i32.and (ref.eq ' ++ localGet(b, .bytesTy) ++ ' ' ++ now ++
-      ') (i32.eq ' ++ spare ++ ' (local.get ' ++ was ++ ')))'
-    let first = '(block (local.set ' ++ b ++ ' ' ++ held ++
-      ') (local.set ' ++ was ++ ' ' ++ spare ++ ') (local.set ' ++ x ++ ' ' ++
-      .expr(right) ++ ') '
-    let grown = set(
-      '(call ' ++ .em^.helper(.bytesTy, 'grow') ++ ' ' ++
-        localGet(b, .bytesTy) ++ ' ' ++ n ++ ' ' ++ same ++ ' ' ++
-        localGet(x, .bytesTy) ++ ')',
-    )
-    first ++ grown ++ ' ' ++
-      setSpare(
-        '(i32.sub (array.len (ref.as_non_null ' ++ now ++ ')) (i32.add ' ++
-          n ++ ' (array.len ' ++ localGet(x, .bytesTy) ++ ')))',
-      ) ++ ')'
   }
 
   // Puts `code`, a `t`, in the place `target`, which is `a!`. What was there
@@ -4201,43 +4155,8 @@ extend Code {
     }
   }
 
-  // A variable of Bytes that is given more, `s ++= x`, keeps room at the
-  // end of its array to grow into: `%spare`, beside it, says how many
-  // bytes at the end are not its own. Reading it makes the array as long
-  // as the value, if it is not, and keeps that.
-  let .grows(local:Bytes):Bool {
-    if !.w.grown.has(local) || .w.boxed.has(local) { return false }
-    if let s = .w.selfLocal { s != local } else { true }
-  }
-
-  let .grownGlobal(name:Bytes):Bool {
-    if let g = .em^.info.globals[name] { g.grown^ } else { false }
-  }
-
-  // `code` read where `spare` is the number of bytes at the end that are
-  // not its own, and `keep` keeps the array of the value alone.
-  var .trimmed(code:Bytes, spare:Bytes, keep:(Bytes):Bytes):Bytes {
-    '(block (result (ref $Bytes)) (if ' ++ spare ++ ' (then ' ++
-      keep(
-        '(call ' ++ .em^.helper(.bytesTy, 'held') ++ ' ' ++ code ++ ' ' ++
-          spare ++ ')',
-      ) ++ ')) ' ++ code ++ ')'
-  }
-
-  let .spareOf(local:Bytes):Bytes { '(local.get $' ++ local ++ '%spare)' }
-
   // The value of the local variable `local`, kept in a box or not.
   var .readLocal(local:Bytes, t:ast.Type):Bytes {
-    if .grows(local) {
-      return .trimmed(
-        localGet('$' ++ local, t),
-        .spareOf(local),
-        { code in
-          '(local.set $' ++ local ++ ' ' ++ code ++ ') (local.set $' ++
-            local ++ '%spare (i32.const 0))'
-        },
-      )
-    }
     if !.w.boxed.has(local) { return localGet('$' ++ local, t) }
     let g = '(struct.get ' ++ .em^.boxType(t) ++ ' 0 (local.get $' ++ local ++
       '))'
@@ -4254,11 +4173,6 @@ extend Code {
         code ++ '))'
     }
     .locals.push('(local $' ++ local ++ ' ' ++ .em^.localType(t) ++ ')')
-    if .grows(local) {
-      .locals.push('(local $' ++ local ++ '%spare i32)')
-      return '(local.set $' ++ local ++ ' ' ++ code ++ ') (local.set $' ++
-        local ++ '%spare (i32.const 0))'
-    }
     '(local.set $' ++ local ++ ' ' ++ code ++ ')'
   }
 
@@ -4286,7 +4200,7 @@ extend Code {
           let code = if unique { .mutable(init) } else { .owned(init) }
           if g != '' {
             // A top-level variable made after an `await`.
-            out.push('(global.set $' ++ g ++ ' ' ++ code ++ ')' ++ .allOwn(g))
+            out.push('(global.set $' ++ g ++ ' ' ++ code ++ ')')
           } else {
             out.push(.bindLocal(local, .typeOf(init), code))
           }
@@ -4338,8 +4252,8 @@ extend Code {
           localGet(v, t)
         }
         out.push('(br_if ' ++ next ++ ' (i32.eqz (call ' ++
-          .em^.helper(.bytesTy, 'eq') ++ ' ' ++ got ++ ' ' ++
-          .em^.stringLit(value) ++ ')))')
+          .em^.helper(ast.bytesType, 'eq') ++ ' ' ++ got ++ ' ' ++
+          .em^.bytesOnce(value) ++ ')))')
       }
       .rangePat(lo, hi, closed, _) => {
         // A UInt64 is ordered as one; the rest are numbers an Int64 holds.
@@ -4523,12 +4437,6 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
     }
     globals.push('  (global $' ++ g.name ++ ' (mut ' ++ em.localType(t) ++
       ') ' ++ zero ++ ')')
-    if let info = em.info.globals[g.name] {
-      if info.grown^ {
-        globals.push('  (global $' ++ g.name ++
-          '%spare (mut i32) (i32.const 0))')
-      }
-    }
     // One made after an `await` is set by the statement that waits.
     if g.late { continue }
     start ++= ' (global.set $' ++ g.name ++ ' (call ' ++
@@ -4611,10 +4519,12 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
           name ++ ' (struct' ++ flag ++ fields ++ ')))')
       }
     } else if k == 'array' {
-      types.push('(type ' ++ name ++ '.data (array (mut ' ++
-        em.storeType(elemOf(t)) ++ ')))')
-      types.push('(type ' ++ name ++ ' (struct (field (mut (ref ' ++ name ++
-        '.data))) (field (mut i32)) (field (mut i32))))')
+      if !ast.isBytes(t) {
+        types.push('(type ' ++ name ++ '.data (array (mut ' ++
+          em.storeType(elemOf(t)) ++ ')))')
+      }
+      types.push('(type ' ++ name ++ ' (struct (field (mut (ref ' ++
+        em.dataType(t) ++ '))) (field (mut i32)) (field (mut i32))))')
     } else if k == 'fn' {
       var params = ''
       for p in passed(t) { params ++= ' (param ' ++ em.valType(p) ++ ')' }

@@ -1,0 +1,1 @@
+err_unused_trimmed.tsugi:2:1: error: `trimmed` gives a new one, which is not used; `trim` changes the one it is called on

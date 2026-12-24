@@ -31,6 +31,7 @@ import {
   INT,
   INT_TYPES,
   intRange,
+  isBytes,
   isInteger,
   isMaker,
   isSelfNamed,
@@ -189,13 +190,10 @@ export type ImplInfo = {
 };
 // A top-level `let` or `var`. `ready` is false until its initializer has
 // been checked: the ones before it can be used there, the ones after cannot.
-// `grown`: a Bytes variable given more, `s ++= x`, which keeps room at
-// the end of its array to grow into.
 export type GlobalInfo = {
   ty: Type;
   mut: boolean;
   ready: boolean;
-  grown?: boolean;
   // What a call may ask of the closure that a `let` names.
   takes?: Takes;
 };
@@ -241,6 +239,38 @@ export function implKey(trait: string, head: string): string {
   return trait + " for " + head;
 }
 
+// `Bytes` is `[Byte]`: what it has of its own goes before what every array
+// has, and it has all of that.
+//
+// The function `m` of the type of head `head`, by its full name.
+export function fnOf(
+  info: Info,
+  head: string | undefined,
+  m: string,
+): string | undefined {
+  if (head === undefined) return undefined;
+  if (info.fns.has(head + "::" + m)) return head + "::" + m;
+  if (head === "Bytes" && info.fns.has("Array::" + m)) return "Array::" + m;
+  return undefined;
+}
+// The extension that makes the type of head `head` one of `trait`.
+export function implOf(
+  info: Info,
+  trait: string,
+  head: string | undefined,
+): ImplInfo | undefined {
+  if (head === undefined) return undefined;
+  return info.impls.get(implKey(trait, head)) ??
+    (head === "Bytes" ? info.impls.get(implKey(trait, "Array")) : undefined);
+}
+// The traits of the type of head `head`.
+function traitsOf(info: Info, head: string): string[] {
+  const own = info.conforms.get(head) ?? [];
+  if (head !== "Bytes") return own;
+  const all = info.conforms.get("Array") ?? [];
+  return [...own, ...all.filter((t) => !own.includes(t))];
+}
+
 // Whether `e` is `Self(...)` or `Self { ... }`.
 function isSelf(e: Expr & { k: "ctor" | "record" }): boolean {
   return !e.std && e.mod === undefined && e.name === "Self" &&
@@ -269,8 +299,6 @@ type Binding = {
   // Set for the name a function declared in a body, or a closure that
   // is the value of a variable, has for itself.
   own?: boolean;
-  // Declared by a `let` or `var` statement.
-  stated?: boolean;
   // What a call may ask of the closure that a `let` names.
   takes?: Takes;
 };
@@ -306,7 +334,6 @@ const UNSIZED: Record<string, string> = {
 };
 const BUILTIN_FNS = [
   "array",
-  "bytes",
   "die",
   "exit",
   "sequence",
@@ -324,7 +351,9 @@ function located(pos: Pos): Expr {
   return { k: "str", pos, value };
 }
 // What `Bytes` and arrays can do that is not written in tsugi.
-const BUILTIN_METHODS = ["sliced", "push", "pop"];
+const BUILTIN_METHODS = ["sliced", "push", "pop", "shift"];
+// Those that change the array.
+const CHANGING = ["push", "pop", "shift"];
 
 // Operators on the bits of an Int64.
 const BITWISE = ["&", "|", "~", "<<", ">>", "&<<", "&>>"];
@@ -372,8 +401,8 @@ function isMap(t: Type): boolean {
 // by a function of a program's.
 function coreHashed(t: Type): boolean {
   const p = prune(t);
-  return ["int", "sized", "byte", "bool", "float", "bytes"].includes(p.k) ||
-    (p.k === "adt" && p.name === "core.Text");
+  return ["int", "sized", "byte", "bool", "float"].includes(p.k) ||
+    isBytes(p) || (p.k === "adt" && p.name === "core.Text");
 }
 // Whether a key of a map literal is written out, as it was parsed: a
 // number, `true` or `false`, Bytes or a Text, none of which does anything
@@ -393,7 +422,7 @@ function isText(e: Expr): boolean {
 }
 // Whether `t` is what a number is read from: a Text or Bytes.
 function isTextual(t: Type): boolean {
-  return t.k === "bytes" || (t.k === "adt" && t.name === "core.Text");
+  return isBytes(t) || (t.k === "adt" && t.name === "core.Text");
 }
 // What to add of `+` after a value of type `t`, which another language would
 // have join two.
@@ -530,7 +559,6 @@ function unify(a: Type, b: Type): boolean {
   return a.k === b.k && (a.k === "int" || a.k === "bool" || a.k === "float" ||
     a.k === "byte" ||
     a.k === "float32" ||
-    a.k === "bytes" ||
     a.k === "unit");
 }
 
@@ -720,14 +748,14 @@ function fullName(
 // arrays, and the parts of a float.
 function builtIn(t: Type, name: string): FnSig | undefined {
   const base = { tparams: [], bounds: [], self: true };
-  if (t.k === "bytes" || t.k === "array") {
+  if (t.k === "array") {
     if (name === COUNT) return { ...base, params: [t], ret: INT, prop: true };
     if (name === "sliced") return { ...base, params: [t, INT, INT], ret: t };
   }
   if (t.k === "array" && name === "push") {
     return { ...base, params: [t, t.elem], ret: UNIT, changes: true };
   }
-  if (t.k === "array" && name === "pop") {
+  if (t.k === "array" && (name === "pop" || name === "shift")) {
     return { ...base, params: [t], ret: t.elem, changes: true };
   }
   if (isFloat(t) && FLOAT_PARTS.includes(name)) {
@@ -736,10 +764,10 @@ function builtIn(t: Type, name: string): FnSig | undefined {
   return undefined;
 }
 
-// Whether a value of type `t` has a `[]` of its own: Bytes, an array, a
-// map and a Text.
+// Whether a value of type `t` has a `[]` of its own: an array, a map and a
+// Text.
 function ownIndex(t: Type): boolean {
-  return t.k === "bytes" || t.k === "array" ||
+  return t.k === "array" ||
     (t.k === "adt" && (t.name === "core.Dict" || t.name === STRING));
 }
 
@@ -771,16 +799,13 @@ function builtInSubscript(
     );
   }
   const text = t.k === "adt" && t.name === STRING;
-  if (t.k !== "bytes" && t.k !== "array" && !text) return undefined;
+  if (t.k !== "array" && !text) return undefined;
   if (at.k === "adt" && at.name === RANGE) {
     return sets ? undefined : got({ k: "adt", name: RANGE, args: [INT] }, t);
   }
   if (t.k === "array") return got(INT, t.elem);
   if (sets) return undefined;
-  return got(
-    INT,
-    text ? { k: "adt", name: "core.Character", args: [] } : BYTE,
-  );
+  return got(INT, { k: "adt", name: "core.Character", args: [] });
 }
 
 // How a function that a trait asks for is declared, with `Self` and the
@@ -936,7 +961,7 @@ function structShown(
 
 // What a subscript takes, as an error says it.
 function taken(t: Type): string {
-  return t.k === "array" ? "an array" : showType(t);
+  return t.k === "array" && !isBytes(t) ? "an array" : showType(t);
 }
 
 function memberKind(short: string): string {
@@ -1110,6 +1135,7 @@ function makersApart(info: Info, fns: FnDecl[]) {
 function subscriptHead(t: Type): string {
   t = opened(t);
   if (t.k === "param") return "";
+  if (isBytes(t)) return "bytes";
   if (t.k === "sized") return (t.signed ? "Int" : "UInt") + t.bits;
   return t.k === "adt" ? t.name : t.k;
 }
@@ -1281,6 +1307,7 @@ function exportable(
 // Functions of `core` that every module can call by their bare name, along
 // with the functions of core's traits.
 const STANDARD_FNS = [
+  "bytes",
   "say",
   "input",
   "readLine",
@@ -1425,7 +1452,7 @@ function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
 
 // What core.tsugi and the eval library alone may call: functions of the
 // hand-written runtime.
-const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
+export const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   floatBits: { params: [FLOAT], ret: INT },
   floatBits32: { params: [FLOAT32], ret: INT },
   floatFromBits: { params: [INT], ret: FLOAT },
@@ -1510,16 +1537,6 @@ const ANEW: Record<string, string> = {
   unescape: "unescaped",
   repeat: "repeated",
 };
-// Those of Bytes, whose `self` holds nothing to change: core.tsugi has them
-// as functions of a `var`.
-const BYTES_IN_PLACE: Record<string, string> = {
-  slice: "core.sliceBytes",
-  trim: "core.trimBytes",
-  escape: "core.escapeBytes",
-  unescape: "core.unescapeBytes",
-  reverse: "core.reverseBytes",
-  sort: "core.sortBytes",
-};
 // What a message says of it, `full` being the function that changes.
 function anew(info: Info, full: string): string {
   if (full.startsWith("%")) full = "Array::" + full.slice(1);
@@ -1530,9 +1547,48 @@ function anew(info: Info, full: string): string {
   if (!Object.hasOwn(ANEW, m)) return "";
   const now = ANEW[m];
   const has = now === "sliced" && (head === "Array" || head === "Bytes") ||
-    info.fns.has(head + "::" + now) ||
+    fnOf(info, head, now) !== undefined ||
     inherited(info, head, now) !== undefined;
   return has ? "; `" + now + "` gives a new one" : "";
+}
+
+// Refuses to take what `e` gives, where it is a call of a function that
+// changes a value and so gives nothing, and one makes a new one.
+function gives(info: Info, e: Expr) {
+  if (e.k !== "call" || e.direct === undefined) return;
+  const made = anew(info, e.direct);
+  if (made === "" || e.ty === undefined || opened(e.ty).k !== "unit") return;
+  const m = e.direct.slice(e.direct.lastIndexOf(":") + 1);
+  const shown: Record<string, string> = {
+    "%push": "push",
+    _pushAll: "push",
+    sortBy: "sort",
+  };
+  fail(
+    e.pos,
+    "`" + (shown[m] ?? m) + "` changes the one it is " +
+      "called on, and gives nothing" + made,
+  );
+}
+
+// What a message says of a function that makes anew, `full`, where nothing
+// takes what it gives: what changes the value itself, if its type has it.
+// `undefined` where it is no such function.
+// `on` is the type it is called on, where a trait gives it.
+function unused(info: Info, full: string, on: Type): string | undefined {
+  if (full.startsWith("%")) full = "Array::" + full.slice(1);
+  const cut = full.lastIndexOf("::");
+  if (cut < 0) return undefined;
+  const m = full.slice(cut + 2) === "sortedBy" ? "sorted" : full.slice(cut + 2);
+  const now = Object.keys(ANEW).find((k) => ANEW[k] === m);
+  if (now === undefined || info.fns.get(full)?.changes) return undefined;
+  const head = info.traits.has(full.slice(0, cut))
+    ? typeHead(on)
+    : full.slice(0, cut);
+  const has = fnOf(info, head, now) !== undefined ||
+    (head === "Array" || head === "Bytes") && CHANGING.includes(now);
+  return "`" + m + "` gives a new one, which is not used" +
+    (has ? "; `" + now + "` changes the one it is called on" : "");
 }
 
 function traitName(info: Info, mod: Module, ref: TraitRef): string {
@@ -1597,7 +1653,7 @@ function derivable(info: Info, derived: ImplDecl[]): Set<ImplDecl> {
     const head = typeHead(t);
     if (head === undefined) return false;
     const args = t.k === "adt" ? t.args : t.k === "array" ? [t.elem] : [];
-    const impl = info.impls.get(implKey(trait, head));
+    const impl = implOf(info, trait, head);
     if (impl !== undefined) {
       return impl.tparams.every((p, i) =>
         impl.bounds[i].every((b, j) =>
@@ -1715,13 +1771,35 @@ function boundArgsOf(
 }
 
 // The function that `head` has through one of its traits' extensions.
+// What puts elements in, takes them out or orders them is for an array: a
+// Text is one value, though it can be walked by its characters.
+const OF_ARRAYS = [
+  "push",
+  "pushed",
+  "pop",
+  "shift",
+  "unshift",
+  "unshifted",
+  "splice",
+  "spliced",
+  "pick",
+  "picked",
+  "shuffle",
+  "shuffled",
+  "reverse",
+  "reversed",
+  "sort",
+  "sorted",
+  "sortedBy",
+];
 function inherited(
   info: Info,
   head: string | undefined,
   m: string,
 ): string | undefined {
   if (head === undefined) return undefined;
-  for (const trait of info.conforms.get(head) ?? []) {
+  if (head === STRING && OF_ARRAYS.includes(m)) return undefined;
+  for (const trait of traitsOf(info, head)) {
     const full = info.traits.get(trait)!.defaults.get(m);
     if (full !== undefined) return full;
   }
@@ -1856,7 +1934,7 @@ function resolveType(
     arity = 1;
     if (t.args.length === 1) {
       ty = { k: "array", elem: resolveType(info, mod, tparams, t.args[0]) };
-    } else ty = BYTES; // replaced by the arity error below
+    } else ty = UNIT; // replaced by the arity error below
   } else {
     const adt = info.adts.get(full);
     if (adt === undefined) {
@@ -1883,7 +1961,8 @@ function crosses(t: Type): boolean {
   if (t.k === "adt") {
     return ["core.Text", "core.BigInt", "core.JSValue"].includes(t.name);
   }
-  return ["int", "sized", "float", "float32", "bool", "bytes"].includes(t.k);
+  return ["int", "sized", "float", "float32", "bool"].includes(t.k) ||
+    isBytes(t);
 }
 
 // A function of a JavaScript module takes what crosses, and gives that,
@@ -2466,7 +2545,7 @@ export function check(program: Program): Info {
     // Written out they always are; by another name they may not be.
     const given = target.k === "adt"
       ? target.args
-      : target.k === "array"
+      : target.k === "array" && head !== "Bytes"
       ? [target.elem]
       : [];
     if (
@@ -2929,6 +3008,19 @@ export function check(program: Program): Info {
         r.impl.methods.set(name, full);
         continue;
       }
+      if (own === undefined && r.head === "Bytes") {
+        // One that every array has.
+        const all = info.fns.get("Array::" + name);
+        const reach = info.local.get("Array::" + name);
+        if (
+          all !== undefined && !all.variadic &&
+          (reach === undefined || reach === r.d.mod.name)
+        ) {
+          fit(all, 1, bind(all.tparams.slice(0, 1), [BYTE]));
+          forward();
+          continue;
+        }
+      }
       const adt = info.adts.get(r.head);
       if (own === undefined && isMaker(name) && filled(adt, wanted.names!)) {
         // The fields of a struct make one as a constructor would that has
@@ -3085,8 +3177,12 @@ export function check(program: Program): Info {
       // extension for that trait settles them.
       const settle = (t: string, g: FnSig) => {
         const gives = info.traits.get(t)!;
-        const from = info.impls.get(implKey(t, r.head))!;
-        const renamed = bind(from.tparams, mine);
+        const from = implOf(info, t, r.head)!;
+        // Of Bytes it may be the extension of every array.
+        const renamed = bind(
+          from.tparams,
+          from.tparams.length > mine.length ? [BYTE] : mine,
+        );
         const settled = bind(g.tparams.slice(0, 1 + gives.params.length), [
           r.target,
           ...from.traitArgs.map((t) => subst(t, renamed)),
@@ -3096,7 +3192,7 @@ export function check(program: Program): Info {
       // The trait of the type's whose extension gives the subscript
       // that takes what this one does, read or set, and its name there.
       const gift = (set: boolean): [string, string] | undefined => {
-        for (const t of info.conforms.get(r.head) ?? []) {
+        for (const t of traitsOf(info, r.head)) {
           for (const [short, given] of info.traits.get(t)!.defaults) {
             if (!short.startsWith("[") || short.endsWith("]") === set) {
               continue;
@@ -3114,7 +3210,7 @@ export function check(program: Program): Info {
       if (own === undefined && subscript) {
         [giving, theirs] = gift(sets) ?? [undefined, name];
       } else if (own === undefined && wanted.self === true) {
-        giving = (info.conforms.get(r.head) ?? []).find((t) =>
+        giving = traitsOf(info, r.head).find((t) =>
           info.traits.get(t)!.defaults.has(name)
         );
       }
@@ -3189,7 +3285,7 @@ export function check(program: Program): Info {
   // A type of a trait is of every trait that one refines.
   for (const r of refines) {
     for (const s of info.traits.get(r.trait)!.supers) {
-      if (!info.impls.has(implKey(s, r.head))) {
+      if (implOf(info, s, r.head) === undefined) {
         fail(
           r.pos,
           "`" + r.shown + "` must implement `" + info.traits.get(s)!.short +
@@ -3287,6 +3383,7 @@ export function check(program: Program): Info {
       // Made by the statement that waits, which has been checked.
       global.ty = zonk(global.ty, g.pos);
       if (global.ty.k === "unit") {
+        gives(info, g.init);
         fail(g.pos, "cannot bind a value of type ()");
       }
       g.ty = global.ty;
@@ -3321,6 +3418,7 @@ export function check(program: Program): Info {
     checkFn(init, info, true);
     global.ty = zonk(global.ty, g.pos);
     if (global.ty.k === "unit") {
+      gives(info, g.init);
       fail(g.pos, "cannot bind a value of type ()");
     }
     sig.ret = global.ty;
@@ -3356,7 +3454,6 @@ let atTop = false;
 function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   const sig = info.fns.get(f.name)!;
   f.boxed = new Set();
-  f.grown = new Set();
   const mod = f.mod;
   selfType = f.selfTy;
   // Every "this type must implement that trait" that a use of a bounded
@@ -3393,9 +3490,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return j < 0 ? undefined : sig.boundArgs?.[i]?.[j] ?? [];
     }
     const head = typeHead(t);
-    const impl = head === undefined
-      ? undefined
-      : info.impls.get(implKey(trait, head));
+    const impl = implOf(info, trait, head);
     if (impl === undefined) return undefined;
     return impl.traitArgs.map((a) => subst(a, implEnv(impl, t)));
   }
@@ -3458,11 +3553,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       );
     }
     const head = typeHead(t);
-    const impl = head === undefined
-      ? undefined
-      : info.impls.get(implKey(trait, head));
+    const impl = implOf(info, trait, head);
     if (impl === undefined) {
-      fail(pos, "`" + showType(t) + "` does not implement `" + shown + "`");
+      // The trait of what is looked for in Bytes is core's own.
+      const lacks = trait === "core.BytesPart"
+        ? "is neither Bytes nor a Byte"
+        : "does not implement `" + shown + "`";
+      fail(pos, "`" + showType(t) + "` " + lacks);
     }
     const env = implEnv(impl, t);
     agree(impl.traitArgs.map((a) => subst(a, env)));
@@ -3517,20 +3614,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const scope = scopes[scopes.length - 1];
     scope.vars.set(name, { local, ty, level: scope.level, mut, through });
     return local;
-  }
-
-  // Whether `value`, assigned to a variable of type `t`, is the variable
-  // with more after it, `s ++ x` of Bytes, where `same` says whether `l`
-  // is the variable.
-  function appended(
-    value: Expr,
-    t: Type,
-    same: (l: Expr & { k: "var" | "field" }) => boolean,
-  ): boolean {
-    if (opened(t).k !== "bytes" || value.k !== "binary") return false;
-    const l = value.l;
-    return value.op === "++" && (l.k === "var" || l.k === "field") &&
-      l.fn === undefined && same(l);
   }
 
   // Finds a local variable, recording it as a capture of every lambda
@@ -3838,10 +3921,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // name, if the type has any: the only one, or the one that takes what
   // `i` is. A type parameter has those its traits give.
   function subscriptOf(on: Type, i: Expr, pos: Pos): string | undefined {
-    // Bytes, a `[T]`, a `[K:V]` and a Text have their own.
-    if (on.k === "bytes" || on.k === "array" || on.k === "meta") {
-      return undefined;
-    }
+    // A `[T]`, a `[K:V]` and a Text have their own.
+    if (on.k === "array" || on.k === "meta") return undefined;
     if (on.k === "adt" && (on.name === "core.Dict" || on.name === STRING)) {
       return undefined;
     }
@@ -4083,9 +4164,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const all = (es: Expr[]) => es.every((x) => still(x, m, k, reads, seen));
     const plain = (x: Expr) =>
       x.ty !== undefined &&
-      ["int", "sized", "byte", "bool", "float", "float32", "bytes"].includes(
+      (["int", "sized", "byte", "bool", "float", "float32"].includes(
         prune(x.ty).k,
-      );
+      ) || isBytes(x.ty));
     switch (e.k) {
       case "int":
       case "float":
@@ -4136,7 +4217,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // What core reads: an element, or a key it hashes and compares.
         const on = e.e.ty === undefined ? undefined : prune(e.e.ty);
         if (on === undefined) return false;
-        const read = on.k === "array" || on.k === "bytes" ||
+        const read = on.k === "array" ||
           (on.k === "adt" && isMap(on) && coreHashed(on.args[0]));
         return read && all([e.e, e.i]);
       }
@@ -4390,7 +4471,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const head = typeHead(t);
         if (
           t.k !== "param" &&
-          (head === undefined || !info.impls.has(implKey(SEQUENCES, head)))
+          implOf(info, SEQUENCES, head) === undefined
         ) {
           fail(
             x.pos,
@@ -4650,8 +4731,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       const head = typeHead(t);
       if (head === undefined || found.some((c) => c.ty === head)) continue;
-      if (info.fns.has(head + "::" + name)) {
-        found.push({ ty: head, fn: head + "::" + name, param: false });
+      const own = fnOf(info, head, name);
+      if (own !== undefined) {
+        found.push({ ty: head, fn: own, param: false });
         continue;
       }
       const given = inherited(info, head, name);
@@ -4745,7 +4827,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       if (selfType?.k === "param" && makerOf(e) !== undefined) return;
       const t = ownType(e.pos);
       if (t.k !== "adt") {
-        e.name = t.k === "array" ? "Array" : showType(t);
+        e.name = t.k === "array" ? typeHead(t)! : showType(t);
       }
       return;
     }
@@ -5515,6 +5597,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function expect(e: Expr, want: Type, what: string) {
     const [got, found] = toward(e, want);
     if (!unify(got, want)) {
+      gives(info, e);
       fail(
         e.pos,
         what + " must be " + showType(want) + ", found " + showType(found),
@@ -5706,6 +5789,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         ? what
         : "argument " + (i + 1 - skip) + " of " + what;
       expect(es[i], want[i], role);
+      if (i >= skip) gives(info, es[i]);
       // What this argument is may say what the next one takes.
       improve();
     }
@@ -5866,10 +5950,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (t.k === "meta") {
       fail(e.pos, "cannot infer the type of this value; annotate it");
     }
-    if (
-      t.k !== "bytes" && t.k !== "array" &&
-      !(t.k === "adt" && t.name === "core.Dict")
-    ) {
+    if (t.k !== "array" && !(t.k === "adt" && t.name === "core.Dict")) {
       fail(
         e.pos,
         what + " must be Bytes, a `[T]` or a `[K:V]`, found " + showType(t),
@@ -5933,16 +6014,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ) || "; give it a trait that does"),
       );
     }
-    if (t.k === "bytes" && (m === "push" || m === "pop")) {
-      fail(pos, "`" + m + "` needs a `[T]`; Bytes cannot grow");
-    }
-    if (
-      (t.k === "bytes" || t.k === "array") && BUILTIN_METHODS.includes(m)
-    ) {
-      return "%" + m;
-    }
+    if (t.k === "array" && BUILTIN_METHODS.includes(m)) return "%" + m;
     const head = typeHead(t);
-    const f = head === undefined ? undefined : info.fns.get(head + "::" + m);
+    const full = fnOf(info, head, m);
+    const f = full === undefined ? undefined : info.fns.get(full);
     const given = f === undefined ? inherited(info, head, m) : undefined;
     if (given !== undefined) return given;
     if (f === undefined) {
@@ -5956,9 +6031,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             ? "; the number of items is `." + COUNT + "`, without `()`"
             : m === "plus"
             ? joins(t)
+            : head === STRING && OF_ARRAYS.includes(m)
+            ? ": it is not an array, and `.toArray()` makes one of its " +
+              "characters"
             : renamed(m, (n) =>
               head !== undefined &&
-              (info.fns.has(head + "::" + n) ||
+              (fnOf(info, head, n) !== undefined ||
                 inherited(info, head, n) !== undefined))),
       );
     }
@@ -5970,7 +6048,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           "::" + m + "`",
       );
     }
-    return head + "::" + m;
+    return full!;
   }
 
   // The function that the first name given to an argument picks, the one at
@@ -6004,8 +6082,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const head = typeHead(t);
     if (head === undefined) return undefined;
-    return info.fns.get(head + "::" + m) ??
-      info.fns.get(inherited(info, head, m) ?? "");
+    return info.fns.get(fnOf(info, head, m) ?? inherited(info, head, m) ?? "");
   }
   // Whether `m` of a value of type `t` is a property.
   function isProperty(t: Type, m: string): boolean {
@@ -6014,7 +6091,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // Whether the function `m` of a value of type `t` changes the value.
   function changesOn(t: Type, m: string): boolean {
-    if (t.k === "array") return m === "push" || m === "pop";
+    if (t.k === "array" && CHANGING.includes(m)) return true;
     if (t.k === "param") {
       const i = sig.tparams.indexOf(t.name);
       for (const trait of i >= 0 ? sig.bounds[i] : []) {
@@ -6038,8 +6115,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return -1;
     }
     if (
-      (t.k === "bytes" && m === "sliced") ||
-      (t.k === "array" && BUILTIN_METHODS.includes(m))
+      t.k === "array" && BUILTIN_METHODS.includes(m)
     ) {
       return m === "sliced" ? 2 : m === "push" ? 1 : 0;
     }
@@ -6105,7 +6181,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // The function a function that changes the value is bound to changes
     // it too, when it is called.
     const to = (call as { direct?: string }).direct ?? "";
-    if (to === "%push" || to === "%pop" || info.fns.get(to)?.changes) {
+    if (CHANGING.includes(to.slice(1)) || info.fns.get(to)?.changes) {
       changed(recv, "which `" + m + "` changes", true, anew(info, to));
     }
     return t;
@@ -6241,9 +6317,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const full = head + "::" + e.name;
     if (info.globals.has(full)) return { global: full };
-    if (info.fns.has(full)) {
-      if (!operator) ofType(e, full);
-      return { fn: full, owner };
+    const named = fnOf(info, head, e.name);
+    if (named !== undefined) {
+      if (!operator) ofType(e, named);
+      return { fn: named, owner };
     }
     // The function of an operator that an extension of a trait gives.
     const given = inherited(info, head, e.name);
@@ -6358,6 +6435,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       );
     }
     const ty = exprInner(e, hint, drop);
+    if (drop && e.k === "call" && e.direct !== undefined) {
+      const on = e.args[0]?.ty ?? UNIT;
+      const why = unused(info, e.direct, opened(on));
+      if (why !== undefined) fail(e.pos, why);
+    }
     e.ty = ty;
     typed.push(e);
     return ty;
@@ -6718,12 +6800,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return i >= 0 &&
         sig.bounds[i].some((b) => info.fns.has(b + "::" + m));
     }
-    if (
-      (of.k === "bytes" || of.k === "array") && BUILTIN_METHODS.includes(m)
-    ) return true;
+    if (of.k === "array" && BUILTIN_METHODS.includes(m)) return true;
     const head = typeHead(of);
     if (head === undefined) return true;
-    return info.fns.has(head + "::" + m) ||
+    return fnOf(info, head, m) !== undefined ||
       inherited(info, head, m) !== undefined ||
       (of.k === "adt" &&
         (info.adts.get(of.name)?.fields?.some((f) => f.name === m) ?? false));
@@ -6946,7 +7026,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const at = t.labels?.indexOf(e.name) ?? -1;
           if (at >= 0) e.name = "_" + at;
         }
-        if ((t.k === "bytes" || t.k === "array") && e.name === COUNT) {
+        if (t.k === "array" && e.name === COUNT) {
           const callee: Expr = { k: "var", pos: e.namePos, name: COUNT };
           Object.assign(e, {
             k: "call",
@@ -7328,25 +7408,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               // `_mappedBy`; `s.mapped(v)` gives each element the value `v`.
               callee.name = "_mappedBy";
             }
-            if (
-              t.k === "bytes" && Object.hasOwn(BYTES_IN_PLACE, callee.name) &&
-              onValue(t, callee.name) === undefined
-            ) {
-              // `b.trim()` is `trimBytes(var b)`, which is given the
-              // variable, element or field, as `flip` of a Bool is.
-              const at = callee.e;
-              changed(
-                at,
-                "which `" + callee.name + "` changes",
-                false,
-                anew(info, "Bytes::" + callee.name),
-              );
-              const to = BYTES_IN_PLACE[callee.name];
-              e.callee = { k: "var", pos: e.pos, name: to };
-              e.args = [{ k: "inout", pos: at.pos, e: at }, ...e.args];
-              if (e.labels !== undefined) e.labels = ["", ...e.labels];
-              return exprInner(e, hint);
-            }
             name = method(t, callee.name, callee.namePos);
             if (isProperty(t, callee.name) && !e.reads) {
               fail(
@@ -7395,7 +7456,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(
               e.pos,
               "`" + short + "` takes " + n + " argument(s), found " +
-                (e.args.length - 1),
+                (e.args.length - 1) +
+                (short === "shift"
+                  ? "; what is left without the first `n` is `[n...]`"
+                  : ""),
             );
           }
           if (e.labels !== undefined) {
@@ -7420,7 +7484,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             false,
             anew(info, name),
           );
-          if (short === "pop") return t.elem;
+          if (short !== "push") return t.elem;
           expect(e.args[1], t.elem, "argument 1 of `push`");
           return UNIT;
         }
@@ -7487,11 +7551,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           args(e.pos, "`exit`", e.args, [INT]);
           e.direct = "%exit";
           return diverge();
-        }
-        if (name === "bytes") {
-          args(e.pos, "`bytes`", e.args, [{ k: "array", elem: BYTE }]);
-          e.direct = name;
-          return BYTES;
         }
         if (name !== undefined) {
           const f = info.fns.get(name);
@@ -7802,7 +7861,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             replace(e, { ...e.args[0], pos: e.pos });
             return made;
           }
-          if (!isInteger(t) && t.k !== "bytes" && !isFloat(t)) {
+          if (!isInteger(t) && !isBytes(t) && !isFloat(t)) {
             // Any other number says what it is as a float: `F64(x)` is
             // `x.f64`, and `F32(x)` is `x.f32`, or that of its `f64`.
             const read = [single ? "f32" : "f64", "f64"].find((p) =>
@@ -9097,6 +9156,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const [t, found] = s.ann === undefined
               ? [expr(s.init), undefined]
               : toward(s.init, resolveType(info, mod, sig.tparams, s.ann));
+            if (s.ann === undefined && s.name !== "_") gives(info, s.init);
             if (s.arity !== undefined) {
               const want: Type = {
                 k: "adt",
@@ -9132,7 +9192,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             }
             s.local = declare(s.name, declared, s.pos, s.mut);
             const b = scopes[scopes.length - 1].vars.get(s.name)!;
-            b.stated = true;
             b.takes = takes;
           } else {
             // A statement that only computes a value does nothing. Most
@@ -9396,7 +9455,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             });
             return exprInner(e, undefined, true);
           }
-          if (t.k !== "array" && t.k !== "bytes" && !stride) {
+          if (t.k !== "array" && !stride) {
             if (traitArgsOf("core.Sequence", t) === undefined) {
               fail(
                 e.iter.pos,
@@ -9739,9 +9798,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           Object.assign(target, { k: "var", global: g });
           expect(e.value, global.ty, "assigned value");
-          if (appended(e.value, global.ty, (l) => l.global === g)) {
-            global.grown = true;
-          }
         } else if (target.k === "var" && target.name === MAYBE) {
           // What an optional holds is given back what a call changed.
           expect(e.value, expr(target), "assigned value");
@@ -9774,12 +9830,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           share(b);
           target.local = b.local;
           expect(e.value, b.ty, "assigned value");
-          if (
-            b.stated && b.level === scopes[scopes.length - 1].level &&
-            appended(e.value, b.ty, (l) => l.k === "var" && l.local === b.local)
-          ) {
-            f.grown!.add(b.local);
-          }
         } else if (target.k === "caret") {
           const t = opened(expr(target.e));
           if (t.k !== "adt" || t.name !== LINK) {
@@ -9846,13 +9896,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               "a Text is not changed: `s[n]` cannot be assigned to",
             );
           }
-          if (on.k === "bytes") {
-            fail(
-              target.pos,
-              "Bytes are not changed: `b[n]` cannot be assigned to; build a " +
-                "`[Byte]` and make Bytes of it with `bytes(xs)`",
-            );
-          }
           noSubscript(on, target.e.pos);
           const t = container(target.e, "indexed value");
           changed(target.e, "whose elements cannot be assigned to");
@@ -9880,8 +9923,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         } else if (target.k === "field") {
           const base = opened(expr(target.e));
           if (
-            (base.k === "bytes" || base.k === "array") &&
-            target.name === COUNT
+            base.k === "array" && target.name === COUNT
           ) {
             fail(
               target.namePos,

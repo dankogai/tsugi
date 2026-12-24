@@ -1409,11 +1409,11 @@ b
 
 ## Bytes and arrays
 
-`[T]` holds any number of values of one type. `Bytes` holds bytes, numbers
+`[T]` holds any number of values of one type. `Bytes` is a `[Byte]`, numbers
 from 0 to 255: what is in a file before anyone says what it means, and what
 JavaScript would keep in a `Uint8Array`. It is written in single quotes, with
-anything that is not printable ASCII as an escape. An array and
-`Bytes` share the same handful of operations. `Bytes` is not for words: they are a
+anything that is not printable ASCII as an escape, and has all that an
+[array](Array.md) has. `Bytes` is not for words: they are a
 [`Text`](Text.md), in double quotes, which `String` is another name of, and
 which has [a chapter of its own](#text).
 
@@ -1466,7 +1466,7 @@ let main() {
 
 Arrays and structs are values: assigning one to another name gives a copy,
 made only when one of them is changed, so a change made through one name is
-not seen through the other. `Bytes` and `Text` are not changed at all. What is meant to
+not seen through the other. A `Text` is not changed at all. What is meant to
 be shared is held through a [link](Link.md), `T^`.
 
 ## Growing arrays, and maps
@@ -1875,7 +1875,7 @@ let main() {
   let s = "naïve 👨‍👩‍👧"
   say("0: ", s.count, " ", s.codepoints.count, " ", s.bytes.count)
   say("1: ", s[2], " ", s[..<5])
-  say("2: ", s.reversed())
+  say("2: ", Text(s.toArray().reversed()))
   say("3: ", s.indexOf("v"), " ", s.includes("👩"))
   say("4: ", s.splitted(" "))
   say("5: ", `${s.uppered()}!`)

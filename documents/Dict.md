@@ -38,12 +38,12 @@ let main() {
   say("4: ", ages["dee"] ?? 0)
   if let age = ages["cy"] { say("5: ", "cy is " ++ age.toText()) }
   say("6: ", ages.has("ada"))
-  say("7: ", ages.remove("bob"))
-  say("8: ", ages.remove("bob"))
-  say("9: ", ages.keys())
-  say("10: ", ages.values())
+  ages.remove("bob")
+  say("7: ", ages.has("bob"), " ", ages.removed("ada"))
+  say("8: ", ages.keys())
+  say("9: ", ages.values())
   let empty:[I64:Bool] = [:]
-  say("11: ", empty.count)
+  say("10: ", empty.count)
 }
 ```
 
@@ -55,11 +55,10 @@ let main() {
 4: 0
 5: cy is 29
 6: true
-7: true
-8: false
-9: ["ada":, "cy":]
-10: [37, 29]
-11: 0
+7: false ["cy": 29]
+8: ["ada":, "cy":]
+9: [37, 29]
+10: 0
 ```
 
 | Written        | Type     | Does                                                    |
@@ -71,7 +70,7 @@ let main() {
 | `m[k] = v`     |          | sets the value of `k`, adding the key if it is new      |
 | `m.count`      | `Int64`  | the number of keys                                      |
 | `m.has(k)`     | `Bool`   | whether `m` has the key                                 |
-| `m.remove(k)`  | `Bool`   | takes the key out; whether it was there                 |
+| `m.remove(k)`  |          | takes the key out, if it is there                       |
 | `m.removed(k)` | `[K:V]`  | a new map without the key                               |
 | `m.pick()`     | `(key:K, value:V)?` | takes an entry out, chosen at random, and gives it |
 | `m <\| n`     | `[K:V]` | [both](#merging), with the value of `n` for a key of both |

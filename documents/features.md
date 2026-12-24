@@ -161,14 +161,14 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   final sigma, with `language: 'tr'`, `'az'` or `'lt'` for theirs;
   `s.titled()`, `s.ucfirsted()` and `s.lcfirsted()` in title case;
   `s.graphemes`; `s.trimmed()`, `s.trimmedStart()`, `s.trimmedEnd()`,
-  `s.paddedStart(n, with: f)`, `s.paddedEnd(n)`, `s.repeated(n)`, `s.reversed()`,
-  `s.sorted(by: f)` and `s.sorted()`, by characters; and of a code
+  `s.paddedStart(n, with: f)`, `s.paddedEnd(n)`, `s.repeated(n)`; and of a code
   point, a `U32`, `.name`, `.category`, `.isLetter` and the like,
   `.combining`, `.upper`, `.decomposition`, `.script` and `.hasProperty('Emoji')`
 - a command changes a `var`, and the past tense gives a new value: `xs.push(x)`
   and `xs.pushed(x)`, `slice` and `sliced`, `sort` and `sorted`, `pick`, which
   takes an element out, and `picked`; `s.trim()` and `s.trimmed()` of a Text
-  or `Bytes`, and so for each of the names above
+  or `Bytes`, and so for each of the names above. A command gives nothing, but
+  for `pop`, `shift` and `pick`, and not to use what the other gives is an error
 - arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`,
   `xs.push(x, ...ys)` and `xs.pop()`; changed anywhere with
   `xs.splice(i, n, ys...)`, `xs.unshift(ys...)` and `xs.shift()`, and searched with `xs.indexOf(x)`,
@@ -186,8 +186,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   is one, written with its sign: `[+0.0:, -0.0:, nan:]`.
   `a <| b` is both, with the value of `b` for a key of both, `a |> b` with that
   of `a`, and `a.merged(b) { k, v, w in v + w }` with one that is worked out
-- on both `Bytes` and arrays: `x.count`, `x[i]` (a `Byte` for
-  `Bytes`), `x.sliced(from, to)`, which is also `x[from ..< to]`, and
+- `Bytes` is `[Byte]`, with all that an array has. Of any array: `x.count`,
+  `x[i]`, `x.sliced(from, to)`, which is also `x[from ..< to]`, and
   `a ++ b`. An index below zero counts from the end, `x[-1]`, and so
   does the end of a slice, `x[1 ... -2]`. A bad index or
   range traps, and a trap says what was wrong and
@@ -201,8 +201,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   and `..<finish`, so `xs[n...]` is the rest of `xs`.
   `r.stride(by: n)` is every `n`th integer of a range, and with `n` less
   than zero it walks down from the last
-- `array(n) { i in ... }` builds an array from its indices, and
-  `bytes(xs)` turns a `[Byte]` into `Bytes`
+- `array(n) { i in ... }` builds an array from its indices
 - functions of a type: `let Point.plus(q:Point):Point { ... }` gives a
   type a function called on a value, `p.plus(q)`, with `self` in its
   body; `let Point::diagonal(n:I64):Point { ... }` one that belongs to
@@ -486,7 +485,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   Built with `--js` a Promise is the
   JavaScript engine's own, and `fetch(url)` asks a server, by
   `method: "POST"`, with `headers: [...]` and a `body:` if it is told so
-- text: `s.find(part)` and `s.findFrom(part, i)` give an
+- text: `s.indexOf(part)` and `s.indexOf(part, from: i)` give an
   `I64?`, `startsWith` and `endsWith` a `Bool`; `s.splitted(separator: sep)`
   and `s.lines()` give a `[Bytes]` that `parts.joined(separator: sep)` puts
   back together; `s.trimmed()` drops white space at both ends; and `Int64::parse(s)` is

@@ -156,8 +156,8 @@ let main() {
   `F` is `FloatingPoint`.
 - A function that its module does not export is not there for an
   extension in another file.
-- What is built into `Bytes`, arrays and floats counts too: `count` and
-  `slice` of `Bytes` and arrays, `push` and `pop` of arrays, and
+- What is built into arrays, `Bytes` among them, and floats counts too:
+  `count`, `sliced`, `push`, `pop` and `shift` of an array, and
   `sign`, `exponent` and `significand` of a float. So does what an
   [extension of a trait](#extending-a-trait) gives every type of that
   trait, such as `plusChecked` of the integers:
@@ -210,7 +210,7 @@ let main() {
 5: false
 ```
 
-- The `[i]` of `Bytes`, arrays, maps and a `Text` counts for a
+- The `[i]` of arrays, maps and a `Text` counts for a
   [subscript](#subscripts) that a trait asks for, and so does a
   subscript that an extension of another of the type's traits gives.
 - A function with type parameters of its own, such as `map`, counts
@@ -1008,8 +1008,8 @@ let main() {
 ```
 
 - An array's `[i]` is read and assigned to, so it meets a trait that
-  asks with `let` and one that asks with `var`. Those of `Bytes` and a
-  `Text` are only read, and meet `let`: a `Byte` and a `Character`.
+  asks with `let` and one that asks with `var`, as that of `Bytes` does. That
+  of a `Text` is only read, and meets `let`: a `Character`.
 - A map's `[key]` gives a `V?`, since the key may not be there, and is
   given a `V`: it meets `let ([key:K]):V?` and no `var`. A key is
   `Hashable`, which the extension says: `Dict<K:Hashable, V>`.
@@ -1394,6 +1394,7 @@ library is `Textable`. What each type is of them is this table:
   float, not a complex number.
 - A [`Sequence`](Sequence.md) is what a `for` goes over, and every one
   is drawn: an array, a map, a set, a range and a stride of one, `Bytes`,
+  which is the array `[Byte]`,
   a `Text` and its `codepoints`, the `bits` of an integer, `JSON` and
   `SION`, and what `lazy` and an iterator give.
 - `Ended` is of the sequences that know where they end without a walk

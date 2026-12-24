@@ -59,7 +59,7 @@ let run(code:Bytes, to:[I64]) {
     } else if c == 45 {
       tape[at] = (tape[at] + 255) % 256
     } else if c == 46 {
-      print(bytes([Byte(tape[at])]))
+      print([Byte(tape[at])])
     } else if c == 44 {
       if !asked {
         given = input()

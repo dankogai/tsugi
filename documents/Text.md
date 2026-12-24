@@ -35,7 +35,8 @@ let main() {
 Words are a `Text`. [`Bytes`](Bytes.md), in single quotes, are for bytes:
 what is in a file or on the wire, with nothing assumed about what it means.
 A `Text` is kept as UTF-8 that is always valid, and it is never changed once
-made.
+made: like a string of JavaScript's it is one value, not an array of
+characters. Whatever is done to a variable of it gives the variable another.
 
 `String` is another name of the same type, for those who know it by
 that one: `let s:String = "x"` is a `Text`, `String(42)` makes one, and
@@ -571,7 +572,7 @@ let main() {
   `toLocaleLowerCase` are, and the folding and the title case with
   Python's `casefold` and `title`, but for where `title` begins a word.
 
-## Trimming, padding, repeating and reversing
+## Trimming, padding and repeating
 
 ```typescript
 let main() {
@@ -582,7 +583,7 @@ let main() {
   say("4: ", "abc".paddedEnd(7, with: "-="))
   say("5: ", "次".paddedStart(3))
   say("6: ", "🇯🇵".repeated(3))
-  say("7: ", "naïve 👨‍👩‍👧".reversed())
+  say("7: ", Text("naïve 👨‍👩‍👧".toArray().reversed()))
 }
 ```
 
@@ -604,9 +605,6 @@ let main() {
 | `s.paddedStart(n, with: f)`    | `n` characters long, the characters of `f` before it, over and over; `f` is a space unless it says |
 | `s.paddedEnd(n, with: f)`      | and after it                                             |
 | `s.repeated(n)`               | `s` `n` times over                                       |
-| `s.reversed()`              | its characters the other way round                       |
-| `s.sorted(by: f)`           | its characters in the order `f` says                     |
-| `s.sorted()`                | its characters from the least up                         |
 | `s.min` `s.max`             | its least and its greatest character, a `Character?`     |
 | `s.startsWith(t)` `s.endsWith(t)` | whether `s` begins or ends with the Text `t`       |
 | `s.includes(t)`             | whether `t` is anywhere in `s`                           |
@@ -627,13 +625,16 @@ let main() {
   accent is one. A Text that long already, or a fill that is empty,
   comes back as it is.
 - `repeat` with a negative count traps.
-- `reversed` keeps each character whole: `é` keeps its accent, and a flag
-  stays one flag. `sorted` compares characters as `<` does.
+- A Text is no array, so it has no `push`, `reversed`, `sorted`, `shuffled`
+  or `splice`. `s.toArray()` makes one of its characters, and `Text(cs)` joins
+  them again: `Text(s.toArray().reversed())` keeps each character whole, `é`
+  its accent, and a flag one flag.
 
 ## Changing in place
 
-The same name in the present tense, a command, changes the Text itself, as
-[for any sequence](Sequence.md#in-order), and so is called only on a `var`:
+The same name in the present tense, a command, gives a `var` the new Text:
+`s.trim()` is `s = s.trimmed()`. The Text it had is as it was, wherever else
+it is held.
 
 ```typescript
 let main() {
@@ -641,7 +642,6 @@ let main() {
   s.trim()
   s.upper()
   say("0: ", s)
-  s.reverse()
   s.slice(0, 3)
   s.padEnd(5, with: ".")
   say("1: ", s, " ", s.lowered(), " ", s)
@@ -650,7 +650,7 @@ let main() {
 
 ```text
 0: HELLO
-1: OLL.. oll.. OLL..
+1: HEL.. hel.. HEL..
 ```
 
 | Changes `s`                                  | Gives a new Text                           |
@@ -661,11 +661,11 @@ let main() {
 | `s.ucfirst()` `s.lcfirst()`                  | `ucfirsted` `lcfirsted`                    |
 | `s.normalize()`                              | `normalized`                               |
 | `s.slice(a, b)`                              | `sliced`, `s[a ..< b]`                     |
-| `s.reverse()` `s.sort()` `s.sort(by: f)`     | `reversed` `sorted`                        |
-| `s.escape()` `s.unescape()`                  | `escaped` `unescaped`                      |
+| `s.escape()`                                 | `escaped`                                  |
 
-- Each takes what the other of its pair does. `s.unescape()` gives a
-  `Bool`: `false`, and `s` as it was, where `unescaped` gives `nil`.
+- Each takes what the other of its pair does, and gives nothing:
+  `let t = s.trim()` is an error, which says to write `trimmed`. There is none
+  for `unescaped`, which may be `nil`.
 - On a `let`, or on what a call gives, a command is an error, which says
   the other name: `` `trimmed` gives a new one ``.
 
@@ -679,7 +679,7 @@ let main() {
   say("2: ", s.indexOf("→"), " ", s.indexOf("→", from: 2), " ", s.indexOf("x"))
   say("3: ", s.lastIndexOf("→"))
   say("4: ", s.splitted("→"))
-  say("5: ", s.includes("e"), " ", s.bytes.find('e') != nil)
+  say("5: ", s.includes("e"), " ", s.bytes.indexOf('e') != nil)
   say("6: ", s.includes("é"), " ", s.normalized().includes("é"))
   if let i = s.indexOf(", ") { say("7: ", s[..<i]) }
 }

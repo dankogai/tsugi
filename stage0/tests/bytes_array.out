@@ -1,0 +1,18 @@
+0: AbCde abc false true
+1: eA bCd
+2: >bxyd >bdxy dyxb> 5
+3: yxdb>
+4: abc true Bytes Bytes
+5: abc ab some(2) ['abc', 'abc']
+6: abc [97, 98, 99] bc
+7: Aame. same
+7: Bame. same
+8: Line(text: 'Ones', n: 0) Line(text: 'one', n: 0) ['xz', 'yxz'] ['x', 'y'] ['k': 'vw', 'k2': 'two'] some('two')
+9: Jay !
+10: Jay
+11: ababababababababababababababababend 35
+12: some(1)some(3)some(2)nil
+13: some(4)some(3)truetrue
+14: ['a', 'b', '', 'c'] ['a', 'b', '', 'c']
+15: some(98) some(5)
+16: true

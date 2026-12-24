@@ -194,8 +194,8 @@ export type Type =
   // A vector of 128 bits, its lanes all of one number type: `VI32x4` is
   // `{ k: "vec", shape: "i32x4" }`, the shape as WebAssembly names it.
   | { k: "vec"; shape: string }
-  | { k: "bytes" }
   | { k: "unit" }
+  // An array of Byte is what `Bytes` is another name for.
   | { k: "array"; elem: Type }
   // `labels`: the names of a tuple's members, where the type was written
   // with them. They are no part of the type: two tuples are one type
@@ -286,7 +286,8 @@ export function vecLane(shape: string): Type {
 export function vecCount(shape: string): number {
   return Number(shape.slice(shape.indexOf("x") + 1));
 }
-export const BYTES: Type = { k: "bytes" };
+// `Bytes` is `[Byte]`, one type with two names.
+export const BYTES: Type = { k: "array", elem: BYTE };
 export const UNIT: Type = { k: "unit" };
 
 // Follows solved inference variables to the type they stand for.
@@ -421,6 +422,12 @@ export function isTuple(t: Type): boolean {
   return t.k === "adt" && isTupleName(t.name);
 }
 
+// Whether `t` is `Bytes`, which is `[Byte]`.
+export function isBytes(t: Type): boolean {
+  t = opened(t);
+  return t.k === "array" && opened(t.elem).k === "byte";
+}
+
 export function showType(t: Type): string {
   t = prune(t);
   switch (t.k) {
@@ -438,9 +445,8 @@ export function showType(t: Type): string {
       return "Float32";
     case "vec":
       return vecName(t.shape);
-    case "bytes":
-      return "Bytes";
     case "array": {
+      if (isBytes(t)) return "Bytes";
       // A function of two parameters or more is in parentheses, where
       // it would read as a map with a tuple for its key.
       const of = prune(t.elem);
@@ -952,10 +958,6 @@ export type FnDecl = {
   // captures: each is kept in a box, which the lambda shares (set by the
   // checker).
   boxed?: Set<string>;
-  // The locals of the body declared by `let` or `var` that are Bytes and
-  // are given more, `s ++= x`: each keeps room at the end of its array to
-  // grow into (set by the checker).
-  grown?: Set<string>;
 };
 
 // A top-level `let` or `var`: one value for the whole program, made before
@@ -1041,12 +1043,10 @@ export function typeHead(t: Type): string | undefined {
       return vecName(t.shape);
     case "bool":
       return "Bool";
-    case "bytes":
-      return "Bytes";
     case "unit":
       return "Unit";
     case "array":
-      return "Array";
+      return isBytes(t) ? "Bytes" : "Array";
     case "adt":
       return t.name;
     default:

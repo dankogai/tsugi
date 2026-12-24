@@ -1,10 +1,10 @@
 # Bytes
 
-`Bytes` is a sequence of bytes, each a [`Byte`](#byte), as a `Uint8Array`
-is in JavaScript: what is in a file or on the wire, before anything is
-assumed about what it means. A literal in single quotes, `'bytes'`, is the
-bytes that were written. For words there is [`Text`](Text.md), in double
-quotes, which knows about Unicode.
+`Bytes` is another name of `[Byte]`, an [array](Array.md) of [`Byte`s](#byte),
+as a `Uint8Array` is in JavaScript: what is in a file or on the wire, before
+anything is assumed about what it means. A literal in single quotes,
+`'bytes'`, is the bytes that were written. For words there is
+[`Text`](Text.md), in double quotes, which knows about Unicode.
 
 ```typescript
 let main() {
@@ -14,10 +14,10 @@ let main() {
   say("2: ", s.sliced(1, 3))
   say("3: ", (s ++ ' ' ++ '\xe6\xac\xa1').escaped())
   say("4: ", '\xe6\xac\xa1'.count)
-  var letters = [Byte(72), Byte(105)]
-  letters[1] = Byte(73)
-  var shout = bytes(letters)
-  shout ++= '!'
+  var shout:Bytes = [72, 105].map { Byte($0) }
+  shout[1] = 'I'
+  shout.push('!')
+  shout ++= '?'
   say("5: ", shout)
   for b in 'abc' { print(b.u8 - 96) }
   say('')
@@ -31,7 +31,7 @@ let main() {
 2: su
 3: tsugi \xe6\xac\xa1
 4: 3
-5: HI!
+5: HI!?
 123
 6: tab	here, quote ", byte A
 ```
@@ -40,19 +40,21 @@ let main() {
 - `s[i]` is the `Byte` at `i`, counted from zero, and `s[-1]` the last:
   an index below 0 counts from the end, as of an
   [array](Array.md).
-- Bytes are not changed: `s[i] = v` is an error. A `var` is given new
-  Bytes, as `shout ++= '!'` does, and bytes worked out one at a time go
-  into a `[Byte]`, which `bytes(xs)` makes Bytes of.
+- **All that an array has, Bytes have**: `s[i] = v`, `s.push(b)`, `s.pop()`,
+  `s.shift()`, `s.splice(a, b)`, `s.sort()` and the rest of
+  [Array](Array.md) change a `var`, and a copy of it is a value of its own.
+  An array worked out byte by byte is Bytes: `let s:Bytes = xs` needs
+  nothing said of a `[Byte]`, and `['a', 'b'] == 'ab'` there.
 - `s.sliced(a, b)` is a new `Bytes` of the bytes from `a` up to but not
   including `b`, and so is `s[a ..< b]`, with a
   [range](Range.md#a-slice); `s[a ... b]` includes `b`. A `b` below 0
   counts from the end: `s.sliced(1, -1)`.
 - `a ++ b` joins two into a new one, and `a ++= b` is `a = a ++ b`.
-  A variable declared with `var` that is given more by `++=` keeps
-  room at the end of its bytes to grow into, so that Bytes built a
-  piece at a time take as long as the pieces, not the square of the
-  whole.
-- `bytes(xs)` makes one of a `[Byte]`.
+  A `var` that is given more by `++=` keeps room at its end to grow into, so
+  that Bytes built a piece at a time take as long as the pieces, not the
+  square of the whole.
+- Bytes differ from other arrays in how they are written: `say('ab')` is
+  `ab`, not `[a, b]`, and in what they have besides: all that is below.
 - `for b in s` gives each byte in turn. `Bytes` is a
   [sequence](Sequence.md) of its bytes, so it has `map`, `filter`,
   `reduce` and `flatMap` too: `'abc'.map { $0.u8 - 96 }` is a `[U8]`,
@@ -68,9 +70,7 @@ byte of a `U8`. It is written as a literal of one byte, `'a'`, where a
 
 ```typescript
 let upper(s:Bytes):Bytes {
-  bytes(s.map { b in
-    if b >= 'a' && b <= 'z' { (b.u8 - 32).byte } else { b }
-  })
+  s.map { b in if b >= 'a' && b <= 'z' { (b.u8 - 32).byte } else { b } }
 }
 
 let kind(b:Byte):Bytes {
@@ -102,7 +102,7 @@ let main() {
   let tab:Byte = '\t'
   var word:[Byte] = ['o', 'k']
   word.push('!')
-  say("12: ", (tab.u8, bytes(word), kind(' '), kind(s[1])))
+  say("12: ", (tab.u8, word, kind(' '), kind(s[1])))
   say("13: ", ('a'.count, 'a'[0] == 'a'))
   say("14: ", (Byte('a'), Byte('a').advanced(by: 2), Byte('a') == s[0]))
 }
@@ -112,7 +112,7 @@ let main() {
 0: t
 1: 116
 2: t
-3: [116, 115, 117, 103, 105]
+3: tsugi
 4: [116, 115, 117, 103, 105]
 5: true
 6: false
@@ -239,8 +239,10 @@ characters of UTF-8 or, with `/.../b`, as bytes.
 | ------------------------ | --------- | ----------------------------------------------- |
 | `s.startsWith(part)`     | `Bool`    | whether `s` begins with `part`                  |
 | `s.endsWith(part)`       | `Bool`    | whether `s` ends with `part`                    |
-| `s.find(part)`           | `I64?`    | the index where `part` first appears in `s`     |
-| `s.findFrom(part, i)`    | `I64?`    | the same, looking only at index `i` and after   |
+| `s.includes(part)`       | `Bool`    | whether `part` is anywhere in `s`               |
+| `s.indexOf(part)`        | `I64?`    | the index where `part` first appears in `s`     |
+| `s.indexOf(part, from: i)` | `I64?`  | the same, looking only at index `i` and after   |
+| `s.lastIndexOf(part)`    | `I64?`    | the index where it last appears                 |
 | `s.splitted(separator: sep)` | `[Bytes]` | the pieces of `s` between each `sep`        |
 | `s.lines()`              | `[Bytes]` | the lines of `s`, without their line ends       |
 | `parts.joined(separator: sep)` | `Bytes` | `parts` one after another with `sep` between them |
@@ -250,6 +252,8 @@ characters of UTF-8 or, with `/.../b`, as bytes.
 | `s.sorted()`             | `Bytes`   | the bytes of `s` from the least up              |
 
 - `separator:` may be left out: `s.splitted(',')`.
+- `part` and `sep` are Bytes or a `Byte`: `s.indexOf('=')`, and
+  `s.indexOf(b)` of a `Byte` `b`.
 - `sorted` is as for [any sequence](Sequence.md#in-order):
   `f(a, b)` is whether `a` goes before `b`. `s.min` and `s.max` are a
   `Byte?`.
@@ -260,9 +264,9 @@ let main() {
   let parts = line.trimmed().splitted(' = ')
   say("0: ", parts)
   say("1: ", parts[0].startsWith('na'))
-  say("2: ", line.find('='))
-  say("3: ", line.find('?'))
-  say("4: ", line.findFrom(' ', 3))
+  say("2: ", line.indexOf('='))
+  say("3: ", line.indexOf('?'))
+  say("4: ", line.indexOf(' ', from: 3))
   say("5: ", ['a', 'b', 'c'].joined(separator: ', '))
   say("6: ", ',a,'.splitted(','))
   say("7: ", 'one\ntwo\r\nthree\n'.lines())
@@ -290,11 +294,10 @@ let main() {
 
 ## In place
 
-Each of `trimmed`, `reversed`, `sorted`, `sliced`, `escaped` and
-`unescaped` has a command beside it, which gives a `var` the new Bytes:
-`s.trim()` is `s = s.trimmed()`, and so are `s.reverse()`, `s.sort()`,
-`s.sort(by: f)`, `s.slice(a, b)` and `s.escape()`. `s.unescape()` is a
-`Bool`: `false`, and `s` as it was, where `s.unescaped()` is `nil`.
+Each of `trimmed`, `reversed`, `sorted`, `sliced`, `escaped` and the others
+of an array has a command beside it, which changes a `var`: `s.trim()`,
+`s.reverse()`, `s.sort()`, `s.sort(by: f)`, `s.slice(a, b)`, `s.escape()`.
+There is none for `unescaped`, which may be `nil`.
 
 ```typescript
 let main() {
@@ -468,7 +471,7 @@ let main() {
 
 ```text
 0: true
-1: false
+1: true
 2: true
 3: true
 4: true
@@ -476,8 +479,9 @@ let main() {
 
 - `==` holds when the bytes are the same, and `<` compares byte by byte,
   a prefix coming first.
-- `Bytes` is never changed, so binding one to another name needs no
-  copy: `a` and `c` are the very same object, which is what `===` asks.
+- Binding Bytes to another name makes no copy until one of them is changed:
+  `a` and `c` are the very same object, which is what `===` asks. A literal
+  is made once, so that `a` and `b` are the same one too.
 - `Bytes` is `Hashable`, so it can be the key of a [map](Dict.md).
 
 ## A pattern

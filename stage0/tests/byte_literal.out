@@ -1,13 +1,13 @@
 (97, 97, 9, 159, 0)
 (true, true, false, false, true)
 (true, true, true, false)
-([79, 107, 33], 'Ok!', 'another', 'the first', 'a new line', 'past ASCII')
+('Ok!', 'Ok!', 'another', 'the first', 'a new line', 'past ASCII')
 ('a quote', true, false, 'TSUGI 5.2')
 (some(1), nil)
 (true, false)
 (113, true)
 ('first', 'last', 'other')
-([117, 105], [116, 115, 103, 105])
+('ui', 'tsgi')
 2
 true
 (97, 45, some(3))

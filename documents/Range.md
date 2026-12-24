@@ -477,7 +477,7 @@ let main() {
   say("0: ", (lower, lower.count, lower.has('q'), lower.has('Q')))
   for b in 'a'..<'e' { print(b) }
   say("")
-  say("1: ", bytes(lower.stride(by: 5).map { $0 }))
+  say("1: ", lower.stride(by: 5).map { $0 })
   let s = 'Tsugi 5'
   say("2: ", s.map { kind($0) })
   say("3: ", (s[1]...'z', (s[1]...'z').count, half(s[0]), half('\x9f')))

@@ -13,7 +13,8 @@ let twice<T:Hashable>(xs:[T]):[T] {
   var seen = Set<T>()
   var out:[T] = []
   for x in xs {
-    if !seen.insert(x) { out.push(x) }
+    if seen.has(x) { out.push(x) }
+    seen.insert(x)
   }
   out
 }

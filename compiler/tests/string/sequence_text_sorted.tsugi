@@ -1,13 +1,14 @@
-// A `Text` sorted is a `Text`, by its characters; its least and greatest
-// are characters.
+// The characters of a `Text` in order, which are an array: a Text is not
+// one. Its least and greatest are characters.
 let main() {
-  var t = "naïve"
-  say("0: ", t.sorted(), " ", t.sorted { $0 > $1 })
+  let t = "naïve"
+  var cs = t.toArray()
+  say("0: ", Text(cs.sorted()), " ", Text(cs.sorted { $0 > $1 }))
   say("1: ", t.min, " ", t.max, " ", "".max)
-  t.sort()
-  say("2: ", t)
-  t.sort(by: { a, b in a > b })
-  say("3: ", t)
+  cs.sort()
+  say("2: ", Text(cs))
+  cs.reverse()
+  say("3: ", Text(cs), " ", t)
   say("4: ", ["é", "e", "f"].sorted(), " ", ["é", "e"].max)
   say("5: ", "ab".codepoints.max, " ", "b a".splitted(" ").min)
 }

@@ -1,0 +1,31 @@
+// The same of `eval`: Bytes are a `[Byte]`, held in one way until they are
+// changed and in another after, which nothing tells apart.
+let main() {
+  var w = World()
+  let show = { (code:Bytes) in say(code, ' => ', w.eval(Text(code))) }
+  show('var a = \'abc\'; let b = a')
+  show('a[0] = \'A\'; a.push(\'d\', \'e\'); (a, b, a == b)')
+  show('(a.pop(), a.shift(), a)')
+  show('a.splice(1, 1, \'x\', \'y\'); (a, a.sorted(), a.reversed())')
+  show('let c:[Byte] = [\'a\', \'b\', \'c\']; (b == c, c == b, b === c)')
+  show('var m = [b: 1]; m[c]')
+  show('m[a] = 2; m[\'bxyd\'] = 3; (m, m[a])')
+  show('[b:, c:, a:].count')
+  show('(\'x\' === \'x\', b === b, a === a)')
+  show('a ++= b; a ++= a; (a, a.count, a[-1], a[1 ... 3])')
+  show('match c { \'abc\' => 1, _ => 2 }')
+  show('match a { \'abc\' => 1, _ => 2 }')
+  show('var n = [b, c]; n[0][1] = \'-\'; (n, b)')
+  show('var o:Bytes? = b; o![0] = \'O\'; (o, b)')
+  show('b.map { $0.u8 }')
+  show('b.toText()')
+  show('a.trim(); (a.indexOf(\'ya\'), a.indexOf(a[2]), a.splitted(\'x\'))')
+  show('F64(c.map { Byte($0.u8 - 48) })')
+  show('for x in a { if x == \'y\' { say(\'y\') } }')
+  show('(Bytes.name, c.toText())')
+  show('c.escaped() ++ b')
+  match w.eval(Text('a')) {
+    .ok(.bytes(b)) => say('Bytes: ', b),
+    _ => say('something else'),
+  }
+}

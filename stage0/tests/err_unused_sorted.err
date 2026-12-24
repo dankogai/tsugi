@@ -1,0 +1,1 @@
+err_unused_sorted.tsugi:2:1: error: `sorted` gives a new one, which is not used; `sort` changes the one it is called on

@@ -1,1 +1,1 @@
-err_push.tsugi:1:30: error: `push` needs a `[T]`; Bytes cannot grow
+err_push.tsugi:1:28: error: `b` is a `let`, which `push` changes: declare it with `var`; `pushed` gives a new one

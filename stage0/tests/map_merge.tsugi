@@ -65,7 +65,7 @@ say(a.merged(b), a)
 
 // A key that was removed is not there.
 var h = ['a': 1, 'b': 2, 'c': 3]
-let _ = h.remove('a')
+h.remove('a')
 say(h <| ['a': 9], ['a': 0, 'z': 1] <| h, ['a': 0, 'b': 1] |> h)
 say(h.merged(['a': 9]) { k, l, r in 0 })
 

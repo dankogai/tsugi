@@ -1,2 +1,0 @@
-extend Bytes { var .cut() { .trim() } }
-let main() {}

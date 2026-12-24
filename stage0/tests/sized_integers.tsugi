@@ -45,7 +45,8 @@ say(1 + a)
 let m:[U8:Bytes] = [1: 'one']
 say(m[1])
 var small = Set<I8>()
-say(small.insert(5))
+small.insert(5)
+say(small.has(5))
 match a {
   200 => say('two hundred'),
   _ => say('other'),

@@ -1,0 +1,1 @@
+err_shift_count.tsugi:2:1: error: `shift` takes 0 argument(s), found 1; what is left without the first `n` is `[n...]`

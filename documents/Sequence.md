@@ -135,9 +135,11 @@ another keeps the first order among equals. Where the elements are
 A name in the past tense gives a new value and leaves the sequence as it
 was; the same name in the present tense, a command, changes the sequence
 itself, in place, and so is declared `var` and called only on a `var`. An
-array has both of each, and [`Text`](Text.md#changing-in-place),
-[`Bytes`](Bytes.md#in-place), [sets](Set.md) and [maps](Dict.md) both of
-theirs. Any other sequence has the past tense, which gives an array:
+array has both of each, and so [`Bytes`](Bytes.md#in-place), and
+[sets](Set.md), [maps](Dict.md) and [`Text`](Text.md#changing-in-place) both
+of theirs. Any other sequence but a `Text` has the past tense, which gives an
+array. A command gives nothing, but for `pop`, `shift` and `pick`, and a new
+value that is not used is an error:
 
 | Gives a new one         | Changes it in place | Is                              |
 | ----------------------- | ------------------- | ------------------------------- |
@@ -148,7 +150,7 @@ theirs. Any other sequence has the past tense, which gives an array:
 | `s.sliced(a, b)`        | `s.slice(a, b)`     | the elements at `a ..< b` alone |
 | `s.pushed(xs...)`       | `s.push(xs...)`     | with `xs` at the end            |
 | `s.unshifted(xs...)`    | `s.unshift(xs...)`  | with `xs` before the first      |
-| `s.spliced(i, n, xs...)` | `s.splice(i, n, xs...)` | with `xs` in the place of `n` from `i`; `splice` gives those it took |
+| `s.spliced(i, n, xs...)` | `s.splice(i, n, xs...)` | with `xs` in the place of `n` from `i` |
 | `s.picked()`            | `s.pick()`          | one element, chosen at random; `pick` takes it out |
 | `s.first` `s[1...]`     | `s.shift()`         | the first, and the rest; `shift` gives the first |
 | `s.last` `s[..< -1]`    | `s.pop()`           | the last, and the rest; `pop` gives the last |
@@ -157,9 +159,9 @@ theirs. Any other sequence has the past tense, which gives an array:
 | `parts.joined(separator: sep)` |              | `parts` with `sep` between each two |
 | `s.splitted(separator: sep)` |                | the pieces between each `sep`   |
 
-- Of `Bytes`, `reversed` and `sorted` give `Bytes`, and of a `Text` a
-  `Text`, sorted by its characters. Of any other sequence they give an
-  array.
+- Of `Bytes`, a `[Byte]`, they give `Bytes`. A `Text` is no array, and has
+  none of these but `sliced` and `slice`, `min`, `max` and `splitted`:
+  `Text(s.toArray().sorted())` is one of its characters in order.
 - `sorted()`, `sort()`, `min` and `max` are of a sequence whose
   elements are `Comparable`, as numbers, characters, `Bytes`, `Text`s
   and arrays of them are, and go by `<`. `sorted(by:)`, `sort(by:)`,
@@ -204,7 +206,7 @@ let main() {
   let words = "the cat sat".splitted(separator: " ")
   say("6: ", words.reversed().joined(separator: " "))
   say("7: ", [[1, 2], [3]].joined(separator: [0]))
-  say("8: ", "héllo".sorted(by: { a, b in a < b }))
+  say("8: ", Text("héllo".toArray().sorted { $0 < $1 }))
   // Sorted by length, and the words of one length as they were.
   say("9: ", "to be or not to be".splitted(" ").sorted(by: { a, b in
     a.count < b.count

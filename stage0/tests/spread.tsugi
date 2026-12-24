@@ -20,7 +20,7 @@ let main() {
   say('3: ', [...'ab'], ' ', [...Text('cd')], ' ', [...xs.map { $0 * 2 }])
   say('4: ', shown('x', ...xs), shown('y', ...['a', 'b']), shown('z', 1.5))
   say('5: ', Bag('b', ...xs).items, ' ', Bag('b', 1, ...xs).more(...xs, 1))
-  say('6: ', each(3, 3, 1), each(...xs), Set(xs, xs), Set('a'))
+  say('6: ', each(3, 3, 1), each(...xs), Set(xs, xs), ['a':])
   let m = ['a': 1, 'b': 2]
   say('7: ', [...m], [...m, 'a': 9], ['a': 9, ...m], ['c': 3, ...m, ...m])
   say('8: ', [3:, 1:, 3:], [...xs:, 5:], [5:, ...xs:, ...[6, 7]:], [[1]:])

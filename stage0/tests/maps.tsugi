@@ -65,8 +65,10 @@ let main() {
   say(ages.values())
 
   // removing; a key set again goes to the end
-  say(ages.remove('ann'))
-  say(ages.remove('ann'))
+  ages.remove('ann')
+  say(ages.has('ann'), ' ', ages.count)
+  ages.remove('ann')
+  say(ages.count)
   say(ages)
   say(ages.count)
   ages['ann'] = 1

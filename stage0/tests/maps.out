@@ -15,8 +15,8 @@ true
 false
 ['ann':, 'bob':, 'cy':]
 [32, 27, 5]
-true
-false
+false 2
+2
 ['bob': 27, 'cy': 5]
 2
 ['bob': 27, 'cy': 5, 'ann': 1]

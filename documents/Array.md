@@ -58,7 +58,7 @@ let main() {
 | `xs.shuffle()`   |         | puts it in an order chosen at random, in place: see [Random.md](Random.md) |
 | `xs.picked()`    | `T?`    | one of the elements, chosen at random, or `nil`         |
 | `xs.pick()`      | `T?`    | the same, and takes it out                              |
-| `xs.splice(i, n, ys...)` | `[T]` | takes `n` elements from `i` out, puts `ys` in their place, and gives those it took: [below](#in-the-middle) |
+| `xs.splice(i, n, ys...)` |  | takes `n` elements from `i` out, and puts `ys` in their place: [below](#in-the-middle) |
 | `xs.unshift(ys...)` |      | puts `ys` before the first element                      |
 | `xs.indexOf(x)`  | `Int64?` | the index of the first element equal to `x`, or `nil`  |
 | `xs.includes(x)` | `Bool`  | whether an element is equal to `x`                      |
@@ -73,7 +73,10 @@ let main() {
 - A name that is a command changes the array, and one that says what it
   gives makes a new one and leaves the array as it is: `push` and
   `pushed`, `slice` and `sliced`, `sort` and `sorted`. So it is for
-  [every sequence](Sequence.md#in-order).
+  [every sequence](Sequence.md#in-order). A command gives nothing, but for
+  `pop`, `shift` and `pick`, which give the element they take out; and what
+  gives a new array is an error where the new one is not used.
+- `[Byte]` is [`Bytes`](Bytes.md), with functions of its own besides these.
 - An index below 0 counts from the end, so `xs[-1]` is
   `xs[xs.count - 1]`, wherever `xs[i]` can stand: `xs[-1] = x`,
   `xs[-1] += 1`, `xs[-1].name = "a"`. One before the first,
@@ -99,7 +102,8 @@ searched for an element, or for one that a function is true of.
 ```typescript
 let main() {
   var xs = [10, 20, 30, 40]
-  say("0: ", xs.splice(1, 2), " ", xs)
+  say("0: ", xs[1 ... 2], " ", xs.spliced(1, 2))
+  xs.splice(1, 2)
   xs.splice(1, 0, 21, 22)
   say("1: ", xs)
   xs.unshift(0)
@@ -122,14 +126,16 @@ let main() {
 6: nil
 ```
 
-- `xs.splice(i, n, ys...)` takes the `n` elements from `i` out, puts the
-  `ys` in their place and gives back those it took: `xs.splice(i, 0, x)`
-  puts `x` before the element at `i`, and `xs.splice(i, 1)` takes that
-  one out. It traps unless all of them are there, where JavaScript's
-  would count from the end or stop at it.
+- `xs.splice(i, n, ys...)` takes the `n` elements from `i` out and puts the
+  `ys` in their place: `xs.splice(i, 0, x)` puts `x` before the element at
+  `i`, and `xs.splice(i, 1)` takes that one out. It traps unless all of them
+  are there, where JavaScript's would count from the end or stop at it.
+  JavaScript's also gives those it took, which here are `xs[i ..< i + n]`,
+  asked before.
 - `xs.unshift(ys...)` puts the `ys` before the first element, in their
   order, and `xs.shift()` takes the first out and gives it, as `xs.pop()`
-  does the last. Either traps if there is none.
+  does the last. Either traps if there is none. `shift` moves the rest a place
+  down, at once but all of them, so of a very long array `pop` is quicker.
 - `xs.spliced(i, n, ys...)`, `xs.unshifted(ys...)` and `xs.pushed(ys...)`
   are what the array would then be, as a new one. `pop` and `shift` have no
   such name: the element is `xs.last` or `xs.first`, and the rest

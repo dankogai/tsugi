@@ -9,6 +9,6 @@ hi There
 Hi..Hi..
 1
 2   Hi there 
-ss\n true 3
-false 1
+ss\n some("ss\n") 4
+nil 1
 [ x]

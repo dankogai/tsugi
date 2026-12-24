@@ -303,21 +303,34 @@ export extend HashTrieDict<K:Hashable, V> {
     false
   }
 
-  // Sets the value of `k`, and says whether the key is new.
-  var .set(k:K, v:V):Bool {
+  // Sets the value of `k`, which may be a new key.
+  var .set(k:K, v:V) {
     let r = trieSet(.root, k, v, stirred(k.hashValue), 0)
     .root = r.node
     if r.added { .count += 1 }
-    r.added
   }
 
-  // Takes the key out, and says whether it was there.
-  var .remove(k:K):Bool {
+  // Takes the key out, if it is there.
+  var .remove(k:K) {
     let r = trieRemove(.root, k, stirred(k.hashValue), 0)
-    if !r.removed { return false }
+    if !r.removed { return }
     .root = r.node
     .count -= 1
-    true
+  }
+
+  // The same without the key.
+  let .removed(k:K):HashTrieDict<K, V> {
+    var t = self
+    t.remove(k)
+    t
+  }
+
+  // Takes out one of the entries, chosen as `picked()` does, and gives it
+  // back, or nil if there are none.
+  var .pick(using:Random = Random()):(key:K, value:V)? {
+    let e = .picked(using: using)
+    if let x = e { .remove(x.key) }
+    e
   }
 
   let .keys():HashTrieSet<K> {
@@ -406,10 +419,31 @@ export extend HashTrieSet<T:Hashable> {
   let .count:I64 { .dict.count }
   let .isEmpty:Bool { .dict.count == 0 }
   let .has(x:T):Bool { .dict.has(x) }
-  // Puts `x` in, and says whether it was not there.
-  var .push(x:T):Bool { .dict.set(x, ()) }
-  var .insert(x:T):Bool { .dict.set(x, ()) }
-  var .remove(x:T):Bool { .dict.remove(x) }
+  // Puts `x` in, if it is not there.
+  var .push(x:T) { .dict.set(x, ()) }
+  var .insert(x:T) { .dict.set(x, ()) }
+  var .remove(x:T) { .dict.remove(x) }
+
+  // The same as new sets: with `items` in, and without `x`.
+  let .pushed(items:T...):HashTrieSet<T> {
+    var s = self
+    for x in items { s.push(x) }
+    s
+  }
+  let .inserted(items:T...):HashTrieSet<T> { .pushed(...items) }
+  let .removed(x:T):HashTrieSet<T> {
+    var s = self
+    s.remove(x)
+    s
+  }
+
+  // Takes out one of the elements, chosen as `picked()` does, and gives it
+  // back, or nil if there are none.
+  var .pick(using:Random = Random()):T? {
+    let x = .picked(using: using)
+    if let y = x { .remove(y) }
+    x
+  }
 
   // The same elements in a `[T:]`.
   let .toSet():[T:] {
@@ -438,7 +472,7 @@ export extend HashTrieSet<T:Hashable> {
   let .symmetricDifference(t:HashTrieSet<T>):HashTrieSet<T> {
     var s = self
     for x in t {
-      if !s.remove(x) { s.push(x) }
+      if s.has(x) { s.remove(x) } else { s.push(x) }
     }
     s
   }

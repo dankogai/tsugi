@@ -484,8 +484,8 @@ parameters followed by its own; one declared with a dot gets `self` as a
 first parameter of type `Self`. A `let` or `var` there is a top-level variable named the same way.
 `value.name(args)` is rewritten into a call of `Type::name` with the value
 as first argument, once the value's type is known, and `Type::name` into a
-reference to that function or variable. `slice`, `push` and `pop` on
-`Bytes` and arrays are the exception: they go to the emitter's helpers, and
+reference to that function or variable. `sliced`, `push`, `pop` and `shift`
+of arrays are the exception: they go to the emitter's helpers, and
 so does `value.count`, which is read like a field.
 
 A constructor, `let ::(x:T, y:U):Self`, is such a function named by its
@@ -506,7 +506,7 @@ reading `value.name` is rewritten into a call of it. A `var` property's
 `i` under the name `[Int64]`, the type as it is written between the
 brackets (with `<`, `>` and `|` for the parentheses and commas of a tuple
 or a function, which the assembler would not take in a name). `value[i]`
-of a type that is not `Bytes`, a `Text`, an array or a map is looked up
+of a type that is not a `Text`, an array or a map is looked up
 among the subscripts its type has: the only one, or the one whose
 parameter has the type of `i`, compared by its head alone; and the index
 is rewritten into a call of it. The `set` of a `var` subscript is a
@@ -580,7 +580,7 @@ through the traits the type implements. The emitter treats it as any
 generic function; the calls inside it to what the trait asks for are
 resolved for each instance, as above.
 
-A `for` over a sequence that is not an array or `Bytes` is rewritten
+A `for` over a sequence that is not an array is rewritten
 into `let w = s.iterator()` and a `while true` around
 `match w.next() { .some(x) => body, nil => break }`.
 
@@ -635,8 +635,7 @@ work list. Nothing unreachable is emitted.
 | `Float32`     | `f32`                                                             |
 | `VI32x4` and every vector | `v128`; a lane of fewer than 64 bits goes in and out as an `i32` |
 | `Bool`        | `i32`, 0 or 1                                                     |
-| `Bytes`       | `(ref $Bytes)`, a GC array of `i8`                                |
-| `[T]`    | a GC struct of a GC array of `T`'s representation, the number of its elements in use, and its shared flag |
+| `[T]`    | a GC struct of a GC array of `T`'s representation, the number of its elements in use, and its shared flag; that of `Bytes`, which is `[Byte]`, is of `i8` and named `$Bytes` |
 | struct        | a GC struct with one mutable field per field, and its shared flag |
 | union           | a GC struct type per choice, each a subtype of the union's          |
 | function      | a GC struct whose first field is a reference to the code          |
@@ -749,7 +748,11 @@ with a program's.
 
 Indexing, slicing, concatenation and the like are small WebAssembly
 functions generated per array type on first use, with the bounds checks
-inside them. `Bytes` goes through the same generator.
+inside them. The runtime knows only the GC array of `Bytes`: the helper `raw`
+gives it that, cut to its length, and `wrap` makes `Bytes` of what it gives.
+`xs ++= ys` of a variable is the helper `append`, which puts `ys` in the room
+at the end, as `push` does. A literal of `Bytes` is made once, and marked as
+held by more than one, so that what changes it changes a copy.
 
 `array(n, f)`, where `f` takes no notice of its argument and gives a
 constant (a number, a Bool, `+`, `-` and `*` of them, or a small integer
@@ -769,7 +772,7 @@ and `Equatable` at each of them.
 The runtime is whatever every program needs that is not the program. It has
 two parts.
 
-**`runtime.ts`** holds hand-written WebAssembly text: the `$Bytes` type, the
+**`runtime.ts`** holds hand-written WebAssembly text: the `$Bytes` array, the
 WASI imports, the hex text of floats, and reading
 from a file descriptor, opening a file and fetching the command line. WASI
 preview 1 speaks only linear memory, so bytes are copied between GC arrays

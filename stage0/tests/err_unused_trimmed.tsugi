@@ -1,0 +1,3 @@
+var s = ' a '
+s.trimmed()
+say(s)

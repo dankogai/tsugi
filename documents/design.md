@@ -312,7 +312,7 @@ state that changes.
 
 ## Two kinds of text
 
-`Bytes` is a sequence of bytes, and a literal in single quotes is exactly
+`Bytes` is an array of bytes, `[Byte]`, and a literal in single quotes is exactly
 the bytes written: printable ASCII as it is, anything else as an escape.
 `Text` is text that knows about Unicode, in double quotes.
 
@@ -329,6 +329,12 @@ for by name, and there is no UTF-16. What is in a Text is valid always:
 making one of Bytes repairs or refuses. `s[n]` is the character at
 place `n`, found by walking there: a number is not where a character is,
 and the cost is stated instead of hidden behind an index type.
+
+A `Text` is one value, as a string is in JavaScript, and nothing changes it:
+it has no `push`, `sort` or `splice`. `Bytes` is `[Byte]` and nothing else,
+with all of those. It was a type of its own that could not be changed until
+0.5.4, and every program that worked out bytes one at a time had to go
+through an array and `bytes(xs)`.
 
 The two do not mix by accident. `'a'` is never a Text and `"a"` never
 Bytes, `++` joins two of one kind, and going from one to the other is
@@ -414,7 +420,7 @@ round-trip its own numbers cannot be trusted with them. See
   new sequence (`++`, `slice`) always return a fresh one, so sharing only
   happens where the program shares.
   (Not any more: arrays, structs, maps and sets are values, copied on
-  write as in Swift; `Bytes` are not changed; and what is meant to be
+  write as in Swift, and `Bytes` is an array like any other; and what is meant to be
   shared is held through a [link](Link.md), `T^`.)
 - Numbers, `Bool`, functions and union values cannot be changed at all.
 - A top-level `let` or `var` is allowed, because a compiler is full of

@@ -1,6 +1,6 @@
-0: true false ["apple": 6, "apricot": 7, "pear": 3]
+0: ["apple": 6, "apricot": 7, "pear": 3]
 1: some(6) nil true 3
-2: false ["apple": 6, "apricot": 7] ["apple": 6, "apricot": 7, "pear": 3]
+2: ["apple": 6, "apricot": 7] ["apple": 6, "apricot": 7, "pear": 3]
 3: ["apple": 6, "apricot": 7] true
 4: some(("apple", 6)) some(("pear", 3)) nil
 5: ["apple":, "apricot":, "pear":] [6, 7, 3]
@@ -16,8 +16,8 @@
 15: ["e":, "z":, "é":, "😀":]
 16: [1:, 2:, 3:, 4:, 5:] [3:, 4:] [1:, 2:] [1:, 2:, 5:] [1:, 2:, 3:, 4:, 5:]
 17: true false true
-18: true false true [2:, 3:, 4:, 9:] [1:, 2:, 3:, 4:]
-19: some(2) some(9) [2:, 3:, 4:, 9:] 1
+18: [2:, 3:, 4:, 9:, 10:] [1:, 2:, 3:, 4:]
+19: some(2) some(10) [2:, 3:, 4:, 9:, 10:] 1
 20: ["apple": 5, "apricot": 7, "pear": 3] [("pear", 3), ("apple", 5), ("apricot", 7)]
 21: ["apple": 1, "apricot": 7, "pear": 4] ["apple", "apricot", "pear"]
 22: ["apple": 1, "apricot": 7] some(("apple", 1)) some(("pear", 4)) false
@@ -27,3 +27,9 @@
 26: 0 8
 27: 0 0 [:] nil
 28: [1: 1] [(1, 1)]
+29: [1:, 2:, 3:, 4:, 7:, 8:] [0:, 1:, 2:, 3:, 4:] [1:, 3:, 4:] [1:, 2:, 3:, 4:]
+30: [0:, 1:, 2:, 3:] [1:, 2:, 3:, 5:] [1:, 2:]
+31: ["apple": 6, "apricot": 7] [:] ["apple": 6, "apricot": 7, "pear": 3]
+32: true 3 false
+33: true 2 false
+34: true true nil

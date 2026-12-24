@@ -48,7 +48,7 @@ let cases:[():Unit] = [
   // A line of core says nothing, so these are at the line that calls it.
   {
     var xs = [1, 2]
-    say(xs.splice(1, 2))
+    xs.splice(1, 2)
   },
   { say(I8(1000n)) },
   { say(1n / 0n) },
@@ -91,7 +91,7 @@ let cases:[():Unit] = [
   { say(Text('abc')[2 ... -3]) },
   {
     var xs = [1, 2, 3]
-    say(xs.splice(0, zero(1) - 1))
+    xs.splice(0, zero(1) - 1)
   },
 ]
 

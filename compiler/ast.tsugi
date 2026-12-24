@@ -77,8 +77,8 @@ export let byteText(n:I64):Bytes {
     39 => '\\\'',
     92 => '\\\\',
     _ => {
-      if n >= 32 && n < 127 { bytes([Byte(n)]) } else {
-        '\\x' ++ bytes([hex[n >> 4], hex[n & 15]])
+      if n >= 32 && n < 127 { [Byte(n)] } else {
+        '\\x' ++ [hex[n >> 4], hex[n & 15]]
       }
     }
   }
@@ -310,7 +310,7 @@ export let moduleFile(dir:Bytes, id:Bytes):Bytes {
     for b in id.sliced(colon + 3, id.count) {
       rest.push(if b.u8 == 58 { '_'[0] } else { b })
     }
-    return dir ++ '.tsugi/' ++ id.sliced(0, colon) ++ '/' ++ bytes(rest) ++
+    return dir ++ '.tsugi/' ++ id.sliced(0, colon) ++ '/' ++ rest ++
       '.tsugi'
   }
   dir ++ (if id.startsWith('./') { id.sliced(2, id.count) } else { id }) ++
@@ -386,7 +386,8 @@ export let qualify(mod:Bytes, name:Bytes):Bytes {
 }
 
 // Resolved types, made by the checker.
-//   .bytesTy  a sequence of bytes; what a string literal is
+//   .arrayTy  an array; one of Byte is what `Bytes` is another name for,
+//             and what a string literal is: see `bytesType`
 //   .paramTy  a type parameter of the enclosing generic function or type
 //   .metaTy   an inference variable
 export recursive union Type {
@@ -401,7 +402,6 @@ export recursive union Type {
   // A vector of 128 bits, its lanes all of one number type: `VI32x4` is
   // `.vecTy('i32x4')`, the shape as WebAssembly names it.
   .vecTy(shape:Bytes),
-  .bytesTy,
   .unitTy,
   .arrayTy(elem:Type),
   // `labels`: the names of a tuple's members, where the type was written
@@ -529,13 +529,21 @@ export let kind(t:Type):Bytes {
     .floatTy => 'float',
     .float32Ty => 'float32',
     .vecTy => 'vec',
-    .bytesTy => 'bytes',
     .unitTy => 'unit',
     .arrayTy => 'array',
     .adtTy => 'adt',
     .fnTy => 'fn',
     .paramTy => 'param',
     .metaTy(_) => 'meta',
+  }
+}
+
+// `Bytes` is `[Byte]`, one type with two names.
+export let bytesType:Type = .arrayTy(elem: .byteTy)
+export let isBytes(t:Type):Bool {
+  match opened(t) {
+    .arrayTy(elem) => match opened(elem) { .byteTy => true, _ => false },
+    _ => false,
   }
 }
 
@@ -704,9 +712,9 @@ export let showType(t:Type):Bytes {
     .floatTy => 'Float64',
     .float32Ty => 'Float32',
     .vecTy(shape) => vecName(shape),
-    .bytesTy => 'Bytes',
     .unitTy => '()',
     .arrayTy(elem) => {
+      if isBytes(t) { return 'Bytes' }
       // A function of two parameters or more is in parentheses, where
       // it would read as a map with a tuple for its key.
       var many = false
@@ -768,9 +776,8 @@ export let typeHead(t:Type):Bytes? {
     .float32Ty => .some('Float32'),
     .vecTy(shape) => .some(vecName(shape)),
     .boolTy => .some('Bool'),
-    .bytesTy => .some('Bytes'),
     .unitTy => .some('Unit'),
-    .arrayTy => .some('Array'),
+    .arrayTy => .some(if isBytes(t) { 'Bytes' } else { 'Array' }),
     .adtTy(name, _, _) => .some(name),
     _ => nil,
   }
@@ -1457,10 +1464,6 @@ export struct FnCell {
   // captures: each is kept in a box, which the lambda shares (set by the
   // checker).
   .boxed:[Bytes:Bool],
-  // The locals of the body declared by `let` or `var` that are Bytes and
-  // are given more, `s ++= x`: each keeps room at the end of its array to
-  // grow into (set by the checker).
-  .grown:[Bytes:Bool] = [:],
   // `exported`: declared `export`, by itself or by the `extend` it is in.
   // `local`: one a file declares without it, which is the file's own. A
   // function has neither if it is not for a file to say: one the compiler
@@ -1517,7 +1520,6 @@ export extend FnDecl {
     get { ._cell^.boxed }
     set { ._cell^.boxed = newValue }
   }
-  let .grown:[Bytes:Bool] { ._cell^.grown }
   let .exported:Bool { ._cell^.exported }
   let .local:Bool { ._cell^.local }
   // Whether it is a function of a JavaScript module.
@@ -1528,8 +1530,6 @@ export extend FnDecl {
   }
   // Keeps `local` in a box.
   let .box(local:Bytes) { ._cell^.boxed[local] = true }
-  // Gives `local` room to grow into.
-  let .grow(local:Bytes) { ._cell^.grown[local] = true }
   // Gives parameter `i` its local name.
   let .setLocal(i:I64, local:Bytes) { ._cell^.params[i].local = local }
 }

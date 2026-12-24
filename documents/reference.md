@@ -133,7 +133,7 @@ own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 | `VI8x16` `VI16x8` `VI32x4` `VI64x2` `VF32x4` `VF64x2` | a vector of 128 bits, its lanes of `I8` to `I64`, `F32` or `F64`; see [Vector.md](Vector.md) |
 | `Bool`, or `Bit`         | `true` and `false`, the integer of one bit; see [Bool.md](Bool.md#a-bit) |
 | `Nil`                    | `nil` and nothing else; see [Optional.md](Optional.md#nil) |
-| `Bytes`                  | a sequence of `Byte`                                      |
+| `Bytes`                  | another name of `[Byte]`; see [Bytes.md](Bytes.md)        |
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
 | `[K:V]`, or `Dict<K, V>` | keys of type `K`, each with a value of type `V`           |
 | `[T:]`, or `Set<T>`      | values of type `T`, each at most once; see [Set.md](Set.md) |
@@ -242,7 +242,7 @@ passing it, or storing it gives a copy, made only when one of them is
 changed, so a store through one name is not seen through another; see
 [`let` and `var`](#let-and-var). So are optionals, whose value can be
 changed. What is meant to be shared is held through
-a [link](#links). `Bytes`, numbers, `Bool`, functions and the values of other
+a [link](#links). Numbers, `Bool`, functions and the values of other
 unions cannot be changed once made, so the question does not arise for them.
 
 ## Declarations
@@ -885,9 +885,9 @@ means the same, and is needed only to implement a [trait](#traits).
   function that a trait gives to every type of it, `Self` makes nothing,
   since it may be any of them.
 - A type has at most one function, property or variable of a given name, counting all
-  its extensions. `count`, `slice`, `push` and `pop` are taken on `Bytes` and
-  arrays.
-- `x.count` is a built-in property: on a `Bytes`, an array and a map it is
+  its extensions. `count`, `sliced`, `push`, `pop` and `shift` are taken on
+  arrays, `Bytes` among them.
+- `x.count` is a built-in property: on an array and a map it is
   the number of items.
 - A function of the type is a value under its full name: `Point::diagonal` is
   an `(I64):Point`. One of its values is not found that way, by a call or
@@ -1100,13 +1100,13 @@ other extension counts, if the extension's file can see it, and a field
 of a struct counts as a property, read or assigned to. Each must have
 the trait's signature, and for a generic type be there wherever the
 extension is: the extension's bounds include those of the function's
-own. What is built into `Bytes`, arrays and floats counts as well,
-`count`, `slice`, `push`, `pop` and the parts of a float, and so does
+own. What is built into arrays and floats counts as well,
+`count`, `sliced`, `push`, `pop`, `shift` and the parts of a float, and so does
 what an extension of one of the type's traits gives it. A subscript
 counts when it takes the type the trait's takes, by whatever name: a
 `let` or a `var` one where the trait asks with `let`, a `var` one where
 it asks with `var`. The
-`[i]` built into `Bytes`, arrays, maps and `Text` counts as one: read at
+`[i]` built into arrays, maps and `Text` counts as one: read at
 an `Int64` or a `Range<Int64>`, and for an array assigned to at an
 `Int64` as well; a map's is read at its key for an optional, and is
 given a value and no optional, so it meets no `var`. A subscript that an
@@ -1425,12 +1425,11 @@ let main() {
   `xs[i] = v`, or to a field, `p.x = v`, `push` and `pop`, and calling a
   function declared `var .name`, such as `xs.sort(by: f)`. Each is an
   error through a `let`.
-- `Bytes` and a `Text` are not changed at all: `b[i] = v` is an error.
-  A `var` of either is given a new value instead, `b ++= c`, which is what
-  `b.trim()` does too.
+- A `Text` is not changed at all: `s[i] = v` is an error. A `var` of it is
+  given a new value instead, by `s ++= t` and by `s.trim()` too.
 - In a function declared `var`, `self` can be changed where it has
   elements or fields: an array, a map, a set, a `Text` or a struct. A number,
-  a `Bool`, `Bytes`, an optional and a value of an `enum` or a `union` have
+  a `Bool`, an optional and a value of an `enum` or a `union` have
   nothing in them to change, and changing such a `self` is an error: declare
   a `let` that gives a new one.
 - What decides is the variable the target begins with: `a.b[i].c = v`
@@ -1619,7 +1618,8 @@ type, and never calls `equals`:
   `F64::nan != F64::nan` and `F64::nan === F64::nan`.
 - A struct, an array, `Bytes`, a tuple or a function is identical to
   itself alone: after `let q = p`, `p === q`, while `Point(1, 2)` written
-  twice makes two objects, and so do `[1]` and `'a'`. A copy is the same
+  twice makes two objects, and so does `[1]`. `'a'` written twice is one, as a
+  literal of `Bytes` is made once. A copy is the same
   object until one of the two is changed, which copies it.
 
 The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0`
@@ -2025,7 +2025,6 @@ with it whether that would have been a `Text` or `Bytes`.
 | Function            | Argument                | Result      | Does                                                         |
 | ------------------- | ----------------------- | ----------- | ------------------------------------------------------------ |
 | `array(n, f)`       | `Int64`, `(I64):T`      | `[T]`       | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
-| `bytes(xs)`         | `[Byte]`                | `Bytes`     | the bytes `xs`                                               |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
 | `die(status: n, message: m)` | `Int32`, `Text` or `Bytes` | never returns | writes where it is called, `m` and a newline to standard error, and ends the program with status `n`; `n` is 1 and `m` `died` if left out |
 | `sequence(first: x, next: f)` | `T`, `(T):T?` | `Iterator<T>` | `x`, `f(x)`, `f(f(x))` and so on until `f` gives `nil`, each worked out when it is asked for |
@@ -2051,15 +2050,16 @@ with it whether that would have been a `Text` or `Bytes`.
 | `Complex(s)` `GaussianInt(s)` | `Text` or `Bytes` | that type | the number that `s` is, written `(x+y.i)`; see [Complex.md](Complex.md#as-text) |
 | `F64(sign: s, exponent: e, significand: m)` | three `Int64` | `Float64` | the nearest float to `s * m * 2^e`, and `nan` when `s` is 0; by name in any order or by position; see [FloatingPoint.md](FloatingPoint.md) |
 
-Built into `Bytes` and arrays, and called on a value:
+Built into arrays, of which `Bytes` is one, and called on a value:
 
 | Function         | On                    | Result   | Does                                                        |
 | ---------------- | --------------------- | -------- | ----------------------------------------------------------- |
-| `x.count`        | `Bytes` or `[T]` | `Int64`  | the number of bytes or elements                             |
-| `x.sliced(a, b)`  | `Bytes` or `[T]` | the same | a new sequence of elements `a` up to but not including `b`; a `b` below zero counts from the end, `x.count + b` |
-| `x[r]`           | `Bytes` or `[T]` | the same | with `r` a `Range<Int64>`: `x.sliced(a, b)` for `a ..< b`, and `x.sliced(a, b + 1)` for `a ... b`; a start of `Int64::min` is 0, and an end through `Int64::max` is `x.count`, so `x[a...]` is `x.sliced(a, x.count)` and `x[..<b]` is `x.sliced(0, b)`; a `b` below zero counts from the end, so `x[a...-n]` is `x[a...x.count - n]` |
+| `x.count`        | `[T]`            | `Int64`  | the number of elements                                      |
+| `x.sliced(a, b)`  | `[T]`            | the same | a new sequence of elements `a` up to but not including `b`; a `b` below zero counts from the end, `x.count + b` |
+| `x[r]`           | `[T]`            | the same | with `r` a `Range<Int64>`: `x.sliced(a, b)` for `a ..< b`, and `x.sliced(a, b + 1)` for `a ... b`; a start of `Int64::min` is 0, and an end through `Int64::max` is `x.count`, so `x[a...]` is `x.sliced(a, x.count)` and `x[..<b]` is `x.sliced(0, b)`; a `b` below zero counts from the end, so `x[a...-n]` is `x[a...x.count - n]` |
 | `xs.push(x)`     | `[T]`            | nothing  | adds `x` at the end of `xs`; also several, `xs.push(x, ...ys)` |
 | `xs.pop()`       | `[T]`            | `T`      | removes the last element of `xs` and returns it             |
+| `xs.shift()`     | `[T]`            | `T`      | removes the first element of `xs` and returns it            |
 
 Another name for one of these types converts as the type does: with
 `typealias Real = F64`, `Real(1)` is `F64(1)`.
@@ -2170,26 +2170,26 @@ the first element that settles them, and `lazy`, which asks for nothing.
 
 A name in the past tense gives a new value; the same name in the present
 tense, a command, changes what it is asked of, in place, and is called only
-on a `var`. `map`, `filter`, `flatMap`, `zip` and `prefix` give a new value
+on a `var`. A command gives nothing, but for `pop`, `shift` and `pick`, which
+give the element they take out, and a new value that is not used is an error.
+`map`, `filter`, `flatMap`, `zip` and `prefix` give a new value
 too. Arrays, `Bytes` and `Text` have functions of their own, and a sequence
 of `Equatable`, of `Joinable` or of `Comparable` elements more, from extensions of
 `Sequence` with [bounds](#traits):
 
 | Function                | Of                 | Result      | Is                                         |
 | ----------------------- | ------------------ | ----------- | ------------------------------------------ |
-| `s.reversed()` `s.sorted(by: f)` | `Bytes`, `Text`    | the same type | as for any sequence; a Text by characters  |
-| `s.reverse()` `s.sort(by: f)` | `[T]`, `Bytes`, `Text` |             | the same as `reversed` and `sorted`, in place |
-| `s.slice(a, b)`         | `[T]`, `Bytes`, `Text` |         | leaves only the elements `sliced` gives, in place |
-| `xs.shift()`            | `[T]`              | `T`         | takes the first element out and gives it; traps if there is none |
+| `s.reverse()` `s.sort(by: f)` | `[T]`         |             | the same as `reversed` and `sorted`, in place |
+| `s.slice(a, b)`         | `[T]`, `Text`      |             | leaves only the elements `sliced` gives, in place |
 | `xs.pick(using: r)`     | `[T]`, a set, a map | `T?`       | takes the element that `picked` gives out  |
-| `s.trim()` `s.escape()` `s.unescape()` | `Bytes`, `Text` | nothing; a `Bool` of `unescape` | the same as `trimmed`, `escaped` and `unescaped`, in place; for the rest of a Text's see [Text.md](Text.md#changing-in-place) |
-| `s.sorted()`            | `Sequence<T>`, `T:Comparable` | `[T]`; `Bytes`, `Text` | the elements from the least up: `sorted(by: { $0 < $1 })` |
-| `s.sort()`              | `[T]`, `T:Comparable`; `Bytes`, `Text` |      | the same, in place                         |
+| `s.trim()` `s.escape()` | `Bytes`, `Text`    |             | the same as `trimmed` and `escaped`, in place; for the rest of a Text's see [Text.md](Text.md#changing-in-place) |
+| `s.sorted()`            | `Sequence<T>`, `T:Comparable` | `[T]`       | the elements from the least up: `sorted(by: { $0 < $1 })` |
+| `s.sort()`              | `[T]`, `T:Comparable` |          | the same, in place                         |
 | `s.min` `s.max`         | `Sequence<T>`, `T:Comparable` | `T?` | the first of the least or the greatest elements; `nil` if there are none |
 | `s.splitted(separator: sep)` | `Bytes`, `Text`    | `[Bytes]`, `[Text]` | the pieces between each `sep`, one more than there are separators |
 | `xs.splitted(separator: x)` | `Sequence<T>`, `T:Equatable` | `[[T]]` | the pieces between each element equal to `x` |
 | `parts.joined(separator: sep)` | `Sequence<T>`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two |
-| `xs.splice(start, n, items...)` | `[T]`         | `[T]`       | takes `n` elements from `start` out, puts `items` in their place, in place, and gives those it took; traps as `xs.sliced(start, start + n)` does |
+| `xs.splice(start, n, items...)` | `[T]`      |             | takes `n` elements from `start` out and puts `items` in their place, in place; traps as `xs.sliced(start, start + n)` does |
 | `xs.unshift(items...)`  | `[T]`              |             | puts `items` before the first element, in place |
 | `xs.indexOf(x)` `xs.lastIndexOf(x)` | `[T]`, `T:Equatable` | `Int64?` | the index of the first or the last element equal to `x`; `nil` if none is |
 | `xs.includes(x)`        | `[T]`, `T:Equatable` | `Bool`    | whether an element is equal to `x`         |
@@ -2370,9 +2370,9 @@ each at most once, in the order they were first put in.
 | `[:]`, `Set<T>()`    | `[T:]`    | a new empty set; for `[:]` the context must say so |
 | `s.count`            | `Int64`   | the number of elements                            |
 | `s.has(x)`           | `Bool`    | whether `x` is an element                         |
-| `s.push(x)`          | `Bool`    | puts `x` in; `true` if it was not there           |
-| `s.insert(x)`        | `Bool`    | the same as `s.push(x)`                           |
-| `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
+| `s.push(x)`          |           | puts `x` in, if it is not there; several too      |
+| `s.insert(x)`        |           | the same as `s.push(x)`                           |
+| `s.remove(x)`        |           | takes `x` out, if it is there                     |
 | `s.pushed(xs...)`    | `[T:]`    | a new set with `xs` in; also `s.inserted(xs...)`  |
 | `s.removed(x)`       | `[T:]`    | a new set without `x`                             |
 | `s.pick()`           | `T?`      | takes one out, chosen at random, and gives it     |
@@ -2440,7 +2440,7 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
 | `m[k] = v`         |               | sets the value of `k`, adding the key if it is new          |
 | `m.count`          | `Int64`       | the number of keys                                          |
 | `m.has(k)`         | `Bool`        | whether `m` has the key                                     |
-| `m.remove(k)`      | `Bool`        | takes the key out; whether it was there                     |
+| `m.remove(k)`      |               | takes the key out, if it is there                           |
 | `m.removed(k)`     | `[K:V]`       | a new map without the key                                   |
 | `m.pick()`         | `(key:K, value:V)?` | takes an entry out, chosen at random, and gives it    |
 | `m.keys()`         | `[K:]`   | a new set of the keys, in their order                       |
@@ -2529,15 +2529,17 @@ means its own within that file.
 
 ### Functions of `Bytes`
 
-These work on bytes, and those of a `Text` are under [Texts](#texts): nothing
+`Bytes` is `[Byte]`, and has [what every array has](#built-in-functions) and these
+besides. They work on bytes, and those of a `Text` are under [Texts](#texts): nothing
 here knows about UTF-8 or about upper and lower case.
 
 | Function                | Result         | Does                                                        |
 | ----------------------- | -------------- | ----------------------------------------------------------- |
 | `s.startsWith(part)`    | `Bool`         | whether `s` begins with `part`                              |
 | `s.endsWith(part)`      | `Bool`         | whether `s` ends with `part`                                |
-| `s.find(part)`          | `I64?`         | the index where `part` first appears in `s`                 |
-| `s.findFrom(part, i)`   | `I64?`         | the same, looking only at index `i` and after               |
+| `s.includes(part)`      | `Bool`         | whether `part`, Bytes or a `Byte`, is anywhere in `s`       |
+| `s.indexOf(part)` `s.lastIndexOf(part)` | `I64?` | the index where `part` first or last appears in `s` |
+| `s.indexOf(part, from: i)` | `I64?`      | the same as `indexOf`, looking only at index `i` and after  |
 | `s.splitted(separator: sep)` | `[Bytes]` | the pieces of `s` between each `sep`              |
 | `s.lines()`             | `[Bytes]`      | the lines of `s`, without their line ends                   |
 | `parts.joined(separator: sep)` | `Bytes` | `parts` one after another with `sep` between them     |
@@ -2548,8 +2550,6 @@ here knows about UTF-8 or about upper and lower case.
 | `Bytes(hex: s)` `Bytes::fromHex(s)` | `Bytes?` | the Bytes that `s` is the hex of, its digits in either case; `nil` if it is not an even number of hex digits |
 | `s.toPercent(keep: k)` | `Bytes` | `s` percent-encoded: letters, digits, `-`, `.`, `_`, `~` and the bytes of `k` as they are, every other byte `%` and two hex digits in upper case; `k` is `''` if left out |
 | `Bytes(percent: s)` `Bytes::fromPercent(s)` | `Bytes?` | the Bytes that `s` percent-encodes, each `%` and two hex digits the byte they are; `nil` if a `%` lacks its two digits |
-| `s.reversed()` `s.sorted(by: f)` | `Bytes` | the bytes the last first, or in the order `f` says |
-| `s.sorted()`            | `Bytes`        | the bytes from the least up                                 |
 | `s.escaped()`            | `Bytes` | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\xNN` in lower-case hex for every other byte that is not |
 | `s.unescaped()`          | `Bytes?` | the Bytes a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
 | `s.toText()` `Text(s)`  | `Text`         | `s`, which must be ASCII: a byte past `~`, 0x7e, traps      |

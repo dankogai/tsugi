@@ -77,12 +77,22 @@ export let cellOf(box:Value):Value^ {
 // A new array of the program, of `xs`.
 let listOf(xs:[Value]):Value { .function(.list(List^(xs))) }
 
-// The array `v` is.
+// The array `v` is. Bytes are an array too, a `[Byte]`, held as they are
+// until they are changed: what they are then is made here, and is no part
+// of `v`.
 let listIn(v:Value):List^ {
   match v {
     .function(.list(l)) => l,
+    .bytes(b) => unpacked(b),
     _ => bad('an array'),
   }
+}
+
+// The array of the bytes `b`, a new one.
+let unpacked(b:Bytes):List^ {
+  let c = List^()
+  for x in b { c^.xs.push(intValue(I64(x))) }
+  c
 }
 
 // The elements of the array `v`, all at once: for what only reads them.
@@ -476,6 +486,7 @@ let float32Of(v:Value):F32 {
 export let bytesOf(v:Value):Bytes {
   match v {
     .bytes(b) => b,
+    .function(.list(l)) => l^.xs.map { Byte(intOf($0)) },
     _ => bad('Bytes'),
   }
 }
@@ -716,6 +727,9 @@ export struct Callee {
   // For a function of core's maps that the machine carries out itself
   // when it can: one of those below, or else 0.
   .native:I64 = 0,
+  // For what every array has by a trait, what Bytes has by it instead, or
+  // else ''.
+  .ofBytes:Bytes = '',
 }
 
 // The extensions of a trait's function found so far, by type head.
@@ -750,13 +764,21 @@ let hashOf(v:Value, t:ast.Type):I64? {
     .sizedTy(bits: bits) => if bits < 64 { .some(intOf(v)) } else { nil },
     .byteTy => .some(intOf(v)),
     .boolTy => .some(if boolOf(v) { 1 } else { 0 }),
-    .bytesTy => {
+    .arrayTy(.byteTy) => {
       let b = bytesOf(v)
       var h = 0x65f94e7242111192
       for c in b { h = (h &+ I64(c)) &* 0x100000001b3 }
       .some(h)
     }
     _ => nil,
+  }
+}
+
+// Whether `a`, a key of a map, is `key`, which the machine can hash.
+let keyIs(a:Value, key:Value):Bool {
+  match a {
+    .function(_) => Value.bytes(bytesOf(a)) == key,
+    _ => a == key,
   }
 }
 
@@ -784,6 +806,8 @@ export struct Machine {
   .callees:[Bytes:Callee] = [:],
   // The functions that calls have looked up, by the `place` of each call.
   .calleeAt:[Callee] = [],
+  // The Bytes written out in the program that have been come to.
+  .literals:[Bytes:Value] = [:],
   // Where a field of a struct is, by the struct's name and the field's.
   .places:[Bytes:[Bytes:I64]] = [:],
   // The Worlds that the program being run has made, by their handles: the
@@ -1043,6 +1067,11 @@ export extend Machine {
     args:[Value],
     back:Place? = nil,
   ) {
+    if c.ofBytes != '' && ast.kind(ast.opened(targs[0])) == 'byte' {
+      let own = .callees[c.ofBytes] ?? .callee(c.ofBytes)
+      .callWith(own, targs.sliced(1, targs.count), args, back)
+      return
+    }
     // A trait's function is whichever extension fits the type `Self` is.
     if let method = c.sig.method {
       let mine = ast.opened(targs[0])
@@ -1101,8 +1130,8 @@ export extend Machine {
   // head `head` has.
   let .implOf(c:Callee, method:check.Method, head:Bytes):check.ImplInfo {
     if let known = c.impls^.found[head] { return known }
-    let key = check.implKey(method.forTrait, head)
-    let found = .info.impls[key] ?? bad('the extension ' ++ key)
+    let found = check.implOf(.info, method.forTrait, head) ??
+      bad('the extension of ' ++ head)
     c.impls^.found[head] = found
     found
   }
@@ -1111,7 +1140,11 @@ export extend Machine {
   // checked, the first time it is called.
   var .callee(name:Bytes):Callee {
     let sig = .info.fns[name] ?? bad('the function ' ++ name)
-    var c = Callee { name: name, sig: sig }
+    var c = Callee {
+      name: name,
+      sig: sig,
+      ofBytes: check.bytesOwn(.info, name, [.byteTy]) ?? '',
+    }
     let ofTrait = match sig.method {
       .some(_) => true,
       nil => false,
@@ -1157,6 +1190,11 @@ export extend Machine {
     } else {
       Place(.none(m))
     }
+    // Bytes that were changed are held as an array, and are a key as Bytes.
+    var args = args
+    if ast.isBytes(ast.opened(targs[0])) && what != placeEntry {
+      args[1] = .bytes(bytesOf(args[1]))
+    }
     let fields = fieldsOf(m)
     let slots = listIn(fields[slotsField])
     let n = slots^.xs.count
@@ -1176,7 +1214,7 @@ export extend Machine {
       // Its keys are looked through instead.
       var i = 0
       while i < keys^.xs.count {
-        if boolOf(live^.xs[i]) && keys^.xs[i] == args[1] {
+        if boolOf(live^.xs[i]) && keyIs(keys^.xs[i], args[1]) {
           e = i
           break
         }
@@ -1185,7 +1223,7 @@ export extend Machine {
     } else {
       e = intOf(slots^.xs[s])
       while e >= 0 {
-        if boolOf(live^.xs[e]) && keys^.xs[e] == args[1] { break }
+        if boolOf(live^.xs[e]) && keyIs(keys^.xs[e], args[1]) { break }
         s = (s + 1) & (n - 1)
         e = intOf(slots^.xs[s])
       }
@@ -1293,7 +1331,6 @@ export extend Machine {
       .intTy => t,
       .floatTy => t,
       .boolTy => t,
-      .bytesTy => t,
       _ => substIn(t, f),
     }
   }
@@ -1336,8 +1373,13 @@ export extend Machine {
       .intExpr(text) => .some(intValue(literal(text))),
       .boolExpr(value) => .some(boolValue(value)),
       .floatExpr(bits, bits32) => .some(.floatLiteral(e, f, bits, bits32)),
-      // A new one each time, as a literal is in a compiled program.
-      .strExpr(value) => .some(.bytes(value.sliced(0, value.count))),
+      // The same Bytes each time, and wherever the same are written, as in
+      // a compiled program.
+      .strExpr(value) => {
+        if let known = .literals[value] { return .some(known) }
+        .literals[value] = .bytes(value)
+        .some(.bytes(value))
+      }
       .typeNameExpr(of) => {
         .some(.bytes(ast.showType(substIn(of, f))))
       }
@@ -1560,14 +1602,13 @@ export extend Machine {
       .intTy => true,
       .boolTy => true,
       .floatTy => true,
-      .bytesTy => true,
-      _ => false,
+      _ => ast.isBytes(t),
     }
     if plain { return false }
     if f.given(parts[i]) { return !ast.stillFrom(parts, i + 1) }
     let fns = .info.fns
     let changing = { (d:Bytes):Bool in
-      if d == '%push' || d == '%pop' { return true }
+      if d == '%push' || d == '%pop' || d == '%shift' { return true }
       if let sig = fns[d] { sig.changes } else { false }
     }
     !ast.quietFrom(parts, i + 1, changing)
@@ -1998,15 +2039,6 @@ export extend Machine {
         raise('cannot make an array of ' ++ n.toText().bytes)
       }
       .todo.push(Task.fill(given[1], 0, n))
-    } else if d == 'bytes' {
-      var out:[Byte] = []
-      let l = listIn(given[0])
-      for i in 0 ..< l^.xs.count {
-        let n = intOf(l^.xs[i])
-        if n < 0 || n > 255 { raise(notByte(n)) }
-        out.push(Byte(n))
-      }
-      .give(.bytes(bytes(out)))
     } else {
       .lendAll(lending(f, args, 0, given))
       .callWith(.calleeOf(e, d), substAllIn(targs, f), given)
@@ -2122,7 +2154,7 @@ export extend Machine {
     let single = conv == 'Float32'
     let source = .typeOf(args[0], f)
     let from = ast.kind(source)
-    if args.count == 3 || from == 'bytes' {
+    if args.count == 3 || ast.isBytes(source) {
       let name = if args.count == 3 { 'compose' } else { 'parse' }
       let full = 'core.' ++ name ++ if single { '32' } else { '' }
       .todo.push(Task.bitsToFloat(single))
@@ -2229,18 +2261,19 @@ export extend Machine {
       return .some(boolValue(if op == '===' { same } else { !same }))
     }
     let k = ast.kind(lt)
+    let bytes = ast.isBytes(lt)
     if k == 'vec' { return .some(vecBinary(op, lt, l, r)) }
     let equality = op == '==' || op == '!='
     let ordering = op == '>' || op == '<' || op == '<=' || op == '>='
     let simple = wide(lt) || k == 'float' || k == 'float32' ||
-      (equality && (k == 'bool' || k == 'bytes'))
+      (equality && (k == 'bool' || bytes))
     if (equality || ordering) && !simple { return nil }
+    if bytes { return .some(.bool((bytesOf(l) == bytesOf(r)) == (op == '=='))) }
     .some(match l {
       .int(a) => intBinary(op, lt, a, intOf(r)),
       .float(a) => floatBinary(op, a, floatOf(r)),
       .float32(a) => float32Binary(op, a, float32Of(r)),
       .bool(a) => .bool((a == boolOf(r)) == (op == '==')),
-      .bytes(a) => .bool((a == bytesOf(r)) == (op == '==')),
       _ => bad('operands of ' ++ op),
     })
   }
@@ -2270,7 +2303,10 @@ export extend Machine {
         let b = float32Of(r)
         floatBits32(a) == floatBits32(b) || (a != a && b != b)
       }
-      .bytes(a) => a === bytesOf(r),
+      .bytes(a) => match r {
+        .bytes(b) => a === b,
+        _ => false,
+      },
       .record(of, a) => {
         // A BigInt is a number, whatever it is made of.
         if of == 'core.BigInt' { bigOf(l) == bigOf(r) } else {
@@ -2343,8 +2379,10 @@ export extend Machine {
   // Whether the call of `d`, which `e` is, changes its first argument:
   // `push` and `pop` of an array, and a function declared `var .name`.
   var .changes(e:ast.Expr, d:Bytes):Bool {
-    if d.startsWith('%') { return d == '%push' || d == '%pop' }
-    if d == 'array' || d == 'bytes' { return false }
+    if d.startsWith('%') { 
+      return d == '%push' || d == '%pop' || d == '%shift'
+    }
+    if d == 'array' { return false }
     .calleeOf(e, d).sig.changes
   }
 
@@ -2366,6 +2404,10 @@ export extend Machine {
       let l = listIn(mine)
       if l^.xs.count == 0 { raise('pop from an empty array') }
       .give(l^.xs.pop())
+    } else if d == '%shift' {
+      let l = listIn(mine)
+      if l^.xs.count == 0 { raise('shift from an empty array') }
+      .give(l^.xs.shift())
     } else {
       let args = [mine] ++ given
       .callWith(.calleeOf(e, d), substAllIn(targs, f), args, .some(p))
@@ -2506,6 +2548,10 @@ export extend Machine {
             .put(at, v)
           }
         }
+        .bytes(b) => {
+          v = .function(.list(unpacked(b)))
+          .put(at, v)
+        }
         _ => {}
       }
       if k == p.ways.count { return v }
@@ -2530,8 +2576,7 @@ export extend Machine {
   var .toward(whole:Value, w:Way):Value {
     match w {
       .element(n) => {
-        let l = listIn(whole)
-        l^.xs[elementAt(n, l^.xs.count)]
+        ast.sure(indexed(whole, intValue(n)))
       }
       .field(e, name) => {
         match whole {
@@ -2575,7 +2620,9 @@ export extend Machine {
         .element(n) => {
           let l = listIn(whole)
           let at = elementAt(n, l^.xs.count)
-          if !l^.shared && l^.lent == 0 {
+          // What Bytes give is new, and is not where they were.
+          let packed = match whole { .bytes(_) => true, _ => false }
+          if !packed && !l^.shared && l^.lent == 0 {
             l^.xs[at] = part
             return
           }

@@ -1,0 +1,25 @@
+// The arrays in an array that is made of others are values of their own,
+// however it was made: `++`, `++=` and a slice.
+let main() {
+  var a = [[1]]
+  let b = a ++ [[2]]
+  a[0][0] = 9
+  say(b)
+  var c = [[1]]
+  c ++= a
+  c[1][0] = 7
+  say(a, c)
+  let d = [5]
+  let e = [d]
+  var f = e ++ e
+  f[0][0] = 6
+  say(d, e, f)
+  var g = [[1], [2], [3]]
+  let h = g[1...]
+  g[1][0] = 0
+  say(g, h)
+  var i = [[1]]
+  i ++= i
+  i[0][0] = 2
+  say(i)
+}

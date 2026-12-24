@@ -48,5 +48,5 @@ let main() {
   say(one.symmetricDifference([zero:, one:]))
   var s = one
   s.insert(one)
-  say(s, ' ', s.remove(zero), ' ', s)
+  say(s, ' ', s.has(zero), ' ', s.removed(zero))
 }

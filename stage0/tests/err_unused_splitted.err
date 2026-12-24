@@ -1,0 +1,1 @@
+err_unused_splitted.tsugi:1:14: error: `splitted` gives a new value, which is not used

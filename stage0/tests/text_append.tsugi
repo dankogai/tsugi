@@ -1,0 +1,43 @@
+var top = Text('t')
+struct W { .out:Text }
+extend W { var .add(t:Text) { .out ++= t } }
+extend Text { var .twice() { let me = self; .slice(0, 0); .padEnd(1, with: me); .repeat(2) } }
+let pick(var s:Text):Text { s ++= Text('!'); Text('p') }
+let grow():Text { top ++= Text('g'); Text('G') }
+let both(var a:Text, b:Text) { a ++= b; a ++= b }
+var s = Text('ab')
+let t = s
+s ++= Text('c')
+say(s, ' ', t)
+let b = s.bytes
+s ++= Text('d'); say(s, ' ', b)
+s ++= s; say(s)
+s ++= pick(var s); say(s)
+top ++= grow(); say(top)
+top ++= Text('x') ++ top; say(top)
+let f = { s ++= Text('f') }
+f(); f(); say(s)
+var w = W(Text('w')); let v = w; w.add(Text('1')); w.add(s); say(w, v)
+var q = Text('q'); q.twice(); q.twice(); say(q)
+both(var q, q); say(q)
+var parts:[Text] = []
+var line = Text('')
+for i in 0 ..< 4 { line ++= i.toText(); parts.push(line) }
+say(parts, line)
+for c in line { line ++= Text([c]) }
+say(line)
+var m = [Text('k'): line]
+line ++= Text('z'); say(m, line)
+let g(x:Text):Text { var y = x; y ++= Text('y'); y ++= x; y }
+say(g(line), line, g(Text('e')))
+var o:Text? = nil
+o = .some(line); line ++= Text('o'); say(o ?? Text(''), line)
+let lit() { var a = Text('lit'); a ++= Text('+'); say(a) }
+lit(); lit()
+var e = Text('e')
+e ++= Text::fromUTF8('\xcc\x81') ?? Text('?')
+say(e.count, ' ', e == Text('e'), ' ', e.escaped())
+// Long enough that adding a copy each time would take minutes.
+var long = Text('')
+for _ in 0 ..< 1000000 { long ++= Text('x') }
+say(long.bytes.count)

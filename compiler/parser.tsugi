@@ -2469,12 +2469,38 @@ extend Parser {
 
   // The type an extension is of, `Type<T: Bound>`. Its arguments are the
   // extension's own type parameters, so that it covers the type whatever
-  // its arguments are.
+  // its arguments are. `[T]` is `Array<T>` and `[T:]` is `Set<T>`; but
+  // `[Byte]`, as `Array<Byte>`, is the one type `Bytes`.
   var .extended():(tparams:[ast.TypeParam], target:ast.TypeExpr) {
     let targetPos = .tok().pos
-    let q = .qualifier()
-    let name = .expect(.upper, 'a type name').text
-    let tparams = .typeParams()
+    let listed = .accept('[')
+    let q = if listed { nil } else { .qualifier() }
+    var name = if listed { 'Array' } else {
+      .expect(.upper, 'a type name').text
+    }
+    var tparams:[ast.TypeParam] = []
+    if listed {
+      let t = .declared('a type parameter name')
+      tparams = [ast.TypeParam { name: t.text, pos: t.pos, bounds: [] }]
+      if .accept(':') {
+        name = 'Set'
+        if .tok().kind == .upper {
+          ast.fail(
+            .tok().pos,
+            'a map or a bound is written with the name of the type here: ' ++
+              '`Dict<K, V>`, `Array<T:Bound>`',
+          )
+        }
+      }
+      .op(']')
+    } else {
+      tparams = .typeParams()
+    }
+    if name == 'Array' && q == nil && tparams.count == 1 &&
+      tparams[0].name == 'Byte' && tparams[0].bounds.count == 0 {
+      name = 'Bytes'
+      tparams = []
+    }
     var args:[ast.TypeExpr] = []
     for p in tparams { args.push(.namedType(pos: p.pos, name: p.name)) }
     let target:ast.TypeExpr = .namedType(
@@ -2482,6 +2508,7 @@ extend Parser {
       name: name,
       mod: q,
       args: args,
+      std: listed && name == 'Set',
     )
     (tparams: tparams, target: target)
   }
@@ -4826,7 +4853,9 @@ extend Parser {
         continue
       } else if .isKw('let') || .isKw('var') {
         let kw = .next()
-        if (.tok().kind == .upper || .atQualified()) && !.atParts(0) {
+        let typed = .tok().kind == .upper || .atQualified() ||
+          (.isOp('[') && .toks[.i + 1].kind == .upper)
+        if typed && !.atParts(0) {
           .program.impls.push(.memberDecl(kw, exported))
         } else if .called(.i) && kw.text == 'let' {
           let f = .fnRest('fn')

@@ -1,0 +1,1 @@
+let main() { /a/.replace(Text('a'), with: Text('b')); say(1) }

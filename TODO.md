@@ -52,9 +52,9 @@ golden tests there. What is left before stage0 can go:
   of a trait, one `extend` for several traits, and two traits that ask
   one type for the same name in different ways.
 - More of [constructors](documents/struct.md#constructors): a variadic one.
-- More of extensions: `array(n, f)` and `bytes(xs)` as functions of their
-  types, an extension for one instance of a generic
-  type (`Array<Bytes>`).
+- More of extensions: `array(n, f)` as a function of its type, and an
+  extension for one instance of a generic type, `[Bytes]`, as there is for
+  `[Byte]`.
 - Trait values, where the extension is chosen at run time.
 - More of `Text`: a literal for a `Character`, and a way of keeping where a
   character is, so that `s[n]` need not walk.

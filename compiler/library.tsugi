@@ -6782,12 +6782,38 @@ ion
 
   // The type an extension is of, `Type<T: Bound>`. Its arguments are the
   // extension\'s own type parameters, so that it covers the type whatever
-  // its arguments are.
+  // its arguments are. `[T]` is `Array<T>` and `[T:]` is `Set<T>`; but
+  // `[Byte]`, as `Array<Byte>`, is the one type `Bytes`.
   var .extended():(tparams:[ast.TypeParam], target:ast.TypeExpr) {
     let targetPos = .tok().pos
-    let q = .qualifier()
-    let name = .expect(.upper, \'a type name\').text
-    let tparams = .typeParams()
+    let listed = .accept(\'[\')
+    let q = if listed { nil } else { .qualifier() }
+    var name = if listed { \'Array\' } else {
+      .expect(.upper, \'a type name\').text
+    }
+    var tparams:[ast.TypeParam] = []
+    if listed {
+      let t = .declared(\'a type parameter name\')
+      tparams = [ast.TypeParam { name: t.text, pos: t.pos, bounds: [] }]
+      if .accept(\':\') {
+        name = \'Set\'
+        if .tok().kind == .upper {
+          ast.fail(
+            .tok().pos,
+            \'a map or a bound is written with the name of the type here: \' ++
+              \'`Dict<K, V>`, `Array<T:Bound>`\',
+          )
+        }
+      }
+      .op(\']\')
+    } else {
+      tparams = .typeParams()
+    }
+    if name == \'Array\' && q == nil && tparams.count == 1 &&
+      tparams[0].name == \'Byte\' && tparams[0].bounds.count == 0 {
+      name = \'Bytes\'
+      tparams = []
+    }
     var args:[ast.TypeExpr] = []
     for p in tparams { args.push(.namedType(pos: p.pos, name: p.name)) }
     let target:ast.TypeExpr = .namedType(
@@ -6795,6 +6821,7 @@ ion
       name: name,
       mod: q,
       args: args,
+      std: listed && name == \'Set\',
     )
     (tparams: tparams, target: target)
   }
@@ -9159,7 +9186,9 @@ prefix) {
         continue
       } else if .isKw(\'let\') || .isKw(\'var\') {
         let kw = .next()
-        if (.tok().kind == .upper || .atQualified()) && !.atParts(0) {
+        let typed = .tok().kind == .upper || .atQualified() ||
+          (.isOp(\'[\') && .toks[.i + 1].kind == .upper)
+        if typed && !.atParts(0) {
           .program.impls.push(.memberDecl(kw, exported))
         } else if .called(.i) && kw.text == \'let\' {
           let f = .fnRest(\'fn\')
@@ -10317,12 +10346,27 @@ let fullName(mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos):Bytes {
   ast.bare(mod, name)
 }
 
-let typeParams(tparams:[ast.TypeParam], info:Info, mod:ast.Module):[Bytes] {
+// `extending`: they are of an extension, which gives its type no arguments.
+let typeParams(
+  tparams:[ast.TypeParam],
+  info:Info,
+  mod:ast.Module,
+  extending:Bool = false,
+):[Bytes] {
   var names:[Bytes] = []
   for p in tparams {
     if ast.has(builtinTypes, p.name) ||
       isType(info, ast.bare(mod, p.name)) {
-      ast.fail(p.pos, \'type parameter `\' ++ p.name ++ \'` shadows a type\')
+      ast.fail(
+        p.pos,
+        if extending {
+          \'`\' ++ p.name ++ \'` is a type, and an extension is of its type \' \
+++
+            \'whatever the arguments are: write a name of your own, as `T`\'
+        } else {
+          \'type parameter `\' ++ p.name ++ \'` shadows a type\'
+        },
+      )
     }
     if ast.has(names, p.name) {
       ast.fail(p.pos, \'type parameter `\' ++ p.name ++ \'` is defined twice\')
@@ -10726,6 +10770,8 @@ let anewOf:[Bytes:Bytes] = [
   \'escape\': \'escaped\',
   \'unescape\': \'unescaped\',
   \'repeat\': \'repeated\',
+  \'replace\': \'replaced\',
+  \'replaceAll\': \'replacedAll\',
 ]
 
 // What a message says of it, `called` being the function that changes.
@@ -10772,6 +10818,14 @@ let gives(info:Info, e:ast.Expr) {
   )
 }
 
+// What else gives a new value and does nothing beside, of core\'s: no name
+// here is one that changes a value.
+let freshOf = [
+  \'splitted\', \'joined\', \'filter\', \'prefix\', \'prefixWhile\', \'zip\', \
+\'union\',
+  \'intersection\', \'difference\', \'symmetricDifference\',
+]
+
 // What a message says of a function that makes anew, `called`, where nothing
 // takes what it gives: what changes the value itself, if its type has it.
 // nil where it is no such function.
@@ -10787,6 +10841,12 @@ let unused(info:Info, called:Bytes, on:ast.Type):Bytes? {
   if cut < 0 { return nil }
   let named = full.sliced(cut + 2, full.count)
   let m = named == \'sortedBy\' ? \'sorted\' : named
+  let of = full.sliced(0, cut)
+  if (ast.has(freshOf, m) &&
+    (of == \'Array\' || of == \'Bytes\' || of.startsWith(\'core.\'))) ||
+    (of == \'core.RegExp\' && m.startsWith(\'replace\')) {
+    return \'`\' ++ m ++ \'` gives a new value, which is not used\'
+  }
   if let sig = info.fns[full] { if sig.changes { return nil } }
   for (now, made) in anewOf {
     if made != m { continue }
@@ -12290,7 +12350,7 @@ let declareImpl(
   d:ast.ImplDecl,
   var refines:[Refines],
 ) {
-  let tparams = typeParams(d.tparams, info, d.mod)
+  let tparams = typeParams(d.tparams, info, d.mod, true)
   let bounds = boundsOf(d.tparams, info, d.mod)
   let target = resolveType(info, d.mod, tparams, d.target)
   let head = ast.typeHead(target) ?? ast.failAs(

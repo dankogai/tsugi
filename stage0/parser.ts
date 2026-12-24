@@ -1957,17 +1957,44 @@ export function parse(
 
   // The type an extension is of, `Type<T: Bound>`. Its arguments are the
   // extension's own type parameters, so that it covers the type whatever
-  // its arguments are.
+  // its arguments are. `[T]` is `Array<T>` and `[T:]` is `Set<T>`; but
+  // `[Byte]`, as `Array<Byte>`, is the one type `Bytes`.
   function extended(): { tparams: TypeParam[]; target: TypeExpr } {
     const targetPos = toks[i].pos;
-    const q = qualifier();
-    const name = expect("upper", undefined, "a type name").text;
-    const tparams = typeParams();
+    const listed = accept("[");
+    const q = listed ? undefined : qualifier();
+    let name = listed
+      ? "Array"
+      : expect("upper", undefined, "a type name").text;
+    let tparams: TypeParam[];
+    if (listed) {
+      const t = declared("a type parameter name");
+      tparams = [{ name: t.text, pos: t.pos, bounds: [] }];
+      if (accept(":")) {
+        name = "Set";
+        if (at("upper")) {
+          fail(
+            toks[i].pos,
+            "a map or a bound is written with the name of the type here: " +
+              "`Dict<K, V>`, `Array<T:Bound>`",
+          );
+        }
+      }
+      op("]");
+    } else tparams = typeParams();
+    if (
+      name === "Array" && q === undefined && tparams.length === 1 &&
+      tparams[0].name === "Byte" && tparams[0].bounds.length === 0
+    ) {
+      name = "Bytes";
+      tparams = [];
+    }
     const target: TypeExpr = {
       k: "name",
       pos: targetPos,
       name,
       mod: q,
+      std: listed && name === "Set" ? true : undefined,
       args: tparams.map((p): TypeExpr => ({
         k: "name",
         pos: p.pos,
@@ -4180,7 +4207,10 @@ export function parse(
       continue;
     } else if (at("kw", "let") || at("kw", "var")) {
       const kw = toks[i++];
-      if ((toks[i].k === "upper" || atQualified()) && !atParts(i)) {
+      if (
+        (toks[i].k === "upper" || atQualified() ||
+          (at("op", "[") && toks[i + 1].k === "upper")) && !atParts(i)
+      ) {
         program.impls.push(memberDecl(kw, exported));
       } else if (called(i) && kw.text === "let") {
         program.fns.push(access(fnRest("fn"), exported));

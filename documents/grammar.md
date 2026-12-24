@@ -391,10 +391,11 @@ See [trait.md](trait.md).
 ### Extensions
 
 ```ebnf
-extendDecl  = "extend" [ qualifier ] upperName [ typeParams ]
-              [ ":" traitRef ] "{" { [ "export" ] typeMember } "}" ;
-memberDecl  = ( "let" | "var" ) [ qualifier ] upperName [ typeParams ]
-              memberRest ;
+extendDecl  = "extend" extended [ ":" traitRef ]
+              "{" { [ "export" ] typeMember } "}" ;
+memberDecl  = ( "let" | "var" ) extended memberRest ;
+extended    = [ qualifier ] upperName [ typeParams ]
+            | "[" upperName [ ":" ] "]" ;
 typeMember  = [ "async" ] ( "let" | "var" ) memberRest ;
 memberRest  = "." label [ typeParams ] params [ ":" type ] block
             | "." label ":" type ( block | "=" expr end | accessors )

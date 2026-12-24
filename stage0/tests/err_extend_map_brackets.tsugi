@@ -1,0 +1,1 @@
+extend [K:V] { let .q():I64 { 1 } }

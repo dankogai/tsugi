@@ -1,0 +1,1 @@
+err_extend_map_brackets.tsugi:1:11: error: a map or a bound is written with the name of the type here: `Dict<K, V>`, `Array<T:Bound>`

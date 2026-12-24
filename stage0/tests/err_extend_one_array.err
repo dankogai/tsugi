@@ -1,0 +1,1 @@
+err_extend_one_array.tsugi:1:9: error: `I64` is a type, and an extension is of its type whatever the arguments are: write a name of your own, as `T`

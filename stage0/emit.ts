@@ -3294,13 +3294,19 @@ export function emit(program: Program, info: Info): string {
     // put at the end of the array it has, made its own if something else
     // holds it too. Where working out `x` may do anything, the array is lent
     // meanwhile, so that what changes the variable changes a copy; then the
-    // two are joined anew.
+    // two are joined anew. A Text is what its Bytes are: it is lent, and they
+    // are what is added to.
     function appended(target: Expr, value: Expr): string | undefined {
       if (target.k !== "var" && target.k !== "field") return undefined;
-      if (value.k !== "binary" || value.op !== "++") return undefined;
-      const l = value.l;
+      const text = value.k === "call" && value.direct === "core.Text::concat";
+      const [l, r] = value.k === "binary" && value.op === "++"
+        ? [value.l, value.r]
+        : text
+        ? value.args
+        : [];
+      if (l === undefined) return undefined;
       const t = typeOf(value);
-      if (t.k !== "array" || (l.k !== "var" && l.k !== "field")) {
+      if ((t.k !== "array" && !text) || (l.k !== "var" && l.k !== "field")) {
         return undefined;
       }
       const g = target.global;
@@ -3313,21 +3319,37 @@ export function emit(program: Program, info: Info): string {
           l.local !== target.local ||
           l.local === undefined || l.local === w.self || asked(l))
       ) return undefined;
-      const append = helper(t, "append");
+      const append = helper(text ? BYTES : t, "append");
       const place: Expr = { ...l, k: "var" } as Expr;
-      if (quiet(value.r)) {
-        return "(call " + append + " " + mutable(place) + " " +
-          expr(value.r) + ")";
+      const held = (e: Expr): Expr =>
+        !text ? e : {
+          k: "field",
+          pos: e.pos,
+          e,
+          name: "_bytes",
+          namePos: e.pos,
+          ty: BYTES,
+        };
+      if (quiet(r)) {
+        return "(call " + append + " " + mutable(held(place)) + " " +
+          expr(held(r)) + ")";
       }
       const b = temp(t);
       const x = temp(t);
-      const joined = "(call " + helper(t, "concat") + " " + get(b, t) + " " +
-        get(x, t) + ")";
+      const concat = text
+        ? fnRef("core.Text::concat", [], value.pos)
+        : helper(t, "concat");
+      const joined = "(call " + concat + " " + get(b, t) + " " + get(x, t) +
+        ")";
+      const more = text
+        ? "(struct.get " + heapType(t) + " " + fieldIndex(t, "_bytes") + " " +
+          get(x, t) + ")"
+        : get(x, t);
       return "(block (local.set " + b + " " + expr(place) + ")" +
-        mark(b, t, "add", 65536) + " (local.set " + x + " " + expr(value.r) +
+        mark(b, t, "add", 65536) + " (local.set " + x + " " + expr(r) +
         ")" + mark(b, t, "sub", 65536) + " (if (ref.eq " + get(b, t) + " " +
-        expr(place) + ") (then (call " + append + " " + mutable(place) + " " +
-        get(x, t) + ")) (else " +
+        expr(place) + ") (then (call " + append + " " +
+        mutable(held(place)) + " " + more + ")) (else " +
         (g !== undefined
           ? "(global.set $" + g + " " + joined + ")"
           : w.boxed.has(target.k === "var" ? target.local! : "")

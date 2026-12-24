@@ -1,1 +1,1 @@
-err_trait_special.tsugi:3:10: error: type parameter `I64` shadows a type
+err_trait_special.tsugi:3:10: error: `I64` is a type, and an extension is of its type whatever the arguments are: write a name of your own, as `T`

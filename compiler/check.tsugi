@@ -924,12 +924,26 @@ let fullName(mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos):Bytes {
   ast.bare(mod, name)
 }
 
-let typeParams(tparams:[ast.TypeParam], info:Info, mod:ast.Module):[Bytes] {
+// `extending`: they are of an extension, which gives its type no arguments.
+let typeParams(
+  tparams:[ast.TypeParam],
+  info:Info,
+  mod:ast.Module,
+  extending:Bool = false,
+):[Bytes] {
   var names:[Bytes] = []
   for p in tparams {
     if ast.has(builtinTypes, p.name) ||
       isType(info, ast.bare(mod, p.name)) {
-      ast.fail(p.pos, 'type parameter `' ++ p.name ++ '` shadows a type')
+      ast.fail(
+        p.pos,
+        if extending {
+          '`' ++ p.name ++ '` is a type, and an extension is of its type ' ++
+            'whatever the arguments are: write a name of your own, as `T`'
+        } else {
+          'type parameter `' ++ p.name ++ '` shadows a type'
+        },
+      )
     }
     if ast.has(names, p.name) {
       ast.fail(p.pos, 'type parameter `' ++ p.name ++ '` is defined twice')
@@ -1327,6 +1341,8 @@ let anewOf:[Bytes:Bytes] = [
   'escape': 'escaped',
   'unescape': 'unescaped',
   'repeat': 'repeated',
+  'replace': 'replaced',
+  'replaceAll': 'replacedAll',
 ]
 
 // What a message says of it, `called` being the function that changes.
@@ -1373,6 +1389,13 @@ let gives(info:Info, e:ast.Expr) {
   )
 }
 
+// What else gives a new value and does nothing beside, of core's: no name
+// here is one that changes a value.
+let freshOf = [
+  'splitted', 'joined', 'filter', 'prefix', 'prefixWhile', 'zip', 'union',
+  'intersection', 'difference', 'symmetricDifference',
+]
+
 // What a message says of a function that makes anew, `called`, where nothing
 // takes what it gives: what changes the value itself, if its type has it.
 // nil where it is no such function.
@@ -1388,6 +1411,12 @@ let unused(info:Info, called:Bytes, on:ast.Type):Bytes? {
   if cut < 0 { return nil }
   let named = full.sliced(cut + 2, full.count)
   let m = named == 'sortedBy' ? 'sorted' : named
+  let of = full.sliced(0, cut)
+  if (ast.has(freshOf, m) &&
+    (of == 'Array' || of == 'Bytes' || of.startsWith('core.'))) ||
+    (of == 'core.RegExp' && m.startsWith('replace')) {
+    return '`' ++ m ++ '` gives a new value, which is not used'
+  }
   if let sig = info.fns[full] { if sig.changes { return nil } }
   for (now, made) in anewOf {
     if made != m { continue }
@@ -2875,7 +2904,7 @@ let declareImpl(
   d:ast.ImplDecl,
   var refines:[Refines],
 ) {
-  let tparams = typeParams(d.tparams, info, d.mod)
+  let tparams = typeParams(d.tparams, info, d.mod, true)
   let bounds = boundsOf(d.tparams, info, d.mod)
   let target = resolveType(info, d.mod, tparams, d.target)
   let head = ast.typeHead(target) ?? ast.failAs(

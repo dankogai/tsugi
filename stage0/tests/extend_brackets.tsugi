@@ -1,0 +1,15 @@
+extend [Byte] { let .total():I64 { .reduce(0) { a, b in a + I64(b) } } }
+extend [T] { let .second:T? { .count > 1 ? .some(self[1]) : nil } }
+extend [T:] { let .one:Bool { .count == 1 } }
+extend Array<Byte> { let .twice():Bytes { self ++ self } }
+trait Named { let .named():Bytes }
+extend [T]:Named { let .named():Bytes { 'array' } }
+extend [T:]:Named { let .named():Bytes { 'set' } }
+extend [Byte]:Named { let .named():Bytes { 'bytes' } }
+let [T].third():T { self[2] }
+let [Byte]::empty:Bytes = ''
+let main() {
+  say('ab'.total(), 'ab'.second, [1, 2, 3].second, [1:].one, 'ab'.twice())
+  say([1].named(), ' ', [1:].named(), ' ', 'a'.named(), ' ', [1, 2, 3].third())
+  say(Bytes::empty.count)
+}

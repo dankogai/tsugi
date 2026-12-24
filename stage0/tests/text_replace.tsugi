@@ -1,0 +1,8 @@
+let main() {
+  var s = Text('foo boo')
+  let t = s
+  say(s.replaced(/o/, with: Text('0')), ' ', s.replacedAll(/o/, with: Text('0')))
+  s.replace(/(f)(o)/, with: Text('$2$1')); say(s, ' ', t)
+  s.replaceAll(/o+/, Text('')); say(s)
+  let c = s.replaced(/x/, with: Text('y')); say(c == s)
+}

@@ -1,0 +1,1 @@
+let main() { 'a b'.splitted(' '); say(1) }

@@ -2762,3 +2762,14 @@ Now it is another name of an array, and what every program did to get round it,
 to work out a `[Byte]` and call `bytes(xs)`, is gone, from the compiler too. On
 the way an old fault came to light that had nothing to do with bytes: the
 arrays inside an array joined to another were still shared with it.
+
+"Check what is left to do for 0.5.4" found no fault and five things to finish,
+and "fix all five", said Dan. `[Byte]` could be written wherever `Bytes` could
+but after `extend`; a filtered array could still be thrown away unseen; and a
+Text could be replaced in only by asking the `RegExp`. The fifth was the price
+of a Text that never changes: every `s ++= t` in a loop copied all of `s`. It
+is one value still, and no program can tell, but where nobody else has the old
+one the new is written after it.
+"The point is that Text must behave like a primitive like String of JS even
+though it is Sequence", said Dan. "How it is handled internally does not
+matter."

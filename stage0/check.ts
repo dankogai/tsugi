@@ -1189,7 +1189,13 @@ function noLoops(types: TypeDecl[], info: Info) {
   }
 }
 
-function typeParams(tparams: TypeParam[], info: Info, mod: Module): string[] {
+// `extending`: they are of an extension, which gives its type no arguments.
+function typeParams(
+  tparams: TypeParam[],
+  info: Info,
+  mod: Module,
+  extending = false,
+): string[] {
   const names: string[] = [];
   for (const p of tparams) {
     if (
@@ -1197,7 +1203,13 @@ function typeParams(tparams: TypeParam[], info: Info, mod: Module): string[] {
       info.adts.has(bare(mod, p.name)) ||
       info.aliases.has(bare(mod, p.name))
     ) {
-      fail(p.pos, "type parameter `" + p.name + "` shadows a type");
+      fail(
+        p.pos,
+        extending
+          ? "`" + p.name + "` is a type, and an extension is of its type " +
+            "whatever the arguments are: write a name of your own, as `T`"
+          : "type parameter `" + p.name + "` shadows a type",
+      );
     }
     if (names.includes(p.name)) {
       fail(p.pos, "type parameter `" + p.name + "` is defined twice");
@@ -1536,6 +1548,8 @@ const ANEW: Record<string, string> = {
   escape: "escaped",
   unescape: "unescaped",
   repeat: "repeated",
+  replace: "replaced",
+  replaceAll: "replacedAll",
 };
 // What a message says of it, `full` being the function that changes.
 function anew(info: Info, full: string): string {
@@ -1571,6 +1585,21 @@ function gives(info: Info, e: Expr) {
   );
 }
 
+// What else gives a new value and does nothing beside, of core's: no name
+// here is one that changes a value.
+const FRESH = [
+  "splitted",
+  "joined",
+  "filter",
+  "prefix",
+  "prefixWhile",
+  "zip",
+  "union",
+  "intersection",
+  "difference",
+  "symmetricDifference",
+];
+
 // What a message says of a function that makes anew, `full`, where nothing
 // takes what it gives: what changes the value itself, if its type has it.
 // `undefined` where it is no such function.
@@ -1580,6 +1609,12 @@ function unused(info: Info, full: string, on: Type): string | undefined {
   const cut = full.lastIndexOf("::");
   if (cut < 0) return undefined;
   const m = full.slice(cut + 2) === "sortedBy" ? "sorted" : full.slice(cut + 2);
+  const owner = full.slice(0, cut);
+  if (
+    FRESH.includes(m) &&
+      (owner === "Array" || owner === "Bytes" || owner.startsWith("core.")) ||
+    owner === "core.RegExp" && m.startsWith("replace")
+  ) return "`" + m + "` gives a new value, which is not used";
   const now = Object.keys(ANEW).find((k) => ANEW[k] === m);
   if (now === undefined || info.fns.get(full)?.changes) return undefined;
   const head = info.traits.has(full.slice(0, cut))
@@ -2533,7 +2568,7 @@ export function check(program: Program): Info {
       kept ??= derivable(info, impls.filter((x) => x.derived !== undefined));
       if (!kept.has(d)) continue;
     }
-    const tparams = typeParams(d.tparams, info, d.mod);
+    const tparams = typeParams(d.tparams, info, d.mod, true);
     const bounds = boundsOf(d.tparams, info, d.mod);
     const target = resolveType(info, d.mod, tparams, d.target);
     const head = typeHead(target);

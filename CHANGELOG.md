@@ -24,7 +24,7 @@ that a program has to be changed too; this file will say how.
 - `xs[... -2]`, a range with no start before an end with a sign. `...-` is one
   operator, as it was, and the error says to put a space in it.
 - `xs.pushed(x)`, `unshifted`, `spliced`, `sliced` and `picked`, of every
-  sequence, and `inserted` and `removed` of sets and `removed` of maps: the new
+  sequence but a `Text`, which has `sliced`, and `inserted` and `removed` of sets and `removed` of maps: the new
   value that `push` and the rest would make of it. See
   [Sequence.md](documents/Sequence.md#in-order).
 - `xs.slice(a, b)`, `xs.shift()` and `xs.pick()`, which change the array: the
@@ -37,6 +37,11 @@ that a program has to be changed too; this file will say how.
   too: `pushed`, `inserted`, `removed` and `pick`.
 - `bs.lastIndexOf(part)` and `bs.includes(part)` of `Bytes`, where `part` is
   `Bytes` or a `Byte`, as it may be for `indexOf` and `splitted`.
+- `s.replaced(re, with: t)` and `s.replacedAll(re, with: t)` of a `Text`, and
+  `s.replace` and `s.replaceAll`, which change a `var`. See
+  [Text.md](documents/Text.md#changing-in-place).
+- `extend [T] { ... }` for `extend Array<T>`, `extend [T:]` for `Set<T>`, and
+  `extend [Byte]` for `Bytes`.
 - `s[1...]`, `s[a ..< b]` of any sequence, and lazily of a lazy one.
 - An error for changing what is a `let`, or held by nothing, names what gives
   a new one: `` `sorted` gives a new one ``.
@@ -62,7 +67,11 @@ that a program has to be changed too; this file will say how.
 
   On a `var` the old name changes it, and `let t = s.trim()` is an error which
   says that `trimmed` gives a new one. So is a new value that is not used,
-  `xs.sorted()` by itself.
+  `xs.sorted()` by itself, and what `filter`, `prefix`, `zip`, `joined`,
+  `splitted`, `union` and the like give, and `re.replace(s, with: t)`.
+- `s ++= t` of a `Text` puts `t` at its end where nothing else holds `s`: a Text
+  made in a loop, 200,000 characters one by one, took a second and takes a
+  thirtieth.
 
 - **`Bytes` is `[Byte]`**, one type by two names. So `Bytes` can be changed as an
   array can, `b[i] = 'x'`, `b.push('x')`, `b.splice(1, 2)`, and a `[Byte]` is

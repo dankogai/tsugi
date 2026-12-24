@@ -1,0 +1,1 @@
+let main() { let xs = [1, 2]; xs.map { $0 + 1 }; xs.lazy.filter { $0 > 1 }; say(1) }

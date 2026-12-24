@@ -1,0 +1,1 @@
+let main() { var s = Text('a'); let t = s.replaceAll(/a/, with: s); say(t) }

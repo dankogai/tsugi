@@ -1,0 +1,1 @@
+err_unused_replace.tsugi:1:14: error: `replace` gives a new value, which is not used

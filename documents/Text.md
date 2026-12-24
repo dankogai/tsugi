@@ -288,11 +288,12 @@ let main() {
 - UTF-8 here is the strict kind: no code point in a longer form than it
   needs, no surrogate, nothing past U+10FFFF.
 - `Text(s)` of a Text is that Text, and of its characters, the
-  same. So `Text(s.shuffled())`, `Text(s.filter(keep))` and
-  `Text(s.lazy.map(f))` are how the functions of a sequence get back
-  to a Text.
+  same. So `Text(s.filter(keep))` and `Text(s.lazy.map(f))` are how the
+  functions of a sequence get back to a Text.
 - `a ++ b` joins two Texts, and only those: `"a" ++ 'b'` is an error.
-  `s ++= t` is `s = s ++ t`.
+  `s ++= t` is `s = s ++ t`, and quick however long `s` is: a Text that a
+  loop makes piece by piece takes time by its length. Whatever else holds
+  what `s` was still does.
 - A Text is `Textable`, and its `toText()` is itself: `say` writes its
   UTF-8, and a template takes it as it is.
 
@@ -645,12 +646,15 @@ let main() {
   s.slice(0, 3)
   s.padEnd(5, with: ".")
   say("1: ", s, " ", s.lowered(), " ", s)
+  s.replaceAll(/\./, with: "!")
+  say("2: ", s, " ", s.replaced(/!/, with: "?"))
 }
 ```
 
 ```text
 0: HELLO
 1: HEL.. hel.. HEL..
+2: HEL!! HEL?!
 ```
 
 | Changes `s`                                  | Gives a new Text                           |
@@ -662,6 +666,7 @@ let main() {
 | `s.normalize()`                              | `normalized`                               |
 | `s.slice(a, b)`                              | `sliced`, `s[a ..< b]`                     |
 | `s.escape()`                                 | `escaped`                                  |
+| `s.replace(re, with: t)` `s.replaceAll(re, with: t)` | `replaced` `replacedAll`: the first match of a [`RegExp`](RegExp.md#replacing), or every one, replaced by `t` |
 
 - Each takes what the other of its pair does, and gives nothing:
   `let t = s.trim()` is an error, which says to write `trimmed`. There is none

@@ -751,7 +751,8 @@ functions generated per array type on first use, with the bounds checks
 inside them. The runtime knows only the GC array of `Bytes`: the helper `raw`
 gives it that, cut to its length, and `wrap` makes `Bytes` of what it gives.
 `xs ++= ys` of a variable is the helper `append`, which puts `ys` in the room
-at the end, as `push` does. A literal of `Bytes` is made once, and marked as
+at the end, as `push` does; and `s ++= t` of a `Text` is that of the Bytes in
+it. A literal of `Bytes` is made once, and marked as
 held by more than one, so that what changes it changes a copy.
 
 `array(n, f)`, where `f` takes no notice of its argument and gives a

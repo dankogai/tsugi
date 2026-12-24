@@ -84,7 +84,6 @@ let main() {
 - So does the end of a slice: `xs.sliced(1, -1)` and `xs[1 ..< -1]` are all but
   the first and the last, and `xs[2 ... -2]` is `xs[2...xs.count - 2]`. Its
   start does not, and `xs.sliced(-2, 3)` traps. See [Range](Range.md#a-slice).
-
 - An array is changed only through a `var`: `push`, `pop`, `xs[i] = x`,
   `slice`, `splice`, `shift`, `unshift`, `reverse`, `sort` and `pick` are
   errors on a `let`, which say what gives a new array instead. `let ys = xs`
@@ -267,11 +266,12 @@ let main() {
 
 ## Functions of your own
 
-`extend Array<T>` gives every array a function. The long name is what
-`extend` takes.
+`extend [T]` gives every array a function, and `extend [Byte]` gives
+[`Bytes`](Bytes.md) one. Where `T` has to have a bound, the long name takes it:
+`extend Array<T:Comparable>`.
 
 ```typescript
-extend Array<T> {
+extend [T] {
   let .middle():T? {
     if .isEmpty { nil } else { self[.count / 2] }
   }

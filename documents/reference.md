@@ -167,8 +167,9 @@ literal and operator at work.
 error messages use the short ones. `?` and `^` apply to the type just before them, so `(A):R?`
 returns an optional `R`, `[T]?` is an optional array where `[T?]` is an
 array of optionals, and `T^?` is an optional link.
-The long names are still what `extend` and `::` take: `extend Array<T>`,
-`Dict<K, V>`, `Int64::parse`. The short forms always mean the standard types,
+`extend` takes `[T]` and `[T:]` too, and `[Byte]`, which is `Bytes`; with a
+bound, and of a map, it takes the long names, `extend Array<T:Bound>`,
+`extend Dict<K, V>`, and so does what is before a `::`. The short forms always mean the standard types,
 even in a file that declares an `Option` of its own.
 
 `I64` and `Int64` are one type under two names, as are `F64` and `Float64`,
@@ -850,7 +851,8 @@ means the same, and is needed only to implement a [trait](#traits).
   type, written `module.Name` if it is another module's. Function types and
   type parameters cannot be extended.
 - A generic type is extended for all its arguments at once: its arguments
-  are written as type parameters, `List<T>` and not `List<I64>`, and what
+  are written as type parameters, `List<T>` and not `List<I64>`, but for
+  `[Byte]`, which is a type of its own, `Bytes`; and what
   the extension needs of them is stated on them, `extend List<T:Textable>`
   or `let List<T:Textable>.name`. A function may add type parameters of
   its own.
@@ -2171,7 +2173,9 @@ the first element that settles them, and `lazy`, which asks for nothing.
 A name in the past tense gives a new value; the same name in the present
 tense, a command, changes what it is asked of, in place, and is called only
 on a `var`. A command gives nothing, but for `pop`, `shift` and `pick`, which
-give the element they take out, and a new value that is not used is an error.
+give the element they take out, and a new value that is not used is an error,
+as is one that `filter`, `prefix`, `zip`, `joined` or `splitted` gives, or
+`union` and the like of a set.
 `map`, `filter`, `flatMap`, `zip` and `prefix` give a new value
 too. Arrays, `Bytes` and `Text` have functions of their own, and a sequence
 of `Equatable`, of `Joinable` or of `Comparable` elements more, from extensions of
@@ -2661,6 +2665,8 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   comes back is of its type. A `Match<T>` has `.text`, `.index`, `.range`,
   `.captures`, `.named`, `.mark` and `.input`, its places counted in
   units.
+- By the Text, `s.replaced(re, with: t)` and `s.replacedAll(re, with: t)` are
+  the first two, and `s.replace` and `s.replaceAll` give a `var` that.
 
 ### JSON and SION
 

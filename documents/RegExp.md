@@ -815,6 +815,11 @@ In the text that replaces a match:
 A group that took no part is empty, and a `$` that is none of these is
 itself.
 
+A `Text` has the same by its own name: `s.replaced(re, with: t)` is
+`re.replace(s, with: t)`, and `s.replacedAll` its `replaceAll`; and
+`s.replace(re, with: t)` and `s.replaceAll` [change a `var`](Text.md#changing-in-place).
+What is called on the `RegExp` changes nothing, and gives a new text.
+
 ```typescript
 let main() {
   let re = /(?<w>\w+)@(\w+)/

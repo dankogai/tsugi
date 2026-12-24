@@ -22271,6 +22271,19 @@ extend RegExp {
   }
 }
 
+// The same by the Text, as JavaScript has it: `replaced` and `replacedAll`
+// make a new one, and `replace` and `replaceAll` give a `var` that.
+extend Text {
+  let .replaced(re:RegExp, with:Text):Text { re.replace(self, with) }
+  let .replacedAll(re:RegExp, with:Text):Text { re.replaceAll(self, with) }
+  var .replace(re:RegExp, with:Text) {
+    ._bytes = .replaced(re, with)._bytes
+  }
+  var .replaceAll(re:RegExp, with:Text) {
+    ._bytes = .replacedAll(re, with)._bytes
+  }
+}
+
 extend RegExp:Textable {
   let .toText():Text { textOf(\'/\' ++ .source ++ \'/\' ++ .switches) }
 }

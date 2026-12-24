@@ -23,9 +23,7 @@ golden tests there. What is left before stage0 can go:
 - The compiler itself still stops at the first error with `exit`, where it
   could hand a `Result` up to `main`.
 - More of sequences: a lazy `flatMap`.
-- More of `Range`: ends that are not integers, assigning to a slice, and an
-  end of a slice that counts from the end, `xs[-3...]`, as an index does.
-- `T::parse(s, radix: 16)` of a type parameter: it is of the types themselves.
+- More of `Range`: ends that are not integers, and assigning to a slice.
 - More of `JSON` and `SION`: several items one after another in
   MessagePack and CBOR, and CBOR's keys in its fixed order;
   several documents in one text of YAML, and its comments kept; and a

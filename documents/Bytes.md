@@ -11,8 +11,8 @@ let main() {
   let s = 'tsugi'
   say("0: ", s.count)
   say("1: ", s[0])
-  say("2: ", s.slice(1, 3))
-  say("3: ", (s ++ ' ' ++ '\xe6\xac\xa1').escape())
+  say("2: ", s.sliced(1, 3))
+  say("3: ", (s ++ ' ' ++ '\xe6\xac\xa1').escaped())
   say("4: ", '\xe6\xac\xa1'.count)
   var letters = [Byte(72), Byte(105)]
   letters[1] = Byte(73)
@@ -43,9 +43,10 @@ let main() {
 - Bytes are not changed: `s[i] = v` is an error. A `var` is given new
   Bytes, as `shout ++= '!'` does, and bytes worked out one at a time go
   into a `[Byte]`, which `bytes(xs)` makes Bytes of.
-- `s.slice(a, b)` is a new `Bytes` of the bytes from `a` up to but not
+- `s.sliced(a, b)` is a new `Bytes` of the bytes from `a` up to but not
   including `b`, and so is `s[a ..< b]`, with a
-  [range](Range.md#a-slice); `s[a ... b]` includes `b`.
+  [range](Range.md#a-slice); `s[a ... b]` includes `b`. A `b` below 0
+  counts from the end: `s.sliced(1, -1)`.
 - `a ++ b` joins two into a new one, and `a ++= b` is `a = a ++ b`.
   A variable declared with `var` that is given more by `++=` keeps
   room at the end of its bytes to grow into, so that Bytes built a
@@ -195,15 +196,15 @@ let main() {
 - `"..."` and `"""..."""` are a [`Text`](Text.md), not Bytes.
   `Text::fromUTF8(bytes)` makes one of Bytes, and `s.bytes` gives the
   Bytes of one.
-- `bs.escape()` writes Bytes as a literal would, with `\xNN` for a byte
-  that is not printable ASCII, and `bs.unescape()` reads that back, as a
+- `bs.escaped()` writes Bytes as a literal would, with `\xNN` for a byte
+  that is not printable ASCII, and `bs.unescaped()` reads that back, as a
   `Bytes?` that is `nil` for an escape that is not one of these.
 
 ```typescript
 let main() {
-  say("0: ", 'tab\t\xe6\xac\xa1\n'.escape())
-  say("1: ", 'tab\\t\\x41!'.unescape())
-  say("2: ", '\\q'.unescape())
+  say("0: ", 'tab\t\xe6\xac\xa1\n'.escaped())
+  say("1: ", 'tab\\t\\x41!'.unescaped())
+  say("2: ", '\\q'.unescaped())
   say("3: ", 'it\'s "quoted"')
   say("4: ", '\xe6\xac\xa1'.count)
   let poem = '''roses are red
@@ -243,7 +244,7 @@ characters of UTF-8 or, with `/.../b`, as bytes.
 | `s.splitted(separator: sep)` | `[Bytes]` | the pieces of `s` between each `sep`        |
 | `s.lines()`              | `[Bytes]` | the lines of `s`, without their line ends       |
 | `parts.joined(separator: sep)` | `Bytes` | `parts` one after another with `sep` between them |
-| `s.trim()`               | `Bytes`   | `s` without the white space at either end       |
+| `s.trimmed()`               | `Bytes`   | `s` without the white space at either end       |
 | `s.reversed()`           | `Bytes`   | the bytes of `s`, the last first                |
 | `s.sorted(by: f)`        | `Bytes`   | the bytes of `s` in the order `f` says          |
 | `s.sorted()`             | `Bytes`   | the bytes of `s` from the least up              |
@@ -256,7 +257,7 @@ characters of UTF-8 or, with `/.../b`, as bytes.
 ```typescript
 let main() {
   let line = '  name = tsugi  '
-  let parts = line.trim().splitted(' = ')
+  let parts = line.trimmed().splitted(' = ')
   say("0: ", parts)
   say("1: ", parts[0].startsWith('na'))
   say("2: ", line.find('='))
@@ -285,7 +286,31 @@ let main() {
   may be empty. An empty `sep` separates nothing: the result is `[s]`.
 - `lines` ends a line at each `\n` and also drops a `\r` just before it.
   Text that ends in `\n` has no empty line after it.
-- White space for `trim` is the space and bytes 9 to 13.
+- White space for `trimmed` is the space and bytes 9 to 13.
+
+## In place
+
+Each of `trimmed`, `reversed`, `sorted`, `sliced`, `escaped` and
+`unescaped` has a command beside it, which gives a `var` the new Bytes:
+`s.trim()` is `s = s.trimmed()`, and so are `s.reverse()`, `s.sort()`,
+`s.sort(by: f)`, `s.slice(a, b)` and `s.escape()`. `s.unescape()` is a
+`Bool`: `false`, and `s` as it was, where `s.unescaped()` is `nil`.
+
+```typescript
+let main() {
+  var s = ' c,a,b '
+  s.trim()
+  s.reverse()
+  say("0: ", s, " ", s.sliced(0, 3), " ", s)
+  s.slice(0, 3)
+  say("1: ", s)
+}
+```
+
+```text
+0: b,a,c b,a b,a,c
+1: b,a
+```
 
 ## Text and other types
 
@@ -316,13 +341,13 @@ back, and [`Int64::parse`](Integers.md) one that may not be there.
 
 Bytes need not be UTF-8, so the text of Bytes is only for ASCII: `say`,
 `print`, `bs.toText()` and `Text(bs)` trap on a byte past `~`, 0x7e.
-Write such Bytes as `bs.escape()`, or make a Text of their UTF-8 with
+Write such Bytes as `bs.escaped()`, or make a Text of their UTF-8 with
 `Text::fromUTF8(bs)`.
 
 ```typescript
 let main() {
   let word = 'caf\xc3\xa9'
-  say("0: ", word.escape())
+  say("0: ", word.escaped())
   say("1: ", Text::fromUTF8(word) ?? "")
 }
 ```
@@ -518,5 +543,5 @@ let main() {
 | Operation       | Traps when                                 |
 | --------------- | ------------------------------------------ |
 | `s[i]`          | not `-s.count <= i < s.count`              |
-| `s.slice(a, b)`, `s[a ..< b]` | not `0 <= a <= b <= s.count` |
+| `s.sliced(a, b)`, `s[a ..< b]` | not `0 <= a <= b <= s.count`, with `s.count` added to a `b` below 0 |
 | `say(s)`, `s.toText()`, `Text(s)` | a byte of `s` is past `~`, 0x7e            |

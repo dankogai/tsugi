@@ -1,0 +1,1 @@
+err_range_sign_pattern_end.tsugi:3:23: error: `..<+` is one operator: write `..< +`, with a space, or `..<(+x)`

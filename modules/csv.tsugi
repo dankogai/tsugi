@@ -125,7 +125,7 @@ extend CSV {
         if rows.count == 0 { return .ok([]) }
         let names = rows[0]
         var out:[[Text:Text]] = []
-        for row in rows.shift() {
+        for row in rows[1...] {
           var record:[Text:Text] = [:]
           let n = if row.count < names.count { row.count } else { names.count }
           for i in 0 ..< n {

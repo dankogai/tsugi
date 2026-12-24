@@ -1,0 +1,1 @@
+err_range_sign.tsugi:3:11: error: `...-` is one operator: write `... -`, with a space, or `...(-x)`

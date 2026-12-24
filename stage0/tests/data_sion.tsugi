@@ -49,7 +49,7 @@ sion[String('new')][String('deep')][1] = .data('hi')
 say(sion[items])
 say(sion[table])
 say(sion[String('new')])
-say(sion[table].removing(none).removing(yes).removing(list).count)
+say(sion[table].removed(none).removed(yes).removed(list).count)
 sion[key('int')][0] = nil
 say(sion[key('int')])
 var fresh:SION = nil
@@ -97,7 +97,7 @@ say(seen)
 // To JSON and back.
 let json = sion[items].toJSON()
 say(json)
-say(JSON(sion: sion[table].removing(list)))
+say(JSON(sion: sion[table].removed(list)))
 say(json.toSION())
 say(SION(json: JSON::parse('{"a": [1, 1.5, 1e300, null, "s"]}')))
 say(JSON(sion: sion[String('nope')]).error)

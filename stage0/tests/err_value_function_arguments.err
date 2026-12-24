@@ -1,0 +1,1 @@
+err_value_function_arguments.tsugi:7:21: error: `plus` belongs to a value of `P`, not to the type: write `x.plus(...)`

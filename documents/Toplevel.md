@@ -153,7 +153,7 @@ without the program's name.
 let main() {
   var total = 0
   while let line = readLine() {
-    if let n = I64::parse(line.trim()) { total += n }
+    if let n = I64::parse(line.trimmed()) { total += n }
   }
   say(total)
   say(args().count)

@@ -1,0 +1,1 @@
+err_value_function_generic.tsugi:7:40: error: `reversed` belongs to a value of `Array`, not to the type: write `x.reversed()`

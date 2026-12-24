@@ -43,7 +43,7 @@ let main() {
   var same = ys
   same.push('b')
   say(ys)
-  say(same.slice(1, 2) ++ ys)
+  say(same.sliced(1, 2) ++ ys)
   var one = [1]
   one.pop()
   say(one)

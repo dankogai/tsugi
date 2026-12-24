@@ -1,0 +1,4 @@
+union U { .a(I64), .b(I64) }
+let put(var c:U) { c = .b(2) }
+extend U { var .go() { put(var self) } }
+let main() { var c = U.a(1); c.go(); say(c) }

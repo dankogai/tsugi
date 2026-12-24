@@ -1,0 +1,2 @@
+let f(xs:[I64]) { xs.slice(0, 1) }
+let main() { f([1]) }

@@ -1,0 +1,1 @@
+err_value_function_var.tsugi:7:25: error: `bump` belongs to a value of `P`, not to the type: write `x.bump()`

@@ -1,0 +1,8 @@
+struct P { .x:I64 }
+extend P {
+  let .norm():I64 { .x }
+  let .plus(o:Self):Self { P(.x + o.x) }
+  var .bump() { .x += 1 }
+}
+extend P { let .twice():I64 { ::norm(self) * 2 } }
+let main() {}

@@ -1,0 +1,32 @@
+// An end of a slice below zero counts from the last place, as an index
+// does: `xs[2 ... -2]` is `xs[2...xs.count - 2]`.
+struct Cut { .xs:[I64], .n:I64 }
+extend Cut { let .most:[I64] { .xs[0 ... -.n] } }
+
+let last<T>(xs:[T], n:I64):[T] { xs.sliced(0, n) }
+
+let main() {
+  let xs = [1, 2, 3, 4, 5]
+  say(xs[... -2], ' ', xs[2 ... -2], ' ', xs[2 ..< -2], ' ', xs[..< -1])
+  say(xs[... -1], ' ', xs[0 ... -5], ' ', xs[1 ... -2])
+  say(xs.sliced(1, -1), ' ', xs.sliced(0, -5))
+  say(xs[4..<(-1)], ' ', xs[5 ... -1])
+  let b = 'hello'
+  say(b[1 ... -2], ' ', b[..< -1], ' ', b.sliced(1, -1), ' ', b[..< -5].count)
+  let t = Text('hello')
+  say(t[1 ... -2], ' ', t[..< -1], ' ', t[... -1], ' ', t[2 ..< -3].count)
+  let none:[I64] = []
+  say(none[... -1], ' ', none.sliced(0, 0), ' ', xs[3..<1])
+  // A value, and an end worked out.
+  let r = 1 ... -2
+  let n = 2
+  say(r, ' ', r.count, ' ', xs[r], ' ', xs[1 ... -n], ' ', xs[n...(-n + 1)])
+  say(Cut(xs: xs, n: 3).most, ' ', last(xs, -4), ' ', last(['a', 'b'], -1))
+  say([0, ...xs[... -4]])
+  // The sign of an end has a space before it, in a pattern too.
+  say(-3 ... -1, ' ', (-3 ..< +2).count, ' ', (... -1).has(-7))
+  for i in -2 ... -1 { say(i) }
+  for n in [-9, -4, 0] {
+    say(match n { -5 ... -3 => 'some', ... -1 => 'less', _ => 'none' })
+  }
+}

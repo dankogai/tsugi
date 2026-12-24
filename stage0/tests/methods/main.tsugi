@@ -128,10 +128,11 @@ let main() {
   say(zeros([0, 5, 0]))
   say(I64::zero().isZero())
 
-  // A function of a type is a value under its full name.
-  let f = Point::norm1
+  // A function of a type is a value under its full name, and one of a value
+  // is called in a closure.
+  let f:(Point):I64 = { $0.norm1() }
   say(f(p))
-  let g = Bytes::shout
+  let g = { (x:Bytes) in x.shout() }
   say(g('so'))
   let h = Point::at
   say(h(7, 8))
@@ -151,7 +152,7 @@ let main() {
   say(geo.longest([v, geo.Vec::unit]).dot(geo.Vec::unit))
 
   // The standard types' own.
-  say(' a,b , c '.trim().splitted(',').count)
+  say(' a,b , c '.trimmed().splitted(',').count)
   say(['x', 'y', 'z'].joined(separator: '-'))
   say(Int64::parse('0x10'))
   say(1.equals(1) && 'a'.less('b'))

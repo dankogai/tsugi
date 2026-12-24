@@ -45,7 +45,7 @@ let main() {
   say(max(-0.0, 0.0))
   say(sin(1e22))
   say(cos(1e300))
-  say(F64::sqrt(2.0))
+  say(2.0.sqrt())
   // Of a Float32: worked out as a Float64, then rounded.
   let x:F32 = 0.5
   say(F32::asin(x))

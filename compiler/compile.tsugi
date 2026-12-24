@@ -204,9 +204,9 @@ export let load(path:Bytes, js:Bool = false):ast.Program {
   ast.mainFile = path
   var slash = path.count
   while slash > 0 && path[slash - 1].u8 != 47 { slash -= 1 }
-  let dir = path.slice(0, slash)
-  var root = path.slice(slash, path.count)
-  if root.endsWith('.tsugi') { root = root.slice(0, root.count - 6) }
+  let dir = path.sliced(0, slash)
+  var root = path.sliced(slash, path.count)
+  if root.endsWith('.tsugi') { root = root.sliced(0, root.count - 6) }
   root = ast.moduleAt('', './' ++ root)
   var loader = Loader {
     dir: dir,
@@ -281,7 +281,7 @@ export let needs(path:Bytes):[Bytes] {
     ),
   }
   var out:[Bytes] = []
-  let dir = path.slice(0, slash)
+  let dir = path.sliced(0, slash)
   for (url, to) in remote.missing(dir, lexer.lex(src, path), []) {
     out.push(url ++ ' ' ++ to)
   }

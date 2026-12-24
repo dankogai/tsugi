@@ -270,12 +270,14 @@ trait Strideable: Comparable {
 // is the integer as an Int64, and `fromI64` an Int64 as one of the type,
 // both wrapping as arithmetic does where the type has a size:
 // `U8::fromI64(-1)` is 255. `rem` is `%`. `parse` is the integer that all
-// of a text is, or nil if it is none of the type.
+// of a text is, or nil if it is none of the type, and `parseRadix` that of
+// digits in another base: `T::parse(s, radix: 16)`.
 trait Integer: Numeric + Comparable + Textable {
   let .i64:I64
   let ::fromI64(x:I64):Self
   let .rem(y:Self):Self
   let ::parse(s:Bytes):Self?
+  let ::parseRadix(s:Bytes, radix:I64):Self?
 }
 
 // The integers of a fixed size, `I8` to `U64`: each has a greatest and a
@@ -365,6 +367,22 @@ let integerOfBit<I:FixedWidthInteger>(b:Bool):I {
 
 // `b.flip()`: the other of the two, put where `b` was.
 let flipBit(var b:Bool) { b = !b }
+
+// `b.trim()` and the others of Bytes that change `b`: what the one named
+// by what it gives, `b.trimmed()`, makes of it, put where `b` was. They are
+// functions of a `var`, as `flipBit` is, since a `self` is not assigned to.
+let sliceBytes(var b:Bytes, from:I64, to:I64) { b = b.sliced(from, to) }
+let trimBytes(var b:Bytes) { b = b.trimmed() }
+let escapeBytes(var b:Bytes) { b = b.escaped() }
+let unescapeBytes(var b:Bytes):Bool {
+  let made = b.unescaped() ?? return false
+  b = made
+  true
+}
+let reverseBytes(var b:Bytes) { b = b.reversed() }
+let sortBytes(var b:Bytes, by:(Byte, Byte):Bool = { $0 < $1 }) {
+  b = b.sorted(by: by)
+}
 
 // A Bool is an integer of one bit, a Bit: its arithmetic is that of the
 // other integers, in which a result that does not fit traps, `true +
@@ -4539,10 +4557,10 @@ let fixedText(x:F64, decimals:I64, sign:Bool):Text {
   }
   digits.reverse()
   let all = bytes(digits)
-  let whole = all.slice(0, all.count - places)
+  let whole = all.sliced(0, all.count - places)
   if decimals == 0 { return textOf(before ++ whole) }
   let rest = bytes(array(decimals - places, { i in Byte(48) }))
-  let fraction = all.slice(all.count - places, all.count) ++ rest
+  let fraction = all.sliced(all.count - places, all.count) ++ rest
   textOf(before ++ whole ++ '.' ++ fraction)
 }
 extend U8:Textable { let .toText():Text { I64(self).toText() } }
@@ -4682,7 +4700,7 @@ extend Bool:Textable {
   let .toText():Text { textOf(if self { 'true' } else { 'false' }) }
 }
 // Bytes are text when they are ASCII: any byte past 0x7e traps, as they
-// may not be UTF-8. `bs.escape()` makes them so.
+// may not be UTF-8. `bs.escaped()` makes them so.
 extend Bytes:Textable { let .toText():Text { asciiText(self) } }
 
 // What a collection writes for an element, a key or a value `x`: a Text
@@ -4969,8 +4987,7 @@ let asyncTopNext() {
     asyncTopBusy = false
     return
   }
-  let run = asyncTops[0]
-  asyncTops = asyncTops.shift()
+  let run = asyncTops.shift()
   run()
 }
 
@@ -5133,7 +5150,7 @@ extend Result<T, E> {
 
 // All of standard input that has not been read yet.
 let input():Bytes {
-  let rest = held.slice(heldAt, held.count)
+  let rest = held.sliced(heldAt, held.count)
   held = ''
   heldAt = 0
   rest ++ readFd(0)
@@ -5146,19 +5163,19 @@ let input():Bytes {
 let readLine():Bytes? {
   while true {
     if let end = held.findFrom('\n', heldAt) {
-      var line = held.slice(heldAt, end)
+      var line = held.sliced(heldAt, end)
       heldAt = end + 1
-      if line.endsWith('\r') { line = line.slice(0, line.count - 1) }
+      if line.endsWith('\r') { line = line.sliced(0, line.count - 1) }
       return .some(line)
     }
     let more = readSome(0)
     if more.count == 0 {
       if heldAt == held.count { return nil }
-      let line = held.slice(heldAt, held.count)
+      let line = held.sliced(heldAt, held.count)
       heldAt = held.count
       return .some(line)
     }
-    held = held.slice(heldAt, held.count) ++ more
+    held = held.sliced(heldAt, held.count) ++ more
     heldAt = 0
   }
   nil
@@ -5605,6 +5622,21 @@ extend Dict<K:Hashable, V> {
     .count = .count - 1
     true
   }
+
+  // The same map without the key.
+  let .removed(k:K):Self {
+    var out = self
+    let _ = out.remove(k)
+    out
+  }
+
+  // Takes out one of the entries, chosen as `picked()` does, and gives it
+  // back, or nil if there are none.
+  var .pick(using:Random = Random()):(key:K, value:V)? {
+    let e = .picked(using: using)
+    if let x = e { let _ = .remove(x.key) }
+    e
+  }
 }
 
 extend Dict<K, V> {
@@ -5758,7 +5790,7 @@ let sortValues<T>(var xs:[T], by:(T, T):Bool) {
   let n = xs.count
   if n < 2 { return }
   var from = xs
-  var to = xs.slice(0, n)
+  var to = xs.sliced(0, n)
   var width = 1
   while width < n {
     var lo = 0
@@ -5920,24 +5952,42 @@ extend Sequence {
     match .iterator().next() { .some(_) => false, nil => true }
   }
 
-  // Every element but the first, or but the first `n`.
-  let .shift(n:I64 = 1):[Element] {
-    var out:[Element] = []
-    let it = .iterator()
-    var left = n
-    while left > 0 {
-      match it.next() {
-        .some(_) => { left -= 1 }
-        nil => { return out }
-      }
-    }
-    while true {
-      match it.next() {
-        .some(x) => out.push(x),
-        nil => break,
-      }
-    }
+  // A function named as a command changes what it is called on, and one
+  // named by what it gives, `sorted`, `sliced`, `picked`, makes that anew.
+  // So these leave the sequence as it is.
+
+  // The elements at `from ..< to`, as an array's `sliced`, which traps
+  // where they are not all there; `s[from ..< to]` is the same.
+  let .sliced(from:I64, to:I64):[Element] { .toArray().sliced(from, to) }
+  let ([r:Range<I64>]):[Element] { arraySlice(.toArray(), r) }
+
+  // The elements and then `items`; `items` and then the elements; and the
+  // elements with `items` in the place of the `deleteCount` from `start`:
+  // what `push`, `unshift` and `splice` make of an array.
+  let .pushed(items:Element...):[Element] {
+    var out = .toArray()
+    for x in items { out.push(x) }
     out
+  }
+  let .unshifted(items:Element...):[Element] {
+    var out = items
+    for x in .toArray() { out.push(x) }
+    out
+  }
+  let .spliced(
+    start:I64,
+    deleteCount:I64,
+    items:Element...,
+  ):[Element] {
+    var out = .toArray()
+    let _ = spliceValues(var out, start, deleteCount, items)
+    out
+  }
+
+  // One of the elements, every one alike to come, or nil if there are
+  // none: from the host's random bytes or from `using`.
+  let .picked(using:Random = Random()):Element? {
+    pickedValue(.toArray(), using)
   }
 
   // Each element with the one at the same place in `other`, for as long
@@ -6161,11 +6211,37 @@ extend Array<T> {
     shuffleValues(var self, using)
   }
 
-  // `randomElement()`: one of the elements, every one alike to come, or nil
-  // if there are none.
-  let .randomElement(using:Random = Random()):T? {
+  // One of the elements, every one alike to come, or nil if there are
+  // none; `pick()` takes it out of the array as well.
+  let .picked(using:Random = Random()):T? { pickedValue(self, using) }
+  var .pick(using:Random = Random()):T? {
     if .count == 0 { return nil }
-    .some(self[randomUpTo(U64::fromI64(.count - 1), using).i64])
+    let i = randomUpTo(U64::fromI64(.count - 1), using).i64
+    .some(spliceValues(var self, i, 1, [])[0])
+  }
+
+  // Leaves in the array the elements at `from ..< to`, which `sliced`
+  // gives as a new one.
+  var .slice(from:I64, to:I64) {
+    let part = .sliced(from, to)
+    while .count > 0 {
+      let _ = .pop()
+    }
+    for x in part { .push(x) }
+  }
+
+  // As JavaScript's: takes the first element out, and gives it back. It
+  // traps, as `pop()` does, if there is none.
+  var .shift():T {
+    if .count == 0 { trap('shift from an empty array') }
+    let first = self[0]
+    var i = 1
+    while i < .count {
+      self[i - 1] = self[i]
+      i += 1
+    }
+    let _ = .pop()
+    first
   }
 
   // `sort(by:)`: sorts the array in place, as `sorted(by:)` gives it.
@@ -6174,7 +6250,7 @@ extend Array<T> {
   // As JavaScript's: takes the `deleteCount` elements from `start` out of
   // the array, puts `items` in their place, and gives back those it took.
   // `xs.splice(i, 0, x)` puts `x` before the element at `i`, and
-  // `xs.splice(i, 1)` takes that one out. It traps as `xs.slice(start,
+  // `xs.splice(i, 1)` takes that one out. It traps as `xs.sliced(start,
   // start + deleteCount)` does, if they are not all in the array.
   var .splice(start:I64, deleteCount:I64, items:T...):[T] {
     spliceValues(var self, start, deleteCount, items)
@@ -6223,10 +6299,16 @@ extend Array<T> {
   }
 }
 
+let pickedValue<T>(xs:[T], using:Random):T? {
+  if xs.count == 0 { return nil }
+  .some(xs[randomUpTo(U64::fromI64(xs.count - 1), using).i64])
+}
+
 // `xs.splice(start, deleteCount, items...)`, which see.
 let spliceValues<T>(var xs:[T], start:I64, deleteCount:I64, items:[T]):[T] {
-  let gone = xs.slice(start, start + deleteCount)
-  let rest = xs.slice(start + deleteCount, xs.count)
+  if deleteCount < 0 { trap('slice out of range') }
+  let gone = xs.sliced(start, start + deleteCount)
+  let rest = xs.sliced(start + deleteCount, xs.count)
   while xs.count > start {
     let _ = xs.pop()
   }
@@ -6343,21 +6425,18 @@ extend Lazy<Element> {
     })
   }
 
-  let .shift(n:I64 = 1):Lazy<Element> {
-    let walk = .walk
-    Lazy({
-      let it = walk()
-      var left = [n]
-      Iterator({
-        while left[0] > 0 {
-          left[0] -= 1
-          if let _ = it.next() { continue }
-          left[0] = 0
-          return nil
-        }
-        it.next()
-      })
-    })
+  // `l[from ..< to]` and `l[from...]`: the elements at those places, as
+  // they are asked for. It traps when one asked for is not there, and,
+  // as the end is not known, where `to` is below zero.
+  let .sliced(from:I64, to:I64):Lazy<Element> {
+    if from < 0 || to < from { trap('slice out of range') }
+    lazySlice(.walk, from, to - from)
+  }
+  let ([r:Range<I64>]):Lazy<Element> {
+    let from = sliceStart(r)
+    if sliceToLast(r) { return lazySlice(.walk, from, -1) }
+    if r.upperBound < 0 { trap('slice out of range') }
+    lazySlice(.walk, from, sliceEnd(r, from, 0) - from)
   }
 
   let .zip<U, S:Sequence<U>>(other:S):Lazy<(Element, U)> {
@@ -6695,23 +6774,52 @@ let sliceStart(r:Range<I64>):I64 {
 // Whether a slice by `r` goes on to the last place, as one by `a...` does.
 let sliceToLast(r:Range<I64>):Bool { r.closed && r.upperBound == I64::max }
 
-// Where a slice by `r` of `count` places ends, which is not before
-// `from`, where it begins.
+// Where a slice by `r` of `count` places ends. An end below zero counts from
+// the last place, and traps if it is before `from`, where the slice begins.
+// Any other is taken for `from` if it is.
 let sliceEnd(r:Range<I64>, from:I64, count:I64):I64 {
   if sliceToLast(r) { return if count < from { from } else { count } }
   let to = if r.closed { r.upperBound + 1 } else { r.upperBound }
+  if r.upperBound < 0 {
+    if to + count < from { trap('slice out of range') }
+    return to + count
+  }
   if to < from { from } else { to }
+}
+
+// The `count` elements that `walk` gives after the first `from`, or all of
+// them if `count` is below zero.
+let lazySlice<T>(walk:():Iterator<T>, from:I64, count:I64):Lazy<T> {
+  Lazy({
+    let it = walk()
+    var skip = [from]
+    var left = [count]
+    Iterator({
+      while skip[0] > 0 {
+        skip[0] -= 1
+        if let _ = it.next() { continue }
+        trap('slice out of range')
+      }
+      if left[0] == 0 { return nil }
+      if let x = it.next() {
+        left[0] -= 1
+        return .some(x)
+      }
+      if left[0] > 0 { trap('slice out of range') }
+      nil
+    })
+  })
 }
 
 // `xs[r]` and `bs[r]`: the elements at the places in `r`.
 let arraySlice<T>(xs:[T], r:Range<I64>):[T] {
   let from = sliceStart(r)
-  xs.slice(from, sliceEnd(r, from, xs.count))
+  xs.sliced(from, sliceEnd(r, from, xs.count))
 }
 
 let bytesSlice(bs:Bytes, r:Range<I64>):Bytes {
   let from = sliceStart(r)
-  bs.slice(from, sliceEnd(r, from, bs.count))
+  bs.sliced(from, sliceEnd(r, from, bs.count))
 }
 
 // Values of one type, each at most once, in the order they were first
@@ -6746,6 +6854,28 @@ extend Set<T:Hashable> {
 
   // Takes `x` out, and says whether it was there.
   var .remove(x:T):Bool { .index.remove(x) }
+
+  // The same as new sets: with `items` in, and without `x`.
+  let .pushed(items:T...):Set<T> {
+    var out = Set<T>()
+    for y in .index._keys() { out.index[y] = true }
+    for y in items { out.index[y] = true }
+    out
+  }
+  let .inserted(items:T...):Set<T> { .pushed(...items) }
+  let .removed(x:T):Set<T> {
+    var out = Set<T>()
+    for y in .index._keys() { if y != x { out.index[y] = true } }
+    out
+  }
+
+  // Takes out one of the elements, chosen as `picked()` does, and gives it
+  // back, or nil if there are none.
+  var .pick(using:Random = Random()):T? {
+    let x = .picked(using: using)
+    if let y = x { let _ = .index.remove(y) }
+    x
+  }
 
   // The elements of either.
   let .union(other:Set<T>):Set<T> {
@@ -6870,7 +7000,7 @@ let makeDirectory(path:Bytes):Result<(), FileError> {
   while end > 0 && path[end - 1].u8 != 47 { end -= 1 }
   while end > 0 && path[end - 1].u8 == 47 { end -= 1 }
   if end == 0 { return .err(.notFound) }
-  if let .err(why) = makeDirectory(path.slice(0, end)) { return .err(why) }
+  if let .err(why) = makeDirectory(path.sliced(0, end)) { return .err(why) }
   let again = makeDir(path)
   if again == 0 || again == 20 { return .ok(()) }
   .err(fileError(again))
@@ -7012,7 +7142,7 @@ extend Bytes {
       var i = 0
       while i + m <= n {
         if self[i] == first && (m == 1 || partAt(self, i, separator)) {
-          parts.push(self.slice(start, i))
+          parts.push(self.sliced(start, i))
           i = i + m
           start = i
         } else {
@@ -7020,7 +7150,7 @@ extend Bytes {
         }
       }
     }
-    parts.push(self.slice(start, n))
+    parts.push(self.sliced(start, n))
     parts
   }
 
@@ -7051,7 +7181,7 @@ extend Bytes {
     var i = 0
     while i < parts.count {
       if parts[i].endsWith('\r') {
-        parts[i] = parts[i].slice(0, parts[i].count - 1)
+        parts[i] = parts[i].sliced(0, parts[i].count - 1)
       }
       i = i + 1
     }
@@ -7059,12 +7189,12 @@ extend Bytes {
   }
 
   // The text without the white space at either end.
-  let .trim():Bytes {
+  let .trimmed():Bytes {
     var from = 0
     var to = self.count
     while from < to && isSpace(self[from]) { from = from + 1 }
     while to > from && isSpace(self[to - 1]) { to = to - 1 }
-    self.slice(from, to)
+    self.sliced(from, to)
   }
 
   // The bytes that `base64` is the base64 of, in the standard alphabet or
@@ -7192,7 +7322,7 @@ extend Bytes {
   // `\r`, `\0`, `\\`, `\'` and `\"` for what they stand for, and `\xNN`
   // in lower-case hex for any other byte that is not printable ASCII.
   // What it gives is printable ASCII, and so text.
-  let .escape():Bytes {
+  let .escaped():Bytes {
     let digits = '0123456789abcdef'
     var out:[Byte] = []
     var i = 0
@@ -7219,7 +7349,7 @@ extend Bytes {
   // its escapes, `\n`, `\t`, `\r`, `\0`, `\\`, `\'`, `\"` and `\xNN` with
   // two hex digits in either case, is what it stands for, and anything
   // else is itself. nil if a `\` begins none of them.
-  let .unescape():Bytes? {
+  let .unescaped():Bytes? {
     var out:[Byte] = []
     var i = 0
     while i < self.count {
@@ -7448,7 +7578,7 @@ let wholeFloat(s:Bytes):Bool {
 // complex number, or nil if `s` is not written so.
 let complexInside(s:Bytes):Bytes? {
   if s.count < 4 || !s.startsWith('(') || !s.endsWith('.i)') { return nil }
-  .some(s.slice(1, s.count - 3))
+  .some(s.sliced(1, s.count - 3))
 }
 
 // Where the sign of the imaginary part of `inside` is at or before `from`:
@@ -7469,8 +7599,8 @@ let complexOfText<S:Matchable>(text:S):Complex<F64> {
   if let inside = complexInside(text._text) {
     var k = complexSign(inside, inside.count - 1)
     while k > 0 {
-      let re = inside.slice(0, k)
-      let im = inside.slice(k, inside.count)
+      let re = inside.sliced(0, k)
+      let im = inside.sliced(k, inside.count)
       if wholeFloat(re) && wholeFloat(im) {
         return Complex(real: F64(re), imag: F64(im))
       }
@@ -7485,8 +7615,8 @@ let complex32OfText<S:Matchable>(text:S):Complex<F32> {
   if let inside = complexInside(text._text) {
     var k = complexSign(inside, inside.count - 1)
     while k > 0 {
-      let re = inside.slice(0, k)
-      let im = inside.slice(k, inside.count)
+      let re = inside.sliced(0, k)
+      let im = inside.sliced(k, inside.count)
       if wholeFloat(re) && wholeFloat(im) {
         return Complex(real: F32(re), imag: F32(im))
       }
@@ -7517,8 +7647,8 @@ let complexTexts<S:Matchable>(text:S):(real:Bytes, imag:Bytes) {
       let c = at(inside, k)
       if c == 43 || c == 45 || c == 40 {
         let apart = c == 43 && at(inside, k + 1) == 40
-        let re = inside.slice(0, k)
-        let im = inside.slice(if apart { k + 1 } else { k }, inside.count)
+        let re = inside.sliced(0, k)
+        let im = inside.sliced(if apart { k + 1 } else { k }, inside.count)
         if complexPart(re) && complexPart(im) { return (real: re, imag: im) }
       }
       k = k - 1
@@ -7534,8 +7664,8 @@ let gaussianOfText<I:FixedWidthInteger, S:Matchable>(text:S):GaussianInt<I> {
   if let inside = complexInside(text._text) {
     let k = complexSign(inside, inside.count - 1)
     if k > 0 {
-      let re:I? = integerRead(inside.slice(0, k))
-      let im:I? = integerRead(inside.slice(k, inside.count))
+      let re:I? = integerRead(inside.sliced(0, k))
+      let im:I? = integerRead(inside.sliced(k, inside.count))
       if let a = re {
         if let b = im { return GaussianInt(real: a, imag: b) }
       }
@@ -7953,7 +8083,7 @@ let truncatedDigits(d:DecimalDigits, k:I64):DecimalDigits {
 // The next number of as many digits: `d` and one in its last place, 9.99
 // becoming 10.0.
 let nextDigits(d:DecimalDigits):DecimalDigits {
-  var ds = d.ds.slice(0, d.ds.count)
+  var ds = d.ds.sliced(0, d.ds.count)
   var j = ds.count - 1
   while j >= 0 {
     if ds[j] < 9 {
@@ -8121,7 +8251,8 @@ let leadingDigits(limbs:[I64], n:I64, places:I64):DecimalDigits {
   while used > 1 && ds[used - 1] == 0 {
     used = used - 1
   }
-  DecimalDigits { ds: ds.slice(0, used), point: count - 1 - places, more: more }
+  let kept = ds.sliced(0, used)
+  DecimalDigits { ds: kept, point: count - 1 - places, more: more }
 }
 
 // The digits as %g lays out `keep` of them, the zeros at the end dropped:
@@ -9417,7 +9548,7 @@ let utf8Push(var out:[Byte], cp:I64) {
 // `s` if it is valid UTF-8, and otherwise a copy with U+FFFD in place of
 // each byte that is not part of any.
 let utf8Repaired(s:Bytes):Bytes {
-  if utf8AllValid(s) { return s.slice(0, s.count) }
+  if utf8AllValid(s) { return s.sliced(0, s.count) }
   var out:[Byte] = []
   var i = 0
   while i < s.count {
@@ -9497,7 +9628,7 @@ let stringAt(s:Text, n:I64):Character {
   let bs = s._bytes
   let i = stringStep(bs, 0, if n < 0 { n + s.count } else { n })
   if i >= bs.count { trap('index out of range') }
-  Character { _bytes: bs.slice(i, graphemeEnd(bs, i)) }
+  Character { _bytes: bs.sliced(i, graphemeEnd(bs, i)) }
 }
 
 // `s[r]`: the characters at the places in `r`, as a Text.
@@ -9505,8 +9636,10 @@ let stringSlice(s:Text, r:Range<I64>):Text {
   let bs = s._bytes
   let from = sliceStart(r)
   let i = stringStep(bs, 0, from)
-  if sliceToLast(r) { return Text { _bytes: bs.slice(i, bs.count) } }
-  Text { _bytes: bs.slice(i, stringStep(bs, i, sliceEnd(r, from, 0) - from)) }
+  if sliceToLast(r) { return Text { _bytes: bs.sliced(i, bs.count) } }
+  let count = if r.upperBound < 0 { s.count } else { 0 }
+  let n = sliceEnd(r, from, count) - from
+  Text { _bytes: bs.sliced(i, stringStep(bs, i, n)) }
 }
 
 // What a Text literal is: the compiler has seen that it is UTF-8.
@@ -9516,7 +9649,7 @@ extend Text {
   // The Text that these bytes are the UTF-8 of, if they are.
   let ::fromUTF8(utf8:Bytes):Text? {
     if utf8AllValid(utf8) {
-      .some(Text { _bytes: utf8.slice(0, utf8.count) })
+      .some(Text { _bytes: utf8.sliced(0, utf8.count) })
     } else {
       nil
     }
@@ -9568,7 +9701,7 @@ extend Text {
   // `\u{XXXX}`, or `\u{XXXXXX}` past U+FFFF, in lower-case hex for any
   // other control character and each code point past U+007E. What is left
   // is printable ASCII.
-  let .escape():Text {
+  let .escaped():Text {
     let s = ._bytes
     var out:[Byte] = []
     var i = 0
@@ -9579,13 +9712,13 @@ extend Text {
     Text { _bytes: bytes(out) }
   }
 
-  // The Text that `.escape()` gives this back from, and that a literal
+  // The Text that `.escaped()` gives this back from, and that a literal
   // with this between its quotes is: each escape a Text literal has,
   // `\n`, `\t`, `\r`, `\0`, `\\`, `\'`, `\"`, `\$`, a `\` before a
   // backtick, and `\u{H}` with one to six hex digits, is what it stands
   // for, and anything else is itself. nil if a `\` begins none of them,
   // or `\u{H}` is a surrogate or past U+10FFFF.
-  let .unescape():Text? {
+  let .unescaped():Text? {
     let s = ._bytes
     var out:[Byte] = []
     var i = 0
@@ -9646,7 +9779,7 @@ extend Text {
   }
 }
 
-// The code point `cp` as `Text.escape()` writes it, added to `out`.
+// The code point `cp` as `Text.escaped()` writes it, added to `out`.
 let escapeCodePoint(var out:[Byte], cp:I64) {
   let short = escapeShort(cp)
   if short >= 0 {
@@ -9676,7 +9809,7 @@ extend Text:Sequence<Character> {
       let i = at[0]
       if i >= s.count { return nil }
       at[0] = graphemeEnd(s, i)
-      .some(Character { _bytes: s.slice(i, at[0]) })
+      .some(Character { _bytes: s.sliced(i, at[0]) })
     })
   }
 }
@@ -9697,7 +9830,7 @@ extend Text:Textable {
 }
 
 extend Character {
-  let .bytes:Bytes { ._bytes.slice(0, ._bytes.count) }
+  let .bytes:Bytes { ._bytes.sliced(0, ._bytes.count) }
   let .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
   let .string:Text { Text { _bytes: ._bytes } }
 }
@@ -9727,7 +9860,7 @@ extend CodePoints:Sequence<U32> {
 }
 
 extend CodePoints {
-  let .bytes:Bytes { ._bytes.slice(0, ._bytes.count) }
+  let .bytes:Bytes { ._bytes.sliced(0, ._bytes.count) }
 
   // Every byte but those that continue a code point begins one.
   let .count:I64 {
@@ -10281,7 +10414,7 @@ let ucSpecialLoad():[[I64]] {
 // but those of combining class 0 or 230, which stop the looking.
 let ucContext(t:[[I64]], cps:[I64], i:I64, name:Bytes):Bool {
   if name.startsWith('Not_') {
-    return !ucContext(t, cps, i, name.slice(4, name.count))
+    return !ucContext(t, cps, i, name.sliced(4, name.count))
   }
   if name == 'Final_Sigma' {
     var j = i - 1
@@ -10433,7 +10566,7 @@ let ucTitled(s:Bytes, language:Bytes):Bytes {
 let ucFirstCased(s:Bytes, which:I64, language:Bytes):Bytes {
   if s.count == 0 { return s }
   let lang = ucLanguage(language)
-  let rest = s.slice(utf8Width(I64(s[0])), s.count)
+  let rest = s.sliced(utf8Width(I64(s[0])), s.count)
   var out:[Byte] = []
   if ucPlain(s, lang) {
     utf8Push(var out, ucMapCase(I64(s[0]), which))
@@ -10482,8 +10615,8 @@ let ucTrimmed(s:Bytes, start:Bool, end:Bool):Bytes {
     }
     i = next
   }
-  if !seen { return s.slice(0, 0) }
-  s.slice(if start { from } else { 0 }, if end { to } else { s.count })
+  if !seen { return s.sliced(0, 0) }
+  s.sliced(if start { from } else { 0 }, if end { to } else { s.count })
 }
 
 // The characters of `fill`, over and over, until there are `n` of them.
@@ -10569,7 +10702,7 @@ let ucHex(cp:I64):Bytes {
   var out = ''
   var n = cp
   while n > 0 || out.count < 4 {
-    out = digits.slice(n % 16, n % 16 + 1) ++ out
+    out = digits.sliced(n % 16, n % 16 + 1) ++ out
     n = n / 16
   }
   out
@@ -10643,22 +10776,22 @@ let ucUnlessSame(cps:[I64], cp:I64):Text {
 
 extend Text {
   // The Text in normal form `form`, `.nfc` unless it says.
-  let .normalize(form:NormalForm = .nfc):Text {
+  let .normalized(form:NormalForm = .nfc):Text {
     Text { _bytes: ucNormalize(._bytes, form) }
   }
 
   // The upper case, the lower, and the case folding, by which two Texts
-  // whose `.fold()` are the same are the same but for their case. Each by
+  // whose `.folded()` are the same are the same but for their case. Each by
   // the full mappings, which may make a code point more or none: `SS` of
   // a sharp s, and a final sigma at the end of a word. `language`, such as
   // `'tr'`, `'az'` or `'lt'`, adds the mappings of that language.
-  let .upper(language:Bytes = ''):Text {
+  let .uppered(language:Bytes = ''):Text {
     Text { _bytes: ucCasedFully(._bytes, 0, language) }
   }
-  let .lower(language:Bytes = ''):Text {
+  let .lowered(language:Bytes = ''):Text {
     Text { _bytes: ucCasedFully(._bytes, 1, language) }
   }
-  let .fold(language:Bytes = ''):Text {
+  let .folded(language:Bytes = ''):Text {
     Text { _bytes: ucFolded(._bytes, language) }
   }
 
@@ -10666,45 +10799,45 @@ extend Text {
   // the upper but for a few, such as the digraph U+01C6, and the rest in
   // the lower. A word begins with a letter, a mark or a number that comes
   // after none, passing over what is case-ignorable, as an apostrophe is.
-  let .title(language:Bytes = ''):Text {
+  let .titled(language:Bytes = ''):Text {
     Text { _bytes: ucTitled(._bytes, language) }
   }
 
   // The first code point in the title case, or in the lower, and the rest
   // as it is, as Perl's `ucfirst` and `lcfirst` have it.
-  let .ucfirst(language:Bytes = ''):Text {
+  let .ucfirsted(language:Bytes = ''):Text {
     Text { _bytes: ucFirstCased(._bytes, 3, language) }
   }
-  let .lcfirst(language:Bytes = ''):Text {
+  let .lcfirsted(language:Bytes = ''):Text {
     Text { _bytes: ucFirstCased(._bytes, 1, language) }
   }
 
   // Without the white space at both ends, at the start, or at the end: the
   // characters whose code points are all White_Space.
-  let .trim():Text { Text { _bytes: ucTrimmed(._bytes, true, true) } }
-  let .trimStart():Text {
+  let .trimmed():Text { Text { _bytes: ucTrimmed(._bytes, true, true) } }
+  let .trimmedStart():Text {
     Text { _bytes: ucTrimmed(._bytes, true, false) }
   }
-  let .trimEnd():Text {
+  let .trimmedEnd():Text {
     Text { _bytes: ucTrimmed(._bytes, false, true) }
   }
 
   // `length` characters long, with as many of the characters of `fill`,
   // over and over, before it, or after it, as that takes. One that long
   // already, or a `fill` that is empty, leaves it as it is.
-  let .padStart(length:I64, with:Text = Text(' ')):Text {
+  let .paddedStart(length:I64, with:Text = Text(' ')):Text {
     let n = length - .count
     if n <= 0 || with.isEmpty { return self }
     Text { _bytes: ucFilled(with._bytes, n) ++ ._bytes }
   }
-  let .padEnd(length:I64, with:Text = Text(' ')):Text {
+  let .paddedEnd(length:I64, with:Text = Text(' ')):Text {
     let n = length - .count
     if n <= 0 || with.isEmpty { return self }
     Text { _bytes: ._bytes ++ ucFilled(with._bytes, n) }
   }
 
   // It `count` times over. A negative `count` traps.
-  let .repeat(count:I64):Text {
+  let .repeated(count:I64):Text {
     Text { _bytes: array(count, { i in ._bytes }).joined(separator: '') }
   }
 
@@ -10715,7 +10848,7 @@ extend Text {
     var i = 0
     while i < ._bytes.count {
       let next = graphemeEnd(._bytes, i)
-      parts.push(._bytes.slice(i, next))
+      parts.push(._bytes.sliced(i, next))
       i = next
     }
     var out:[Bytes] = []
@@ -10729,6 +10862,44 @@ extend Text {
 
   // Turns its characters round, in place, as `reversed()` gives them.
   var .reverse() { ._bytes = .reversed()._bytes }
+
+  // Its characters at `from ..< to`, as `s[from ..< to]`, but that it
+  // traps where `to` comes before `from`.
+  let .sliced(from:I64, to:I64):Text {
+    let end = if to < 0 { to + .count } else { to }
+    if from < 0 || end < from { trap('slice out of range') }
+    stringSlice(self, from ..< end)
+  }
+
+  // The same in place: each makes of the Text what the one named by what
+  // it gives, `trimmed` of `trim`, makes anew.
+  var .slice(from:I64, to:I64) { ._bytes = .sliced(from, to)._bytes }
+  var .normalize(form:NormalForm = .nfc) {
+    ._bytes = .normalized(form)._bytes
+  }
+  var .upper(language:Bytes = '') { ._bytes = .uppered(language)._bytes }
+  var .lower(language:Bytes = '') { ._bytes = .lowered(language)._bytes }
+  var .fold(language:Bytes = '') { ._bytes = .folded(language)._bytes }
+  var .title(language:Bytes = '') { ._bytes = .titled(language)._bytes }
+  var .ucfirst(language:Bytes = '') { ._bytes = .ucfirsted(language)._bytes }
+  var .lcfirst(language:Bytes = '') { ._bytes = .lcfirsted(language)._bytes }
+  var .trim() { ._bytes = .trimmed()._bytes }
+  var .trimStart() { ._bytes = .trimmedStart()._bytes }
+  var .trimEnd() { ._bytes = .trimmedEnd()._bytes }
+  var .padStart(length:I64, with:Text = Text(' ')) {
+    ._bytes = .paddedStart(length, with: with)._bytes
+  }
+  var .padEnd(length:I64, with:Text = Text(' ')) {
+    ._bytes = .paddedEnd(length, with: with)._bytes
+  }
+  var .repeat(count:I64) { ._bytes = .repeated(count)._bytes }
+  var .escape() { ._bytes = .escaped()._bytes }
+  // Whether it could be: one that is no escaped Text is left as it is.
+  var .unescape():Bool {
+    let made = .unescaped() ?? return false
+    ._bytes = made._bytes
+    true
+  }
 
   // Its characters in the order that `by` says, where `by(a, b)` is
   // whether `a` goes before `b`. Characters of which neither goes before
@@ -10806,13 +10977,13 @@ extend Text {
     while separator._bytes.count > 0 {
       match wholeFind(bs, separator._bytes, start) {
         .some(found) => {
-          parts.push(Text { _bytes: bs.slice(start, found.1) })
+          parts.push(Text { _bytes: bs.sliced(start, found.1) })
           start = found.1 + separator._bytes.count
         }
         nil => { break }
       }
     }
-    parts.push(Text { _bytes: bs.slice(start, bs.count) })
+    parts.push(Text { _bytes: bs.sliced(start, bs.count) })
     parts
   }
 
@@ -10848,7 +11019,7 @@ extend U32 {
   }
 
   // The simple case mappings, one code point to one: itself where there
-  // is none. A Text's `.upper()` and the rest have the full ones.
+  // is none. A Text's `.uppered()` and the rest have the full ones.
   let .upper:U32 { U32(ucMapCase(I64(self), 0)) }
   let .lower:U32 { U32(ucMapCase(I64(self), 1)) }
   let .fold:U32 { U32(ucMapCase(I64(self), 2)) }
@@ -17946,7 +18117,7 @@ recursive union RxNode {
   .seq([RxNode]),
   .alt([RxNode]),
   .capture(RxNode, I64),
-  .repeat(RxNode, I64, I64, I64),
+  .repeated(RxNode, I64, I64, I64),
   .atomic(RxNode),
   .look(RxNode, Bool, Bool),
   .check(I64),
@@ -18207,7 +18378,7 @@ let rxSpan(n:RxNode):(I64, I64) {
     .capture(x, _) => rxSpan(x),
     .scriptRun(x) => rxSpan(x),
     .atomic(x) => rxSpan(x),
-    .repeat(x, low, high, _) => {
+    .repeated(x, low, high, _) => {
       let (a, b) = rxSpan(x)
       let most = if b == 0 || high == 0 { 0 } else if b < 0 || high < 0 {
         0 - 1
@@ -18476,9 +18647,9 @@ let rxValued(key:Bytes):(I64, Bytes)? {
   var p = 0
   for section in rxValuedNames().splitted(';') {
     let cut = section.find(' ') ?? section.count
-    for n in section.slice(0, cut).splitted('=') {
+    for n in section.sliced(0, cut).splitted('=') {
       if rxLoose(n) == key {
-        return .some((p, section.slice(cut + 1, section.count)))
+        return .some((p, section.sliced(cut + 1, section.count)))
       }
     }
     p += 1
@@ -18564,7 +18735,7 @@ let rxValues(p:I64, keep:[Bool]):[I64] {
     i += 2 + t[i + 1] * 3
     j += 1
   }
-  let runs = rxRunsOf(t.slice(i + 2, i + 2 + t[i + 1] * 3), 0)
+  let runs = rxRunsOf(t.sliced(i + 2, i + 2 + t[i + 1] * 3), 0)
   let r = rxPick(runs, keep)
   if !keep[t[i]] { return r }
   let others = rxPick(runs, array(keep.count, { k in true }))
@@ -18581,9 +18752,9 @@ let rxIsCaseCategory(name:Bytes):Bool {
   var i = 0
   while i < name.count {
     if name[i] == Byte(61) || name[i] == Byte(58) {
-      let key = rxLoose(name.slice(0, i))
+      let key = rxLoose(name.sliced(0, i))
       if key != 'gc' && key != 'generalcategory' { return false }
-      value = name.slice(i + 1, name.count)
+      value = name.sliced(i + 1, name.count)
       break
     }
     i += 1
@@ -18638,8 +18809,8 @@ let rxPropertyOf(name:Bytes):[I64]? {
   while i < name.count {
     let c = I64(name[i])
     if c == 61 || c == 58 {
-      key = rxLoose(name.slice(0, i))
-      value = name.slice(i + 1, name.count)
+      key = rxLoose(name.sliced(0, i))
+      value = name.sliced(i + 1, name.count)
       break
     }
     i += 1
@@ -18708,9 +18879,9 @@ let rxPropertyOf(name:Bytes):[I64]? {
   let s = rxNamed(rxScriptNames(), value)
   if s >= 0 { return .some(rxScript(s, true)) }
   // `InGreek`: a block.
-  if v.count > 2 && v.slice(0, 2) == 'in' {
+  if v.count > 2 && v.sliced(0, 2) == 'in' {
     if let block = rxValued('blk') {
-      let k = rxNamed(block.1, v.slice(2, v.count))
+      let k = rxNamed(block.1, v.sliced(2, v.count))
       let n = block.1.splitted(' ').count
       if k >= 0 { return .some(rxValues(block.0, array(n, { j in j == k }))) }
     }
@@ -18748,7 +18919,7 @@ let rxRunLoad() {
   let t = rxNumbers(rxScriptExtTable())
   var i = 1
   while rxExtSets.count < t[0] {
-    rxExtSets.push(t.slice(i + 1, i + 1 + t[i]))
+    rxExtSets.push(t.sliced(i + 1, i + 1 + t[i]))
     i += 1 + t[i]
   }
   rxExtRuns = rxRunsOf(t, i)
@@ -18861,7 +19032,7 @@ let rxFoldLoad() {
     let cp = next + f[i]
     let n = f[i + 1]
     rxFullFrom.push(cp)
-    rxFullTo.push(f.slice(i + 2, i + 2 + n))
+    rxFullTo.push(f.sliced(i + 2, i + 2 + n))
     next = cp + 1
     i += 2 + n
   }
@@ -18940,7 +19111,7 @@ let rxFoldText(g:Bytes, how:I64):Bytes {
 let rxFoldedSet(r:[I64], how:I64):[I64] {
   if rxFoldFrom.count == 0 { rxFoldLoad() }
   let restrict = how == 1
-  var out = r.slice(0, r.count)
+  var out = r.sliced(0, r.count)
   let orbits = if how != 2 { rxOrbits } else {
     rxOrbits.filter({ o in o.filter({ c in c == 105 }).count == 0 }) ++
       [[105, 0x130], [73, 0x131]]
@@ -19085,7 +19256,7 @@ extend RxParser {
     var i = 0
     while i < text.count {
       let j = graphemeEnd(text, i)
-      let g = text.slice(i, j)
+      let g = text.sliced(i, j)
       out.push(
         if .fold {
           RxNode.folded(rxFoldText(g, .casing), 1, .casing)
@@ -19148,10 +19319,10 @@ extend RxParser {
           while pending.count > 0 { pending.pop() }
           let last = units.pop()
           .add(var items, units)
-          items.push(RxNode.repeat(last, low, high, kind))
+          items.push(RxNode.repeated(last, low, high, kind))
         } else if repeatable {
           let last = items.pop()
-          items.push(RxNode.repeat(last, low, high, kind))
+          items.push(RxNode.repeated(last, low, high, kind))
         } else {
           .fail('`' ++ rxShow(c) ++ '` follows nothing to repeat')
           break
@@ -19697,7 +19868,7 @@ extend RxParser {
         return
       }
       .i = j + 1
-      let limits = name.count > 6 && name.slice(0, 6) == 'LIMIT_'
+      let limits = name.count > 6 && name.sliced(0, 6) == 'LIMIT_'
       if limits && value < 0 {
         .fail('`(*' ++ name ++ ')` needs a number: `(*' ++ name ++ '=n)`')
         return
@@ -20757,9 +20928,9 @@ extend RxCompiler {
         .emit(rxSave, g * 2 + 1, 0, 0)
         if .recursive { .emit(rxReturn, g, 0, 0) }
       }
-      .repeat(x, low, high, kind) => {
+      .repeated(x, low, high, kind) => {
         if kind == 2 {
-          .compile(RxNode.atomic(RxNode.repeat(x, low, high, 0)))
+          .compile(RxNode.atomic(RxNode.repeated(x, low, high, 0)))
           return
         }
         var k = 0
@@ -21104,8 +21275,8 @@ let regexpOf<T:Matchable, U:Matchable>(
   let sw = switches._text
   match rxParse(text, sw) {
     .ok(p) => .ok(RegExp {
-      source: text.slice(0, text.count),
-      switches: sw.slice(0, sw.count),
+      source: text.sliced(0, text.count),
+      switches: sw.sliced(0, sw.count),
       _program: rxCompile(p),
     }),
     .err(why) => .err(why),
@@ -21314,7 +21485,7 @@ extend RxRun {
     .frameGroup.push(g)
     .frameBack.push(back)
     .framePos.push(pos)
-    .frameRegs.push(.regs.slice(0, .regs.count))
+    .frameRegs.push(.regs.sliced(0, .regs.count))
     .frameStack.push(.stack.count)
     .frameKeep.push(keep)
     .trail.push(0 - 1)
@@ -21422,7 +21593,7 @@ extend RxRun {
         if low != I64(g[j]) { return 0 - 1 }
         j += 1
       } else {
-        let f = rxFoldText(.text.slice(a, b), how)
+        let f = rxFoldText(.text.sliced(a, b), how)
         if j + f.count > g.count { return 0 - 1 }
         var m = 0
         while m < f.count {
@@ -21873,7 +22044,7 @@ extend RxRun {
         .n = .units()
         let k = .markName.count
         if k > 0 { .lastMark = .some(.markName[k - 1]) }
-        return .some(.regs.slice(0, size))
+        return .some(.regs.sliced(0, size))
       }
       if .abort == rxAbortCommit || .halted { return nil }
       if .abort == rxAbortSkip && .skipTo > start {
@@ -21887,7 +22058,7 @@ extend RxRun {
 
   // The text of units `a` up to `b`.
   let .piece(a:I64, b:I64):Bytes {
-    .text.slice(.at(a), .at(b))
+    .text.sliced(.at(a), .at(b))
   }
 }
 
@@ -21975,7 +22146,7 @@ let rxExpand(t:Bytes, run:RxRun, regs:[I64]):Bytes {
       put = .some(run.piece(end, run.n))
     } else if c == 95 {
       put = .some(run.text)
-    } else if c == 42 && i + 6 <= t.count && t.slice(i + 2, i + 6) == 'MARK' {
+    } else if c == 42 && i + 6 <= t.count && t.sliced(i + 2, i + 6) == 'MARK' {
       put = .some(run.lastMark ?? '')
       next = i + 6
     } else if rxIsDigit(c) {
@@ -21993,7 +22164,7 @@ let rxExpand(t:Bytes, run:RxRun, regs:[I64]):Bytes {
       var j = i + 2
       while j < t.count && I64(t[j]) != close { j += 1 }
       if j < t.count {
-        let inside = t.slice(i + 2, j)
+        let inside = t.sliced(i + 2, j)
         if let gs = names[inside] {
           take = rxFirstSet(regs, gs)
         } else if c == 123 && inside == '*MARK' {
@@ -22008,7 +22179,7 @@ let rxExpand(t:Bytes, run:RxRun, regs:[I64]):Bytes {
     }
     if take >= 0 { put = .some(rxGroupText(run, regs, take)) }
     if let text = put {
-      out.push(t.slice(plain, i))
+      out.push(t.sliced(plain, i))
       out.push(text)
       plain = next
       i = next
@@ -22016,7 +22187,7 @@ let rxExpand(t:Bytes, run:RxRun, regs:[I64]):Bytes {
       i += 1
     }
   }
-  out.push(t.slice(plain, t.count))
+  out.push(t.sliced(plain, t.count))
   out.joined(separator: '')
 }
 
@@ -23037,7 +23208,7 @@ let dataFloat(word:Bytes):Bool {
   let n = word.count
   var i = 0
   if i < n && (I64(word[i]) == 45 || I64(word[i]) == 43) { i += 1 }
-  let rest = word.slice(i, n)
+  let rest = word.sliced(i, n)
   if rest == 'nan' || rest == 'inf' { return true }
   var hex = false
   if i + 1 < n && I64(word[i]) == 48 && I64(word[i + 1]) == 120 {
@@ -23127,7 +23298,7 @@ extend DataReader {
       .i += 1
     }
     if .i == from { .fail('expected a key') }
-    .s.slice(from, .i)
+    .s.sliced(from, .i)
   }
 
   // Whether `word` is next; it is passed if so.
@@ -23231,7 +23402,7 @@ extend DataReader {
     while j < .s.count {
       let c = I64(.s[j])
       if c == quote {
-        let plain = .s.slice(.i + 1, j)
+        let plain = .s.sliced(.i + 1, j)
         .i = j + 1
         return plain
       }
@@ -23366,7 +23537,7 @@ extend DataReader {
     }
     let quick = dataQuickNumber(.s, from, .i)
     if !quick.isNaN { return quick }
-    F64(.s.slice(from, .i))
+    F64(.s.sliced(from, .i))
   }
 
   // A number as JSON alone writes one: `-` or nothing, `0` or digits
@@ -23402,7 +23573,7 @@ extend DataReader {
     }
     let quick = dataQuickNumber(.s, from, .i)
     if !quick.isNaN { return quick }
-    F64(.s.slice(from, .i))
+    F64(.s.sliced(from, .i))
   }
 
   var .jsonValue():JSON {
@@ -23513,7 +23684,7 @@ extend DataReader {
   var .sionNumber():SION {
     let from = .i
     while dataWord(.peek) { .i += 1 }
-    let word = .s.slice(from, .i)
+    let word = .s.sliced(from, .i)
     if word.count == 0 {
       .fail(if .peek < 0 { 'the text ends where a value is due' } else {
         'expected a value'
@@ -23524,7 +23695,7 @@ extend DataReader {
     if dataFloat(word) { return SION.float(F64(word)) }
     // JSON5's.
     let signed = I64(word[0]) == 45 || I64(word[0]) == 43
-    let rest = if signed { word.slice(1, word.count) } else { word }
+    let rest = if signed { word.sliced(1, word.count) } else { word }
     if rest == 'Infinity' {
       return SION.float(if I64(word[0]) == 45 {
         -F64::infinity
@@ -23928,7 +24099,7 @@ extend JSON {
   }
 
   // The object without `key`; any other value as it is.
-  let .removing(key:Text):JSON {
+  let .removed(key:Text):JSON {
     match self {
       .dict(fields) => {
         var rest = fields
@@ -24310,7 +24481,7 @@ extend SION {
   }
 
   // The dictionary without `key`; any other value as it is.
-  let .removing(key:SION):SION {
+  let .removed(key:SION):SION {
     match self {
       .dict(fields) => {
         var rest = fields
@@ -24849,7 +25020,7 @@ extend DataReader {
   // The next `n` bytes as a string, which they are if they are UTF-8.
   var .binaryString(n:I64):SION {
     if !.has(n) { return nil }
-    let text = .s.slice(.i, .i + n)
+    let text = .s.sliced(.i, .i + n)
     if !utf8AllValid(text) {
       .fail('a string that is not UTF-8')
       return nil
@@ -24879,7 +25050,7 @@ extend DataReader {
       let n = .length(1 << (c - 0xc4))
       if .failed || !.has(n) { return nil }
       .i += n
-      return SION.data(.s.slice(.i - n, .i))
+      return SION.data(.s.sliced(.i - n, .i))
     }
     if c >= 0xc7 && c <= 0xc9 {
       let n = .length(1 << (c - 0xc7))
@@ -24899,7 +25070,7 @@ extend DataReader {
       if !.has(width) { return nil }
       let n = .uint(width)
       // Beyond an Int64: kept as it is.
-      if n < 0 { return SION.ext(.s.slice(from, .i)) }
+      if n < 0 { return SION.ext(.s.sliced(from, .i)) }
       return SION.int(n)
     }
     if c >= 0xd0 && c <= 0xd3 {
@@ -24950,7 +25121,7 @@ extend DataReader {
       return SION.date(Date(F64(.uint(8)) + F64(nsec) / 1e9))
     }
     .i += n
-    SION.ext(.s.slice(from, .i))
+    SION.ext(.s.sliced(from, .i))
   }
 
   var .packArray(n:I64):SION {
@@ -24996,7 +25167,7 @@ extend DataReader {
     if !pieces {
       if !.has(n) { return '' }
       .i += n
-      return .s.slice(.i - n, .i)
+      return .s.sliced(.i - n, .i)
     }
     var all:[Byte] = []
     while !.cborBreak() {
@@ -25010,7 +25181,7 @@ extend DataReader {
       var size = info
       if info >= 24 { size = .length(1 << (info - 24)) }
       if .failed || !.has(size) { return '' }
-      dataPush(var all, .s.slice(.i, .i + size))
+      dataPush(var all, .s.sliced(.i, .i + size))
       .i += size
     }
     bytes(all)
@@ -25044,10 +25215,10 @@ extend DataReader {
         return SION.float(floatFromBits(.uint(8)))
       }
       // `undefined` and the other simple values: kept as they are.
-      if info < 24 { return SION.ext(.s.slice(from, .i)) }
+      if info < 24 { return SION.ext(.s.sliced(from, .i)) }
       if info == 24 {
         if !.has(1) { return nil }
-        if .uint(1) >= 32 { return SION.ext(.s.slice(from, .i)) }
+        if .uint(1) >= 32 { return SION.ext(.s.sliced(from, .i)) }
       }
       .i = from
       .fail('a byte that begins no value')
@@ -25065,11 +25236,11 @@ extend DataReader {
     }
     if major == 0 {
       // Beyond an Int64: kept as it is.
-      if n < 0 { return SION.ext(.s.slice(from, .i)) }
+      if n < 0 { return SION.ext(.s.sliced(from, .i)) }
       return SION.int(n)
     }
     if major == 1 {
-      if n < 0 { return SION.ext(.s.slice(from, .i)) }
+      if n < 0 { return SION.ext(.s.sliced(from, .i)) }
       return SION.int(-1 - n)
     }
     if major == 2 {
@@ -25132,7 +25303,7 @@ extend DataReader {
       }
     }
     if n == 55799 { return tagged }
-    SION.ext(.s.slice(from, .i))
+    SION.ext(.s.sliced(from, .i))
   }
 }
 
@@ -25366,7 +25537,7 @@ let yamlPlain(text:Bytes):SION {
       if let v = dataInt(text) { return SION.int(v) }
     }
     if dataDecimalWord(text) { return SION.float(F64(text)) }
-    let rest = if c == 43 || c == 45 { text.slice(1, n) } else { text }
+    let rest = if c == 43 || c == 45 { text.sliced(1, n) } else { text }
     if rest == '.inf' || rest == '.Inf' || rest == '.INF' {
       return SION.float(if c == 45 { -F64::infinity } else { F64::infinity })
     }
@@ -25379,7 +25550,7 @@ let yamlPlain(text:Bytes):SION {
       var at = n - 1
       while at > 0 && I64(text[at]) != 32 { at -= 1 }
       if at > 0 && !isDigit(I64(text[at + 1])) {
-        let joined = text.slice(0, at) ++ text.slice(at + 1, n)
+        let joined = text.sliced(0, at) ++ text.sliced(at + 1, n)
         if let date = dateParse(joined) { return SION.date(date) }
       }
     }
@@ -25549,7 +25720,7 @@ extend YAMLReader {
   var .name():Text {
     let from = .i
     while !yamlBlank(.at(0)) && !yamlFlowMark(.at(0)) { .i += 1 }
-    textOf(.s.slice(from, .i))
+    textOf(.s.sliced(from, .i))
   }
 
   // A tag, which is next, is kept for the scalar after it. One of
@@ -25562,10 +25733,10 @@ extend YAMLReader {
     } else {
       while !yamlBlank(.at(0)) && !yamlFlowMark(.at(0)) { .i += 1 }
     }
-    let tag = .s.slice(from, .i)
+    let tag = .s.sliced(from, .i)
     let long = '!<tag:yaml.org,2002:'
-    .tag = if tag.count > long.count && tag.slice(0, long.count) == long {
-      '!!' ++ tag.slice(long.count, tag.count - 1)
+    .tag = if tag.count > long.count && tag.sliced(0, long.count) == long {
+      '!!' ++ tag.sliced(long.count, tag.count - 1)
     } else {
       tag
     }
@@ -25777,7 +25948,7 @@ extend YAMLReader {
         .i += 1
         if c != 32 && c != 9 { end = .i }
       }
-      dataPush(var out, .s.slice(from, end))
+      dataPush(var out, .s.sliced(from, end))
       if .at(0) != 10 && .at(0) != 13 { break }
       // The lines after: none that is a comment, or not indented enough.
       let back = .i
@@ -25853,7 +26024,7 @@ extend YAMLReader {
         }
         if width < indent { break }
         if width == 0 && (.marker(45) || .marker(46)) { break }
-        lines.push(.s.slice(.i + indent, stop))
+        lines.push(.s.sliced(.i + indent, stop))
       }
       .i = if end < .s.count { end + 1 } else { end }
     }
@@ -26377,7 +26548,7 @@ let dataTrim(b:Bytes):Bytes {
   var to = b.count
   while from < to && yamlBlank(I64(b[from])) { from += 1 }
   while to > from && yamlBlank(I64(b[to - 1])) { to -= 1 }
-  b.slice(from, to)
+  b.sliced(from, to)
 }
 
 // The float that `word` is where it is no number in digits: `nan`, and
@@ -26579,7 +26750,7 @@ extend DataReader {
     .i += 1
     let from = .i
     while !yamlBlank(.peek) && .peek != 62 && .peek != 47 { .i += 1 }
-    let name = .s.slice(from, .i)
+    let name = .s.sliced(from, .i)
     var closed = false
     while .i < .s.count && .peek != 62 {
       let c = .peek
@@ -26620,7 +26791,7 @@ extend DataReader {
             .fail('a `<![CDATA[` that does not end')
             return ''
           }
-          dataPush(var out, .s.slice(from, .i - 3))
+          dataPush(var out, .s.sliced(from, .i - 3))
         } else if .takes('<!--') {
           if !.past('-->') {
             .fail('a comment that does not end')
@@ -26632,7 +26803,7 @@ extend DataReader {
       } else if c == 38 {
         let from = .i + 1
         while .i < .s.count && .peek != 59 && .i - from < 10 { .i += 1 }
-        let word = .s.slice(from, .i)
+        let word = .s.sliced(from, .i)
         var cp = -1
         if word == 'lt' {
           cp = 60
@@ -27062,7 +27233,7 @@ extend DataReader {
         let from = .i
         while tomlBare(.peek) { .i += 1 }
         if .i == from { .fail('expected a key') }
-        names.push(textOf(.s.slice(from, .i)))
+        names.push(textOf(.s.sliced(from, .i)))
       }
       if .failed { break }
       .tomlSpace()
@@ -27162,7 +27333,7 @@ extend DataReader {
     while .i > from && (I64(.s[.i - 1]) == 32 || I64(.s[.i - 1]) == 9) {
       .i -= 1
     }
-    let word = .s.slice(from, .i)
+    let word = .s.sliced(from, .i)
     if word == 'true' { return SION.bool(true) }
     if word == 'false' { return SION.bool(false) }
     if word.count >= 10 && isDigit(I64(word[0])) && I64(word[4]) == 45 {
@@ -27659,7 +27830,7 @@ extend DataReader {
       let n = .varint()
       if .failed || !.has(n) { return nil }
       .i += n
-      return .protoBytes(.s.slice(.i - n, .i))
+      return .protoBytes(.s.sliced(.i - n, .i))
     }
     .fail(if wire == 3 || wire == 4 {
       'a group, which protobuf no longer has'

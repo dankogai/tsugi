@@ -1,0 +1,1 @@
+err_type_property_field.tsugi:6:32: error: `x` belongs to a value of `P`, not to the type: write `x.x`

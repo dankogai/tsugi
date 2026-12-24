@@ -12,7 +12,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
       for m in re.matchAll(s) {
         found.push(m.index.toText().bytes ++ ':' ++ m.text)
       }
-      say((p ++ ' ' ++ found.joined(separator: ' ')).escape())
+      say((p ++ ' ' ++ found.joined(separator: ' ')).escaped())
     }
     .err(why) => say('error: ' ++ why),
   }

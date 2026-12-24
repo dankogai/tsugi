@@ -40,8 +40,12 @@ let main() {
 | `s.first`            | `Element?`    | the first element, `nil` if there is none      |
 | `s.last`             | `Element?`    | the last element, `nil` if there is none       |
 | `s.isEmpty`          | `Bool`        | whether there is none                          |
-| `s.shift()`          | `[Element]`   | every element but the first                    |
-| `s.shift(n)`         | `[Element]`   | every element but the first `n`                |
+| `s[1...]` `s[a ..< b]` | `[Element]` | the elements at those [places](Range.md#a-slice) |
+| `s.sliced(a, b)`     | `[Element]`   | the same as `s[a ..< b]`                       |
+| `s.pushed(xs...)`    | `[Element]`   | the elements and then `xs`                     |
+| `s.unshifted(xs...)` | `[Element]`   | `xs` and then the elements                     |
+| `s.spliced(i, n, xs...)` | `[Element]` | the elements with `xs` in the place of the `n` from `i` |
+| `s.picked()`         | `Element?`    | one of them, chosen [at random](Random.md), or `nil` |
 | `s.zip(other)`       | `[(Element, U)]` | each element with the one at its place in `other` |
 | `s.enumerated()`     | `[(offset:I64, element:Element)]` | each element with its place, from 0 |
 | `s.toArray()`        | `[Element]`   | every element                                  |
@@ -65,12 +69,14 @@ let main() {
 - `last` walks to the end, but of what knows where its end is: an array,
   `Bytes`, a map, a set, a range and a stride. Those of the standard library
   say so by a trait, `Ended`.
-- The names are JavaScript's where it has one: `shift` leaves out the
-  first element as `Array.prototype.shift` does. But nothing here changes
-  the sequence it is asked of: `xs.shift()` is a new array, and `xs` is as
-  it was. `xs.first` is the element that `shift` leaves out. What changes
-  a sequence in place has a name in the present tense of its own, as
-  `reverse` has [below](#in-order).
+- The names are JavaScript's where it has one. But nothing here changes
+  the sequence it is asked of, and so what JavaScript calls by a command,
+  `push` or `splice`, is `pushed` and `spliced`: the command itself changes
+  an array [in place](#in-order).
+- `s[1...]` is every element but the first. It traps, as `sliced` does, if
+  the places are not all there: `s[1...]` of no elements has none to leave
+  out. A map has `m[k]` of its own, and so has `Text` and `Bytes`, whose
+  slices are `Text` and `Bytes`.
 - `zip` ends with the shorter of the two, and `other` may be any
   sequence.
 - `every` and `some` are JavaScript's: `every` of no elements is `true`,
@@ -86,8 +92,8 @@ let main() {
 let main() {
   let xs = [3, 1, 4, 1, 5]
   say("0: ", xs.first, " ", xs.last, " ", xs.isEmpty)
-  say("1: ", xs.shift())
-  say("2: ", xs.shift(3))
+  say("1: ", xs[1...])
+  say("2: ", xs.pushed(9, 2), " ", xs.unshifted(0))
   say("3: ", xs.prefix(while: { $0 != 4 }))
   say("4: ", xs.zip("abc"))
   for (i, x) in xs.enumerated() {
@@ -95,7 +101,7 @@ let main() {
   }
   say("")
   // Each element with the one after it.
-  say("5: ", xs.zip(xs.shift()).map { $0.1 - $0.0 })
+  say("5: ", xs.zip(xs[1...]).map { $0.1 - $0.0 })
   // How many there are of each.
   let none:[I64:I64] = [:]
   say("6: ", xs.reduce(into: none) { (var count, x) in
@@ -108,7 +114,7 @@ let main() {
 ```text
 0: some(3) some(5) false
 1: [1, 4, 1, 5]
-2: [1, 5]
+2: [3, 1, 4, 1, 5, 9, 2] [0, 3, 1, 4, 1, 5]
 3: [3, 1]
 4: [(3, "a"), (1, "b"), (4, "c")]
 345
@@ -127,9 +133,11 @@ another keeps the first order among equals. Where the elements are
 `max` are the least and the greatest.
 
 A name in the past tense gives a new value and leaves the sequence as it
-was; the same name in the present tense changes the sequence itself, in
-place, and so is declared `var` and called only on a `var`. Arrays and
-`Text` have both, and `Bytes` the past tense:
+was; the same name in the present tense, a command, changes the sequence
+itself, in place, and so is declared `var` and called only on a `var`. An
+array has both of each, and [`Text`](Text.md#changing-in-place),
+[`Bytes`](Bytes.md#in-place), [sets](Set.md) and [maps](Dict.md) both of
+theirs. Any other sequence has the past tense, which gives an array:
 
 | Gives a new one         | Changes it in place | Is                              |
 | ----------------------- | ------------------- | ------------------------------- |
@@ -137,6 +145,13 @@ place, and so is declared `var` and called only on a `var`. Arrays and
 | `s.sorted(by: f)`       | `s.sort(by: f)`     | in the order `f` says           |
 | `s.sorted()`            | `s.sort()`          | from the least up               |
 | `s.shuffled()`          | `s.shuffle()`       | in an order chosen [at random](Random.md) |
+| `s.sliced(a, b)`        | `s.slice(a, b)`     | the elements at `a ..< b` alone |
+| `s.pushed(xs...)`       | `s.push(xs...)`     | with `xs` at the end            |
+| `s.unshifted(xs...)`    | `s.unshift(xs...)`  | with `xs` before the first      |
+| `s.spliced(i, n, xs...)` | `s.splice(i, n, xs...)` | with `xs` in the place of `n` from `i`; `splice` gives those it took |
+| `s.picked()`            | `s.pick()`          | one element, chosen at random; `pick` takes it out |
+| `s.first` `s[1...]`     | `s.shift()`         | the first, and the rest; `shift` gives the first |
+| `s.last` `s[..< -1]`    | `s.pop()`           | the last, and the rest; `pop` gives the last |
 | `s.min` `s.max`         |                     | the least and the greatest element, or `nil` |
 | `s.min(by: f)` `s.max(by: f)` |               | the same in the order `f` says  |
 | `parts.joined(separator: sep)` |              | `parts` with `sep` between each two |
@@ -441,7 +456,8 @@ nothing yet
 | `l.filter(keep)`     | `Lazy<Element>`   | the elements `keep` says `true` to        |
 | `l.prefix(n)`        | `Lazy<Element>`   | the first `n` elements                    |
 | `l.prefix(while: keep)` | `Lazy<Element>` | the elements before the first `false`    |
-| `l.shift()` `l.shift(n)` | `Lazy<Element>` | every element but the first, or the first `n` |
+| `l[n...]`            | `Lazy<Element>`   | every element but the first `n`           |
+| `l[a ..< b]` `l.sliced(a, b)` | `Lazy<Element>` | the elements at those places       |
 | `l.zip(other)`       | `Lazy<(Element, U)>` | each element with one of `other`       |
 | `l.enumerated()`     | `Lazy<(offset:I64, element:Element)>` | each element with its place |
 | `l.lazy`             | `Lazy<Element>`   | `l` itself                                |
@@ -449,6 +465,12 @@ nothing yet
 - A `Lazy<Element>` is a `Sequence<Element>`: `for` walks it, and
   `reduce`, `flatMap` and `toArray` end the chain with a value.
   `toArray()` is how a lazy sequence becomes an array.
+- `map`, `filter`, `prefix`, `zip` and the like have no past tense, as in
+  Swift: they are the names those functions have everywhere, and never
+  change a sequence.
+- A slice of a lazy sequence is lazy, and traps only when an element is
+  asked for that is not there. Its end cannot count from the end, which is
+  not known: `l[1 ... -2]` traps.
 - Laziness is what lets a chain begin with a sequence that has no end:
 
   ```typescript

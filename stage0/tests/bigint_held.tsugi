@@ -38,7 +38,7 @@ let main() {
   xs[2] = -xs[2]
   xs[3] += 1n
   let last = xs.pop()
-  say((xs.count, last - limit, xs.slice(1, 3)))
+  say((xs.count, last - limit, xs.sliced(1, 3)))
   var ys = xs
   ys[0] = 7n
   say((xs[0] == limit, ys[0], xs.map({ $0 - limit })))

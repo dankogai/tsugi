@@ -13,7 +13,7 @@ let main() {
   say("3: ", F64::random(from: -1.0, to: 1.0, using: dice))
   var cards = ["A", "K", "Q", "J", "10"]
   cards.shuffle(using: dice)
-  say("4: ", cards, " ", cards.randomElement(using: dice))
+  say("4: ", cards, " ", cards.picked(using: dice))
   say("5: ", (1 ... 5).shuffled(using: Random::stream(seed: 1)))
   say("6: ", Random::stream(seed: 1).lazy.prefix(2).toArray())
   // Without a stream, from the host's random bytes.
@@ -45,7 +45,8 @@ let main() {
 | `random()`                           | `F64::random()`, as JavaScript's `Math.random()`     |
 | `xs.shuffle()`                       | puts the array's elements in an order chosen at random |
 | `s.shuffled()`                       | a new array of a sequence's elements in such an order |
-| `xs.randomElement()`                 | one of the array's elements, or `nil` if it has none |
+| `s.picked()`                         | one of a sequence's elements, or `nil` if it has none |
+| `xs.pick()`                          | the same of an array, a set or a map, and takes it out |
 
 - Each takes `using: stream` last, and draws on the stream instead of
   the host.
@@ -68,7 +69,8 @@ let main() {
   language, and cannot be the name of a parameter.
 - `shuffle` is Fisher and Yates's, from the last place down. As `sort`
   and `sorted` are, `shuffle` changes a `var` array and `shuffled` makes a
-  new one, of any sequence.
+  new one, of any sequence. So `pick` takes the element it gives out of
+  the array, which `picked` leaves as it is: cards are dealt by `pick`.
 - `BigInt` has no `random`, as it has no ranges.
 
 ## The host

@@ -17,7 +17,7 @@ export var failHook:((Pos, Bytes):())? = nil
 // `b` as text to write out: the Text it is the UTF-8 of, or else the
 // Text of its escapes. Source and file names are UTF-8 as a rule, but
 // nothing makes them so.
-export let shown(b:Bytes):Text { Text::fromUTF8(b) ?? Text(b.escape()) }
+export let shown(b:Bytes):Text { Text::fromUTF8(b) ?? Text(b.escaped()) }
 
 // The compiler stops at the first error.
 export let fail(pos:Pos, message:Bytes) {
@@ -178,7 +178,7 @@ export let moduleAt(from:Bytes, path:Bytes):Bytes {
   if isURL(from) {
     var root = if from.startsWith('https://') { 8 } else { 7 }
     while from[root].u8 != 47 { root += 1 }
-    var under = parts(from.slice(root + 1, from.count))
+    var under = parts(from.sliced(root + 1, from.count))
     under.pop()
     for part in parts(path) {
       if part == '.' { continue }
@@ -189,10 +189,10 @@ export let moduleAt(from:Bytes, path:Bytes):Bytes {
         under.pop()
       }
     }
-    return from.slice(0, root) ++ '/' ++ under.joined(separator: '/')
+    return from.sliced(0, root) ++ '/' ++ under.joined(separator: '/')
   }
   var at = parts(if from.startsWith('./') {
-    from.slice(2, from.count)
+    from.sliced(2, from.count)
   } else {
     from
   })
@@ -215,11 +215,11 @@ let parts(path:Bytes):[Bytes] {
   var from = 0
   for i in 0 ..< path.count {
     if path[i].u8 == 47 {
-      out.push(path.slice(from, i))
+      out.push(path.sliced(from, i))
       from = i + 1
     }
   }
-  out.push(path.slice(from, path.count))
+  out.push(path.sliced(from, path.count))
   out
 }
 
@@ -290,7 +290,7 @@ let wrongURL(text:Bytes):Bytes? {
     return .some('a module is a file whose name ends in `.tsugi`')
   }
   let from = if text.startsWith('https://') { 8 } else { 7 }
-  let all = parts(text.slice(from, text.count - 6))
+  let all = parts(text.sliced(from, text.count - 6))
   var right = all.count > 1 && isHost(all[0])
   for i in 1 ..< all.count {
     let p = all[i]
@@ -307,13 +307,13 @@ export let moduleFile(dir:Bytes, id:Bytes):Bytes {
   if isURL(id) {
     let colon = if id.startsWith('https://') { 5 } else { 4 }
     var rest:[Byte] = []
-    for b in id.slice(colon + 3, id.count) {
+    for b in id.sliced(colon + 3, id.count) {
       rest.push(if b.u8 == 58 { '_'[0] } else { b })
     }
-    return dir ++ '.tsugi/' ++ id.slice(0, colon) ++ '/' ++ bytes(rest) ++
+    return dir ++ '.tsugi/' ++ id.sliced(0, colon) ++ '/' ++ bytes(rest) ++
       '.tsugi'
   }
-  dir ++ (if id.startsWith('./') { id.slice(2, id.count) } else { id }) ++
+  dir ++ (if id.startsWith('./') { id.sliced(2, id.count) } else { id }) ++
     '.tsugi'
 }
 
@@ -322,7 +322,7 @@ export let moduleFile(dir:Bytes, id:Bytes):Bytes {
 export let modulePath(text:Bytes):Result<Bytes, Bytes> {
   if isURL(text) {
     if let wrong = wrongURL(text) { return .err(wrong) }
-    return .ok(text.slice(0, text.count - 6))
+    return .ok(text.sliced(0, text.count - 6))
   }
   if !text.startsWith('./') && !text.startsWith('../') {
     return .err(
@@ -344,7 +344,7 @@ export let modulePath(text:Bytes):Result<Bytes, Bytes> {
   if !text.endsWith('.tsugi') {
     return .err('a module is a file whose name ends in `.tsugi`')
   }
-  let path = text.slice(0, text.count - 6)
+  let path = text.sliced(0, text.count - 6)
   let found = parts(path)
   let last = found[found.count - 1]
   if has(found, '') || last == '.' || last == '..' {
@@ -652,7 +652,7 @@ export let vecShapes = ['i8x16', 'i16x8', 'i32x4', 'i64x2', 'f32x4', 'f64x2']
 
 export let vecName(shape:Bytes):Bytes {
   'V' ++ (if shape[0] == 'f' { 'F' } else { 'I' }) ++
-    shape.slice(1, shape.count)
+    shape.sliced(1, shape.count)
 }
 
 // The type of a vector of the name, if it is one.
@@ -667,7 +667,7 @@ export let vecNamed(name:Bytes):Type? {
 let vecCross(shape:Bytes):I64 { if shape == 'i8x16' { 2 } else { 3 } }
 
 export let vecLane(shape:Bytes):Type {
-  let bits = shape.slice(1, vecCross(shape))
+  let bits = shape.sliced(1, vecCross(shape))
   if shape[0] == 'f' {
     return if bits == '32' { .float32Ty } else { .floatTy }
   }
@@ -683,7 +683,7 @@ export let vecShape(t:Type):Bytes {
 }
 
 export let vecCount(shape:Bytes):I64 {
-  I64(shape.slice(vecCross(shape) + 1, shape.count))
+  I64(shape.sliced(vecCross(shape) + 1, shape.count))
 }
 
 export let isInteger(t:Type):Bool {
@@ -754,7 +754,7 @@ export let showType(t:Type):Bytes {
 
 // A full name without the `core.` that the standard ones begin with.
 export let bareName(name:Bytes):Bytes {
-  if name.startsWith('core.') { name.slice(5, name.count) } else { name }
+  if name.startsWith('core.') { name.sliced(5, name.count) } else { name }
 }
 
 // What decides which extension of a trait a type uses: the type without
@@ -1692,7 +1692,7 @@ export let bigPattern(pos:Pos, text:Bytes):Pattern {
   let minus = text.startsWith('-')
   var from = if minus { 1 } else { 0 }
   while from < text.count - 1 && text[from] == '0' { from += 1 }
-  let digits = text.slice(from, text.count)
+  let digits = text.sliced(from, text.count)
   let shown = if minus && digits != '0' { '-' ++ digits } else { digits }
   pattern(
     pos: pos,

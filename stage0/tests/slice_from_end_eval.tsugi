@@ -1,0 +1,11 @@
+var w = World()
+let show(s:Bytes) { say(w.eval(String(s))) }
+show('let xs = [1, 2, 3, 4]; xs[1 ... -2]')
+show('xs[..< -1]')
+show('xs.sliced(1, -1)')
+show('\'hello\'[1 ..< -1]')
+show('xs[... -4]')
+show('xs[... -6]')
+show('xs[3 ... -3]')
+show('xs[-2...]')
+show('xs.sliced(0, -5)')

@@ -44,7 +44,8 @@ let main() {
   at either: `-1 ... +1`, `-3 ..< -1`.
 - Spaces around the dots are as you like, so long as both sides agree:
   `0..<n` and `0 ..< n` are the same. With a sign after it, the dots need
-  spaces, since `...-` would be one operator, as in Swift.
+  a space, `... -1`, or the end parentheses, `...(-1)`, since `...-` would be
+  one operator, as in Swift.
 - `..<` and `...` bind tighter than a comparison and looser than
   arithmetic, so `n - 1...n + 1` is `(n - 1)...(n + 1)`, and
   `1..<n == 1..<3` compares two ranges.
@@ -238,7 +239,7 @@ let main() {
   say("0: ", total(1...100))
   say("1: ", (1...10).filter { $0 % 3 == 0 })
   say("2: ", (1...3).first)
-  say("3: ", (1...5).shift(2))
+  say("3: ", (1...5)[2...])
   say("4: ", (1...3).zip(4...6))
   say("5: ", (1...1000000).lazy.map { $0 * 2 }.prefix(3).toArray())
   let countdown = 0..<3
@@ -341,6 +342,7 @@ let main() {
   ys.push(99)
   say("7: ", ys)
   say("8: ", xs)
+  say("9: ", xs[1 ... -2], " ", xs[..< -1], " ", xs.sliced(2, -1))
 }
 ```
 
@@ -354,15 +356,22 @@ let main() {
 6: world
 7: [10, 20, 99]
 8: [10, 20, 30, 40, 50]
+9: [20, 30, 40] [10, 20, 30, 40] [30, 40]
 ```
 
-- `xs[m..<n]` is `xs.slice(m, n)`: a copy, so changing it does not change
+- `xs[m..<n]` is `xs.sliced(m, n)`: a copy, so changing it does not change
   `xs`.
 - The range is of `Int64`, as an index is, and it may be a value as well
   as a literal: `xs[middle]`.
 - The places must be there: `xs[m..<n]` traps unless
   `0 <= m <= n <= xs.count`. An empty range takes an empty slice, and
   still traps if it begins outside.
+- An end below zero counts from the last place, as [an index](Array.md)
+  does: `xs[m ... -n]` is `xs[m...xs.count - n]`, so `xs[... -1]` is all of
+  `xs` and `xs[..< -1]` all but the last. It traps if `xs` is too short for
+  it. A start is not counted so: one below zero traps.
+- Only as an index does such a range mean that. By itself `2 ... -2` is empty,
+  as any whose end comes before its start.
 - With [one end](#one-end) a slice takes the rest: `xs[n...]` is from
   place `n` through the last, and `xs[..<n]` and `xs[...n]` begin at the
   first.

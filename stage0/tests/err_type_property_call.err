@@ -1,0 +1,1 @@
+err_type_property_call.tsugi:6:21: error: `two` is a property: read it without `()`

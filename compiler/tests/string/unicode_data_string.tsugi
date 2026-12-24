@@ -1,0 +1,54 @@
+// `normalize`, the simple case mappings and the properties of a code
+// point, on String literals.
+
+let main() {
+  let s = "e\u{301} ﬁ 가 Å"
+  say(s.normalized())
+  say(s.normalized().count)
+  say(s.normalized().codepoints.count)
+  say(s.normalized(form: .nfd).codepoints.count)
+  say(s.normalized(form: .nfkc))
+  say(s.normalized(form: .nfkd) == "e\u{301} fi \u{1100}\u{1161} A\u{30a}")
+  say("é" == "e\u{301}")
+  say("é".normalized(form: .nfd) == "e\u{301}")
+  say("e\u{301}".normalized() == "é")
+  say("㌀".normalized(form: .nfkc))
+  say("①②③".normalized(form: .nfkc))
+  say("ｶﾞ".normalized(form: .nfkc))
+
+  say("Straße".uppered())
+  say("ΣΊΣΥΦΟΣ".lowered())
+  say("ΌΣΟΣ ΚΙ ΑΝ".lowered())
+  say("Straße".folded() == "STRASSE".folded())
+  say("Ǆemal".folded() == "ǆemal".folded())
+  say("ﬃ ŉ ǰ ᾳ".uppered())
+  say("İstanbul".lowered())
+  say("İstanbul".lowered(language: 'tr'))
+  say("DİYARBAKIR".lowered(language: 'tr'))
+  say("istanbul".uppered(language: 'tr'))
+  say("ılık".uppered(language: 'az'))
+  say("I\u{301}".lowered(language: 'lt').codepoints)
+  say("ǆemal is in the ΌΣΟΣ ﬁle of straße".titled())
+  say("ǆemal".ucfirsted())
+  say("ÉCOLE".lcfirsted())
+  say("istanbul".ucfirsted(language: 'tr'))
+  say(`[${"\u{3000} 次 \u{a0}\n".trimmed()}]`)
+  say(`[${"\u{3000} 次 ".trimmedStart()}]`)
+  say(`[${" 次 \u{3000}".trimmedEnd()}]`)
+  say("次".paddedStart(4, with: "・"))
+  say("次".paddedEnd(4, with: "👍🏽"))
+  say("🇯🇵".repeated(3))
+  say("naïve 👨‍👩‍👧 é".reversed())
+  say("👨‍👩‍👧 e\u{301}".graphemes)
+
+  let e = "é".codepoints.toArray()[0]
+  say(e.name)
+  say(e.upper)
+  let up = e.upper
+  say(String::fromCodePoints([up]) ?? "")
+  for c in "aÅ中ア😀".codepoints {
+    say(`${c.name}: ${c.category} ${c.script}`)
+  }
+  say("ﬁ".codepoints.toArray()[0].compatibility)
+  say("가".codepoints.toArray()[0].decomposition.codepoints)
+}

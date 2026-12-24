@@ -621,7 +621,7 @@ let top<C:Container<E>, E:Comparable>(c:C):E? { c.largest }
 extend Sequence<Element:Comparable> {
   let .median:Element? {
     let all = .sorted()
-    all.slice(all.count / 2, all.count).first
+    all.sliced(all.count / 2, all.count).first
   }
 }
 
@@ -1125,7 +1125,7 @@ Ten more traits say what kind of number a type is.
 | `Arithmetic`      | every integer and float type, `Bool`, `BigInt`, `Complex<F>` | `a.plus(b)`, `a.minus(b)`, `a.times(b)`, `a.div(b)` and `a.unaryPlus()`, which are `+`, `-`, `*`, `/` and `+a` |
 | `Numeric`         | every integer and float type, `Bool`, `BigInt` | `x.abs()`; and `Arithmetic` |
 | `Strideable`      | `I8` to `I64`, `U8` to `U64`, `Byte` | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`: what a [range](Range.md) is of; and `Comparable` |
-| `Integer`         | `I8` to `I64`, `U8` to `U64`, `BigInt` | `x.i64`, `T::fromI64(n)`, `T::parse(s)`, and `a.rem(b)`, which is `%`; and `Numeric`, `Comparable` and `Textable` |
+| `Integer`         | `I8` to `I64`, `U8` to `U64`, `BigInt` | `x.i64`, `T::fromI64(n)`, `T::parse(s)`, `T::parse(s, radix: r)`, which is its `parseRadix`, and `a.rem(b)`, which is `%`; and `Numeric`, `Comparable` and `Textable` |
 | `FixedWidthInteger` | `I8` to `I64`, `U8` to `U64`      | `x.hex`, `T::pow(base, exponent, mod)`, `T::random(range, using)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Integer` and `Strideable` |
 | `SignedInteger`   | `I8`, `I16`, `I32`, `I64`, `BigInt` | `a.unaryMinus()`, which is `-a`; and `Integer` |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing but `Integer`         |

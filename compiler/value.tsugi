@@ -33,7 +33,7 @@ recursive union Value {
 let valueName(full:Bytes):Bytes {
   var at = full.count
   while at > 0 && full[at - 1].u8 != 46 { at -= 1 }
-  full.slice(at, full.count)
+  full.sliced(at, full.count)
 }
 
 let valueTexts(xs:[Value]):Bytes {

@@ -16,7 +16,7 @@ let main() {
   match none {
     _ => say('anything'),
   }
-  // What `shift` of a lazy sequence stops at.
-  say([1, 2, 3].lazy.shift(2).toArray())
-  say([1, 2, 3].lazy.shift(5).toArray())
+  // What a slice of a lazy sequence stops at.
+  say([1, 2, 3].lazy[2...].toArray())
+  say([1, 2, 3].lazy[3...].toArray())
 }

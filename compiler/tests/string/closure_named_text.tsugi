@@ -4,7 +4,7 @@ let main() {
     if n == 0 { "次" } else { `${n} → ${chain(n - 1)}` }
   }
   say(chain(3))
-  let shout:[(Text):Text] = [{ $0.upper() }, { $0 ++ "!" }]
+  let shout:[(Text):Text] = [{ $0.uppered() }, { $0 ++ "!" }]
   say(shout.map { $0("é") })
   var w = World()
   say(w.eval("let f:(I64):I64 = { n in if n < 2 { 1 } else { n * f(n - 1) } }"))

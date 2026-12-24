@@ -241,7 +241,7 @@ let trieIterator<K, V>(n:HashTrieNode<K, V>):Iterator<(key:K, value:V)> {
 // `x` as it is written inside an array: a Text in quotes.
 let quoted<T:Textable>(x:T):Bytes {
   let b = [x].toText().bytes
-  b.slice(1, b.count - 1)
+  b.sliced(1, b.count - 1)
 }
 
 let entriesText<K:Textable, V:Textable, S:Sequence<(key:K, value:V)>>(

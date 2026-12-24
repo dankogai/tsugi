@@ -43,7 +43,7 @@ let sysTexts(zs:Bytes):[Text] {
   var from = 0
   for i in 0 ..< zs.count {
     if zs[i].u8 != 0 { continue }
-    if let t = Text::fromUTF8(zs.slice(from, i)) { out.push(t) }
+    if let t = Text::fromUTF8(zs.sliced(from, i)) { out.push(t) }
     from = i + 1
   }
   out
@@ -60,8 +60,8 @@ let sysEnvironment():[Text:Text] {
     var eq = from
     while eq < i && zs[eq].u8 != 61 { eq += 1 }
     if eq < i {
-      if let name = Text::fromUTF8(zs.slice(from, eq)) {
-        if let value = Text::fromUTF8(zs.slice(eq + 1, i)) {
+      if let name = Text::fromUTF8(zs.sliced(from, eq)) {
+        if let value = Text::fromUTF8(zs.sliced(eq + 1, i)) {
           out[name] = value
         }
       }

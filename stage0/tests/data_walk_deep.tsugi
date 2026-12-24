@@ -20,7 +20,7 @@ let shown = sion.walk(
       if inner.count > 0 { inner ++= ' ' }
       inner ++= SION::stringify(pair.key).bytes ++ '=' ++ pair.value
     }
-    depth.toText().bytes ++ node.kind.bytes.slice(0, 1) ++ '(' ++ inner ++ ')'
+    depth.toText().bytes ++ node.kind.bytes.sliced(0, 1) ++ '(' ++ inner ++ ')'
   },
 )
 say(shown)

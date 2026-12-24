@@ -1,8 +1,8 @@
 // `escape()` writes a String as a literal would, and `unescape()` reads it
 // back. stage0 has no String literals: these are made of Bytes.
 let show(s:String) {
-  let e = s.escape()
-  let back = e.unescape() ?? String('nil')
+  let e = s.escaped()
+  let back = e.unescaped() ?? String('nil')
   say(e.bytes ++ ' ' ++ (if back == s { 'same' } else { 'DIFFERENT' }))
 }
 
@@ -15,9 +15,9 @@ let main() {
   show(utf8('caf\xc3\xa9 \xe6\xac\xa1 \xf0\x9f\x98\x80'))
   show(String('`$ stay'))
   let lit = String('\\u{e9}\\u{6B21}\\u{01f600}\\u{41}\\`\\$')
-  say(lit.unescape() ?? String('nil'))
+  say(lit.unescaped() ?? String('nil'))
   for bad in ['\\', '\\x41', '\\q', '\\u', '\\u{}', '\\u{1234567}', '\\u{d800}', '\\u{110000}', '\\u{12'] {
-    say(String(bad).unescape())
+    say(String(bad).unescaped())
   }
   // A component of a URI, as JavaScript encodes and decodes it.
   let uri = utf8('a b&c=d/e?f#g!*\'()~-_. caf\xc3\xa9')

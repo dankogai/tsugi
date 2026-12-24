@@ -1,0 +1,8 @@
+struct P { .x:I64 }
+extend P {
+  let .twice:I64 { .x * 2 }
+  let ::two:I64 { 2 }
+}
+trait Q { let .w:I64 }
+let f<T:Q>(x:T):I64 { T::w }
+let main() {}

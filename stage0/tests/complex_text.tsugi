@@ -66,7 +66,7 @@ extend Own {
     let s = text._text
     say('reads ', s)
     if !s.startsWith('(') { return Own(x: F64(s)) }
-    Own(x: F64(s.slice(1, s.count - 1)) * 10.0)
+    Own(x: F64(s.sliced(1, s.count - 1)) * 10.0)
   }
 }
 

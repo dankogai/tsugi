@@ -310,7 +310,8 @@ the others `false`. `42.toText(sign: true)` is `+42`.
   `I64(n.bin)` are `n`, and [`Int64::parse`](#to-and-from-other-types)
   reads them too. The digits of another base alone are not: they are read
   by `Int64::parse(s, radix: r)`, and of every integer type by its own. A
-  `0x`, `0o` or `0b` may be before the digits if `r` is what it says.
+  `0x`, `0o` or `0b` may be before the digits if `r` is what it says. A
+  function of any `T:Integer` has `T::parse(s, radix: r)` too.
 - A radix outside 2 to 36 traps, of either.
 
 ## Other sizes

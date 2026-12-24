@@ -348,8 +348,9 @@ let main() {
   as `x.round()` does, where `Math.round` takes it up; and `hypot`, `min`
   and `max` take two numbers.
 - `sqrt`, `abs`, `ceil`, `floor`, `trunc`, `round`, `min` and `max` are
-  the functions of a value above, and `F64::sqrt(x)` is `x.sqrt()`. The
-  rest are functions of the type only: there is no `x.sin()`.
+  the functions of a value above: `sqrt(x)` is `x.sqrt()`, and there is no
+  `F64::sqrt(x)`. The rest are functions of the type only, `F64::sin(x)`:
+  there is no `x.sin()`.
 - `abs` at the top takes any number, integers too.
 - `random()` at the top is a Float64, as JavaScript's is; `F32::random()`
   is a Float32. Each takes 64 bits from WASI's `random_get`, which asks the

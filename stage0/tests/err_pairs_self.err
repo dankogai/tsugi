@@ -1,0 +1,1 @@
+err_pairs_self.tsugi:2:3: error: `self` is a `Bytes`, which has nothing in it to change; `sliced` gives a new one

@@ -1,0 +1,4 @@
+enum C { .a, .b }
+let put(var c:C) { c = .b }
+extend C { var .go() { put(var self) } }
+let main() { var c = C.a; c.go(); say(c) }

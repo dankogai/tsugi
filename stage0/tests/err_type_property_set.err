@@ -1,0 +1,1 @@
+err_type_property_set.tsugi:6:17: error: `two` cannot be assigned to: it has no `set`

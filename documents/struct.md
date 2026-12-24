@@ -169,7 +169,7 @@ extend Plain:Counted {}
 
 struct Stars { .text:Text }
 extend Stars:Counted {
-  let ::(count:I64):Self { Self("*".repeat(count)) }
+  let ::(count:I64):Self { Self("*".repeated(count)) }
 }
 
 extend Counted {
@@ -509,6 +509,39 @@ A function that changes the value it is called on is declared `var`, as
 `shift` is, and so is the `set` of a property. In a function declared
 `let`, `self` is a `let`: nothing is changed through it. A function
 declared `var` is called only on a `var`, which is why `p` is one.
+
+A dot is for what each value has and `::` for what the type has, so tsugi
+needs no `static`. A property may be of either: `Point::scale` below is of the
+type, and worked out each time it is read, where `let ::origin = value` is
+kept.
+
+```typescript
+var tenths = 10
+
+struct Point { .x:I64, .y:I64 }
+
+extend Point {
+  var ::scale:F64 {
+    get { F64(tenths) / 10.0 }
+    set { tenths = I64(newValue * 10.0) }
+  }
+  let .width:F64 { F64(.x) * ::scale }
+}
+
+let main() {
+  let p = Point(3, 4)
+  say("0: ", Point::scale, " ", p.width)
+  Point::scale = 2.5
+  say("1: ", Point::scale, " ", p.width)
+  say("2: ", [p, Point(1, 1)].map { $0.width })
+}
+```
+
+```text
+0: 1.0 3.0
+1: 2.5 7.5
+2: [7.5, 2.5]
+```
 
 A struct is `Equatable`, `Hashable` and `Textable` where its fields
 are, written as it is made, `Point(x: 1, y: 2)`; see

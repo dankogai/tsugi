@@ -1,0 +1,5 @@
+extend Bytes { let .half():Bytes {
+  .slice(0, 1)
+  self
+} }
+let main() { say('ab'.half()) }

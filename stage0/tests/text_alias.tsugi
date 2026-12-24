@@ -5,7 +5,7 @@ let join(s:String, t:Text):Text { s ++ t }
 say((a, b, join(a, b), join(b, a) == Text('defabc')))
 // What makes one, by either name.
 say((Text(42), String(1.5), Text::fromUTF8('xyz'), String::fromUTF8('\xff')))
-say((Text::fromCodePoints([U32(116), U32(115)]), String('ab').repeat(2)))
+say((Text::fromCodePoints([U32(116), U32(115)]), String('ab').repeated(2)))
 // In the types of other things.
 let xs:[Text] = [a, b]
 let ys:[String] = xs
@@ -23,7 +23,7 @@ extend Text {
   let .twice:Text { self ++ self }
 }
 extend String {
-  let .shout():String { .upper() ++ String('!') }
+  let .shout():String { .uppered() ++ String('!') }
 }
 say((b.twice, a.shout(), String('x').twice.shout()))
 // A trait that the one has, the other has.

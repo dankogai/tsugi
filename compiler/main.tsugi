@@ -76,7 +76,7 @@ let main() {
   if argv.count > 1 && argv[1] == '--js' &&
     (argv[0] == 'build' || argv[0] == 'check' || argv[0] == 'wat') {
     js = true
-    argv = [argv[0]] ++ argv.slice(2, argv.count)
+    argv = [argv[0]] ++ argv.sliced(2, argv.count)
   }
   if argv.count == 3 && argv[0] == 'build' {
     build(argv[1], argv[2], js)
@@ -86,7 +86,7 @@ let main() {
   let file = argv[1]
   if argv[0] == 'build' {
     let stem = if file.endsWith('.tsugi') {
-      file.slice(0, file.count - 6)
+      file.sliced(0, file.count - 6)
     } else {
       file
     }

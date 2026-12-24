@@ -1,0 +1,1 @@
+err_pairs_bound.tsugi:1:19: error: `xs` is a `let`, which `slice` changes: declare it with `var`; `sliced` gives a new one

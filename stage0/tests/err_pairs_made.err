@@ -1,0 +1,1 @@
+err_pairs_made.tsugi:2:7: error: this is a value that nothing holds, which `trim` changes; `trimmed` gives a new one

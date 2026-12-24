@@ -33,19 +33,19 @@ extend SemanticVersion {
     var end = bs.count
     var build:[Text] = []
     if let plus = semverFind(bs, '+', end) {
-      build = semverSplit(bs.slice(plus + 1, end))
+      build = semverSplit(bs.sliced(plus + 1, end))
       end = plus
       if !build.every({ id in semverIdentifier(id, false) }) { return nil }
     }
     var prerelease:[Text] = []
     if let minus = semverFind(bs, '-', end) {
-      prerelease = semverSplit(bs.slice(minus + 1, end))
+      prerelease = semverSplit(bs.sliced(minus + 1, end))
       end = minus
       if !prerelease.every({ id in semverIdentifier(id, true) }) {
         return nil
       }
     }
-    let numbers = semverSplit(bs.slice(0, end))
+    let numbers = semverSplit(bs.sliced(0, end))
     if numbers.count != 3 { return nil }
     var parts:[I64] = []
     for n in numbers {
@@ -175,7 +175,7 @@ let semverSplit(bs:Bytes):[Text] {
   var from = 0
   for i in 0 ... bs.count {
     if i == bs.count || bs[i] == '.' {
-      out.push(Text::fromUTF8(bs.slice(from, i)) ?? "")
+      out.push(Text::fromUTF8(bs.sliced(from, i)) ?? "")
       from = i + 1
     }
   }

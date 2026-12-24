@@ -1,0 +1,1 @@
+err_value_function_param.tsugi:7:33: error: `toText` belongs to a value of `T`, not to the type: write `x.toText()`

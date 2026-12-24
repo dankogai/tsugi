@@ -5,6 +5,85 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.5.4, not released yet
+
+### Added
+
+- An end of a slice below zero counts from the last place, as an index does:
+  `xs[2 ... -2]` is `xs[2...xs.count - 2]`, `xs[..< -1]` is all but the last,
+  and `xs.sliced(1, -1)` all but the first and the last, of an array, `Bytes`
+  and, with a range, a `Text`. It traps if there are too few. A start below zero
+  traps, as it did. See [Range.md](documents/Range.md#a-slice).
+- `T::parse(s, radix: 16)` of a type parameter `T:Integer`, and there too `s`
+  may be a `Text`.
+- A property of the type itself that is worked out, `let ::name:T { ... }`, and
+  one that can be assigned to, `var ::name:T { get { ... } set { ... } }`, read
+  and set as `Type::name`. See
+  [struct.md](documents/struct.md#functions-and-properties).
+- `Type::name += 1`, of such a property and of a variable of the type.
+- `xs[... -2]`, a range with no start before an end with a sign. `...-` is one
+  operator, as it was, and the error says to put a space in it.
+
+- `xs.pushed(x)`, `unshifted`, `spliced`, `sliced` and `picked`, of every
+  sequence, and `inserted` and `removed` of sets and `removed` of maps: the new
+  value that `push` and the rest would make of it. See
+  [Sequence.md](documents/Sequence.md#in-order).
+- `xs.slice(a, b)`, `xs.shift()` and `xs.pick()`, which change the array: the
+  first leaves only the slice, and the others take out the first element, or
+  one at random, and give it. Sets and maps have `pick` too.
+- The same of `Text`, `s.trim()`, `s.upper()` and so on, and of `Bytes`, `trim`,
+  `slice`, `sort`, `reverse`, `escape` and `unescape`: each changes a `var`.
+- `s[1...]`, `s[a ..< b]` of any sequence, and lazily of a lazy one.
+- An error for changing what is a `let`, or held by nothing, names what gives
+  a new one: `` `sorted` gives a new one ``.
+
+### Changed
+
+- **A command changes what it is called on, and the past tense makes a new
+  value**, throughout. So what gives a new one is renamed, and the old name
+  is an error on a `let`:
+
+  | 0.5.3                                      | 0.5.4                                          |
+  | ------------------------------------------ | ---------------------------------------------- |
+  | `xs.slice(a, b)`                           | `xs.sliced(a, b)`, or `xs[a ..< b]`            |
+  | `xs.shift()` `xs.shift(n)`                 | `xs[1...]` `xs[n...]`, which trap if too short |
+  | `xs.randomElement()`                       | `xs.picked()`                                  |
+  | `s.trim()` `trimStart` `trimEnd`           | `trimmed` `trimmedStart` `trimmedEnd`          |
+  | `s.upper()` `lower` `title` `fold`         | `uppered` `lowered` `titled` `folded`          |
+  | `s.ucfirst()` `lcfirst`                    | `ucfirsted` `lcfirsted`                        |
+  | `s.normalize()` `repeat`                   | `normalized` `repeated`                        |
+  | `s.padStart(n)` `padEnd`                   | `paddedStart` `paddedEnd`                      |
+  | `s.escape()` `unescape`                    | `escaped` `unescaped`                          |
+  | `json.removing(k)`, and of a `SION`        | `removed`                                      |
+
+  On a `var` the old name compiles still, and changes it: `let t = s.trim()`
+  gives `t` the value `()`.
+
+- `Person::name` is no longer a function of the values for a property `name`
+  of theirs, which 0.5.3 made it: `Type::name` is a property of the type, and
+  `value.name` one of its value. Write `people.map { $0.name }`. The example
+  that 0.5.3 gave below did not work for a field.
+- Nor is `Point::norm` one for a function `norm` that is declared with a dot,
+  passed on or called: write `points.map { $0.norm() }` and `p.norm()`. So
+  `Text::trim`, `F64::sqrt(x)` and `I64::plus` are errors that say what to
+  write. A function declared with `::` is a value under its full name, as it
+  was, and the function of an operator is one: `reduce(0, I64::(infix +))`.
+- `xs.slice(0, n)`, now `sliced`, with an `n` below zero trapped, and
+  `xs[0..<n]` was empty. Both count from the end now.
+- A type that a program makes an `Integer` has to have `parseRadix(s, radix)`
+  beside `parse(s)`.
+
+### Fixed
+
+- `struct S { ... }` in a program that has an `enum` was an error, "type
+  parameter `S` shadows a type".
+- The names of the arguments of the built-in `slice` and `push` were not looked
+  at: `xs.slice(foo: 1, bar: 3)` was taken.
+- A function declared `var` that gave its `self` to one that changes it did
+  nothing where `self` is a number, a `Bool`, `Bytes`, an optional or a value of
+  an `enum` or a `union`. It is an error now: there is nothing in such a value
+  to change.
+
 ## 0.5.3, 2026-12-24
 
 ### Added

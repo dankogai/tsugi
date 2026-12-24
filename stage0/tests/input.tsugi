@@ -12,7 +12,7 @@ let lines(text:Bytes):[Bytes] {
   var k = 0
   while end < text.count {
     if text[end].u8 == 10 {
-      out[k] = text.slice(start, end)
+      out[k] = text.sliced(start, end)
       k = k + 1
       start = end + 1
     }
@@ -26,12 +26,12 @@ let main() {
   say(text.count)
   // Bytes past ASCII are text once escaped.
   let ls = lines(text)
-  say(ls.map { $0.escape() })
+  say(ls.map { $0.escaped() })
   say(input().count)
 
   let a = args()
   say(a.count)
-  say(a.map { $0.escape() })
+  say(a.map { $0.escaped() })
 
   match readFile('input.in') {
     .ok(data) => say(data == text),
@@ -43,7 +43,7 @@ let main() {
   }
   say(readFile('no/such/file') == .err(.notFound))
   match readFile('input.args') {
-    .ok(data) => say(data.escape()),
+    .ok(data) => say(data.escaped()),
     .err(why) => say(why),
   }
   say(readFile('input.args') == .ok('one\ntwo words\n\xe6\xac\xa1\n'))

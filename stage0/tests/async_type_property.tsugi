@@ -1,0 +1,14 @@
+var stored = 1
+struct P { .x:I64 }
+extend P { var ::k:I64 { get { stored } set { stored = newValue } } }
+
+async let later(n:I64):I64 {
+  await sleep(0.001)
+  n
+}
+
+async let main() {
+  P::k = await later(7)
+  P::k += await later(3)
+  say(P::k)
+}

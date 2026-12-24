@@ -1,0 +1,1 @@
+err_type_property_param.tsugi:7:26: error: `w` belongs to a value of `T`, not to the type: write `x.w`

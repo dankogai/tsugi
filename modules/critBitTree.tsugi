@@ -214,7 +214,7 @@ let hasPrefix<K:CritBitKey>(k:K, p:K):Bool {
 // `x` as it is written inside an array: a Text in quotes.
 let quoted<T:Textable>(x:T):Bytes {
   let b = [x].toText().bytes
-  b.slice(1, b.count - 1)
+  b.sliced(1, b.count - 1)
 }
 
 // `[k: v, k: v]`, as a `[K:V]` is written.

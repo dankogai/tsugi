@@ -136,7 +136,7 @@ let main() {
   say("2: ", "café".bytes.count)
   let n = 3
   say("3: ", `n is ${n}, \`quoted\`, \$5`)
-  say("4: ", "tab\t次\n".escape())
+  say("4: ", "tab\t次\n".escaped())
 }
 ```
 
@@ -178,8 +178,8 @@ values in it, `` `n is ${n}` ``.
   in a template.
 - `` \` `` and `\$` are needed only in a template, and mean the same
   everywhere.
-- `s.escape()` writes a Text the way a literal does, with `\u{...}` for
-  each code point past U+007E, and `s.unescape()` reads it back: see
+- `s.escaped()` writes a Text the way a literal does, with `\u{...}` for
+  each code point past U+007E, and `s.unescaped()` reads it back: see
   [Text.md](Text.md#escaping-and-uris).
 - stage0 has no Text literals: they are read by the compiler written in
   tsugi alone. See [Text.md](Text.md#stage0).

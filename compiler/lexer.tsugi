@@ -204,7 +204,7 @@ let hexOf(n:I64):Bytes {
 let unpadded(digits:Bytes):Bytes {
   var k = 0
   while k + 1 < digits.count && I64(digits[k]) == 48 { k += 1 }
-  digits.slice(k, digits.count)
+  digits.sliced(k, digits.count)
 }
 
 // Hex digits as the same number in decimal, however long it is.
@@ -311,7 +311,7 @@ extend Lexer {
     }
     var k = j + 1
     while isLower(.at(k)) { k += 1 }
-    let text = .src.slice(j + 1, k) ++ '/' ++ .src.slice(.i + 1, j)
+    let text = .src.sliced(j + 1, k) ++ '/' ++ .src.sliced(.i + 1, j)
     .push(.regexpLit, text, pos)
     .advance(k - .i)
   }
@@ -457,7 +457,7 @@ extend Lexer {
 
   // The number that ends before `to`, which is `text`.
   var .pushNumber(kind:TokKind, text:Bytes, pos:ast.Pos, to:I64) {
-    let raw = .src.slice(.i, to)
+    let raw = .src.sliced(.i, to)
     .toks.push(Tok { kind: kind, text: text, pos: pos, raw: raw })
     .advance(to - .i)
   }
@@ -495,7 +495,7 @@ extend Lexer {
     var end = i
     while isDigit(.at(end)) { end += 1 }
     if .at(end) != 46 && !isIdent(.at(end)) {
-      .push(.intLit, .src.slice(i, end), pos)
+      .push(.intLit, .src.sliced(i, end), pos)
       .skip(end - i)
       return
     }
@@ -505,7 +505,7 @@ extend Lexer {
     if letter == 111 || letter == 98 {
       let radix = if letter == 111 { 8 } else { 2 }
       let to = .digits(i + 2, false, pos)
-      let digits = unscored(.src.slice(i + 2, to))
+      let digits = unscored(.src.sliced(i + 2, to))
       if digits.count == 0 {
         ast.fail(pos, if radix == 8 {
           '`0o` needs octal digits after it'
@@ -560,7 +560,7 @@ extend Lexer {
     if !float && .at(j) == 110 && !isIdent(.at(j + 1)) {
       // `42n` is a BigInt, of as many digits as are written. It is
       // handed on in decimal, as a hex integer is.
-      let digits = unscored(.src.slice(start, j))
+      let digits = unscored(.src.sliced(start, j))
       let decimal = if hex { hexToDecimal(digits) } else { unpadded(digits) }
       .pushNumber(.bigLit, decimal, pos, j + 1)
       return
@@ -568,7 +568,7 @@ extend Lexer {
     if isIdent(.at(j)) {
       ast.fail(pos, 'identifier cannot start with a digit')
     }
-    let text = unscored(.src.slice(i, j))
+    let text = unscored(.src.sliced(i, j))
     if float {
       let value = F64(text)
       // Only infinity is not equal to itself less itself.
@@ -583,7 +583,7 @@ extend Lexer {
         near.toBits().toText().bytes
       .pushNumber(.floatLit, both, pos, j)
     } else if hex {
-      let decimal = hexToDecimal(unscored(.src.slice(start, j)))
+      let decimal = hexToDecimal(unscored(.src.sliced(start, j)))
       .pushNumber(.intLit, decimal, pos, j)
     } else {
       .pushNumber(.intLit, text, pos, j)
@@ -593,7 +593,7 @@ extend Lexer {
   // A name, which may be of any letters Swift takes for one.
   var .word(pos:ast.Pos) {
     let j = .nameEnd(.i)
-    let text = .src.slice(.i, j)
+    let text = .src.sliced(.i, j)
     let first = I64(text[0])
     let kind = if first < 128 && has(keywordsAt[first], text) {
       TokKind.kw
@@ -623,7 +623,7 @@ extend Lexer {
         j += 1
       }
       if j > .i {
-        parts.push(.src.slice(.i, j))
+        parts.push(.src.sliced(.i, j))
         .skip(j - .i)
         continue
       }
@@ -748,7 +748,7 @@ extend Lexer {
           1
         }
         let end = if .i + size > .src.count { .src.count } else { .i + size }
-        let ch = .src.slice(.i, end)
+        let ch = .src.sliced(.i, end)
         if !isUTF8(ch) {
           ast.fail(.pos(), 'this is not UTF-8, which a `Text` is')
         }
@@ -851,7 +851,7 @@ extend Lexer {
       1
     }
     let end = if .i + size > .src.count { .src.count } else { .i + size }
-    let ch = .src.slice(.i, end)
+    let ch = .src.sliced(.i, end)
     var escaped = ''
     for b in ch {
       let n = I64(b)
@@ -869,7 +869,7 @@ extend Lexer {
     let c = .at(.i)
     let run = .operatorEnd(.i)
     if run > .i {
-      let text = .src.slice(.i, run)
+      let text = .src.sliced(.i, run)
       let fix = .fixity(.i, run)
       if text.every({ I64($0) == 33 }) && .afterValue(.i, run) {
         // `x!` is the value of an optional, and `x!!` of one in another:
@@ -881,7 +881,7 @@ extend Lexer {
         return
       }
       let last = I64(text[text.count - 1])
-      let closers = text.slice(0, text.count - 1).every({ I64($0) == 62 })
+      let closers = text.sliced(0, text.count - 1).every({ I64($0) == 62 })
       if closers && (last == 62 || last == 61) && I64(text[0]) == 62 {
         // `>>` also ends two lists of type arguments, so a run of `>` is
         // a token each, the last with its `=`; the parser makes a shift
@@ -922,7 +922,7 @@ extend Lexer {
     // The whole character, not only its first byte.
     var j = .i + 1
     while .at(j) >= 128 && .at(j) < 192 { j += 1 }
-    ast.fail(pos, 'unexpected character `' ++ .src.slice(.i, j) ++ '`')
+    ast.fail(pos, 'unexpected character `' ++ .src.sliced(.i, j) ++ '`')
   }
 
   var .run() {
@@ -951,7 +951,7 @@ extend Lexer {
         // ends it: `t.0.1` is two of them, not a float.
         var j = .i
         while isDigit(.at(j)) { j += 1 }
-        .push(.intLit, .src.slice(.i, j), pos)
+        .push(.intLit, .src.sliced(.i, j), pos)
         .advance(j - .i)
       } else if c == 47 && .opens() {
         .regexp(pos)
@@ -962,7 +962,7 @@ extend Lexer {
         // alone is the function it is written in.
         var j = .i + 1
         while isDigit(.at(j)) { j += 1 }
-        .push(.lower, .src.slice(.i, j), pos)
+        .push(.lower, .src.sliced(.i, j), pos)
         .advance(j - .i)
       } else if isLower(c) || isUpper(c) {
         .word(pos)

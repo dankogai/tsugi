@@ -33,7 +33,7 @@ let main() {
   var many:[I64] = []
   for i in 0 ..< 100 { many.push(i * 37 % 101) }
   many.sort(by: { a, b in a < b })
-  say(many.zip(many.shift()).every { $0.0 < $0.1 })
+  say(many.zip(many[1...]).every { $0.0 < $0.1 })
 
   // Other sequences.
   say((1 ... 5).reversed())

@@ -38,7 +38,7 @@ extend Reader {
     if c == 83 { return .s }
     if c == 75 { return .k }
     if c == 73 { return .i }
-    .atom(.text.slice(.at - 1, .at))
+    .atom(.text.sliced(.at - 1, .at))
   }
 
   var .term():Term {
@@ -168,7 +168,7 @@ let function(params:Bytes, body:Bytes):Term {
   var at = params.count
   while at > 0 {
     at -= 1
-    t = abstract(params.slice(at, at + 1), t)
+    t = abstract(params.sliced(at, at + 1), t)
   }
   t
 }
@@ -176,7 +176,7 @@ let function(params:Bytes, body:Bytes):Term {
 // `f` applied to each of the names in `to`, in turn.
 let applied(f:Term, to:Bytes):Term {
   var t = f
-  for k in 0 ..< to.count { t = .apply(t, .atom(to.slice(k, k + 1))) }
+  for k in 0 ..< to.count { t = .apply(t, .atom(to.sliced(k, k + 1))) }
   t
 }
 

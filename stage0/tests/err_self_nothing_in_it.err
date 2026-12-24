@@ -1,0 +1,1 @@
+err_self_nothing_in_it.tsugi:1:29: error: `self` is a `Bool`, which has nothing in it to change: declare a `let` that gives a new one

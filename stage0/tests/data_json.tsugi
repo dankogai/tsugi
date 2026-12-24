@@ -31,7 +31,7 @@ json[String('new')][String('deep')][1] = .bool(false)
 json[stars] = .number(43.0)
 json[stars] = .number((json[stars].number ?? 0.0) + 1.0)
 say(JSON::stringify(json))
-say(json.removing(tags).removing(String('new')).removing(String('no')))
+say(json.removed(tags).removed(String('new')).removed(String('no')))
 // A value of another kind is left as it is.
 json[name][0] = nil
 json[stars][name] = nil
@@ -44,7 +44,7 @@ fresh[String('a')][0][String('b')] = .array([nil, .bool(true)])
 say(fresh)
 
 // Spread out.
-say(JSON::stringify(json.removing(String('new')), space: 2))
+say(JSON::stringify(json.removed(String('new')), space: 2))
 say(JSON::stringify(.array([]), space: 2))
 say(JSON::stringify(.array([.object([:]), .array([nil])]), space: 1))
 

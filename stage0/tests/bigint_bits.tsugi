@@ -43,7 +43,7 @@ let main() {
   // As the bits of the Int64 it fits.
   let small = 0xa5
   let big = BigInt(small)
-  let same = big.bits.map({ $0 }) == small.bits.map({ $0 }).slice(0, 8)
+  let same = big.bits.map({ $0 }) == small.bits.map({ $0 }).sliced(0, 8)
   say((same, big.bits.filter({ $0 }).count))
   // In an array and a field, and as a view that is kept.
   var xs = [1n, 2n]

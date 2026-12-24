@@ -1023,7 +1023,7 @@ let Point::(radius:F64, angle:F64):Self {
 
 let Point::(both:F64):Self { Self(both, both) }
 
-let Text::(stars:I64):Self { "*".repeat(stars) }
+let Text::(stars:I64):Self { "*".repeated(stars) }
 
 let main() {
   say("0: ", Point(3.0, 4.0))                 // the one it comes with
@@ -1376,7 +1376,8 @@ let main() {
 
 A name is always the function itself, and parentheses are what call it. That
 goes for the standard functions and for the functions of a type: after a
-value, the name gives the function with that value already in hand. Only the
+value, the name gives the function with that value already in hand. To take
+the value as an argument is what a closure is for, `{ $0.trimmed() }`. Only the
 name of a type is no function, though parentheses after it call [one of its
 constructors](#constructors).
 
@@ -1395,8 +1396,7 @@ let main() {
   each([1, 2, 3], seen.push)     // the `push` of this array
   say("0: ", seen)
   seen.push(4)
-  let trim = Text::trim          // takes the text as its argument
-  say("1: ", trim("  x  "))
+  say("1: ", ["  x ", " y"].map { $0.trimmed() })
 }
 ```
 
@@ -1404,7 +1404,7 @@ let main() {
 a
 b
 0: [1, 2, 3]
-1: x
+1: ["x", "y"]
 ```
 
 ## Bytes and arrays
@@ -1433,7 +1433,7 @@ let main() {
   say("0: ", xs.count)
   say("1: ", xs[2], " ", xs[-1])  // from the start, or from the end
   say("2: ", sum(xs ++ [9, 2, 6]))
-  say("3: ", sum(xs.slice(1, 3)))
+  say("3: ", sum(xs.sliced(1, 3)))
 
   let squares = array(5) { i in i * i }
   say("4: ", squares[4])
@@ -1444,9 +1444,9 @@ let main() {
   let png = '\x89PNG\r\n\x1a\n'  // what every PNG file begins with
   say("6: ", png.count)
   say("7: ", png[0].u8)       // the number of a byte, a U8
-  say("8: ", png.slice(1, 4))
+  say("8: ", png.sliced(1, 4))
   say("9: ", "次".bytes.map { $0.u8 })  // the UTF-8 of a Text
-  say("10: ", png.slice(0, 4) == '\x89' ++ 'PNG')
+  say("10: ", png.sliced(0, 4) == '\x89' ++ 'PNG')
 }
 ```
 
@@ -1878,7 +1878,7 @@ let main() {
   say("2: ", s.reversed())
   say("3: ", s.indexOf("v"), " ", s.includes("👩"))
   say("4: ", s.splitted(" "))
-  say("5: ", `${s.upper()}!`)
+  say("5: ", `${s.uppered()}!`)
 }
 ```
 
@@ -1900,10 +1900,10 @@ A handful of functions take a `Text` apart and put it together:
 ```typescript
 let main() {
   let config = "name = tsugi\nstage = 0\n"
-  for row in config.trimEnd().splitted("\n") {
+  for row in config.trimmedEnd().splitted("\n") {
     let pair = row.splitted("=")
-    let key = pair[0].trim()
-    let value = pair[1].trim()
+    let key = pair[0].trimmed()
+    let value = pair[1].trimmed()
     match Int64::parse(value.bytes) {
       .some(n) => say("0: ", `${key} is the number ${n}`),
       nil => say("1: ", `${key} is the text ${value}`),

@@ -30,11 +30,11 @@ let main() {
   var xs = (1 ... 10).toArray()
   xs.shuffle(using: s)
   say(xs, ' ', xs.sorted() == (1 ... 10).toArray())
-  say((1 ... 5).shuffled(using: s), ' ', [7, 8, 9].randomElement(using: s))
+  say((1 ... 5).shuffled(using: s), ' ', [7, 8, 9].picked(using: s))
   let none:[I64] = []
   var one = [1]
   one.shuffle(using: s)
-  say(none.shuffled(using: s), ' ', one, ' ', none.randomElement(using: s))
+  say(none.shuffled(using: s), ' ', one, ' ', none.picked(using: s))
   // The same seed, the same order.
   let a = (1 ... 20).shuffled(using: Random::stream(seed: 3))
   let b = (1 ... 20).shuffled(using: Random::stream(seed: 3))

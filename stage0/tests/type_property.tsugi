@@ -1,0 +1,61 @@
+// `let ::name:T { ... }` is a property of the type itself, worked out each
+// time it is read, and `var ::name:T` with a `get` and a `set` one that can
+// be assigned to. `P::name` is of the type, and `p.name` of its value.
+var stored = 1
+
+struct Point { .x:I64, .y:I64 }
+
+extend Point {
+  var ::unit:I64 {
+    get { stored }
+    set { stored = newValue * 10 }
+  }
+  let ::corner:Self { Self(::unit, ::unit) }
+  let .far:I64 { .x + .y + ::unit }
+  let ::next():I64 {
+    ::unit += 1
+    ::unit
+  }
+  // Beside a field of that name.
+  let ::x:Bytes { 'the x' }
+}
+
+let Point::twice:I64 { Point::unit * 2 }
+var Point::both:[I64] {
+  set { stored = newValue[0] + newValue[-1] }
+  get { [stored, stored] }
+}
+
+struct Box<T> { .held:T }
+extend Box<T> {
+  let ::none:[T] { [] }
+  var ::shared:I64 { get { stored } set { stored = newValue } }
+}
+
+trait Sized { let ::size:I64 }
+extend Point:Sized { let ::size:I64 { Point::unit + 2 } }
+let size<T:Sized>(x:T):I64 { T::size }
+
+struct Count { .n:I64 }
+extend Count { var ::made = 0 }
+
+let main() {
+  say(Point::unit, ' ', Point::twice, ' ', Point::corner)
+  Point::unit = 5
+  say(Point::unit, ' ', Point::twice, ' ', Point(1, 2).far)
+  Point::unit += 1
+  say(Point::unit, ' ', Point::next(), ' ', Point::corner.far)
+  Point::both = [3, 4]
+  say(Point::both, ' ', Point::x, ' ', Point(1, 2).x)
+  Box<I64>::shared = 8
+  say(Box<Bytes>::shared, ' ', Box<Bytes>::none.count, ' ', size(Point(1, 2)))
+  (Point::unit, _) = (2, 3)
+  let double = { Point::unit = $0 * 2 }
+  double(7)
+  say(stored)
+  // A variable of the type is changed the same way.
+  Count::made += 1
+  Count::made *= 5
+  say(Count::made)
+  say([Point(1, 2), Point(3, 4)].map { $0.far - Point::unit })
+}

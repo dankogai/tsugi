@@ -1,0 +1,7 @@
+// `S` is a name like any other, beside an `enum` too.
+struct S { .n:I64 }
+enum E { .a, .b }
+
+let main() {
+  say(S(1).n, ' ', E::parse('b') == .some(.b))
+}

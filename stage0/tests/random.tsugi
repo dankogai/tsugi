@@ -46,5 +46,5 @@ let main() {
   say((1 ... 52).shuffled() != (1 ... 52).shuffled())
   let host = Random()
   let seeded = Random::stream()
-  say([3, 4].randomElement() != nil, ' ', seeded.next() != host.next())
+  say([3, 4].picked() != nil, ' ', seeded.next() != host.next())
 }

@@ -1,0 +1,7 @@
+struct P { .x:I64 }
+extend P {
+  let .norm():I64 { .x }
+  let .plus(o:Self):Self { P(.x + o.x) }
+  var .bump() { .x += 1 }
+}
+let main() { say([[1]].map(Array<I64>::reversed)) }

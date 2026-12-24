@@ -30,7 +30,7 @@ for sion in [
   .dictionary(fields), .array(big),
 ] {
   let bytes = sion.toMsgPack()
-  say((hex(bytes.slice(0, 6)), bytes.count, SION::fromMsgPack(bytes) == sion))
+  say((hex(bytes.sliced(0, 6)), bytes.count, SION::fromMsgPack(bytes) == sion))
 }
 for h in [
   'cc7f', 'cd0001', 'ce00000001', 'cf0000000000000001', 'cfffffffffffffffff',

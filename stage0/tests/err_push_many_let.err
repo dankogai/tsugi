@@ -1,1 +1,1 @@
-err_push_many_let.tsugi:2:1: error: `xs` is a `let`, which `push` changes: declare it with `var`
+err_push_many_let.tsugi:2:1: error: `xs` is a `let`, which `push` changes: declare it with `var`; `pushed` gives a new one

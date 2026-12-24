@@ -7,10 +7,10 @@ extend Set<T:Hashable>:Counted {}
 let empty<T:Counted>(x:T):Bool { x.count == 0 }
 let longer<A:Counted, B:Counted>(a:A, b:B):Bool { a.count > b.count }
 
-trait Sliced { let .slice(from:I64, to:I64):Self }
+trait Sliced { let .sliced(from:I64, to:I64):Self }
 extend Bytes:Sliced {}
 extend Array<T>:Sliced {}
-let middle<T:Sliced + Counted>(x:T):T { x.slice(1, x.count - 1) }
+let middle<T:Sliced + Counted>(x:T):T { x.sliced(1, x.count - 1) }
 
 trait Stack<E> { var .push(x:E); var .pop():E; let .count:I64 }
 extend Array<T>:Stack<T> {}

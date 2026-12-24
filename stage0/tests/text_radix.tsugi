@@ -79,13 +79,13 @@ let main() {
 
   // Bytes of any byte are text once escaped, and read back.
   let raw = 'tab\t\x00\x7f\xe6\xac\xa1 \'q\' "qq" \\'
-  let e = raw.escape()
+  let e = raw.escaped()
   say(e)
-  say(e.unescape() == .some(raw))
-  say('\\x4A\\x4b'.unescape())
-  say('\\q'.unescape())
-  say('\\x4'.unescape())
-  say('end\\'.unescape())
+  say(e.unescaped() == .some(raw))
+  say('\\x4A\\x4b'.unescaped())
+  say('\\q'.unescaped())
+  say('\\x4'.unescaped())
+  say('end\\'.unescaped())
   say('ascii'.toText())
   say(String('ascii'))
   say('a'[0].toText())

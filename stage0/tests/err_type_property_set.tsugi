@@ -1,0 +1,6 @@
+struct P { .x:I64 }
+extend P {
+  let .twice:I64 { .x * 2 }
+  let ::two:I64 { 2 }
+}
+let main() { P::two = 3 }

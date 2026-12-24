@@ -284,7 +284,7 @@ A `JSONError` is one of five:
   it has to.
 - A value of another kind, a number or a string, is left as it is: the
   assignment does nothing.
-- `json.removing(key)` is the object without the key.
+- `json.removed(key)` is the object without the key.
 - A value is not changed into one of another kind: the variable, or the
   place it is at, is assigned the new one, `json = .array([])` or
   `json["count"] = nil`.
@@ -299,7 +299,7 @@ let main() {
   say("0: ", json)
   json["count"]["x"] = true
   say("1: ", json["count"])
-  say("2: ", json.removing("user"))
+  say("2: ", json.removed("user"))
 }
 ```
 
@@ -409,7 +409,7 @@ every object in it in order, that of their code points, and
 let main() {
   let json = JSON::parse(`{"b": 1, "a": {"z": null, "y": 2}, "B": 3}`)
   say("0: ", json.sorted())
-  say("1: ", json.sorted(by: { k0, k1 in k0.lower() < k1.lower() }))
+  say("1: ", json.sorted(by: { k0, k1 in k0.lowered() < k1.lowered() }))
   say("2: ", json)
 }
 ```

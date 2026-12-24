@@ -48,16 +48,16 @@ let main() {
   say(cafe.codepoints.bytes == cafe.bytes)
   say(cafe.codepoints.count)
   say(cafe.codepoints.map { $0 > 127 })
-  say(cafe.bytes.escape())
+  say(cafe.bytes.escaped())
   say(cafe.bytes.count)
   say(cafe.bytes.map { $0.u8 })
   var mine = cafe.bytes.toArray()
   mine[0] = Byte(67)
-  say(bytes(mine).escape())
+  say(bytes(mine).escaped())
   say(cafe)
 
   // A character.
-  if let last = cafe.shift(3).first {
+  if let last = cafe[3...].first {
     say(last)
     say(last.codepoints)
     say(last.bytes.count)
@@ -72,7 +72,7 @@ let main() {
   say(String(42))
   say(String([1.5, 2.5]))
   say(String(cafe))
-  say(String(cafe.shift()))
+  say(String(cafe[1...]))
   say(String(cafe.lazy.filter { $0.bytes.count == 1 }))
   say(String::fromUTF8('a\xffb\xc3'))
   say(String::fromUTF8('\xed\xa0\x80'))
@@ -112,7 +112,7 @@ let main() {
   say(both.filter { $0.bytes.count > 1 })
   say(both.enumerated().prefix(2))
   say(both.reduce(0) { $0 + $1.bytes.count })
-  say(String(both.toArray().shift(5)))
+  say(String(both.toArray()[5...]))
   var reversed = String('')
   for ch in both { reversed = ch.string ++ reversed }
   say(reversed)

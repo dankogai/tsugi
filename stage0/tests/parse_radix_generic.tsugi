@@ -1,0 +1,16 @@
+// `T::parse(s, radix: r)` of a type parameter, and of a Text.
+let read<T:Integer>(s:Bytes, radix:I64):T? { T::parse(s, radix: radix) }
+let decimal<T:FixedWidthInteger>(s:Text):T? { T::parse(s) }
+let binary<T:Integer>(s:Text):T? { T::parse(s, radix: 2) }
+
+let main() {
+  let a:I64? = read('ff', 16)
+  let b:U8? = read('100', 16)
+  let c:I8? = read('-80', 16)
+  let d:BigInt? = read('-ffffffffffffffffffff', 16)
+  say(a, ' ', b, ' ', c, ' ', d)
+  let e:I16? = decimal(Text('-300'))
+  let f:U64? = binary(Text('101'))
+  let g:BigInt? = binary(Text('102'))
+  say(e, ' ', f, ' ', g)
+}

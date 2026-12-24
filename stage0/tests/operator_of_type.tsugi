@@ -1,0 +1,28 @@
+// `T::(infix +)` is of the type, as it is declared, though what it names is
+// the function `plus` of a value, which `T::plus` is not.
+struct Vec { .x:I64 }
+
+extend Vec {
+  let ::(infix +)(lhs:Self, rhs:Self):Self { Vec(lhs.x + rhs.x) }
+  let ::(prefix -)(v:Self):Self { Vec(-v.x) }
+  let .minus(other:Self):Self { ::(infix +)(self, ::(prefix -)(other)) }
+}
+
+struct Box<T> { .held:T }
+extend Box<T:Adds> {
+  let ::(infix +)(lhs:Self, rhs:Self):Self { Self(lhs.held + rhs.held) }
+}
+
+trait Adds { let .plus(other:Self):Self }
+extend I64:Adds {}
+let sum<T:Adds>(xs:[T], from:T):T { xs.reduce(from, T::(infix +)) }
+
+let main() {
+  say(Vec::(infix +)(Vec(1), Vec(2)).x)
+  say(Vec::(infix -)(Vec(1), Vec(2)).x)
+  say([Vec(3), Vec(4)].reduce(Vec(0), Vec::(infix +)).x)
+  say([Vec(3), Vec(4)].map(Vec::(prefix -)).map { $0.x })
+  say(Box<I64>::(infix +)(Box(1), Box(2)).held)
+  say(I64::(infix *)(6, 7))
+  say(sum([1, 2, 3], from: 0))
+}

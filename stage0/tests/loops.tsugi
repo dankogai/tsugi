@@ -75,7 +75,7 @@ let fill(var xs:[I64], v:I64) {
 }
 
 let reverse<T>(xs:[T]):[T] {
-  var out = xs.slice(0, xs.count)
+  var out = xs.sliced(0, xs.count)
   var i = 0
   var j = xs.count - 1
   while i < j {
@@ -135,7 +135,7 @@ let main() {
   let r = reverse(['a', 'b', 'c'])
   say(r[0] ++ r[1] ++ r[2])
   var s = 'hello'
-  s = 'J' ++ s.slice(1, s.count)
+  s = 'J' ++ s.sliced(1, s.count)
   say(s)
   say(digits(2026))
   log(0)

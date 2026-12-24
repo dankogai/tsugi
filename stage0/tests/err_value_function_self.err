@@ -1,0 +1,1 @@
+err_value_function_self.tsugi:7:33: error: `norm` belongs to a value of `Self`, not to the type: write `x.norm()`

@@ -1,0 +1,6 @@
+ok(())
+ok(())
+ok(22)
+err("1:46: `t` belongs to a value of `P`, not to the type: write `x.t`")
+err("1:4: `x` belongs to a value of `P`, not to the type: write `x.x`")
+err("1:12: `...-` is one operator: write `... -`, with a space, or `...(-x)`")

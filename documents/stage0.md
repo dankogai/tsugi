@@ -739,7 +739,7 @@ to that extension's function instead.
 | wrapper making `$f` a value        | `$f%clo`                                 |
 | constructor `::(x:y:)` of `Point`  | `$Point::x:y:`                           |
 | top-level variable `x`             | global `$x`, initializer `$x%init`       |
-| array helpers                      | `$[Int64].get`, `.set`, `.slice`, ...    |
+| array helpers                      | `$[Int64].get`, `.set`, `.sliced`, ...   |
 | runtime functions                  | `$%rt.print_int`, ...                    |
 
 `%` cannot appear in a tsugi name, so the compiler's own names never collide

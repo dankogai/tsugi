@@ -72,6 +72,8 @@ let main() {
 | `m.count`      | `Int64`  | the number of keys                                      |
 | `m.has(k)`     | `Bool`   | whether `m` has the key                                 |
 | `m.remove(k)`  | `Bool`   | takes the key out; whether it was there                 |
+| `m.removed(k)` | `[K:V]`  | a new map without the key                               |
+| `m.pick()`     | `(key:K, value:V)?` | takes an entry out, chosen at random, and gives it |
 | `m <\| n`     | `[K:V]` | [both](#merging), with the value of `n` for a key of both |
 | `m \|> n`     | `[K:V]` | both, with the value of `m` for a key of both           |
 | `m.merged(n, f)` | `[K:V]` | both, with `f(k, v, w)` for a key of both             |

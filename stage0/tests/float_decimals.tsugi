@@ -20,8 +20,8 @@ let main() {
   let big = F64::greatestFiniteMagnitude.toText(decimals: 0)
   let small = F64::leastNonzeroMagnitude.toText(decimals: 1080).bytes
   say('8: ', big)
-  say('9: ', small.count, ' ', small.slice(320, 340))
-  say('10: ', small.slice(1060, 1082))
+  say('9: ', small.count, ' ', small.sliced(320, 340))
+  say('10: ', small.sliced(1060, 1082))
   say('11: ', F32(16777216.0).toText(decimals: 1))
   say('12: ', F32(2.5).toText(decimals: 0))
 }

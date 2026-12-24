@@ -13,7 +13,7 @@ let main() {
   xs.push(40)
   say("3: ", xs)
   say("4: ", xs.pop())
-  say("5: ", xs.slice(1, 3))
+  say("5: ", xs.sliced(1, 3))
   say("6: ", xs ++ [1, 2])
   let squares = array(5) { i in i * i }
   say("7: ", squares)
@@ -46,14 +46,18 @@ let main() {
 | `xs.push(x)`     |         | adds `x` at the end                                     |
 | `xs.push(ys...)` |         | adds several, as `xs.push(1, 2)` or `xs.push(...ys)`    |
 | `xs.pop()`       | `T`     | removes the last element and returns it                 |
-| `xs.slice(a, b)` | `[T]`   | a new array of elements `a` up to but not including `b` |
+| `xs.shift()`     | `T`     | removes the first element and returns it                |
+| `xs.sliced(a, b)` | `[T]`  | a new array of elements `a` up to but not including `b` |
 | `xs[a ..< b]`, `xs[a ... b]` | `[T]` | the same, by a [range](Range.md#a-slice) |
+| `xs.slice(a, b)` |         | leaves only those elements in `xs`, in place            |
+| `xs.pushed(ys...)` | `[T]` | a new array with `ys` at the end                        |
 | `xs ++ ys`       | `[T]`   | a new array of the elements of both                     |
 | `xs.reverse()`   |         | turns the array round, in place                         |
 | `xs.sort(by: f)` |         | sorts it in place: `f(a, b)` is whether `a` goes first  |
 | `xs.sort()`      |         | sorts it in place from the least up, if `T:Comparable` |
 | `xs.shuffle()`   |         | puts it in an order chosen at random, in place: see [Random.md](Random.md) |
-| `xs.randomElement()` | `T?` | one of the elements, chosen at random, or `nil`        |
+| `xs.picked()`    | `T?`    | one of the elements, chosen at random, or `nil`         |
+| `xs.pick()`      | `T?`    | the same, and takes it out                              |
 | `xs.splice(i, n, ys...)` | `[T]` | takes `n` elements from `i` out, puts `ys` in their place, and gives those it took: [below](#in-the-middle) |
 | `xs.unshift(ys...)` |      | puts `ys` before the first element                      |
 | `xs.indexOf(x)`  | `Int64?` | the index of the first element equal to `x`, or `nil`  |
@@ -66,15 +70,22 @@ let main() {
   `parts.joined(separator: sep)` are [there too](Sequence.md#in-order).
   So are `xs.first` and `xs.last`, each `nil` if there is none, and
   `xs.isEmpty`.
+- A name that is a command changes the array, and one that says what it
+  gives makes a new one and leaves the array as it is: `push` and
+  `pushed`, `slice` and `sliced`, `sort` and `sorted`. So it is for
+  [every sequence](Sequence.md#in-order).
 - An index below 0 counts from the end, so `xs[-1]` is
   `xs[xs.count - 1]`, wherever `xs[i]` can stand: `xs[-1] = x`,
   `xs[-1] += 1`, `xs[-1].name = "a"`. One before the first,
-  `xs[-xs.count - 1]`, traps as one past the last does. The ends of a
-  slice are not counted so: `xs.slice(-2, 3)` traps.
+  `xs[-xs.count - 1]`, traps as one past the last does.
+- So does the end of a slice: `xs.sliced(1, -1)` and `xs[1 ..< -1]` are all but
+  the first and the last, and `xs[2 ... -2]` is `xs[2...xs.count - 2]`. Its
+  start does not, and `xs.sliced(-2, 3)` traps. See [Range](Range.md#a-slice).
 
 - An array is changed only through a `var`: `push`, `pop`, `xs[i] = x`,
-  `splice`, `unshift`, `reverse` and `sort` are errors on a `let`. `let ys = xs` is a
-  copy: what `xs` does after is not seen through `ys`. See
+  `slice`, `splice`, `shift`, `unshift`, `reverse`, `sort` and `pick` are
+  errors on a `let`, which say what gives a new array instead. `let ys = xs`
+  is a copy: what `xs` does after is not seen through `ys`. See
   [`let` and `var`](reference.md#let-and-var).
 - `xs.count` cannot be assigned to; use `push` and `pop`.
 - An array of arrays is `[[T]]`, and `[T]?` is an optional array where
@@ -114,11 +125,15 @@ let main() {
 - `xs.splice(i, n, ys...)` takes the `n` elements from `i` out, puts the
   `ys` in their place and gives back those it took: `xs.splice(i, 0, x)`
   puts `x` before the element at `i`, and `xs.splice(i, 1)` takes that
-  one out. It traps as `xs.slice(i, i + n)` does, where JavaScript's
+  one out. It traps unless all of them are there, where JavaScript's
   would count from the end or stop at it.
 - `xs.unshift(ys...)` puts the `ys` before the first element, in their
-  order. As a sequence's, `xs.shift()` gives a new array of all but the
-  first: to take the first out, `xs.splice(0, 1)`.
+  order, and `xs.shift()` takes the first out and gives it, as `xs.pop()`
+  does the last. Either traps if there is none.
+- `xs.spliced(i, n, ys...)`, `xs.unshifted(ys...)` and `xs.pushed(ys...)`
+  are what the array would then be, as a new one. `pop` and `shift` have no
+  such name: the element is `xs.last` or `xs.first`, and the rest
+  `xs[..< -1]` or `xs[1...]`.
 - `xs.indexOf(x)` and `xs.lastIndexOf(x)` are the index of the first and
   of the last element equal to `x`, and `xs.includes(x)` whether there is
   one: of an array whose elements are `Equatable`. Where JavaScript's
@@ -316,6 +331,6 @@ about `...xs`.
 | ---------------- | ------------------------------------------- |
 | `xs[i]`, `xs[i] = x` | not `-xs.count <= i < xs.count`             |
 | `xs.pop()`       | `xs` is empty                               |
-| `xs.slice(a, b)`, `xs[a ..< b]` | not `0 <= a <= b <= xs.count` |
+| `xs.sliced(a, b)`, `xs[a ..< b]` | not `0 <= a <= b <= xs.count`, with `xs.count` added to a `b` below 0 |
 | `xs.splice(i, n, ys...)` | not `0 <= i <= i + n <= xs.count` |
 | `array(n, f)`    | `n` is negative or larger than 2³¹ - 1      |

@@ -1,0 +1,1 @@
+err_type_property_value.tsugi:6:32: error: `twice` belongs to a value of `P`, not to the type: write `x.twice`

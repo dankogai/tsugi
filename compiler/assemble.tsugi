@@ -119,7 +119,7 @@ extend Reader {
       }
       .i += 1
     }
-    .atom(.src.slice(start, .i))
+    .atom(.src.sliced(start, .i))
   }
 
   // A string, in which `\` comes before two hex digits or one of `"`, `\`,
@@ -554,7 +554,7 @@ extend Assembler {
       // A function written with its parameters and results, and no type,
       // has the first type of that shape, a named one included.
       if head(body) == 'func' {
-        let key = packed(out.slice(start, out.count))
+        let key = packed(out.sliced(start, out.count))
         if !.sigs.has(key) { .sigs[key] = .typeIndex(items(form)[1]) }
       }
       return
@@ -1090,5 +1090,5 @@ export let assemble(wat:Bytes):Bytes {
   if head(module) != 'module' { fail('this is not a module') }
   let fields = items(module)
   var asm = Assembler()
-  packed(asm.run(fields.slice(1, fields.count)))
+  packed(asm.run(fields.sliced(1, fields.count)))
 }

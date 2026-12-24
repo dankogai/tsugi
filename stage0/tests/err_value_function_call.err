@@ -1,0 +1,1 @@
+err_value_function_call.tsugi:7:21: error: `norm` belongs to a value of `P`, not to the type: write `x.norm()`

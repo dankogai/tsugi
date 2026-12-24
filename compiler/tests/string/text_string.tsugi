@@ -20,7 +20,7 @@ let main() {
   say("café".toText() == "café")
   // Bytes past ASCII become text once escaped, or read as UTF-8.
   let b = "café".bytes
-  say(b.escape())
+  say(b.escaped())
   say(String::fromUTF8(b) ?? "")
-  say(b.escape().unescape() == .some(b))
+  say(b.escaped().unescaped() == .some(b))
 }

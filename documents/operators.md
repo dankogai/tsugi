@@ -570,7 +570,8 @@ let main() {
 - `let T::(infix ±)(lhs:A, rhs:B):R { ... }` gives the type `T` the function
   of `±`, as does `let ::(infix ±)...` in an extension of `T`. `a ± b` calls
   the one of `a`'s type if it has one whose parameters fit, and otherwise
-  the one of `b`'s. Written out, it is `T::(infix ±)(a, b)`.
+  the one of `b`'s. Written out, it is `T::(infix ±)(a, b)`, and so for
+  those that are methods, below: `T::(infix +)(a, b)` is `a.plus(b)`.
 - The functions of `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*` and `&/`, and of
   `-` and `+` before a value, are the methods those operators are already:
   `let ::(infix +)(lhs:Self, rhs:Self)` declares `.plus(rhs:Self)`, with

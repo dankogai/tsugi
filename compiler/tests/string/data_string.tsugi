@@ -15,7 +15,7 @@ say(json["nope"].error)
 say(json["caf\u{e9}"]["\u{1f600}"][2].string == .some("\u{6b21}"))
 say(JSON::parse("\"\\u6b21 \\ud83d\\ude00 \u{e9}\"").string ?? "")
 say((JSON::parse("\"\\ud83d\"").string ?? "").count)
-say(json.removing("user").removing("caf\u{e9}"))
+say(json.removed("user").removed("caf\u{e9}"))
 
 var sion = SION(string: "[\"a\": [1, 1.5, .Date(0x1p+30)], 2: \"two\"]")
 say(sion["a"][2].date)

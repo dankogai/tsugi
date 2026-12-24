@@ -310,7 +310,7 @@ let isFloat(t:ast.Type):Bool {
 // The lane of a vector that `v.n` names, its field `_n`, or 99 if the
 // name is not of one.
 let laneOf(name:Bytes):I64 {
-  let digits = name.slice(1, name.count)
+  let digits = name.sliced(1, name.count)
   if !name.startsWith('_') || digits.count < 1 || digits.count > 2 {
     return 99
   }
@@ -363,7 +363,7 @@ let capital(name:Bytes):Bytes {
   if name.count == 0 { return name }
   let c = I64(name[0])
   if c < 97 || c > 122 { return name }
-  bytes([Byte(c - 32)]) ++ name.slice(1, name.count)
+  bytes([Byte(c - 32)]) ++ name.sliced(1, name.count)
 }
 
 let sequenceTakes = '`sequence` takes `first:` or `state:`, and then `next:`'
@@ -378,7 +378,7 @@ let located(pos:ast.Pos):ast.Expr {
 }
 
 // What `Bytes` and arrays can do that is not written in tsugi.
-let builtinMethods = ['slice', 'push', 'pop']
+let builtinMethods = ['sliced', 'push', 'pop']
 
 // "core.Result" or "core.Option" if `t` is one of those, and "" if not.
 let standardOf(t:ast.Type):Bytes {
@@ -398,7 +398,8 @@ let rangeName = 'core.Range'
 let writers = ['core.say', 'core.print', 'core.warn', 'core.eprint']
 let stringName = 'core.Text'
 // The functions that read an integer of a type.
-let parses = /^(U?Int(8|16|32|64)|core\.BigInt)::parse(Radix)?$/
+let parses =
+  /^(U?Int(8|16|32|64)|core\.(BigInt|Integer))::parse(Radix)?$/
 // A value of any type with its type: `Any(x)`.
 let anyName = 'core.Any'
 
@@ -410,6 +411,18 @@ let isAnyType(t:ast.Type):Bool {
   }
 }
 let linkName = 'core.Link'
+
+// `Type::name` is of the type, and `value.name` of its value: neither is
+// found by the other's way of writing it. `call` is what is after the name
+// where it is a function.
+let ofValue(tyName:Bytes, name:Bytes, namePos:ast.Pos, call:Bytes = '') {
+  ast.fail(
+    namePos,
+    '`' ++ name ++ '` belongs to a value of `' ++ tyName ++
+      '`, not to the type: write `x.' ++ name ++ call ++ '`',
+  )
+}
+
 // The field that `a!` is of the optional `a`, and what `a?.b` calls the
 // value it asks for `b`, as parser.tsugi names them.
 let someName = '%some'
@@ -581,7 +594,7 @@ let isLeast(e:ast.Expr):Bool {
 let exceeds(text:Bytes, most:Bytes):Bool {
   var from = 0
   while from < text.count - 1 && text[from].u8 == 48 { from += 1 }
-  let digits = text.slice(from, text.count)
+  let digits = text.sliced(from, text.count)
   if digits.count != most.count { return digits.count > most.count }
   most < digits
 }
@@ -668,7 +681,7 @@ let patternEnd(pos:ast.Pos, text:Bytes?, t:ast.Type):I64? {
 // type `t`.
 let fits(text:Bytes, t:ast.Type):Bool {
   let minus = text.count > 0 && text[0].u8 == 45
-  let digits = if minus { text.slice(1, text.count) } else { text }
+  let digits = if minus { text.sliced(1, text.count) } else { text }
   match t {
     .sizedTy(bits, signed) => !exceeds(digits, sizedMost(bits, signed, minus)),
     _ => !exceeds(digits, if minus { '9223372036854775808' } else { intMax }),
@@ -879,7 +892,7 @@ let tupleMember(t:ast.Type, name:Bytes):I64? {
 // it, `STD::name`.
 let shownName(full:Bytes):Bytes {
   if full.startsWith('core.') {
-    'STD::' ++ full.slice(5, full.count)
+    'STD::' ++ full.sliced(5, full.count)
   } else {
     full
   }
@@ -1241,8 +1254,8 @@ let mathTwo = ['min', 'max', 'copysign']
 
 let mathIntrinsic(name:Bytes):Intrinsic? {
   if name.count < 3 { return nil }
-  let size = name.slice(name.count - 2, name.count)
-  let op = name.slice(0, name.count - 2)
+  let size = name.sliced(name.count - 2, name.count)
+  let op = name.sliced(0, name.count - 2)
   if size != '64' && size != '32' { return nil }
   let t = if size == '64' { ast.Type.floatTy } else { .float32Ty }
   if ast.has(mathOne, op) { return .some(Intrinsic { params: [t], ret: t }) }
@@ -1252,19 +1265,83 @@ let mathIntrinsic(name:Bytes):Intrinsic? {
   nil
 }
 
-// The functions renamed in 0.4.0, a method that makes another type being
-// `toX()`: where the new name is there, a message says it.
-let renamedTo:[Bytes:Bytes] = [
-  'text': 'toText',
-  'array': 'toArray',
-  'bits': 'toBits',
-  'json': 'toJSON',
+// The functions renamed, in 0.4.0 where a method that makes another type
+// became `toX()`: where the new name is there, a message says it.
+let renamedTo:[Bytes:(Bytes, Bytes)] = [
+  'text': ('toText', '0.4.0'),
+  'array': ('toArray', '0.4.0'),
+  'bits': ('toBits', '0.4.0'),
+  'json': ('toJSON', '0.4.0'),
+  'randomElement': ('picked', '0.5.4'),
+  'removing': ('removed', '0.5.4'),
 ]
 let renamed(m:Bytes, has:(Bytes):Bool):Bytes {
-  if let now = renamedTo[m] {
-    if has(now) { return '; it is `' ++ now ++ '` since 0.4.0' }
+  if let to = renamedTo[m] {
+    if has(to.0) { return '; it is `' ++ to.0 ++ '` since ' ++ to.1 }
   }
   ''
+}
+
+// What makes anew what a function that changes its value makes of it:
+// where a type has it, a message says so.
+let anewOf:[Bytes:Bytes] = [
+  'slice': 'sliced',
+  'splice': 'spliced',
+  'push': 'pushed',
+  '_pushAll': 'pushed',
+  'unshift': 'unshifted',
+  'pick': 'picked',
+  'insert': 'inserted',
+  'remove': 'removed',
+  'merge': 'merged',
+  'reverse': 'reversed',
+  'sort': 'sorted',
+  'sortBy': 'sorted',
+  'shuffle': 'shuffled',
+  'trim': 'trimmed',
+  'trimStart': 'trimmedStart',
+  'trimEnd': 'trimmedEnd',
+  'padStart': 'paddedStart',
+  'padEnd': 'paddedEnd',
+  'upper': 'uppered',
+  'lower': 'lowered',
+  'title': 'titled',
+  'ucfirst': 'ucfirsted',
+  'lcfirst': 'lcfirsted',
+  'fold': 'folded',
+  'normalize': 'normalized',
+  'escape': 'escaped',
+  'unescape': 'unescaped',
+  'repeat': 'repeated',
+]
+// Those of Bytes, whose `self` holds nothing to change: core.tsugi has them
+// as functions of a `var`.
+let bytesInPlace:[Bytes:Bytes] = [
+  'slice': 'core.sliceBytes',
+  'trim': 'core.trimBytes',
+  'escape': 'core.escapeBytes',
+  'unescape': 'core.unescapeBytes',
+  'reverse': 'core.reverseBytes',
+  'sort': 'core.sortBytes',
+]
+// What a message says of it, `called` being the function that changes.
+let anew(info:Info, called:Bytes):Bytes {
+  let full = if called.startsWith('%') {
+    'Array::' ++ called.sliced(1, called.count)
+  } else {
+    called
+  }
+  var cut = full.count - 2
+  while cut >= 0 && full.sliced(cut, cut + 2) != '::' { cut -= 1 }
+  if cut < 0 { return '' }
+  let head = full.sliced(0, cut)
+  let now = anewOf[full.sliced(cut + 2, full.count)] ?? return ''
+  if now == 'sliced' && (head == 'Array' || head == 'Bytes') ||
+    info.fns.has(head ++ '::' ++ now) || present(inherited(info, head, now)) {
+    '; `' ++ now ++ '` gives a new one'
+  } else {
+    ''
+  }
 }
 
 let traitName(info:Info, mod:ast.Module, ref:ast.TraitRef):Bytes {
@@ -1361,7 +1438,7 @@ let derivable(info:Info, var ordered:[ast.ImplDecl]):[Bool] {
       let p = tparams[i]
       for ask in w.asks {
         if !ask.startsWith(p.name ++ ' ') { continue }
-        let short = ask.slice(p.name.count + 1 + 'core.'.count, ask.count)
+        let short = ask.sliced(p.name.count + 1 + 'core.'.count, ask.count)
         tparams[i].bounds.push(ast.TraitRef {
           name: short,
           mod: .some('STD'),
@@ -1424,7 +1501,7 @@ let derives(
       let p = w.adt.params[i]
       for ask in w.asks {
         if ask.startsWith(p ++ ' ') &&
-            !derives(info, wishes, ask.slice(p.count + 1, ask.count), args[i],
+            !derives(info, wishes, ask.sliced(p.count + 1, ask.count), args[i],
               var asks) {
           return false
         }
@@ -2660,7 +2737,7 @@ let declareDefaults(
             m.pos,
             '`' ++ t.short ++ '` already has a subscript that takes ' ++
               taken(takes) ++ ': `' ++
-              other.slice(full.count + 2, other.count) ++ '`',
+              other.sliced(full.count + 2, other.count) ++ '`',
           )
         }
       }
@@ -2814,7 +2891,7 @@ let declareImpl(
     }
     // A property is not named as a field is: the field would hide it.
     let sets = m.short.endsWith('=')
-    let read = if sets { m.short.slice(0, m.short.count - 1) } else { m.short }
+    let read = if sets { m.short.sliced(0, m.short.count - 1) } else { m.short }
     if (m.prop || sets) && m.takesSelf && hasField(info, head, read) {
       ast.fail(m.pos, '`' ++ shown ++ '` already has a field `' ++ read ++ '`')
     }
@@ -2828,7 +2905,7 @@ let declareImpl(
       // A property the trait only reads may still have a `set`.
       var extra = false
       if m.short.endsWith('=') {
-        let read = t ++ '::' ++ m.short.slice(0, m.short.count - 1)
+        let read = t ++ '::' ++ m.short.sliced(0, m.short.count - 1)
         if let f = info.fns[read] { extra = f.prop }
       }
       // A function the trait's extension gives may be the type's own.
@@ -2861,7 +2938,7 @@ let declareImpl(
             m.pos,
             '`' ++ shown ++ '` already has a subscript that takes ' ++
               taken(params[1]) ++ ': `' ++
-              other.slice(head.count + 2, other.count) ++ '`',
+              other.sliced(head.count + 2, other.count) ++ '`',
           )
         }
       }
@@ -3026,7 +3103,7 @@ let asked(
       _ => {}
     }
   }
-  let shown = if w.takesSelf { all.slice(1, all.count) } else { all }
+  let shown = if w.takesSelf { all.sliced(1, all.count) } else { all }
   let r = if ast.isUnit(wantRet) { '' } else { ':' ++ ast.showType(wantRet) }
   let word = if w.changes { 'var ' } else { 'let ' }
   word ++ head ++ (if maker { '' } else { short }) ++ own ++ '(' ++
@@ -3119,19 +3196,19 @@ let sameFn(
 }
 
 // What is built into a value of type `t` by the name `name`, as a function
-// would be declared: `count`, `slice`, `push` and `pop` of Bytes and
+// would be declared: `count`, `sliced`, `push` and `pop` of Bytes and
 // arrays, and the parts of a float.
 let builtIn(t:ast.Type, name:Bytes):FnSig? {
   match ast.opened(t) {
     .bytesTy => {
       if name == count { return .some(built([t], .intTy, true, false)) }
-      if name == 'slice' {
+      if name == 'sliced' {
         return .some(built([t, .intTy, .intTy], t, false, false))
       }
     }
     .arrayTy(elem) => {
       if name == count { return .some(built([t], .intTy, true, false)) }
-      if name == 'slice' {
+      if name == 'sliced' {
         return .some(built([t, .intTy, .intTy], t, false, false))
       }
       if name == 'push' {
@@ -3257,7 +3334,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
     let outer = 1 + asks.params.count
     let none:[Bytes:ast.Type] = [:]
     let sets = name.endsWith('=')
-    let read = if sets { name.slice(0, name.count - 1) } else { name }
+    let read = if sets { name.sliced(0, name.count - 1) } else { name }
     // A subscript of the type's own is the one that takes the same,
     // whatever it is named.
     let subscript = name.startsWith('[')
@@ -3275,7 +3352,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
     // The `[]` built into the type is no function of that name.
     let ownsIndex = subscript && ownIndex(r.target)
     let has = if ownsIndex { '[i]' } else {
-      full.slice(r.head.count + 2, full.count)
+      full.sliced(r.head.count + 2, full.count)
     }
     // Whether the trait asks for the `set` of this subscript too.
     let settable = subscript &&
@@ -3361,7 +3438,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
       if reached {
         // The type's own function, in the extension's type parameters:
         // any after those are the function's own.
-        let renamed = ast.bind(f.tparams.slice(0, mine.count), mine)
+        let renamed = ast.bind(f.tparams.sliced(0, mine.count), mine)
         fit(
           info,
           r,
@@ -3510,8 +3587,8 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
       // The subscript that is read, as it is named where it is from:
       // the type's own, or else the one a trait's extension gives.
       var reads = read
-      if subscript && info.fns.has(full.slice(0, full.count - 1)) {
-        reads = has.slice(0, has.count - 1)
+      if subscript && info.fns.has(full.sliced(0, full.count - 1)) {
+        reads = has.sliced(0, has.count - 1)
       } else if subscript {
         let found = gift(info, r, mine, wantParams[1], false)
         if found.0 != '' { reads = found.1 }
@@ -3549,7 +3626,7 @@ let settle(
   let from = ast.sure(info.impls[implKey(t, r.head)])
   let renamed = ast.bind(from.tparams, mine)
   ast.bind(
-    g.tparams.slice(0, 1 + gives.params.count),
+    g.tparams.sliced(0, 1 + gives.params.count),
     [r.target] ++ ast.substAll(from.traitArgs, renamed),
   )
 }
@@ -4309,7 +4386,7 @@ let arranged(
   if f.defaults.count > 0 && args.count != count {
     // The arguments left out, the last ones, take their default values.
     if args.count < least || args.count > count { ast.fail(pos, takes) }
-    var given = args.slice(0, args.count)
+    var given = args.sliced(0, args.count)
     for n in args.count ..< count { given.push(made(f.defaults[n])) }
     return given
   }
@@ -4324,9 +4401,9 @@ let arranged(
           (args.count - skip).toText().bytes,
       )
     }
-    let rest = args.slice(own, args.count)
+    let rest = args.sliced(own, args.count)
     let at = if rest.count > 0 { rest[0].pos } else { pos }
-    var given = args.slice(0, own)
+    var given = args.sliced(0, own)
     given.push(ast.expr(pos: at, node: .arrayExpr(elems: rest, rest: true)))
     return given
   }
@@ -4584,7 +4661,7 @@ let inOrder(
   // a field added with one keeps the patterns written.
   let count = args.count
   if count > 0 && count < defaults.count &&
-    defaults.slice(count, defaults.count).every({ $0 }) {
+    defaults.sliced(count, defaults.count).every({ $0 }) {
     args ++= anything(defaults.count - count, pos)
   }
   if args.count != defaults.count {
@@ -4621,7 +4698,7 @@ let split(
 ):[[ast.Pattern]] {
   var out:[[ast.Pattern]] = []
   for r in rows {
-    let rest = r.slice(1, r.count)
+    let rest = r.sliced(1, r.count)
     if nameOnly(r[0]) {
       out.push(anything(n, pos) ++ rest)
     } else if let args = parts(r[0]) {
@@ -4651,7 +4728,7 @@ export let makerAt(name:Bytes):I64 {
   if !name.endsWith(')') { return -1 }
   var at = name.count - 1
   while at > 1 {
-    if name.slice(at - 2, at + 1) == '::(' { return at }
+    if name.sliced(at - 2, at + 1) == '::(' { return at }
     at -= 1
   }
   -1
@@ -4751,7 +4828,7 @@ let fromOf(label:Bytes):Bytes { 'from' ++ capital(label) }
 let makersApart(var info:Info, fns:[ast.FnDecl]) {
   for m in fns {
     if !m.maker { continue }
-    let head = m.name.slice(0, makerAt(m.name) - 2)
+    let head = m.name.sliced(0, makerAt(m.name) - 2)
     var adt = info.adts[head] ?? continue
     if !adt.isStruct { continue }
     let all = asksOf(ast.sure(info.fns[m.name])).all
@@ -4772,7 +4849,7 @@ let makersApart(var info:Info, fns:[ast.FnDecl]) {
   }
   for m in fns {
     if !m.maker { continue }
-    let head = m.name.slice(0, makerAt(m.name) - 2)
+    let head = m.name.sliced(0, makerAt(m.name) - 2)
     let mine = asksOf(ast.sure(info.fns[m.name]))
     let both = { (other:Bytes) in
       ast.fail(
@@ -4784,7 +4861,7 @@ let makersApart(var info:Info, fns:[ast.FnDecl]) {
     for other in ast.sure(info.makers[head]) {
       if other == m.name { break }
       if meet(mine, asksOf(ast.sure(info.fns[other]))) {
-        both('`' ++ other.slice(head.count + 2, other.count) ++ '`')
+        both('`' ++ other.sliced(head.count + 2, other.count) ++ '`')
       }
     }
     for label in mine.all {
@@ -4979,7 +5056,7 @@ extend Checker {
           n += 1
           continue
         }
-        .open = .open.slice(0, n) ++ .open.slice(n + 1, .open.count)
+        .open = .open.sliced(0, n) ++ .open.sliced(n + 1, .open.count)
         if let have = .traitArgsOf(d.forTrait, t) {
           for k in 0 ..< d.args.count { unify(d.args[k], have[k]) }
           again = true
@@ -5327,12 +5404,39 @@ extend Checker {
     )
   }
 
+  // Refuses to change `self` of type `ty`, a value that was given to the
+  // function and not where it is, unless it has elements or fields.
+  // `instead` says what gives a new one.
+  var .solid(pos:ast.Pos, ty:ast.Type, instead:Bytes = '') {
+    let t = ast.opened(ty)
+    match t {
+      .arrayTy(_) => { return }
+      .paramTy(_) => { return }
+      .adtTy(name, args, _) => {
+        if let found = .info.adts[name] { if found.isStruct { return } }
+      }
+      _ => {}
+    }
+    ast.fail(
+      pos,
+      '`self` is a `' ++ ast.showType(t) ++ '`, which has nothing in it to ' ++
+        'change' ++
+        (instead == '' ? ': declare a `let` that gives a new one' : instead),
+    )
+  }
+
   // Refuses to change what `e` holds, which `how` says, when the variable
   // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
   // and `xs.push(v)`; and when it is a value that no variable holds, such
   // as what a call gives.
   // A function bound to a value, `made`, changes a `var` of its own.
-  var .changed(e:ast.Expr, how:Bytes, made:Bool = false) {
+  // `instead` is what else could be called, where there is something.
+  var .changed(
+    e:ast.Expr,
+    how:Bytes,
+    made:Bool = false,
+    instead:Bytes = '',
+  ) {
     if !made { .keptPath(e) }
     var root = e
     while true {
@@ -5373,7 +5477,10 @@ extend Checker {
         let found = .variable(root)
         if !present(found) {
           if made { return }
-          ast.fail(e.pos, 'this is a value that nothing holds, ' ++ how)
+          ast.fail(
+            e.pos,
+            'this is a value that nothing holds, ' ++ how ++ instead,
+          )
         }
         let g = ast.sure(found)
         if ast.sure(.info.globals[g]).mut { return }
@@ -5381,15 +5488,17 @@ extend Checker {
       }
     }
     if name == 'self' {
+      if let b = .lookup(name) { .solid(e.pos, b.ty, instead) }
       ast.fail(
         e.pos,
         '`self` is a `let` in a function declared `let`, ' ++ how ++
-          ': declare it `var .' ++ .f.short ++ '`',
+          ': declare it `var .' ++ .f.short ++ '`' ++ instead,
       )
     }
     ast.fail(
       e.pos,
-      '`' ++ name ++ '` is a `let`, ' ++ how ++ ': declare it with `var`',
+      '`' ++ name ++ '` is a `let`, ' ++ how ++ ': declare it with `var`' ++
+        instead,
     )
   }
 
@@ -5568,7 +5677,7 @@ extend Checker {
               tys.push(head)
               fns.push(given)
               params.push(false)
-              traits.push(given.slice(0, given.count - name.count - 2))
+              traits.push(given.sliced(0, given.count - name.count - 2))
             }
           }
         }
@@ -6317,7 +6426,7 @@ extend Checker {
         // `v.0` is the first lane of a vector, as of a tuple.
         if laneOf(name) >= ast.vecCount(shape) {
           let shown = if name.startsWith('_') {
-            name.slice(1, name.count)
+            name.sliced(1, name.count)
           } else {
             name
           }
@@ -6348,7 +6457,7 @@ extend Checker {
     }
     if ast.isTuple(t) {
       let shown = if name.startsWith('_') {
-        name.slice(1, name.count)
+        name.sliced(1, name.count)
       } else {
         name
       }
@@ -6613,7 +6722,7 @@ extend Checker {
       _ => {}
     }
     let k = ast.kind(t)
-    if (k == 'bytes' && m == 'slice') ||
+    if (k == 'bytes' && m == 'sliced') ||
       (k == 'array' && ast.has(builtinMethods, m)) {
       return builtinArity(m)
     }
@@ -6688,12 +6797,14 @@ extend Checker {
     }
     let changing = if let sig = .info.fns[to] { sig.changes } else { false }
     if to == '%push' || to == '%pop' || changing {
-      .changed(recv, 'which `' ++ m ++ '` changes', true)
+      .changed(recv, 'which `' ++ m ++ '` changes', true, anew(.info, to))
     }
     t
   }
 
   // What `Type::name` means, for the `Type::name` written at `pos`.
+  // `Type::(infix +)` is the function `plus` of a value, written as one of
+  // the type, which is how it is declared: `operator` says that it was that.
   let .typeMember(
     pos:ast.Pos,
     tyName:Bytes,
@@ -6702,8 +6813,12 @@ extend Checker {
     namePos:ast.Pos,
     known:Bytes = '',
     written:[ast.TypeExpr] = [],
+    operator:Bool = false,
   ):Member {
     if known != '' { return Member { function: .some(known ++ '::' ++ name) } }
+    if let method = parser.operatorMethod(name) {
+      return .typeMember(pos, tyName, q, method, namePos, '', written, true)
+    }
     if written.count > 0 {
       // `Type<A>::name` is `Type::name` of that `Type<A>`.
       let owner = resolveType(.info, .mod, .sig.tparams, .namedType(
@@ -6712,7 +6827,7 @@ extend Checker {
         mod: q,
         args: written,
       ))
-      var s = .typeMember(pos, tyName, q, name, namePos)
+      var s = .typeMember(pos, tyName, q, name, namePos, operator: operator)
       var of = false
       if let found = s.function {
         of = present(ast.sure(.info.fns[found]).owner)
@@ -6736,6 +6851,7 @@ extend Checker {
     if bare && ast.has(.sig.tparams, tyName) {
       for b in .boundsFor(tyName) {
         if .info.fns.has(b ++ '::' ++ name) {
+          if !operator { .ofType(b ++ '::' ++ name, tyName, name, namePos) }
           return Member {
             function: .some(b ++ '::' ++ name),
             selfTy: .some(.paramTy(name: tyName)),
@@ -6793,15 +6909,37 @@ extend Checker {
     let full = head ++ '::' ++ name
     if .info.globals.has(full) { return Member { global: .some(full) } }
     if .info.fns.has(full) {
+      if !operator { .ofType(full, tyName, name, namePos) }
       return Member { function: .some(full), owner: owner }
     }
     // The function of an operator that an extension of a trait gives.
     if let given = inherited(.info, head, name) {
-      if !ast.sure(.info.fns[given]).takesSelf {
-        return Member { function: .some(given), selfTy: itself }
+      if !operator { .ofType(given, tyName, name, namePos) }
+      return Member { function: .some(given), selfTy: itself }
+    }
+    if let adt = .info.adts[head] {
+      for f in adt.fields {
+        if f.name == name && !operator { ofValue(tyName, name, namePos) }
       }
     }
     ast.failAs(namePos, '`' ++ tyName ++ '` has no `' ++ name ++ '`')
+  }
+
+  // Fails if `function`, found by `tyName::name`, is of the type's values.
+  let .ofType(
+    function:Bytes,
+    tyName:Bytes,
+    name:Bytes,
+    namePos:ast.Pos,
+  ) {
+    let f = ast.sure(.info.fns[function])
+    if !f.takesSelf { return }
+    let call = if f.prop { '' } else if f.params.count > 1 {
+      '(...)'
+    } else {
+      '()'
+    }
+    ofValue(tyName, name, namePos, call)
   }
 
   // What core's functions on maps ask of the key type.
@@ -6939,7 +7077,7 @@ extend Checker {
             while end < shown.count && shown[end].u8 != 60 { end += 1 }
             ast.fail(
               namePos,
-              '`' ++ shown.slice(0, end) ++ '` has no choice `.' ++ name ++
+              '`' ++ shown.sliced(0, end) ++ '` has no choice `.' ++ name ++
                 '`',
             )
           }
@@ -7571,9 +7709,8 @@ extend Checker {
         if let meant = s.selfTy { unify(targs[0], meant) }
         settled(f, targs, s.owner, namePos)
         .improve()
-        if f.prop && !f.takesSelf {
-          // A property of the type is its function, called. One of its
-          // values is a function of them, as any other is.
+        if f.prop {
+          // A property of the type is its function, called.
           e.node = .callExpr(
             callee: variable(namePos, name),
             args: [],
@@ -7904,7 +8041,7 @@ extend Checker {
           // `T::postfix°(x)`, of `x`'s type `T`.
           let after = op.startsWith('x')
           let name = if after {
-            'postfix' ++ op.slice(1, op.count)
+            'postfix' ++ op.sliced(1, op.count)
           } else {
             'prefix' ++ op
           }
@@ -7913,7 +8050,7 @@ extend Checker {
             e.node = .callExpr(callee: callee, args: [operand])
             return .inner(var e, hint, drop)
           }
-          let shownOp = if after { op.slice(1, op.count) } else { op }
+          let shownOp = if after { op.sliced(1, op.count) } else { op }
           ast.fail(
             e.pos,
             '`' ++ shownOp ++ '` is not defined for ' ++ ast.showType(t),
@@ -8113,7 +8250,7 @@ extend Checker {
     for full in .info.fns.keys() {
       if !full.endsWith(']') { continue }
       if let at = full.find('::[') {
-        let name = full.slice(at + 2, full.count)
+        let name = full.sliced(at + 2, full.count)
         if ast.has(names, name) { continue }
         // Kept in order, whatever order the functions are in.
         var k = names.count
@@ -8833,7 +8970,7 @@ extend Checker {
     let also = if now.count == 0 {
       ''
     } else {
-      '; `' ++ name ++ '`' ++ now.slice(4, now.count)
+      '; `' ++ name ++ '`' ++ now.sliced(4, now.count)
     }
     .field(t, name, namePos, also)
   }
@@ -8914,7 +9051,7 @@ extend Checker {
       }
       seen.push(init.name)
       let what = if std && ast.isTupleName(full) {
-        'member `' ++ init.name.slice(1, init.name.count) ++ '`'
+        'member `' ++ init.name.sliced(1, init.name.count) ++ '`'
       } else {
         'field `' ++ init.name ++ '`'
       }
@@ -9034,7 +9171,7 @@ extend Checker {
       let f = ast.sure(.info.fns[free])
       var dot = free.count
       while dot > 0 && free[dot - 1] != '.' { dot -= 1 }
-      let short = free.slice(dot, free.count)
+      let short = free.sliced(dot, free.count)
       let place = match given[0].node {
         .inoutExpr => true,
         _ => false,
@@ -9047,11 +9184,11 @@ extend Checker {
             pos: written.pos,
             node: .fieldExpr(e: first, name: short, namePos: written.pos),
           )
-          let rest = given.slice(1, given.count)
+          let rest = given.sliced(1, given.count)
           e.node = .callExpr(
             callee: callee,
             args: rest,
-            labels: labels.slice(1, labels.count),
+            labels: labels.sliced(1, labels.count),
           )
           return .call(var e, callee, rest, false, hint)
         }
@@ -9120,7 +9257,7 @@ extend Checker {
       .staticExpr(tyName, q, member, namePos, known, typeArgs) => {
         if member.startsWith('infix') && namePos.line == written.pos.line &&
           namePos.col == written.pos.col {
-          operator = .some(member.slice('infix'.count, member.count))
+          operator = .some(member.sliced('infix'.count, member.count))
         }
         if !present(name) {
           let s = .typeMember(
@@ -9169,7 +9306,7 @@ extend Checker {
                   e: of,
                   name: 'bytes',
                   namePos: of.pos,
-                ))] ++ given.slice(1, given.count)
+                ))] ++ given.sliced(1, given.count)
               }
             }
           }
@@ -9208,6 +9345,26 @@ extend Checker {
               var one = given[0]
               if .givesFunction(var one) { m = '_mappedBy' }
             }
+            if let to = bytesInPlace[m] {
+              if ast.kind(ast.opened(t)) == 'bytes' &&
+                !present(.onValue(.named('Bytes', m))) {
+                // `b.trim()` is `trimBytes(var b)`, which is given the
+                // variable, element or field, as `flip` of a Bool is.
+                .changed(
+                  base,
+                  'which `' ++ m ++ '` changes',
+                  false,
+                  anew(.info, 'Bytes::' ++ m),
+                )
+                let at = ast.expr(pos: base.pos, node: .inoutExpr(e: base))
+                e.node = .callExpr(
+                  callee: variable(e.pos, to),
+                  args: [at] ++ given,
+                  labels: if labels.count > 0 { [''] ++ labels } else { [] },
+                )
+                return .inner(var e, hint, false)
+              }
+            }
             name = .some(.method(t, m, namePos))
             if .isProperty(t, m) && !reads {
               ast.fail(
@@ -9226,7 +9383,12 @@ extend Checker {
     if name == .some('%push') && (args.count != 2 || ast.spreads(args[1])) {
       // `xs.push(a, b)` and `xs.push(...ys)` are core.tsugi's.
       let t = ast.opened(.infer(var args[0]))
-      .changed(args[0], 'which `push` changes')
+      .changed(
+        args[0],
+        'which `push` changes',
+        false,
+        anew(.info, '%push'),
+      )
       name = .some(.method(t, '_pushAll', callee.pos))
       callee = variable(callee.pos, '_pushAll')
     }
@@ -9235,7 +9397,7 @@ extend Checker {
     let home = .mod.name ++ '.'
     if called.startsWith(home) && (.mod.name == 'core' || .mod.library) &&
       !.info.fns.has(called) {
-      let short = called.slice(home.count, called.count)
+      let short = called.sliced(home.count, called.count)
       var known = intrinsics[short]
       if !present(known) { known = mathIntrinsic(short) }
       if let intrinsic = known {
@@ -9246,7 +9408,7 @@ extend Checker {
     }
     if called.startsWith('%') {
       // Built into Bytes and arrays; `method` has checked which.
-      let short = called.slice(1, called.count)
+      let short = called.sliced(1, called.count)
       let n = builtinArity(short)
       if args.count != n + 1 {
         ast.fail(
@@ -9255,18 +9417,28 @@ extend Checker {
             ' argument(s), found ' ++ (args.count - 1).toText().bytes,
         )
       }
+      if labels.count > 0 {
+        let names = if n == 2 { ['self', 'from', 'to'] } else { ['self', 'x'] }
+        let takes = ast.Takes { names: .some(names.sliced(0, n + 1)) }
+        args = arranged(e.pos, short, takes, n + 1, args, labels, 1)
+      }
       let t = ast.opened(.infer(var args[0]))
       .direct(var e, callee, args, called, [])
-      if short == 'slice' {
-        .expect(var args[1], .intTy, 'argument 1 of `slice`')
-        .expect(var args[2], .intTy, 'argument 2 of `slice`')
+      if short == 'sliced' {
+        .expect(var args[1], .intTy, 'argument 1 of `sliced`')
+        .expect(var args[2], .intTy, 'argument 2 of `sliced`')
         return t
       }
       let elem = match t {
         .arrayTy(elem) => elem,
         _ => ast.failAs(e.pos, '`' ++ short ++ '` needs a `[T]`'),
       }
-      .changed(args[0], 'which `' ++ short ++ '` changes')
+      .changed(
+        args[0],
+        'which `' ++ short ++ '` changes',
+        false,
+        anew(.info, called),
+      )
       if short == 'pop' { return elem }
       .expect(var args[1], elem, 'argument 1 of `push`')
       return .unitTy
@@ -9366,7 +9538,7 @@ extend Checker {
       var shown = ast.bareName(called)
       if skip == 1 {
         let at = called.find('::') ?? -2
-        shown = called.slice(at + 2, called.count)
+        shown = called.sliced(at + 2, called.count)
       }
       if spelled != '' { shown = spelled }
       let takes = ast.Takes {
@@ -9397,12 +9569,12 @@ extend Checker {
       if f.changes {
         // The `set` of a property is called by assigning to it.
         let how = if shown.endsWith('=') {
-          'whose `' ++ shown.slice(0, shown.count - 1) ++
+          'whose `' ++ shown.sliced(0, shown.count - 1) ++
             '` cannot be assigned to'
         } else {
           'which `' ++ shown ++ '` changes'
         }
-        .changed(given[0], how)
+        .changed(given[0], how, false, anew(.info, called))
       }
       .direct(var e, callee, given, called, targs)
       return ast.subst(f.ret, env)
@@ -9618,7 +9790,7 @@ extend Checker {
     // A function that returns nothing may end in any expression.
     .expr(var body, .some(result), ast.isUnit(result))
     let what = if let at = name.find('%default.') {
-      'the default of `' ++ name.slice(at + 9, name.count) ++ '`'
+      'the default of `' ++ name.sliced(at + 9, name.count) ++ '`'
     } else {
       'function body'
     }
@@ -10095,7 +10267,7 @@ extend Checker {
     let info = .info
     var ways:[Bytes] = []
     for m in .makersOf(name, q, pos) {
-      ways.push(m.slice(makerAt(m), m.count))
+      ways.push(m.sliced(makerAt(m), m.count))
     }
     let head = .headMade(name, q, pos) ?? return ways
     if info.adts.has(head) { return ways }
@@ -10538,7 +10710,7 @@ extend Checker {
       node: .staticExpr(
         tyName: name,
         mod: q,
-        name: maker.slice(makerAt(maker), maker.count),
+        name: maker.sliced(makerAt(maker), maker.count),
         namePos: e.pos,
         written: written,
       ),
@@ -10913,7 +11085,7 @@ extend Checker {
             ),
           )
           let rest = if labels.count > 1 {
-            [''] ++ labels.slice(1, labels.count)
+            [''] ++ labels.sliced(1, labels.count)
           } else {
             []
           }
@@ -11163,7 +11335,7 @@ extend Checker {
             })
           }
           if given.count > own {
-            let tail = given.slice(own, given.count)
+            let tail = given.sliced(own, given.count)
             let value = ast.expr(
               pos: tail[0].pos,
               node: .arrayExpr(elems: tail, rest: true),
@@ -11260,7 +11432,7 @@ extend Checker {
         )
       }
       let labels = if labels.count == 0 {
-        c.names.slice(0, given.count)
+        c.names.sliced(0, given.count)
       } else {
         labels
       }
@@ -12066,7 +12238,7 @@ extend Checker {
     var first:[ast.Stmt] = []
     var inner = body
     if whole != '' {
-      let rest = run.slice(1, run.count)
+      let rest = run.sliced(1, run.count)
       for var s in rest {
         match s.node {
           .letStmt(name: n, ann: ann, init: init, mut: m, arity: arity) => {
@@ -12321,6 +12493,27 @@ extend Checker {
           known,
           written,
         )
+        if let found = s.function {
+          if !ast.sure(.info.fns[found]).prop { ast.fail(target.pos, cannot) }
+          if !.info.fns.has(found ++ '=') {
+            ast.fail(
+              namePos,
+              '`' ++ name ++ '` cannot be assigned to: it has no `set`',
+            )
+          }
+          // Assigning to a `var` property calls its `set`.
+          var callee = target
+          callee.node = .staticExpr(
+            tyName: tyName,
+            mod: q,
+            name: name ++ '=',
+            namePos: namePos,
+            head: known,
+            written: written,
+          )
+          e.node = .callExpr(callee: callee, args: [value], reads: true)
+          return .inner(var e, nil, true)
+        }
         let g = s.global ?? ast.failAs(target.pos, cannot)
         .assignGlobal(var target, name, g, var value)
       }
@@ -12357,6 +12550,7 @@ extend Checker {
             },
           )
         }
+        if !b.mut { .solid(target.pos, b.ty) }
         .share(b)
         target.node = .varExpr(name: name, local: .some(b.local))
         .expect(var value, b.ty, 'assigned value')
@@ -12397,7 +12591,7 @@ extend Checker {
             if .info.fns.has(h ++ '::' ++ setter) {
               from = h
             } else if let given = inherited(.info, h, setter) {
-              from = given.slice(0, given.count - setter.count - 2)
+              from = given.sliced(0, given.count - setter.count - 2)
             }
           }
           // A type parameter has the `set` that one of its traits asks
@@ -12609,7 +12803,7 @@ extend Checker {
         var args = args
         let before = seen
         .pattern(var args[0], ty, var seen, again)
-        let names = seen.slice(before.count, seen.count)
+        let names = seen.sliced(before.count, seen.count)
         let vars = .scopes[.scopes.count - 1].vars
         var made:[Bytes:Binding] = [:]
         if !present(again) { for n in names { made[n] = ast.sure(vars[n]) } }
@@ -12929,10 +13123,10 @@ extend Checker {
     var left:I64,
   ):[Bytes]? {
     // Of several patterns, any will do.
-    for q in of.slice(0, if of.count > 0 { 1 } else { 0 }) {
+    for q in of.sliced(0, if of.count > 0 { 1 } else { 0 }) {
       if let .orPat(args) = q.node {
         for p in args {
-          let row = [p] ++ of.slice(1, of.count)
+          let row = [p] ++ of.sliced(1, of.count)
           if let found = .missing(given, tys, row, pos, var left) {
             return found
           }
@@ -12948,7 +13142,7 @@ extend Checker {
       }
       match r[0].node {
         .orPat(args) => {
-          for a in args { rows.push([a] ++ r.slice(1, r.count)) }
+          for a in args { rows.push([a] ++ r.sliced(1, r.count)) }
         }
         _ => { rows.push(r) }
       }
@@ -12960,7 +13154,7 @@ extend Checker {
       if allOpen(r) { return nil }
     }
     let ty = ast.opened(tys[0])
-    let rest = tys.slice(1, tys.count)
+    let rest = tys.sliced(1, tys.count)
     var head = of[0]
     for r in rows {
       if nameOnly(head) { head = r[0] }
@@ -12979,8 +13173,8 @@ extend Checker {
           }
         }
         if let found = .inside(rows, types, rest, of, pos, var left, parts) {
-          return [structShown(adt, found.slice(0, n))] ++
-            found.slice(n, found.count)
+          return [structShown(adt, found.sliced(0, n))] ++
+            found.sliced(n, found.count)
         }
         nil
       }
@@ -12998,8 +13192,8 @@ extend Checker {
           }
           let types = c.fields.map { ast.subst($0, env) }
           if let found = .inside(rows, types, rest, of, pos, var left, parts) {
-            return [choiceShown(c, found.slice(0, n))] ++
-              found.slice(n, found.count)
+            return [choiceShown(c, found.sliced(0, n))] ++
+              found.sliced(n, found.count)
           }
         }
         nil
@@ -13140,7 +13334,7 @@ extend Checker {
         )
       }
       let what = if let at = f.short.find('%default.') {
-        'the default of `' ++ f.short.slice(at + 9, f.short.count) ++
+        'the default of `' ++ f.short.sliced(at + 9, f.short.count) ++
           '` must be '
       } else {
         '`' ++ f.name ++ '` must return '
@@ -13497,9 +13691,9 @@ let writtenKey(e:ast.Expr):Bool {
   }
 }
 
-// How many arguments `slice`, `push` and `pop` take.
+// How many arguments `sliced`, `push` and `pop` take.
 let builtinArity(m:Bytes):I64 {
-  if m == 'slice' {
+  if m == 'sliced' {
     2
   } else if m == 'push' {
     1

@@ -79,11 +79,11 @@ let main() {
     i = i + 1
     early(i)
   }
-  if i == 3 { early(i) } else { long.trim() }
-  if i == 3 { long.trim() }
+  if i == 3 { early(i) } else { long.trimmed() }
+  if i == 3 { long.trimmed() }
   match Shape.dot {
     .dot => early(1)
-    .box(_, _) => long.trim()
+    .box(_, _) => long.trimmed()
   }
   let f = { (x:I64) in
     count = count + x

@@ -374,12 +374,12 @@ export let callsAround(name:Bytes):[Bytes] {
   var from = name.count
   for i in 0 ..< name.count {
     if name[i] == Byte(63) {
-      if from < i { out.push(name.slice(from, i)) }
+      if from < i { out.push(name.sliced(from, i)) }
       from = i + 1
     }
   }
   if from < name.count || name.count > 0 && name[name.count - 1] == Byte(63) {
-    out.push(name.slice(from, name.count))
+    out.push(name.sliced(from, name.count))
   }
   out
 }

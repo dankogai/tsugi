@@ -91,7 +91,7 @@ extend BigInt {
     if marked { i = i + 2 }
     let end = if marked || base == 10 { bigDigitsEnd(s) } else { s.count }
     if i >= end { return nil }
-    let digits = s.slice(i, end)
+    let digits = s.sliced(i, end)
     for c in digits {
       let d = digitValue(I64(c))
       if d < 0 || d >= base { return nil }

@@ -119,4 +119,4 @@ let main() {
 }
 
 // `b` as text: its String if it is UTF-8, and else its escapes.
-let utf8(b:Bytes):String { String::fromUTF8(b) ?? String(b.escape()) }
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String(b.escaped()) }

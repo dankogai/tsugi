@@ -169,7 +169,7 @@ let main() {
   say("6: ", w.eval("half(9)"))
   say("7: ", w.eval("let pick(xs:[I64], i:I64):I64 {\n  xs[i]\n}"))
   say("8: ", w.eval("pick([1, 2], 5)"))
-  say("9: ", w.eval(`"ab".repeat(-1)`))
+  say("9: ", w.eval(`"ab".repeated(-1)`))
   say("10: ", w.eval("say(1); exit(3); say(2)"))
 }
 ```

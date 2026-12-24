@@ -43,6 +43,9 @@ let main() {
 | `s.push(x)`          | `Bool`    | puts `x` in; `true` if it was not there           |
 | `s.insert(x)`        | `Bool`    | the same as `s.push(x)`                           |
 | `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
+| `s.pushed(xs...)`    | `[T:]`    | a new set with `xs` in; also `s.inserted(xs...)`  |
+| `s.removed(x)`       | `[T:]`    | a new set without `x`                             |
+| `s.pick()`           | `T?`      | takes one out, chosen at random, and gives it     |
 | `s.union(t)`         | `[T:]`    | the elements of either; also `s \| t` and `s + t` |
 | `s.intersection(t)`  | `[T:]`    | the elements of both; also `s & t`                |
 | `s.difference(t)`    | `[T:]`    | those of `s` that `t` does not have; also `s - t` |

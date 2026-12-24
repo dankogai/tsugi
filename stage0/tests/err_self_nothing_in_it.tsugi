@@ -1,0 +1,2 @@
+extend Bool { var .turn() { .flip() } }
+let main() {}

@@ -69,7 +69,7 @@ lines ${n}
   say(["b", "a", "é"].map { $0 < "c" })
   let seen = ["次": 1]
   say(seen["次"])
-  say(String("日本".shift()))
+  say(String("日本"[1...]))
   var all = ""
   for word in ["a", "b"] { all ++= `<${word}>` }
   say(all)

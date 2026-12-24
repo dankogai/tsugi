@@ -32,13 +32,13 @@ let main() {
   say(xs.first ?? 0)
   if let pair = ['a': 1].first { say(pair.key ++ pair.value.toText().bytes) }
 
-  // shift
-  say(xs.shift())
-  say(none.shift())
-  say([7].shift())
-  say(xs.shift().shift().first)
-  say('tsugi'.shift())
-  say(Words('a b c').shift())
+  // All but the first.
+  say(xs[1...])
+  say(none[0...])
+  say([7][1...])
+  say(xs[1...][1...].first)
+  say('tsugi'[1...])
+  say(Words('a b c')[1...])
   say(xs)
 
   // prefix(while:), beside prefix
@@ -57,8 +57,8 @@ let main() {
   say('abc'.zip(xs))
   say(xs.zip(none))
   say(xs.zip(naturals()))
-  say(Words('x y').zip(xs.shift()))
-  for (a, b) in xs.zip(xs.shift()) {
+  say(Words('x y').zip(xs[1...]))
+  for (a, b) in xs.zip(xs[1...]) {
     print(b - a)
     print(' ')
   }
@@ -81,7 +81,7 @@ let main() {
     print('<' ++ n.toText().bytes ++ '>')
     n
   }
-  let rest = seen.shift()
+  let rest = seen[1...]
   let low = seen.prefix(while: { $0 < 4 })
   let pairs = seen.zip('ab')
   let counted = seen.enumerated()
@@ -94,9 +94,9 @@ let main() {
 
   // Without an end.
   let n = naturals().lazy
-  say(n.shift().shift().first)
+  say(n[1...][1...].first)
   say(naturals().lazy.map { $0 * $0 }.prefix(while: { $0 < 30 }).toArray())
-  say(naturals().lazy.zip(naturals().lazy.shift()).prefix(3).toArray())
+  say(naturals().lazy.zip(naturals().lazy[1...]).prefix(3).toArray())
   say(naturals().lazy.zip('xy').toArray())
   say(naturals().lazy.filter { $0 % 5 == 0 }.enumerated().prefix(3).toArray())
   let squares = naturals().lazy.map { $0 * $0 }

@@ -113,7 +113,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - [random](Random.md) values of every number type and `Bool`:
   `Bool::random()`, `I64::random(1 ... 6)`, `U8::random()`,
   `F64::random(from: a, to: b)`, `xs.shuffle()`, `s.shuffled()` and
-  `xs.randomElement()`, from the host's random bytes or, with `using:`,
+  `xs.picked()` or `xs.pick()`, from the host's random bytes or, with `using:`,
   from a stream, `Random::stream(seed: 42)`, xoshiro256**, the same on
   any machine
 - `F64(text)` reads a float the way C's `strtod` does: optional white space
@@ -156,18 +156,22 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `s.lastIndexOf(t)` and `s.splitted(separator: t)` find whole characters,
   never a part of one. stage0 has the type but reads no literal of it
 - the Unicode Character Database, as Python's `unicodedata` has it:
-  `s.normalize()` (`form: .nfc`, `.nfd`, `.nfkc` or `.nfkd`); `s.upper()`,
-  `s.lower()` and `s.fold()` by the full case mappings, `ß` to `SS` and a
+  `s.normalized()` (`form: .nfc`, `.nfd`, `.nfkc` or `.nfkd`); `s.uppered()`,
+  `s.lowered()` and `s.folded()` by the full case mappings, `ß` to `SS` and a
   final sigma, with `language: 'tr'`, `'az'` or `'lt'` for theirs;
-  `s.title()`, `s.ucfirst()` and `s.lcfirst()` in title case;
-  `s.graphemes`; `s.trim()`, `s.trimStart()`, `s.trimEnd()`,
-  `s.padStart(n, with: f)`, `s.padEnd(n)`, `s.repeat(n)`, `s.reversed()`,
+  `s.titled()`, `s.ucfirsted()` and `s.lcfirsted()` in title case;
+  `s.graphemes`; `s.trimmed()`, `s.trimmedStart()`, `s.trimmedEnd()`,
+  `s.paddedStart(n, with: f)`, `s.paddedEnd(n)`, `s.repeated(n)`, `s.reversed()`,
   `s.sorted(by: f)` and `s.sorted()`, by characters; and of a code
   point, a `U32`, `.name`, `.category`, `.isLetter` and the like,
   `.combining`, `.upper`, `.decomposition`, `.script` and `.hasProperty('Emoji')`
+- a command changes a `var`, and the past tense gives a new value: `xs.push(x)`
+  and `xs.pushed(x)`, `slice` and `sliced`, `sort` and `sorted`, `pick`, which
+  takes an element out, and `picked`; `s.trim()` and `s.trimmed()` of a Text
+  or `Bytes`, and so for each of the names above
 - arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`,
-  `xs.push(x, ...ys)` and `xs.pop()`; changed anywhere with `xs.splice(i, n, ys...)` and
-  `xs.unshift(ys...)`, and searched with `xs.indexOf(x)`,
+  `xs.push(x, ...ys)` and `xs.pop()`; changed anywhere with
+  `xs.splice(i, n, ys...)`, `xs.unshift(ys...)` and `xs.shift()`, and searched with `xs.indexOf(x)`,
   `xs.lastIndexOf(x)`, `xs.includes(x)`, `xs.find(f)`, `xs.findIndex(f)`,
   `xs.findLast(f)` and `xs.findLastIndex(f)`, as JavaScript's are
 - dictionaries: `[K:V]` (or `Dict<K, V>`, which `Map<K, V>`,
@@ -183,8 +187,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `a <| b` is both, with the value of `b` for a key of both, `a |> b` with that
   of `a`, and `a.merged(b) { k, v, w in v + w }` with one that is worked out
 - on both `Bytes` and arrays: `x.count`, `x[i]` (a `Byte` for
-  `Bytes`), `x.slice(from, to)`, which is also `x[from ..< to]`, and
-  `a ++ b`. An index below zero counts from the end, `x[-1]`. A bad index or
+  `Bytes`), `x.sliced(from, to)`, which is also `x[from ..< to]`, and
+  `a ++ b`. An index below zero counts from the end, `x[-1]`, and so
+  does the end of a slice, `x[1 ... -2]`. A bad index or
   range traps, and a trap says what was wrong and
   where, `door.tsugi line 42: index out of range`, and ends the program with
   the status 70
@@ -219,7 +224,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   worked out at each read, `p.norm`, and cannot be assigned to.
   `var .name:T { get { ... } set { ... } }` can be: `p.name = x` runs
   `set` with `x` as `newValue`. A trait can ask for either:
-  `trait Hashable: Equatable { let .hashValue:I64 }`
+  `trait Hashable: Equatable { let .hashValue:I64 }`. With `::` for the dot
+  it is a property of the type itself, `Point::name`
 - subscripts: `let ([i:I64]):T { ... }` in an extension is what
   `value[i]` is, for any type without a `[]` of its own, and
   `var ([key:Text]):T { get { ... } set { ... } }` what
@@ -246,7 +252,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   Text, and so is `x.toString()`: a method that turns a value into
   another type is `toX()`, `xs.toArray()`, `answer.toJSON()`, and may
   take arguments, `n.toText(radix: 16)`. The text of Bytes is only for
-  ASCII: escape them first, `bs.escape()`
+  ASCII: escape them first, `bs.escaped()`
 - mutation: `var x = 0` declares a variable that `x = x + 1` can assign
   to, and `xs[i] = v` stores into an `Array`. Arrays are values: another
   name for one is a copy, made only when one of them is changed, so a
@@ -408,9 +414,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   order: `greet(greeting: "hi", name: "tsugi")`. A closure that a `let`
   names takes them too: `let f = { a, b in a - b }` and `f(b: 1, a: 5)`
   Declared functions (generic ones too) can be passed by name. A name
-  is always the function and `()` always the call: `print` is a value,
-  `Point::norm` is the function taking a point, and `p.norm` is that
-  function already holding `p`
+  is always the function and `()` always the call: `print` is a value, so is
+  `Point::diagonal`, a function of the type, and `p.norm` is the function
+  `norm` already holding `p`. `Point::norm` is an error, `norm` being of a
+  value: `{ $0.norm() }`
 - traits: `trait Textable { let .toText():Text }` declares functions a
   type may promise, `extend Point:Textable { ... }` keeps the promise, and
   `let f<T:Textable + Zero>(x:T)` requires it of a type parameter, which
@@ -482,7 +489,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - text: `s.find(part)` and `s.findFrom(part, i)` give an
   `I64?`, `startsWith` and `endsWith` a `Bool`; `s.splitted(separator: sep)`
   and `s.lines()` give a `[Bytes]` that `parts.joined(separator: sep)` puts
-  back together; `s.trim()` drops white space at both ends; and `Int64::parse(s)` is
+  back together; `s.trimmed()` drops white space at both ends; and `Int64::parse(s)` is
   an `I64?`, `nil` unless all of `s` is an integer that fits, as
   `U8::parse(s)` and that of every other integer type is for its own
 - output: `say(x)` writes `x` and a newline to standard output, and

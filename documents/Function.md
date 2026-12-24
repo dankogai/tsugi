@@ -317,10 +317,12 @@ parameters of a function type have no names.
 ## A name is the function
 
 `f` is a function and `f()` is what it returns, for every function there
-is. A function of a type is a value under its full name, and after a
-value its name is the function with that value already in hand. The name of
-a type is not a function, though `Point(1, 2)` calls one of its
-[constructors](struct.md#constructors): give `{ Point($0, $1) }` instead.
+is. A function of a type is a value under its full name, `Counter::from`
+below. After a value, the name of one of its functions is that function with
+the value already in hand; one that takes the value is a closure,
+`{ $0.trimmed() }`, since `Text::trim` would be of the type, and `trim` is of a
+value. The name of a type is not a function, though `Point(1, 2)` calls one of
+its [constructors](struct.md#constructors): give `{ Point($0, $1) }` instead.
 
 ```typescript
 struct Counter { .n:I64 = 0 }
@@ -329,6 +331,8 @@ var Counter.bump(by:I64):I64 {
   .n += by
   .n
 }
+
+let Counter::from(n:I64):Counter { Counter(n) }
 
 let main() {
   let show:(Text):() = say
@@ -339,19 +343,17 @@ let main() {
   bump(5)
   say("0: ", bump(1))
 
-  let general = Counter::bump       // takes the counter first
-  say("1: ", general(c, 10))
-
-  let trim = Text::trim
-  say("2: ", trim("  x  "))
+  let counters = [7, 8].map(Counter::from)   // of the type
+  say("1: ", counters.map { $0.n })
+  say("2: ", ["a", "b"].map { $0.uppered() })  // of each value
 }
 ```
 
 ```text
 say is a value
 0: 6
-1: 16
-2: x
+1: [7, 8]
+2: ["A", "B"]
 ```
 
 ## What a closure can use
@@ -772,6 +774,8 @@ let main() {
 | `let Type::(a:A):Type { ... }`       | a [constructor](struct.md#constructors), `Type(a: x)` |
 | `let Type.name:R { ... }`            | a property that is read                |
 | `var Type.name:R { get { } set { } }` | a property that is read and assigned  |
+| `let Type::name:R { ... }`           | a property of the type                 |
+| `var Type::name:R { get { } set { } }` | one that is assigned to as well     |
 | `let Type::name = value`             | a variable of the type; `var` likewise |
 | `let Type<T:Bound>.name ...`         | any of them, for a generic type        |
 

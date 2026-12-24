@@ -60,7 +60,7 @@ let main() {
   out.push(5)
   say(size)
   say(map([['a', 'b'], ['c']], ','.between))
-  let cut = 'hello world'.slice
+  let cut = 'hello world'.sliced
   say(cut(0, 5))
 
   // The value before the dot is worked out once, when the function is made.
@@ -69,10 +69,10 @@ let main() {
   say(f(1))
   say(calls)
 
-  // `Type::name` is the function that takes the value as its first argument.
-  say(map([c, Counter { n: 7 }], Counter::get))
-  say(map(['  x ', 'y  '], Bytes::trim))
-  say(map([1.5, 0.25], F64::roundEven))
+  // One that takes the value is a closure.
+  say(map([c, Counter { n: 7 }], { $0.get() }))
+  say(map(['  x ', 'y  '], { $0.trimmed() }))
+  say(map([1.5, 0.25], { $0.roundEven() }))
   say(label(12)() ++ label('!')())
 
   let x = 1.5

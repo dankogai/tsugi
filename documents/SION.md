@@ -243,7 +243,7 @@ key as SION writes it, `.notSubscriptable` and
 - What is `nil`, or the `.error` of a value that was not there, becomes
   a dictionary or an array first.
 - A value of another kind is left as it is.
-- `sion.removing(key)` is the dictionary without the key, a `SION`.
+- `sion.removed(key)` is the dictionary without the key, a `SION`.
 - A value is not changed into one of another kind: the variable, or the
   place it is at, is assigned the new one, `sion = .int(1)` or
   `sion["count"] = nil`.
@@ -256,7 +256,7 @@ let main() {
   sion["primes"][2] = 5
   say("0: ", sion)
   let user:SION = .text("user")
-  say("1: ", sion.removing(user))
+  say("1: ", sion.removed(user))
 }
 ```
 

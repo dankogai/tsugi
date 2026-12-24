@@ -28,7 +28,7 @@ extend Reader {
     .peek()
     let from = .at
     while .at < .text.count && isLetter(I64(.text[.at])) { .at += 1 }
-    .text.slice(from, .at)
+    .text.sliced(from, .at)
   }
 
   // One term that is not an application: a name, a lambda, or a term in

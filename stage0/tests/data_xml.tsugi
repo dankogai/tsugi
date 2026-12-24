@@ -68,7 +68,7 @@ for source in [
   // Without the three lines before the value and the one after it.
   var body:[Byte] = []
   var line = 0
-  for c in xml.slice(0, xml.count - 10) {
+  for c in xml.sliced(0, xml.count - 10) {
     if I64(c) == 10 {
       line += 1
       if line > 3 { body.push(Byte(32)) }

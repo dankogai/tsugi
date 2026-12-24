@@ -40,7 +40,7 @@ show(var w, 'l^.n = 5')
 show(var w, '[l^.n, (l^.next ?? l)^.n, I64(1)^^]')
 show(var w, 'var top = 1')
 show(var w, 'top^')
-show(var w, '"stra\xc3\x9fe".upper()')
+show(var w, '"stra\xc3\x9fe".uppered()')
 
 // What it prints, it prints; what it ends in is Unit.
 show(var w, 'say(sq(12))')
@@ -63,7 +63,7 @@ show(var w, 'let pick(xs:[I64], i:I64):I64 { xs[i] }')
 show(var w, 'pick([1, 2], 1)')
 show(var w, 'pick([1, 2], 5)')
 show(var w, '[1, 0].map { 6 / $0 }')
-show(var w, 'String(\'ab\').repeat(-1)')
+show(var w, 'String(\'ab\').repeated(-1)')
 show(var w, 'var late = [1][x]')
 show(var w, 'late + 1')
 

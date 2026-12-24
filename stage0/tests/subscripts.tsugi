@@ -42,7 +42,7 @@ extend Tree {
     set {
       match self {
         .node(kids) => {
-          var now = kids.slice(0, kids.count)
+          var now = kids.sliced(0, kids.count)
           while now.count <= i { now.push(nil) }
           now[i] = newValue
           self = .node(now)

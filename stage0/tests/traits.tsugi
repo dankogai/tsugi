@@ -114,8 +114,8 @@ let main() {
   say(sum(['a', 'b', 'c']))
   say(describe([10, 20]))
   say(describe(['x', 'y']))
-  // A type's function is a value like any other.
-  say(map([1, 2, 3], I64::shown).shown())
+  // What a trait asks for, called in a closure.
+  say(map([1, 2, 3], { $0.shown() }).shown())
   let z = F64::neutral()
   say(z)
 }

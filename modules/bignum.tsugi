@@ -957,18 +957,18 @@ let decimal(x:BigFloat):Text {
   let most = atLeastOne(BigFloat::precision) * 30103 / 100000 + 1
   let n = digits.count
   if e < -4 || e > most {
-    let tail = if n > 1 { '.' ++ digits.slice(1, n) } else { '' }
+    let tail = if n > 1 { '.' ++ digits.sliced(1, n) } else { '' }
     let sign = if e < 0 { '-' } else { '+' }
     let size = e.abs()
     let pad = if size < 10 { '0' } else { '' }
-    let head = digits.slice(0, 1) ++ tail ++ 'e' ++ sign ++ pad
+    let head = digits.sliced(0, 1) ++ tail ++ 'e' ++ sign ++ pad
     return minus ++ Text(head) ++ Text(size)
   }
   if point <= 0 {
     return minus ++ Text('0.' ++ zeros(-point) ++ digits)
   }
   if point >= n { return minus ++ Text(digits ++ zeros(point - n) ++ '.0') }
-  minus ++ Text(digits.slice(0, point) ++ '.' ++ digits.slice(point, n))
+  minus ++ Text(digits.sliced(0, point) ++ '.' ++ digits.sliced(point, n))
 }
 
 let zeros(n:I64):Bytes {
@@ -1077,10 +1077,10 @@ let hexDigits(x:BigFloat, expsign:Bool):Text {
   let pad = (4 - after % 4) % 4
   let twos = (m & -m).bitWidth - 1
   let all = (m << pad).toTextRadix(16)
-  let digits = all._bytes.slice(1, 1 + (after + pad) / 4)
+  let digits = all._bytes.sliced(1, 1 + (after + pad) / 4)
   var n = digits.count
   while n > 0 && digits[n - 1] == '0' { n -= 1 }
-  let tail = if n > 0 && twos < after { '.' ++ digits.slice(0, n) } else { '' }
+  let tail = if n > 0 && twos < after { '.' ++ digits.sliced(0, n) } else { '' }
   let e = x.scale + after
   let mark = if e > 0 && expsign { '+' } else { '' }
   Text('1' ++ tail ++ 'p' ++ mark) ++ Text(e)

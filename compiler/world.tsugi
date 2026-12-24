@@ -121,7 +121,7 @@ extend World {
   // Only a JavaScript engine has anything to fetch with.
   let .fetch(source:Text):Promise<Result<[Text], Text>> {
     var has:[Bytes] = []
-    if let s = ._state { has = s^.loaded.slice(0, s^.loaded.count) }
+    if let s = ._state { has = s^.loaded.sliced(0, s^.loaded.count) }
     fetchLacking(source._bytes, has)
   }
 
@@ -154,15 +154,15 @@ extend World {
       lexer.lex(source, 'eval'),
       '',
       false,
-      s^.used.slice(0, s^.used.count),
-      s^.usedIds.slice(0, s^.usedIds.count),
-      names: s^.usedNames.slice(0, s^.usedNames.count),
-      fulls: s^.usedFulls.slice(0, s^.usedFulls.count),
+      s^.used.sliced(0, s^.used.count),
+      s^.usedIds.sliced(0, s^.usedIds.count),
+      names: s^.usedNames.sliced(0, s^.usedNames.count),
+      fulls: s^.usedFulls.sliced(0, s^.usedFulls.count),
       temps: s^.count << 32,
     )
     // The modules it uses that the World has not loaded come before it.
     var program = ast.Program()
-    var loaded = s^.loaded.slice(0, s^.loaded.count)
+    var loaded = s^.loaded.sliced(0, s^.loaded.count)
     // Those used by URL are held to `tsugi.lock`, which is read anew: a
     // World is not all that writes it.
     var lock = remote.Lock { dir: '' }
@@ -352,7 +352,7 @@ let kept(to:Bytes, text:Bytes):Bytes {
   var slash = to.count
   while slash > 0 && to[slash - 1].u8 != 47 { slash -= 1 }
   if slash > 1 {
-    if let .err(why) = makeDirectory(to.slice(0, slash - 1)) {
+    if let .err(why) = makeDirectory(to.sliced(0, slash - 1)) {
       return 'cannot write ' ++ to ++ ': ' ++ why.toText()._bytes
     }
   }
@@ -457,7 +457,7 @@ let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
     } else {
       todo.pop()
       let from = made.count - x.inside.count
-      let inside = made.slice(from, made.count)
+      let inside = made.sliced(from, made.count)
       while made.count > from { made.pop() }
       made.push(exportOne(m, x.v, x.t, inside))
     }
@@ -511,7 +511,7 @@ let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
             } else {
               fields.count
             }
-            for f in fields.slice(0, own) {
+            for f in fields.sliced(0, own) {
               match f {
                 .function(.list(l)) => {
                   for i in 0 ..< l^.xs.count { add(l^.xs[i], t) }
@@ -566,7 +566,7 @@ let exportOne(m:interp.Machine, v:Value, t:ast.Type, inside:[Value]):Value {
     .adtTy(name, _, _) => {
       if name == 'core.Dict' {
         let half = inside.count / 2
-        return .map(inside.slice(0, half), inside.slice(half, inside.count))
+        return .map(inside.sliced(0, half), inside.sliced(half, inside.count))
       }
       if name == 'core.Set' { return .set(inside) }
       if name == 'core.Link' { return .record(name, inside) }
@@ -611,7 +611,7 @@ let decoded(v:Value, inside:[Value]):Value {
   if name == 'array' { return .array(inside) }
   if name == 'map' {
     let n = interp.arrayOf(fields[0]).count
-    return .map(inside.slice(0, n), inside.slice(n, inside.count))
+    return .map(inside.sliced(0, n), inside.sliced(n, inside.count))
   }
   if name == 'set' { return .set(inside) }
   // The labels of a record's or a choice's fields are the last.

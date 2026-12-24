@@ -69,6 +69,7 @@ import {
 import {
   BUILTIN_INFIX,
   NO_DOT,
+  operatorMethod,
   SPREAD,
   spreadEntry,
   spreads,
@@ -323,7 +324,7 @@ function located(pos: Pos): Expr {
   return { k: "str", pos, value };
 }
 // What `Bytes` and arrays can do that is not written in tsugi.
-const BUILTIN_METHODS = ["slice", "push", "pop"];
+const BUILTIN_METHODS = ["sliced", "push", "pop"];
 
 // Operators on the bits of an Int64.
 const BITWISE = ["&", "|", "~", "<<", ">>", "&<<", "&>>"];
@@ -334,7 +335,7 @@ const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
 const NO_RANGE = "a range is of integers or of `Byte`s, not of ";
 const STRING = "core.Text";
 // The functions that read an integer of a type.
-const PARSES = /^(U?Int(8|16|32|64)|core\.BigInt)::parse(Radix)?$/;
+const PARSES = /^(U?Int(8|16|32|64)|core\.(BigInt|Integer))::parse(Radix)?$/;
 // A value of any type with its type: `Any(x)`.
 const ANY = "core.Any";
 const LINK = "core.Link";
@@ -715,13 +716,13 @@ function fullName(
 // `var .name`, which changes the value: its `self` is a `var`.
 // What a type's function of this name is called when it is there twice.
 // What is built into a value of type `t` by the name `name`, as a function
-// would be declared: `count`, `slice`, `push` and `pop` of Bytes and
+// would be declared: `count`, `sliced`, `push` and `pop` of Bytes and
 // arrays, and the parts of a float.
 function builtIn(t: Type, name: string): FnSig | undefined {
   const base = { tparams: [], bounds: [], self: true };
   if (t.k === "bytes" || t.k === "array") {
     if (name === COUNT) return { ...base, params: [t], ret: INT, prop: true };
-    if (name === "slice") return { ...base, params: [t, INT, INT], ret: t };
+    if (name === "sliced") return { ...base, params: [t, INT, INT], ret: t };
   }
   if (t.k === "array" && name === "push") {
     return { ...base, params: [t, t.elem], ret: UNIT, changes: true };
@@ -1462,17 +1463,76 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   ...jsIntrinsics(),
 };
 
-// The functions renamed in 0.4.0, a method that makes another type being
-// `toX()`: where the new name is there, a message says it.
-const RENAMED: Record<string, string> = {
-  text: "toText",
-  array: "toArray",
-  bits: "toBits",
-  json: "toJSON",
+// The functions renamed, in 0.4.0 where a method that makes another type
+// became `toX()`: where the new name is there, a message says it.
+const RENAMED: Record<string, [string, string]> = {
+  text: ["toText", "0.4.0"],
+  array: ["toArray", "0.4.0"],
+  bits: ["toBits", "0.4.0"],
+  json: ["toJSON", "0.4.0"],
+  randomElement: ["picked", "0.5.4"],
+  removing: ["removed", "0.5.4"],
 };
 function renamed(m: string, has: (now: string) => boolean): string {
-  if (!Object.hasOwn(RENAMED, m) || !has(RENAMED[m])) return "";
-  return "; it is `" + RENAMED[m] + "` since 0.4.0";
+  if (!Object.hasOwn(RENAMED, m) || !has(RENAMED[m][0])) return "";
+  return "; it is `" + RENAMED[m][0] + "` since " + RENAMED[m][1];
+}
+
+// What makes anew what a function that changes its value makes of it:
+// where a type has it, a message says so.
+const ANEW: Record<string, string> = {
+  slice: "sliced",
+  splice: "spliced",
+  push: "pushed",
+  _pushAll: "pushed",
+  unshift: "unshifted",
+  pick: "picked",
+  insert: "inserted",
+  remove: "removed",
+  merge: "merged",
+  reverse: "reversed",
+  sort: "sorted",
+  sortBy: "sorted",
+  shuffle: "shuffled",
+  trim: "trimmed",
+  trimStart: "trimmedStart",
+  trimEnd: "trimmedEnd",
+  padStart: "paddedStart",
+  padEnd: "paddedEnd",
+  upper: "uppered",
+  lower: "lowered",
+  title: "titled",
+  ucfirst: "ucfirsted",
+  lcfirst: "lcfirsted",
+  fold: "folded",
+  normalize: "normalized",
+  escape: "escaped",
+  unescape: "unescaped",
+  repeat: "repeated",
+};
+// Those of Bytes, whose `self` holds nothing to change: core.tsugi has them
+// as functions of a `var`.
+const BYTES_IN_PLACE: Record<string, string> = {
+  slice: "core.sliceBytes",
+  trim: "core.trimBytes",
+  escape: "core.escapeBytes",
+  unescape: "core.unescapeBytes",
+  reverse: "core.reverseBytes",
+  sort: "core.sortBytes",
+};
+// What a message says of it, `full` being the function that changes.
+function anew(info: Info, full: string): string {
+  if (full.startsWith("%")) full = "Array::" + full.slice(1);
+  const cut = full.lastIndexOf("::");
+  if (cut < 0) return "";
+  const head = full.slice(0, cut);
+  const m = full.slice(cut + 2);
+  if (!Object.hasOwn(ANEW, m)) return "";
+  const now = ANEW[m];
+  const has = now === "sliced" && (head === "Array" || head === "Bytes") ||
+    info.fns.has(head + "::" + now) ||
+    inherited(info, head, now) !== undefined;
+  return has ? "; `" + now + "` gives a new one" : "";
 }
 
 function traitName(info: Info, mod: Module, ref: TraitRef): string {
@@ -3613,12 +3673,27 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
 
+  // Refuses to change `self` of type `ty`, a value that was given to the
+  // function and not where it is, unless it has elements or fields.
+  // `instead` says what gives a new one.
+  function solid(pos: Pos, ty: Type, instead = "") {
+    const t = opened(ty);
+    if (t.k === "array" || t.k === "param") return;
+    if (t.k === "adt" && info.adts.get(t.name)?.fields !== undefined) return;
+    fail(
+      pos,
+      "`self` is a `" + showType(t) + "`, which has nothing in it to change" +
+        (instead === "" ? ": declare a `let` that gives a new one" : instead),
+    );
+  }
+
   // Refuses to change what `e` holds, which `how` says, when the variable
   // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
   // and `xs.push(v)`; and when it is a value that no variable holds, such
   // as what a call gives.
   // A function bound to a value, `made`, changes a `var` of its own.
-  function changed(e: Expr, how: string, made = false) {
+  // `instead` is what else could be called, where there is something.
+  function changed(e: Expr, how: string, made = false, instead = "") {
     if (!made) kept(e);
     let root = e;
     while (
@@ -3652,21 +3727,24 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // A value that a call or a literal gives is a new one, which
         // nothing else holds: changing it would change nothing.
         if (made) return;
-        fail(e.pos, "this is a value that nothing holds, " + how);
+        fail(e.pos, "this is a value that nothing holds, " + how + instead);
       }
       if (info.globals.get(g)!.mut) return;
       name = root.k === "var" ? root.name : g;
     }
     if (name === "self") {
+      const b = root.k === "var" ? lookup(name) : undefined;
+      if (b !== undefined) solid(e.pos, b.ty, instead);
       fail(
         e.pos,
         "`self` is a `let` in a function declared `let`, " + how +
-          ": declare it `var ." + f.short + "`",
+          ": declare it `var ." + f.short + "`" + instead,
       );
     }
     fail(
       e.pos,
-      "`" + name + "` is a `let`, " + how + ": declare it with `var`",
+      "`" + name + "` is a `let`, " + how + ": declare it with `var`" +
+        instead,
     );
   }
 
@@ -5960,10 +6038,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return -1;
     }
     if (
-      (t.k === "bytes" && m === "slice") ||
+      (t.k === "bytes" && m === "sliced") ||
       (t.k === "array" && BUILTIN_METHODS.includes(m))
     ) {
-      return m === "slice" ? 2 : m === "push" ? 1 : 0;
+      return m === "sliced" ? 2 : m === "push" ? 1 : 0;
     }
     const f = onValue(t, m);
     return f?.self ? f.params.length - 1 : -1;
@@ -6028,7 +6106,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // it too, when it is called.
     const to = (call as { direct?: string }).direct ?? "";
     if (to === "%push" || to === "%pop" || info.fns.get(to)?.changes) {
-      changed(recv, "which `" + m + "` changes", true);
+      changed(recv, "which `" + m + "` changes", true, anew(info, to));
     }
     return t;
   }
@@ -6043,14 +6121,35 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
 
+  // `Type::name` is of the type, and `value.name` of its value: neither is
+  // found by the other's way of writing it. `call` is what is after the
+  // name where it is a function.
+  function ofValue(e: Expr & { k: "static" }, call = ""): never {
+    return fail(
+      e.namePos,
+      "`" + e.name + "` belongs to a value of `" + e.tyName +
+        "`, not to the type: write `x." + e.name + call + "`",
+    );
+  }
+  function ofType(e: Expr & { k: "static" }, fn: string) {
+    const f = info.fns.get(fn)!;
+    if (!f.self) return;
+    ofValue(e, f.prop ? "" : f.params.length > 1 ? "(...)" : "()");
+  }
+
   // What `Type::name` means: a function or a variable of that type. For a
   // type parameter it is a function of one of its traits, and `self` is the
-  // parameter, which is then what `Self` is in the call.
+  // parameter, which is then what `Self` is in the call. `Type::(infix +)`
+  // is the function `plus` of a value, written as one of the type, which is
+  // how it is declared: `operator` says that `e` was that.
   function typeMember(
     e: Expr,
+    operator = false,
   ): { fn?: string; global?: string; self?: Type; owner?: Type } {
     if (e.k !== "static") return {};
     if (e.head !== undefined) return { fn: e.head + "::" + e.name };
+    const method = operatorMethod(e.name);
+    if (method !== undefined) return typeMember({ ...e, name: method }, true);
     if (e.written !== undefined) {
       // `Type<A>::name` is `Type::name` of that `Type<A>`.
       const owner = resolveType(info, mod, sig.tparams, {
@@ -6060,7 +6159,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         mod: e.mod,
         args: e.written,
       });
-      const s = typeMember({ ...e, written: undefined });
+      const s = typeMember({ ...e, written: undefined }, operator);
       const f = s.fn === undefined ? undefined : info.fns.get(s.fn);
       if (f?.owner === undefined) {
         fail(e.namePos, "`" + e.name + "` is not of `" + showType(owner) + "`");
@@ -6077,6 +6176,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const i = sig.tparams.indexOf(e.tyName);
       for (const trait of sig.bounds[i]) {
         if (info.fns.has(trait + "::" + e.name)) {
+          if (!operator) ofType(e, trait + "::" + e.name);
           return {
             fn: trait + "::" + e.name,
             self: { k: "param", name: e.tyName },
@@ -6141,11 +6241,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const full = head + "::" + e.name;
     if (info.globals.has(full)) return { global: full };
-    if (info.fns.has(full)) return { fn: full, owner };
+    if (info.fns.has(full)) {
+      if (!operator) ofType(e, full);
+      return { fn: full, owner };
+    }
     // The function of an operator that an extension of a trait gives.
     const given = inherited(info, head, e.name);
-    if (given !== undefined && !info.fns.get(given)!.self) {
+    if (given !== undefined) {
+      if (!operator) ofType(e, given);
       return { fn: given, self };
+    }
+    if (
+      !operator &&
+      info.adts.get(head!)?.fields?.some((f) => f.name === e.name)
+    ) {
+      ofValue(e);
     }
     return fail(e.namePos, "`" + e.tyName + "` has no `" + e.name + "`");
   }
@@ -6897,9 +7007,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (s.self !== undefined) unify(targs[0], s.self);
         owned(f, targs, s.owner, e.namePos);
         improve();
-        if (f.prop && !f.self) {
-          // A property of the type is its function, called. One of its
-          // values is a function of them, as any other is.
+        if (f.prop) {
+          // A property of the type is its function, called.
           const callee: Expr = { k: "var", pos: e.namePos, name: e.name };
           Object.assign(e, {
             k: "call",
@@ -7219,6 +7328,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               // `_mappedBy`; `s.mapped(v)` gives each element the value `v`.
               callee.name = "_mappedBy";
             }
+            if (
+              t.k === "bytes" && Object.hasOwn(BYTES_IN_PLACE, callee.name) &&
+              onValue(t, callee.name) === undefined
+            ) {
+              // `b.trim()` is `trimBytes(var b)`, which is given the
+              // variable, element or field, as `flip` of a Bool is.
+              const at = callee.e;
+              changed(
+                at,
+                "which `" + callee.name + "` changes",
+                false,
+                anew(info, "Bytes::" + callee.name),
+              );
+              const to = BYTES_IN_PLACE[callee.name];
+              e.callee = { k: "var", pos: e.pos, name: to };
+              e.args = [{ k: "inout", pos: at.pos, e: at }, ...e.args];
+              if (e.labels !== undefined) e.labels = ["", ...e.labels];
+              return exprInner(e, hint);
+            }
             name = method(t, callee.name, callee.namePos);
             if (isProperty(t, callee.name) && !e.reads) {
               fail(
@@ -7236,7 +7364,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         ) {
           // `xs.push(a, b)` and `xs.push(...ys)` are core.tsugi's.
           const t = opened(expr(e.args[0]));
-          changed(e.args[0], "which `push` changes");
+          changed(
+            e.args[0],
+            "which `push` changes",
+            false,
+            anew(info, "%push"),
+          );
           name = method(t, "_pushAll", e.callee.pos);
           e.callee = { k: "var", pos: e.callee.pos, name: "_pushAll" };
         }
@@ -7257,7 +7390,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (name !== undefined && name.startsWith("%")) {
           // Built into Bytes and arrays; `method` has checked which.
           const short = name.slice(1);
-          const n = short === "slice" ? 2 : short === "push" ? 1 : 0;
+          const n = short === "sliced" ? 2 : short === "push" ? 1 : 0;
           if (e.args.length !== n + 1) {
             fail(
               e.pos,
@@ -7265,17 +7398,28 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 (e.args.length - 1),
             );
           }
+          if (e.labels !== undefined) {
+            const names = ["self", ...(n === 2 ? ["from", "to"] : ["x"])];
+            const takes = { names: names.slice(0, n + 1) };
+            e.args = arranged(e.pos, short, takes, n + 1, e.args, e.labels, 1);
+            e.labels = undefined;
+          }
           const t = opened(expr(e.args[0]));
           e.direct = name;
-          if (short === "slice") {
-            expect(e.args[1], INT, "argument 1 of `slice`");
-            expect(e.args[2], INT, "argument 2 of `slice`");
+          if (short === "sliced") {
+            expect(e.args[1], INT, "argument 1 of `sliced`");
+            expect(e.args[2], INT, "argument 2 of `sliced`");
             return t;
           }
           if (t.k !== "array") {
             return fail(e.pos, "`" + short + "` needs a `[T]`");
           }
-          changed(e.args[0], "which `" + short + "` changes");
+          changed(
+            e.args[0],
+            "which `" + short + "` changes",
+            false,
+            anew(info, name),
+          );
           if (short === "pop") return t.elem;
           expect(e.args[1], t.elem, "argument 1 of `push`");
           return UNIT;
@@ -7404,6 +7548,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               shown.endsWith("=")
                 ? "whose `" + shown.slice(0, -1) + "` cannot be assigned to"
                 : "which `" + shown + "` changes",
+              false,
+              anew(info, name),
             );
           }
           e.direct = name;
@@ -9559,11 +9705,26 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "assign": {
         const target = e.target;
-        const g = target.k === "static"
-          ? typeMember(target).global
-          : variable(target);
-        if (target.k === "static" && g === undefined) {
-          fail(target.pos, "only a variable can be assigned to");
+        const s = target.k === "static" ? typeMember(target) : undefined;
+        const g = s === undefined ? variable(target) : s.global;
+        if (target.k === "static" && s?.fn !== undefined) {
+          const f = info.fns.get(s.fn);
+          if (!f?.prop) fail(target.pos, "only a variable can be assigned to");
+          if (!info.fns.has(s.fn + "=")) {
+            fail(
+              target.namePos,
+              "`" + target.name + "` cannot be assigned to: it has no `set`",
+            );
+          }
+          // Assigning to a `var` property calls its `set`.
+          const callee: Expr = { ...target, name: target.name + "=" };
+          Object.assign(e, {
+            k: "call",
+            callee,
+            args: [e.value],
+            reads: true,
+          });
+          return exprInner(e, hint, drop);
         }
         if (
           g !== undefined &&
@@ -9609,6 +9770,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                   "`: declare it with `var`",
             );
           }
+          if (!b.mut) solid(target.pos, b.ty);
           share(b);
           target.local = b.local;
           expect(e.value, b.ty, "assigned value");

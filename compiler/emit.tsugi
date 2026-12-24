@@ -255,7 +255,7 @@ let writtenI64(code:Bytes):I64? {
   if !code.startsWith('(i64.const ') || code[code.count - 1].u8 != 41 {
     return nil
   }
-  let digits = code.slice(11, code.count - 1)
+  let digits = code.sliced(11, code.count - 1)
   let first = if digits.count > 0 && digits[0].u8 == 45 { 1 } else { 0 }
   if digits.count == first { return nil }
   for i in first ..< digits.count {
@@ -402,7 +402,7 @@ let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes, at:Bytes):Bytes {
     return call(if signed { name } else { name ++ 'u' }, at)
   }
   if op == '&+' || op == '&-' || op == '&*' {
-    return wrapped(t, of(ast.sure(intOps[op.slice(1, 2)])))
+    return wrapped(t, of(ast.sure(intOps[op.sliced(1, 2)])))
   }
   if op == '/' {
     if divides(r) { return of(if signed { 'i64.div_s' } else { 'i64.div_u' }) }
@@ -449,7 +449,7 @@ let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes, at:Bytes):Bytes {
   }
   var code = ast.sure(intOps[op])
   if word && !signed && code.endsWith('_s') {
-    code = code.slice(0, code.count - 2) ++ '_u'
+    code = code.sliced(0, code.count - 2) ++ '_u'
   }
   of(code)
 }
@@ -488,7 +488,7 @@ let mangled(t:ast.Type):Bytes {
 let plainName(name:Bytes):Bytes {
   let at = check.makerAt(name)
   if at < 0 { return name }
-  name.slice(0, at) ++ name.slice(at + 1, name.count - 1)
+  name.sliced(0, at) ++ name.sliced(at + 1, name.count - 1)
 }
 
 let mangledAll(ts:[ast.Type]):[Bytes] {
@@ -977,7 +977,7 @@ let hexTo(var data:[Byte], b:Byte) {
 // The name of a type as value_js.tsugi has it: `Text` of `core.Text`.
 let jsHead(t:ast.Type):Bytes {
   let head = ast.sure(ast.typeHead(t))
-  if head.startsWith('core.') { head.slice(5, head.count) } else { head }
+  if head.startsWith('core.') { head.sliced(5, head.count) } else { head }
 }
 
 extend Emitter {
@@ -1008,8 +1008,8 @@ extend Emitter {
         match t.node {
           .callExpr(args: args, direct: .some(d)) => {
             if d.count <= 3 || !d.startsWith('%') { return '' }
-            let size = d.slice(d.count - 2, d.count)
-            let op = d.slice(1, d.count - 2)
+            let size = d.sliced(d.count - 2, d.count)
+            let op = d.sliced(1, d.count - 2)
             if (size != '64' && size != '32') || !ast.has(mathOps, op) {
               return ''
             }
@@ -1068,7 +1068,7 @@ extend Emitter {
     if given {
       wasmName ++= '%with'
       for k in known {
-        wasmName ++= '.' ++ (if k == '' { k } else { k.slice(1, k.count) })
+        wasmName ++= '.' ++ (if k == '' { k } else { k.sliced(1, k.count) })
       }
     }
     if !.fnSeen.has(wasmName) {
@@ -1283,7 +1283,7 @@ extend Emitter {
   var .textOnce(value:Bytes):Bytes {
     let bytes = .stringLit(value)
     let id = ast.sure(.strings[value]).id
-    let name = '$%text.' ++ id.slice(5, id.count)
+    let name = '$%text.' ++ id.sliced(5, id.count)
     if !.helpers.has(name) {
       let h = .heapType(ast.Type.adtTy(name: 'core.Text', args: []))
       .constants.push('  (global ' ++ name ++ ' (mut (ref null ' ++ h ++
@@ -1611,12 +1611,16 @@ extend Emitter {
         ') (param $i i64)' ++ at ++ ' (result ' ++ out ++ ')')
       lines.push(.inside(s.size(a)))
       lines.push(s.valueAt(a, '(i32.wrap_i64 (local.get $i))') ++ ')')
-    } else if op == 'slice' {
+    } else if op == 'sliced' {
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
         ') (param $from i64) (param $to i64)' ++ at ++ ' (result ' ++ ref ++
         ')')
       lines.push('(local $r (ref null ' ++ d ++
         ')) (local $n i32) (local $i i32)')
+      // An end below zero counts from the last.
+      lines.push('(if (i64.lt_s (local.get $to) (i64.const 0)) ' ++
+        '(then (local.set $to (i64.add (local.get $to) (i64.extend_i32_u ' ++
+        s.size(a) ++ ')))))')
       lines.push('(if (i64.gt_u (local.get $to) (i64.extend_i32_u ' ++
         s.size(a) ++ '))' ++ .trap('slice out of range'))
       lines.push('(if (i64.gt_u (local.get $from) (local.get $to))' ++
@@ -3117,7 +3121,7 @@ extend Code {
             .em^.helper(t, 'sure') ++ ' ' ++ .expr(inner) ++ .at(pos) ++ '))')
         }
         if ast.kind(t) == 'vec' {
-          let lane = I64(name.slice(1, name.count))
+          let lane = I64(name.sliced(1, name.count))
           return laneOut(ast.vecShape(t), lane, .expr(inner))
         }
         let h = .em^.heapType(t)
@@ -3283,7 +3287,7 @@ extend Code {
     // `var .name` runs it is marked as being changed.
     let name = direct ?? ''
     let changes = .changing(direct)
-    let ahead = changes && .early(args[0], args.slice(1, args.count))
+    let ahead = changes && .early(args[0], args.sliced(1, args.count))
     var before = ''
     var given = ''
     var after = ''
@@ -3409,8 +3413,8 @@ extend Code {
       }
       return '(i64.extend_i32_u (array.len' ++ given ++ '))'
     }
-    if d == '%push' || d == '%pop' || d == '%slice' {
-      let op = d.slice(1, d.count)
+    if d == '%push' || d == '%pop' || d == '%sliced' {
+      let op = d.sliced(1, d.count)
       let where = if d == '%push' { '' } else { .at(e.pos) }
       let code = '(call ' ++ .em^.helper(.typeOf(args[0]), op) ++ given ++
         where ++ ')'
@@ -3426,8 +3430,8 @@ extend Code {
     }
     if d.count > 3 {
       // An instruction of WebAssembly's own, such as `%sqrt64`.
-      let size = d.slice(d.count - 2, d.count)
-      let op = d.slice(1, d.count - 2)
+      let size = d.sliced(d.count - 2, d.count)
+      let op = d.sliced(1, d.count - 2)
       if (size == '64' || size == '32') && ast.has(mathOps, op) {
         return '(f' ++ size ++ '.' ++ op ++ given ++ ')'
       }
@@ -3474,7 +3478,7 @@ extend Code {
       var asking:[Bytes] = []
       if !check.implementsTrait(.em^.info, 'core.Textable', t, var asking) {
         return '(call ' ++ .em^.fnRef('core.anyPlain', [], e.pos) ++ ' ' ++
-          .hold(t, given.slice(1, given.count)) ++ ' ' ++ key ++ ')'
+          .hold(t, given.sliced(1, given.count)) ++ ' ' ++ key ++ ')'
       }
       let x = .temp(t)
       let tee = '(local.tee ' ++ x ++ given ++ ')'
@@ -3503,7 +3507,7 @@ extend Code {
     if d.startsWith('%') {
       // The host's BigInt: the module then asks for all of it.
       if d.startsWith('%js') { .em^.js = true }
-      return '(call $%rt.' ++ d.slice(1, d.count) ++ given ++ ')'
+      return '(call $%rt.' ++ d.sliced(1, d.count) ++ given ++ ')'
     }
     // A function of core's that is an instruction of WebAssembly's, as
     // `.sqrt()` is, is that instruction, not a call of it.
@@ -3774,7 +3778,7 @@ extend Code {
     if k == 'float32' {
       // The same instructions as a Float64's, of an f32.
       let code = ast.sure(floatOps[op])
-      return '(f32' ++ code.slice(3, code.count) ++ ' ' ++ l ++ ' ' ++ r ++
+      return '(f32' ++ code.sliced(3, code.count) ++ ' ' ++ l ++ ' ' ++ r ++
         ')'
     }
     if k == 'float' {
@@ -3832,10 +3836,10 @@ extend Code {
     }
     let y = if plainCode(r) { r } else { '(local.get ' ++ .temp(.intTy) ++ ')' }
     let tx = if x == l { l } else {
-      '(local.tee ' ++ x.slice(11, x.count - 1) ++ ' ' ++ l ++ ')'
+      '(local.tee ' ++ x.sliced(11, x.count - 1) ++ ' ' ++ l ++ ')'
     }
     let ty = if y == r { r } else {
-      '(local.tee ' ++ y.slice(11, y.count - 1) ++ ' ' ++ r ++ ')'
+      '(local.tee ' ++ y.sliced(11, y.count - 1) ++ ' ' ++ r ++ ')'
     }
     let got = '(local.get ' ++ t ++ ')'
     let worked = '(local.set ' ++ t ++ ' (' ++ ins ++ ' ' ++ tx ++ ' ' ++ ty ++
@@ -4365,11 +4369,11 @@ extend Code {
           let on = if last { next } else { .label('next') }
           let made = .locals.count
           let test = .pattern(args[n], v, t, on).joined(separator: ' ')
-          let before = .locals.slice(from, made)
-          let fresh = .locals.slice(made, .locals.count).filter {
+          let before = .locals.sliced(from, made)
+          let fresh = .locals.sliced(made, .locals.count).filter {
             !ast.has(before, $0)
           }
-          .locals = .locals.slice(0, made) ++ fresh
+          .locals = .locals.sliced(0, made) ++ fresh
           tests.push(if last { test } else {
             '(block ' ++ on ++ ' ' ++ test ++ ' (br ' ++ found ++ '))'
           })

@@ -415,6 +415,8 @@ accessors   = "{" ( "get" block "set" block | "set" block "get" block ) "}" ;
 | `let ::(infix ±)(a:Self, b:Self) { }` | the function of an operator              |
 | `let .name:T { }`, `let .name:T = e` | a property, worked out each time it is read |
 | `var .name:T { get { } set { } }`   | a property that can be assigned to; `set` has `newValue` |
+| `let ::name:T { }`                  | a property of the type, `Type::name`       |
+| `var ::name:T { get { } set { } }`  | one that can be assigned to                |
 | `let ::name = e`                    | a variable of the type; in a generic type, a property of the type, whose type is written |
 | `let ([i:I]):T { }`                 | a subscript, `value[i]`                    |
 | `var ([i:I]):T { get { } set { } }` | one that can be assigned to                |
@@ -448,7 +450,7 @@ assignOp    = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "++=" | "&="
 - A function in a block takes no type parameters, and a `var` one no
   defaults or variadic parameter. A `let` one can call itself by its name.
 - Assignment is a statement, not an expression. What is assigned to is a
-  variable, an element, a field, `x^`, `x!`, or with `=` alone `Type::name`.
+  variable, an element, a field, `x^`, `x!` or `Type::name`.
   An element or a field may be one that is asked for, `x?.name = v`.
 - A statement that ends with `}`, as an `if` or a `for` does, may have
   another after it on the same line.

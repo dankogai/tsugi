@@ -16,7 +16,7 @@ let main() {
   var stack = [1, 2, 3]
   var popped:[I64] = []
   while let x = stack.first {
-    stack = stack.shift()
+    stack.shift()
     popped.push(x)
   }
   say(popped)
@@ -42,7 +42,7 @@ let main() {
   var queue = [3, 1, 2]
   var spins = 0
   while var n = queue.first {
-    queue = queue.shift()
+    queue.shift()
     while n > 0 {
       n -= 1
       spins += 1
@@ -51,7 +51,7 @@ let main() {
   var left = [9, 9]
   var times = 0
   while let _ = left.first {
-    left = left.shift()
+    left.shift()
     times += 1
   }
   say(spins, ' ', times)
@@ -59,7 +59,7 @@ let main() {
   var grid = [[1, 2], [3, -1, 5], [6]]
   var seen:[I64] = []
   outer: while let row = grid.first {
-    grid = grid.shift()
+    grid.shift()
     for x in row {
       if x < 0 { break outer }
       seen.push(x)

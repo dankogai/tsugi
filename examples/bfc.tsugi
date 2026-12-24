@@ -168,7 +168,7 @@ let main() {
   var reader = Reader(code)
   match reader.ops(false) {
     .ok(ops) => {
-      print(head.slice(1, head.count))
+      print(head.sliced(1, head.count))
       write(ops, '    ')
       say('  ))')
     },

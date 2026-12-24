@@ -122,12 +122,12 @@ let bigMul(a:[U64], b:[U64]):[U64] {
   let m = (if a.count > b.count { a.count } else { b.count }) / 2
   let am = if m < a.count { m } else { a.count }
   let bm = if m < b.count { m } else { b.count }
-  var a0 = a.slice(0, am)
-  var b0 = b.slice(0, bm)
+  var a0 = a.sliced(0, am)
+  var b0 = b.sliced(0, bm)
   bigShrink(var a0)
   bigShrink(var b0)
-  let a1 = a.slice(am, a.count)
-  let b1 = b.slice(bm, b.count)
+  let a1 = a.sliced(am, a.count)
+  let b1 = b.sliced(bm, b.count)
   let z0 = bigMul(a0, b0)
   let z2 = bigMul(a1, b1)
   let both = bigMul(bigAdd(a0, a1), bigAdd(b0, b1))
@@ -266,7 +266,7 @@ let bigDivRem(a:[U64], b:[U64]):([U64], [U64]) {
     j -= 1
   }
   bigShrink(var q)
-  var r = u.slice(0, n)
+  var r = u.sliced(0, n)
   bigShrink(var r)
   (q, bigShiftRight(r, s))
 }

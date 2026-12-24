@@ -152,6 +152,12 @@ export const INFIX_METHODS: Record<string, string> = {
   "&*": "timesNocheck",
   "&/": "divNocheck",
 };
+// The method that `name`, `infix+` or `prefix-`, is the function of.
+export function operatorMethod(name: string): string | undefined {
+  if (name.startsWith("infix")) return INFIX_METHODS[name.slice(5)];
+  if (name.startsWith("prefix")) return PREFIX_METHODS[name.slice(6)];
+  return undefined;
+}
 export const PREFIX_METHODS: Record<string, string> = {
   "-": "unaryMinus",
   "+": "unaryPlus",
@@ -1356,6 +1362,45 @@ export function parse(
     return made;
   }
 
+  // `let ::name:Type { ... }`, or `var ::name:Type { get { ... } set { ...
+  // } }`: a property of the type itself, worked out each time it is read.
+  // It and its `set`, named `name=`, are functions of the type. Nothing is
+  // read if what is next is not one: `let ::name:Type = value`.
+  function typePropDecl(settable: boolean): FnDecl[] | undefined {
+    const from = i;
+    accept("::");
+    if (!at("eof") && toks[i + 1].k === "op" && toks[i + 1].text === ":") {
+      const name = memberName("a property name");
+      op(":");
+      const ret = typeExpr();
+      if (at("op", "{")) {
+        const { body, setter } = accessors(settable, "property");
+        const f = { mod, pos: name.pos, tparams: [] };
+        const made: FnDecl[] = [{
+          ...f,
+          name: qualify(modName, name.text),
+          short: name.text,
+          params: [],
+          ret,
+          body,
+          prop: true,
+        }];
+        if (setter !== undefined) {
+          made.push({
+            ...f,
+            name: qualify(modName, name.text + "="),
+            short: name.text + "=",
+            params: [{ name: "newValue", pos: name.pos, ty: ret }],
+            body: setter,
+          });
+        }
+        return made;
+      }
+    }
+    i = from;
+    return undefined;
+  }
+
   // What a property or a subscript is worked out by, after its type: a
   // body, or `= value`; or for one declared `var`, `{ get { ... } set {
   // ... } }`, both, in either order.
@@ -1499,10 +1544,12 @@ export function parse(
   }
 
   // The name after `::`: a word, or `(infix ±)`, the function of an
-  // operator, by the name it has.
+  // operator, as `infix±`. That of `+` is `infix+` here, for the checker
+  // to find the method of.
   function staticName(): Tok {
     if (!atOperatorName()) return memberName("a name after `::`");
-    return operatorName().name;
+    const { name, fix, op: o } = operatorName();
+    return { ...name, text: fix + o.text };
   }
   function atOperatorName(j = i): boolean {
     return toks[j].k === "op" && toks[j].text === "(" &&
@@ -1732,6 +1779,7 @@ export function parse(
   //   let ::name(...) { }    a function of the type
   //   let ::(...) { }        a constructor
   //   let .name:Type { }     a property
+  //   let ::name:Type { }    a property of the type
   //   let ::name = value     a variable of the type
   // A generic type has no variables of its own: in an extension of one,
   // `let ::name:Type = value` is a property of the type, worked out each
@@ -1773,6 +1821,11 @@ export function parse(
       if (settable) fail(kw.pos, FN_LET);
       accept("::");
       methods.push(fnRest("static"));
+      return;
+    }
+    const worked = typePropDecl(settable);
+    if (worked !== undefined) {
+      methods.push(...worked);
       return;
     }
     if (forTrait || generic) {
@@ -2387,7 +2440,8 @@ export function parse(
       aliases.map((a) => [a.name, a.of]),
     );
     const src = "extend " + name + " { let ::all:[" + name + "] = [" +
-      names.map(pat).join(", ") + "]; let ::parse<S:STD::Matchable>(text:S):" +
+      names.map(pat).join(", ") +
+      "]; let ::parse<Text__:STD::Matchable>(text:Text__):" +
       name + "? { match STD::enumText(text) { " +
       read.map(([c, of]) => "'" + ascii(c) + "' => .some(" + pat(of) + "), ")
         .join("") +
@@ -2564,7 +2618,7 @@ export function parse(
       const t = toks[i];
       const text = operator();
       const to = asked(e);
-      if (!["var", "index", "field", "caret"].includes(to.k)) {
+      if (!["var", "index", "field", "static", "caret"].includes(to.k)) {
         fail(t.pos, "only a variable, element or field can be assigned to");
       }
       const after = i + (shifted() ? 2 : 1);
@@ -2962,6 +3016,7 @@ export function parse(
       table.postfix.includes(text);
     if (t.fix !== undefined && !known) {
       if (text.startsWith("/*")) fail(t.pos, NO_BLOCK_COMMENT);
+      noSignedRange(t);
       fail(
         t.pos,
         "`" + text + "` is not an operator between two values: declare " +
@@ -2969,6 +3024,17 @@ export function parse(
       );
     }
     return undefined;
+  }
+
+  // `2...-2`: `...-` is one operator, and not the range that is meant.
+  function noSignedRange({ k, pos, text }: Tok) {
+    if (k !== "op" || !/^\.\.[.<][-+]$/.test(text)) return;
+    const dots = text.slice(0, 3);
+    fail(
+      pos,
+      "`" + text + "` is one operator: write `" + dots + " " + text[3] +
+        "`, with a space, or `" + dots + "(" + text[3] + "x)`",
+    );
   }
 
   // The binary operators after `l` that bind tighter than group `outer`,
@@ -3104,7 +3170,8 @@ export function parse(
   function operand(): Expr {
     if (at("op", "...") || at("op", "..<")) {
       const t = toks[i++];
-      prefixed(t);
+      // A sign is kept apart from the dots: `... -2`.
+      if (!at("op", "-") && !at("op", "+")) prefixed(t);
       const e = chain(operand(), RANGE_GROUP);
       return { k: "unary", pos: t.pos, op: t.text + "x", e };
     }
@@ -3172,6 +3239,7 @@ export function parse(
     if (t.k === "op" && t.fix === "prefix" && !PREFIX.includes(t.text)) {
       // An operator declared to go before a value, as `√x`.
       if (!table.prefix.includes(t.text)) {
+        noSignedRange(t);
         fail(
           t.pos,
           "`" + t.text + "` is not an operator before a value: declare " +
@@ -3900,6 +3968,7 @@ export function parse(
       if (name === "_") fail(pos, "`_` binds nothing to be a `var`");
       return { k: "bind", pos, name, mut: true };
     }
+    noSignedRange(t);
     if (at("op", "...") || at("op", "..<")) {
       // `...hi` and `..<hi`: a range with no start of its own.
       const closed = toks[i++].text === "...";
@@ -3930,6 +3999,7 @@ export function parse(
     }
     const lo = patternInt();
     if (lo !== undefined) {
+      noSignedRange(toks[i]);
       if (!at("op", "...") && !at("op", "..<")) {
         return { k: "int", pos, text: lo };
       }

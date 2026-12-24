@@ -136,6 +136,17 @@ let infixMethods:[Bytes:Bytes] = [
 ]
 let prefixMethods:[Bytes:Bytes] = ['-': 'unaryMinus', '+': 'unaryPlus']
 
+// The method that `name`, `infix+` or `prefix-`, is the function of.
+export let operatorMethod(name:Bytes):Bytes? {
+  if name.startsWith('infix') {
+    return infixMethods[name.sliced(5, name.count)]
+  }
+  if name.startsWith('prefix') {
+    return prefixMethods[name.sliced(6, name.count)]
+  }
+  nil
+}
+
 // What `operatorDecl` finds: a group or an operator, and the token after.
 struct Declared { .end:I64, .group:Group? = nil, .op:OpDecl? = nil }
 
@@ -394,16 +405,30 @@ let blockLike(e:ast.Expr):Bool {
   }
 }
 
-// What can be assigned to. `Type::name` can, but not by `+=`.
-let assignable(e:ast.Expr, static:Bool):Bool {
+// What can be assigned to.
+let assignable(e:ast.Expr):Bool {
   match e.node {
     .varExpr => true,
     .indexExpr => true,
     .fieldExpr => true,
     .caretExpr => true,
-    .staticExpr => static,
+    .staticExpr => true,
     _ => false,
   }
+}
+
+// `2...-2`: `...-` is one operator, and not the range that is meant.
+let noSignedRange(t:lexer.Tok) {
+  let s = t.text
+  if t.kind != .op || s.count != 4 { return }
+  let dots = s.sliced(0, 3)
+  let sign = s.sliced(3, 4)
+  if dots != '...' && dots != '..<' || sign != '-' && sign != '+' { return }
+  ast.fail(
+    t.pos,
+    '`' ++ s ++ '` is one operator: write `' ++ dots ++ ' ' ++ sign ++
+      '`, with a space, or `' ++ dots ++ '(' ++ sign ++ 'x)`',
+  )
 }
 
 let notAssignable = 'only a variable, element or field can be assigned to'
@@ -512,9 +537,9 @@ let ascii(name:Bytes):Bytes {
   var out = ''
   for i in 0 ..< name.count {
     let b = I64(name[i])
-    out ++= if b < 0x80 { name.slice(i, i + 1) } else {
-      '\\x' ++ '0123456789abcdef'.slice(b / 16, b / 16 + 1) ++
-        '0123456789abcdef'.slice(b % 16, b % 16 + 1)
+    out ++= if b < 0x80 { name.sliced(i, i + 1) } else {
+      '\\x' ++ '0123456789abcdef'.sliced(b / 16, b / 16 + 1) ++
+        '0123456789abcdef'.sliced(b % 16, b % 16 + 1)
     }
   }
   out
@@ -534,7 +559,7 @@ let chosen(c:ast.CtorDecl, v:Bytes):Bytes {
 let lowerFirst(name:Bytes):Bytes {
   let c = name[0].u8
   if c < 65 || c > 90 { return name }
-  bytes([(c + 32).byte]) ++ name.slice(1, name.count)
+  bytes([(c + 32).byte]) ++ name.sliced(1, name.count)
 }
 
 // The standard `some` around a pattern.
@@ -1848,10 +1873,12 @@ extend Parser {
   }
 
   // The name after `::`: a word, or `(infix ±)`, the function of an
-  // operator, by the name it has.
+  // operator, as `infix±`. That of `+` is `infix+` here, for the checker to
+  // find the method of.
   var .staticName():lexer.Tok {
     if !.atOperatorName(.i) { return .memberName('a name after `::`') }
-    .operatorName().name
+    let o = .operatorName()
+    lexer.Tok { kind: .lower, text: o.fix ++ o.op.text, pos: o.name.pos }
   }
 
   let .atOperatorName(j:I64):Bool {
@@ -1899,7 +1926,7 @@ extend Parser {
         first.pos,
         .letStmt(name: first.name, ann: nil, init: me, mut: first.mut),
       )
-      f.params = [selfParam(first.pos)] ++ f.params.slice(1, f.params.count)
+      f.params = [selfParam(first.pos)] ++ f.params.sliced(1, f.params.count)
       f.takesSelf = true
       if let make = f.later {
         f.later = .some({ withBound(make(), bound) })
@@ -2231,6 +2258,11 @@ extend Parser {
       if settable { ast.fail(kw.pos, fnLet) }
       .accept('::')
       methods.push(.fnRest('static'))
+      return
+    }
+    let own = .typePropDecl(settable)
+    if own.count > 0 {
+      for m in own { methods.push(m) }
       return
     }
     if forTrait || generic {
@@ -2772,7 +2804,7 @@ extend Parser {
     let mine = '(match self { ' ++ numbered ++ ' })'
     let theirs = '(match b { ' ++ numbered ++ ' })'
     let src = 'extend ' ++ name ++ ' { let ::all:[' ++ name ++ '] = [' ++
-      all ++ ']; let ::parse<S:STD::Matchable>(text:S):' ++ name ++
+      all ++ ']; let ::parse<Text__:STD::Matchable>(text:Text__):' ++ name ++
       '? { match STD::enumText(text) { ' ++ read ++ '_ => nil } } } ' ++
       'extend ' ++ name ++ ':Equatable { let .equals(b:' ++
       name ++ '):Bool { ' ++ mine ++ ' == ' ++ theirs ++ ' } } ' ++
@@ -2788,7 +2820,7 @@ extend Parser {
         made.push(lexer.Tok { kind: t.kind, text: t.text, pos: pos })
       }
     }
-    .toks = .toks.slice(0, .i) ++ made ++ .toks.slice(.i, .toks.count)
+    .toks = .toks.sliced(0, .i) ++ made ++ .toks.sliced(.i, .toks.count)
     .sparing = true
   }
 
@@ -2866,7 +2898,7 @@ extend Parser {
         made.push(lexer.Tok { kind: t.kind, text: t.text, pos: pos })
       }
     }
-    .toks = .toks.slice(0, .i) ++ made ++ .toks.slice(.i, .toks.count)
+    .toks = .toks.sliced(0, .i) ++ made ++ .toks.sliced(.i, .toks.count)
     .deriving = full
     .derivations = 3
   }
@@ -2885,6 +2917,42 @@ extend Parser {
     let name = .memberName('a property name')
     .op(':')
     let ret = .typeExpr()
+    let (getter, setter) = .worked(settable)
+    var made = [ast.fnDecl(
+      name: ast.qualify(.modName, name.text),
+      short: name.text,
+      mod: .mod,
+      pos: name.pos,
+      tparams: [],
+      params: [own],
+      ret: .some(ret),
+      body: getter,
+      takesSelf: true,
+      prop: true,
+    )]
+    if let body = setter {
+      made.push(ast.fnDecl(
+        name: ast.qualify(.modName, name.text ++ '='),
+        short: name.text ++ '=',
+        mod: .mod,
+        pos: name.pos,
+        tparams: [],
+        params: [
+          selfParam(pos, true),
+          ast.Param { name: 'newValue', pos: name.pos, ty: ret },
+        ],
+        ret: nil,
+        body: body,
+        takesSelf: true,
+      ))
+    }
+    made
+  }
+
+  // What a property is worked out by, after its type: a body, or `= value`;
+  // or for one declared `var`, `{ get { ... } set { ... } }`, both, in
+  // either order.
+  var .worked(settable:Bool):(ast.Expr, ast.Expr?) {
     var getter:ast.Expr? = nil
     var setter:ast.Expr? = nil
     var hasGet = false
@@ -2927,35 +2995,53 @@ extend Parser {
         .blockExpr(stmts: [], tail: .some(value)),
       ))
     }
-    var made = [ast.fnDecl(
-      name: ast.qualify(.modName, name.text),
-      short: name.text,
-      mod: .mod,
-      pos: name.pos,
-      tparams: [],
-      params: [own],
-      ret: .some(ret),
-      body: getter ?? .block(),
-      takesSelf: true,
-      prop: true,
-    )]
-    if let body = setter {
-      made.push(ast.fnDecl(
-        name: ast.qualify(.modName, name.text ++ '='),
-        short: name.text ++ '=',
-        mod: .mod,
-        pos: name.pos,
-        tparams: [],
-        params: [
-          selfParam(pos, true),
-          ast.Param { name: 'newValue', pos: name.pos, ty: ret },
-        ],
-        ret: nil,
-        body: body,
-        takesSelf: true,
-      ))
+    (getter ?? .block(), setter)
+  }
+
+  // `let ::name:Type { ... }`, or `var ::name:Type { get { ... } set { ...
+  // } }`: a property of the type itself, worked out each time it is read.
+  // It and its `set`, named `name=`, are functions of the type. Nothing is
+  // read, and there are none, if what is next is not one: `let ::name:Type =
+  // value`.
+  var .typePropDecl(settable:Bool):[ast.FnDecl] {
+    let from = .i
+    .accept('::')
+    if .tok().kind != .eof && .opAt(.i + 1, ':') {
+      let name = .memberName('a property name')
+      .op(':')
+      let ret = .typeExpr()
+      if .isOp('{') {
+        let (getter, setter) = .worked(settable)
+        var made = [ast.fnDecl(
+          name: ast.qualify(.modName, name.text),
+          short: name.text,
+          mod: .mod,
+          pos: name.pos,
+          tparams: [],
+          params: [],
+          ret: .some(ret),
+          body: getter,
+          takesSelf: false,
+          prop: true,
+        )]
+        if let body = setter {
+          made.push(ast.fnDecl(
+            name: ast.qualify(.modName, name.text ++ '='),
+            short: name.text ++ '=',
+            mod: .mod,
+            pos: name.pos,
+            tparams: [],
+            params: [ast.Param { name: 'newValue', pos: name.pos, ty: ret }],
+            ret: nil,
+            body: body,
+            takesSelf: false,
+          ))
+        }
+        return made
+      }
     }
-    made
+    .i = from
+    []
   }
 
   // `let ([i:Int64]):Type { ... }`: what `value[i]` is, for a value of the
@@ -3160,7 +3246,7 @@ extend Parser {
       // source, so that the two uses are separate expressions.
       let t = .tok()
       let text = .operator()
-      if !assignable(asked(e), false) {
+      if !assignable(asked(e)) {
         ast.fail(t.pos, notAssignable)
       }
       let after = .i + if .shifted() { 2 } else { 1 }
@@ -3168,7 +3254,7 @@ extend Parser {
       let l = asked(.expr())
       .i = after
       let value = expression(t.pos, .binaryExpr(
-        op: text.slice(0, text.count - 1),
+        op: text.sliced(0, text.count - 1),
         l: l,
         r: .expr(),
       ))
@@ -3178,7 +3264,7 @@ extend Parser {
       if isTupleExpr(e) {
         e = .assignTuple(e, .expr())
       } else {
-        if !assignable(asked(e), true) {
+        if !assignable(asked(e)) {
           ast.fail(eq.pos, notAssignable)
         }
         e = assigned(e, .expr())
@@ -3305,7 +3391,7 @@ extend Parser {
         _ => false,
       }
       if skipped { continue }
-      if !isTupleExpr(a) && !assignable(asked(a), true) {
+      if !isTupleExpr(a) && !assignable(asked(a)) {
         ast.fail(a.pos, notAssignable)
       }
       let e = if isTupleExpr(a) {
@@ -3541,6 +3627,7 @@ extend Parser {
       lexer.has(.table.postfix, text)
     if t.fix != .unset && !known {
       if text.startsWith('/*') { ast.fail(t.pos, lexer.noBlockComment) }
+      noSignedRange(t)
       ast.fail(
         t.pos,
         '`' ++ text ++ '` is not an operator between two values: declare ' ++
@@ -3676,7 +3763,8 @@ extend Parser {
   var .operand():ast.Expr {
     if .isOp('...') || .isOp('..<') {
       let t = .next()
-      prefixed(t)
+      // A sign is kept apart from the dots: `... -2`.
+      if !.isOp('-') && !.isOp('+') { prefixed(t) }
       let e = .chain(.operand(), .some(rangeGroup))
       return expression(t.pos, .unaryExpr(op: t.text ++ 'x', e: e))
     }
@@ -3713,8 +3801,8 @@ extend Parser {
       at.col += 3
       let dots = lexer.Tok(kind: .op, text: '...', pos: t.pos, fix: .prefix)
       let dot = lexer.Tok(kind: .op, text: '.', pos: at)
-      .toks = .toks.slice(0, .i) ++ [dots, dot] ++
-        .toks.slice(.i + 1, .toks.count)
+      .toks = .toks.sliced(0, .i) ++ [dots, dot] ++
+        .toks.sliced(.i + 1, .toks.count)
     }
     let next = if .tok().kind == .eof { .tok() } else { .peek(1) }
     let alone = next.kind == .op && ast.has([')', ']', ','], next.text)
@@ -3749,6 +3837,7 @@ extend Parser {
     if t.kind == .op && t.fix == .prefix && !lexer.has(prefixOps, t.text) {
       // An operator declared to go before a value, as `√x`.
       if !lexer.has(.table.prefix, t.text) {
+        noSignedRange(t)
         ast.fail(
           t.pos,
           '`' ++ t.text ++ '` is not an operator before a value: declare ' ++
@@ -3946,8 +4035,8 @@ extend Parser {
       .i += 1
       let at = t.text.find(' ') ?? t.text.count
       return expression(pos, .floatExpr(
-        bits: t.text.slice(0, at),
-        bits32: t.text.slice(at + 1, t.text.count),
+        bits: t.text.sliced(0, at),
+        bits32: t.text.sliced(at + 1, t.text.count),
       ))
     }
     if t.kind == .strLit {
@@ -3964,8 +4053,8 @@ extend Parser {
       // compiled by `regexpLiteral` there.
       .i += 1
       let cut = t.text.find('/') ?? 0
-      let switches = t.text.slice(0, cut)
-      let source = t.text.slice(cut + 1, t.text.count)
+      let switches = t.text.sliced(0, cut)
+      let source = t.text.sliced(cut + 1, t.text.count)
       if let .err(why) = RegExp(source, switches) { ast.fail(pos, why) }
       let callee = expression(pos, .varExpr(name: 'core.regexpLiteral'))
       return expression(pos, .callExpr(
@@ -4015,7 +4104,7 @@ extend Parser {
             '`{ ' ++ t.text ++ ' }`',
         )
       }
-      let n = Int64::parse(t.text.slice(1, t.text.count)) ?? 0
+      let n = Int64::parse(t.text.sliced(1, t.text.count)) ?? 0
       if n > .closures[top] { .closures[top] = n }
       return expression(pos, .varExpr(name: t.text))
     }
@@ -4523,6 +4612,7 @@ extend Parser {
       if name == '_' { ast.fail(pos, '`_` binds nothing to be a `var`') }
       return ast.pattern(pos: pos, node: .bindPat(name: name, mut: true))
     }
+    noSignedRange(t)
     if .isOp('...') || .isOp('..<') {
       // `...hi` and `..<hi`: a range with no start of its own.
       let closed = .next().text == '...'
@@ -4579,6 +4669,7 @@ extend Parser {
       return ast.bigPattern(pos, sign ++ .peek(-1).text)
     }
     if let lo = .patternInt() {
+      noSignedRange(.tok())
       if !.isOp('...') && !.isOp('..<') {
         return ast.pattern(pos: pos, node: .intPat(text: lo))
       }

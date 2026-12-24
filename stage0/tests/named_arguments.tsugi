@@ -103,6 +103,6 @@ let main() {
   say(xs.reduce(f: { $0 + $1 }, start: 0))
   say(xs.prefix(n: 2))
   say(xs.prefix(while: { $0 != 4 }))
-  say(xs.shift(n: 2))
+  say(xs.sliced(to: 3, from: 1))
   say(['a', 'b'].joined(separator: ', '))
 }

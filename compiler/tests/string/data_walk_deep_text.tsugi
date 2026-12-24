@@ -2,7 +2,7 @@
 let menu = SION(yaml: "名前: 次\n品: [茶, \"é\\u6b21\", 3]\n")
 // Each `Text` in it in capitals, and the texts counted.
 say(menu.walked(visit: {
-  if let s = $0.string { SION.string(s.upper()) } else { $0 }
+  if let s = $0.string { SION.string(s.uppered()) } else { $0 }
 }))
 say(menu.walk(visit: { if $0.string == nil { 0 } else { 1 } }, collect: {
   node, pairs, depth in pairs.reduce(0, { $0 + $1.value })
@@ -11,7 +11,7 @@ say(menu.walk(visit: { if $0.string == nil { 0 } else { 1 } }, collect: {
 let lines = menu.walk(visit: { [`${$0}`] }, collect: { node, pairs, depth in
   var out:[Text] = []
   for pair in pairs {
-    let key = "  ".repeat(depth) ++ `${pair.key}`
+    let key = "  ".repeated(depth) ++ `${pair.key}`
     if pair.value.count == 1 {
       out.push(key ++ ": " ++ pair.value[0])
     } else {

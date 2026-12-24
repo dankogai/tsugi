@@ -57,7 +57,7 @@ export let missing(
 ):[(Bytes, Bytes)] {
   var all = [toks]
   var mods = ['']
-  var seen = has.slice(0, has.count)
+  var seen = has.sliced(0, has.count)
   var out:[(Bytes, Bytes)] = []
   var n = 0
   while n < all.count {
@@ -132,7 +132,7 @@ export extend Lock {
           'expected a SHA-256, two spaces and the URL it is of',
         )
       }
-      .known[lines[n].slice(66, lines[n].count)] = lines[n].slice(0, 64)
+      .known[lines[n].sliced(66, lines[n].count)] = lines[n].sliced(0, 64)
     }
   }
 

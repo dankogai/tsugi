@@ -83,7 +83,7 @@ let arrayTimes(a:VA, b:VA):VA {
 let isNumber(n:VA):Bool {
   var i = 0
   while i < n.count {
-    if n[i] != n.slice(0, i) { return false }
+    if n[i] != n.sliced(0, i) { return false }
     i += 1
   }
   true

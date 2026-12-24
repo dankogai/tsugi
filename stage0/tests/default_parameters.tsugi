@@ -49,7 +49,7 @@ struct Box<T> { .items:[T] }
 
 extend Box<T> {
   let .take(n:I64 = 1, or:[T] = []):[T] {
-    if .items.count < n { or } else { .items.slice(0, n) }
+    if .items.count < n { or } else { .items.sliced(0, n) }
   }
   let .fill(n:I64 = 2):Bytes { 'fill' }
   let .fillBy(n:I64 = 3):Bytes { 'by ' ++ n.toText().bytes }
@@ -126,19 +126,17 @@ let main() {
   say(g('b', 'yo', '.'))
   say(['p', 'q'].map { $0.wrap() })
 
-  // shift, which leaves out one element unless told how many.
+  // What is left without the first elements.
   let xs = [3, 1, 4, 1, 5]
-  say(xs.shift())
-  say(xs.shift(1))
-  say(xs.shift(3))
-  say(xs.shift(0))
-  say(xs.shift(9))
-  say(xs.shift(0 - 2))
-  say('tsugi'.shift(2))
-  say(xs.lazy.shift().toArray())
-  say(xs.lazy.shift(2).toArray())
-  say(xs.lazy.shift(9).toArray())
-  say(xs.lazy.shift(0).toArray())
+  say(xs[1...])
+  say(xs[3...])
+  say(xs[0...])
+  say(xs[5...])
+  say('tsugi'[2...])
+  say(xs.lazy[1...].toArray())
+  say(xs.lazy[2...].toArray())
+  say(xs.lazy[5...].toArray())
+  say(xs.lazy[0...].toArray())
   let naturals = sequence(first: 1) { .some($0 + 1) }
-  say(naturals.lazy.shift(100).prefix(3).toArray())
+  say(naturals.lazy[100...].prefix(3).toArray())
 }

@@ -55,9 +55,9 @@ let main() {
   say('a b c'.splitted(' ').joined(separator: ''))
   say('x=1;y=2'.splitted(';').joined(separator: '\n'))
 
-  say('[' ++ '  \t padded \r\n'.trim() ++ ']')
-  say('[' ++ '   '.trim() ++ ']')
-  say('[' ++ 'as is'.trim() ++ ']')
+  say('[' ++ '  \t padded \r\n'.trimmed() ++ ']')
+  say('[' ++ '   '.trimmed() ++ ']')
+  say('[' ++ 'as is'.trimmed() ++ ']')
 
   showInt('0')
   showInt('42')
@@ -88,5 +88,5 @@ let main() {
 }
 
 let trimAll(xs:[Bytes]):[Bytes] {
-  array(xs.count, { i in xs[i].trim() })
+  array(xs.count, { i in xs[i].trimmed() })
 }

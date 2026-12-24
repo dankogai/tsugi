@@ -471,12 +471,12 @@ export let fixedText(x:BigRat, decimals:I64, sign:Bool):Text {
   let n = (x.num.abs() * 10n ** BigInt(decimals) * 2n + den) / (den * 2n)
   // Without the `n` of a BigInt, and with a digit before the point.
   var digits = n.toTextRadix(10).bytes
-  digits = digits.slice(0, digits.count - 1)
+  digits = digits.sliced(0, digits.count - 1)
   while digits.count <= decimals { digits = '0' ++ digits }
   if decimals == 0 { return before ++ Text(digits) }
   let point = digits.count - decimals
-  let fraction = digits.slice(point, digits.count)
-  before ++ Text(digits.slice(0, point) ++ '.' ++ fraction)
+  let fraction = digits.sliced(point, digits.count)
+  before ++ Text(digits.sliced(0, point) ++ '.' ++ fraction)
 }
 
 // `n` as an integer of type `I`.
@@ -1630,7 +1630,7 @@ export let written(s:Bytes):Written? {
   while i < end && blank(s[i]) { i += 1 }
   let minus = i < end && s[i] == '-'
   if i < end && (s[i] == '-' || s[i] == '+') { i += 1 }
-  let word = lowered(s.slice(i, end))
+  let word = lowered(s.sliced(i, end))
   if word == 'inf' || word == 'infinity' {
     let kind = if minus { -BigRat::infinity } else { BigRat::infinity }
     return .some(Written(0n, 0, 0, .some(kind)))
@@ -1665,7 +1665,7 @@ export let written(s:Bytes):Written? {
     while i < end && digit(s[i], false) { i += 1 }
     if i == from { return nil }
     // One further out than that is as good as that.
-    power = I64::parse(s.slice(from, i)) ?? mostPower
+    power = I64::parse(s.sliced(from, i)) ?? mostPower
     if power > mostPower { power = mostPower }
     if below { power = -power }
   } else if i < end && s[i] == 'n' && !pointed {
@@ -1721,8 +1721,8 @@ let ratOfText(s:Bytes):BigRat? {
   }
   var bar = from
   while bar < end && s[bar] != '/' { bar += 1 }
-  let n = ratOfWritten(s.slice(from, bar)) ?? return nil
+  let n = ratOfWritten(s.sliced(from, bar)) ?? return nil
   if bar == end { return .some(n) }
-  let d = ratOfWritten(s.slice(bar + 1, end)) ?? return nil
+  let d = ratOfWritten(s.sliced(bar + 1, end)) ?? return nil
   .some(n / d)
 }

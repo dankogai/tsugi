@@ -1160,12 +1160,15 @@ export function emit(program: Program, info: Info): string {
         inside(size(a)),
         valueAt(a, "(i32.wrap_i64 (local.get $i))") + ")",
       );
-    } else if (op === "slice") {
+    } else if (op === "sliced") {
       lines.push(
         "(func " + name + " (param $a " + ref +
           ") (param $from i64) (param $to i64)" + given + " (result " + ref +
           ")",
         "(local $r (ref null " + d + ")) (local $n i32) (local $i i32)",
+        // An end below zero counts from the last.
+        "(if (i64.lt_s (local.get $to) (i64.const 0)) (then (local.set $to " +
+          "(i64.add (local.get $to) (i64.extend_i32_u " + size(a) + ")))))",
         "(if (i64.gt_u (local.get $to) (i64.extend_i32_u " + size(a) +
           "))" + trap("slice out of range"),
         "(if (i64.gt_u (local.get $from) (local.get $to))" +
@@ -2527,8 +2530,8 @@ export function emit(program: Program, info: Info): string {
           ? "(drop " + code + ")"
           : code;
       }
-      if (e.direct === "%slice") {
-        return "(call " + helper(typeOf(e.args[0]), "slice") + args +
+      if (e.direct === "%sliced") {
+        return "(call " + helper(typeOf(e.args[0]), "sliced") + args +
           at(e.pos) + ")";
       }
       if (e.direct === "array") {

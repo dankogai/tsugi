@@ -1,1 +1,1 @@
-err_map_merge_let.tsugi:2:1: error: `a` is a `let`, which `merge` changes: declare it with `var`
+err_map_merge_let.tsugi:2:1: error: `a` is a `let`, which `merge` changes: declare it with `var`; `merged` gives a new one

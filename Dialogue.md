@@ -2717,3 +2717,34 @@ now, and costs about one part in twenty-five.
 
 "Release 0.5.3", later on the same Christmas Eve: no program has to be changed
 for it, unless it counted on `xs[-1]` to trap.
+
+"Check what is left to do for 0.5.4" turned up a slice that would not count
+from the end though an index did. "Slice `xs[...-2]` should work as well as
+`xs[2...-2]`", and "die if not" where there are too few. Only the end counts
+so: "`b` must be positive and `e` must be negative".
+
+Claude first made `...-` two tokens to save the space. "Make space mandatory
+between `...` and `-e`", said Dan, "or, of course, `xs[b ...(-e)]`": the
+longest run is one operator, with no exception for a slice.
+
+And Claude had proposed more of what 0.5.3 began, `people.map(Person::name)`.
+"`P::prop` is a property of type P while `P.prop` is that of its instance.
+That's how we removed `static` in `extend {}`, which is not static at all. You
+are very wrong to breach this principle", and "`[P(1), P(4)].map { $0.twice()
+}` is much more elegant". It was taken out, and what `::` had been missing put
+in: a property of the type that is worked out, with a `get` and a `set`.
+
+One thing older than 0.5.3 was at odds with it still: `Point::norm`, of a
+function that a value has, was the function that takes a point. "Make it an
+error", said Dan. Now what is declared with `::` is found by `::`, what is
+declared with a dot by a dot, and nothing by both.
+
+"Rename `xs.randomElement()` to `xs.picked()`, immutable, and `xs.pick()`,
+mutating", said Dan, "and give immutable versions of methods, like
+`xs.pushed()` against `xs.push()`. Some methods that look ambiguous should get
+both, like `xs.sliced()` and `xs.slice()`. That naming convention goes all the
+way. Just like Swift." `sort` and `sorted` had been so for long, and beside
+them `s.trim()` read as a command and was none. Three things were asked before
+it was done: whether `popped` should be, and it should not, `xs.last` and
+`xs[..< -1]` being that already; whether `map` and `filter` should change, and
+they stay, as in Swift; and whether it goes for Text, and it does.

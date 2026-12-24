@@ -1,0 +1,1 @@
+let main() { say([1, 2].sliced(from: 0, until: 1)) }

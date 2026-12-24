@@ -814,6 +814,8 @@ let Type.name:Type = expr
 var Type.name:Type { get { body } set { body } }
 let Type([name:Type]):Type { body }
 var Type([name:Type]):Type { get { body } set { body } }
+let Type::name:Type { body }
+var Type::name:Type { get { body } set { body } }
 let Type::name = expr
 var Type::name = expr
 let Type<T, U:Bound>.name ...
@@ -834,6 +836,7 @@ extend Type {
   let ::(param:Type, ...):Self { body }
   let .name:Type { body }
   let ([name:Type]):Type { body }
+  let ::name:Type { body }
   let ::name = expr
   ...
 }
@@ -865,13 +868,15 @@ means the same, and is needed only to implement a [trait](#traits).
   one a call means is settled when the program is compiled.
 - `let .name:Type` and `var .name:Type` are [properties](#properties)
   of each value.
-- `let ::name` and `var ::name` declare a variable that belongs to the
-  type: `Type::name`. Inside `extend` the `::` may be left out. It is a
+- `let ::name:Type { body }`, and `var` with a `get` and a `set`, are
+  [properties](#properties) of the type itself.
+- `let ::name = expr` and `var ::name = expr` declare a variable that belongs to
+  the type: `Type::name`. Inside `extend` the `::` may be left out. It is a
   [top-level variable](#top-level-variables) in every other way, initialized
   where it is written among the file's others. A generic type cannot have
   variables; its extension may give it properties of the type,
-  `let ::name:Type = expr`, with the type written, worked out each time
-  they are read, as a trait's are: `Complex<F64>::origin`.
+  and `let ::name:Type = expr` is one there, with the type written, worked
+  out each time it is read, as a trait's is: `Complex<F64>::origin`.
 - Inside these declarations `Self` means the type, so `Self::name` is another way
   to write `Type::name`, and `::name` alone is a shorter one: `.name` is
   to `self` what `::name` is to `Self`. `Self(x, y)` and `Self { x: 1 }` make
@@ -884,8 +889,10 @@ means the same, and is needed only to implement a [trait](#traits).
   arrays.
 - `x.count` is a built-in property: on a `Bytes`, an array and a map it is
   the number of items.
-- Any of a type's functions is a value under its full name: `Point::norm`
-  is a `(Point):I64`.
+- A function of the type is a value under its full name: `Point::diagonal` is
+  an `(I64):Point`. One of its values is not found that way, by a call or
+  without: `Point::norm` is an error, and `{ $0.norm() }` the function that
+  takes a point.
 
 A struct's field that holds a function is called the same way,
 `button.action(1)`, and a field wins over a function of the same name.
@@ -918,6 +925,11 @@ read as a field is, `value.name`, and inside the type's own functions as
 - `value.name += x` reads with `get` and then writes with `set`, as every
   compound assignment does.
 - Calling a property, `value.name()`, is an error.
+- With `::` in place of the dot it is a property of the type, not of its values:
+  `let Type::name:Type { body }`, and `var` with a `get` and a `set`, read
+  as `Type::name` and assigned to by `Type::name = x`. There is no `self` in
+  it. `Type::name` never means the property `name` of a value, nor
+  `value.name` one of the type: each is an error that says how to write it.
 - Nothing is stored: `get` runs at every read and `set` at every
   assignment. What they keep, they keep in fields.
 
@@ -1260,6 +1272,7 @@ trait Integer: Numeric + Comparable + Textable {
   let .i64:Int64; let ::fromI64(x:Int64):Self
   let .rem(y:Self):Self
   let ::parse(s:Bytes):Self?
+  let ::parseRadix(s:Bytes, radix:Int64):Self?  // T::parse(s, radix: r)
 }
 trait FixedWidthInteger: Integer + Strideable {
   let .hex:Text
@@ -1413,7 +1426,13 @@ let main() {
   function declared `var .name`, such as `xs.sort(by: f)`. Each is an
   error through a `let`.
 - `Bytes` and a `Text` are not changed at all: `b[i] = v` is an error.
-  A `var` of either is given a new value instead, `b ++= c`.
+  A `var` of either is given a new value instead, `b ++= c`, which is what
+  `b.trim()` does too.
+- In a function declared `var`, `self` can be changed where it has
+  elements or fields: an array, a map, a set, a `Text` or a struct. A number,
+  a `Bool`, `Bytes`, an optional and a value of an `enum` or a `union` have
+  nothing in them to change, and changing such a `self` is an error: declare
+  a `let` that gives a new one.
 - What decides is the variable the target begins with: `a.b[i].c = v`
   needs `a` to be a `var`, whatever `a.b` is. What a call returns is no
   variable's, and changing it is an error, as the change would be lost:
@@ -1862,17 +1881,17 @@ for its members.
   that is called by being named.
 - A declared function is a value under its name, a generic one included,
   which is then used at whatever type the context requires.
-- A function of a type is a value under its full name, `Point::norm`, with
-  the value as its first parameter: a `(Point):I64`. So is a property of its
-  values: `people.map(Person::name)`.
+- A function declared with `::` is a value under its full name,
+  `[1, 2].map(Point::diagonal)`. What is declared with a dot is of a value, and
+  is reached from one: `people.map { $0.name }` of a property, and
+  `words.map { $0.trimmed() }` of a function.
 - `value.name`, without a call, is the function `name` of the value's type
   already holding that value: `let bump = counter.bump` makes a function
   for which `bump(5)` is `counter.bump(5)`. The value before the dot is
   worked out once, when the function is made. This covers `slice`, `push`
   and `pop` as well.
 - `array`, `bytes`, `die`, `exit` and the conversions `I64(x)` and `F64(x)` are the
-  exceptions: they can be called but are not values, and neither are
-  `Array::push` and the other built-in four by their full names.
+  exceptions: they can be called but are not values.
 
 A function value is written in braces, a closure:
 
@@ -1959,7 +1978,7 @@ function. Inference proceeds left to right, and a few operations must know
 the type of their operand at the point they are written, because the type
 decides what they mean:
 
-- `x.count`, `x.slice(a, b)`, `x[i]`, `a ++ b`
+- `x.count`, `x.sliced(a, b)`, `x[i]`, `a ++ b`
 - `x.name`
 - `F64(x)`
 
@@ -2037,8 +2056,8 @@ Built into `Bytes` and arrays, and called on a value:
 | Function         | On                    | Result   | Does                                                        |
 | ---------------- | --------------------- | -------- | ----------------------------------------------------------- |
 | `x.count`        | `Bytes` or `[T]` | `Int64`  | the number of bytes or elements                             |
-| `x.slice(a, b)`  | `Bytes` or `[T]` | the same | a new sequence of elements `a` up to but not including `b`  |
-| `x[r]`           | `Bytes` or `[T]` | the same | with `r` a `Range<Int64>`: `x.slice(a, b)` for `a ..< b`, and `x.slice(a, b + 1)` for `a ... b`; a start of `Int64::min` is 0, and an end through `Int64::max` is `x.count`, so `x[a...]` is `x.slice(a, x.count)` and `x[..<b]` is `x.slice(0, b)` |
+| `x.sliced(a, b)`  | `Bytes` or `[T]` | the same | a new sequence of elements `a` up to but not including `b`; a `b` below zero counts from the end, `x.count + b` |
+| `x[r]`           | `Bytes` or `[T]` | the same | with `r` a `Range<Int64>`: `x.sliced(a, b)` for `a ..< b`, and `x.sliced(a, b + 1)` for `a ... b`; a start of `Int64::min` is 0, and an end through `Int64::max` is `x.count`, so `x[a...]` is `x.sliced(a, x.count)` and `x[..<b]` is `x.sliced(0, b)`; a `b` below zero counts from the end, so `x[a...-n]` is `x[a...x.count - n]` |
 | `xs.push(x)`     | `[T]`            | nothing  | adds `x` at the end of `xs`; also several, `xs.push(x, ...ys)` |
 | `xs.pop()`       | `[T]`            | `T`      | removes the last element of `xs` and returns it             |
 
@@ -2126,7 +2145,11 @@ order its keys were first set, `[T:]` a `Sequence<T>`, `Range<I>` a
 | `s.first`            | a property                      | `Element?`  | the first element, or `nil`                  |
 | `s.last`             | a property                      | `Element?`  | the last element, or `nil`                   |
 | `s.isEmpty`          | a property                      | `Bool`      | whether there is none                        |
-| `s.shift()` `s.shift(n)` | `Int64`, 1 if left out      | `[Element]` | every element but the first `n`; all of them if `n` is less than 1, none if there are no more than `n`; `s` is not changed |
+| `s.sliced(a, b)` `s[r]` | `Int64`s, a `Range<Int64>`  | `[Element]` | the elements at those places, as of an [array](#standard-library) |
+| `s.pushed(xs...)`    | `Element...`                    | `[Element]` | the elements and then `xs`                   |
+| `s.unshifted(xs...)` | `Element...`                    | `[Element]` | `xs` and then the elements                   |
+| `s.spliced(i, n, xs...)` | `Int64`, `Int64`, `Element...` | `[Element]` | the elements with `xs` in the place of the `n` from `i` |
+| `s.picked(using: r)` | a `Random`, the host's if left out | `Element?` | one of the elements, chosen at random; `nil` if there are none |
 | `s.zip(other)`       | `S`, `S:Sequence<U>`            | `[(Element, U)]` | each element with the one at the same place in `other`, as many as the shorter has |
 | `s.enumerated()`     |                                 | `[(offset:I64, element:Element)]` | each element with the number of those before it |
 | `s.toArray()`        |                                 | `[Element]` | every element                                |
@@ -2146,22 +2169,27 @@ which stops when either sequence ends, `every` and `some`, which stop at
 the first element that settles them, and `lazy`, which asks for nothing.
 
 A name in the past tense gives a new value; the same name in the present
-tense changes what it is asked of, in place. Arrays, `Bytes` and `Text`
-have functions of their own, and a sequence of `Equatable`, of
-`Joinable` or of `Comparable` elements more, from extensions of
+tense, a command, changes what it is asked of, in place, and is called only
+on a `var`. `map`, `filter`, `flatMap`, `zip` and `prefix` give a new value
+too. Arrays, `Bytes` and `Text` have functions of their own, and a sequence
+of `Equatable`, of `Joinable` or of `Comparable` elements more, from extensions of
 `Sequence` with [bounds](#traits):
 
 | Function                | Of                 | Result      | Is                                         |
 | ----------------------- | ------------------ | ----------- | ------------------------------------------ |
 | `s.reversed()` `s.sorted(by: f)` | `Bytes`, `Text`    | the same type | as for any sequence; a Text by characters  |
-| `s.reverse()` `s.sort(by: f)` | `[T]`, `Text`      |             | the same as `reversed` and `sorted`, in place |
+| `s.reverse()` `s.sort(by: f)` | `[T]`, `Bytes`, `Text` |             | the same as `reversed` and `sorted`, in place |
+| `s.slice(a, b)`         | `[T]`, `Bytes`, `Text` |         | leaves only the elements `sliced` gives, in place |
+| `xs.shift()`            | `[T]`              | `T`         | takes the first element out and gives it; traps if there is none |
+| `xs.pick(using: r)`     | `[T]`, a set, a map | `T?`       | takes the element that `picked` gives out  |
+| `s.trim()` `s.escape()` `s.unescape()` | `Bytes`, `Text` | nothing; a `Bool` of `unescape` | the same as `trimmed`, `escaped` and `unescaped`, in place; for the rest of a Text's see [Text.md](Text.md#changing-in-place) |
 | `s.sorted()`            | `Sequence<T>`, `T:Comparable` | `[T]`; `Bytes`, `Text` | the elements from the least up: `sorted(by: { $0 < $1 })` |
-| `s.sort()`              | `[T]`, `T:Comparable`; `Text` |      | the same, in place                         |
+| `s.sort()`              | `[T]`, `T:Comparable`; `Bytes`, `Text` |      | the same, in place                         |
 | `s.min` `s.max`         | `Sequence<T>`, `T:Comparable` | `T?` | the first of the least or the greatest elements; `nil` if there are none |
 | `s.splitted(separator: sep)` | `Bytes`, `Text`    | `[Bytes]`, `[Text]` | the pieces between each `sep`, one more than there are separators |
 | `xs.splitted(separator: x)` | `Sequence<T>`, `T:Equatable` | `[[T]]` | the pieces between each element equal to `x` |
 | `parts.joined(separator: sep)` | `Sequence<T>`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two |
-| `xs.splice(start, n, items...)` | `[T]`         | `[T]`       | takes `n` elements from `start` out, puts `items` in their place, in place, and gives those it took; traps as `xs.slice(start, start + n)` does |
+| `xs.splice(start, n, items...)` | `[T]`         | `[T]`       | takes `n` elements from `start` out, puts `items` in their place, in place, and gives those it took; traps as `xs.sliced(start, start + n)` does |
 | `xs.unshift(items...)`  | `[T]`              |             | puts `items` before the first element, in place |
 | `xs.indexOf(x)` `xs.lastIndexOf(x)` | `[T]`, `T:Equatable` | `Int64?` | the index of the first or the last element equal to `x`; `nil` if none is |
 | `xs.includes(x)`        | `[T]`, `T:Equatable` | `Bool`    | whether an element is equal to `x`         |
@@ -2195,7 +2223,7 @@ trait:
 | `l.filter(keep)` | `(Element):Bool`     | `Lazy<Element>` | the elements `keep` is `true` of          |
 | `l.prefix(n)`    | `Int64`              | `Lazy<Element>` | the first `n` elements                    |
 | `l.prefix(while: keep)` | `(Element):Bool` | `Lazy<Element>` | the elements before the first `false`  |
-| `l.shift()` `l.shift(n)` | `Int64`, 1 if left out | `Lazy<Element>` | every element but the first `n`     |
+| `l.sliced(a, b)` `l[r]` | `Int64`s, a `Range<Int64>` | `Lazy<Element>` | the elements at those places; it traps when one asked for is not there |
 | `l.zip(other)`   | `S`, `S:Sequence<U>` | `Lazy<(Element, U)>` | each element with one of `other`     |
 | `l.enumerated()` |                      | `Lazy<(offset:I64, element:Element)>` | each element with its place |
 | `l.lazy`         | a property           | `Lazy<Element>` | `l`                                       |
@@ -2252,8 +2280,8 @@ where `"` and a backtick are errors:
 | `s.isEmpty`                      | `Bool`       | whether it has none                             |
 | `s.codepoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count`, and `bytes`, a copy of its UTF-8 |
 | `s.bytes`                        | `Bytes`      | a copy of its UTF-8                             |
-| `s.escape()`                     | `Text`       | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\u{XXXX}` or `\u{XXXXXX}` in lower-case hex for other control characters and code points past U+007E |
-| `s.unescape()`                   | `Text?`      | the Text a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
+| `s.escaped()`                     | `Text`       | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\u{XXXX}` or `\u{XXXXXX}` in lower-case hex for other control characters and code points past U+007E |
+| `s.unescaped()`                   | `Text?`      | the Text a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
 | `s.encodeURIComponent()`         | `Text`       | as JavaScript's: letters, digits and `-_.!~*'()` as they are, other bytes of the UTF-8 `%` and two upper-case hex digits |
 | `s.decodeURIComponent()`         | `Text?`      | as JavaScript's: each `%` and two hex digits the byte they are; `nil` if a `%` lacks them or the bytes are not UTF-8 |
 | `s.concat(t)`, `s ++ t`          | `Text`       | `s` and then `t`                                |
@@ -2261,7 +2289,7 @@ where `"` and a backtick are errors:
 | `s.indexOf(t, from: n)` `s.lastIndexOf(t)` | `Int64?` | the place of the first `t` in `s`, at `n` or later if it is given, and of the last; `nil` if there is none |
 | `s.splitted(separator: t)`       | `[Text]`     | the pieces of `s` between each `t`, as whole characters |
 | `s[n]`                           | `Character`  | the character at place `n`, an `Int64`; counted from the end if it is below zero; traps unless `-s.count <= n < s.count` |
-| `s[r]`                           | `Text`       | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]` are as for an array |
+| `s[r]`                           | `Text`       | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]`, and a `b` below zero, are as for an array |
 | `c.codepoints` `c.bytes`         | as above     | of a `Character`                                |
 | `c.string`                       | `Text`       | the Text of the one `Character`                 |
 
@@ -2345,6 +2373,9 @@ each at most once, in the order they were first put in.
 | `s.push(x)`          | `Bool`    | puts `x` in; `true` if it was not there           |
 | `s.insert(x)`        | `Bool`    | the same as `s.push(x)`                           |
 | `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
+| `s.pushed(xs...)`    | `[T:]`    | a new set with `xs` in; also `s.inserted(xs...)`  |
+| `s.removed(x)`       | `[T:]`    | a new set without `x`                             |
+| `s.pick()`           | `T?`      | takes one out, chosen at random, and gives it     |
 | `s.union(t)`, `s \| t`, `s + t` | `[T:]` | a new set of the elements of either |
 | `s.intersection(t)`, `s & t` | `[T:]` | a new set of the elements of both          |
 | `s.difference(t)`, `s - t` | `[T:]` | a new set of the elements of `s` not in `t` |
@@ -2410,6 +2441,8 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
 | `m.count`          | `Int64`       | the number of keys                                          |
 | `m.has(k)`         | `Bool`        | whether `m` has the key                                     |
 | `m.remove(k)`      | `Bool`        | takes the key out; whether it was there                     |
+| `m.removed(k)`     | `[K:V]`       | a new map without the key                                   |
+| `m.pick()`         | `(key:K, value:V)?` | takes an entry out, chosen at random, and gives it    |
 | `m.keys()`         | `[K:]`   | a new set of the keys, in their order                       |
 | `m.values()`       | `[V]`    | a new array of the values, in the order of their keys       |
 | `m <\| n`, `m \|> n` | `[K:V]` | a new map of the entries of both; a key of both has the value of `n`, or of `m` |
@@ -2508,7 +2541,7 @@ here knows about UTF-8 or about upper and lower case.
 | `s.splitted(separator: sep)` | `[Bytes]` | the pieces of `s` between each `sep`              |
 | `s.lines()`             | `[Bytes]`      | the lines of `s`, without their line ends                   |
 | `parts.joined(separator: sep)` | `Bytes` | `parts` one after another with `sep` between them     |
-| `s.trim()`              | `Bytes`        | `s` without the white space at either end                   |
+| `s.trimmed()`              | `Bytes`        | `s` without the white space at either end                   |
 | `s.toBase64(urlsafe: u, padding: p)` | `Bytes` | `s` in base64; `-` and `_` for `+` and `/` if `u`, and padded with `=` if `p`; both `false` if left out |
 | `Bytes(base64: s)` `Bytes::fromBase64(s)` | `Bytes?` | the Bytes that `s` is the base64 of, in either alphabet, padded or not; `nil` if it is not base64 |
 | `s.toHex(uppercase: u)` | `Bytes` | `s` in hex, two digits to a byte, in upper case if `u`; `false` if left out |
@@ -2517,8 +2550,8 @@ here knows about UTF-8 or about upper and lower case.
 | `Bytes(percent: s)` `Bytes::fromPercent(s)` | `Bytes?` | the Bytes that `s` percent-encodes, each `%` and two hex digits the byte they are; `nil` if a `%` lacks its two digits |
 | `s.reversed()` `s.sorted(by: f)` | `Bytes` | the bytes the last first, or in the order `f` says |
 | `s.sorted()`            | `Bytes`        | the bytes from the least up                                 |
-| `s.escape()`            | `Bytes` | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\xNN` in lower-case hex for every other byte that is not |
-| `s.unescape()`          | `Bytes?` | the Bytes a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
+| `s.escaped()`            | `Bytes` | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\xNN` in lower-case hex for every other byte that is not |
+| `s.unescaped()`          | `Bytes?` | the Bytes a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
 | `s.toText()` `Text(s)`  | `Text`         | `s`, which must be ASCII: a byte past `~`, 0x7e, traps      |
 | `Int64::parse(s)` `Int64::parse(s, radix: r)` | `I64?` | the integer that `s`, a `Text` or `Bytes`, is, in decimal or after `0x`, `0o` or `0b`, or in base `r`; a function of `Int64`, not `Bytes` |
 | `U8::parse(s)` and each other integer type | that type, optional | the same, and `nil` too if the integer does not fit the type |
@@ -2667,7 +2700,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `Text` of a `.text`, while `.toText()` writes the value; `.string`,
   `json.object` and `sion.dictionary` are `.text` and `.dict` by their
   old names.
-  `.isNil`, `.kind`, `.count` and `.removing(key)` are for both.
+  `.isNil`, `.kind`, `.count` and `.removed(key)` are for both.
 - `+`, `-`, `*`, `/`, `%` and `**`, and `-` and `+` before a value, of
   numbers: of two `.int`s of a `SION` as of two `Int64`s, but in floats
   where those would trap, and of any other kind
@@ -2835,7 +2868,7 @@ is ends it in the host's own words.
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |
 | `x[i]`, `x[i] = v`            | not `-x.count <= i < x.count`: an `i` below zero counts from the end |
-| `x.slice(a, b)`, `x[a ..< b]` | not `0 <= a <= b <= x.count`                           |
+| `x.sliced(a, b)`, `x[a ..< b]` | not `0 <= a <= b <= x.count`, with `x.count` added to a `b` below zero |
 | `xs.splice(i, n, ys...)`      | not `0 <= i <= i + n <= xs.count`                      |
 | `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
 | `xs.pop()`                     | `xs` is empty                                          |

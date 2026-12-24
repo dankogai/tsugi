@@ -44,7 +44,7 @@ the compiler says `Text` of either. `Text` is the name that goes with
 gives one.
 
 ```typescript
-let shout(s:String):Text { s.upper() ++ "!" }
+let shout(s:String):Text { s.uppered() ++ "!" }
 
 let main() {
   let a:Text = "tsugi"
@@ -258,7 +258,7 @@ let main() {
 ```typescript
 let main() {
   say("0: ", Text(42) ++ "!")
-  say("1: ", Text("日本語".shift()))
+  say("1: ", "日本語"[1...])
   say("2: ", Text("naïve".filter { $0.bytes.count == 1 }))
   say("3: ", Text::fromUTF8('caf\xc3\xa9'))
   say("4: ", Text::fromUTF8('caf\xc3'))
@@ -283,11 +283,11 @@ let main() {
   Text. Of Bytes, that is only for ASCII: a byte past `~`, 0x7e,
   traps, as Bytes need not be UTF-8. `Text::fromUTF8(bytes)` makes a
   Text of any UTF-8, and gives `nil` for what is not;
-  [`bytes.escape()`](Bytes.md#escapes) makes any Bytes ASCII.
+  [`bytes.escaped()`](Bytes.md#escapes) makes any Bytes ASCII.
 - UTF-8 here is the strict kind: no code point in a longer form than it
   needs, no surrogate, nothing past U+10FFFF.
 - `Text(s)` of a Text is that Text, and of its characters, the
-  same. So `Text(s.shift())`, `Text(s.filter(keep))` and
+  same. So `Text(s.shuffled())`, `Text(s.filter(keep))` and
   `Text(s.lazy.map(f))` are how the functions of a sequence get back
   to a Text.
 - `a ++ b` joins two Texts, and only those: `"a" ++ 'b'` is an error.
@@ -321,7 +321,7 @@ let main() {
 - Two Texts are equal when their code points are the same ones. Nothing
   is normalized: `é` as one code point and `e` with an accent after it
   look alike and are not equal, but their
-  [`.normalize()`](#normalization-and-case) are.
+  [`.normalized()`](#normalization-and-case) are.
 - `<` orders by code point, which is the order of the UTF-8 bytes.
 - A Text is `Hashable`: a key of a [map](Dict.md), an element of a
   [set](Set.md).
@@ -390,7 +390,7 @@ let main() {
   let s = "tsugi 次"
   say("0: ", s.first)
   say("1: ", s.prefix(2))
-  say("2: ", Text(s.shift(6)))
+  say("2: ", s[6...])
   say("3: ", s.filter { $0.bytes.count > 1 })
   say("4: ", s.enumerated().prefix(2))
   var reversed = ""
@@ -462,6 +462,8 @@ let main() {
   [array](Array.md).
 - A range with [one end](Range.md#one-end) takes the rest: `s[n...]` is
   from place `n` on, and `s[..<n]` the first `n` characters.
+- An end below zero counts from the last place, as an index does:
+  `s[..< -1]` is all but the last character.
 - Finding a place means walking from the start: a character is as many
   bytes as it is. `s[n]` costs as much as `n` characters do, so a loop
   over `s[i]` for every `i` is slow where `for ch in s` is not. One from
@@ -476,21 +478,21 @@ let main() {
 let main() {
   let s = "e\u{301} ﬁ 가"
   say("0: ", s.codepoints.count)
-  say("1: ", s.normalize().codepoints.count)
-  say("2: ", s.normalize(form: .nfd).codepoints.count)
-  say("3: ", s.normalize(form: .nfkc))
+  say("1: ", s.normalized().codepoints.count)
+  say("2: ", s.normalized(form: .nfd).codepoints.count)
+  say("3: ", s.normalized(form: .nfkc))
   say("4: ", "é" == "e\u{301}")
-  say("5: ", "é".normalize() == "e\u{301}".normalize())
-  say("6: ", "㌀".normalize(form: .nfkc))
-  say("7: ", "Straße".upper())
-  say("8: ", "ΣΊΣΥΦΟΣ".lower())
-  say("9: ", "Straße".fold() == "STRASSE".fold())
-  say("10: ", "İstanbul".lower())
-  say("11: ", "İstanbul".lower(language: 'tr'))
-  say("12: ", "istanbul".upper(language: 'tr'))
-  say("13: ", "ǆemal’s ΌΣΟΣ ﬁle, they're 1st".title())
-  say("14: ", "élan vital".ucfirst())
-  say("15: ", "ÉLAN".lcfirst())
+  say("5: ", "é".normalized() == "e\u{301}".normalized())
+  say("6: ", "㌀".normalized(form: .nfkc))
+  say("7: ", "Straße".uppered())
+  say("8: ", "ΣΊΣΥΦΟΣ".lowered())
+  say("9: ", "Straße".folded() == "STRASSE".folded())
+  say("10: ", "İstanbul".lowered())
+  say("11: ", "İstanbul".lowered(language: 'tr'))
+  say("12: ", "istanbul".uppered(language: 'tr'))
+  say("13: ", "ǆemal’s ΌΣΟΣ ﬁle, they're 1st".titled())
+  say("14: ", "élan vital".ucfirsted())
+  say("15: ", "ÉLAN".lcfirsted())
   say("16: ", "e\u{301}x".graphemes)
 }
 ```
@@ -517,15 +519,15 @@ let main() {
 
 | Written                | Is                                                          |
 | ---------------------- | ----------------------------------------------------------- |
-| `s.normalize()`        | `s` in normal form C, its characters composed                |
-| `s.normalize(form: f)` | in the form `f`: `.nfc`, `.nfd`, `.nfkc` or `.nfkd`          |
-| `s.upper()`            | `s` in its upper case, by the full case mappings            |
-| `s.lower()`            | and in its lower                                            |
-| `s.fold()`             | and by the full case folding                                |
-| `s.title()`            | each word in title case: its first letter, the rest small   |
-| `s.ucfirst()`          | its first code point in title case, as Perl's `ucfirst`     |
-| `s.lcfirst()`          | its first code point in the lower case, as Perl's `lcfirst` |
-| `s.upper(language: l)` | in the language `l`: `'tr'`, `'az'` or `'lt'` change it; so with the others above |
+| `s.normalized()`        | `s` in normal form C, its characters composed                |
+| `s.normalized(form: f)` | in the form `f`: `.nfc`, `.nfd`, `.nfkc` or `.nfkd`          |
+| `s.uppered()`            | `s` in its upper case, by the full case mappings            |
+| `s.lowered()`            | and in its lower                                            |
+| `s.folded()`             | and by the full case folding                                |
+| `s.titled()`            | each word in title case: its first letter, the rest small   |
+| `s.ucfirsted()`          | its first code point in title case, as Perl's `ucfirst`     |
+| `s.lcfirsted()`          | its first code point in the lower case, as Perl's `lcfirst` |
+| `s.uppered(language: l)` | in the language `l`: `'tr'`, `'az'` or `'lt'` change it; so with the others above |
 | `s.graphemes`          | its characters, each a Text of its own, in an array         |
 
 - The forms are those of
@@ -541,7 +543,7 @@ let main() {
 - The case mappings are the full ones, of UnicodeData.txt and
   SpecialCasing.txt, which may make one code point more: `ß` is `SS` in
   capitals, `ﬁ` `FI`. The folding is the full one of CaseFolding.txt, so
-  `s.fold() == t.fold()` compares two Texts whatever their case,
+  `s.folded() == t.folded()` compares two Texts whatever their case,
   `Straße` and `STRASSE` too.
 - A capital sigma is a final `ς` in the lower case where a word ends, the
   context SpecialCasing.txt calls Final_Sigma: after a cased letter, and
@@ -573,13 +575,13 @@ let main() {
 
 ```typescript
 let main() {
-  say("0: ", `[${"\u{3000} 次 \u{a0}\n".trim()}]`)
-  say("1: ", `[${"  hello  ".trimStart()}]`)
-  say("2: ", `[${"  hello  ".trimEnd()}]`)
-  say("3: ", "7".padStart(3, with: "0"))
-  say("4: ", "abc".padEnd(7, with: "-="))
-  say("5: ", "次".padStart(3))
-  say("6: ", "🇯🇵".repeat(3))
+  say("0: ", `[${"\u{3000} 次 \u{a0}\n".trimmed()}]`)
+  say("1: ", `[${"  hello  ".trimmedStart()}]`)
+  say("2: ", `[${"  hello  ".trimmedEnd()}]`)
+  say("3: ", "7".paddedStart(3, with: "0"))
+  say("4: ", "abc".paddedEnd(7, with: "-="))
+  say("5: ", "次".paddedStart(3))
+  say("6: ", "🇯🇵".repeated(3))
   say("7: ", "naïve 👨‍👩‍👧".reversed())
 }
 ```
@@ -597,11 +599,11 @@ let main() {
 
 | Written                     | Is                                                       |
 | --------------------------- | -------------------------------------------------------- |
-| `s.trim()`                  | without the white space at either end                     |
-| `s.trimStart()` `s.trimEnd()` | without that at the start, or at the end               |
-| `s.padStart(n, with: f)`    | `n` characters long, the characters of `f` before it, over and over; `f` is a space unless it says |
-| `s.padEnd(n, with: f)`      | and after it                                             |
-| `s.repeat(n)`               | `s` `n` times over                                       |
+| `s.trimmed()`                  | without the white space at either end                     |
+| `s.trimmedStart()` `s.trimmedEnd()` | without that at the start, or at the end               |
+| `s.paddedStart(n, with: f)`    | `n` characters long, the characters of `f` before it, over and over; `f` is a space unless it says |
+| `s.paddedEnd(n, with: f)`      | and after it                                             |
+| `s.repeated(n)`               | `s` `n` times over                                       |
 | `s.reversed()`              | its characters the other way round                       |
 | `s.sorted(by: f)`           | its characters in the order `f` says                     |
 | `s.sorted()`                | its characters from the least up                         |
@@ -613,11 +615,10 @@ let main() {
 | `s.lastIndexOf(t)`          | the place of the last                                    |
 | `s.splitted(separator: sep)` | the pieces of `s` between each `sep`, a `[Text]`         |
 | `parts.joined(separator: sep)` | the Texts `parts` with `sep` between each two            |
-| `s.reverse()` `s.sort(by: f)` `s.sort()` | the same as `reversed` and `sorted`, changing `s` in place |
+| `s.sliced(a, b)`            | the characters at `a ..< b`, as `s[a ..< b]`             |
 
-- The names are JavaScript's. A name in the past tense gives a new
-  Text; the same name in the present tense changes `s` itself, as
-  [for any sequence](Sequence.md#in-order).
+- The names are JavaScript's, in the past tense, since each gives a new
+  Text and leaves `s` as it is.
 - White space is a character whose code points are all White_Space: the
   space, the tab, the line ends, the no-break space U+00A0, the
   ideographic space U+3000 and the rest. A space with an accent on it is
@@ -628,6 +629,45 @@ let main() {
 - `repeat` with a negative count traps.
 - `reversed` keeps each character whole: `é` keeps its accent, and a flag
   stays one flag. `sorted` compares characters as `<` does.
+
+## Changing in place
+
+The same name in the present tense, a command, changes the Text itself, as
+[for any sequence](Sequence.md#in-order), and so is called only on a `var`:
+
+```typescript
+let main() {
+  var s = "  hello  "
+  s.trim()
+  s.upper()
+  say("0: ", s)
+  s.reverse()
+  s.slice(0, 3)
+  s.padEnd(5, with: ".")
+  say("1: ", s, " ", s.lowered(), " ", s)
+}
+```
+
+```text
+0: HELLO
+1: OLL.. oll.. OLL..
+```
+
+| Changes `s`                                  | Gives a new Text                           |
+| -------------------------------------------- | ------------------------------------------ |
+| `s.trim()` `s.trimStart()` `s.trimEnd()`     | `trimmed` `trimmedStart` `trimmedEnd`      |
+| `s.padStart(n)` `s.padEnd(n)` `s.repeat(n)`  | `paddedStart` `paddedEnd` `repeated`       |
+| `s.upper()` `s.lower()` `s.title()` `s.fold()` | `uppered` `lowered` `titled` `folded`    |
+| `s.ucfirst()` `s.lcfirst()`                  | `ucfirsted` `lcfirsted`                    |
+| `s.normalize()`                              | `normalized`                               |
+| `s.slice(a, b)`                              | `sliced`, `s[a ..< b]`                     |
+| `s.reverse()` `s.sort()` `s.sort(by: f)`     | `reversed` `sorted`                        |
+| `s.escape()` `s.unescape()`                  | `escaped` `unescaped`                      |
+
+- Each takes what the other of its pair does. `s.unescape()` gives a
+  `Bool`: `false`, and `s` as it was, where `unescaped` gives `nil`.
+- On a `let`, or on what a call gives, a command is an error, which says
+  the other name: `` `trimmed` gives a new one ``.
 
 ## Searching
 
@@ -640,7 +680,7 @@ let main() {
   say("3: ", s.lastIndexOf("→"))
   say("4: ", s.splitted("→"))
   say("5: ", s.includes("e"), " ", s.bytes.find('e') != nil)
-  say("6: ", s.includes("é"), " ", s.normalize().includes("é"))
+  say("6: ", s.includes("é"), " ", s.normalized().includes("é"))
   if let i = s.indexOf(", ") { say("7: ", s[..<i]) }
 }
 ```
@@ -735,10 +775,10 @@ let main() {
 ```typescript
 let main() {
   let s = "tab\t\"quoted\" café 😀"
-  say("0: ", s.escape())
-  say("1: ", s.escape().unescape() == .some(s))
-  say("2: ", "\\u{6B21}\\u{1F600}".unescape())
-  say("3: ", "\\q".unescape())
+  say("0: ", s.escaped())
+  say("1: ", s.escaped().unescaped() == .some(s))
+  say("2: ", "\\u{6B21}\\u{1F600}".unescaped())
+  say("3: ", "\\q".unescaped())
   say("4: ", "café & 次".encodeURIComponent())
   say("5: ", "caf%C3%A9%20%26".decodeURIComponent())
   say("6: ", "%E6%AC".decodeURIComponent())
@@ -755,19 +795,19 @@ let main() {
 6: nil
 ```
 
-- `s.escape()` is `s` as a [literal](literals.md#texts-and-unicode) writes it,
+- `s.escaped()` is `s` as a [literal](literals.md#texts-and-unicode) writes it,
   without the quotes, in printable ASCII alone. `\n`, `\t`, `\r`, `\0`,
   `\\`, `\'` and `\"` stand for what they escape. Any other control
   character, and each code point past U+007E, is `\u{XXXX}` in four
   lower-case hex digits, or `\u{XXXXXX}` in six past U+FFFF. A `` ` ``
   and a `$` are left as they are, so what it gives is ready for `"..."`
   but not for a template.
-- `s.unescape()` is the Text that a literal with `s` between its quotes
+- `s.unescaped()` is the Text that a literal with `s` between its quotes
   would be, as a `Text?`: each escape a literal has is what it stands
   for, `` \` ``, `\$` and `\u{H}` of one to six hex digits in either case
   among them, and everything else is itself. A `\` that begins no escape,
   a `\u{...}` that is a surrogate or past U+10FFFF, and a `\` at the end
-  give `nil`. `s.escape().unescape()` is always `s`.
+  give `nil`. `s.escaped().unescaped()` is always `s`.
 - `s.encodeURIComponent()` and `s.decodeURIComponent()` are
   JavaScript's: the first keeps the letters, the digits and `-_.!~*'()`,
   and writes every other byte of the UTF-8 as `%` and two hex digits in

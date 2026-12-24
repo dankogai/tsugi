@@ -456,6 +456,10 @@ function diverge(): Type {
   return { k: "meta", id: metaCount++, div: true };
 }
 
+function samePos(a: Pos | undefined, b: Pos): boolean {
+  return a?.line === b.line && a.col === b.col;
+}
+
 function occurs(meta: Type, t: Type): boolean {
   t = prune(t);
   if (t === meta) return true;
@@ -4368,6 +4372,78 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     for (let i = 0; i < targs.length; i++) unify(targs[i], want.args[i]);
   }
 
+  // The same of a call of a function that gives a `ret`, whose arguments
+  // `es` are to be of the types `params`: `make(3)` where a `[U8]` is wanted
+  // is made at `U8`, if `make<T>(x:T)` gives a `[T]`. One that gives a `T`,
+  // or a `T?`, may be given the `T` or the optional that is wanted, so there
+  // what is wanted counts only if each argument that would say what `T` is has
+  // been written out, and would be what it is alone.
+  function wantedResult(
+    e: Expr,
+    ret: Type,
+    params: Type[],
+    es: Expr[],
+    hint: Type | undefined,
+  ) {
+    if (hint === undefined) return;
+    let want = opened(samePos(whole?.[0], e.pos) ? whole![1] : hint);
+    const inner = stripped(want);
+    // What has been looked at, as the value before the dot has, comes first.
+    es.forEach((a, i) => a.ty !== undefined && unify(params[i], a.ty));
+    improve();
+    const gives = stripped(ret);
+    if (gives.k !== "meta") {
+      if (
+        gives.k === inner.k &&
+        !(gives.k === "adt" && inner.k === "adt" && gives.name !== inner.name)
+      ) unify(gives, inner);
+      return;
+    }
+    if (inner.k === "meta" || inner.k === "unit") return;
+    // Less the optionals that the function itself makes.
+    for (
+      let n = depth(ret);
+      n > 0 && want.k === "adt" && depth(want) > 0;
+      n--
+    ) {
+      want = opened(want.args[0]);
+    }
+    let found = false;
+    let deep = false;
+    for (let i = 0; i < es.length; i++) {
+      if (!occurs(gives, params[i])) continue;
+      if (!writtenOut(es[i], want)) {
+        // A closure after one is held to it.
+        if (found && es[i].k === "lambda") continue;
+        return;
+      }
+      found = true;
+      deep = deep || asksWhole(es[i], want);
+    }
+    if (!found) return;
+    unify(gives, deep ? want : inner);
+  }
+
+  // Whether what is written as `e` says nothing of a type that could not be
+  // `want`, or be made of it: a literal, or a choice of it.
+  function writtenOut(e: Expr, want: Type): boolean {
+    if (e.ty !== undefined) return false;
+    if (e.k === "array") {
+      return e.elems.every((x) => !spreads(x) && writtenOut(x, want));
+    }
+    return numeral(e) || bigNumeral(e) || e.k === "bool" || e.k === "str" ||
+      isText(e) || asksWhole(e, want) || choiceWritten(e, stripped(want));
+  }
+
+  // Whether `e` is `nil` or a choice of `want` itself, which may be an
+  // optional, or is an array that has one.
+  function asksWhole(e: Expr, want: Type): boolean {
+    if (e.k === "array") return e.elems.some((x) => asksWhole(x, want));
+    return bareNil(e)
+      ? choiceOf(want, "nil") !== undefined
+      : choiceWritten(e, want);
+  }
+
   // Whether `e` is made of float literals alone, so that its type is
   // whichever float is wanted.
   // Set while the literal after a `-` is looked at.
@@ -5357,6 +5433,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
 
+  // Where what is looked at as the inside of an optional is, and the optional
+  // that is wanted of it: that of `id(nil)` in `let n:I64? = id(nil)`, and
+  // `I64?`.
+  let whole: [Pos, Type] | undefined = undefined;
+
   // The type of `e`, where a `want` is wanted, and the type it was found
   // to be. A `T` where a `T?` is wanted is put in `.some(...)`, and where a
   // `T??` is, in two: `let n:I64? = 1` is `let n:I64? = .some(1)`. A `nil`,
@@ -5369,7 +5450,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const t = expr(e, want);
       return [t, t];
     }
+    const was = whole;
+    whole = [e.pos, w];
     const t = opened(expr(e, stripped(w)));
+    whole = was;
     // What has no value, or does not come back, is left as it is.
     if (t.k === "meta" || t.k === "unit") return [t, t];
     let got: Type = t;
@@ -6213,7 +6297,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         fail(
           target.pos,
           "cannot tell which type `." + name + "` is of here: write `Type." +
-            name + "`",
+            name + "`" +
+            (name === "some"
+              ? ", as in `Option.some`"
+              : name === "ok" || name === "err"
+              ? ", as in `Result." + name + "`"
+              : ""),
         );
       }
     } else if (name !== "name") {
@@ -7237,6 +7326,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             skip,
           );
           if (f.names !== undefined) e.labels = undefined;
+          if (f.tparams.length > 0) {
+            wantedResult(e, subst(f.ret, env), params, e.args, hint);
+          }
           // One that an operator stands for is spoken of as the operator.
           const op = callee.k === "field" && callee.namePos === callee.pos
             ? operatorOf(callee.name)

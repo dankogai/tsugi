@@ -122,7 +122,8 @@ let main() {
 - Only what is written out is made one: a variable that holds a number
   is the number, and its choice is named, `.int(n)`. A date has no
   literal, and is `.date(d)`.
-- A `SION?` does not want a SION: `.some(1)` is written.
+- Where a `SION?` is wanted, so is a SION: `let s:SION? = 1` is
+  `.some(1)`. A `nil` there is that of the optional, no SION at all.
 - Between the brackets of `sion[key]` a key is an integer, a Text or a
   SION as it is written, and nothing is made of it: a key of another
   kind is named, `sion[SION.bool(true)]`.

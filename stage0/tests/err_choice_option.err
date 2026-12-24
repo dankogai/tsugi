@@ -1,0 +1,1 @@
+err_choice_option.tsugi:1:22: error: cannot tell which type `.some` is of here: write `Type.some`, as in `Option.some`

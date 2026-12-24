@@ -336,8 +336,9 @@ let main() {
 - Where the type has parameters, the literal is of the type they make
   the function take: `1.5` where a `Complex<F32>` is wanted is a
   `Float32`.
-- An optional of the type does not want the type: `let m:Money? = 3` is
-  an error, as `let n:I64? = 3` is, and `.some(3)` is written.
+- Where an optional of the type is wanted, so is the type:
+  `let m:Money? = 3` is `.some(3)`, as `let n:I64? = 3` is. A `nil` there
+  is that of the optional.
 - The functions are functions like any other, and
   `Money(integerLiteral: 1)` is `Money::fromIntegerLiteral(1)`, [as
   with any label](reference.md#structs).

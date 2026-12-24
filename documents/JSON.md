@@ -125,8 +125,8 @@ let main() {
 - Only what is written out is made one. `name` above is a variable that
   holds a Text, so its choice is named, `.text(name)`; the template
   beside it is written out, and needs none.
-- A `JSON?` does not want a JSON: `let j:JSON? = 1` is an error, and
-  `.some(1)` is written.
+- Where a `JSON?` is wanted, so is a JSON: `let j:JSON? = 1` is
+  `.some(1)`. A `nil` there is that of the optional, no JSON at all.
 - The compilers do this by calling `JSON::fromIntegerLiteral(7)` and
   the like, which [any type may
   have](literals.md#a-type-made-of-what-is-written-out).

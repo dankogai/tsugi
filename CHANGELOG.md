@@ -5,6 +5,28 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.5.3, not released yet
+
+### Changed
+
+- What is wanted of a call of a generic function says what is wanted of its
+  arguments, as it did for a struct: with `id<T>(x:T):T`, `let n:U8 = id(3)`
+  and `let n:I64? = id(nil)` were errors, and so was
+  `let p:Promise<I64?> = Promise::resolved(3)`. See the
+  [reference](documents/reference.md#type-inference).
+- Where the compiler cannot tell which type a `.some`, `.ok` or `.err` is of,
+  it names the one that is most often meant: `` write `Type.some`, as in
+  `Option.some` ``.
+
+### Fixed
+
+- A program that ends inside of a call or an array, `say(` or `[1,`, stopped the
+  compiler with `index out of range`. It is told `expected an expression, found
+  end of file`. The same in what a `World` evaluates ended the program that
+  evaluates it, and is an `.err` now.
+- The documents said that `let j:JSON? = 1` is an error. It has been
+  `.some(1)` since 0.4.3.
+
 ## 0.5.2, 2026-12-24
 
 ### Added

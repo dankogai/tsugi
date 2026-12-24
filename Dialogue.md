@@ -2689,3 +2689,12 @@ rejected and one of tsugi's may not, so what it gives is a `Result`.
 
 "Release 0.5.2", in the small hours of Christmas Eve: no program has to be
 changed for it.
+
+"Check what is left to do for 0.5.3" was the first time that programs were
+broken on purpose, by the thousand, to see whether the two compilers still
+said the same. They did, but for one thing: a file that ends after a `(` or a
+`,` stopped the one in tsugi, and had since a spread was given to it a week
+before. "Fix all four", then: that; a declared type that did not reach a `3` or
+a `nil` given to a generic function; three documents that still said an
+optional wants its `.some`; and a message that said `Type.some` to someone who
+does not know that the type is `Option`.

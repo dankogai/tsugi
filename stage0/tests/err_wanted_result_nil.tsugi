@@ -1,0 +1,3 @@
+// An `I64` is not `nil`, so what is wanted says nothing of it.
+let id<T>(x:T):T { x }
+let main() { let a:I64 = id(nil) }

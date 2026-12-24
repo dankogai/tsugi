@@ -1,0 +1,10 @@
+3 [3] [some(3)] [nil] nil some(3) some(1) nil
+2 nil some(4) some(nil)
+some(5) some(5) [some(5)] some(5) some(2)
+Gen(xs: [nil]) Gen(xs: [some(3)]) some(Gen(xs: [3])) Gen(xs: [some(3)])
+3.0 some(5)
+7
+[some(1.5)]
+true true 1 some(3)
+some(3) 3
+4.0

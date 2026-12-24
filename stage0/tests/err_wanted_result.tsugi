@@ -1,0 +1,3 @@
+// A number with no point is no float, whoever asks for one.
+let make<T>(x:T):[T] { [x] }
+let main() { let a:[F64] = make(3) }

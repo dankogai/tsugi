@@ -1,0 +1,1 @@
+err_wanted_result.tsugi:3:33: error: argument 1 of `make` must be Float64, found Int64

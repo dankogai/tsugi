@@ -1,0 +1,1 @@
+err_wanted_result_nil.tsugi:3:26: error: `a` is declared Int64 but initialized with Nil

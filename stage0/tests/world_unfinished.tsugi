@@ -1,0 +1,9 @@
+// What ends before it is done is an error of the World's, and the program
+// goes on.
+let main() {
+  var w = World()
+  for source in ['say(', 'say(1,', '[', '[1, 2,', '[1:', 'let x = f(', '(1,'] {
+    say(source, ' ', w.eval(String(source)))
+  }
+  say(w.eval(String('1 + 2')))
+}

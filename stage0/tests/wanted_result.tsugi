@@ -1,0 +1,63 @@
+// What is wanted of a call says what is written out in it.
+let id<T>(x:T):T { x }
+let make<T>(x:T):[T] { [x] }
+let first<T>(xs:[T]):T { xs[0] }
+let either<T>(a:T, b:T):T { if false { a } else { b } }
+let maybe<T>(x:T):T? { x }
+let after<T>(x:T, f:(T):T):T { f(x) }
+let before<T>(f:():T, x:T):T { f() }
+struct Gen<T> { .xs:[T] }
+extend Gen<T> {
+  let ::(one:T):Self { Gen(xs: [one]) }
+  let ::(any:T, ok:Bool):Self? { if ok { Gen(xs: [any]) } else { nil } }
+  let ::of(x:T):Gen<T> { Gen(xs: [x]) }
+}
+union Color { .red, .green }
+let show(x:U8) { say(x) }
+let given():[F32?] { make(1.5) }
+
+async let main() {
+  let a:U8 = id(3)
+  let b:[U8] = make(3)
+  let c:[I64?] = make(3)
+  let d:[I64?] = make(nil)
+  let e:I64? = id(nil)
+  let f:I64? = id(3)
+  let g:U8? = first([1, 2])
+  let h:F32? = first([nil, 1.5])
+  let i:U8 = either(1, 2)
+  let j:U8? = either(1, nil)
+  let k:U8? = maybe(4)
+  let l:U8?? = maybe(nil)
+  say(a, ' ', b, ' ', c, ' ', d, ' ', e, ' ', f, ' ', g, ' ', h)
+  say(i, ' ', j, ' ', k, ' ', l)
+  // A variable is of the type it has, and an optional may be given.
+  let n = 5
+  let o:I64? = n
+  let p:I64? = id(o)
+  let q:I64? = id(n)
+  let r:[I64?] = make(n)
+  let s:I64? = either(1, o)
+  let t:I64? = either(n, 2)
+  say(p, ' ', q, ' ', r, ' ', s, ' ', t)
+  let u:Gen<I64?> = Gen(one: nil)
+  let v:Gen<I64?> = Gen(one: 3)
+  let w:Gen<U8>? = Gen(any: 3, ok: true)
+  let x:Gen<U8?> = Gen::of(3)
+  say(u, ' ', v, ' ', w, ' ', x)
+  let y:F32 = after(1.5) { $0 + $0 }
+  let z:I64? = before({ o }, 3)
+  say(y, ' ', z)
+  show(id(7))
+  say(given())
+  let c1:Color = id(.green)
+  let c2:Color? = id(.red)
+  let c3:[Color?] = make(.red)
+  let c4:I64? = id(.some(3))
+  say(c1 == .green, ' ', c2 == .red, ' ', c3.count, ' ', c4)
+  let p1:Promise<I64?> = Promise::resolved(3)
+  let p2:Promise<U8> = Promise::resolved(3)
+  say(await p1, ' ', await p2)
+  let total:F32 = [1.5, 2.5].map { F32($0) }.reduce(0.0) { $0 + $1 }
+  say(total)
+}

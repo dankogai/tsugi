@@ -1,0 +1,18 @@
+// The value before the dot says what its type is, and what is wanted the rest.
+struct Box<T> { .x:T }
+extend Box<T> {
+  let .same():Box<T> { self }
+  let .with(y:T):Box<T> { Box(x: y) }
+  let .got():T { .x }
+  let .to<U>(u:U):Box<U> { Box(x: u) }
+}
+let main() {
+  let b:Box<U8> = Box(x: 3)
+  let c:Box<U8> = b.with(4)
+  let d:Box<I64?> = b.to(nil)
+  let e:U8? = b.got()
+  let f:Box<F32> = b.to(1.5)
+  let g:Box<U8>? = b.same()
+  let h:[I64?] = [1, 2].map { if $0 == 1 { nil } else { $0 } }
+  say(c, ' ', d, ' ', e, ' ', f, ' ', g, ' ', h)
+}

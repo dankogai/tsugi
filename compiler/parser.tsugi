@@ -3692,7 +3692,7 @@ extend Parser {
       .toks = .toks.slice(0, .i) ++ [dots, dot] ++
         .toks.slice(.i + 1, .toks.count)
     }
-    let next = .peek(1)
+    let next = if .tok().kind == .eof { .tok() } else { .peek(1) }
     let alone = next.kind == .op && ast.has([')', ']', ','], next.text)
     if !.isOp('...') || alone { return .expr() }
     let t = .next()

@@ -1,0 +1,13 @@
+// What a literal makes of itself where a call is wanted to give a JSON, a
+// Byte or a BigInt.
+let id<T>(x:T):T { x }
+let main() {
+  let a:U8 = id(3)
+  let j:JSON = id(3)
+  let k:JSON? = id(nil)
+  let l:[JSON] = [id(3), id([1, 2])]
+  let m:Byte = id('a')
+  let n:BigInt = id(3)
+  let o:Bytes = id('abc')
+  say(a, ' ', j, ' ', k, ' ', l, ' ', m, ' ', n, ' ', o)
+}

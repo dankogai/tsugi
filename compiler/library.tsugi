@@ -8005,7 +8005,7 @@ prefix) {
       .toks = .toks.slice(0, .i) ++ [dots, dot] ++
         .toks.slice(.i + 1, .toks.count)
     }
-    let next = .peek(1)
+    let next = if .tok().kind == .eof { .tok() } else { .peek(1) }
     let alone = next.kind == .op && ast.has([\')\', \']\', \',\'], next.text)
     if !.isOp(\'...\') || alone { return .expr() }
     let t = .next()
@@ -9953,6 +9953,8 @@ let matchSteps = 100000
 
 // Set while the literal after a `-` is looked at.
 var negated = false
+
+let samePos(a:ast.Pos, b:ast.Pos):Bool { a.line == b.line && a.col == b.col }
 
 let occurs(meta:ast.Meta, t:ast.Type):Bool {
   match ast.prune(t) {
@@ -14168,6 +14170,10 @@ struct Checker {
   // where that asks what type it is, this one. By the parameter\'s type,
   // which is open.
   .leanings:[(ast.Type, ast.Type)] = [],
+  // Where what is looked at as the inside of an optional is, and the
+  // optional that is wanted of it: that of `id(nil)` in
+  // `let n:I64? = id(nil)`, and `I64?`.
+  .whole:(ast.Pos, ast.Type)? = nil,
   // The choices `.name(x)` that an `await` was written after, in a function
   // of a type, by the names that awaits.tsugi gave them.
   .dots:[Bytes:ast.Expr] = [:],
@@ -14688,7 +14694,10 @@ extend Checker {
       let t = .expr(var e, .some(want), false)
       return (t, t)
     }
+    let was = .whole
+    .whole = .some((e.pos, w))
     let t = ast.opened(.expr(var e, .some(stripped(w)), false))
+    .whole = was
     // What has no value, or does not come back, is left as it is.
     if ast.kind(t) == \'meta\' || ast.kind(t) == \'unit\' { return (t, t) }
     var got = t
@@ -16188,7 +16197,14 @@ e) {
             ast.fail(
               target.pos,
               \'cannot tell which type `.\' ++ name ++
-                \'` is of here: write `Type.\' ++ name ++ \'`\',
+                \'` is of here: write `Type.\' ++ name ++ \'`\' ++
+                (if name == \'some\' {
+                  \', as in `Option.some`\'
+                } else if name == \'ok\' || name == \'err\' {
+                  \', as in `Result.\' ++ name ++ \'`\'
+                } else {
+                  \'\'
+                }),
             )
           }
         } else if name != \'name\' {
@@ -16243,6 +16259,93 @@ e) {
       if .choiceWritten(s, whole) { return true }
     }
     false
+  }
+
+  // As `wantedArgs`, of a call of a function that gives a `ret`, whose
+  // arguments `es` are to be of the types `params`: `make(3)` where a `[U8]`
+  // is wanted is made at `U8`, if `make<T>(x:T)` gives a `[T]`. One that
+  // gives a `T`, or a `T?`, may be given the `T` or the optional that is
+  // wanted, so there what is wanted counts only if each argument that would
+  // say what `T` is has been written out, and would be what it is alone.
+  var .wantedResult(
+    e:ast.Expr,
+    ret:ast.Type,
+    params:[ast.Type],
+    es:[ast.Expr],
+    hint:ast.Type?,
+  ) {
+    if !present(hint) { return }
+    var want = ast.opened(hint ?? ast.Type.unitTy)
+    if let known = .whole {
+      if samePos(known.0, e.pos) { want = ast.opened(known.1) }
+    }
+    let inner = stripped(want)
+    // What has been looked at, as the value before the dot has, comes first.
+    for i in 0 ..< es.count {
+      if let known = es[i].ty { unify(params[i], known) }
+    }
+    .improve()
+    let gives = stripped(ret)
+    let meta = match gives {
+      .metaTy(m) => m,
+      _ => {
+        let same = match (gives, inner) {
+          (.adtTy(a, _, _), .adtTy(b, _, _)) => a == b,
+          _ => ast.kind(gives) == ast.kind(inner),
+        }
+        if same { unify(gives, inner) }
+        return
+      }
+    }
+    if ast.kind(inner) == \'meta\' || ast.kind(inner) == \'unit\' { return }
+    // Less the optionals that the function itself makes.
+    for _ in 0 ..< depth(ret) {
+      if let less = optionOf(want) { want = ast.opened(less) }
+    }
+    var found = false
+    var deep = false
+    for i in 0 ..< es.count {
+      if !occurs(meta, params[i]) { continue }
+      if !.writtenOut(es[i], want) {
+        // A closure after one is held to it.
+        if let .lambdaExpr = es[i].node { if found { continue } }
+        return
+      }
+      found = true
+      deep = deep || .asksWhole(es[i], want)
+    }
+    if !found { return }
+    unify(gives, if deep { want } else { inner })
+  }
+
+  // Whether what is written as `e` says nothing of a type that could not be
+  // `want`, or be made of it: a literal, or a choice of it.
+  let .writtenOut(e:ast.Expr, want:ast.Type):Bool {
+    if present(e.ty) { return false }
+    match e.node {
+      .arrayExpr(elems) => {
+        for x in elems {
+          if ast.spreads(x) || !.writtenOut(x, want) { return false }
+        }
+        return true
+      }
+      .boolExpr => return true,
+      .strExpr => return true,
+      _ => {}
+    }
+    numeral(e) || bigNumeral(e) || isText(e) || .asksWhole(e, want) ||
+      .choiceWritten(e, .some(stripped(want)))
+  }
+
+  // Whether `e` is `nil` or a choice of `want` itself, which may be an
+  // optional, or is an array that has one.
+  let .asksWhole(e:ast.Expr, want:ast.Type):Bool {
+    if let .arrayExpr(elems) = e.node {
+      for x in elems { if .asksWhole(x, want) { return true } }
+      return false
+    }
+    if ast.bareNil(e) { return present(.choiceOf(.some(want), \'nil\')) }
+    .choiceWritten(e, .some(want))
   }
 
   // Puts what `e` comes to in `.some(...)`: `e`, which has been checked,
@@ -16804,7 +16907,7 @@ e) {
             _ => {}
           }
         }
-        .call(var e, callee, args, reads)
+        .call(var e, callee, args, reads, hint)
       }
       .calleeExpr => {
         // `$` is the function it is written in: the closure, or else the
@@ -18001,7 +18104,7 @@ a
         node: .fieldExpr(e: base, name: name, namePos: namePos),
       )
       e.node = .callExpr(callee: callee, args: [], reads: true)
-      return .call(var e, callee, [], true)
+      return .call(var e, callee, [], true, hint)
     }
     let n = .methodArity(t, name)
     if n >= 0 && !.hasField(t, name) {
@@ -18179,6 +18282,7 @@ a
     written:ast.Expr,
     given:[ast.Expr],
     reads:Bool,
+    hint:ast.Type?,
     folded:Bool = false,
   ):ast.Type {
     var name = .global(written)
@@ -18237,7 +18341,7 @@ a
             args: rest,
             labels: labels.slice(1, labels.count),
           )
-          return .call(var e, callee, rest, false)
+          return .call(var e, callee, rest, false, hint)
         }
       }
     }
@@ -18290,7 +18394,7 @@ a
         ))
       }
       e.node = .callExpr(callee: written, args: [all])
-      return .call(var e, written, [all], reads, true)
+      return .call(var e, written, [all], reads, hint, true)
     }
     // Set when the call is `Type::name(...)` on a type parameter.
     var selfTy:ast.Type? = nil
@@ -18542,6 +18646,9 @@ a
         labels,
         skip,
       )
+      if f.tparams.count > 0 {
+        .wantedResult(e, ast.subst(f.ret, env), params, given, hint)
+      }
       // One that an operator stands for is spoken of as the operator.
       let what = if let op = operator {
         \'operand of `\' ++ op ++ \'`\'
@@ -21679,7 +21786,7 @@ os),
             node: .fieldExpr(e: base, name: name ++ \'=\', namePos: namePos),
           )
           e.node = .callExpr(callee: callee, args: [value], reads: true)
-          .call(var e, callee, [value], true)
+          .call(var e, callee, [value], true, nil)
           return .unitTy
         }
         if (isFloat(t) && ast.has(floatParts, name)) ||

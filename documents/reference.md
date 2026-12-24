@@ -1954,9 +1954,20 @@ is a type parameter not yet settled waits for an argument after it that
 is of that same parameter and is no such literal, and takes its type:
 with `span<T>(a:T, b:T)`, `span(1, U8(5))` is of `U8`, and `same('t', b)`
 of `Byte` where `b` is one. Only an argument of the parameter itself is
-waited for, not one of `[T]` or `(T):T`. With no such argument the
-literal is what it is alone: `after('a')` is of `Bytes`, and
-`after(Byte('a'))` of `Byte`.
+waited for, not one of `[T]` or `(T):T`. With no such argument, and nothing
+wanted of the call, the literal is what it is alone: `after('a')` is of
+`Bytes`, and `after(Byte('a'))` of `Byte`.
+
+What is wanted of a call of a generic function says what is wanted of its
+arguments. With `make<T>(x:T):[T]`, `let xs:[U8] = make(3)` makes the `3` a
+`U8`, and `let xs:[I64?] = make(n)` puts an `n` of `I64` in `.some(...)`. It is
+the same with a constructor and with `Promise::resolved(x)`. A function that
+gives a `T` or a `T?`, as `id<T>(x:T):T` does, takes what is wanted only for
+what is written out, a literal, `nil`, a choice `.name` or an array of those:
+`let n:U8 = id(3)` and `let n:I64? = id(nil)`. If any other argument says what
+`T` is, that is what it is, except that a closure after a literal is held to
+the literal. What is wanted does not reach through an `await`, a `try` or a
+call inside of the call.
 
 A closure called where it is written takes the types of its parameters from
 what it is given: `{ x in x * x }(2.5)` is of `Float64`, and of `BigInt` with

@@ -15,7 +15,7 @@ let nth<T>(xs:[T], n:I64):T { xs[n] }
 
 let cases:[():Unit] = [
   { say([1, 2][zero(1) + 2]) },
-  { say('ab'[zero(1) - 1]) },
+  { say('ab'[zero(1) - 3]) },
   {
     var xs = [1]
     xs[zero(1) + 1] = 2

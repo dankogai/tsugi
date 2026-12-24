@@ -251,11 +251,12 @@ let main() {
   then decimal digits, or `0x`, `0o` or `0b` and digits of that base.
   Anything else **traps**, as a number that does not fit does: white
   space, an empty text, `"42 apples"`, `U8("256")`.
-- `Int64::parse(s)` reads the same of `s`, a `Bytes`, as an `I64?`, and
-  gives `nil` where `I64(s)` traps: it is the one for text that may not
-  be a number. Every integer type has its own, `U8::parse(s)` a `U8?`
-  and so on, which is `nil` too for a number that does not fit the type.
-  `I64::parse` is the same function by the short name.
+- `Int64::parse(s)` reads the same of `s`, a `Text` or `Bytes`, as an
+  `I64?`, and gives `nil` where `I64(s)` traps: it is the one for text
+  that may not be a number. Every integer type has its own,
+  `U8::parse(s)` a `U8?` and so on, which is `nil` too for a number that
+  does not fit the type. `I64::parse` is the same function by the short
+  name.
 - `I64(b)` of a [`Bool`](Bool.md#a-bit) is 0 or 1.
 
 ## In other bases
@@ -272,6 +273,8 @@ let main() {
   say("7: ", 255.toText(radix: 2, prefix: true))
   say("8: ", 42.toText(sign: true))
   say("9: ", U8(42).hex)
+  say("10: ", I64::parse("ff", radix: 16), " ", I64::parse("12", radix: 2))
+  say("11: ", U8::parse("0xff", radix: 16), " ", U8::parse("100", radix: 16))
 }
 ```
 
@@ -286,6 +289,8 @@ let main() {
 7: 0b11111111
 8: +42
 9: 0x2a
+10: some(255) nil
+11: some(255) nil
 ```
 
 `n.toText(radix: r, sign: s, prefix: p)` writes `n` in base `r`, from 2 to
@@ -303,8 +308,10 @@ the others `false`. `42.toText(sign: true)` is `+42`.
   `0x2a`.
 - What these three write is read back: `I64(n.hex)`, `I64(n.oct)` and
   `I64(n.bin)` are `n`, and [`Int64::parse`](#to-and-from-other-types)
-  reads them too. The digits of another base alone are not.
-- A radix outside 2 to 36 traps.
+  reads them too. The digits of another base alone are not: they are read
+  by `Int64::parse(s, radix: r)`, and of every integer type by its own. A
+  `0x`, `0o` or `0b` may be before the digits if `r` is what it says.
+- A radix outside 2 to 36 traps, of either.
 
 ## Other sizes
 
@@ -622,6 +629,6 @@ tells whether an integer is prime.
 | `x.abs()`        | `x` is the least of a signed type                      |
 | `I64(x)`, `U8(x)` and the others | `x` does not fit the type, or is `nan` |
 | `I64(text)`, `U8(text)` and the others | the text is not an integer of the type |
-| `n.toText(radix: r)` | `r` is not from 2 to 36                              |
+| `n.toText(radix: r)`, `I64::parse(s, radix: r)` | `r` is not from 2 to 36 |
 
 `&+`, `&-` and `&*`, the shifts and the bitwise operators never trap.

@@ -28,7 +28,7 @@ trap/main.tsugi line 53: the number does not fit in Int8
 trap/main.tsugi line 54: division by zero
 trap/main.tsugi line 55: the text is not an integer that fits the type
 trap/main.tsugi line 56: integer overflow
-trap/main.tsugi line 57: text(radix:) takes 2 to 36
+trap/main.tsugi line 57: a radix is from 2 to 36
 trap/main.tsugi line 58: index out of range
 trap/main.tsugi line 59: a stride by 0 goes nowhere
 trap/main.tsugi line 60: integer overflow

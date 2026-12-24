@@ -108,6 +108,8 @@ let main() {
   let wait = [Signal.red: 30, .yellow: 5]
   say("4: ", wait[.yellow])
   say("5: ", [Signal.green, .red])
+  say("6: ", Signal::all)
+  say("7: ", Signal::parse("green"), " ", Signal::parse("blue"))
 }
 ```
 
@@ -118,6 +120,8 @@ let main() {
 3: true
 4: some(5)
 5: [green, red]
+6: [red, yellow, green]
+7: some(green) nil
 ```
 
 | Trait        | For an `enum`                                   |
@@ -126,6 +130,11 @@ let main() {
 | `Comparable` | in the order the choices are written            |
 | `Hashable`   | so it can be the key of a map                   |
 | `Textable`   | the choice's name, without the dot              |
+
+`Signal::all` is an array of every choice, in the order written, and
+`Signal::parse(text)` the choice that `toText()` writes so, a `Signal?`, of
+a `Text` or `Bytes`. An `enum` that is given an `all` or a `parse` of its own
+has that one instead.
 
 It is otherwise a union like any other: made as `Signal.red` or `.red`,
 taken apart with `match`, and extended with functions of its own. Since

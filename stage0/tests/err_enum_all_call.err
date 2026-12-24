@@ -1,0 +1,1 @@
+err_enum_all_call.tsugi:2:8: error: `all` is a property: read it without `()`

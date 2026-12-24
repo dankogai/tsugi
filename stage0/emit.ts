@@ -59,6 +59,9 @@ import {
 
 type Env = Map<string, Type>;
 
+// Why an index that no element is at stops the program.
+const OUTSIDE = "index out of range";
+
 // One wasm function still to be emitted: an instance of a top-level
 // function, or a lambda lifted out of one.
 type Work = {
@@ -1047,6 +1050,18 @@ export function emit(program: Program, info: Info): string {
   // out on first use, named like `$Bytes.concat` or `$Array<Int64>.get`.
   const helpers = new Map<string, string>();
 
+  // Makes the local `k` a place among `n` elements, an i64: one below zero
+  // counts from the end, and any other outside of them traps at `at`. The
+  // sum is here, and not in a function, as a call that comes back would
+  // have every loop that indexes keep what it holds out of its way.
+  function placed(k: string, n: string, at: string): string {
+    const i = "(local.get " + k + ")";
+    const beyond = "(if (i64.ge_u " + i + " " + n + ") (then ";
+    return beyond + "(local.set " + k + " (i64.add " + i + " " + n + ")) " +
+      beyond + "(call $%rt.trap (i32.const " + text(OUTSIDE) + ") " + at +
+      ") (unreachable)))))";
+  }
+
   function helper(t: Type, op: string): string {
     t = opened(t);
     const h = heapType(t);
@@ -1094,6 +1109,8 @@ export function emit(program: Program, info: Info): string {
     const trap = (why: string) =>
       " (then (call $%rt.trap (i32.const " + text(why) +
       ") (local.get $at)) (unreachable)))";
+    const inside = (n: string) =>
+      placed("$i", "(i64.extend_i32_u " + n + ")", "(local.get $at)");
     const given = " (param $at i32)";
     if (op === "sure") {
       // Only an optional: the `.some` that it has to be.
@@ -1110,8 +1127,7 @@ export function emit(program: Program, info: Info): string {
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $i i64) (param $v " +
           passed + ")" + given,
-        "(if (i64.ge_u (local.get $i) (i64.extend_i32_u " + size(a) +
-          "))" + trap("index out of range"),
+        inside(size(a)),
         "(array.set " + d + " " + data(a) + " (i32.wrap_i64 (local.get $i)) " +
           keep("(local.get $v)") + "))",
       );
@@ -1126,8 +1142,7 @@ export function emit(program: Program, info: Info): string {
         "(func " + name + " (param $a " + ref + ") (param $i i64)" + given +
           " (result (ref " + he + "))",
         "(local $v (ref null " + he + "))",
-        "(if (i64.ge_u (local.get $i) (i64.extend_i32_u " + size(a) +
-          "))" + trap("index out of range"),
+        inside(size(a)),
       );
       lines.push(
         "(local.set $v " + at(a, "(i32.wrap_i64 (local.get $i))") + ")",
@@ -1142,8 +1157,7 @@ export function emit(program: Program, info: Info): string {
         "(func " + name + " (param $a " + ref + ") (param $i i64)" + given +
           " (result " +
           (t.k === "array" ? valType(t.elem) : "i64") + ")",
-        "(if (i64.ge_u (local.get $i) (i64.extend_i32_u " + size(a) +
-          "))" + trap("index out of range"),
+        inside(size(a)),
         valueAt(a, "(i32.wrap_i64 (local.get $i))") + ")",
       );
     } else if (op === "slice") {
@@ -1921,6 +1935,11 @@ export function emit(program: Program, info: Info): string {
         cowHelper(t, "copy") + " " + v + ")) (else " + v + ")))";
     }
 
+    // The same as `placed`, of `n` elements, an i32, for what is at `pos`.
+    function inside(k: string, n: string, pos: Pos): string {
+      return placed(k, "(i64.extend_i32_u " + n + ")", at(pos));
+    }
+
     // What `$T.uniqueAt` does, where it is: the element at `i` of `from`,
     // an array `t`, made one that nothing else holds, a copy of it put in
     // its place if need be.
@@ -1936,10 +1955,9 @@ export function emit(program: Program, info: Info): string {
       const n = "(i32.wrap_i64 (local.get " + k + "))";
       const data = "(struct.get " + h + " 0 " + arr + ")";
       return "(block (result (ref " + he + ")) (local.set " + c + " " + from +
-        ") (local.set " + k + " " + i + ") (if (i64.ge_u (local.get " + k +
-        ") (i64.extend_i32_u (struct.get " + h + " 1 " + arr +
-        "))) (then (call $%rt.trap (i32.const " + text("index out of range") +
-        ")" + at(pos) + ") (unreachable))) (local.set " + v + " (array.get " +
+        ") (local.set " + k + " " + i + ") " +
+        inside(k, "(struct.get " + h + " 1 " + arr + ")", pos) +
+        " (local.set " + v + " (array.get " +
         h + ".data " + data + " " + n + ")) (if (i32.and (struct.get " + he +
         " " + flagField(e) + " " + val + ") (i32.const -65535)) (then " +
         "(local.set " + v + " (call " + cowHelper(e, "copy") + " " + val +
@@ -2302,9 +2320,7 @@ export function emit(program: Program, info: Info): string {
         : "(i64.extend_i32_u (array.get_u " + h + " " + arr + " " + n + "))";
       const out = t.k === "array" ? valType(t.elem) : "i64";
       return "(block (result " + out + ") (local.set " + c + " " + from +
-        ") (local.set " + k + " " + i + ") (if (i64.ge_u (local.get " + k +
-        ") (i64.extend_i32_u " + size + ")) (then (call $%rt.trap (i32.const " +
-        text("index out of range") + ")" + at(pos) + ") (unreachable))) " +
+        ") (local.set " + k + " " + i + ") " + inside(k, size, pos) + " " +
         elem + ")";
     }
 
@@ -2326,10 +2342,9 @@ export function emit(program: Program, info: Info): string {
       const arr = get(c, t);
       const h = heapType(t);
       return "(block (local.set " + c + " " + to + ") (local.set " + k + " " +
-        i + ") (local.set " + x + " " + v + ") (if (i64.ge_u (local.get " +
-        k + ") (i64.extend_i32_u (struct.get " + h + " 1 " + arr +
-        "))) (then (call $%rt.trap (i32.const " + text("index out of range") +
-        ")" + at(pos) + ") (unreachable))) (array.set " + h +
+        i + ") (local.set " + x + " " + v + ") " +
+        inside(k, "(struct.get " + h + " 1 " + arr + ")", pos) +
+        " (array.set " + h +
         ".data (struct.get " + h + " 0 " + arr + ") (i32.wrap_i64 (local.get " +
         k + ")) " + storeElem(elem, get(x, elem)) + "))";
     }
@@ -3523,6 +3538,25 @@ export function emit(program: Program, info: Info): string {
             "(br_if " + next + " (i32.ne " + get(v, t) + " (i32.const " +
             (p.value ? 1 : 0) + ")))",
           ];
+        case "or": {
+          // The first that fits goes on; the last, if it does not, is what
+          // says so. The locals of the names are the same in each.
+          const found = label("found");
+          const from = locals.length;
+          const out = p.args.map((a, n) => {
+            const last = n === p.args.length - 1;
+            const on = last ? next : label("next");
+            const made = locals.length;
+            const test = pattern(a, v, t, on).join(" ");
+            const before = locals.slice(from, made);
+            const fresh = locals.slice(made).filter((l) => !before.includes(l));
+            locals.splice(made, locals.length, ...fresh);
+            return last
+              ? test
+              : "(block " + on + " " + test + " (br " + found + "))";
+          });
+          return ["(block " + found + " " + out.join(" ") + ")"];
+        }
         case "record":
           throw new Error("a struct's pattern is not checked");
         case "tuple": {

@@ -473,6 +473,9 @@ extend Rewriter {
       .tuplePat(args) => {
         for a in args { .binds(a) }
       }
+      .orPat(args) => {
+        for a in args { .binds(a) }
+      }
       .recordPat(args: args) => {
         for a in args { .binds(a) }
       }

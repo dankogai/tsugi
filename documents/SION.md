@@ -236,7 +236,8 @@ key as SION writes it, `.notSubscriptable` and
 
 `sion[key] = value` and `sion[i] = value` assign, to a `var`.
 
-- An array grows to hold index `i`, with `nil` before it.
+- An array grows to hold index `i`, with `nil` before it. `sion[-1]` is
+  its last value, and one before its first is not assigned to.
 - A dictionary gets the key if it has none; `sion[i] = value` of a
   dictionary sets the key `i`.
 - What is `nil`, or the `.error` of a value that was not there, becomes

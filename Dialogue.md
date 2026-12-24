@@ -2698,3 +2698,19 @@ before. "Fix all four", then: that; a declared type that did not reach a `3` or
 a `nil` given to a generic function; three documents that still said an
 optional wants its `.some`; and a message that said `Type.some` to someone who
 does not know that the type is `Option`.
+
+"Any more missing feature before 0.5.3?" So ninety small programs were written
+as someone new to the language would write them, and what they stumbled over
+was kept: an arm for two choices had to be written twice, an `enum` could not
+say what its choices are, `last` and `isEmpty` were there for some sequences
+and not for others, the oldest of some people took a `reduce`, and digits in
+base 16 could be written but not read. "Build all five", and while that was
+being done: "Give `.isEmpty` and `.last` for all `Sequence`" and "`xs[-1]` is
+`xs[xs.count - 1]`".
+
+The index from the end was the smallest to say and the dearest to have. It is
+looked at only when the ordinary check has failed, and still the first way of
+doing it made a program that does nothing but index two fifths slower: the
+function that worked out the place was a call that comes back, and every loop
+had to keep its things out of its way. The sum is written where it is needed
+now, and costs about one part in twenty-five.

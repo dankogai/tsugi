@@ -185,7 +185,7 @@ let digitsAbove(m:U64, radix:I64):Bytes {
 // Traps unless `radix` is a base that digits and letters can write.
 let checkRadix(radix:I64) {
   if radix < 2 || radix > 36 {
-    trap(\'text(radix:) takes 2 to 36\')
+    trap(\'a radix is from 2 to 36\')
   }
 }
 
@@ -5743,6 +5743,21 @@ trait Sequence<Element> {
   let .iterator():Iterator<Element>
 }
 
+// What has an end that is there to be seen: its last element, or nil, and
+// whether it has none. An array, a map, a set, a range, a stride of one
+// and `Bytes` give them so without a walk, and the extension below gives
+// them the `last` and the `isEmpty` that every sequence has. Each is
+// `Ended` before it is a `Sequence`, whose own would come first.
+trait Ended<Element> {
+  let ._last:Element?
+  let ._none:Bool
+}
+
+extend Ended {
+  let .last:Element? { ._last }
+  let .isEmpty:Bool { ._none }
+}
+
 // Turns `xs` round, in place.
 let reverseValues<T>(var xs:[T]) {
   var i = 0
@@ -5907,6 +5922,24 @@ extend Sequence {
   // The first element, or nil if there is none.
   let .first:Element? { .iterator().next() }
 
+  // The last element, or nil if there is none: a walk to the end.
+  let .last:Element? {
+    let it = .iterator()
+    var last:Element? = nil
+    while true {
+      match it.next() {
+        .some(x) => { last = .some(x) }
+        nil => break,
+      }
+    }
+    last
+  }
+
+  // Whether there are no elements. It asks for one.
+  let .isEmpty:Bool {
+    match .iterator().next() { .some(_) => false, nil => true }
+  }
+
   // Every element but the first, or but the first `n`.
   let .shift(n:I64 = 1):[Element] {
     var out:[Element] = []
@@ -6016,6 +6049,33 @@ extend Sequence {
     var out = .toArray()
     sortValues(var out, by)
     out
+  }
+
+  // `min(by:)` and `max(by:)`: the least and the greatest element in the
+  // order that `by` says, as `sortedBy` has it, the first of them if more
+  // than one is; nil if there are none.
+  let .minBy(by:(Element, Element):Bool):Element? {
+    let it = .iterator()
+    var least = it.next()
+    while true {
+      match it.next() {
+        .some(x) => { if let m = least { if by(x, m) { least = .some(x) } } }
+        nil => break,
+      }
+    }
+    least
+  }
+
+  let .maxBy(by:(Element, Element):Bool):Element? {
+    let it = .iterator()
+    var most = it.next()
+    while true {
+      match it.next() {
+        .some(x) => { if let m = most { if by(m, x) { most = .some(x) } } }
+        nil => break,
+      }
+    }
+    most
   }
 
   // The same elements, with `map`, `filter` and `prefix` that do their
@@ -6385,6 +6445,13 @@ let sequenceState<S, T>(state:S, next:(var S):T?):Iterator<T> {
 }
 
 // The bytes, each a `Byte`.
+extend Bytes:Ended<Byte> {
+  let ._last:Byte? {
+    if .count == 0 { nil } else { .some(self[.count - 1]) }
+  }
+  let ._none:Bool { .count == 0 }
+}
+
 extend Bytes:Sequence<Byte> {
   let .iterator():Iterator<Byte> {
     let bs = self
@@ -6395,6 +6462,11 @@ extend Bytes:Sequence<Byte> {
       .some(bs[at[0] - 1])
     })
   }
+}
+
+extend Array<T>:Ended<T> {
+  let ._last:T? { if .count == 0 { nil } else { .some(self[.count - 1]) } }
+  let ._none:Bool { .count == 0 }
 }
 
 extend Array<T>:Sequence<T> {
@@ -6411,6 +6483,16 @@ extend Array<T>:Sequence<T> {
 
 // A map is the sequence of its keys with their values, in the order the
 // keys were first set.
+extend Dict<K, V>:Ended<(key:K, value:V)> {
+  let ._last:(key:K, value:V)? {
+    var i = ._allKeys.count - 1
+    while i >= 0 && !._live[i] { i -= 1 }
+    if i < 0 { return nil }
+    .some((key: ._allKeys[i], value: ._allValues[i]))
+  }
+  let ._none:Bool { .count == 0 }
+}
+
 extend Dict<K, V>:Sequence<(key:K, value:V)> {
   let .iterator():Iterator<(key:K, value:V)> {
     let m = self
@@ -6477,6 +6559,14 @@ extend Range<I:Strideable> {
   }
 }
 
+extend Range<I:Strideable>:Ended<I> {
+  let ._last:I? {
+    if .isEmpty { return nil }
+    .some(if .closed { .upperBound } else { .upperBound.advanced(by: -1) })
+  }
+  let ._none:Bool { .isEmpty }
+}
+
 extend Range<I:Strideable>:Sequence<I> {
   let .iterator():Iterator<I> {
     let last = .upperBound
@@ -6534,19 +6624,24 @@ extend Range<I:Strideable> {
 
 extend Stride<I:Strideable> {
   // How many integers a walk comes to: `Int64::max`, if there are more.
-  // How far the last is from the first, and how far a step goes, are
-  // UInt64s: a range of Int64 can be wider than the greatest Int64, and
-  // the step of the least Int64 goes 2^63.
   let .count:I64 {
+    if .range.isEmpty { return 0 }
+    let steps = ._steps
+    if steps >= U64::fromI64(I64::max) { I64::max } else { steps.i64 + 1 }
+  }
+
+  // How many steps a walk takes, where the range has any. How far the last
+  // is from the first, and how far a step goes, are UInt64s: a range of
+  // Int64 can be wider than the greatest Int64, and the step of the least
+  // Int64 goes 2^63.
+  let ._steps:U64 {
     let r = .range
-    if r.isEmpty { return 0 }
     let last = if r.closed { r.upperBound } else {
       r.upperBound.advanced(by: -1)
     }
     let span = U64::fromI64(r.lowerBound.distance(to: last))
     let size = U64::fromI64(if .step < 0 { 0 &- .step } else { .step })
-    let steps = span / size
-    if steps >= U64::fromI64(I64::max) { I64::max } else { steps.i64 + 1 }
+    span / size
   }
 
   let .isEmpty:Bool { .range.isEmpty }
@@ -6564,6 +6659,25 @@ extend Stride<I:Strideable> {
       r.upperBound.advanced(by: -1)
     }
   }
+}
+
+extend Stride<I:Strideable>:Ended<I> {
+  let ._last:I? {
+    if .isEmpty { return nil }
+    var x = ._first
+    // All the steps at once can be further than an Int64 says.
+    let size = U64::fromI64(if .step < 0 { 0 &- .step } else { .step })
+    let far = U64(0x4000000000000000)
+    let most = if size > far { U64(1) } else { far / size }
+    var left = ._steps
+    while left > U64(0) {
+      let go = if left < most { left } else { most }
+      x = x.advanced(by: go.i64 * .step)
+      left -= go
+    }
+    .some(x)
+  }
+  let ._none:Bool { .isEmpty }
 }
 
 extend Stride<I:Strideable>:Sequence<I> {
@@ -6711,6 +6825,11 @@ extend Set<T:Hashable> {
     for x in .index._keys() { if !other.index.has(x) { return false } }
     true
   }
+}
+
+extend Set<T>:Ended<T> {
+  let ._last:T? { .index.last?.key }
+  let ._none:Bool { .count == 0 }
 }
 
 extend Set<T>:Sequence<T> {
@@ -7238,18 +7357,24 @@ extend Bytes:Joinable {
 // decimal digits, or `0x` and hex digits, `0o` and octal digits, or `0b`
 // and binary digits. nil if `s` is anything else, down to a stray space,
 // or if the number does not fit the type: 256 as a UInt8, and -1.
-let integerRead<I:FixedWidthInteger>(s:Bytes):I? {
+//
+// With a `radix`, of 2 to 36, the digits are of that base, and `0x`, `0o`
+// or `0b` may be before them only if it says the same one: in base 16
+// `0b1` is three digits. 0 is for none.
+let integerRead<I:FixedWidthInteger>(s:Bytes, radix:I64 = 0):I? {
+  if radix != 0 { checkRadix(radix) }
   var i = 0
   let neg = s.startsWith(\'-\')
   if neg || s.startsWith(\'+\') { i = 1 }
-  let base = U64(radixAt(s, i))
-  if base != U64(10) { i = i + 2 }
+  let said = radixAt(s, i)
+  let base = U64(if radix == 0 { said } else { radix })
+  if said != 10 && U64(said) == base { i = i + 2 }
   if i == s.count { return nil }
   // Gathered without its sign, in the type with the most room.
   let most:U64 = 18446744073709551615
   var n = U64(0)
   while i < s.count {
-    let d = hexValue(I64(s[i]))
+    let d = digitValue(I64(s[i]))
     if d < 0 || U64(d) >= base { return nil }
     if n > (most - U64(d)) / base { return nil }
     n = n * base + U64(d)
@@ -7270,6 +7395,36 @@ let integerOfText<I:FixedWidthInteger, S:Matchable>(text:S):I {
   if let n = read { return n }
   trap(\'the text is not an integer that fits the type\')
 }
+
+// `I64::parse(text, radix: 16)`: what `parse` gives, of the digits of
+// another base.
+extend I8 {
+  let ::parseRadix(s:Bytes, radix:I64):I8? { integerRead(s, radix) }
+}
+extend I16 {
+  let ::parseRadix(s:Bytes, radix:I64):I16? { integerRead(s, radix) }
+}
+extend I32 {
+  let ::parseRadix(s:Bytes, radix:I64):I32? { integerRead(s, radix) }
+}
+extend I64 {
+  let ::parseRadix(s:Bytes, radix:I64):I64? { integerRead(s, radix) }
+}
+extend U8 {
+  let ::parseRadix(s:Bytes, radix:I64):U8? { integerRead(s, radix) }
+}
+extend U16 {
+  let ::parseRadix(s:Bytes, radix:I64):U16? { integerRead(s, radix) }
+}
+extend U32 {
+  let ::parseRadix(s:Bytes, radix:I64):U32? { integerRead(s, radix) }
+}
+extend U64 {
+  let ::parseRadix(s:Bytes, radix:I64):U64? { integerRead(s, radix) }
+}
+
+// The UTF-8 of the text that the `parse` of an `enum` is given.
+let enumText<S:Matchable>(text:S):Bytes { text._text }
 
 // `BigInt(text)`: the integer that the text is, as `BigInt::parse` reads
 // one, with its `n` or without. Text that is no integer traps.
@@ -8086,6 +8241,13 @@ let hexValue(c:I64):I64 {
   if isDigit(c) { return c - 48 }
   let l = lower(c)
   if l >= 97 && l <= 102 { l - 87 } else { 0 - 1 }
+}
+
+// The value of a digit of the greatest base, 36, or -1.
+let digitValue(c:I64):I64 {
+  if isDigit(c) { return c - 48 }
+  let l = lower(c)
+  if l >= 97 && l <= 122 { l - 87 } else { 0 - 1 }
 }
 
 // The base that the number at `i` of `s` says it is written in: 16
@@ -9354,10 +9516,11 @@ let wholeFind(bs:Bytes, part:Bytes, from:I64):(I64, I64)? {
   nil
 }
 
-// `s[n]`: the character at place `n`, counted in characters from zero.
+// `s[n]`: the character at place `n`, counted in characters from zero, or
+// from the end where `n` is below it: `s[-1]` is the last.
 let stringAt(s:Text, n:I64):Character {
   let bs = s._bytes
-  let i = stringStep(bs, 0, n)
+  let i = stringStep(bs, 0, if n < 0 { n + s.count } else { n })
   if i >= bs.count { trap(\'index out of range\') }
   Character { _bytes: bs.slice(i, graphemeEnd(bs, i)) }
 }
@@ -23815,8 +23978,9 @@ extend JSON {
     }
   }
 
-  // `json[i]`: the value at `i` of an array. Where there is none it is an
-  // `.error`, and of an `.error` it is that same one.
+  // `json[i]`: the value at `i` of an array, counted from its end where `i`
+  // is below zero. Where there is none it is an `.error`, and of an
+  // `.error` it is that same one.
   //
   // `json[i] = value` puts it there, with `null` before it where the
   // array was shorter. What is `null`, or an `.error` that a subscript
@@ -23824,7 +23988,7 @@ extend JSON {
   var ([i:I64]):JSON {
     get {
       match self {
-        .array(items) => if i >= 0 && i < items.count {
+        .array(items) => if i >= 0 - items.count && i < items.count {
           items[i]
         } else {
           .error(.indexOutOfRange(i))
@@ -23841,7 +24005,7 @@ extend JSON {
         .error(_) => {}
         _ => { return }
       }
-      if i < 0 { return }
+      if i < 0 - items.count { return }
       while items.count <= i { items.push(nil) }
       items[i] = newValue
       self = .array(items)
@@ -24234,8 +24398,8 @@ extend SION {
     set { self[SION.text(key)] = newValue }
   }
 
-  // `sion[i]`: the value at `i` of an array, or of the key `i` in a
-  // dictionary.
+  // `sion[i]`: the value at `i` of an array, counted from its end where
+  // `i` is below zero, or of the key `i` in a dictionary.
   //
   // `sion[i] = value` puts it there, with `nil` before it where the
   // array was shorter. What is `nil`, or an `.error` that a subscript
@@ -24243,7 +24407,7 @@ extend SION {
   var ([i:I64]):SION {
     get {
       match self {
-        .array(items) => if i >= 0 && i < items.count {
+        .array(items) => if i >= 0 - items.count && i < items.count {
           items[i]
         } else {
           .error(.indexOutOfRange(i))
@@ -24265,7 +24429,7 @@ extend SION {
         .error(_) => {}
         _ => { return }
       }
-      if i < 0 { return }
+      if i < 0 - items.count { return }
       while items.count <= i { items.push(nil) }
       items[i] = newValue
       self = .array(items)
@@ -28426,20 +28590,31 @@ extend BigInt {
   // The integer that `s` is, as `Int64::parse` reads one: an optional
   // sign, then decimal digits, or `0x`, `0o` or `0b` and digits of that
   // base, and then the `n` of a BigInt or none. nil for anything else.
-  let ::parse(s:Bytes):BigInt? {
+  let ::parse(s:Bytes):BigInt? { BigInt::_read(s, 0) }
+
+  // The same of digits in base `radix`, as `integerRead` has it: the `n`
+  // is there only where `toText` writes one.
+  let ::parseRadix(s:Bytes, radix:I64):BigInt? {
+    checkRadix(radix)
+    BigInt::_read(s, radix)
+  }
+
+  let ::_read(s:Bytes, radix:I64):BigInt? {
     var i = 0
     let neg = s.startsWith(\'-\')
     if neg || s.startsWith(\'+\') { i = 1 }
-    let base = U64(radixAt(s, i))
-    if base != U64(10) { i = i + 2 }
-    let end = bigDigitsEnd(s)
+    let said = radixAt(s, i)
+    let base = U64(if radix == 0 { said } else { radix })
+    let marked = said != 10 && U64(said) == base
+    if marked { i = i + 2 }
+    let end = if marked || base == U64(10) { bigDigitsEnd(s) } else { s.count }
     if i >= end { return nil }
     var limbs:[U64] = []
     // The digits are gathered into chunks that a limb holds.
     var chunk:U64 = 0
     var scale:U64 = 1
     while i < end {
-      let d = hexValue(I64(s[i]))
+      let d = digitValue(I64(s[i]))
       if d < 0 || d >= I64(base) { return nil }
       chunk = chunk * base + U64(d)
       scale = scale * base
@@ -28588,18 +28763,47 @@ extend BigInt {
   // The integer that `s` is, as `Int64::parse` reads one: an optional
   // sign, then decimal digits, or `0x`, `0o` or `0b` and digits of that
   // base, and then the `n` of a BigInt or none. nil for anything else.
-  let ::parse(s:Bytes):BigInt? {
+  let ::parse(s:Bytes):BigInt? { BigInt::_read(s, 0) }
+
+  // The same of digits in base `radix`, as `integerRead` has it: the `n`
+  // is there only where `toText` writes one.
+  let ::parseRadix(s:Bytes, radix:I64):BigInt? {
+    checkRadix(radix)
+    BigInt::_read(s, radix)
+  }
+
+  let ::_read(s:Bytes, radix:I64):BigInt? {
     var i = 0
     let neg = s.startsWith(\'-\')
     if neg || s.startsWith(\'+\') { i = 1 }
-    let base = radixAt(s, i)
-    if base != 10 { i = i + 2 }
-    let end = bigDigitsEnd(s)
+    let said = radixAt(s, i)
+    let base = if radix == 0 { said } else { radix }
+    let marked = said != 10 && said == base
+    if marked { i = i + 2 }
+    let end = if marked || base == 10 { bigDigitsEnd(s) } else { s.count }
     if i >= end { return nil }
     let digits = s.slice(i, end)
     for c in digits {
-      let d = hexValue(I64(c))
+      let d = digitValue(I64(c))
       if d < 0 || d >= base { return nil }
+    }
+    if base != 16 && base != 10 && base != 8 && base != 2 {
+      // The engine reads no other base: as many digits at a time as an
+      // Int64 holds.
+      var out = jsFromI64(0)
+      var chunk = 0
+      var scale = 1
+      for c in digits {
+        chunk = chunk * base + digitValue(I64(c))
+        scale = scale * base
+        if scale > 0xffffffffffff {
+          out = jsAdd(jsMul(out, jsFromI64(scale)), jsFromI64(chunk))
+          chunk = 0
+          scale = 1
+        }
+      }
+      out = jsAdd(jsMul(out, jsFromI64(scale)), jsFromI64(chunk))
+      return .some(if neg { jsNeg(out) } else { out })
     }
     // The engine reads the other bases after `0x`, `0o` and `0b`.
     let prefix = if base == 16 {

@@ -438,7 +438,8 @@ known. [union.md](union.md) has the whole story.
 
 `match` must cover every case, and the compiler says which one is missing,
 however deep: `` `match` does not cover `.some(nil)` ``. Patterns nest, and
-can hold literals, names to bind, and `_` for "anything":
+can hold literals, names to bind, and `_` for "anything". Several for one arm
+have `|` between them, `0 | 1 => "few"`:
 
 ```typescript
 recursive union Expr {
@@ -451,7 +452,7 @@ let simplify(e:Expr):Expr {
   match e {
     .add(.num(0), x) => simplify(x),
     .mul(.num(1), x) => simplify(x),
-    .mul(.num(0), _) => .num(0),
+    .mul(.num(0), _) | .mul(_, .num(0)) => .num(0),
     other => other,
   }
 }
@@ -560,6 +561,7 @@ let main() {
   say("2: ", Signal.red < .green)
   let wait = [Signal.red: 30, .green: 25]
   say("3: ", wait.keys())
+  say("4: ", Signal::all, " ", Signal::parse("yellow"))
 }
 ```
 
@@ -568,6 +570,7 @@ let main() {
 1: true
 2: true
 3: [red:, green:]
+4: [red, yellow, green] some(yellow)
 ```
 
 A union with fields gets all of that but the order, as long as its fields
@@ -1428,7 +1431,7 @@ let sum(xs:[I64]):I64 {
 let main() {
   var xs = [3, 1, 4, 1, 5]
   say("0: ", xs.count)
-  say("1: ", xs[2])
+  say("1: ", xs[2], " ", xs[-1])  // from the start, or from the end
   say("2: ", sum(xs ++ [9, 2, 6]))
   say("3: ", sum(xs.slice(1, 3)))
 
@@ -1449,7 +1452,7 @@ let main() {
 
 ```text
 0: 5
-1: 4
+1: 4 5
 2: 31
 3: 5
 4: 16

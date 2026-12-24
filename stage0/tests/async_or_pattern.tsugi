@@ -1,0 +1,8 @@
+// The names that several patterns bind, kept over an `await`.
+union U { .x(n:I64), .y(n:I64), .z }
+async let get(n:I64):I64 { await sleep(0.01); n + 1 }
+async let main() {
+  for u in [U.x(1), .y(2), .z] {
+    match u { .x(n) | .y(n) => { let m = await get(n); say(n, m) }, .z => say('z') }
+  }
+}

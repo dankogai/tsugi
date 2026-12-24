@@ -842,6 +842,9 @@ export recursive union PatternNode {
   .boolPat(value:Bool),
   // `(p, q)`: a tuple whose members fit the patterns.
   .tuplePat(args:[Pattern]),
+  // `p | q`: what fits any of the patterns, none of which is an `.orPat`,
+  // and each of which binds the same names.
+  .orPat(args:[Pattern]),
   // `Point(p, q)` and `Point(x: p)`: a struct whose fields fit the patterns,
   // `labels` and `mod` as below. The checker makes a `.tuplePat` of it, with
   // a pattern for every field, in the order declared.
@@ -1354,6 +1357,9 @@ export struct ImplDecl {
   // which has it where its fields allow; \'\' for one written in the
   // program.
   .derived:Bytes = \'\',
+  // Written by the compiler for an `enum`: what is in it gives way to what
+  // the program gives the type by the same name.
+  .spare:Bool = false,
 }
 
 // `local` comes from the checker.
@@ -3298,6 +3304,9 @@ extend Rewriter {
       .tuplePat(args) => {
         for a in args { .binds(a) }
       }
+      .orPat(args) => {
+        for a in args { .binds(a) }
+      }
       .recordPat(args: args) => {
         for a in args { .binds(a) }
       }
@@ -4991,6 +5000,8 @@ struct Parser {
   // them are left.
   .deriving:Bytes = \'\',
   .derivations:I64 = 0,
+  // Whether the extension read next is an enum\'s that gives way.
+  .sparing:Bool = false,
   // Where `export` is, before the declaration being read.
   .exportAt:ast.Pos? = nil,
   // Counts the hidden variables made for tuples.
@@ -6760,6 +6771,8 @@ ion
   var .implDecl(exported:ast.Pos? = nil):ast.ImplDecl {
     let derived = if .derivations > 0 { .deriving } else { \'\' }
     if .derivations > 0 { .derivations -= 1 }
+    let spare = .sparing
+    .sparing = false
     let pos = .kw(\'extend\').pos
     let of = .extended()
     let named = .accept(\':\')
@@ -6780,10 +6793,10 @@ ion
         named,
         var methods,
         var globals,
-        of.tparams.count > 0,
+        of.tparams.count > 0 || spare,
       )
       .asyncTaken()
-      if named { continue }
+      if named || spare { continue }
       for k in m ..< methods.count { methods[k].access(present(own)) }
       for k in g ..< globals.count { globals[k].access(present(own)) }
     }
@@ -6798,6 +6811,7 @@ ion
       methods: methods,
       globals: globals,
       derived: derived,
+      spare: spare,
     }
   }
 
@@ -6992,7 +7006,7 @@ ion
       if ctors.count == 0 {
         ast.fail(pos, \'an `enum` needs at least one value\')
       }
-      .derive(name, ctors, pos)
+      .derive(name, ctors, aliases, pos)
     } else {
       .deriveAll(name, full, tparams, false, [], ctors, pos)
     }
@@ -7042,27 +7056,45 @@ ion
   // as its name. The extensions that say so are written here as source text
   // and parsed next, as if they followed the declaration. Its text is a
   // `String` there, the other name of `Text`, which a program is likelier
-  // to give to a type of its own.
-  var .derive(name:Bytes, ctors:[ast.CtorDecl], pos:ast.Pos) {
+  // to give to a type of its own. `all` and `parse` come first, where the
+  // program gives the type none itself: `parse` reads what `toText` writes,
+  // and the choice\'s other names.
+  var .derive(
+    name:Bytes,
+    ctors:[ast.CtorDecl],
+    aliases:[ast.CtorDecl],
+    pos:ast.Pos,
+  ) {
     var numbered = \'\'
     var named = \'\'
+    var all = \'\'
+    var read = \'\'
     for n in 0 ..< ctors.count {
       let c = ctors[n].name
       let pat = if c == \'nil\' { c } else { \'.\' ++ c }
       let comma = if n > 0 { \', \' } else { \'\' }
       numbered ++= comma ++ pat ++ \' => \' ++ n.toText().bytes
-      named ++= comma ++ pat ++ \' => \\\'\' ++ c ++ \'\\\'\'
+      named ++= comma ++ pat ++ \' => \\\'\' ++ ascii(c) ++ \'\\\'\'
+      all ++= comma ++ pat
+      read ++= \'\\\'\' ++ ascii(c) ++ \'\\\' => .some(\' ++ pat ++ \'), \'
+    }
+    for a in aliases {
+      let of = if a.aliasOf == \'nil\' { \'nil\' } else { \'.\' ++ a.aliasOf }
+      read ++= \'\\\'\' ++ ascii(a.name) ++ \'\\\' => .some(\' ++ of ++ \'), \'
     }
     let mine = \'(match self { \' ++ numbered ++ \' })\'
     let theirs = \'(match b { \' ++ numbered ++ \' })\'
-    let src = \'extend \' ++ name ++ \':Equatable { let .equals(b:\' ++
+    let src = \'extend \' ++ name ++ \' { let ::all:[\' ++ name ++ \'] = [\' ++
+      all ++ \']; let ::parse<S:STD::Matchable>(text:S):\' ++ name ++
+      \'? { match STD::enumText(text) { \' ++ read ++ \'_ => nil } } } \' ++
+      \'extend \' ++ name ++ \':Equatable { let .equals(b:\' ++
       name ++ \'):Bool { \' ++ mine ++ \' == \' ++ theirs ++ \' } } \' ++
       \'extend \' ++ name ++ \':Comparable { let .less(b:\' ++ name ++
       \'):Bool { \' ++ mine ++ \' < \' ++ theirs ++ \' } } \' ++
       \'extend \' ++ name ++ \':Hashable { let .hashValue:I64 { \' ++
       mine ++ \'.hashValue } } \' ++
       \'extend \' ++ name ++ \':Textable { let .toText():String { \' ++
-      \'String(match self { \' ++ named ++ \' }) } }\'
+      \'STD::textOf(match self { \' ++ named ++ \' }) } }\'
     var made:[lexer.Tok] = []
     for t in lexer.lex(src, pos.file) {
       if t.kind != .eof {
@@ -7070,6 +7102,7 @@ ion
       }
     }
     .toks = .toks.slice(0, .i) ++ made ++ .toks.slice(.i, .toks.count)
+    .sparing = true
   }
 
   // A struct or a union of a program\'s is equal, hashed and printed as
@@ -8756,7 +8789,28 @@ prefix) {
     (args, labels)
   }
 
+  // A pattern, or several with `|` between them, any of which will do.
   var .pattern():ast.Pattern {
+    let pos = .tok().pos
+    let first = .onePattern()
+    if !.isOp(\'|\') { return first }
+    var args = alternatives(first)
+    while .isOp(\'|\') {
+      .i += 1
+      args ++= alternatives(.onePattern())
+    }
+    ast.pattern(pos: pos, node: .orPat(args: args))
+  }
+
+  // Whether a range in a pattern has no end of its own: what is next goes
+  // on after the pattern.
+  let .endless():Bool {
+    lexer.has([\'=>\', \'=\', \',\', \')\', \'|\'], .tok().text) && .tok().kind\
+ == .op ||
+      .isKw(\'if\')
+  }
+
+  var .onePattern():ast.Pattern {
     let t = .tok()
     let pos = t.pos
     if t.kind == .upper || .atQualified() {
@@ -8830,9 +8884,7 @@ prefix) {
       let lo = .patternByte() ?? \'\'
       let closed = .next().text == \'...\'
       let hi = .patternByte()
-      let open = closed && lexer.has([\'=>\', \'=\', \',\', \')\'], .tok().text\
-) &&
-        .tok().kind == .op
+      let open = closed && .endless()
       if !open && (hi ?? \'\') == \'\' {
         ast.fail(.tok().pos, \'expected a `Byte`, found \' ++ describe(.tok()))
       }
@@ -8861,9 +8913,7 @@ prefix) {
       // `lo...hi`, `lo..<hi`, or `lo...` with no end of its own.
       let closed = .next().text == \'...\'
       let hi = .patternInt()
-      let open = closed && lexer.has([\'=>\', \'=\', \',\', \')\'], .tok().text\
-) &&
-        .tok().kind == .op
+      let open = closed && .endless()
       if !open && (hi ?? \'\') == \'\' {
         ast.fail(.tok().pos, \'expected an integer, found \' ++ describe(.tok()\
 ))
@@ -9140,12 +9190,21 @@ let selfParam(pos:ast.Pos, changes:Bool = false):ast.Param {
 }
 
 // Makes each name that `p` binds a `var`, as `if var` does.
+// The patterns that `p` is any of: itself, if it is not made of several.
+let alternatives(p:ast.Pattern):[ast.Pattern] {
+  match p.node {
+    .orPat(args) => args,
+    _ => [p],
+  }
+}
+
 let varPattern(var p:ast.Pattern) {
   match p.node {
     .bindPat(name, local, _) => {
       p.node = .bindPat(name: name, local: local, mut: true)
     }
     .tuplePat(args) => { for var a in args { varPattern(var a) } }
+    .orPat(args) => { for var a in args { varPattern(var a) } }
     .recordPat(args: args) => { for var a in args { varPattern(var a) } }
     .ctorPat(args: args) => { for var a in args { varPattern(var a) } }
     _ => {}
@@ -9631,6 +9690,8 @@ let rangeName = \'core.Range\'
 // one value or several.
 let writers = [\'core.say\', \'core.print\', \'core.warn\', \'core.eprint\']
 let stringName = \'core.Text\'
+// The functions that read an integer of a type.
+let parses = /^(U?Int(8|16|32|64)|core\\.BigInt)::parse(Radix)?$/
 // A value of any type with its type: `Any(x)`.
 let anyName = \'core.Any\'
 
@@ -11197,12 +11258,18 @@ export let checkMore(
   // wrote it.
   // Those the compiler derived for structs and unions come last, kept
   // where what the others give allows.
+  // An enum\'s `all` and `parse` give way to the program\'s own, and so come
+  // after them all.
   var ordered:[ast.ImplDecl] = []
-  for d in program.impls { if d.mod.name == \'core\' { ordered.push(d) } }
   for d in program.impls {
-    if d.mod.name != \'core\' && d.derived == \'\' { ordered.push(d) }
+    if d.mod.name == \'core\' && !d.spare { ordered.push(d) }
+  }
+  for d in program.impls {
+    if d.mod.name != \'core\' && d.derived == \'\' && !d.spare { ordered.push(d\
+) }
   }
   for d in program.impls { if d.derived != \'\' { ordered.push(d) } }
+  for d in program.impls { if d.spare { ordered.push(d) } }
   // An extension of a trait gives functions to every type of the trait.
   // They are known before the types\' own extensions are looked at.
   var ofTrait:[Bytes] = []
@@ -11966,6 +12033,12 @@ let declareDefaults(
   selfType = nil
 }
 
+// Whether the program has a top-level variable, or one of a type, `name`.
+let made(program:ast.Program, name:Bytes):Bool {
+  for g in program.globals { if g.name == name { return true } }
+  false
+}
+
 let declareImpl(
   var program:ast.Program,
   var info:Info,
@@ -12040,6 +12113,7 @@ let declareImpl(
     // Whether called on a value or on the type, a function of a type is
     // named after it: `Bytes::split`, `Point::origin`.
     let full = head ++ \'::\' ++ m.short
+    if d.spare && (info.fns.has(full) || made(program, full)) { continue }
     if (head == \'Bytes\' || head == \'Array\') &&
       (ast.has(builtinMethods, m.short) || m.short == count) {
       ast.fail(m.pos, \'`\' ++ m.short ++ \'` is built into `\' ++ shown ++ \'`\
@@ -13774,6 +13848,7 @@ let open(p:ast.Pattern):Bool {
     .wildPat => true,
     .bindPat => true,
     .tuplePat(args) => allOpen(args),
+    .orPat(args) => args.some(open),
     _ => false,
   }
 }
@@ -15607,7 +15682,12 @@ r\')
     }
     let adt = .structOf(t) ?? ast.failAs(
       pos,
-      \'a value of type \' ++ ast.showType(t) ++ \' has no fields\' ++ also,
+      // A function has none at all; of the others most have some that are
+      // worked out, as `count` and `hashValue` are.
+      match t {
+        .fnTy => \'a value of type \' ++ ast.showType(t) ++ \' has no fields\',
+        _ => \'`\' ++ ast.showType(t) ++ \'` has no field `\' ++ name ++ \'`\',
+      } ++ also,
     )
     let args = match t {
       .adtTy(_, args, _) => args,
@@ -16851,8 +16931,9 @@ e) {
         if let meant = s.selfTy { unify(targs[0], meant) }
         settled(f, targs, s.owner, namePos)
         .improve()
-        if f.prop {
-          // A property of the type is its function, called.
+        if f.prop && !f.takesSelf {
+          // A property of the type is its function, called. One of its
+          // values is a function of them, as any other is.
           e.node = .callExpr(
             callee: variable(namePos, name),
             args: [],
@@ -18406,7 +18487,7 @@ a
     var callee = written
     var args = given
     match written.node {
-      .staticExpr(tyName, q, member, namePos, known, args) => {
+      .staticExpr(tyName, q, member, namePos, known, typeArgs) => {
         if member.startsWith(\'infix\') && namePos.line == written.pos.line &&
           namePos.col == written.pos.col {
           operator = .some(member.slice(\'infix\'.count, member.count))
@@ -18419,7 +18500,7 @@ a
             member,
             namePos,
             known,
-            args,
+            typeArgs,
           )
           name = s.function
           selfTy = s.selfTy
@@ -18431,6 +18512,35 @@ a
                 namePos,
                 \'`\' ++ member ++ \'` is a property: read it without `()`\',
               )
+            }
+            // `I64::parse(s, radix: 16)` is the function `parseRadix` of
+            // the type, as `x.toText(radix: 16)` is `toTextRadix` of a
+            // value.
+            let n = firstNamed(labels)
+            if n >= 0 {
+              let long = found ++ capital(labels[n])
+              if let f = .info.fns[long] {
+                let own = ast.sure(.info.fns[found]).names
+                if !f.takesSelf && !f.prop &&
+                  !(n > 0 && ast.has(own, labels[n])) {
+                  spelled = ast.bareName(found)
+                  name = .some(long)
+                  labels[n] = \'\'
+                }
+              }
+            }
+            // The `parse` of an integer type reads Bytes, and of a Text
+            // its UTF-8.
+            if parses.test(name ?? \'\') && given.count > 0 &&
+              !ast.spreads(given[0]) {
+              var of = given[0]
+              if isNamed(ast.opened(.infer(var of)), stringName) {
+                args = [ast.expr(pos: of.pos, node: .fieldExpr(
+                  e: of,
+                  name: \'bytes\',
+                  namePos: of.pos,
+                ))] ++ given.slice(1, given.count)
+              }
             }
           }
         }
@@ -21831,8 +21941,46 @@ os),
     if appended(value, gInfo.ty, nil, .some(g)) { gInfo.grown^ = true }
   }
 
-  // `seen`: the names the whole pattern has bound so far.
-  var .pattern(var p:ast.Pattern, ty:ast.Type, var seen:[Bytes]) {
+  // The variable of `name` in one of several patterns after the first,
+  // which bound `firsts`.
+  let .boundAgain(
+    name:Bytes,
+    ty:ast.Type,
+    mut:Bool,
+    pos:ast.Pos,
+    firsts:[Bytes:Binding],
+  ):Bytes {
+    let first = firsts[name] ?? ast.failAs(
+      pos,
+      \'`\' ++ name ++ \'` is not bound by the first of these patterns\',
+    )
+    if !unify(first.ty, ty) {
+      ast.fail(
+        pos,
+        \'`\' ++ name ++ \'` is \' ++ ast.showType(first.ty) ++
+          \' in the first of these patterns, and \' ++ ast.showType(ty) ++
+          \' here\',
+      )
+    }
+    if first.mut != mut {
+      ast.fail(
+        pos,
+        \'`\' ++ name ++ \'` is a `var` in one of these patterns and not \' ++
+          \'in another\',
+      )
+    }
+    first.local
+  }
+
+  // `seen`: the names the whole pattern has bound so far. `again`: what the
+  // first of several patterns has bound, which this one, after it, binds
+  // too, in the same variables.
+  var .pattern(
+    var p:ast.Pattern,
+    ty:ast.Type,
+    var seen:[Bytes],
+    again:[Bytes:Binding]? = nil,
+  ) {
     match p.node {
       .wildPat => {}
       .bindPat(name: name, mut: mut) => {
@@ -21840,11 +21988,37 @@ os),
           ast.fail(p.pos, \'`\' ++ name ++ \'` is bound twice in one pattern\')
         }
         seen.push(name)
-        p.node = .bindPat(
-          name: name,
-          local: .declare(name, ty, p.pos, mut),
-          mut: mut,
-        )
+        let local = if let firsts = again {
+          .boundAgain(name, ty, mut, p.pos, firsts)
+        } else {
+          .declare(name, ty, p.pos, mut)
+        }
+        p.node = .bindPat(name: name, local: local, mut: mut)
+      }
+      .orPat(args) => {
+        // Each binds what the first does.
+        var args = args
+        let before = seen
+        .pattern(var args[0], ty, var seen, again)
+        let names = seen.slice(before.count, seen.count)
+        let vars = .scopes[.scopes.count - 1].vars
+        var made:[Bytes:Binding] = [:]
+        if !present(again) { for n in names { made[n] = ast.sure(vars[n]) } }
+        let firsts = again ?? made
+        for k in 1 ..< args.count {
+          var mine = before
+          .pattern(var args[k], ty, var mine, .some(firsts))
+          for n in names {
+            if !ast.has(mine, n) {
+              ast.fail(
+                args[k].pos,
+                \'`\' ++ n ++ \'` is bound by the first of these patterns, and \
+\' ++
+                  \'not by this one\',
+              )
+            }
+          }
+        }
       }
       .strPat(value, text) => {
         // `"yes"` is a Text, which the Text equal to it matches. Where a
@@ -21884,7 +22058,7 @@ os),
         if isBig(ast.opened(ty)) {
           // Where a BigInt is matched, `3` is `3n`.
           p.node = ast.bigPattern(p.pos, text).node
-          .pattern(var p, ty, var seen)
+          .pattern(var p, ty, var seen, again)
           return
         }
         if ast.kind(ast.opened(ty)) != \'sized\' && !unify(ty, .intTy) {
@@ -21938,8 +22112,9 @@ os),
               \' members cannot match \' ++ ast.showType(ty),
           )
         }
-        for n in 0 ..< given.count { .pattern(var given[n], args[n], var seen) \
-}
+        for n in 0 ..< given.count {
+          .pattern(var given[n], args[n], var seen, again)
+        }
       }
       .recordPat(name, q, given, labels) => {
         let shown = if let m = q { m ++ \'.\' ++ name } else { name }
@@ -21971,7 +22146,12 @@ n \' ++
         p.node = .tuplePat(args: args)
         let env = ast.bind(adt.params, argsOf(made))
         for n in 0 ..< args.count {
-          .pattern(var args[n], ast.subst(adt.fields[n].ty, env), var seen)
+          .pattern(
+            var args[n],
+            ast.subst(adt.fields[n].ty, env),
+            var seen,
+            again,
+          )
         }
       }
       .ctorPat(name: name, mod: q, args: given, labels: labels, std: std) =>
@@ -22043,7 +22223,7 @@ n \' ++
         )
         let env = ast.bind(adt.params, targs)
         for i in 0 ..< args.count {
-          .pattern(var args[i], ast.subst(c.fields[i], env), var seen)
+          .pattern(var args[i], ast.subst(c.fields[i], env), var seen, again)
         }
       }
     }
@@ -22113,6 +22293,23 @@ but,
           )
         }
       }
+      if let .orPat(args) = a.pat.node {
+        if a.own {
+          var taken = before
+          for p in args {
+            var left = matchSteps
+            if !present(.missing(taken, [ty], [p], pos, var left)) {
+              ast.fail(
+                p.pos,
+                \'this pattern is never reached: those before it take all it \'\
+ ++
+                  \'fits\',
+              )
+            }
+            taken.push([p])
+          }
+        }
+      }
       if !present(a.guard) { before.push([a.pat]) }
     }
   }
@@ -22124,12 +22321,37 @@ but,
   // time that grows as a power of the rows: when no steps are `left`, any
   // value will do.
   let .missing(
-    rows:[[ast.Pattern]],
+    given:[[ast.Pattern]],
     tys:[ast.Type],
     of:[ast.Pattern],
     pos:ast.Pos,
     var left:I64,
   ):[Bytes]? {
+    // Of several patterns, any will do.
+    for q in of.slice(0, if of.count > 0 { 1 } else { 0 }) {
+      if let .orPat(args) = q.node {
+        for p in args {
+          let row = [p] ++ of.slice(1, of.count)
+          if let found = .missing(given, tys, row, pos, var left) {
+            return found
+          }
+        }
+        return nil
+      }
+    }
+    var rows:[[ast.Pattern]] = []
+    for r in given {
+      if r.count == 0 {
+        rows.push(r)
+        continue
+      }
+      match r[0].node {
+        .orPat(args) => {
+          for a in args { rows.push([a] ++ r.slice(1, r.count)) }
+        }
+        _ => { rows.push(r) }
+      }
+    }
     left -= rows.count + 1
     if left < 0 || rows.count == 0 { return tys.map { _ in \'_\' } }
     // A row that fits anything leaves nothing out.
@@ -25254,8 +25476,7 @@ export extend Machine {
     match w {
       .element(n) => {
         let l = listIn(whole)
-        if n < 0 || n >= l^.xs.count { raise(\'index out of range\') }
-        l^.xs[n]
+        l^.xs[elementAt(n, l^.xs.count)]
       }
       .field(e, name) => {
         match whole {
@@ -25298,13 +25519,13 @@ export extend Machine {
       match p.ways[i] {
         .element(n) => {
           let l = listIn(whole)
-          if n < 0 || n >= l^.xs.count { raise(\'index out of range\') }
+          let at = elementAt(n, l^.xs.count)
           if !l^.shared && l^.lent == 0 {
-            l^.xs[n] = part
+            l^.xs[at] = part
             return
           }
           let c = copied(l)
-          c^.xs[n] = part
+          c^.xs[at] = part
           part = .function(.list(c))
         }
         .field(e, name) => {
@@ -25383,6 +25604,10 @@ export extend Machine {
         true
       }
       .boolPat(value) => boolOf(v) == value,
+      .orPat(args) => {
+        for a in args { if .matches(a, v, t, f) { return true } }
+        false
+      }
       // The checker made a `.tuplePat` of it.
       .recordPat => false,
       // A tuple, or a struct.
@@ -25541,19 +25766,23 @@ let labelsOf(names:[Bytes]):Value {
   listOf(xs)
 }
 
+// The place among `count` elements that the index `n` is: one below zero
+// counts from the end, so that -1 is the last.
+let elementAt(n:I64, count:I64):I64 {
+  let at = if n < 0 { n + count } else { n }
+  if at < 0 || at >= count { raise(\'index out of range\') }
+  at
+}
+
 // The element `i` of an array or of Bytes; nil for a map, whose elements
 // are found by a call.
 let indexed(whole:Value, i:Value):Value? {
   match whole {
     .function(.list(l)) => {
-      let n = intOf(i)
-      if n < 0 || n >= l^.xs.count { raise(\'index out of range\') }
-      .some(l^.xs[n])
+      .some(l^.xs[elementAt(intOf(i), l^.xs.count)])
     }
     .bytes(b) => {
-      let n = intOf(i)
-      if n < 0 || n >= b.count { raise(\'index out of range\') }
-      .some(intValue(I64(b[n])))
+      .some(intValue(I64(b[elementAt(intOf(i), b.count)])))
     }
     _ => nil,
   }

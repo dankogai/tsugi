@@ -1,0 +1,48 @@
+// `isEmpty` and `last`, of every Sequence.
+struct Count { .to:I64 }
+
+extend Count:Sequence<I64> {
+  let .iterator():Iterator<I64> {
+    var n = 0
+    let to = self.to
+    Iterator({ if n == to { nil } else { n += 1; .some(n) } })
+  }
+}
+
+// What a program says of its own type wins.
+struct Bag { .xs:[I64] }
+
+extend Bag:Sequence<I64> {
+  let .iterator():Iterator<I64> { .xs.iterator() }
+}
+
+extend Bag {
+  let .last:Bytes { 'mine' }
+  let .isEmpty():I64 { 7 }
+}
+
+let ended<S:Sequence<I64>>(s:S):(I64?, Bool) { (s.last, s.isEmpty) }
+
+let main() {
+  let none:[I64] = []
+  say([1, 2, 3].last, [1].isEmpty, none.last, none.isEmpty)
+  say('abc'.last, 'a'.isEmpty, ''.last, ''.isEmpty)
+  let ages = ['bob':50, 'al':41]
+  let empty:[Bytes:I64] = [:]
+  say(ages.last, ages.isEmpty, empty.last, empty.isEmpty)
+  let set = [3:, 1:, 2:, 3:]
+  let bare:[I64:] = [:]
+  say(set.last, set.isEmpty, bare.last, bare.isEmpty)
+  say((1...5).last, (1 ..< 5).last, (5 ..< 5).last, (5 ..< 5).isEmpty)
+  say((0...I64::max).last, (I64::min...I64::max).last, (U8(0)...255).last)
+  say((0 ..< 10).stride(by: 3).last, (0...10).stride(by: 5).last)
+  say((3 ..< 3).stride(by: 1).isEmpty, (0 ..< 4).stride(by: -1).last)
+  say((I64::min...I64::max).stride(by: 2).last)
+  say(Count(4).last, Count(4).isEmpty, Count(0).last, Count(0).isEmpty)
+  say((1...4).lazy.map { $0 * $0 }.last, (1...4).lazy.filter { $0 > 9 }.isEmpty)
+  // The first is asked for, and no more, however long it goes on.
+  say((0...).isEmpty, (0...).lazy.map { $0 + 1 }.isEmpty)
+  say(ended([4, 5]), ended(1...6), ended(Count(0)))
+  let bag = Bag([1, 2])
+  say(bag.last, bag.isEmpty())
+}

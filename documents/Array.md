@@ -41,7 +41,8 @@ let main() {
 | `array(n, f)`    | `[T]`   | `[f(0), f(1), ..., f(n-1)]`, computed in that order     |
 | `xs.count`       | `Int64` | the number of elements; no `()`                         |
 | `xs[i]`          | `T`     | the element at `i`, counted from zero                   |
-| `xs[i] = x`      |         | stores `x` at `i`                                       |
+| `xs[-i]`         | `T`     | the element at `i` from the end: `xs[-1]` is the last   |
+| `xs[i] = x`      |         | stores `x` at `i`, or at `-i` from the end              |
 | `xs.push(x)`     |         | adds `x` at the end                                     |
 | `xs.push(ys...)` |         | adds several, as `xs.push(1, 2)` or `xs.push(...ys)`    |
 | `xs.pop()`       | `T`     | removes the last element and returns it                 |
@@ -63,6 +64,13 @@ let main() {
   has: `xs.reversed()` and `xs.sorted(by: f)` are new arrays, and
   `xs.sorted()`, `xs.min`, `xs.max`, `xs.splitted(separator: x)` and
   `parts.joined(separator: sep)` are [there too](Sequence.md#in-order).
+  So are `xs.first` and `xs.last`, each `nil` if there is none, and
+  `xs.isEmpty`.
+- An index below 0 counts from the end, so `xs[-1]` is
+  `xs[xs.count - 1]`, wherever `xs[i]` can stand: `xs[-1] = x`,
+  `xs[-1] += 1`, `xs[-1].name = "a"`. One before the first,
+  `xs[-xs.count - 1]`, traps as one past the last does. The ends of a
+  slice are not counted so: `xs.slice(-2, 3)` traps.
 
 - An array is changed only through a `var`: `push`, `pop`, `xs[i] = x`,
   `splice`, `unshift`, `reverse` and `sort` are errors on a `let`. `let ys = xs` is a
@@ -243,8 +251,8 @@ let main() {
 
 ```typescript
 extend Array<T> {
-  let .last():T? {
-    if .count == 0 { nil } else { self[.count - 1] }
+  let .middle():T? {
+    if .isEmpty { nil } else { self[.count / 2] }
   }
 }
 
@@ -255,15 +263,15 @@ let sum(xs:I64...):I64 {
 }
 
 let main() {
-  say("0: ", [1, 2, 3].last())
+  say("0: ", [1, 2, 3].middle())
   let none:[I64] = []
-  say("1: ", none.last())
+  say("1: ", none.middle())
   say("2: ", sum(1, 2, 3))
 }
 ```
 
 ```text
-0: some(3)
+0: some(2)
 1: nil
 2: 6
 ```
@@ -306,7 +314,7 @@ about `...xs`.
 
 | Operation        | Traps when                                  |
 | ---------------- | ------------------------------------------- |
-| `xs[i]`, `xs[i] = x` | `i` is negative or not less than `xs.count` |
+| `xs[i]`, `xs[i] = x` | not `-xs.count <= i < xs.count`             |
 | `xs.pop()`       | `xs` is empty                               |
 | `xs.slice(a, b)`, `xs[a ..< b]` | not `0 <= a <= b <= xs.count` |
 | `xs.splice(i, n, ys...)` | not `0 <= i <= i + n <= xs.count` |

@@ -1,0 +1,1 @@
+err_or_var.tsugi:2:39: error: `n` is a `var` in one of these patterns and not in another

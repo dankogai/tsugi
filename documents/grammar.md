@@ -588,7 +588,8 @@ arm         = pattern [ "if" expr ] "=>" ( block | expr ) ;
 ## Patterns
 
 ```ebnf
-pattern     = "_"
+pattern     = onePattern { "|" onePattern } ;
+onePattern  = "_"
             | lowerName
             | "var" lowerName
             | "." lowerName [ "(" commas( [ label ":" ] pattern ) ")" ]
@@ -604,6 +605,7 @@ pattern     = "_"
 int         = [ "-" ] intLit ;
 ```
 
+- `p | q` fits what either does, and each binds the same names.
 - A name binds what it matches, and `var name` binds it as a `var`.
 - A choice is written with a dot, `.some(x)`, and a struct as it is made,
   `Point(x: 0)`. The fields of either are named all or none.

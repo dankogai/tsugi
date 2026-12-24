@@ -1,0 +1,42 @@
+// An index below 0 counts from the end: `xs[-1]` is the last element.
+struct P { .n:I64, .xs:[I64] }
+
+let nth<T>(xs:[T], n:I64):T { xs[n] }
+
+let change(var x:I64) { x *= 10 }
+
+// Many times, by a variable, in a loop that owns the array.
+let backwards(count:I64):[I64] {
+  var out = array(count) { 0 }
+  for i in 0 ..< count { out[-1 - i] = i }
+  out
+}
+
+let main() {
+  var xs = [10, 20, 30]
+  say(xs[-1], ' ', xs[-2], ' ', xs[-3], ' ', nth(xs, -1))
+  let same = xs
+  xs[-1] = 31
+  xs[-2] += 5
+  change(var xs[-3])
+  say(xs, same)
+  // An element of an element, a field of one, and one of its own array.
+  var grid = [[1, 2], [3, 4]]
+  grid[-1][-2] = 9
+  say(grid, grid[-2][-1])
+  var ps = [P(1, [1]), P(2, [2, 3])]
+  ps[-1].n = 7
+  ps[-1].xs[-1] += 1
+  say(ps)
+  for i in 0 ..< 2 { ps[-1 - i].n += i }
+  say(ps)
+  say(backwards(5))
+  // Bytes, floats, tuples and what holds references.
+  let b = 'hello'
+  say(b[-1], ' ', b[-5], ' ', b[-1] == b[4])
+  say([1.5, 2.5][-1], [(1, true), (2, false)][-1].0, ['a', 'bc'][-1])
+  say([{ 1 }, { 2 }][-1]())
+  // `count` is one past the last still.
+  let n = -xs.count
+  say(xs[n], xs[xs.count - 1])
+}

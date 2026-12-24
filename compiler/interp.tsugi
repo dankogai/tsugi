@@ -2529,8 +2529,7 @@ export extend Machine {
     match w {
       .element(n) => {
         let l = listIn(whole)
-        if n < 0 || n >= l^.xs.count { raise('index out of range') }
-        l^.xs[n]
+        l^.xs[elementAt(n, l^.xs.count)]
       }
       .field(e, name) => {
         match whole {
@@ -2573,13 +2572,13 @@ export extend Machine {
       match p.ways[i] {
         .element(n) => {
           let l = listIn(whole)
-          if n < 0 || n >= l^.xs.count { raise('index out of range') }
+          let at = elementAt(n, l^.xs.count)
           if !l^.shared && l^.lent == 0 {
-            l^.xs[n] = part
+            l^.xs[at] = part
             return
           }
           let c = copied(l)
-          c^.xs[n] = part
+          c^.xs[at] = part
           part = .function(.list(c))
         }
         .field(e, name) => {
@@ -2658,6 +2657,10 @@ export extend Machine {
         true
       }
       .boolPat(value) => boolOf(v) == value,
+      .orPat(args) => {
+        for a in args { if .matches(a, v, t, f) { return true } }
+        false
+      }
       // The checker made a `.tuplePat` of it.
       .recordPat => false,
       // A tuple, or a struct.
@@ -2816,19 +2819,23 @@ let labelsOf(names:[Bytes]):Value {
   listOf(xs)
 }
 
+// The place among `count` elements that the index `n` is: one below zero
+// counts from the end, so that -1 is the last.
+let elementAt(n:I64, count:I64):I64 {
+  let at = if n < 0 { n + count } else { n }
+  if at < 0 || at >= count { raise('index out of range') }
+  at
+}
+
 // The element `i` of an array or of Bytes; nil for a map, whose elements
 // are found by a call.
 let indexed(whole:Value, i:Value):Value? {
   match whole {
     .function(.list(l)) => {
-      let n = intOf(i)
-      if n < 0 || n >= l^.xs.count { raise('index out of range') }
-      .some(l^.xs[n])
+      .some(l^.xs[elementAt(intOf(i), l^.xs.count)])
     }
     .bytes(b) => {
-      let n = intOf(i)
-      if n < 0 || n >= b.count { raise('index out of range') }
-      .some(intValue(I64(b[n])))
+      .some(intValue(I64(b[elementAt(intOf(i), b.count)])))
     }
     _ => nil,
   }

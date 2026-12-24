@@ -1,1 +1,1 @@
-err_optional_call.tsugi:1:34: error: a value of type Int64 has no fields
+err_optional_call.tsugi:1:34: error: `Int64` has no field `name`

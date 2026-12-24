@@ -473,20 +473,31 @@ extend BigInt {
   // The integer that `s` is, as `Int64::parse` reads one: an optional
   // sign, then decimal digits, or `0x`, `0o` or `0b` and digits of that
   // base, and then the `n` of a BigInt or none. nil for anything else.
-  let ::parse(s:Bytes):BigInt? {
+  let ::parse(s:Bytes):BigInt? { BigInt::_read(s, 0) }
+
+  // The same of digits in base `radix`, as `integerRead` has it: the `n`
+  // is there only where `toText` writes one.
+  let ::parseRadix(s:Bytes, radix:I64):BigInt? {
+    checkRadix(radix)
+    BigInt::_read(s, radix)
+  }
+
+  let ::_read(s:Bytes, radix:I64):BigInt? {
     var i = 0
     let neg = s.startsWith('-')
     if neg || s.startsWith('+') { i = 1 }
-    let base = U64(radixAt(s, i))
-    if base != U64(10) { i = i + 2 }
-    let end = bigDigitsEnd(s)
+    let said = radixAt(s, i)
+    let base = U64(if radix == 0 { said } else { radix })
+    let marked = said != 10 && U64(said) == base
+    if marked { i = i + 2 }
+    let end = if marked || base == U64(10) { bigDigitsEnd(s) } else { s.count }
     if i >= end { return nil }
     var limbs:[U64] = []
     // The digits are gathered into chunks that a limb holds.
     var chunk:U64 = 0
     var scale:U64 = 1
     while i < end {
-      let d = hexValue(I64(s[i]))
+      let d = digitValue(I64(s[i]))
       if d < 0 || d >= I64(base) { return nil }
       chunk = chunk * base + U64(d)
       scale = scale * base

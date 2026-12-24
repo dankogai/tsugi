@@ -1,0 +1,9 @@
+var w = World()
+let show(s:Bytes) { say(w.eval(String(s))) }
+show('var xs = [1, 2, 3]; xs[-1]')
+show('xs[-1] = 9; xs[-2] += 5; xs')
+show('var g = [[1], [2, 3]]; g[-1][-1] = 0; g')
+show('struct P { .n:I64 }; var ps = [P(1), P(2)]; ps[-1].n = 5; ps')
+show('\'abc\'[-1]')
+show('xs[-4]')
+show('xs[-4] = 1')

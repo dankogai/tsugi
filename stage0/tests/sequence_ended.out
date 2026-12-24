@@ -1,0 +1,14 @@
+some(3)falseniltrue
+some(99)falseniltrue
+some(('al', 41))falseniltrue
+some(2)falseniltrue
+some(5)some(4)niltrue
+some(9223372036854775807)some(9223372036854775807)some(255)
+some(9)some(10)
+truesome(0)
+some(9223372036854775806)
+some(4)falseniltrue
+some(16)true
+falsefalse
+(some(5), false)(some(6), false)(nil, true)
+mine7

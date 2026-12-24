@@ -1,0 +1,3 @@
+union U { .x(n:I64), .y(b:I64, c:I64), .z }
+let f(u:U):I64 { match u { .x(n) | .y(n, n) => 1, .z => 2 } }
+let main() {}

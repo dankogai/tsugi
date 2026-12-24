@@ -144,6 +144,10 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
       line(depth, label ++ 'tuple' ++ pos)
       for a in args { pattern(a, depth + 1, '') }
     }
+    .orPat(args) => {
+      line(depth, label ++ 'or' ++ pos)
+      for a in args { pattern(a, depth + 1, '') }
+    }
     .recordPat(name, mod, args, labels) => {
       line(depth, label ++ 'record' ++ pos ++ ' ' ++ path(mod, name) ++
         labelled(labels))

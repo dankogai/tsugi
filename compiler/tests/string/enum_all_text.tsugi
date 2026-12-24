@@ -1,0 +1,13 @@
+// The names of an `enum` may be of any letters.
+enum Season { .春, .夏, .été = .夏, .winter }
+
+let main() {
+  say(Season::all, Season.夏)
+  say(Season::all.map { Text($0) }.joined(separator: ", "))
+  say(Season::parse("春"), Season::parse("été"), Season::parse("winter"))
+  say(Season::parse("秋"), Season::all[-1])
+  match Season::parse("夏") {
+    .some(.春 | .夏) => say("暖"),
+    .some(.winter) | nil => say("寒"),
+  }
+}

@@ -711,6 +711,8 @@ struct Parser {
   // them are left.
   .deriving:Bytes = '',
   .derivations:I64 = 0,
+  // Whether the extension read next is an enum's that gives way.
+  .sparing:Bool = false,
   // Where `export` is, before the declaration being read.
   .exportAt:ast.Pos? = nil,
   // Counts the hidden variables made for tuples.
@@ -2458,6 +2460,8 @@ extend Parser {
   var .implDecl(exported:ast.Pos? = nil):ast.ImplDecl {
     let derived = if .derivations > 0 { .deriving } else { '' }
     if .derivations > 0 { .derivations -= 1 }
+    let spare = .sparing
+    .sparing = false
     let pos = .kw('extend').pos
     let of = .extended()
     let named = .accept(':')
@@ -2478,10 +2482,10 @@ extend Parser {
         named,
         var methods,
         var globals,
-        of.tparams.count > 0,
+        of.tparams.count > 0 || spare,
       )
       .asyncTaken()
-      if named { continue }
+      if named || spare { continue }
       for k in m ..< methods.count { methods[k].access(present(own)) }
       for k in g ..< globals.count { globals[k].access(present(own)) }
     }
@@ -2496,6 +2500,7 @@ extend Parser {
       methods: methods,
       globals: globals,
       derived: derived,
+      spare: spare,
     }
   }
 
@@ -2688,7 +2693,7 @@ extend Parser {
       if ctors.count == 0 {
         ast.fail(pos, 'an `enum` needs at least one value')
       }
-      .derive(name, ctors, pos)
+      .derive(name, ctors, aliases, pos)
     } else {
       .deriveAll(name, full, tparams, false, [], ctors, pos)
     }
@@ -2738,27 +2743,45 @@ extend Parser {
   // as its name. The extensions that say so are written here as source text
   // and parsed next, as if they followed the declaration. Its text is a
   // `String` there, the other name of `Text`, which a program is likelier
-  // to give to a type of its own.
-  var .derive(name:Bytes, ctors:[ast.CtorDecl], pos:ast.Pos) {
+  // to give to a type of its own. `all` and `parse` come first, where the
+  // program gives the type none itself: `parse` reads what `toText` writes,
+  // and the choice's other names.
+  var .derive(
+    name:Bytes,
+    ctors:[ast.CtorDecl],
+    aliases:[ast.CtorDecl],
+    pos:ast.Pos,
+  ) {
     var numbered = ''
     var named = ''
+    var all = ''
+    var read = ''
     for n in 0 ..< ctors.count {
       let c = ctors[n].name
       let pat = if c == 'nil' { c } else { '.' ++ c }
       let comma = if n > 0 { ', ' } else { '' }
       numbered ++= comma ++ pat ++ ' => ' ++ n.toText().bytes
-      named ++= comma ++ pat ++ ' => \'' ++ c ++ '\''
+      named ++= comma ++ pat ++ ' => \'' ++ ascii(c) ++ '\''
+      all ++= comma ++ pat
+      read ++= '\'' ++ ascii(c) ++ '\' => .some(' ++ pat ++ '), '
+    }
+    for a in aliases {
+      let of = if a.aliasOf == 'nil' { 'nil' } else { '.' ++ a.aliasOf }
+      read ++= '\'' ++ ascii(a.name) ++ '\' => .some(' ++ of ++ '), '
     }
     let mine = '(match self { ' ++ numbered ++ ' })'
     let theirs = '(match b { ' ++ numbered ++ ' })'
-    let src = 'extend ' ++ name ++ ':Equatable { let .equals(b:' ++
+    let src = 'extend ' ++ name ++ ' { let ::all:[' ++ name ++ '] = [' ++
+      all ++ ']; let ::parse<S:STD::Matchable>(text:S):' ++ name ++
+      '? { match STD::enumText(text) { ' ++ read ++ '_ => nil } } } ' ++
+      'extend ' ++ name ++ ':Equatable { let .equals(b:' ++
       name ++ '):Bool { ' ++ mine ++ ' == ' ++ theirs ++ ' } } ' ++
       'extend ' ++ name ++ ':Comparable { let .less(b:' ++ name ++
       '):Bool { ' ++ mine ++ ' < ' ++ theirs ++ ' } } ' ++
       'extend ' ++ name ++ ':Hashable { let .hashValue:I64 { ' ++
       mine ++ '.hashValue } } ' ++
       'extend ' ++ name ++ ':Textable { let .toText():String { ' ++
-      'String(match self { ' ++ named ++ ' }) } }'
+      'STD::textOf(match self { ' ++ named ++ ' }) } }'
     var made:[lexer.Tok] = []
     for t in lexer.lex(src, pos.file) {
       if t.kind != .eof {
@@ -2766,6 +2789,7 @@ extend Parser {
       }
     }
     .toks = .toks.slice(0, .i) ++ made ++ .toks.slice(.i, .toks.count)
+    .sparing = true
   }
 
   // A struct or a union of a program's is equal, hashed and printed as
@@ -4439,7 +4463,27 @@ extend Parser {
     (args, labels)
   }
 
+  // A pattern, or several with `|` between them, any of which will do.
   var .pattern():ast.Pattern {
+    let pos = .tok().pos
+    let first = .onePattern()
+    if !.isOp('|') { return first }
+    var args = alternatives(first)
+    while .isOp('|') {
+      .i += 1
+      args ++= alternatives(.onePattern())
+    }
+    ast.pattern(pos: pos, node: .orPat(args: args))
+  }
+
+  // Whether a range in a pattern has no end of its own: what is next goes
+  // on after the pattern.
+  let .endless():Bool {
+    lexer.has(['=>', '=', ',', ')', '|'], .tok().text) && .tok().kind == .op ||
+      .isKw('if')
+  }
+
+  var .onePattern():ast.Pattern {
     let t = .tok()
     let pos = t.pos
     if t.kind == .upper || .atQualified() {
@@ -4512,8 +4556,7 @@ extend Parser {
       let lo = .patternByte() ?? ''
       let closed = .next().text == '...'
       let hi = .patternByte()
-      let open = closed && lexer.has(['=>', '=', ',', ')'], .tok().text) &&
-        .tok().kind == .op
+      let open = closed && .endless()
       if !open && (hi ?? '') == '' {
         ast.fail(.tok().pos, 'expected a `Byte`, found ' ++ describe(.tok()))
       }
@@ -4542,8 +4585,7 @@ extend Parser {
       // `lo...hi`, `lo..<hi`, or `lo...` with no end of its own.
       let closed = .next().text == '...'
       let hi = .patternInt()
-      let open = closed && lexer.has(['=>', '=', ',', ')'], .tok().text) &&
-        .tok().kind == .op
+      let open = closed && .endless()
       if !open && (hi ?? '') == '' {
         ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
       }
@@ -4816,12 +4858,21 @@ let selfParam(pos:ast.Pos, changes:Bool = false):ast.Param {
 }
 
 // Makes each name that `p` binds a `var`, as `if var` does.
+// The patterns that `p` is any of: itself, if it is not made of several.
+let alternatives(p:ast.Pattern):[ast.Pattern] {
+  match p.node {
+    .orPat(args) => args,
+    _ => [p],
+  }
+}
+
 let varPattern(var p:ast.Pattern) {
   match p.node {
     .bindPat(name, local, _) => {
       p.node = .bindPat(name: name, local: local, mut: true)
     }
     .tuplePat(args) => { for var a in args { varPattern(var a) } }
+    .orPat(args) => { for var a in args { varPattern(var a) } }
     .recordPat(args: args) => { for var a in args { varPattern(var a) } }
     .ctorPat(args: args) => { for var a in args { varPattern(var a) } }
     _ => {}

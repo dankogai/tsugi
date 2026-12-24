@@ -1,0 +1,6 @@
+let main() {
+  say(I64::parse("ff", radix: 16), I64::parse("42"), I64::parse("x"))
+  say(U8::parse("0b101", radix: 2), BigInt::parse("zz", radix: 36))
+  say(["1", "2", "3a"].map { I64::parse($0) })
+  say(["7f", "zz"].map { I64::parse($0, radix: 16) })
+}

@@ -7,8 +7,34 @@ that a program has to be changed too; this file will say how.
 
 ## 0.5.3, not released yet
 
+### Added
+
+- Several patterns for one arm of a `match`, with `|` between them:
+  `.red | .green => "warm"`, `0 | 1 => n`, `.circle(n) | .square(n) => n`.
+  They can stand inside another pattern and in `if let` too, and each binds
+  the same names. See the [reference](documents/reference.md#patterns).
+- `Color::all` of an `enum` is a `[Color]` of every choice, and
+  `Color::parse("red")` the one of a name, a `Color?`. An `enum` that has an
+  `all` or a `parse` of its own keeps it. See
+  [type.md](documents/type.md#enum).
+- An index below zero counts from the end: `xs[-1]` is `xs[xs.count - 1]`, to
+  read and to assign to, of an array, `Bytes`, a `Text`, a `JSON` and a `SION`.
+- `s.last` and `s.isEmpty` of every [sequence](documents/Sequence.md).
+- `s.min(by: f)` and `s.max(by: f)`, in the order that `f` says, as
+  `s.sorted(by: f)` has it.
+- `I64::parse("ff", radix: 16)`, of every integer type and `BigInt`, reads what
+  `n.toText(radix: 16)` writes.
+- `I64::parse` and the others read a `Text` as well as `Bytes`.
+- A property is a function by the name of its type, as a function of the type's
+  values was: `people.map(Person::name)`.
+
 ### Changed
 
+- `xs[-1]` trapped, and is the last element now. An index still traps before
+  the first, below `-xs.count`.
+- Of a field that a type does not have the compiler says
+  `` `[Int64]` has no field `length` ``. It said that a value of the type has no
+  fields, though it has a `count`.
 - What is wanted of a call of a generic function says what is wanted of its
   arguments, as it did for a struct: with `id<T>(x:T):T`, `let n:U8 = id(3)`
   and `let n:I64? = id(nil)` were errors, and so was
@@ -20,6 +46,9 @@ that a program has to be changed too; this file will say how.
 
 ### Fixed
 
+- A range with no end before a guard, `5... if n > 7 => ...`, was an error.
+- An `enum` with a choice whose name is not ASCII, `.春`, did not compile.
+- `Person::name`, of a property, made a module that no host accepts.
 - A program that ends inside of a call or an array, `say(` or `[1,`, stopped the
   compiler with `index out of range`. It is told `expected an expression, found
   end of file`. The same in what a `World` evaluates ended the program that

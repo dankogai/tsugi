@@ -176,6 +176,53 @@ let main() {
 Such an arm covers nothing: without `.rect(_, _)` the error is
 `` `match` does not cover `.rect(_, _)`: an arm with an `if` covers nothing ``.
 
+One arm may have several patterns, with `|` between them, and is taken if any
+of them fits:
+
+```typescript
+enum Color { .red, .orange, .green, .blue }
+
+union Shape { .circle(r:I64), .square(side:I64), .rect(w:I64, h:I64) }
+
+let warm(c:Color):Bool {
+  match c {
+    .red | .orange => true
+    .green | .blue => false
+  }
+}
+
+let width(s:Shape):I64 {
+  match s {
+    .square(n) | .rect(w: n) => n
+    .circle(r) => r * 2
+  }
+}
+
+let size(n:I64):Text {
+  match n {
+    0 | 1 => "small"
+    2...9 | 11 => "middling"
+    _ => "large"
+  }
+}
+
+let main() {
+  say("0: ", Color::all.map(warm))
+  say("1: ", width(.square(3)), " ", width(.rect(4, 5)))
+  say("2: ", [1, 11, 12].map(size))
+}
+```
+
+```text
+0: [true, true, false, false]
+1: 3 4
+2: ["small", "middling", "large"]
+```
+
+Each of them binds the same names, of the same types, for the body cannot
+know which one it was. They can stand inside another pattern too,
+`.some(.red | .orange)`, and an `if` after them is asked whichever fits.
+
 A union may refer to itself, as `Expr` does, and to types declared later.
 
 ## Named fields

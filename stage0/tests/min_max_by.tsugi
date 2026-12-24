@@ -1,0 +1,18 @@
+// `min(by:)` and `max(by:)`: the least and the greatest element in the
+// order that `by` says, the first of them if more than one is.
+struct P { .name:Bytes, .age:I64 }
+
+let main() {
+  let ps = [P('al', 41), P('bob', 50), P('cy', 19), P('di', 50), P('ed', 19)]
+  let younger = { (a:P, b:P) in a.age < b.age }
+  say(ps.min(by: younger), ps.max(by: younger))
+  say(ps.max(by: { $0.name < $1.name })!.name)
+  let none:[I64] = []
+  say(none.min(by: { $0 < $1 }), none.max(by: { $0 < $1 }))
+  say((-3...2).min(by: { $0 * $0 < $1 * $1 }))
+  say((-3...2).max(by: { $0 * $0 < $1 * $1 }))
+  say(['a':2, 'b':1].min(by: { $0.1 < $1.1 }))
+  say((1...5).lazy.map { $0 * 7 % 5 }.max(by: { $0 < $1 }))
+  say([1.5, -2.5].min(by: { $0.abs() < $1.abs() }), 'hello'.max(by: { $0 < $1 }))
+  say([3, 1, 2].min, [3, 1, 2].max)
+}

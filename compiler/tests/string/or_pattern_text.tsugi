@@ -1,0 +1,11 @@
+let answer(s:Text):Bool? {
+  match s {
+    "yes" | "y" | "はい" => .some(true)
+    "no" | "n" | "いいえ" => .some(false)
+    _ => nil
+  }
+}
+
+let main() {
+  say(["y", "はい", "no", "?"].map(answer))
+}

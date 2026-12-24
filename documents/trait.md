@@ -1277,6 +1277,7 @@ graph LR
 
   %% The traits of sequences and the rest
   Sequence("Sequence&lt;Element&gt;"):::otherTrait
+  Ended("Ended&lt;Element&gt;"):::otherTrait
   Joinable(Joinable):::otherTrait
   Matchable(Matchable):::otherTrait
   Elapsing(Elapsing):::otherTrait
@@ -1327,17 +1328,23 @@ graph LR
 
   Strideable --> Byte
   Sequence --> Bytes
+  Ended --> Bytes
   Joinable --> Bytes
   Matchable --> Bytes
   Sequence --> Text
   Joinable --> Text
   Matchable --> Text
   Sequence --> Array
+  Ended --> Array
   Joinable --> Array
   Sequence -.-> Range
+  Ended -.-> Range
   Sequence --> Set
+  Ended --> Set
   Sequence --> Dict
+  Ended --> Dict
   Sequence -.-> Stride
+  Ended -.-> Stride
   Sequence --> JSON
   Sequence --> SION
   Sequence --> Bits
@@ -1389,6 +1396,9 @@ library is `Textable`. What each type is of them is this table:
   is drawn: an array, a map, a set, a range and a stride of one, `Bytes`,
   a `Text` and its `codepoints`, the `bits` of an integer, `JSON` and
   `SION`, and what `lazy` and an iterator give.
+- `Ended` is of the sequences that know where they end without a walk
+  there: what gives them their `last` and `isEmpty`. Every other sequence
+  has the two from `Sequence`.
 - [`Joinable`](Sequence.md#joinable) is what `joined` puts together;
   `Matchable` is what a [`RegExp`](RegExp.md) looks through, and what
   [`fetch`](Promise.md#in-a-javascript-engine---js-and-fetch) is given; and

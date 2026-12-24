@@ -329,7 +329,8 @@ let main() {
 - `BigInt::parse(s)` is the integer that all of `s` is, as a `BigInt?`:
   an optional sign, then decimal digits, or `0x`, `0o` or `0b` and
   digits of that base, however many, and then the `n` or none. Anything
-  else gives `nil`.
+  else gives `nil`. `BigInt::parse(s, radix: r)` reads digits in base `r`,
+  from 2 to 36, and an `n` after them where `toText` writes one.
 - `BigInt(text)` is the integer itself, of a `Text` or `Bytes`, read as
   `parse` reads it: `BigInt(x.toText())` is `x` for every `x`, and so are
   `BigInt(x.hex)`, `BigInt(x.oct)` and `BigInt(x.bin)`. Text that is no
@@ -360,7 +361,7 @@ let main() {
 | `a.i64`                  | `Int64`   | its lowest 64 bits                    |
 | `F64(a)`, `a.f64`        | `Float64` | the nearest float                     |
 | `a.toText()`, `a.toText(radix: r)`, `a.hex`, `a.oct`, `a.bin` | `Text`    | as text                               |
-| `BigInt::parse(s)`       | `BigInt?` | the integer that `s`, a `Bytes`, is, with its `n` or without |
+| `BigInt::parse(s)`       | `BigInt?` | the integer that `s`, a `Text` or `Bytes`, is, with its `n` or without; in base `r` with `radix: r` |
 | `a.hashValue`            | `Int64`   | what a map keeps it by                |
 
 ## Traits
@@ -416,7 +417,7 @@ prime, `n.isPrime`.
 | `BigInt(x)`             | `x`, a float, is `nan` or an infinity           |
 | `BigInt(text)`          | the text is not an integer                      |
 | `I64(a)`, `U8(a)` and the others | `a` does not fit the type              |
-| `a.toText(radix: r)`    | `r` is not from 2 to 36                         |
+| `a.toText(radix: r)`, `BigInt::parse(s, radix: r)` | `r` is not from 2 to 36 |
 
 Nothing else does, short of running out of memory.
 

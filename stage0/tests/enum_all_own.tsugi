@@ -1,0 +1,24 @@
+// An `enum` that a program gives an `all` or a `parse` keeps it.
+trait Listed {
+  let ::all:[Self]
+}
+
+enum A { .x, .y }
+extend A { let ::all:[A] = [.y] }
+
+enum B { .x, .y }
+extend B {
+  let ::all():I64 { 3 }
+  let ::parse(n:I64):B { if n == 0 { .x } else { .y } }
+}
+
+enum D { .x, .y }
+extend D {
+  let .all:I64 { 4 }
+}
+
+let main() {
+  say(A::all, A::parse('x'))
+  say(B::all(), B::parse(1))
+  say(D.x.all, D::parse('y'))
+}

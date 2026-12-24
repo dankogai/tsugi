@@ -184,7 +184,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   of `a`, and `a.merged(b) { k, v, w in v + w }` with one that is worked out
 - on both `Bytes` and arrays: `x.count`, `x[i]` (a `Byte` for
   `Bytes`), `x.slice(from, to)`, which is also `x[from ..< to]`, and
-  `a ++ b`. A bad index or range traps, and a trap says what was wrong and
+  `a ++ b`. An index below zero counts from the end, `x[-1]`. A bad index or
+  range traps, and a trap says what was wrong and
   where, `door.tsugi line 42: index out of range`, and ends the program with
   the status 70
 - `Range<I>`, the integers from one to another, as a value:
@@ -521,6 +522,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   fields, `union Shape { .dot, .box(I64, I64) }` is one of its choices,
   and `enum Signal { .red, .yellow, .green }` is one of a list of names. An
   `enum` has `==`, `<`, `print` and use as a map key without being told,
+  `Signal::all` is every one of them and `Signal::parse("red")` one by name,
   and a struct or a union `==`, `print` and use as a key wherever its
   fields have them. `.other = .choice` gives a choice another name
 - a choice is written with a dot: `.box(2, 3)` and `.red` where the type
@@ -542,6 +544,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `T` is there
 - unions with positional fields; nested, literal and wildcard patterns,
   and ranges as patterns: `match n { ..<0 => ..., 1...9 => ... }`
+- several patterns for an arm: `match c { .red | .green => ..., _ => ... }`
 - a guard for an arm: `match n { x if x % 2 == 0 => ..., _ => ... }`
 - a struct in a pattern as it is made, `match p { Point(x: 0) => ... }`,
   in every field's order or by the names of those that matter; and

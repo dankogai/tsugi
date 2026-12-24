@@ -333,6 +333,8 @@ const RANGE = "core.Range";
 const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
 const NO_RANGE = "a range is of integers or of `Byte`s, not of ";
 const STRING = "core.Text";
+// The functions that read an integer of a type.
+const PARSES = /^(U?Int(8|16|32|64)|core\.BigInt)::parse(Radix)?$/;
 // A value of any type with its type: `Any(x)`.
 const ANY = "core.Any";
 const LINK = "core.Link";
@@ -898,7 +900,8 @@ function nameOnly(p: Pattern): boolean {
 
 // A pattern that fits anything. A tuple of such fits any tuple.
 function fitsAll(p: Pattern): boolean {
-  return nameOnly(p) || (p.k === "tuple" && p.args.every(fitsAll));
+  return nameOnly(p) || (p.k === "tuple" && p.args.every(fitsAll)) ||
+    (p.k === "or" && p.args.some(fitsAll));
 }
 
 // The choice `c` as a pattern, with `args` for its fields: `.some(_)`. Of
@@ -2219,12 +2222,16 @@ export function check(program: Program): Info {
   // reported where the program wrote it.
   // Those the compiler derived for structs and unions come last, kept
   // where what the others give allows.
-  const impls = program.impls.filter((d) => d.mod.name === "core").concat(
-    program.impls.filter((d) =>
-      d.mod.name !== "core" && d.derived === undefined
-    ),
-    program.impls.filter((d) => d.derived !== undefined),
-  );
+  // An enum's `all` and `parse` give way to the program's own, and so
+  // come after them all.
+  const impls = program.impls.filter((d) => d.mod.name === "core" && !d.spare)
+    .concat(
+      program.impls.filter((d) =>
+        d.mod.name !== "core" && d.derived === undefined && !d.spare
+      ),
+      program.impls.filter((d) => d.derived !== undefined),
+      program.impls.filter((d) => d.spare),
+    );
   // An extension of a trait gives functions to every type of the trait.
   // Each is a function generic in `Self`, the trait's parameters and its
   // own. They are known before the types' own extensions are looked at.
@@ -2442,6 +2449,10 @@ export function check(program: Program): Info {
       // Whether called on a value or on the type, a function of a type is
       // named after it: `Bytes::split`, `Point::origin`.
       const full = head + "::" + m.short;
+      if (
+        d.spare &&
+        (info.fns.has(full) || program.globals.some((g) => g.name === full))
+      ) continue;
       if (
         (head === "Bytes" || head === "Array") &&
         (BUILTIN_METHODS.includes(m.short) || m.short === COUNT)
@@ -5741,7 +5752,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const adt = t.k === "adt" ? info.adts.get(t.name)! : undefined;
     if (adt === undefined || t.k !== "adt" || adt.fields === undefined) {
-      fail(pos, "a value of type " + showType(t) + " has no fields" + also);
+      // A function has none at all; of the others most have some that are
+      // worked out, as `count` and `hashValue` are.
+      fail(
+        pos,
+        t.k === "fn"
+          ? "a value of type " + showType(t) + " has no fields" + also
+          : "`" + showType(t) + "` has no field `" + name + "`" + also,
+      );
     }
     const f = adt.fields.find((d) => d.name === name);
     if (f === undefined && isTupleName(t.name)) {
@@ -6879,8 +6897,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (s.self !== undefined) unify(targs[0], s.self);
         owned(f, targs, s.owner, e.namePos);
         improve();
-        if (f.prop) {
-          // A property of the type is its function, called.
+        if (f.prop && !f.self) {
+          // A property of the type is its function, called. One of its
+          // values is a function of them, as any other is.
           const callee: Expr = { k: "var", pos: e.namePos, name: e.name };
           Object.assign(e, {
             k: "call",
@@ -7131,6 +7150,40 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               callee.namePos,
               "`" + callee.name + "` is a property: read it without `()`",
             );
+          }
+          // `I64::parse(s, radix: 16)` is the function `parseRadix` of the
+          // type, as `x.toText(radix: 16)` is `toTextRadix` of a value.
+          const n = (e.labels ?? []).findIndex((l) => l !== "");
+          if (name !== undefined && n >= 0) {
+            const label = e.labels![n];
+            const long = name + label[0].toUpperCase() + label.slice(1);
+            const f = info.fns.get(long);
+            if (
+              f !== undefined && !f.self && !f.prop &&
+              !(n > 0 && info.fns.get(name)!.names?.includes(label))
+            ) {
+              spelled = name.startsWith("core.") ? name.slice(5) : name;
+              name = long;
+              e.labels = e.labels!.map((l, i) => i === n ? "" : l);
+            }
+          }
+          // The `parse` of an integer type reads Bytes, and of a Text its
+          // UTF-8.
+          if (
+            name !== undefined && PARSES.test(name) && e.args.length > 0 &&
+            !spreads(e.args[0])
+          ) {
+            const of = e.args[0];
+            const t = opened(expr(of));
+            if (t.k === "adt" && t.name === STRING) {
+              e.args[0] = {
+                k: "field",
+                pos: of.pos,
+                e: of,
+                name: "bytes",
+                namePos: of.pos,
+              };
+            }
           }
         } else if (
           name === undefined && callee.k === "field" &&
@@ -9735,7 +9788,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
 
-  function pattern(p: Pattern, ty: Type, seen: Set<string>) {
+  // `seen`: the names the whole pattern has bound so far. `again`: what the
+  // first of several patterns has bound, which this one, after it, binds
+  // too, in the same variables.
+  function pattern(
+    p: Pattern,
+    ty: Type,
+    seen: Set<string>,
+    again?: Map<string, Binding>,
+  ) {
     switch (p.k) {
       case "wild":
         return;
@@ -9744,8 +9805,56 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(p.pos, "`" + p.name + "` is bound twice in one pattern");
         }
         seen.add(p.name);
+        if (again !== undefined) {
+          const first = again.get(p.name);
+          if (first === undefined) {
+            return fail(
+              p.pos,
+              "`" + p.name + "` is not bound by the first of these patterns",
+            );
+          }
+          if (!unify(first.ty, ty)) {
+            fail(
+              p.pos,
+              "`" + p.name + "` is " + showType(first.ty) +
+                " in the first of these patterns, and " + showType(ty) +
+                " here",
+            );
+          }
+          if (first.mut !== (p.mut ?? false)) {
+            fail(
+              p.pos,
+              "`" + p.name + "` is a `var` in one of these patterns and not " +
+                "in another",
+            );
+          }
+          p.local = first.local;
+          return;
+        }
         p.local = declare(p.name, ty, p.pos, p.mut ?? false);
         return;
+      case "or": {
+        // Each binds what the first does.
+        const before = new Set(seen);
+        pattern(p.args[0], ty, seen, again);
+        const names = [...seen].filter((n) => !before.has(n));
+        const vars = scopes[scopes.length - 1].vars;
+        const firsts = again ?? new Map(names.map((n) => [n, vars.get(n)!]));
+        for (const a of p.args.slice(1)) {
+          const mine = new Set(before);
+          pattern(a, ty, mine, firsts);
+          for (const n of names) {
+            if (!mine.has(n)) {
+              fail(
+                a.pos,
+                "`" + n + "` is bound by the first of these patterns, and " +
+                  "not by this one",
+              );
+            }
+          }
+        }
+        return;
+      }
       case "str": {
         // Where a Byte is matched, a literal of one byte is that Byte,
         // kept as its number. Anywhere else it is Bytes, which those
@@ -9778,7 +9887,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (!p.byte && isBig(opened(ty))) {
           // Where a BigInt is matched, `3` is `3n`.
           Object.assign(p, bigPattern(p.pos, p.text));
-          pattern(p, ty, seen);
+          pattern(p, ty, seen, again);
           return;
         }
         if (p.byte) {
@@ -9836,7 +9945,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               showType(ty),
           );
         }
-        for (const [n, a] of p.args.entries()) pattern(a, args[n], seen);
+        for (const [n, a] of p.args.entries()) pattern(a, args[n], seen, again);
         return;
       }
       case "record": {
@@ -9873,7 +9982,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         Object.assign(p, { k: "tuple", args });
         const env = bind(info.adts.get(made.name)!.params, made.args);
         for (const [n, a] of args.entries()) {
-          pattern(a, subst(fields[n].ty, env), seen);
+          pattern(a, subst(fields[n].ty, env), seen, again);
         }
         return;
       }
@@ -9930,7 +10039,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         p.adt = c.adt;
         const env = bind(adt.params, targs);
         for (let i = 0; i < p.args.length; i++) {
-          pattern(p.args[i], subst(c.fields[i], env), seen);
+          pattern(p.args[i], subst(c.fields[i], env), seen, again);
         }
         return;
       }
@@ -10032,6 +10141,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           );
         }
       }
+      if (a.own && a.pat.k === "or") {
+        const taken = [...before];
+        for (const p of a.pat.args) {
+          const steps = { left: MATCH_STEPS };
+          if (missing(taken, [ty], [p], pos, steps) === undefined) {
+            fail(
+              p.pos,
+              "this pattern is never reached: those before it take all it " +
+                "fits",
+            );
+          }
+          taken.push([p]);
+        }
+      }
       if (a.guard === undefined) before.push([a.pat]);
     }
   }
@@ -10049,6 +10172,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     pos: Pos,
     steps: { left: number },
   ): string[] | undefined {
+    // Of several patterns, any will do.
+    const first = of[0];
+    if (first?.k === "or") {
+      for (const p of first.args) {
+        const found = missing(rows, tys, [p, ...of.slice(1)], pos, steps);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    }
+    rows = rows.flatMap((r) => {
+      const p = r[0];
+      return p?.k === "or" ? p.args.map((a) => [a, ...r.slice(1)]) : [r];
+    });
     steps.left -= rows.length + 1;
     if (steps.left < 0 || rows.length === 0) return tys.map(() => "_");
     // A row that fits anything leaves nothing out.

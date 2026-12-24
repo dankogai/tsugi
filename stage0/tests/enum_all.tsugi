@@ -1,0 +1,20 @@
+// What every `enum` has: all of its choices, and the one of a name.
+enum Color { .red, .green, .blue, .azure = .blue }
+
+enum One { .only }
+
+let named(xs:[Color]):Bytes {
+  xs.map { $0.toText().bytes }.joined(separator: '|')
+}
+
+let main() {
+  say(Color::all, Color::all.count, named(Color::all))
+  for c in Color::all { say(c, ' ', Color::parse(c.toText()) == .some(c)) }
+  say(Color::parse('green'), Color::parse('Green'), Color::parse(''))
+  // By its other name too, and of a Text or Bytes.
+  say(Color::parse('azure'), Color::parse(Text('red')))
+  if let c = Color::parse('blue') { say(c == .azure) }
+  say(One::all, One::parse('only'))
+  say(ArithmeticError::all)
+  say(['red', 'pink'].map { Color::parse($0) })
+}

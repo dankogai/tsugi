@@ -1,0 +1,2 @@
+let f(n:I64, b:Bool):I64 { match (n, b) { (1 | 2, _) | (_, true) => 1 } }
+let main() {}

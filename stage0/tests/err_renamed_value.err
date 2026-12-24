@@ -1,1 +1,1 @@
-err_renamed_value.tsugi:2:11: error: a value of type Int64 has no fields; `text` is `toText` since 0.4.0
+err_renamed_value.tsugi:2:11: error: `Int64` has no field `text`; `text` is `toText` since 0.4.0

@@ -1,0 +1,17 @@
+// A property of a type's values is a function of them by `Type::name`, as
+// a function of theirs is.
+struct P { .x:I64 }
+
+extend P {
+  let .double:I64 { .x * 2 }
+  let .plus(n:I64):I64 { .x + n }
+  let ::zero:P = P(0)
+}
+
+let main() {
+  let f = P::double
+  say(f(P(4)), P::zero)
+  say([P(1), P(2)].map(P::double))
+  let g = P::plus
+  say(g(P(1), 2))
+}

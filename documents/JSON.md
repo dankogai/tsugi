@@ -201,7 +201,8 @@ let main() {
 a key of an object. Neither fails either: where there is no such value
 the result is an `.error`, and a subscript of an `.error` is that same
 `.error`, so a long way in can be written without a check at each step,
-and looked at once at the end.
+and looked at once at the end. An index below 0 counts from the end, as
+of an array: `json[-1]` is the last value.
 
 ```typescript
 let main() {
@@ -211,6 +212,7 @@ let main() {
   say("2: ", json["x"]["y"][0].error)
   say("3: ", json["a"]["b"].error)
   say("4: ", json["a"][0]["b"]["c"].error)
+  say("5: ", json["a"][-1]["b"])
 }
 ```
 
@@ -220,6 +222,7 @@ let main() {
 2: some(keyNonexistent("x"))
 3: some(notSubscriptable(Array))
 4: some(notSubscriptable(Number))
+5: 2
 ```
 
 What a value holds is asked by kind. Each of these is `nil` for a value
@@ -273,7 +276,8 @@ A `JSONError` is one of five:
 
 `json[i] = value` and `json[key] = value` assign, to a `var`.
 
-- An array grows to hold index `i`, with `null` before it.
+- An array grows to hold index `i`, with `null` before it. One that is
+  before its first, `json[-3]` of two values, is not assigned to.
 - An object gets the key if it has none.
 - What is `null`, or the `.error` of a value that was not there, becomes
   an array or an object first: `json["a"]["b"][0] = x` makes all three if

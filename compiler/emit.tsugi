@@ -232,6 +232,9 @@ let traps = [
 ]
 let overflow = ' (i32.const 2)'
 
+// Why an index that no element is at stops the program.
+let outside = 'index out of range'
+
 // `code`, the exact result of arithmetic on integers of type `t` smaller
 // than 64 bits, which traps if it does not fit `t`. `at` is what a trap is
 // told of where it is, here and below: see `$%rt.trap` of the prelude.
@@ -1522,6 +1525,23 @@ extend Emitter {
       ') (local.get $at)) (unreachable)))'
   }
 
+  // Makes the local `k` a place among `n` elements, an i64: one below zero
+  // counts from the end, and any other outside of them traps at `at`. The
+  // sum is here, and not in a function, as a call that comes back would
+  // have every loop that indexes keep what it holds out of its way.
+  var .placed(k:Bytes, n:Bytes, at:Bytes):Bytes {
+    let i = '(local.get ' ++ k ++ ')'
+    let beyond = '(if (i64.ge_u ' ++ i ++ ' ' ++ n ++ ') (then '
+    beyond ++ '(local.set ' ++ k ++ ' (i64.add ' ++ i ++ ' ' ++ n ++ ')) ' ++
+      beyond ++ '(call $%rt.trap (i32.const ' ++
+      .texts.of(outside).toText().bytes ++ ') ' ++ at ++ ') (unreachable)))))'
+  }
+
+  // Makes `$i` a place among `n` elements, an i32.
+  var .inside(n:Bytes):Bytes {
+    .placed('$i', '(i64.extend_i32_u ' ++ n ++ ')', '(local.get $at)')
+  }
+
   // The name of the function that does `op` on the type `t`, which is
   // written out the first time it is asked for.
   var .helper(given:ast.Type, op:Bytes):Bytes {
@@ -1563,8 +1583,7 @@ extend Emitter {
       // Only an array: Bytes are not changed.
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
         ') (param $i i64) (param $v ' ++ passed ++ ')' ++ at)
-      lines.push('(if (i64.ge_u (local.get $i) (i64.extend_i32_u ' ++
-        s.size(a) ++ '))' ++ .trap('index out of range'))
+      lines.push(.inside(s.size(a)))
       lines.push('(array.set ' ++ d ++ ' ' ++ s.data(a) ++
         ' (i32.wrap_i64 (local.get $i)) ' ++ s.keep('(local.get $v)') ++ '))')
     } else if op == 'uniqueAt' {
@@ -1577,8 +1596,7 @@ extend Emitter {
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
         ') (param $i i64)' ++ at ++ ' (result (ref ' ++ he ++ '))')
       lines.push('(local $v (ref null ' ++ he ++ '))')
-      lines.push('(if (i64.ge_u (local.get $i) (i64.extend_i32_u ' ++
-        s.size(a) ++ '))' ++ .trap('index out of range'))
+      lines.push(.inside(s.size(a)))
       lines.push('(local.set $v ' ++
         s.at(a, '(i32.wrap_i64 (local.get $i))') ++ ')')
       lines.push('(if (i32.and (struct.get ' ++ he ++ ' ' ++
@@ -1591,8 +1609,7 @@ extend Emitter {
       let out = if isArray { .valType(elemOf(t)) } else { 'i64' }
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
         ') (param $i i64)' ++ at ++ ' (result ' ++ out ++ ')')
-      lines.push('(if (i64.ge_u (local.get $i) (i64.extend_i32_u ' ++
-        s.size(a) ++ '))' ++ .trap('index out of range'))
+      lines.push(.inside(s.size(a)))
       lines.push(s.valueAt(a, '(i32.wrap_i64 (local.get $i))') ++ ')')
     } else if op == 'slice' {
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
@@ -1883,6 +1900,7 @@ let bound(p:ast.Pattern, var found:Indexed) {
       found.assigned[local] = true
     }
     .tuplePat(args: args) => { for a in args { bound(a, var found) } }
+    .orPat(args: args) => { for a in args { bound(a, var found) } }
     .ctorPat(args: args) => { for a in args { bound(a, var found) } }
     _ => {}
   }
@@ -2692,12 +2710,10 @@ extend Code {
     let val = localGet(v, e)
     let n = '(i32.wrap_i64 (local.get ' ++ k ++ '))'
     let data = '(struct.get ' ++ h ++ ' 0 ' ++ arr ++ ')'
-    let why = .em^.texts.of('index out of range').toText().bytes
     '(block (result (ref ' ++ he ++ ')) (local.set ' ++ c ++ ' ' ++ from ++
-      ') (local.set ' ++ k ++ ' ' ++ i ++ ') (if (i64.ge_u (local.get ' ++ k ++
-      ') (i64.extend_i32_u (struct.get ' ++ h ++ ' 1 ' ++ arr ++
-      '))) (then (call $%rt.trap (i32.const ' ++ why ++ ')' ++ .at(pos) ++
-      ') (unreachable))) (local.set ' ++ v ++ ' (array.get ' ++ h ++ '.data ' ++
+      ') (local.set ' ++ k ++ ' ' ++ i ++ ') ' ++
+      .inside(k, '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ ')', pos) ++
+      ' (local.set ' ++ v ++ ' (array.get ' ++ h ++ '.data ' ++
       data ++ ' ' ++ n ++ ')) (if (i32.and (struct.get ' ++ he ++ ' ' ++
       .em^.flagField(e).toText().bytes ++ ' ' ++ val ++
       ') (i32.const -65535)) (then (local.set ' ++ v ++ ' (call ' ++
@@ -2773,6 +2789,11 @@ extend Code {
     }
   }
 
+  // The same as `.placed`, of `n` elements, an i32, for what is at `pos`.
+  var .inside(k:Bytes, n:Bytes, pos:ast.Pos):Bytes {
+    .em^.placed(k, '(i64.extend_i32_u ' ++ n ++ ')', .at(pos))
+  }
+
   // The element at `i` of `from`, an array or Bytes `t`, read where it is
   // rather than by a call of `$T.get`, which wasmtime does not put in
   // place: the same bounds checked, the same trap.
@@ -2803,12 +2824,9 @@ extend Code {
       '(i64.extend_i32_u (array.get_u ' ++ h ++ ' ' ++ arr ++ ' ' ++ n ++ '))'
     }
     let out = if kind == 'array' { .em^.valType(elemOf(t)) } else { 'i64' }
-    let why = .em^.texts.of('index out of range').toText().bytes
     '(block (result ' ++ out ++ ') (local.set ' ++ c ++ ' ' ++ from ++
-      ') (local.set ' ++ k ++ ' ' ++ i ++ ') (if (i64.ge_u (local.get ' ++ k ++
-      ') (i64.extend_i32_u ' ++ size ++
-      ')) (then (call $%rt.trap (i32.const ' ++ why ++ ')' ++ .at(pos) ++
-      ') (unreachable))) ' ++ elem ++ ')'
+      ') (local.set ' ++ k ++ ' ' ++ i ++ ') ' ++ .inside(k, size, pos) ++
+      ' ' ++ elem ++ ')'
   }
 
   // `a[i] = v`, for `a` an array, put in place rather than by a call of
@@ -2821,12 +2839,10 @@ extend Code {
     let x = .temp(elem)
     let arr = localGet(c, t)
     let h = .em^.heapType(t)
-    let why = .em^.texts.of('index out of range').toText().bytes
     '(block (local.set ' ++ c ++ ' ' ++ to ++ ') (local.set ' ++ k ++ ' ' ++
-      i ++ ') (local.set ' ++ x ++ ' ' ++ v ++ ') (if (i64.ge_u (local.get ' ++
-      k ++ ') (i64.extend_i32_u (struct.get ' ++ h ++ ' 1 ' ++ arr ++
-      '))) (then (call $%rt.trap (i32.const ' ++ why ++ ')' ++ .at(pos) ++
-      ') (unreachable))) (array.set ' ++ h ++ '.data (struct.get ' ++ h ++
+      i ++ ') (local.set ' ++ x ++ ' ' ++ v ++ ') ' ++
+      .inside(k, '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ ')', pos) ++
+      ' (array.set ' ++ h ++ '.data (struct.get ' ++ h ++
       ' 0 ' ++ arr ++ ') (i32.wrap_i64 (local.get ' ++ k ++ ')) ' ++
       storeElem(elem, localGet(x, elem)) ++ '))'
   }
@@ -4337,6 +4353,29 @@ extend Code {
       .boolPat(value) => {
         out.push('(br_if ' ++ next ++ ' (i32.ne ' ++ localGet(v, t) ++
           ' (i32.const ' ++ bit(value) ++ ')))')
+      }
+      .orPat(args) => {
+        // The first that fits goes on; the last, if it does not, is what
+        // says so. The locals of the names are the same in each.
+        let found = .label('found')
+        let from = .locals.count
+        var tests:[Bytes] = []
+        for n in 0 ..< args.count {
+          let last = n == args.count - 1
+          let on = if last { next } else { .label('next') }
+          let made = .locals.count
+          let test = .pattern(args[n], v, t, on).joined(separator: ' ')
+          let before = .locals.slice(from, made)
+          let fresh = .locals.slice(made, .locals.count).filter {
+            !ast.has(before, $0)
+          }
+          .locals = .locals.slice(0, made) ++ fresh
+          tests.push(if last { test } else {
+            '(block ' ++ on ++ ' ' ++ test ++ ' (br ' ++ found ++ '))'
+          })
+        }
+        out.push('(block ' ++ found ++ ' ' ++ tests.joined(separator: ' ') ++
+          ')')
       }
       // The checker made a `.tuplePat` of it.
       .recordPat => {}

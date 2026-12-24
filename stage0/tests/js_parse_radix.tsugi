@@ -1,0 +1,36 @@
+// `parse(s, radix:)` reads what `toText(radix:)` writes.
+let every<T:Textable + Equatable>(what:Bytes, x:T, y:T?) {
+  if y != .some(x) { say('wrong: ', what, ' ', x) }
+}
+
+let main() {
+  say(I64::parse('ff', radix: 16), I64::parse('-FF', radix: 16))
+  say(I64::parse('+z', radix: 36), I64::parse('10', radix: 7))
+  // The prefix of the same base may be there; another is read as digits.
+  say(I64::parse('0xff', radix: 16), I64::parse('0b101', radix: 2))
+  say(I64::parse('0b1', radix: 16), I64::parse('0o17', radix: 8))
+  say(I64::parse('0x1', radix: 2), I64::parse('0b1', radix: 8))
+  say(I64::parse('12', radix: 2), I64::parse('', radix: 2))
+  say(I64::parse('0x', radix: 16), I64::parse('-', radix: 16))
+  say(I64::parse(' 1', radix: 10), I64::parse('42', radix: 10))
+  // What does not fit is nil.
+  say(U8::parse('ff', radix: 16), U8::parse('100', radix: 16))
+  say(I8::parse('-80', radix: 16), I8::parse('80', radix: 16))
+  say(U64::parse('ffffffffffffffff', radix: 16), U8::parse('-1', radix: 2))
+  // The Text of it, or its Bytes.
+  say(I64::parse(Text('7f'), radix: 16), I64::parse(Text('42')))
+  say(BigInt::parse(Text('7f'), radix: 16), BigInt::parse(Text('42n')))
+  // `n` ends one only where `toText` writes it, and is a digit from 24 up.
+  say(BigInt::parse('12n', radix: 10), BigInt::parse('12n', radix: 7))
+  say(BigInt::parse('0xffn', radix: 16), BigInt::parse('ffn', radix: 16))
+  say(BigInt::parse('n', radix: 24), BigInt::parse('', radix: 3))
+  let big = -123456789012345678901234567890n
+  for r in 2...36 {
+    every('big', big, BigInt::parse(big.toText(radix: r), radix: r))
+    for n in [I64::min, I64::max, 0, 35] {
+      every('int', n, I64::parse(n.toText(radix: r), radix: r))
+      let marked = n.toText(radix: r, prefix: true)
+      every('marked', n, I64::parse(marked, radix: r))
+    }
+  }
+}

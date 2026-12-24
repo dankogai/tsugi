@@ -1,0 +1,10 @@
+[red, green, blue]3red|green|blue
+red true
+green true
+blue true
+some(green)nilnil
+some(blue)some(red)
+true
+[only]some(only)
+[overflow, divisionByZero]
+[some(red), nil]

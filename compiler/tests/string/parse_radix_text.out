@@ -1,0 +1,4 @@
+some(255)some(42)nil
+some(5)some(1295n)
+[some(1), some(2), nil]
+[some(127), nil]

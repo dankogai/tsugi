@@ -37,7 +37,9 @@ let main() {
 ```
 
 - `s.count` is the number of bytes, not of characters: `'\xe6\xac\xa1'` is three.
-- `s[i]` is the `Byte` at `i`, counted from zero.
+- `s[i]` is the `Byte` at `i`, counted from zero, and `s[-1]` the last:
+  an index below 0 counts from the end, as of an
+  [array](Array.md).
 - Bytes are not changed: `s[i] = v` is an error. A `var` is given new
   Bytes, as `shout ++= '!'` does, and bytes worked out one at a time go
   into a `[Byte]`, which `bytes(xs)` makes Bytes of.
@@ -515,6 +517,6 @@ let main() {
 
 | Operation       | Traps when                                 |
 | --------------- | ------------------------------------------ |
-| `s[i]`          | `i` is negative or not less than `s.count` |
+| `s[i]`          | not `-s.count <= i < s.count`              |
 | `s.slice(a, b)`, `s[a ..< b]` | not `0 <= a <= b <= s.count` |
 | `say(s)`, `s.toText()`, `Text(s)` | a byte of `s` is past `~`, 0x7e            |

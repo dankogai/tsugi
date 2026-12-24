@@ -2090,6 +2090,8 @@ export function parse(
   function implDecl(exported?: Pos): ImplDecl {
     const pos = expect("kw", "extend", "`extend`").pos;
     const derived = deriving.shift();
+    const spare = sparing;
+    sparing = false;
     const { tparams, target } = extended();
     const trait = accept(":") ? traitRef() : undefined;
     if (trait !== undefined && exported !== undefined) noExport(exported);
@@ -2107,10 +2109,10 @@ export function parse(
         trait !== undefined,
         methods,
         globals,
-        tparams.length > 0,
+        tparams.length > 0 || spare,
       );
       asyncTaken();
-      if (trait !== undefined) continue;
+      if (trait !== undefined || spare) continue;
       for (let k = m; k < methods.length; k++) {
         access(methods[k], own !== undefined);
       }
@@ -2120,7 +2122,17 @@ export function parse(
     }
     extending = [];
     op("}");
-    return { mod, pos, tparams, trait, target, methods, globals, derived };
+    return {
+      mod,
+      pos,
+      tparams,
+      trait,
+      target,
+      methods,
+      globals,
+      derived,
+      spare,
+    };
   }
 
   // `let Type.name(...) { }`, `let Type::name = value` and the like, at
@@ -2294,7 +2306,7 @@ export function parse(
     const ctors = all.filter((c) => c !== undefined);
     if (kind === "enum") {
       if (ctors.length === 0) fail(pos, "an `enum` needs at least one value");
-      derive(name, ctors, pos);
+      derive(name, ctors, aliases, pos);
       return {
         name: full,
         short: name,
@@ -2345,29 +2357,55 @@ export function parse(
     return qualify(modName, short);
   }
 
+  // A name in a Bytes literal: each byte past ASCII as `\xce`.
+  function ascii(s: string): string {
+    return [...new TextEncoder().encode(s)].map((b) =>
+      b < 0x80 ? String.fromCharCode(b) : "\\x" + b.toString(16)
+    ).join("");
+  }
+
   // An enum is equal to itself, ordered as declared, hashed, and printed
   // as its name. The extensions that say so are written here as source text
   // and parsed next, as if they followed the declaration. Its text is a
   // `String` there, the other name of `Text`, which a program is likelier
-  // to give to a type of its own.
-  function derive(name: string, ctors: CtorDecl[], pos: Tok["pos"]) {
+  // to give to a type of its own. `all` and `parse` come first, where the
+  // program gives the type none itself: `parse` reads what `toText` writes,
+  // and the choice's other names.
+  function derive(
+    name: string,
+    ctors: CtorDecl[],
+    aliases: CtorAlias[],
+    pos: Tok["pos"],
+  ) {
     const names = ctors.map((c) => c.name);
     const pat = (c: string) => c === "nil" ? c : "." + c;
     const order = (v: string) =>
       "(match " + v + " { " +
       names.map((c, n) => pat(c) + " => " + n).join(", ") +
       " })";
-    const src = "extend " + name + ":Equatable { let .equals(b:" + name +
+    const read = names.map((c) => [c, c]).concat(
+      aliases.map((a) => [a.name, a.of]),
+    );
+    const src = "extend " + name + " { let ::all:[" + name + "] = [" +
+      names.map(pat).join(", ") + "]; let ::parse<S:STD::Matchable>(text:S):" +
+      name + "? { match STD::enumText(text) { " +
+      read.map(([c, of]) => "'" + ascii(c) + "' => .some(" + pat(of) + "), ")
+        .join("") +
+      "_ => nil } } } " +
+      "extend " + name + ":Equatable { let .equals(b:" + name +
       "):Bool { " + order("self") + " == " + order("b") + " } } " +
       "extend " + name + ":Comparable { let .less(b:" + name +
       "):Bool { " + order("self") + " < " + order("b") + " } } " +
       "extend " + name + ":Hashable { let .hashValue:I64 { " +
       order("self") + ".hashValue } } " +
-      "extend " + name + ":Textable { let .toText():String { String(match " +
-      "self { " + names.map((c) => pat(c) + " => '" + c + "'").join(", ") +
+      "extend " + name +
+      ":Textable { let .toText():String { STD::textOf(match " +
+      "self { " + names.map((c) => pat(c) + " => '" + ascii(c) + "'")
+      .join(", ") +
       " }) } }";
     const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
     toks.splice(i, 0, ...made);
+    sparing = true;
   }
 
   // A struct or a union of a program's is equal, hashed and printed as
@@ -2390,11 +2428,6 @@ export function parse(
         : "");
     const mix = (h: string, x: string) =>
       "((" + h + " &+ " + x + ".hashValue) &* 0x100000001b3)";
-    // A name in a Bytes literal: each byte past ASCII as `\xce`.
-    const ascii = (s: string) =>
-      [...new TextEncoder().encode(s)].map((b) =>
-        b < 0x80 ? String.fromCharCode(b) : "\\x" + b.toString(16)
-      ).join("");
     // What a value with these fields is printed as.
     const shown = (head: string, labels: string[], xs: string[]) =>
       "'" + ascii(head) + "(" + xs.map((x, n) =>
@@ -2447,6 +2480,8 @@ export function parse(
   }
   // The types whose derived extensions are read next, one for each.
   const deriving: string[] = [];
+  // Whether the extension read next is an enum's that gives way.
+  let sparing = false;
 
   // The rest of `let name = value` or `var name:Type = value`, in a
   // block, whose statements so far are `into`, or at the top of a file.
@@ -3812,7 +3847,29 @@ export function parse(
     return { args, labels: labels.length > 0 ? labels : undefined };
   }
 
+  // A pattern, or several with `|` between them, any of which will do.
   function pattern(): Pattern {
+    const pos = toks[i].pos;
+    const first = onePattern();
+    if (!at("op", "|")) return first;
+    const args = first.k === "or" ? first.args : [first];
+    while (at("op", "|")) {
+      i++;
+      const p = onePattern();
+      if (p.k === "or") args.push(...p.args);
+      else args.push(p);
+    }
+    return { k: "or", pos, args };
+  }
+
+  // Whether a range in a pattern has no end of its own: what is next goes
+  // on after the pattern.
+  function endless(): boolean {
+    return ["=>", "=", ",", ")", "|"].some((c) => at("op", c)) ||
+      at("kw", "if");
+  }
+
+  function onePattern(): Pattern {
     const t = toks[i];
     const pos = t.pos;
     const fields = (name: string) => fieldsOf(name, pos, pattern);
@@ -3879,7 +3936,7 @@ export function parse(
       // `lo...hi`, `lo..<hi`, or `lo...` with no end of its own.
       const closed = toks[i++].text === "...";
       const hi = patternInt();
-      const open = closed && ["=>", "=", ",", ")"].some((c) => at("op", c));
+      const open = closed && endless();
       if (hi === undefined && !open) {
         return fail(
           toks[i].pos,
@@ -3903,7 +3960,7 @@ export function parse(
       const byte = patternByte()!;
       const closed = toks[i++].text === "...";
       const hi = patternByte();
-      const open = closed && ["=>", "=", ",", ")"].some((c) => at("op", c));
+      const open = closed && endless();
       if (hi === undefined && !open) {
         return fail(
           toks[i].pos,

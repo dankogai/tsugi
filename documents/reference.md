@@ -377,6 +377,16 @@ Because a type has one function of each name, an `enum` cannot be given its
 own `equals`, `less`, `hashValue` or `toText`; declare a `union` to write
 them.
 
+It has two functions of the type besides:
+
+| Written             | Type     | Is                                          |
+| ------------------- | -------- | ------------------------------------------- |
+| `Name::all`         | `[Name]` | every choice, in the order written          |
+| `Name::parse(text)` | `Name?`  | the choice of that name, or of that other name, of a `Text` or `Bytes`; `nil` if there is none |
+
+An `enum` whose file gives it an `all` or a `parse` of its own has that one
+instead.
+
 ### Structs
 
 ```ts
@@ -1752,6 +1762,7 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | `Point(field: p)`     | a struct `Point`, if the named fields fit; others are not looked at |
 | `.choice` `.choice(p, q)` | that choice, if its fields fit the sub-patterns       |
 | `.choice(field: p)`   | that choice, if the named fields fit; others are not looked at |
+| `p \| q`              | what `p` or `q` fits                                      |
 
 An integer in a pattern, and an end of a range pattern, is a literal, `-`
 before it or not, of the type matched: neither `300` nor `0...300` can match
@@ -1804,6 +1815,14 @@ catch-all arm, whether it needs one or not. How much is too much is the same
 on every machine, and a catch-all arm is always seen. That an arm is never
 reached goes untold where telling it would take too much.
 
+Several patterns with `|` between them fit what any of them does, tried in
+order: `.red | .green => "warm"`, `0 | 1 | 10... => n`. They can stand
+wherever a pattern can, as in `.some(1 | 2)` and `if let .a(n) | .b(n) = x`,
+and reach as far as the pattern does, up to its `,`, `)`, `=`, `if` or `=>`. A
+guard after them is for them all. Each must bind the same names, of the same
+types and as `var` or not alike. One that the patterns before it leave nothing
+is an error, as an arm is.
+
 A choice with named fields can also be matched with a pattern for each
 field in the order declared, or as `.choice` alone, which looks at none.
 Fields at the end that have defaults may be left out of such a pattern,
@@ -1844,7 +1863,8 @@ for its members.
 - A declared function is a value under its name, a generic one included,
   which is then used at whatever type the context requires.
 - A function of a type is a value under its full name, `Point::norm`, with
-  the value as its first parameter: a `(Point):I64`.
+  the value as its first parameter: a `(Point):I64`. So is a property of its
+  values: `people.map(Person::name)`.
 - `value.name`, without a call, is the function `name` of the value's type
   already holding that value: `let bump = counter.bump` makes a function
   for which `bump(5)` is `counter.bump(5)`. The value before the dot is
@@ -2104,6 +2124,8 @@ order its keys were first set, `[T:]` a `Sequence<T>`, `Range<I>` a
 | `s.prefix(n)`        | `Int64`                         | `[Element]` | the first `n` elements, all of them if there are fewer, none if `n` is less than 1 |
 | `s.prefix(while: keep)` | `(Element):Bool`             | `[Element]` | the elements before the first that `keep` is `false` of; it is the function `prefixWhile` |
 | `s.first`            | a property                      | `Element?`  | the first element, or `nil`                  |
+| `s.last`             | a property                      | `Element?`  | the last element, or `nil`                   |
+| `s.isEmpty`          | a property                      | `Bool`      | whether there is none                        |
 | `s.shift()` `s.shift(n)` | `Int64`, 1 if left out      | `[Element]` | every element but the first `n`; all of them if `n` is less than 1, none if there are no more than `n`; `s` is not changed |
 | `s.zip(other)`       | `S`, `S:Sequence<U>`            | `[(Element, U)]` | each element with the one at the same place in `other`, as many as the shorter has |
 | `s.enumerated()`     |                                 | `[(offset:I64, element:Element)]` | each element with the number of those before it |
@@ -2112,11 +2134,14 @@ order its keys were first set, `[T:]` a `Sequence<T>`, `Range<I>` a
 | `s.some(cond)`       | `(Element):Bool`                | `Bool`      | whether `cond` is `true` of an element; `false` if there are none |
 | `s.reversed()`       |                                 | `[Element]` | the elements, the last first                 |
 | `s.sorted(by: f)`    | `(Element, Element):Bool`       | `[Element]` | the elements in the order `f` says: `f(a, b)` is whether `a` goes before `b`; the sort is stable |
+| `s.min(by: f)` `s.max(by: f)` | `(Element, Element):Bool` | `Element?` | the first of the least or the greatest elements in the order `f` says; the functions `minBy` and `maxBy` |
 | `s.lazy`             | a property                      | `Lazy<Element>` | the same elements, as a lazy sequence    |
 
 Each asks the sequence for a new iterator and walks it to its end, but
 for `prefix`, which stops asking after `n` elements, `prefix(while:)`,
-which stops at the first `false`, `first`, which asks for one, `zip`,
+which stops at the first `false`, `first` and `isEmpty`, which ask for one,
+`last` of what knows its end, as arrays, `Bytes`, maps, sets, ranges and strides
+do, `zip`,
 which stops when either sequence ends, `every` and `some`, which stop at
 the first element that settles them, and `lazy`, which asks for nothing.
 
@@ -2235,7 +2260,7 @@ where `"` and a backtick are errors:
 | `s.startsWith(t)` `s.endsWith(t)` `s.includes(t)` | `Bool` | whether the Text `t` is at the start of `s`, at the end, or anywhere, as whole characters |
 | `s.indexOf(t, from: n)` `s.lastIndexOf(t)` | `Int64?` | the place of the first `t` in `s`, at `n` or later if it is given, and of the last; `nil` if there is none |
 | `s.splitted(separator: t)`       | `[Text]`     | the pieces of `s` between each `t`, as whole characters |
-| `s[n]`                           | `Character`  | the character at place `n`, an `Int64`; traps unless `0 <= n < s.count` |
+| `s[n]`                           | `Character`  | the character at place `n`, an `Int64`; counted from the end if it is below zero; traps unless `-s.count <= n < s.count` |
 | `s[r]`                           | `Text`       | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]` are as for an array |
 | `c.codepoints` `c.bytes`         | as above     | of a `Character`                                |
 | `c.string`                       | `Text`       | the Text of the one `Character`                 |
@@ -2495,7 +2520,7 @@ here knows about UTF-8 or about upper and lower case.
 | `s.escape()`            | `Bytes` | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\xNN` in lower-case hex for every other byte that is not |
 | `s.unescape()`          | `Bytes?` | the Bytes a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
 | `s.toText()` `Text(s)`  | `Text`         | `s`, which must be ASCII: a byte past `~`, 0x7e, traps      |
-| `Int64::parse(s)`       | `I64?`         | the integer that `s` is; a function of `Int64`, not `Bytes` |
+| `Int64::parse(s)` `Int64::parse(s, radix: r)` | `I64?` | the integer that `s`, a `Text` or `Bytes`, is, in decimal or after `0x`, `0o` or `0b`, or in base `r`; a function of `Int64`, not `Bytes` |
 | `U8::parse(s)` and each other integer type | that type, optional | the same, and `nil` too if the integer does not fit the type |
 | `n.bits`                | `Bits<Int64>`, or of the type of `n` | the bits of the integer `n` as a [sequence](#sequences) of `Bool`, the lowest first, with `count`; `n.bits[i]` is read, and set in a `var` `n`; a `BigInt` has it too; see [Integers.md](Integers.md#one-by-one) |
 | `b.flip()`              |         | turns the `Bool` `b` over where it is, a `var`, an element or a field: `n.bits[i].flip()` |
@@ -2809,7 +2834,7 @@ is ends it in the host's own words.
 
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |
-| `x[i]`, `x[i] = v`            | `i` is negative or not less than `x.count`              |
+| `x[i]`, `x[i] = v`            | not `-x.count <= i < x.count`: an `i` below zero counts from the end |
 | `x.slice(a, b)`, `x[a ..< b]` | not `0 <= a <= b <= x.count`                           |
 | `xs.splice(i, n, ys...)`      | not `0 <= i <= i + n <= xs.count`                      |
 | `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |

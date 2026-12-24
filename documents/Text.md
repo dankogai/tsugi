@@ -414,7 +414,8 @@ let main() {
 
 `s[n]` is the character at place `n`, and `s[m..<n]` the Text of the
 characters at the places of a [range](Range.md). A place is counted in
-characters, from zero.
+characters, from zero, or from the end if it is below zero: `s[-1]` is
+the last.
 
 ```typescript
 let main() {
@@ -423,7 +424,7 @@ let main() {
   say("1: ", s[2])
   say("2: ", s[6])
   say("3: ", s[6].codepoints.count)
-  say("4: ", s[s.count - 1])
+  say("4: ", s[-1])
   say("5: ", s[0..<5])
   say("6: ", s[8...11])
   say("7: ", s[8...11] == "café")
@@ -456,14 +457,15 @@ let main() {
   ones.
 - The place is an `Int64`, and the range one of `Int64`, a literal or a
   value: `s[word]`.
-- A place must be there. `s[n]` traps unless `0 <= n < s.count`, and
+- A place must be there. `s[n]` traps unless `-s.count <= n < s.count`, and
   `s[m..<n]` unless `0 <= m <= n <= s.count`, as with an
   [array](Array.md).
 - A range with [one end](Range.md#one-end) takes the rest: `s[n...]` is
   from place `n` on, and `s[..<n]` the first `n` characters.
 - Finding a place means walking from the start: a character is as many
   bytes as it is. `s[n]` costs as much as `n` characters do, so a loop
-  over `s[i]` for every `i` is slow where `for ch in s` is not.
+  over `s[i]` for every `i` is slow where `for ch in s` is not. One from
+  the end costs as much as all of `s` does.
 - A Text is not changed: `s[0] = c` is an error.
 - The views are not indexed. `s.bytes` is `Bytes`, which is, by byte:
   `s.bytes[0]`.

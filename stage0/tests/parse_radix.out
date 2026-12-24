@@ -1,0 +1,16 @@
+some(255)some(-255)
+some(35)some(7)
+some(255)some(5)
+some(177)some(15)
+nilnil
+nilnil
+nilnil
+nilsome(42)
+some(255)nil
+some(-128)nil
+some(18446744073709551615)nil
+some(127)some(42)
+some(127n)some(42n)
+some(12n)nil
+some(255n)nil
+some(23n)nil

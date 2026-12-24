@@ -1,0 +1,2 @@
+enum C { .a, .b }
+say(C::all())

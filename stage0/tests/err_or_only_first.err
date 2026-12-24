@@ -1,0 +1,1 @@
+err_or_only_first.tsugi:2:36: error: `n` is bound by the first of these patterns, and not by this one

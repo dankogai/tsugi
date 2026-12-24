@@ -1,0 +1,9 @@
+some(P(name: 'cy', age: 19))some(P(name: 'bob', age: 50))
+ed
+nilnil
+some(0)
+some(-3)
+some(('b', 1))
+some(4)
+some(1.5)some(111)
+some(1)some(3)

@@ -1,0 +1,1 @@
+err_or_bound_twice.tsugi:2:42: error: `n` is bound twice in one pattern

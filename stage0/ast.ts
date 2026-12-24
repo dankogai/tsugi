@@ -533,6 +533,9 @@ export type Pattern =
   | { k: "bool"; pos: Pos; value: boolean }
   // `(p, q)`: a tuple whose members fit the patterns
   | { k: "tuple"; pos: Pos; args: Pattern[] }
+  // `p | q`: what fits any of the patterns, none of which is an `or`, and
+  // each of which binds the same names.
+  | { k: "or"; pos: Pos; args: Pattern[] }
   // `Point(p, q)` and `Point(x: p)`: a struct whose fields fit the patterns,
   // `labels` and `mod` as below. The checker makes a `tuple` of it, with a
   // pattern for every field, in the order declared.
@@ -893,6 +896,9 @@ export type ImplDecl = {
   // Written by the compiler for the struct or union of this full name,
   // which has it where its fields allow.
   derived?: string;
+  // Written by the compiler for an `enum`: what is in it gives way to what
+  // the program gives the type by the same name.
+  spare?: boolean;
 };
 
 // `variadic` for one declared `name: T...`: the last parameter, a `[T]` of

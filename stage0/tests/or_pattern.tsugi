@@ -1,0 +1,86 @@
+// Several patterns for one arm, any of which will do.
+enum Color { .red, .green, .blue, .grey }
+recursive union Shape {
+  .circle(r:I64),
+  .square(side:I64),
+  .pair(a:Shape, b:Shape),
+  .none,
+}
+struct P { .x:I64, .y:I64 }
+let warm(c:Color):Bytes {
+  match c {
+    .red | .green => 'warm'
+    .blue |
+      .grey => 'cold'
+  }
+}
+let size(s:Shape):I64 {
+  match s {
+    .circle(n) | .square(n) if n > 100 => -1,
+    .circle(n)
+      | .square(side: n) => n,
+    .pair(.circle(a) | .square(a), .circle(b) | .square(b)) => a * 10 + b,
+    .pair(_, _) | .none => 0,
+  }
+}
+let kind(n:I64):Bytes {
+  match n {
+    0 | 1 => 'small'
+    2...4 | 7 => 'mid'
+    ..<0 | 100... => 'far'
+    5... if n == 50 => 'fifty'
+    _ => 'other'
+  }
+}
+let word(b:Bytes):I64 {
+  match b { 'yes' | 'y' => 1, 'no' | 'n' => 0, _ => -1 }
+}
+let byte(c:Byte):Bytes {
+  match c {
+    'a'...'z' | 'A'...'Z' | '_' => 'letter'
+    '0'...'9' => 'digit'
+    _ => '?'
+  }
+}
+let tup(p:(I64, Bool)):I64 {
+  match p { (0 | 1, true) | (2, false) => 1, (_, true) | (_, false) => 2 }
+}
+// A BigInt, a struct in an Optional, and a generic function.
+struct Q { .at:P, .big:BigInt }
+
+let first<T>(p:(T?, T?)):T? {
+  match p { (.some(x), _) | (nil, .some(x)) => .some(x), _ => nil }
+}
+
+let of(q:Q?):I64 {
+  match q {
+    .some(Q(P(0, n), 5 | 6n)) | .some(Q(P(n, _), 7)) => n
+    nil | .some(_) => -1
+  }
+}
+
+let main() {
+  for c in Color::all { say(warm(c)) }
+  let pair = Shape.pair(.square(1), .circle(2))
+  say(size(.circle(5)), ' ', size(.square(101)), ' ', size(pair))
+  say(size(.none), ' ', size(.pair(.none, .circle(1))))
+  for n in [0, 1, 2, 7, 8, 50, 100, -3] { say(kind(n)) }
+  say(word('y'), word('no'), word('x'))
+  say(byte('q'), byte('_'), byte('5'), byte('-'))
+  say(tup((1, true)), tup((2, false)), tup((2, true)), tup((0, false)))
+  if let .circle(n) | .square(n) = Shape.square(9) { say(n) }
+  if var .circle(n) | .square(n) = Shape.circle(9) {
+    n += 1
+    let f = { n += 1; n }
+    say(f(), f())
+  }
+  let p = P(3, 0)
+  match p { P(0, v) | P(v, 0) => say(v), P(x, y) => say(x + y) }
+  let o:I64? = .some(3)
+  match o { nil | .some(0) => say('none'), .some(x) => say(x) }
+  let s = [Shape.circle(1), .square(2), .none, .circle(3)]
+  for x in s { if let .circle(k) | .square(k) = x { say(k) } }
+  say(of(.some(Q(P(0, 4), 6n))), of(.some(Q(P(3, 4), 7n))), of(nil))
+  let x:I64? = nil
+  say(first((.some(1), .some(2))), first((nil, .some('b'))), first((nil, x)))
+}

@@ -1,1 +1,1 @@
-err_byte_bits.tsugi:3:8: error: a value of type Byte has no fields
+err_byte_bits.tsugi:3:8: error: `Byte` has no field `bits`

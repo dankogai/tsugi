@@ -1,0 +1,7 @@
+ok(3)
+ok([1, 7, 9])
+ok([[1], [2, 0]])
+ok([P(n: 1), P(n: 5)])
+ok(99)
+err("1:1: index out of range")
+err("1:1: index out of range")

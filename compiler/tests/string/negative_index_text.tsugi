@@ -1,0 +1,16 @@
+let main() {
+  let s = "日本語"
+  say(s[-1], s[-3], " ", s[-1] == s[2])
+  say("👩‍👩‍👧é"[-1], "abc"[-2])
+  say("日本語".last, "日本語".isEmpty, "".last, "".isEmpty)
+  say("aé".codepoints.last, "aé".bytes.last)
+  // An array of a JSON or of a SION, read and written.
+  var j = JSON::parse("[1, [2, 3], {\"a\": [4]}]")
+  say(j[-1], " ", j[1][-1], " ", j[-4])
+  j[-1] = 9
+  j[1][-2] = "two"
+  say(j)
+  var o = SION::parse("[1, 2]")
+  o[-2] = 5
+  say(o[-1], o)
+}

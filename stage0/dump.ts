@@ -107,6 +107,7 @@ export function dump(program: Program): string {
       case "bool":
         return line(depth, head + " " + p.value);
       case "tuple":
+      case "or":
         line(depth, head);
         for (const a of p.args) pattern(a, depth + 1, "");
         return;

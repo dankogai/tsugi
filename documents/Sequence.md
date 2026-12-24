@@ -38,6 +38,8 @@ let main() {
 | `s.prefix(n)`        | `[Element]`   | the first `n` elements, or all if fewer        |
 | `s.prefix(while: keep)` | `[Element]` | the elements before the first that `keep` says `false` to |
 | `s.first`            | `Element?`    | the first element, `nil` if there is none      |
+| `s.last`             | `Element?`    | the last element, `nil` if there is none       |
+| `s.isEmpty`          | `Bool`        | whether there is none                          |
 | `s.shift()`          | `[Element]`   | every element but the first                    |
 | `s.shift(n)`         | `[Element]`   | every element but the first `n`                |
 | `s.zip(other)`       | `[(Element, U)]` | each element with the one at its place in `other` |
@@ -47,6 +49,7 @@ let main() {
 | `s.some(cond)`       | `Bool`        | whether `cond` says `true` to an element       |
 | `s.reversed()`       | `[Element]`   | the elements, the last first                   |
 | `s.sorted(by: f)`    | `[Element]`   | the elements in the order `f` says, [below](#in-order) |
+| `s.min(by: f)` `s.max(by: f)` | `Element?` | the least and the greatest in that order |
 | `s.lazy`             | `Lazy<Element>` | the same elements, [worked on lazily](#lazy) |
 | `s.iterator()`       | `Iterator<Element>` | a new walk over the elements             |
 
@@ -58,7 +61,10 @@ let main() {
   gives nothing back. It is Swift's, and the function `reduceInto`.
 - `prefix` asks for no more than `n` elements, so it can be asked of a
   sequence without an end. So can `prefix(while:)`, if `keep` ever says
-  `false`, and `first`.
+  `false`, and `first` and `isEmpty`, which ask for one.
+- `last` walks to the end, but of what knows where its end is: an array,
+  `Bytes`, a map, a set, a range and a stride. Those of the standard library
+  say so by a trait, `Ended`.
 - The names are JavaScript's where it has one: `shift` leaves out the
   first element as `Array.prototype.shift` does. But nothing here changes
   the sequence it is asked of: `xs.shift()` is a new array, and `xs` is as
@@ -79,7 +85,7 @@ let main() {
 ```typescript
 let main() {
   let xs = [3, 1, 4, 1, 5]
-  say("0: ", xs.first)
+  say("0: ", xs.first, " ", xs.last, " ", xs.isEmpty)
   say("1: ", xs.shift())
   say("2: ", xs.shift(3))
   say("3: ", xs.prefix(while: { $0 != 4 }))
@@ -100,7 +106,7 @@ let main() {
 ```
 
 ```text
-0: some(3)
+0: some(3) some(5) false
 1: [1, 4, 1, 5]
 2: [1, 5]
 3: [3, 1]
@@ -132,6 +138,7 @@ place, and so is declared `var` and called only on a `var`. Arrays and
 | `s.sorted()`            | `s.sort()`          | from the least up               |
 | `s.shuffled()`          | `s.shuffle()`       | in an order chosen [at random](Random.md) |
 | `s.min` `s.max`         |                     | the least and the greatest element, or `nil` |
+| `s.min(by: f)` `s.max(by: f)` |               | the same in the order `f` says  |
 | `parts.joined(separator: sep)` |              | `parts` with `sep` between each two |
 | `s.splitted(separator: sep)` |                | the pieces between each `sep`   |
 
@@ -140,11 +147,13 @@ place, and so is declared `var` and called only on a `var`. Arrays and
   array.
 - `sorted()`, `sort()`, `min` and `max` are of a sequence whose
   elements are `Comparable`, as numbers, characters, `Bytes`, `Text`s
-  and arrays of them are, and go by `<`. `sorted(by:)` and `sort(by:)`
-  are of any.
+  and arrays of them are, and go by `<`. `sorted(by:)`, `sort(by:)`,
+  `min(by:)` and `max(by:)` are of any.
 - `min` and `max` are the first of the least or the greatest where more
   than one is, and `nil` if there are no elements. They are properties,
-  as `first` is, and walk every element.
+  as `first` is, and walk every element. With `by:` they are functions,
+  `minBy` and `maxBy`, and `by` is what `sorted` takes: the oldest is
+  `people.max(by: { $0.age < $1.age })`.
 - `s.sorted(by: f)` is the function `sortedBy`, as `s.prefix(while: f)`
   is `prefixWhile`; `sorted` takes a `by` too, which is `{ $0 < $1 }`
   if left out. A closure after the call has no name, so
@@ -192,6 +201,8 @@ let main() {
   var zs = [2.5, -1.0, 0.5]
   zs.sort()
   say("14: ", zs, " ", ["kiwi":, "fig":].min, " ", xs.filter { $0 > 5 }.max)
+  let fruits = ["fig", "kiwi", "plum"]
+  say("15: ", fruits.max(by: { $0.count < $1.count }))
 }
 ```
 
@@ -211,6 +222,7 @@ let main() {
 12: [1, 1, 3, 4, 5] some(1) some(5)
 13: [4, 3, 2, 1] some("u")
 14: [-1.0, 0.5, 2.5] some("fig") nil
+15: some("kiwi")
 ```
 
 ### `Joinable`

@@ -819,10 +819,10 @@ let main() {
 ## Functions of a type
 
 A type is given functions and variables of its own with `let`, and
-properties with `get`, by writing the type before the name. `let Point.plus(...)`, with a dot, is
-called on a value, which is `self` in its body. `let Point::diagonal(...)`,
-with `::`, belongs to the type itself, as a variable `let Point::origin`
-does. A property, `get Point.norm:I64 { ... }`, is worked out from the
+properties with `get`, by writing the type before the name.
+`let Point.plus(...)`, with a dot, is called on a value, which is `self` in
+its body. `let Point::diagonal(...)`, with `::`, belongs to the type itself,
+as a variable `let Point::origin` does. A property, `get Point.norm:I64 { ... }`, is worked out from the
 value each time it is read, and is read like a field: it is no function, and
 has no `()`.
 

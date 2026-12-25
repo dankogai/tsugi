@@ -2812,3 +2812,7 @@ a property, and the reason was wider than that: nothing that a property gave
 could be changed in its place. Now it is taken by the `get`, changed, and given
 to the `set`, as in Swift, once each. `m[k] = nil` takes a key out of a map, and
 `x ??= y` came from JavaScript.
+
+"Release 0.6.0", the second release of that Christmas Day. What is worked out is
+declared by `get` and `set` from here on, and `let` and `var` are left with what
+is stored or called.

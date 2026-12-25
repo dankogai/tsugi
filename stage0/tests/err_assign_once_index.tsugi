@@ -1,0 +1,3 @@
+var xs = [1]
+let f():Bytes { 'a' }
+xs[f()] += 1

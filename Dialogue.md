@@ -2816,3 +2816,17 @@ to the `set`, as in Swift, once each. `m[k] = nil` takes a key out of a map, and
 "Release 0.6.0", the second release of that Christmas Day. What is worked out is
 declared by `get` and `set` from here on, and `let` and `var` are left with what
 is stored or called.
+
+"Check what is left to do for 0.6.1", and there were four things. The first had
+been in the reference from the start as a rule: the target of `+=` is "written
+once but worked out twice". So `xs[f()] ++= "z"`, with an `f` that counts, read
+one element and wrote another, and gave `["bz", "b"]` without a word. A rule
+that spoils data is a bug that has been written down. The second was a day old:
+the property that can be changed in its place, new in 0.6.0, copied all of its
+array each time, and 80,000 pushes took 5 seconds. The third was a dot forgotten
+in `get p:I64`, which made it a property of the type, against Dan's principle
+that `P::prop` and `P.prop` are never to be confused; and the fourth a message
+that called a property a function. "Fix all four", said Dan. The error for the
+third found its first offenders at home: thirty constants of core's own,
+`let zero = 0.0` and the like, and the reference, which said that the `::` may
+be left out.

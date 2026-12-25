@@ -1,3 +1,3 @@
 struct P { .x:I64 }
-extend P { let k = 1; }
+extend P { let ::k = 1; }
 let main() { P::k = 2; }

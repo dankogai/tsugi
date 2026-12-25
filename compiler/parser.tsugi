@@ -642,6 +642,57 @@ let instead(e:ast.Expr, made:ast.Expr):ast.Expr {
   made
 }
 
+// What the place `e` is found by, from its root on: each index, and what it
+// begins with where that is no name but a call or the like.
+let parts(e:ast.Expr):[ast.Expr] {
+  match e.node {
+    .fieldExpr(e: inner, dot: dot) => if dot { [] } else { parts(inner) },
+    .caretExpr(e: inner) => parts(inner),
+    .indexExpr(inner, i) => parts(inner).pushed(i),
+    .varExpr => [],
+    .staticExpr => [],
+    .writtenType => [],
+    .optionalExpr => [],
+    .ctorExpr(bare: bare) => if bare { [] } else { [e] },
+    _ => [e],
+  }
+}
+
+// What the place `e` begins with.
+let rootOf(e:ast.Expr):ast.Expr {
+  match e.node {
+    .fieldExpr(e: inner) => rootOf(inner),
+    .caretExpr(e: inner) => rootOf(inner),
+    .indexExpr(e: inner) => rootOf(inner),
+    _ => e,
+  }
+}
+
+// Whether `e` is written out, and so the same each time.
+let constant(e:ast.Expr):Bool {
+  match e.node {
+    .unaryExpr(op, inner) => (op == '-' || op == '+') && constant(inner),
+    .intExpr => true,
+    .floatExpr => true,
+    .strExpr => true,
+    .boolExpr => true,
+    _ => false,
+  }
+}
+
+// Whether working `e` out surely changes no variable: it calls nothing.
+let calm(e:ast.Expr):Bool {
+  match e.node {
+    .fieldExpr(e: inner, dot: dot) => dot || calm(inner),
+    .indexExpr(inner, i) => calm(inner) && calm(i),
+    .binaryExpr(l: l, r: r) => calm(l) && calm(r),
+    .unaryExpr(op, inner) => op != 'await' && calm(inner),
+    .varExpr => true,
+    .staticExpr => true,
+    _ => constant(e),
+  }
+}
+
 // The types the compiler itself has, which core does not declare: `STD::`
 // before one adds nothing, and `STD::F64` is `F64`.
 let builtInTypes = [
@@ -2102,14 +2153,6 @@ extend Parser {
         // .name=value:Type` for one that can be assigned to as well.
         let a = .accessorHead(kw, false)
         let sets = present(a.value)
-        if a.typed && !.opAt(from, '::') {
-          ast.fail(
-            a.pos,
-            'a trait asks for functions and properties: `' ++ kw.text ++
-              ' .' ++ a.name ++ (if sets { '=value' } else { '' }) ++
-              ':Type`',
-          )
-        }
         if a.typed && sets { ast.fail(kw.pos, noTypeSet) }
         .end()
         methods.push(ast.MethodSig {
@@ -2175,6 +2218,7 @@ extend Parser {
         })
         continue
       }
+      let nameAt = .i
       let m = .memberName('a name')
       // `let .name<U>(...)`: a function may have type parameters of its
       // own, as one in an extension may.
@@ -2182,6 +2226,9 @@ extend Parser {
       if own.count > 0 || .isOp('(') {
         // `let .name(...)` is called on a value and `let ::name(...)` on
         // the type; `var .name(...)` changes the value.
+        if !dotted && !typed {
+          .unmarked(kw, nameAt, if settable { '.' } else { '' })
+        }
         if settable && !dotted { ast.fail(kw.pos, fnLet) }
         var ps = .params(Taker {
           why: 'a trait asks for no default values: the function that ' ++
@@ -2270,14 +2317,17 @@ extend Parser {
       methods.push(f)
       return
     }
-    if if .isOp('::') { .memberCalled(.i + 1) } else { .called(.i) } {
+    if !.isOp('::') && .memberCalled(.i) {
+      .unmarked(kw, .i, if settable { '.' } else { '' })
+    }
+    if .isOp('::') && .memberCalled(.i + 1) {
       if settable { ast.fail(kw.pos, fnLet) }
       .accept('::')
       methods.push(.fnRest('static'))
       return
     }
     if forTrait || generic { .notLet(kw, start, from) }
-    .accept('::')
+    let typed = .accept('::')
     if .tok().kind != .eof && .opAt(.i + 1, ':') {
       // `let ::name:Type { ... }`, whose braces are no value.
       let name = .i
@@ -2286,6 +2336,7 @@ extend Parser {
       if .isOp('{') { .notLet(kw, start, from) }
       .i = name
     }
+    if !typed { .unmarked(kw, .i, '::') }
     let g = .letDecl(kw)
     g.asMember()
     globals.push(g)
@@ -2954,6 +3005,29 @@ extend Parser {
     .derivations = 3
   }
 
+  // Refuses the name at `j` that a type is given with nothing before it, if
+  // there is one: `.name` is of a value and `::name` of the type. `only` is
+  // the one of the two that it can be, if it is one.
+  let .unmarked(kw:lexer.Tok, j:I64, only:Bytes = '') {
+    let t = .toks[j]
+    if t.kind != .lower && !.wordAt(j) { return }
+    let of(mark:Bytes):Bytes { '`' ++ kw.text ++ ' ' ++ mark ++ t.text ++ '`' }
+    ast.fail(
+      t.pos,
+      if only == '::' {
+        'expected `::` before `' ++ t.text ++ '`: a variable is of the ' ++
+          'type, ' ++ of('::')
+      } else if only == '.' {
+        'expected `.` before `' ++ t.text ++ '`: what changes a value is ' ++
+          'called on it, ' ++ of('.')
+      } else {
+        'expected `.` or `::` before `' ++ t.text ++ '`: ' ++ of('.') ++
+          ' is of a value of the type, and ' ++ of('::') ++
+          ' of the type itself'
+      },
+    )
+  }
+
   // What a property or a subscript is declared with, after its `get` or
   // `set`:
   //   get .name:Type            set .name=value:Type
@@ -2975,13 +3049,13 @@ extend Parser {
       a.name = head.text
       shown = .written(from, .i)
     } else {
-      let dotted = .accept('.')
-      let colons = !dotted && .accept('::')
-      a.typed = !dotted
+      if !.isOp('.') && !.isOp('::') { .unmarked(kw, .i) }
+      a.typed = !.accept('.')
+      if a.typed { .accept('::') }
       let m = .memberName('a property name')
       a.pos = m.pos
       a.name = m.text
-      shown = (if dotted { '.' } else if colons { '::' } else { '' }) ++ m.text
+      shown = (if a.typed { '::' } else { '.' }) ++ m.text
       if .isOp('(') || .isOp('<') {
         ast.fail(
           kw.pos,
@@ -3093,14 +3167,16 @@ extend Parser {
   // before it at `start`.
   var .notLet(kw:lexer.Tok, start:I64, from:I64, asks:Bool = false) {
     .i = from
-    let what = if .atSubscript() { 'a subscript' } else { 'a property' }
-    if .atSubscript() {
+    let sub = .atSubscript()
+    let what = if sub { 'a subscript' } else { 'a property' }
+    let marked = sub || .isOp('.') || .isOp('::')
+    if sub {
       let _ = .subscriptKey()
     } else {
       if !.accept('.') { .accept('::') }
       let _ = .memberName('a property name')
     }
-    let head = .written(start, .i)
+    let head = (if marked { '' } else { '.' }) ++ .written(start, .i)
     var ty = ':T'
     if .isOp(':') {
       let colon = .i
@@ -3213,6 +3289,46 @@ extend Parser {
     )
   }
 
+  // `made`, an assignment to `to` of what is made of `from`, which is read
+  // from the same source, and of `rest`. What finding them takes is worked
+  // out once and before, `xs[f()] += 1` as `{ let %at = f(); xs[%at] =
+  // xs[%at] + 1 }`; not an index that is written out, nor one that is a
+  // variable, unless something else here may change that.
+  var .once(
+    to:ast.Expr,
+    from:ast.Expr,
+    rest:ast.Expr,
+    made:ast.Expr,
+  ):ast.Expr {
+    let places = parts(to)
+    if places.count == 0 { return made }
+    let again = parts(from)
+    let still = calm(rest) && places.every(calm)
+    // What a place begins with is told from an index by its name.
+    let begins = parts(rootOf(to)).count > 0
+    var stmts:[ast.Stmt] = []
+    for n in 0 ..< places.count {
+      var e = places[n]
+      let named = match e.node { .varExpr => true, _ => false }
+      if constant(e) || named && still { continue }
+      let name = (if begins && n == 0 { '%on' } else { '%at' }) ++
+        .temps.toText().bytes
+      .temps += 1
+      stmts.push(ast.stmt(pos: e.pos, node: .letStmt(
+        name: name,
+        ann: nil,
+        init: expression(e.pos, e.node),
+        mut: false,
+        late: true,
+      )))
+      var other = again[n]
+      e.node = .varExpr(name: name)
+      other.node = .varExpr(name: name)
+    }
+    if stmts.count == 0 { return made }
+    expression(made.pos, .blockExpr(stmts: stmts, tail: .some(made)))
+  }
+
   // An expression, or an assignment to one: what a statement is when it
   // declares nothing.
   var .exprStmt():ast.Expr {
@@ -3234,19 +3350,24 @@ extend Parser {
         // `x ??= y` is `x = y` where `x` is `nil`, and nothing where it is
         // not: `y` is then not worked out.
         let to = asked(e)
-        let put = expression(to.pos, .assignExpr(target: to, value: .expr()))
+        let value = .expr()
+        let put = expression(to.pos, .assignExpr(target: to, value: value))
         let none = expression(t.pos, .blockExpr(stmts: [], tail: nil))
-        return instead(e, expression(t.pos, .matchExpr(scrut: l, arms: [
+        let made = expression(t.pos, .matchExpr(scrut: l, arms: [
           ast.Arm { pat: some(wild(t.pos)), body: none },
           ast.Arm { pat: wild(t.pos), body: put },
-        ])))
+        ]))
+        return instead(e, .once(to, l, value, made))
       }
+      let to = asked(e)
+      let r = .expr()
       let value = expression(t.pos, .binaryExpr(
         op: text.sliced(0, text.count - 1),
         l: l,
-        r: .expr(),
+        r: r,
       ))
-      e = assigned(e, value)
+      let put = expression(to.pos, .assignExpr(target: to, value: value))
+      e = instead(e, .once(to, l, r, put))
     } else if .isOp('=') {
       let eq = .next()
       if isTupleExpr(e) {

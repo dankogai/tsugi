@@ -11,7 +11,7 @@ let limit = 3
 var count = 0
 
 extend Point {
-  let origin = Point { x: 0, y: 0 }
+  let ::origin = Point { x: 0, y: 0 }
   var .move(dx:I64) {
     .x = .x + dx
     .y = .y +

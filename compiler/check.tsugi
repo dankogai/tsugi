@@ -86,6 +86,9 @@ export struct FnSig {
   // The type whose extension the function is in, in the function's type
   // parameters: `Complex<F64>::sin` settles them by it.
   .owner:ast.Type? = nil,
+  // The `get` or `set` of a value that only gives a place in it, or only
+  // assigns to one; empty for any other: see `placeOf`.
+  .place:[Bytes] = [],
 }
 
 // `params` are the trait's own type parameters. `defaults` maps the short
@@ -2710,7 +2713,7 @@ let declareTraits(program:ast.Program, var info:Info) {
       // A trait's functions are named after it: `Textable::toText`.
       let full = d.name ++ '::' ++ m.name
       if info.fns.has(full) {
-        ast.fail(m.pos, 'function `' ++ m.name ++ '` is defined twice')
+        ast.fail(m.pos, memberKind(m.name, m.prop) ++ ' is defined twice')
       }
       // A function may add type parameters of its own to the trait's.
       let names = outer ++ typeParams(m.tparams, info, d.mod)
@@ -2870,7 +2873,8 @@ let declareDefaults(
     if info.fns.has(name) {
       ast.fail(
         m.pos,
-        '`' ++ t.short ++ '` already has a ' ++ memberKind(m.short),
+        '`' ++ t.short ++ '` already has a ' ++
+          memberKind(m.short, ast.sure(info.fns[name]).prop),
       )
     }
     if m.short.startsWith('[') && !m.short.endsWith('=') {
@@ -3038,7 +3042,8 @@ let declareImpl(
     if info.fns.has(full) {
       ast.fail(
         m.pos,
-        '`' ++ shown ++ '` already has a ' ++ memberKind(m.short),
+        '`' ++ shown ++ '` already has a ' ++
+          memberKind(m.short, ast.sure(info.fns[full]).prop),
       )
     }
     // A property is not named as a field is: the field would hide it.
@@ -3188,6 +3193,7 @@ let declareImpl(
       names: ast.names(m.params),
       prop: m.prop,
       owner: .some(target),
+      place: placeOf(m),
     }
     program.fns.push(m)
   }
@@ -4905,7 +4911,70 @@ let taken(t:ast.Type):Bytes {
   }
 }
 
-let memberKind(short:Bytes):Bytes {
+// Where in `self` the value of the property or subscript `f` is kept, if
+// `f` is `get .p:T { .a.b }`, `get ([i:I64]):T { .a[i] }` or a `set` that
+// assigns to such a place what it is given: the name of each field, `^` for
+// what is linked to, and `[]` for the element that the subscript is given.
+let placeOf(f:ast.FnDecl):[Bytes] {
+  let sets = f.short.endsWith('=')
+  let sub = f.short.startsWith('[')
+  if !sub && !sets && !f.prop || f.params.count == 0 { return [] }
+  if f.params[0].name != 'self' { return [] }
+  var at:ast.Expr? = nil
+  match f.body.node {
+    .blockExpr(stmts, tail) => {
+      if stmts.count == 0 { at = tail }
+      if sets && stmts.count == 1 && !present(tail) {
+        match stmts[0].node { .exprStmt(e: x) => { at = .some(x) } _ => {} }
+      }
+    }
+    _ => {}
+  }
+  var e = at ?? return []
+  if sets {
+    match e.node {
+      .assignExpr(target, value, _) => {
+        if !isVariable(value, f.params[-1].name) { return [] }
+        e = target
+      }
+      _ => { return [] }
+    }
+  }
+  var path:[Bytes] = []
+  var given = 0
+  while !isVariable(e, 'self') {
+    match e.node {
+      .fieldExpr(e: inner, name: name) => {
+        if name.startsWith('%') { return [] }
+        path.push(name)
+        e = inner
+      }
+      .caretExpr(e: inner) => {
+        path.push('^')
+        e = inner
+      }
+      .indexExpr(inner, i) => {
+        if !sub || !isVariable(i, f.params[1].name) { return [] }
+        path.push('[]')
+        given += 1
+        e = inner
+      }
+      _ => { return [] }
+    }
+  }
+  if given != (sub ? 1 : 0) { return [] }
+  path.reversed()
+}
+
+// Whether `e` is the variable `name`.
+let isVariable(e:ast.Expr, name:Bytes):Bool {
+  match e.node {
+    .varExpr(name: n) => n == name,
+    _ => false,
+  }
+}
+
+let memberKind(short:Bytes, prop:Bool = false):Bytes {
   if ast.setsName(short) {
     return '`set` of `' ++ short.sliced(0, short.count - 1) ++ '`'
   }
@@ -4913,6 +4982,8 @@ let memberKind(short:Bytes):Bytes {
     'subscript'
   } else if short.startsWith('(') {
     'constructor'
+  } else if prop {
+    'property'
   } else {
     'function'
   }
@@ -5221,7 +5292,14 @@ struct Checker {
   .wholes:[Bytes] = [],
   // What the expression being checked changes in what properties give.
   .trips:[Trip] = [],
+  // The values of the variables that the parser names in `x[i] += v`, until
+  // each is checked where it is first used; and those that such a place
+  // begins with, which are kept.
+  .late:[Late] = [],
+  .begun:[Bytes:ast.Expr] = [:],
 }
+
+struct Late { .name:Bytes, .init:ast.Expr }
 
 extend Checker {
   // Makes fresh type arguments for a use of `f`, noting what its bounds
@@ -5366,6 +5444,41 @@ extend Checker {
     }
   }
 
+  // The value of `e`, if it is a variable of the parser's that has not been
+  // checked, and what is left, to be put back once it has been: none of the
+  // others is used in it.
+  var .takeLate(e:ast.Expr):(Late, [Late])? {
+    match e.node {
+      .varExpr(name: name) => {
+        for (n, one) in .late.enumerated() {
+          if one.name != name { continue }
+          let others = .late.sliced(0, n) ++ .late.sliced(n + 1, .late.count)
+          .late = []
+          return (one, others)
+        }
+      }
+      _ => {}
+    }
+    nil
+  }
+
+  // Checks `one`, of which `hint` is wanted, and gives it its type.
+  var .ready(one:Late, hint:ast.Type?, others:[Late]) {
+    var init = one.init
+    let t = .expr(var init, hint, false)
+    .late = others
+    unify(ast.sure(.lookup(one.name)).ty, t)
+  }
+
+  // Checks those that are left, of which nothing more is known.
+  var .readyAll() {
+    while .late.count > 0 {
+      let all = .late
+      .late = []
+      .ready(all[0], nil, all.sliced(1, all.count))
+    }
+  }
+
   var .pushScope() { .scopes.push(Scope { level: .capturing.count }) }
 
   // Returns a wasm local name that no other binding in this function has,
@@ -5486,7 +5599,7 @@ extend Checker {
   var .fixed(place:ast.Expr, var stmts:[ast.Stmt]) {
     var p = place
     match p.node {
-      .fieldExpr(inner, name, namePos, _, _, global, _, follow) => {
+      .fieldExpr(inner, name, namePos, _, _, global, _, follow, _) => {
         if present(global) { return }
         if !follow {
           .fixed(inner, var stmts)
@@ -5552,7 +5665,17 @@ extend Checker {
   // Another of the place `p`, whose types are known.
   var .again(p:ast.Expr):ast.Expr {
     let node = match p.node {
-      .fieldExpr(inner, name, namePos, function, targs, global, dot, follow) =>
+      .fieldExpr(
+        inner,
+        name,
+        namePos,
+        function,
+        targs,
+        global,
+        dot,
+        follow,
+        ours,
+      ) =>
         ast.Node.fieldExpr(
           e: .again(inner),
           name: name,
@@ -5562,6 +5685,7 @@ extend Checker {
           global: global,
           dot: dot,
           follow: follow,
+          ours: ours,
         ),
       .indexExpr(inner, i) => {
         ast.Node.indexExpr(e: .again(inner), i: .again(i))
@@ -5579,14 +5703,46 @@ extend Checker {
     made
   }
 
+  // Makes `p`, the call of `name` that reads a property or a subscript, the
+  // place that its `get` gives and its `set` assigns to, `b.a` for `b.p` of
+  // a `get .p:T { .a }`: that is changed where it is, and nothing is
+  // copied. Says whether there is one.
+  var .atPlace(var p:ast.Expr, args:[ast.Expr], name:Bytes):Bool {
+    let reads = .info.fns[name] ?? return false
+    let sets = .info.fns[name ++ '='] ?? return false
+    if reads.place.count == 0 || reads.place != sets.place { return false }
+    var e = args[0]
+    for step in reads.place {
+      e = ast.expr(p.pos, match step {
+        '[]' => ast.Node.indexExpr(e: e, i: args[1]),
+        '^' => ast.Node.caretExpr(e: e),
+        _ => ast.Node.fieldExpr(
+          e: e,
+          name: step,
+          namePos: p.pos,
+          ours: true,
+        ),
+      })
+    }
+    // A `get` may give a `T?` of what is a `T`.
+    let ty = ast.sure(p.ty)
+    let t = .infer(var e)
+    if ast.showType(t) != ast.showType(ty) { return false }
+    unify(t, ty)
+    p.node = e.node
+    true
+  }
+
   // Has `p`, the call that reads a property or a subscript, `name`, changed
-  // in place of a value: see `Trip`.
+  // in place of a value: see `Trip`. What is changed in it is changed as
+  // `from` says.
   var .trip(
     var p:ast.Expr,
     callee:ast.Expr,
     given:[ast.Expr],
     direct:Bytes,
     targs:[ast.Type],
+    from:Bytes,
     instead:Bytes,
   ) {
     let pos = p.pos
@@ -5615,6 +5771,10 @@ extend Checker {
         'whose `' ++ name ++ '` cannot be assigned to'
       }
       .changed(base, how)
+      if .atPlace(var p, args, direct) {
+        .changed(p, from, false, instead)
+        return
+      }
       .fixed(base, var find)
       if sub { args[1] = .kept(args[1], var find) }
       let at = .again(base)
@@ -5822,9 +5982,17 @@ extend Checker {
     while true {
       match at.node {
         .indexExpr(e: inner) => { at = inner }
-        .fieldExpr(e: inner, name: name, namePos: pos, follow: follow) => {
+        .fieldExpr(
+          e: inner,
+          name: name,
+          namePos: pos,
+          follow: follow,
+          ours: ours,
+        ) => {
           if follow || present(.variable(at)) { return }
-          if let t = inner.ty { .keptField(ast.opened(t), name, pos) }
+          if !ours {
+            if let t = inner.ty { .keptField(ast.opened(t), name, pos) }
+          }
           at = inner
         }
         _ => { return }
@@ -5890,6 +6058,13 @@ extend Checker {
         _ => { break }
       }
     }
+    // What a place begins with, where the parser named it.
+    if .begun.count > 0 {
+      match root.node {
+        .varExpr(name: n) => { root = .begun[n] ?? root }
+        _ => {}
+      }
+    }
     var name = ''
     match root.node {
       .varExpr(name: n, local: at, function: called, global: glob) => {
@@ -5920,7 +6095,7 @@ extend Checker {
           match root.node {
             .callExpr(callee, args, .some(d), targs, reads, _, _) => {
               if reads {
-                .trip(var root, callee, args, d, targs, instead)
+                .trip(var root, callee, args, d, targs, how, instead)
                 return
               }
             }
@@ -5979,6 +6154,17 @@ extend Checker {
   // a choice of the optional written out, and a value that is as deep an
   // optional already are left as they are.
   var .toward(var e:ast.Expr, want:ast.Type):(ast.Type, ast.Type) {
+    if .late.count > 0 {
+      if let .some((one, others)) = .takeLate(e) {
+        var init = one.init
+        let (got, found) = .toward(var init, want)
+        if !unify(got, want) { gives(.info, init) }
+        .late = others
+        unify(ast.sure(.lookup(one.name)).ty, got)
+        .infer(var e)
+        return (got, found)
+      }
+    }
     let w = ast.opened(want)
     let n = depth(w)
     if n == 0 || ast.endsNil(e) || .choiceWritten(e, .some(w)) {
@@ -7422,6 +7608,9 @@ extend Checker {
     // The value a function is called on is looked at first, to find the
     // function, and then again as its first argument.
     if let known = e.ty { return known }
+    if .late.count > 0 {
+      if let .some((one, others)) = .takeLate(e) { .ready(one, hint, others) }
+    }
     // An expression that only computes a value, where no value is wanted,
     // does nothing. Most often it is the second line of an expression that
     // was meant to go on, which begins with `+`, `-`, `(`, `[` or `.`.
@@ -8834,7 +9023,17 @@ extend Checker {
           global: global,
         ),
       ),
-      .fieldExpr(e, name, namePos, function, targs, global, dot, follow) => {
+      .fieldExpr(
+        e,
+        name,
+        namePos,
+        function,
+        targs,
+        global,
+        dot,
+        follow,
+        ours,
+      ) => {
         ast.expr(
           pos: p.pos,
           node: .fieldExpr(
@@ -8846,6 +9045,7 @@ extend Checker {
             global: global,
             dot: dot,
             follow: follow,
+            ours: ours,
           ),
         )
       }
@@ -10225,6 +10425,7 @@ extend Checker {
     name:Bytes,
     hint:ast.Type?,
   ):ast.Type {
+    .readyAll()
     // Start from the expected type, if any, so that the body can already
     // rely on parameter types that only the context knows.
     var knownParams:[ast.Type] = []
@@ -12550,7 +12751,20 @@ extend Checker {
           arity: arity,
           unique: unique,
           global: global,
+          late: late,
         ) => {
+          if late {
+            s.node = .letStmt(
+              name: name,
+              ann: nil,
+              init: init,
+              mut: false,
+              local: .declare(name, fresh(), s.pos, false),
+            )
+            .late.push(Late(name, init))
+            if name.startsWith('%on') { .begun[name] = init }
+            continue
+          }
           if global != '' {
             .makeGlobal(var s, name, ann, var init, mut, global)
             continue
@@ -12629,6 +12843,7 @@ extend Checker {
     var kept = tail
     if var last = tail {
       t = .expr(var last, hint, drop)
+      .readyAll()
       if drop {
         // The last expression becomes one more statement.
         stmts.push(exprStmt(last.pos, last))
@@ -13191,7 +13406,7 @@ extend Checker {
           }
         }
       }
-      .fieldExpr(e: var base, name: name, namePos: namePos) => {
+      .fieldExpr(e: var base, name: name, namePos: namePos, ours: ours) => {
         if name == someName {
           let held = .infer(var target)
           .changed(base, 'whose value cannot be assigned to')
@@ -13254,7 +13469,7 @@ extend Checker {
         if k != 'adt' {
           ast.fail(namePos, '`' ++ name ++ '` cannot be assigned to')
         }
-        .keptField(t, name, namePos)
+        if !ours { .keptField(t, name, namePos) }
         .changed(base, 'whose fields cannot be assigned to')
         .expect(var value, fieldTy, 'assigned value')
       }
@@ -13934,7 +14149,7 @@ extend Checker {
             )
           }
         }
-        .fieldExpr(base, name, namePos, function, targs, glob, _, _) => {
+        .fieldExpr(base, name, namePos, function, targs, glob, _, _, _) => {
           if targs.count > 0 {
             e.node = .fieldExpr(
               e: base,
@@ -13988,11 +14203,11 @@ let rebuilt(p:ast.Expr, parts:[Bytes], var at:I64):ast.Expr {
       at += 1
       ast.expr(pos: p.pos, node: .caretExpr(e: r))
     }
-    .fieldExpr(e: inner, name: name, namePos: namePos) => {
+    .fieldExpr(e: inner, name: name, namePos: namePos, ours: ours) => {
       let base = rebuilt(inner, parts, var at)
       ast.expr(
         pos: p.pos,
-        node: .fieldExpr(e: base, name: name, namePos: namePos),
+        node: .fieldExpr(e: base, name: name, namePos: namePos, ours: ours),
       )
     }
     .indexExpr(inner, i) => {

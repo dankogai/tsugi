@@ -1,0 +1,2 @@
+struct A { .n:I64 }
+extend A { let k:I64 { 5 } }

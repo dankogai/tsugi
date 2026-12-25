@@ -899,6 +899,9 @@ export recursive union StmtNode {
     // The full name of the top-level variable this gives its value, where
     // it is no local: one made after an `await` at the top of a file.
     global:Bytes = '',
+    // Written by the parser for an index in `x[i] += v`: what is wanted of
+    // it is known where it is first used, and it is checked there.
+    late:Bool = false,
   ),
   // `semi` is false for a block-like expression used as a statement.
   .exprStmt(e:Expr, semi:Bool),
@@ -1053,6 +1056,9 @@ export recursive union Node {
     dot:Bool = false,
     // `r^`: the one field of a Link, which can always be changed.
     follow:Bool = false,
+    // What a property is kept in, put for it by the checker: its `set`
+    // changes the field, whichever file this is.
+    ours:Bool = false,
   ),
   // `Type::name`: something that belongs to a type rather than to one of
   // its values. The checker turns it into a `.varExpr`. `head` is the

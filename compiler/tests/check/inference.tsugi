@@ -5,7 +5,7 @@ use lib
 struct Counter { .n:I64 = 0, .step:(I64):I64 }
 
 extend Counter {
-  var made = 0
+  var ::made = 0
   var .bump():I64 {
     .n = .step(.n)
     Self::made = Self::made + 1

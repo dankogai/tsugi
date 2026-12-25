@@ -1,0 +1,1 @@
+err_member_unmarked_get.tsugi:2:16: error: expected `.` or `::` before `p`: `get .p` is of a value of the type, and `get ::p` of the type itself

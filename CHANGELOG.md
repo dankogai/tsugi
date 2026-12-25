@@ -5,6 +5,28 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Changed
+
+- What finds the target of `+=`, `++=`, `??=` and the like is worked out once,
+  and before the value: `xs[next()] += 1` calls `next` once. It was worked out
+  twice, so that where `next` gave another number each time one element was read
+  and another written.
+- Every name in an `extend` or a trait begins with `.` or `::`. One without
+  either was of the type, and `get p:I64 { ... }` for `get .p:I64 { ... }` was
+  taken without a word. It is an error now, which shows both. Write
+  `let ::k = 5` where there was `let k = 5`, and `let ::f()` where there was
+  `let f()`.
+- Changing what a property or a subscript gives copies nothing where its `get`
+  and `set` only name a field, `{ .xs }` and `{ .xs = v }`, or an element of
+  one: `b.list.push(i)`, 80,000 times over, took 5 s and takes 0.02 s.
+
+### Fixed
+
+- Declaring a property a second time says that there is a property of that name
+  already, and not a function.
+
 ## 0.6.0, 2026-12-25
 
 ### Added

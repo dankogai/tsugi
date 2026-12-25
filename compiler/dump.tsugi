@@ -164,7 +164,7 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
 
 let stmt(s:ast.Stmt, depth:I64) {
   match s.node {
-    .letStmt(name, ann, init, mut, local, arity, unique, global) => {
+    .letStmt(name, ann, init, mut, local, arity, unique, global, _) => {
       let word = if mut { ' var' } else { ' let' }
       let many = if arity > 0 { ' arity=' ++ arity.toText().bytes } else { '' }
       let own = if unique { ' unique' } else { '' }
@@ -254,7 +254,7 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
         expr(f.value, d + 1, '')
       }
     }
-    .fieldExpr(inner, name, namePos, function, targs, glob, _, follow) => {
+    .fieldExpr(inner, name, namePos, function, targs, glob, _, follow, _) => {
       let shown = if follow { ' follow' } else { '' }
       head(e, depth, label, 'field', ' ' ++ name ++ ' ' ++ at(namePos) ++
         note('fn', function) ++ typeArgs(targs) ++ note('global', glob) ++

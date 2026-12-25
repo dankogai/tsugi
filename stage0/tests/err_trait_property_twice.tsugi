@@ -1,0 +1,4 @@
+trait T {
+  get .p:I64
+  get .p:I64
+}

@@ -590,6 +590,9 @@ export type Stmt =
     // A copy given to a parameter declared `var`, which is put back after
     // the call: `init` is a place, made to hold a value of its own.
     unique?: boolean;
+    // Written by the parser for an index in `x[i] += v`: what is wanted of
+    // it is known where it is first used, and it is checked there.
+    late?: boolean;
   }
   // `semi` is false for a block-like expression used as a statement.
   | { k: "expr"; pos: Pos; e: Expr; semi: boolean };
@@ -722,6 +725,9 @@ export type Expr =
       dot?: boolean;
       // `r^`: the one field of a Link, which can always be changed.
       follow?: boolean;
+      // What a property is kept in, put for it by the checker: its `set`
+      // changes the field, whichever file this is.
+      ours?: boolean;
       fn?: string;
       targs?: Type[];
       global?: string;

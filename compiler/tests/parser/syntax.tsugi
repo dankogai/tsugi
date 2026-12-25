@@ -31,8 +31,8 @@ extend Pair<A:Shown, B>:Shown {
 }
 
 extend shapes.Area<T> {
-  let unit = 1
-  var made:[I64] = []
+  let ::unit = 1
+  var ::made:[I64] = []
   let .twice<U>(f:(T):U):[U] { [f(.side), f(self.side)] }
   let ::count():I64 { Self::made.count }
 }

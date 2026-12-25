@@ -872,11 +872,14 @@ means the same, and is needed only to implement a [trait](#traits).
   to one does. `let` and `var` declare what is kept or called, and `get` and
   `set` what is worked out.
 - `let ::name = expr` and `var ::name = expr` declare a variable that belongs to
-  the type: `Type::name`. Inside `extend` the `::` may be left out. It is a
+  the type: `Type::name`. It is a
   [top-level variable](#top-level-variables) in every other way, initialized
   where it is written among the file's others. A generic type cannot have
   variables; its extension may give it properties of the type,
   `get ::name:Type { expr }`, as `Complex<F64>::origin` is.
+- Inside `extend`, and in a trait, every name begins with the `.` or the `::`
+  that it is found by: `get name:Type` and `let name()` are errors, as they do
+  not say whether a value has it or the type.
 - Inside these declarations `Self` means the type, so `Self::name` is another way
   to write `Type::name`, and `::name` alone is a shorter one: `.name` is
   to `self` what `::name` is to `Self`. `Self(x, y)` and `Self { x: 1 }` make
@@ -926,7 +929,14 @@ read as a field is, `value.name`, and inside the type's own functions as
 - What a property gives can be changed in place if it has a `set`:
   `value.name.x = 1`, `value.name! += 1`, `value.name.push(3)`. The `get` is run
   once, what it gave is changed, and the `set` is run with that. Of a
-  `value.name?.x = 1` where there is no value, only the `get` is.
+  `value.name?.x = 1` where there is no value, only the `get` is. A compound
+  assignment to such a part, `value.name.x += 1`, reads it first, with a `get`
+  more.
+- Where the two only give a field another name, `get .name:[T] { .items }` and
+  `set .name=v:[T] { .items = v }`, or an element of one, `{ .items[i] }`, it is
+  the field that is changed, where it is: `value.name.push(3)` copies nothing,
+  however long `items` is. Any other `get` gives a value of its own, and what
+  its `set` keeps is changed in a copy.
 - Calling a property, `value.name()`, is an error. The function that a property
   gives is called with the property in parentheses, `(value.name)(x)`.
 - With `::` in place of the dot it is a property of the type, not of its values:
@@ -991,7 +1001,7 @@ operator's function is written in parentheses: `get ([i:I64]):T { ... }`.
   and `value[k] = nil` to give it a `nil`. A `set` that hands it on to a
   map, `.held[k] = v`, then takes the key out.
 - `value[i] += x` reads with `get` and then writes with `set`; `i` is
-  worked out twice.
+  worked out once.
 - A subscript of a subscript is assigned to from the inside out:
   `tree[1][0] = x` reads `tree[1]`, runs its `set` for `[0]`, and then
   runs the `set` of `tree` for `[1]` with what that left. So does any other
@@ -1391,10 +1401,11 @@ between its braces, optionally followed by a final expression.
   by a comma or by the end of a line.
 - `if`, `match`, `while` and `for` may be followed by another
   statement on the same line.
-- In `target += expr` the target is written once but worked out twice, as
-  it would be in `target = target + expr`: an index such as `xs[next()]`
-  calls `next` twice. So it is in `target ??= expr`, whose `expr` is worked out
-  only where `target` is `nil`.
+- `target += expr` is `target = target + expr`, but that what finds the target
+  is worked out once, before `expr`: an index such as `xs[next()]` calls `next`
+  once, and `xs[i]` is the element that `i` said first, whatever `expr` does to
+  `i`. So it is in `target ??= expr`, whose `expr` is worked out only where
+  `target` is `nil`.
 - `m[k] = expr` of a map takes an `expr` that may be missing too, a `V?`: if it
   is, the key is taken out. A map whose values may be `nil` keeps a `nil`.
 - Assignment is a statement, not an expression: it cannot appear inside a

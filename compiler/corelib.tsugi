@@ -1335,26 +1335,26 @@ extend Float64 {
 
   // A NaN that a machine that signals would signal of. WebAssembly does
   // not, and arithmetic makes it a quiet one.
-  let signalingNaN = floatFromBits(0x7ff4000000000000)
+  let ::signalingNaN = floatFromBits(0x7ff4000000000000)
 
   // Zero with the sign of a positive number; `-F64::zero` has the other.
-  let zero = 0.0
+  let ::zero = 0.0
 
   // The base of the exponent, and how many bits the exponent and the
   // significand take.
-  let radix = 2
-  let exponentBitCount = 11
-  let significandBitCount = 52
+  let ::radix = 2
+  let ::exponentBitCount = 11
+  let ::significandBitCount = 52
 
   // The constants of JavaScript\'s `Math`, each the nearest float; `pi`
   // is with `nan` and `infinity`, which every float type has.
-  let e = 2.718281828459045
-  let ln2 = 0.6931471805599453
-  let ln10 = 2.302585092994046
-  let log2e = 1.4426950408889634
-  let log10e = 0.4342944819032518
-  let sqrt2 = 1.4142135623730951
-  let sqrt1_2 = 0.7071067811865476
+  let ::e = 2.718281828459045
+  let ::ln2 = 0.6931471805599453
+  let ::ln10 = 2.302585092994046
+  let ::log2e = 1.4426950408889634
+  let ::log10e = 0.4342944819032518
+  let ::sqrt2 = 1.4142135623730951
+  let ::sqrt1_2 = 0.7071067811865476
 }
 
 // The same of a Float32. Its hex float text is that of the Float64 it is
@@ -1451,19 +1451,19 @@ extend Float32 {
     floatFromBits32(b + (if b >= 0x80000000 { -1 } else { 1 }))
   }
   get .nextDown:F32 { -(-self).nextUp }
-  let signalingNaN = floatFromBits32(0x7fa00000)
+  let ::signalingNaN = floatFromBits32(0x7fa00000)
 
-  let zero:F32 = 0.0
-  let radix = 2
-  let exponentBitCount = 8
-  let significandBitCount = 23
-  let e:F32 = 2.718281828459045
-  let ln2:F32 = 0.6931471805599453
-  let ln10:F32 = 2.302585092994046
-  let log2e:F32 = 1.4426950408889634
-  let log10e:F32 = 0.4342944819032518
-  let sqrt2:F32 = 1.4142135623730951
-  let sqrt1_2:F32 = 0.7071067811865476
+  let ::zero:F32 = 0.0
+  let ::radix = 2
+  let ::exponentBitCount = 8
+  let ::significandBitCount = 23
+  let ::e:F32 = 2.718281828459045
+  let ::ln2:F32 = 0.6931471805599453
+  let ::ln10:F32 = 2.302585092994046
+  let ::log2e:F32 = 1.4426950408889634
+  let ::log10e:F32 = 0.4342944819032518
+  let ::sqrt2:F32 = 1.4142135623730951
+  let ::sqrt1_2:F32 = 0.7071067811865476
 }
 
 // The vectors of 128 bits: `VI32x4` holds four Int32s side by side, and
@@ -1478,7 +1478,7 @@ let vecOverflow(overflowed:Bool) {
 }
 
 extend VI8x16 {
-  let zero = VI8x16(repeating: 0)
+  let ::zero = VI8x16(repeating: 0)
 
   // A lane overflows where the sign of what it gives is not the one the
   // numbers it is made of say: both of `a + b` against it, one of `a - b`.
@@ -1537,7 +1537,7 @@ extend VI8x16 {
 }
 
 extend VI16x8 {
-  let zero = VI16x8(repeating: 0)
+  let ::zero = VI16x8(repeating: 0)
 
   let .plus(b:VI16x8):VI16x8 {
     let r = self &+ b
@@ -1581,7 +1581,7 @@ extend VI16x8 {
 }
 
 extend VI32x4 {
-  let zero = VI32x4(repeating: 0)
+  let ::zero = VI32x4(repeating: 0)
 
   let .plus(b:VI32x4):VI32x4 {
     let r = self &+ b
@@ -1620,7 +1620,7 @@ extend VI32x4 {
 }
 
 extend VI64x2 {
-  let zero = VI64x2(repeating: 0)
+  let ::zero = VI64x2(repeating: 0)
 
   let .plus(b:VI64x2):VI64x2 {
     let r = self &+ b
@@ -1662,14 +1662,14 @@ extend VI64x2 {
 }
 
 extend VF32x4 {
-  let zero = VF32x4(repeating: 0.0)
+  let ::zero = VF32x4(repeating: 0.0)
   let .rem(b:VF32x4):VF32x4 {
     VF32x4(self.0 % b.0, self.1 % b.1, self.2 % b.2, self.3 % b.3)
   }
 }
 
 extend VF64x2 {
-  let zero = VF64x2(repeating: 0.0)
+  let ::zero = VF64x2(repeating: 0.0)
   let .rem(b:VF64x2):VF64x2 {
     VF64x2(self.0 % b.0, self.1 % b.1)
   }

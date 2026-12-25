@@ -1,0 +1,1 @@
+err_member_unmarked_value.tsugi:2:16: error: expected `::` before `k`: a variable is of the type, `let ::k`

@@ -1324,6 +1324,27 @@ export function parse(
     };
   }
 
+  // Refuses the name at `j` that a type is given with nothing before it, if
+  // there is one: `.name` is of a value and `::name` of the type. `only` is
+  // the one of the two that it can be.
+  function unmarked(kw: Tok, j: number, only?: "." | "::") {
+    const t = toks[j];
+    if (t.k !== "lower" && !wordAt(j)) return;
+    const of = (mark: string) => "`" + kw.text + " " + mark + t.text + "`";
+    fail(
+      t.pos,
+      only === "::"
+        ? "expected `::` before `" + t.text + "`: a variable is of the type, " +
+          of("::")
+        : only === "."
+        ? "expected `.` before `" + t.text + "`: what changes a value is " +
+          "called on it, " + of(".")
+        : "expected `.` or `::` before `" + t.text + "`: " + of(".") +
+          " is of a value of the type, and " + of("::") +
+          " of the type itself",
+    );
+  }
+
   // What a property or a subscript is declared with, after its `get` or
   // `set`: where it is, what it is named, whether it is of the type and
   // not of a value, and of a subscript, what is in its `[]`.
@@ -1355,12 +1376,13 @@ export function parse(
       name = s.text;
       shown = written(from, i);
     } else {
+      if (!at("op", ".") && !at("op", "::")) unmarked(kw, i);
       typed = !accept(".");
-      const colons = typed && accept("::");
+      if (typed) accept("::");
       const m = memberName("a property name");
       pos = m.pos;
       name = m.text;
-      shown = (!typed ? "." : colons ? "::" : "") + name;
+      shown = (typed ? "::" : ".") + name;
       if (at("op", "(") || at("op", "<")) {
         fail(
           kw.pos,
@@ -1484,13 +1506,15 @@ export function parse(
   // before it at `start`.
   function notLet(kw: Tok, start: number, from: number, asks = false): never {
     i = from;
-    const what = atSubscript() ? "a subscript" : "a property";
-    if (atSubscript()) subscriptKey();
+    const sub = atSubscript();
+    const what = sub ? "a subscript" : "a property";
+    const marked = sub || at("op", ".") || at("op", "::");
+    if (sub) subscriptKey();
     else {
       if (!accept(".")) accept("::");
       memberName("a property name");
     }
-    const head = written(start, i);
+    const head = (marked ? "" : ".") + written(start, i);
     let ty = ":T";
     if (at("op", ":")) {
       const colon = i++;
@@ -1624,16 +1648,8 @@ export function parse(
       if (kw.k === "lower") {
         // `get .name:Type` asks for a property of that name, and `set
         // .name=value:Type` for one that can be assigned to as well.
-        const from = i;
         const { pos, name, typed, key, ret, value } = accessorHead(kw, false);
         const sets = value !== undefined;
-        if (typed && toks[from].text !== "::") {
-          fail(
-            pos,
-            "a trait asks for functions and properties: `" + kw.text + " ." +
-              name + (sets ? "=value" : "") + ":Type`",
-          );
-        }
         if (typed && sets) fail(kw.pos, NO_TYPE_SET);
         end();
         const params: Param[] = typed ? [] : [selfParam(kw.pos, sets)];
@@ -1699,6 +1715,7 @@ export function parse(
         });
         continue;
       }
+      const nameAt = i;
       const m = memberName("a name");
       // `let .name<U>(...)`: a function may have type parameters of its
       // own, as one in an extension may.
@@ -1706,6 +1723,7 @@ export function parse(
       if (own.length > 0 || at("op", "(")) {
         // `let .name(...)` is called on a value and `let ::name(...)` on
         // the type; `var .name(...)` changes the value.
+        if (!dotted && !typed) unmarked(kw, nameAt, settable ? "." : undefined);
         if (settable && !dotted) fail(kw.pos, FN_LET);
         const ps = params(
           "a trait asks for no default values: the function that keeps " +
@@ -1791,15 +1809,18 @@ export function parse(
       methods.push({ ...fnRest("static", false, none), maker: true });
       return;
     }
-    if (at("op", "::") ? called(i + 1, true) : called(i)) {
+    if (!at("op", "::") && called(i, true)) {
+      unmarked(kw, i, settable ? "." : undefined);
+    }
+    if (at("op", "::") && called(i + 1, true)) {
       if (settable) fail(kw.pos, FN_LET);
-      accept("::");
+      op("::");
       methods.push(fnRest("static"));
       return;
     }
     const from = i;
     if (forTrait || generic) notLet(kw, start, from);
-    accept("::");
+    const typed = accept("::");
     if (!at("eof") && toks[i + 1].k === "op" && toks[i + 1].text === ":") {
       // `let ::name:Type { ... }`, whose braces are no value.
       const name = i;
@@ -1808,6 +1829,7 @@ export function parse(
       if (at("op", "{")) notLet(kw, start, from);
       i = name;
     }
+    if (!typed) unmarked(kw, i, "::");
     const g = letDecl(kw);
     g.member = true;
     globals.push(g);
@@ -2616,6 +2638,72 @@ export function parse(
     return e;
   }
 
+  // What the place `e` is found by, from its root on: each index, and what
+  // it begins with where that is no name but a call or the like.
+  function parts(e: Expr): Expr[] {
+    if (e.k === "field" && !e.dot) return parts(e.e);
+    if (e.k === "caret") return parts(e.e);
+    if (e.k === "index") return [...parts(e.e), e.i];
+    const named = ["var", "static", "type", "optional", "field"];
+    return named.includes(e.k) || e.k === "ctor" && e.bare ? [] : [e];
+  }
+
+  // Whether `e` is written out, and so the same each time.
+  function constant(e: Expr): boolean {
+    if (e.k === "unary") return (e.op === "-" || e.op === "+") && constant(e.e);
+    return ["int", "float", "str", "bool"].includes(e.k);
+  }
+
+  // Whether working `e` out surely changes no variable: it calls nothing.
+  function calm(e: Expr): boolean {
+    if (e.k === "field") return e.dot === true || calm(e.e);
+    if (e.k === "index") return calm(e.e) && calm(e.i);
+    if (e.k === "binary") return calm(e.l) && calm(e.r);
+    if (e.k === "unary") return e.op !== "await" && calm(e.e);
+    return ["int", "float", "str", "bool", "var", "static"].includes(e.k);
+  }
+
+  // `made`, an assignment to `to` of what is made of `from`, which is read
+  // from the same source, and of `rest`. What finding them takes is worked
+  // out once and before, `xs[f()] += 1` as `{ let %at = f(); xs[%at] =
+  // xs[%at] + 1 }`; not an index that is written out, nor one that is a
+  // variable, unless something else here may change that.
+  function once(to: Expr, from: Expr, rest: Expr, made: Expr): Expr {
+    const pos = made.pos;
+    const places = parts(to);
+    const again = parts(from);
+    const still = calm(rest) && places.every(calm);
+    // What a place begins with is told from an index by its name.
+    const begins = parts(rootOf(to)).length > 0;
+    const stmts: Stmt[] = [];
+    for (const [n, e] of places.entries()) {
+      if (constant(e) || e.k === "var" && still) continue;
+      const name = (begins && n === 0 ? "%on" : "%at") + temps++;
+      const { pos } = e;
+      const init = { ...e };
+      stmts.push({ k: "let", pos, name, init, mut: false, late: true });
+      become(e, { k: "var", pos, name });
+      become(again[n], { k: "var", pos, name });
+    }
+    if (stmts.length === 0) return made;
+    return { k: "block", pos, stmts, tail: made };
+  }
+
+  // What the place `e` begins with.
+  function rootOf(e: Expr): Expr {
+    return e.k === "field" || e.k === "caret" || e.k === "index"
+      ? rootOf(e.e)
+      : e;
+  }
+
+  // Makes `e`, where it stands, what `made` is.
+  function become(e: Expr, made: Expr) {
+    for (const key of Object.keys(e)) {
+      delete (e as Record<string, unknown>)[key];
+    }
+    Object.assign(e, made);
+  }
+
   // An expression, or an assignment to one: what a statement is when it
   // declares nothing.
   function exprStmt(): Expr {
@@ -2656,7 +2744,7 @@ export function parse(
             { pat: { k: "wild", pos }, body: put },
           ],
         };
-        return instead(e, to, made);
+        return instead(e, to, once(to, l, put.value, made));
       }
       const value: Expr = {
         k: "binary",
@@ -2665,7 +2753,8 @@ export function parse(
         l,
         r: expr(),
       };
-      e = assigned(e, to, value);
+      const put: Expr = { k: "assign", pos: to.pos, target: to, value };
+      e = instead(e, to, once(to, l, value.r, put));
     } else if (at("op", "=")) {
       const eq = toks[i++];
       if (isTupleExpr(e)) e = assignTuple(e, expr());

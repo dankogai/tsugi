@@ -1,0 +1,1 @@
+err_member_unmarked_set.tsugi:4:7: error: expected `.` or `::` before `p`: `set .p` is of a value of the type, and `set ::p` of the type itself

@@ -1,0 +1,13 @@
+// Its fields are changed only in this file: it has a constructor for them.
+export struct Store { .list:[I64], .map:[Bytes:I64] }
+extend Store {
+  export let ::(list:[I64], map:[Bytes:I64]):Self {
+    Self { list: list, map: map }
+  }
+  export get .all:[I64] { .list }
+  export set .all=all:[I64] { .list = all }
+  export get .names:[Bytes:I64] { .map }
+  export set .names=names:[Bytes:I64] { .map = names }
+  export get ([i:I64]):I64 { .list[i] }
+  export set ([i:I64])=n:I64 { .list[i] = n }
+}

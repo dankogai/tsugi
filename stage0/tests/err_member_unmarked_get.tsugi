@@ -1,0 +1,2 @@
+struct A { .n:I64 }
+extend A { get p:I64 { .n } }

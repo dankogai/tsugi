@@ -1,2 +1,2 @@
-extend F64 { let pi = 3.0 }
+extend F64 { let ::pi = 3.0 }
 let main() { }

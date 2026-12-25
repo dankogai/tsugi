@@ -1,0 +1,1 @@
+err_member_unmarked_var.tsugi:2:16: error: expected `.` before `f`: what changes a value is called on it, `var .f`

@@ -431,8 +431,8 @@ let main() {
 ```
 
 `target op= value` is `target = target op value`, for `+` `-` `*` `/` `%` `++`
-`&` `|` `~` `<|` `|>` `<<` and `>>`. The target is written once but worked out twice, so
-an index such as `xs[next()]` calls `next` twice. Assigning to a
+`&` `|` `~` `<|` `|>` `<<` and `>>`, but that what finds the target is worked
+out once: an index such as `xs[next()]` calls `next` once. Assigning to a
 [property](reference.md#properties) runs its `set`, and so does
 assigning to `x[i]` where the type of `x` has a
 [subscript](reference.md#subscripts).

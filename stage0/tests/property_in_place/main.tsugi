@@ -1,0 +1,68 @@
+// A property that is only a name for a field is changed where the field is:
+// with a copy each time these loops would take minutes.
+use { Store } from './store.tsugi'
+
+struct Box { .xs:[I64], .m:[I64:I64], .rows:[[I64]], .n:I64, .o:I64? }
+extend Box {
+  get .list:[I64] { .xs }
+  set .list=list:[I64] { .xs = list }
+  get .map:[I64:I64] { .m }
+  set .map=map:[I64:I64] { .m = map }
+  // One that is of another.
+  get .again:[I64] { .list }
+  set .again=list:[I64] { .list = list }
+  get .first:[I64] { .rows[0] }
+  set .first=row:[I64] { .rows[0] = row }
+  get ([i:I64]):[I64] { .rows[i] }
+  set ([i:I64])=row:[I64] { .rows[i] = row }
+  // Not the type of the field.
+  get .maybe:I64? { .n }
+  set .maybe=n:I64? { .n = n ?? 0 }
+  // Not the same place.
+  get .odd:[I64] { .xs }
+  set .odd=xs:[I64] { .rows[1] = xs }
+}
+
+var b = Box([], [:], [[], []], 1, nil)
+for i in 0 ..< 200000 {
+  b.list.push(i)
+  b.map[i % 1000] = i
+  b.again[0] += 1
+  b[1].push(i)
+}
+say(b.xs.count, b.xs[0], b.m.count, b.rows[1].count)
+
+b = Box([1], [:], [[2], [3]], 1, nil)
+let old = b
+b.list.push(4)
+b.first.push(5)
+b.maybe! += 1
+b.odd.push(6)
+b[-1].push(7)
+say(b)
+say(old)
+
+// The fields may be out of reach of this file: the property is not.
+var s = Store(list: [1], map: ['a': 1])
+s.all.push(2)
+s.all[0] += 5
+s[1] *= 10
+s.names['b'] = 2
+s.names['a']! += 1
+let both(var xs:[I64], var n:I64) { xs.push(n); n += 1 }
+both(var s.all, var s.names['b']!)
+var many = [s]
+many[0].names['a'] = nil
+both(var many[0].all, var many[0][0])
+say(s, many)
+
+// Through a link, which `other` has too.
+struct Handle { .to:Box^ }
+extend Handle {
+  get .xs:[I64] { .to^.xs }
+  set .xs=xs:[I64] { .to^.xs = xs }
+}
+var h = Handle(Box([1], [:], [], 1, nil)^)
+let other = h
+h.xs.push(8)
+say(other.xs, h.xs)

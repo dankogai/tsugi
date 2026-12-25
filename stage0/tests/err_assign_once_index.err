@@ -1,0 +1,1 @@
+err_assign_once_index.tsugi:3:4: error: index must be Int64, found Bytes

@@ -1,0 +1,1 @@
+err_trait_unmarked_let.tsugi:1:15: error: expected `.` or `::` before `f`: `let .f` is of a value of the type, and `let ::f` of the type itself

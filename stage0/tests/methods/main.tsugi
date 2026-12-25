@@ -8,8 +8,8 @@ struct Button { .label:Bytes, .action:(I64):I64 }
 // Functions and variables of a type. With `self` first, a function is
 // called on a value; without, on the type.
 extend Point {
-  let origin = Point { x: 0, y: 0 }
-  var made = 0
+  let ::origin = Point { x: 0, y: 0 }
+  var ::made = 0
 
   let ::at(x:I64, y:I64):Point {
     Point::made = Point::made + 1
@@ -67,7 +67,7 @@ extend Bytes {
 }
 
 extend Int64 {
-  let answer = 42
+  let ::answer = 42
   let .twice():I64 { self * 2 }
 }
 

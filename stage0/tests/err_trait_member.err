@@ -1,1 +1,1 @@
-err_trait_member.tsugi:1:15: error: a trait asks for functions and properties: `get .x:Type`
+err_trait_member.tsugi:1:15: error: expected `.` or `::` before `x`: `get .x` is of a value of the type, and `get ::x` of the type itself

@@ -1,0 +1,91 @@
+// `x[i] op= v` works out what finds `x[i]` once.
+var i = -1
+let next():I64 { i += 1; i }
+
+var words = ['a', 'b', 'c']
+words[next()] ++= 'z'
+words[next()] ++= 'y'
+say(words, i)
+
+// Each of several, from left to right, and before the value.
+struct Row { .cells:[I64], .name:Bytes }
+var rows = [Row([1, 2], 'p'), Row([3, 4], 'q')]
+i = -1
+rows[next()].cells[next()] += next() * 100
+say(rows[0], i)
+
+// `m[k]!` and `??=` too.
+var seen:[Bytes] = []
+let key(k:Bytes):Bytes { seen.push(k); k }
+var m = ['a': 1]
+m[key('a')]! *= 10
+m[key('b')] ??= 2
+m[key('b')] ??= 3
+say(m, seen)
+
+// An index that is a variable is what it was before the value was made.
+let step(var n:I64):I64 { n += 1; n - 1 }
+let go() {
+  var n = 0
+  var xs = [1, 2, 3]
+  xs[step(var n)] += 10
+  xs[n] += step(var n) * 100
+  let more = { xs[step(var n)] -= 1 }
+  more()
+  say(xs, n)
+}
+go()
+
+// Its type is that of what is wanted there.
+enum Color { .red, .green }
+var paints:[Color:I64] = [.red: 1]
+paints[.red]! += step(var i)
+paints[.green] ??= 7
+var bytes:[U8:I64] = [2: 1]
+bytes[1 + 1]! += 1
+say(paints[.red]!, paints[.green]!, bytes[2]!)
+
+// In `self`.
+struct Queue { .at:I64, .xs:[I64] }
+extend Queue {
+  var .take():I64 { .at += 1; .at - 1 }
+  var .go() {
+    .xs[.take()] += 10
+    .xs[.at] += .take() * 100
+  }
+}
+var q = Queue(0, [1, 2, 3])
+q.go()
+say(q)
+
+// What a call links to is found once.
+let shared = Queue(0, [5])^
+let find():Queue^ { say('find'); shared }
+find()^.at += 1
+find()^.xs[0] *= 2
+say(shared^)
+
+// A subscript of the program's own.
+struct Grid { .cells:[I64] }
+extend Grid {
+  get ([p:(I64, I64)]):I64 { .cells[p.0 * 2 + p.1] }
+  set ([p:(I64, I64)])=v:I64 { .cells[p.0 * 2 + p.1] = v }
+  get ([name:Bytes]):I64 { .cells[name.count] }
+  set ([name:Bytes])=v:I64 { .cells[name.count] = v }
+}
+var g = Grid([1, 2, 3, 4])
+i = -1
+g[(next(), next())] += 50
+g[key('xy')] += 60
+say(g, i, seen)
+
+// An index that is awaited.
+async let soon(n:I64):I64 { await sleep(0.001); next(); n }
+async let later() {
+  var xs = [1, 2, 3]
+  xs[await soon(1)] += 10
+  xs[await soon(0)] += await soon(20)
+  xs[next() - 4] += await soon(30)
+  say(xs, i)
+}
+await later()

@@ -161,6 +161,9 @@ export type FnSig = {
   // The type whose extension the function is in, in the function's type
   // parameters: `Complex<F64>::sin` settles them by it.
   owner?: Type;
+  // The `get` or `set` of a value that only gives a place in it, or only
+  // assigns to one: see `placeOf`.
+  place?: string[];
 };
 // `params` are the trait's own type parameters. `defaults` maps the short
 // name of each function an extension of the trait gives to its full name:
@@ -969,12 +972,48 @@ function taken(t: Type): string {
   return t.k === "array" && !isBytes(t) ? "an array" : showType(t);
 }
 
-function memberKind(short: string): string {
+// Where in `self` the value of the property or subscript `f` is kept, if
+// `f` is `get .p:T { .a.b }`, `get ([i:I64]):T { .a[i] }` or a `set` that
+// assigns to such a place what it is given: the name of each field, `^` for
+// what is linked to, and `[]` for the element that the subscript is given.
+function placeOf(f: FnDecl): string[] | undefined {
+  const sets = f.short.endsWith("=");
+  const sub = f.short.startsWith("[");
+  if (!sub && !(sets || f.prop) || f.body.k !== "block") return undefined;
+  if (f.params[0]?.name !== "self") return undefined;
+  const { stmts, tail } = f.body;
+  let e = tail;
+  if (stmts.length === 1 && e === undefined && stmts[0].k === "expr") {
+    if (sets) e = stmts[0].e;
+  } else if (stmts.length > 0) return undefined;
+  if (sets) {
+    if (e?.k !== "assign" || e.value.k !== "var") return undefined;
+    if (e.value.name !== f.params.at(-1)!.name) return undefined;
+    e = e.target;
+  }
+  const path: string[] = [];
+  while (e !== undefined && e.k !== "var") {
+    if (e.k === "field" && !e.name.startsWith("%")) path.push(e.name);
+    else if (e.k === "caret") path.push("^");
+    else if (e.k === "index" && e.i.k === "var") {
+      if (!sub || e.i.name !== f.params[1].name) return undefined;
+      path.push("[]");
+    } else return undefined;
+    e = e.e;
+  }
+  if (e?.name !== "self" || path.length === 0) return undefined;
+  if (path.filter((s) => s === "[]").length !== (sub ? 1 : 0)) return undefined;
+  return path.reverse();
+}
+
+function memberKind(short: string, prop = false): string {
   if (setsName(short)) return "`set` of `" + short.slice(0, -1) + "`";
   return (short.startsWith("[")
     ? "subscript"
     : short.startsWith("(")
     ? "constructor"
+    : prop
+    ? "property"
     : "function") + " `" + short + "`";
 }
 
@@ -2366,7 +2405,7 @@ export function check(program: Program): Info {
       // A trait's functions are named after it: `Textable::toText`.
       const full = d.name + "::" + m.name;
       if (info.fns.has(full)) {
-        fail(m.pos, "function `" + m.name + "` is defined twice");
+        fail(m.pos, memberKind(m.name, m.prop) + " is defined twice");
       }
       // A function may add type parameters of its own to the trait's.
       const own = m.tparams ?? [];
@@ -2542,7 +2581,8 @@ export function check(program: Program): Info {
       if (info.fns.has(name)) {
         fail(
           m.pos,
-          "`" + trait.short + "` already has a " + memberKind(m.short),
+          "`" + trait.short + "` already has a " +
+            memberKind(m.short, info.fns.get(name)!.prop),
         );
       }
       if (m.short.startsWith("[") && !m.short.endsWith("=")) {
@@ -2703,7 +2743,8 @@ export function check(program: Program): Info {
       if (info.fns.has(full)) {
         fail(
           m.pos,
-          "`" + shown + "` already has a " + memberKind(m.short),
+          "`" + shown + "` already has a " +
+            memberKind(m.short, info.fns.get(full)!.prop),
         );
       }
       // A property is not named as a field is: the field would hide it.
@@ -2850,6 +2891,7 @@ export function check(program: Program): Info {
         names: m.params.map((p) => p.name),
         prop: m.prop,
         owner: target,
+        place: placeOf(m),
       });
       program.fns.push(m);
     }
@@ -3716,6 +3758,31 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Every binding, to reject the ones that turn out to hold no value.
   const bound: { ty: Type; pos: Pos }[] = [];
 
+  // The values of the variables that the parser names in `x[i] += v`, until
+  // each is checked where it is first used; and those that such a place
+  // begins with, which are kept.
+  let late = new Map<string, Expr>();
+  const begun = new Map<string, Expr>();
+
+  // Has the value of `name`, which is such a variable, checked by `check`.
+  // None of the others is used in it.
+  function ready<T>(name: string, check: (init: Expr) => T): T {
+    const init = late.get(name)!;
+    late.delete(name);
+    const others = late;
+    late = new Map();
+    const t = check(init);
+    late = others;
+    return t;
+  }
+
+  // The same for those that are left, of which nothing more is known.
+  function readyAll() {
+    for (const name of [...late.keys()]) {
+      unify(lookup(name)!.ty, ready(name, expr));
+    }
+  }
+
   function pushScope() {
     scopes.push({ level: capturing.length, vars: new Map() });
   }
@@ -3859,9 +3926,38 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   type Trip = { find: Stmt[]; take: Stmt[]; back: Stmt[] };
   const trips: Trip[] = [];
 
-  // Has `p`, the call that reads a property or a subscript, changed so. `e`
-  // is what is changed in it, as `how` says.
-  function trip(p: Expr & { k: "call" }, instead: string) {
+  // Makes `p`, the call that reads a property or a subscript, the place that
+  // its `get` gives and its `set` assigns to, `b.a` for `b.p` of a `get
+  // .p:T { .a }`: that is changed where it is, and nothing is copied. Says
+  // whether there is one.
+  function atPlace(p: Expr & { k: "call" }): boolean {
+    const path = info.fns.get(p.direct!)?.place;
+    const back = info.fns.get(p.direct + "=")?.place;
+    if (path === undefined || back === undefined) return false;
+    if (path.join(" ") !== back.join(" ")) return false;
+    const { pos, ty } = p;
+    let e = p.args[0];
+    for (const step of path) {
+      e = step === "[]"
+        ? { k: "index", pos, e, i: p.args[1] }
+        : step === "^"
+        ? { k: "caret", pos, e }
+        : { k: "field", pos, e, name: step, namePos: pos, ours: true };
+    }
+    // A `get` may give a `T?` of what is a `T`.
+    if (showType(expr(e)) !== showType(ty!)) return false;
+    unify(e.ty!, ty!);
+    replace(p, e);
+    return true;
+  }
+
+  // Has `p`, the call that reads a property or a subscript, changed so. What
+  // is changed in it is changed as `how` says.
+  function trip(
+    p: Expr & { k: "call" },
+    how: string,
+    instead: string,
+  ): void {
     const find: Stmt[] = [];
     const take: Stmt[] = [];
     const pos = p.pos;
@@ -3883,6 +3979,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ? "whose elements cannot be assigned to"
           : "whose `" + name + "` cannot be assigned to",
       );
+      if (atPlace(p)) return changed(p, how, false, instead);
       fixed(base, find);
       if (sub) init.args[1] = steady(p.args[1], find);
       target = sub
@@ -4014,7 +4111,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // `n` in `p.n = v`, and `xs` in `p.xs[i].x = v`.
   function kept(e: Expr) {
     while (e.k === "index" || (e.k === "field" && !e.follow)) {
-      if (e.k === "field") {
+      if (e.k === "field" && !e.ours) {
         if (variable(e) !== undefined) return;
         const t = e.e.ty === undefined ? undefined : opened(e.e.ty);
         const adt = t?.k === "adt" ? info.adts.get(t.name) : undefined;
@@ -4053,7 +4150,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // as what a call gives.
   // A function bound to a value, `made`, changes a `var` of its own.
   // `instead` is what else could be called, where there is something.
-  function changed(e: Expr, how: string, made = false, instead = "") {
+  function changed(
+    e: Expr,
+    how: string,
+    made = false,
+    instead = "",
+  ): void {
     if (!made) kept(e);
     let root = e;
     while (
@@ -4062,6 +4164,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     ) {
       root = root.e;
     }
+    // What a place begins with, where the parser named it.
+    if (root.k === "var") root = begun.get(root.name) ?? root;
     // What a link links to can always be changed.
     if (root.k === "field" && root.follow) return;
     const chain = root.k === "var" && root.name === MAYBE
@@ -4088,7 +4192,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // nothing else holds: changing it would change nothing.
         if (made) return;
         // What a property gives is changed, and given to its `set`.
-        if (root.k === "call" && root.reads) return trip(root, instead);
+        if (root.k === "call" && root.reads) return trip(root, how, instead);
         fail(e.pos, "this is a value that nothing holds, " + how + instead);
       }
       if (info.globals.get(g)!.mut) return;
@@ -4674,6 +4778,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             e: build(p.e),
             name: p.name,
             namePos: p.namePos,
+            ours: p.ours,
           };
         }
         if (p.k === "index") {
@@ -5975,6 +6080,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // a choice of the optional written out, and a value that is as deep an
   // optional already are left as they are.
   function toward(e: Expr, want: Type): [Type, Type] {
+    if (e.k === "var" && late.has(e.name)) {
+      const { name } = e;
+      const [got, found] = ready(name, (init) => {
+        const both = toward(init, want);
+        if (!unify(both[0], want)) gives(info, init);
+        return both;
+      });
+      unify(lookup(name)!.ty, got);
+      expr(e);
+      return [got, found];
+    }
     const w = opened(want);
     const n = depth(w);
     if (n === 0 || endsNil(e) || choiceWritten(e, w)) {
@@ -6795,6 +6911,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // The value a function is called on is looked at first, to find the
     // function, and then again as its first argument.
     if (e.ty !== undefined) return e.ty;
+    if (e.k === "var" && late.has(e.name)) {
+      const { name } = e;
+      unify(lookup(name)!.ty, ready(name, (init) => expr(init, hint)));
+    }
     // An expression that only computes a value, where no value is wanted,
     // does nothing. Most often it is the second line of an expression that
     // was meant to go on, which begins with `+`, `-`, `(`, `[` or `.`.
@@ -8057,6 +8177,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return fnType(sig, targs);
       }
       case "lambda": {
+        readyAll();
         // Start from the expected type, if any, so that the body can already
         // rely on parameter types that only the context knows.
         const want = hint === undefined ? undefined : opened(hint);
@@ -9524,6 +9645,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               );
             }
             g.ready = true;
+          } else if (s.k === "let" && s.late) {
+            s.local = declare(s.name, fresh(), s.pos);
+            late.set(s.name, s.init);
+            if (s.name.startsWith("%on")) begun.set(s.name, s.init);
           } else if (s.k === "let") {
             // A closure that is the value of a variable can call itself
             // by the variable's name, where that names nothing else: it
@@ -9586,6 +9711,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
         }
         let t = e.tail === undefined ? UNIT : expr(e.tail, hint, drop);
+        readyAll();
         if (drop && e.tail !== undefined) {
           // The last expression becomes one more statement.
           const tail = e.tail;

@@ -1,0 +1,81 @@
+// `get` says what a property is, and `set` what assigning to it does, with
+// a name of its own for what is assigned; of a value, of the type, and of
+// what is in `[]`. The `=` may have spaces around it or none.
+struct Point { .x:F64, .y:F64 }
+
+extend Point {
+  get .abs:F64 { F64::hypot(.x, .y) }
+  set .abs=nv:F64 {
+    let k = nv/.abs
+    .x *= k
+    .y *= k
+  }
+  set .sum = value:F64 { .x = value - .y }
+  get .sum:F64 { .x + .y }
+  get ([i:I64]):F64 { if i == 0 { .x } else { .y } }
+  set ([i:I64])=v:F64 { if i == 0 { .x = v } else { .y = v } }
+}
+
+// Outside an `extend` they are of the type before the name.
+get Point.double:F64 { .x * 2.0 }
+set Point.double=d:F64 { .x = d / 2.0 }
+
+var tenths = 5
+get Point::scale:F64 { F64(tenths) / 10.0 }
+set Point::scale=v:F64 { tenths = I64(v * 10.0) }
+
+set Point([k:Bytes]) = v:F64 { if k == 'x' { .x = v } else { .y = v } }
+get Point([k:Bytes]):F64 { if k == 'x' { .x } else { .y } }
+
+struct Pair<T> { .a:T, .b:T }
+get Pair<T>.both:(T, T) { (.a, .b) }
+set Pair<T>.both=v:(T, T) { (.a, .b) = v }
+
+get [T].ends:[T] { [self[0], self[-1]] }
+
+// A trait asks for either, and a field is both.
+trait Sized { get .size:I64; set .size=n:I64 }
+struct Box { .size:I64 }
+struct Crate { .w:I64 }
+extend Box:Sized { }
+extend Crate:Sized {
+  get .size:I64 { .w }
+  set .size=n:I64 { .w = n }
+}
+extend Sized {
+  get .half:I64 { .size / 2 }
+  set .half=h:I64 { .size = h * 2 }
+}
+let grow<S:Sized>(var s:S) { s.size += 1; s.half *= 3 }
+
+// Neither is a word of the language.
+let get(n:I64):I64 { n + 1 }
+let set = [1, 2, 3]
+struct Slot { .set:I64, .get:I64 }
+
+let main() {
+  var p = Point(3.0, 4.0)
+  p.abs = 10.0
+  say(p)
+  p.sum += 1.0
+  say(p, ' ', p.sum)
+  p[1] = 0.5
+  p['x'] *= 2.0
+  say(p[0], ' ', p['y'])
+  p.double = 5.0
+  say(p.x, ' ', p.double)
+  Point::scale *= 3.0
+  say(Point::scale, ' ', tenths)
+  var q = Pair(1, 2)
+  q.both = (q.b, q.a)
+  say(q, ' ', q.both)
+  say([1, 2, 3].ends)
+  var b = Box(4)
+  var c = Crate(5)
+  grow(var b)
+  grow(var c)
+  say(b, ' ', c)
+  var s = Slot(set: 1, get: 2)
+  s.set = get(s.get)
+  say(s, ' ', set[1])
+}

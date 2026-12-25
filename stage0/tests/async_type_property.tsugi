@@ -1,6 +1,6 @@
 var stored = 1
 struct P { .x:I64 }
-extend P { var ::k:I64 { get { stored } set { stored = newValue } } }
+extend P { get ::k:I64 { stored } set ::k=v:I64 { stored = v } }
 
 async let later(n:I64):I64 {
   await sleep(0.001)

@@ -47,6 +47,7 @@ import {
   rangeText,
   sameVars,
   selfNamed,
+  setsName,
   showType,
   sidesOf,
   type Stmt,
@@ -817,19 +818,20 @@ function asked(
   short: string,
   wanted: FnSig,
   want: Type,
-  settable = false,
   own = "",
 ): string {
   if (want.k !== "fn") return short;
   if (short.startsWith("[")) {
     // A subscript, or its `set`, which is given the new value last.
     const set = short.endsWith("=");
-    return (settable || set ? "var" : "let") + " ([" +
-      showType(want.params[1]) + "]):" +
-      showType(set ? want.params[2] : want.ret);
+    return (set ? "set" : "get") + " ([" + showType(want.params[1]) + "])" +
+      (set ? "=value:" : ":") + showType(set ? want.params[2] : want.ret);
   }
   const head = wanted.self ? "." : "::";
-  if (wanted.prop) return "let " + head + short + ":" + showType(want.ret);
+  if (wanted.prop) return "get " + head + short + ":" + showType(want.ret);
+  if (wanted.changes && short.endsWith("=")) {
+    return "set ." + short + "value:" + showType(want.params[1]);
+  }
   const maker = isMaker(short);
   const all = want.params.map((t, i) =>
     (maker ? wanted.names![i] + ":" : "") + (want.vars?.[i] ? "var " : "") +
@@ -968,11 +970,12 @@ function taken(t: Type): string {
 }
 
 function memberKind(short: string): string {
-  return short.startsWith("[")
+  if (setsName(short)) return "`set` of `" + short.slice(0, -1) + "`";
+  return (short.startsWith("[")
     ? "subscript"
     : short.startsWith("(")
     ? "constructor"
-    : "function";
+    : "function") + " `" + short + "`";
 }
 
 // Whether a function that returns a `ret` makes a value of the type `head`:
@@ -1273,7 +1276,12 @@ function notTrait(
 function reach(info: Info, mod: Module, full: string, pos: Pos) {
   const home = info.local.get(full);
   if (home !== undefined && home !== mod.name) {
-    fail(pos, "`" + shownName(full) + "` is not exported by its module");
+    fail(
+      pos,
+      (setsName(full)
+        ? "the `set` of `" + shownName(full.slice(0, -1))
+        : "`" + shownName(full)) + "` is not exported by its module",
+    );
   }
 }
 
@@ -2514,7 +2522,7 @@ export function check(program: Program): Info {
         fail(
           m.pos,
           "an extension of a trait gives functions of values and of " +
-            "operators: `let ." + m.short + "`",
+            "operators: `" + (m.prop ? "get" : "let") + " ." + m.short + "`",
         );
       }
       // The function of an operator is found from the type of a value it
@@ -2534,8 +2542,7 @@ export function check(program: Program): Info {
       if (info.fns.has(name)) {
         fail(
           m.pos,
-          "`" + trait.short + "` already has a " + memberKind(m.short) +
-            " `" + m.short + "`",
+          "`" + trait.short + "` already has a " + memberKind(m.short),
         );
       }
       if (m.short.startsWith("[") && !m.short.endsWith("=")) {
@@ -2696,8 +2703,7 @@ export function check(program: Program): Info {
       if (info.fns.has(full)) {
         fail(
           m.pos,
-          "`" + shown + "` already has a " + memberKind(m.short) + " `" +
-            m.short + "`",
+          "`" + shown + "` already has a " + memberKind(m.short),
         );
       }
       // A property is not named as a field is: the field would hide it.
@@ -2812,7 +2818,6 @@ export function check(program: Program): Info {
                 m.short,
                 wanted,
                 want,
-                info.fns.has(trait + "::" + known + "="),
                 generics(info, wanted, outer.length, env),
               ) +
               "` to implement `" + d.trait.name + "`",
@@ -2847,6 +2852,19 @@ export function check(program: Program): Info {
         owner: target,
       });
       program.fns.push(m);
+    }
+    // What a `set` is given is what its `get` gives.
+    for (const m of d.methods) {
+      const f = info.fns.get(m.name.slice(0, -1));
+      if (!m.name.endsWith("=") || m.operator || f === undefined) continue;
+      const p = m.params.at(-1)!;
+      const ty = info.fns.get(m.name)!.params.at(-1)!;
+      if (f.owner === undefined || unify(ty, f.ret)) continue;
+      fail(
+        p.pos,
+        "`" + p.name + "` is " + showType(ty) + ", and the `get` of `" +
+          m.short.slice(0, -1) + "` gives " + showType(f.ret),
+      );
     }
     for (const g of d.globals) {
       if (tparams.length > 0) {
@@ -2904,9 +2922,6 @@ export function check(program: Program): Info {
       // The `[]` built into the type is no function of that name.
       const indexed = subscript && ownIndex(r.target);
       let has = indexed ? "[i]" : full.slice(r.head.length + 2);
-      // Whether the trait asks for the `set` of this subscript too.
-      const settable = subscript &&
-        info.fns.has(r.trait + "::" + read + "=");
       // Fails unless what the type has, `got`, is what the trait asks
       // for. Its own type parameters are those after its first `skip`,
       // and `from` says what the ones before them are.
@@ -2925,7 +2940,6 @@ export function check(program: Program): Info {
                 name,
                 wanted,
                 want,
-                settable,
                 generics(info, wanted, outer, env),
               ) + "`, which `" + written + "` asks for",
           );
@@ -3068,7 +3082,7 @@ export function check(program: Program): Info {
           fail(
             r.pos,
             "`" + r.shown + "` has a `[i]` that is not `" +
-              asked(name, wanted, want, settable) + "`, which `" + written +
+              asked(name, wanted, want) + "`, which `" + written +
               "` asks for",
           );
         }
@@ -3353,16 +3367,14 @@ export function check(program: Program): Info {
           : gift(false)?.[1] ?? read;
         fail(
           r.pos,
-          "`" + reads + "` must be a `var` with a `set` to implement `" +
+          "`" + reads + "` must have a `set` to implement `" +
             written + "`",
         );
       }
       fail(
         r.pos,
         "this extension lacks `" +
-          (subscript || isMaker(name)
-            ? asked(name, wanted, want, settable)
-            : name) +
+          (subscript || isMaker(name) ? asked(name, wanted, want) : name) +
           "`, which `" +
           written + "` asks for",
       );
@@ -3930,8 +3942,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       if (b !== undefined) solid(e.pos, b.ty, instead);
       fail(
         e.pos,
-        "`self` is a `let` in a function declared `let`, " + how +
-          ": declare it `var ." + f.short + "`" + instead,
+        f.prop || f.short.startsWith("[")
+          ? "`self` is a `let` in a `get`, " + how + instead
+          : "`self` is a `let` in a function declared `let`, " + how +
+            ": declare it `var ." + f.short + "`" + instead,
       );
     }
     fail(
@@ -9909,7 +9923,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               "`" + target.name + "` cannot be assigned to: it has no `set`",
             );
           }
-          // Assigning to a `var` property calls its `set`.
+          // Assigning to a property calls its `set`.
           const callee: Expr = { ...target, name: target.name + "=" };
           Object.assign(e, {
             k: "call",
@@ -10091,7 +10105,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             !stored && isProperty(base, target.name) &&
             onValue(base, target.name + "=") !== undefined
           ) {
-            // Assigning to a `var` property calls its `set`.
+            // Assigning to a property calls its `set`.
             const callee: Expr = { ...target, name: target.name + "=" };
             Object.assign(e, {
               k: "call",

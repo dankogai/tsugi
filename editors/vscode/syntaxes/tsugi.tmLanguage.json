@@ -463,12 +463,59 @@
       ]
     },
     "accessors": {
-      "match": "(?:^|(?<=[{};]))\\s*(get|set)(?=\\s*\\{)",
-      "captures": {
-        "1": {
-          "name": "storage.type.accessor.tsugi"
+      "patterns": [
+        {
+          "name": "meta.definition.property.tsugi",
+          "match": "(?:^|(?<=[{};]))\\s*(?:(export)\\s+)?(get|set)[ \\t]+(?:((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)(?:(\\.)|(::))|(\\.)|(::))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?:\\s*(=)\\s*((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\s*:))?",
+          "captures": {
+            "1": {
+              "name": "keyword.control.export.tsugi"
+            },
+            "2": {
+              "name": "storage.type.accessor.tsugi"
+            },
+            "3": {
+              "patterns": [
+                {
+                  "include": "#type-inner"
+                }
+              ]
+            },
+            "4": {
+              "name": "punctuation.accessor.tsugi"
+            },
+            "5": {
+              "name": "punctuation.accessor.double-colon.tsugi"
+            },
+            "6": {
+              "name": "punctuation.accessor.tsugi"
+            },
+            "7": {
+              "name": "punctuation.accessor.double-colon.tsugi"
+            },
+            "8": {
+              "name": "variable.other.property.tsugi"
+            },
+            "9": {
+              "name": "keyword.operator.assignment.tsugi"
+            },
+            "10": {
+              "name": "variable.parameter.tsugi"
+            }
+          }
+        },
+        {
+          "match": "(?:^|(?<=[{};]))\\s*(?:(export)\\s+)?(get|set)(?=[ \\t]+(?:\\[|[^(){};=]*\\(\\[))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.export.tsugi"
+            },
+            "2": {
+              "name": "storage.type.accessor.tsugi"
+            }
+          }
         }
-      }
+      ]
     },
     "labels": {
       "patterns": [

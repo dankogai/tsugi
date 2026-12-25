@@ -1,0 +1,1 @@
+err_property_set_type.tsugi:4:10: error: `v` is Bytes, and the `get` of `a` gives Int64

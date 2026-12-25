@@ -1,0 +1,5 @@
+struct P { .x:I64 }
+extend P {
+  get .a:I64 { .x }
+  set .a:I64 { .x = 1 }
+}

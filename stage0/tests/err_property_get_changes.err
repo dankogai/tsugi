@@ -1,0 +1,1 @@
+err_property_get_changes.tsugi:4:5: error: `self` is a `let` in a `get`, whose fields cannot be assigned to

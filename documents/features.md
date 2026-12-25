@@ -39,8 +39,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `T::max` and `T::min`; the floats are `FloatingPoint`,
   with `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`,
   `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude` and `T::ulpOfOne`
-- a trait can ask for a property of the type, `let ::max:Self`, which an
-  extension gives as `let ::max = 255`
+- a trait can ask for a property of the type, `get ::max:Self`, which an
+  extension gives as `get ::max { 255 }`
 - `BigInt`, an integer of any size, written `42n` as in JavaScript:
   `2n ** 100n`, with `+ - * / % **`, the bitwise operators and shifts,
   `pow(a, b, m)`, `BigInt(n)`, `I64(x)` and `F64(x)`; a number written
@@ -218,20 +218,19 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   and one with the names of all the fields takes their place, so that a struct
   can check what it is made of, and no other file changes its fields. A trait
   may ask for one, and `T(count: 3)` then makes a value of a type parameter
-- properties: `let Point.norm:I64 { .x * .x + .y * .y }`, or
-  `let .norm:I64 { ... }` in an extension, is
-  worked out at each read, `p.norm`, and cannot be assigned to.
-  `var .name:T { get { ... } set { ... } }` can be: `p.name = x` runs
-  `set` with `x` as `newValue`. A trait can ask for either:
-  `trait Hashable: Equatable { let .hashValue:I64 }`. With `::` for the dot
-  it is a property of the type itself, `Point::name`
-- subscripts: `let ([i:I64]):T { ... }` in an extension is what
+- properties: `get Point.norm:I64 { .x * .x + .y * .y }`, or
+  `get .norm:I64 { ... }` in an extension, is worked out at each read,
+  `p.norm`. `set .norm=n:I64 { ... }` beside it says what `p.norm = x`
+  does, with `x` as `n`; without one it cannot be assigned to. A trait can
+  ask for either: `trait Hashable: Equatable { get .hashValue:I64 }`. With
+  `::` for the dot it is a property of the type itself, `Point::name`
+- subscripts: `get ([i:I64]):T { ... }` in an extension is what
   `value[i]` is, for any type without a `[]` of its own, and
-  `var ([key:Text]):T { get { ... } set { ... } }` what
-  `value[key] = x` does as well. A type may have several, told apart by
+  `set ([i:I64])=v:T { ... }` what `value[i] = x` does. A type may have
+  several, told apart by
   what they take, and in `set` `self` is the variable assigned into,
-  which a union's subscript gives a new value: `tree[1][0] = x`. A
-  trait asks for one, `trait Cells<E> { var ([i:I64]):E }`, and `xs[i]`
+  which a union's subscript gives a new value: `tree[1][0] = x`. A trait asks
+  for one, `trait Cells<E> { get ([i:I64]):E; set ([i:I64])=v:E }`, and `xs[i]`
   and `xs[i] = x` are then written for any `S:Cells<E>`, an array
   among them: `extend Array<T>:Cells<T> {}` takes the `[i]` it has,
   as an empty extension takes the subscript that an extension of

@@ -9,23 +9,21 @@ extend Counter {
     .bump()
     .bump()
   }
-  let .value:I64 { .n }
-  var .count:I64 {
-    get { .n }
-    set { .n = newValue }
-  }
+  get .value:I64 { .n }
+  get .count:I64 { .n }
+  set .count=v:I64 { .n = v }
 }
 
 trait Grows {
   var .grow()
-  let .size:I64
+  get .size:I64
 }
 
 struct Bag { .items:[I64] }
 
 extend Bag:Grows {
   var .grow() { .items.push(.items.count) }
-  let .size:I64 { .items.count }
+  get .size:I64 { .items.count }
 }
 
 let grown<T:Grows>(var x:T):I64 {

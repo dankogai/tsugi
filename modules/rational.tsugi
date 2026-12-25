@@ -34,12 +34,12 @@ export typealias BigRat = Rational<BigInt>
 // The integers with no greatest, which is to say BigInt: what a Rational
 // has to be of to be a `FloatingPoint`.
 export trait UnboundedInteger: SignedInteger {
-  let .bigInt:BigInt
+  get .bigInt:BigInt
   let ::fromBigInt(x:BigInt):Self
 }
 
 extend BigInt:UnboundedInteger {
-  let .bigInt:BigInt { self }
+  get .bigInt:BigInt { self }
   let ::fromBigInt(x:BigInt):BigInt { x }
 }
 
@@ -47,7 +47,7 @@ extend BigInt:UnboundedInteger {
 // each of core's that is not complex, and those of this module and of
 // `bignum.tsugi`. It is what `BigRat(x)` and `BigFloat(x)` are made of.
 export trait RealNumber {
-  let .bigRat:BigRat
+  get .bigRat:BigRat
 }
 
 extend I8:RealNumber {}
@@ -59,8 +59,8 @@ extend U16:RealNumber {}
 extend U32:RealNumber {}
 extend U64:RealNumber {}
 extend BigInt:RealNumber {}
-extend F64:RealNumber { let .bigRat:BigRat { ratOfF64(self) } }
-extend F32:RealNumber { let .bigRat:BigRat { ratOfF64(.f64) } }
+extend F64:RealNumber { get .bigRat:BigRat { ratOfF64(self) } }
+extend F32:RealNumber { get .bigRat:BigRat { ratOfF64(.f64) } }
 extend Rational<I:Integer>:RealNumber {}
 
 // A floating-point number of as many bits as are asked for, which BigRat is,
@@ -70,28 +70,28 @@ extend Rational<I:Integer>:RealNumber {}
 //   sqrt(x, precision: 256), x.sqrt(precision: 256), sqrt(x)
 //   pow(x, y, precision: 256), x.plus(y, precision: 256)
 export trait BigFloatingPoint: FloatingPoint + Comparable {
-  let .isNaN:Bool
-  let .isInfinite:Bool
-  let .isFinite:Bool
-  let .isZero:Bool
+  get .isNaN:Bool
+  get .isInfinite:Bool
+  get .isFinite:Bool
+  get .isZero:Bool
   // -1, 0 or 1.
-  let .signum:I64
+  get .signum:I64
   // The bits of its significand, or of the longer of its two parts; and a
   // whole number that times it is whole, which need not be the least.
-  let .bitWidth:I64
-  let .denominator:Self
+  get .bitWidth:I64
+  get .denominator:Self
   let ::piTo(precision:I64):Self
   let ::ln2To(precision:I64):Self
   // The constants that a Float64 has beside pi, to the type's own precision:
   // e, the natural logarithms of 2 and 10, those of e in base 2 and 10, and
   // the square roots of 2 and of a half.
-  let ::e:Self
-  let ::ln2:Self
-  let ::ln10:Self
-  let ::log2e:Self
-  let ::log10e:Self
-  let ::sqrt2:Self
-  let ::sqrt1_2:Self
+  get ::e:Self
+  get ::ln2:Self
+  get ::ln10:Self
+  get ::log2e:Self
+  get ::log10e:Self
+  get ::sqrt2:Self
+  get ::sqrt1_2:Self
   // The nearest of so many bits, and `x / y` to as many.
   let .roundPrecision(precision:I64):Self
   let .dividedBy(y:Self, precision:I64):Self
@@ -150,15 +150,17 @@ export extend Integer {
   let .over(d:Self):Rational<Self> { reduced(self, d) }
 
   // The same number as a BigRat.
-  let .bigRat:BigRat { Rational(num: bigOf(self), den: 1n) }
+  get .bigRat:BigRat { Rational(num: bigOf(self), den: 1n) }
 }
 
 // ---- Of any integer type ----
 
 export extend Rational<I:Integer> {
-  let ::zero:Rational<I> = whole(I::fromI64(0))
-  let ::infinity:Rational<I> = Rational(num: I::fromI64(1), den: I::fromI64(0))
-  let ::nan:Rational<I> = Rational(num: I::fromI64(0), den: I::fromI64(0))
+  get ::zero:Rational<I> { whole(I::fromI64(0)) }
+  get ::infinity:Rational<I> {
+    Rational(num: I::fromI64(1), den: I::fromI64(0))
+  }
+  get ::nan:Rational<I> { Rational(num: I::fromI64(0), den: I::fromI64(0)) }
 
   // `r + 1`, and `let r:Rational<I64> = 1`.
   let ::fromReal(n:I):Rational<I> { whole(n) }
@@ -170,19 +172,19 @@ export extend Rational<I:Integer> {
     Rational(num: fitted(r.num), den: fitted(r.den))
   }
 
-  let .isNaN:Bool { .den == I::fromI64(0) && .num == I::fromI64(0) }
-  let .isInfinite:Bool { .den == I::fromI64(0) && .num != I::fromI64(0) }
-  let .isFinite:Bool { .den != I::fromI64(0) }
-  let .isZero:Bool { .isFinite && .num == I::fromI64(0) }
+  get .isNaN:Bool { .den == I::fromI64(0) && .num == I::fromI64(0) }
+  get .isInfinite:Bool { .den == I::fromI64(0) && .num != I::fromI64(0) }
+  get .isFinite:Bool { .den != I::fromI64(0) }
+  get .isZero:Bool { .isFinite && .num == I::fromI64(0) }
   // -1, 0 or 1, and 0 of nan too.
-  let .signum:I64 { signOf(.num) * (if .den < I::fromI64(0) { -1 } else { 1 }) }
+  get .signum:I64 { signOf(.num) * (if .den < I::fromI64(0) { -1 } else { 1 }) }
 
   // The number without its fraction, as an integer. One that is nan or
   // infinite is a division by zero, and traps.
-  let .whole:I { .num / .den }
+  get .whole:I { .num / .den }
 
   // The same number of two BigInts.
-  let .bigRat:BigRat { Rational(num: bigOf(.num), den: bigOf(.den)) }
+  get .bigRat:BigRat { Rational(num: bigOf(.num), den: bigOf(.den)) }
 
   // `x.toText(decimals: 2)`: with so many digits after the point, as a Float64
   // has it: the last one rounded, and a half going away from zero.
@@ -194,9 +196,9 @@ export extend Rational<I:Integer> {
   }
 
   // The nearest Float64.
-  let .f64:F64 { nearestF64(.bigRat) }
+  get .f64:F64 { nearestF64(.bigRat) }
   // The nearest Float32, `F32(r)`.
-  let .f32:F32 { nearestF32(.bigRat) }
+  get .f32:F32 { nearestF32(.bigRat) }
 
   let .unaryMinus():Rational<I> {
     Rational(num: I::fromI64(0) - .num, den: .den)
@@ -325,7 +327,7 @@ extend Rational<I:Integer>:Comparable {
   }
 }
 extend Rational<I:Integer + Hashable>:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     let x = reduced(.num, .den)
     x.num.hashValue &* 31 &+ x.den.hashValue
   }
@@ -522,8 +524,8 @@ export extend Rational<I:UnboundedInteger> {
     ::fromBigRat(ratNear(.bigRat, precision))
   }
 
-  let .bitWidth:I64 { [.bigRat.num.bitWidth, .bigRat.den.bitWidth].max! }
-  let .denominator:Rational<I> { whole(.den) }
+  get .bitWidth:I64 { [.bigRat.num.bitWidth, .bigRat.den.bitWidth].max! }
+  get .denominator:Rational<I> { whole(.den) }
 
   // `x / y`, rounded so: `x.divided(by: y, precision: 64)`.
   let .dividedBy(y:Rational<I>, precision:I64):Rational<I> {
@@ -628,11 +630,11 @@ extend Rational<I:UnboundedInteger>:ElementaryFunctions {
 // is the greatest, so that is the infinity, and none above 0 the least, so
 // those are 0, and so is the step from 1 to the next.
 extend Rational<I:UnboundedInteger>:FloatingPoint {
-  let ::pi:Rational<I> = ::piTo(precision)
-  let ::greatestFiniteMagnitude:Rational<I> = ::infinity
-  let ::leastNormalMagnitude:Rational<I> = ::zero
-  let ::leastNonzeroMagnitude:Rational<I> = ::zero
-  let ::ulpOfOne:Rational<I> = ::zero
+  get ::pi:Rational<I> { ::piTo(precision) }
+  get ::greatestFiniteMagnitude:Rational<I> { ::infinity }
+  get ::leastNormalMagnitude:Rational<I> { ::zero }
+  get ::leastNonzeroMagnitude:Rational<I> { ::zero }
+  get ::ulpOfOne:Rational<I> { ::zero }
   let ::atan2(y:Rational<I>, x:Rational<I>):Rational<I> {
     y.atan2Over(x, precision)
   }
@@ -669,7 +671,7 @@ extend Rational<I:UnboundedInteger>:FloatingPoint {
   }
   let ::fromF64(x:F64):Rational<I> { ::fromBigRat(ratOfF64(x)) }
   // `(+0x1n/0x3n)`.
-  let .hex:Text {
+  get .hex:Text {
     let x = upright(.bigRat)
     `(${x.num.hex}/${x.den.toTextRadix(16, prefix: true)})`
   }
@@ -683,20 +685,26 @@ extend Rational<I:UnboundedInteger>:FloatingPoint {
 }
 
 extend Rational<I:UnboundedInteger>:BigFloatingPoint {
-  let ::e:Rational<I> = ::fromBigRat(ratExp(whole(1n), precision))
-  let ::ln2:Rational<I> = ::ln2To(precision)
-  let ::ln10:Rational<I> = ::fromBigRat(ratLog(whole(10n), precision))
-  let ::log2e:Rational<I> = ::fromBigRat(
-    ratNear(whole(1n) / ratLn2(atLeastOne(precision) + guard), precision),
-  )
-  let ::log10e:Rational<I> = ::fromBigRat(ratNear(
-    whole(1n) / ratLog(whole(10n), atLeastOne(precision) + guard),
-    precision,
-  ))
-  let ::sqrt2:Rational<I> = ::fromBigRat(ratRoot(whole(2n), 2, precision))
-  let ::sqrt1_2:Rational<I> = ::fromBigRat(
-    ratRoot(whole(1n) / 2, 2, precision),
-  )
+  get ::e:Rational<I> { ::fromBigRat(ratExp(whole(1n), precision)) }
+  get ::ln2:Rational<I> { ::ln2To(precision) }
+  get ::ln10:Rational<I> { ::fromBigRat(ratLog(whole(10n), precision)) }
+  get ::log2e:Rational<I> {
+    ::fromBigRat(
+      ratNear(whole(1n) / ratLn2(atLeastOne(precision) + guard), precision),
+    )
+  }
+  get ::log10e:Rational<I> {
+    ::fromBigRat(ratNear(
+      whole(1n) / ratLog(whole(10n), atLeastOne(precision) + guard),
+      precision,
+    ))
+  }
+  get ::sqrt2:Rational<I> { ::fromBigRat(ratRoot(whole(2n), 2, precision)) }
+  get ::sqrt1_2:Rational<I> {
+    ::fromBigRat(
+      ratRoot(whole(1n) / 2, 2, precision),
+    )
+  }
 }
 
 // ---- Complex numbers ----

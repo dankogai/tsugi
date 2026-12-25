@@ -868,7 +868,7 @@ export type MethodSig = {
   params: Param[];
   ret?: TypeExpr;
   self: boolean;
-  // `let .name: T`: a property.
+  // `get .name:T`: a property.
   prop?: boolean;
   // `let .name<U>(...)`: the type parameters of the function's own.
   tparams?: TypeParam[];
@@ -947,7 +947,7 @@ export type FnDecl = {
   js?: { module: string; name: string; pos: Pos };
   // The first parameter is `self`.
   self?: boolean;
-  // `let .name: T { ... }`: a property, read as `value.name`.
+  // `get .name:T { ... }`: a property, read as `value.name`.
   prop?: boolean;
   // `let ::(infix ±)(...)`: the function of an operator.
   operator?: boolean;
@@ -1079,6 +1079,12 @@ export function bigPattern(pos: Pos, text: string): Pattern {
   const digits = text.slice(minus ? 1 : 0).replace(/^0+(?=.)/, "");
   const shown = minus && digits !== "0" ? "-" + digits : digits;
   return { k: "big", pos, text: shown, value: bigLiteral(pos, shown) };
+}
+
+// Whether `name` is that of a `set`, `count=` or `[Int64]=`, and not of the
+// function of an operator, `infix<=`.
+export function setsName(name: string): boolean {
+  return /[\]A-Za-z0-9_]=$/.test(name);
 }
 
 // Whether a function of a type by the name `short` is a constructor, which

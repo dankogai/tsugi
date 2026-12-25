@@ -4,7 +4,7 @@
 struct Pair<A, B> { .first:A, .second:B }
 
 extend Pair<A:Integer, B:Integer> {
-  let ::zero:Pair<A, B> = Pair(A::fromI64(0), B::fromI64(0))
+  get ::zero:Pair<A, B> { Pair(A::fromI64(0), B::fromI64(0)) }
   let ::of(n:I64):Pair<A, B> { Pair(A::fromI64(n), B::fromI64(n + 1)) }
   let .toText():Text { Text(.first) ++ Text(' ') ++ Text(.second) }
 }
@@ -20,9 +20,9 @@ extend Halves {
   let ::fromReal(n:BigInt):Halves { Halves(n * 2, 0) }
   let ::fromFloatLiteral(x:F64):Halves { Halves(BigInt(x * 2.0), 0) }
   // A field's own name on the left of a shift, and on both sides.
-  let .shifted:BigInt { .twice << .shift }
-  let .both:BigInt { .twice & .twice }
-  let .five:BigInt { .twice | 5 }
+  get .shifted:BigInt { .twice << .shift }
+  get .both:BigInt { .twice & .twice }
+  get .five:BigInt { .twice | 5 }
 }
 extend Halves:Arithmetic {
   let .plus(y:Halves):Halves { Halves(.twice + y.twice, .shift) }

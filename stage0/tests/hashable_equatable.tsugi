@@ -1,6 +1,6 @@
 struct P { .x:I64, .y:I64 }
 extend P:Equatable { let .equals(b:P):Bool { .x == b.x && .y == b.y } }
-extend P:Hashable { let .hashValue:I64 { .x * 31 + .y } }
+extend P:Hashable { get .hashValue:I64 { .x * 31 + .y } }
 // A Hashable is Equatable: one bound is enough for `==` and for a key.
 let same<T:Hashable>(a:T, b:T):Bool { a == b && a.hashValue == b.hashValue }
 let count<T:Hashable>(xs:[T]):I64 { Set(...xs).count }
@@ -22,7 +22,7 @@ let twice<T:Hashable>(xs:[T]):[T] {
 trait Named: Hashable { let .label():Bytes }
 struct Tag { .name:Bytes }
 extend Tag:Equatable { let .equals(b:Tag):Bool { .name == b.name } }
-extend Tag:Hashable { let .hashValue:I64 { .name.hashValue } }
+extend Tag:Hashable { get .hashValue:I64 { .name.hashValue } }
 extend Tag:Named { let .label():Bytes { 'tag ' ++ .name } }
 let labels<T:Named>(xs:[T], x:T):Bytes {
   var m:[T:Bytes] = [:]

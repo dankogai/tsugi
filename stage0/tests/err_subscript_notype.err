@@ -1,1 +1,1 @@
-err_subscript_notype.tsugi:9:29: error: expected `:` and the type of `value[i]`, found `{`
+err_subscript_notype.tsugi:2:30: error: expected `:` and a type, as in `get ([i:I64]):T`, found `{`

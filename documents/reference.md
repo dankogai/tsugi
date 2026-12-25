@@ -810,13 +810,12 @@ let Type.name(param:Type, ...):Type { body }
 var Type.name(param:Type, ...):Type { body }
 let Type::name(param:Type, ...):Type { body }
 let Type::(param:Type, ...):Type { body }
-let Type.name:Type { body }
-let Type.name:Type = expr
-var Type.name:Type { get { body } set { body } }
-let Type([name:Type]):Type { body }
-var Type([name:Type]):Type { get { body } set { body } }
-let Type::name:Type { body }
-var Type::name:Type { get { body } set { body } }
+get Type.name:Type { body }
+set Type.name=value:Type { body }
+get Type([name:Type]):Type { body }
+set Type([name:Type])=value:Type { body }
+get Type::name:Type { body }
+set Type::name=value:Type { body }
 let Type::name = expr
 var Type::name = expr
 let Type<T, U:Bound>.name ...
@@ -835,9 +834,9 @@ extend Type {
   var .name(param:Type, ...):Type { body }
   let ::name(param:Type, ...):Type { body }
   let ::(param:Type, ...):Self { body }
-  let .name:Type { body }
-  let ([name:Type]):Type { body }
-  let ::name:Type { body }
+  get .name:Type { body }
+  get ([name:Type]):Type { body }
+  get ::name:Type { body }
   let ::name = expr
   ...
 }
@@ -868,17 +867,16 @@ means the same, and is needed only to implement a [trait](#traits).
   function declared `var` cannot be called on a `let`.
 - Any other function of a type is declared with `let`, never `var`: which
   one a call means is settled when the program is compiled.
-- `let .name:Type` and `var .name:Type` are [properties](#properties)
-  of each value.
-- `let ::name:Type { body }`, and `var` with a `get` and a `set`, are
-  [properties](#properties) of the type itself.
+- `get .name:Type { body }` is a [property](#properties) of each value, and
+  `get ::name:Type { body }` one of the type itself; `set` says what assigning
+  to one does. `let` and `var` declare what is kept or called, and `get` and
+  `set` what is worked out.
 - `let ::name = expr` and `var ::name = expr` declare a variable that belongs to
   the type: `Type::name`. Inside `extend` the `::` may be left out. It is a
   [top-level variable](#top-level-variables) in every other way, initialized
   where it is written among the file's others. A generic type cannot have
   variables; its extension may give it properties of the type,
-  and `let ::name:Type = expr` is one there, with the type written, worked
-  out each time it is read, as a trait's is: `Complex<F64>::origin`.
+  `get ::name:Type { expr }`, as `Complex<F64>::origin` is.
 - Inside these declarations `Self` means the type, so `Self::name` is another way
   to write `Type::name`, and `::name` alone is a shorter one: `.name` is
   to `self` what `::name` is to `Self`. `Self(x, y)` and `Self { x: 1 }` make
@@ -902,12 +900,8 @@ A struct's field that holds a function is called the same way,
 ### Properties
 
 ```ts
-let Type.name:Type { body }
-let Type.name:Type = expr
-var Type.name:Type {
-  get { body }
-  set { body }
-}
+get Type.name:Type { body }
+set Type.name=value:Type { body }
 ```
 
 A property is a value worked out from `self` each time it is read. It is
@@ -915,21 +909,25 @@ read as a field is, `value.name`, and inside the type's own functions as
 `.name`.
 
 - The type after the colon is required. The body is a function's body with
-  `self` in scope; `= expr` is short for `{ expr }`.
-- A `let` property is read-only: assigning to it is an error.
-- A `var` property can be assigned to as well. It has a `get`, which is
-  the body that reads it, and a `set`, which runs when `value.name = x` is
-  written, with `x` as `newValue`. Both are required, in either order;
-  `newValue` has the property's type and cannot be assigned to. `set`
-  changes the value, as a function declared `var` does: in it `self` is a
-  `var`, and `value` must be one.
+  `self` in scope.
+- A property with a `get` alone is read-only: assigning to it is an error.
+- `set .name=value:Type { body }` runs when `x.name = v` is written, with `v`
+  as `value`, or whatever name it gives it: a parameter like any other. The
+  `=` may have spaces around it or none. A `set` goes with a `get` of the same
+  name, in either order, in the same extension, or for those written with the
+  type before the name, in the same file; and what it takes is of the type that
+  the `get` gives. It changes the value, as a function declared `var` does: in
+  it `self` is a `var`, and `x` must be one.
 - `get` changes nothing: in it `self` is a `let`.
+- `get` and `set` are words only there. A function, a variable or a field may
+  be named so: `table.set(key, v)`.
 - `value.name += x` reads with `get` and then writes with `set`, as every
   compound assignment does.
 - Calling a property, `value.name()`, is an error.
 - With `::` in place of the dot it is a property of the type, not of its values:
-  `let Type::name:Type { body }`, and `var` with a `get` and a `set`, read
-  as `Type::name` and assigned to by `Type::name = x`. There is no `self` in
+  `get Type::name:Type { body }`, read as `Type::name`, and
+  `set Type::name=value:Type { body }`, run by `Type::name = x`. There is no
+  `self` in
   it. `Type::name` never means the property `name` of a value, nor
   `value.name` one of the type: each is an error that says how to write it.
 - Nothing is stored: `get` runs at every read and `set` at every
@@ -939,10 +937,8 @@ read as a field is, `value.name`, and inside the type's own functions as
 struct Celsius { .degrees:F64 }
 
 extend Celsius {
-  var .fahrenheit:F64 {
-    get { .degrees * 1.8 + 32.0 }
-    set { .degrees = (newValue - 32.0) / 1.8 }
-  }
+  get .fahrenheit:F64 { .degrees * 1.8 + 32.0 }
+  set .fahrenheit=v:F64 { .degrees = (v - 32.0) / 1.8 }
 }
 
 let main() {
@@ -964,31 +960,28 @@ let main() {
 ### Subscripts
 
 ```ts
-let Type([name:Type]):Type { body }
-let Type([name:Type]):Type = expr
-var Type([name:Type]):Type {
-  get { body }
-  set { body }
-}
+get Type([name:Type]):Type { body }
+set Type([name:Type])=value:Type { body }
 ```
 
 A subscript is what `value[i]` is, for a value of a type that declares
 one. In an `extend` it is written without the type's name, as an
-operator's function is written in parentheses: `let ([i:I64]):T { ... }`.
+operator's function is written in parentheses: `get ([i:I64]):T { ... }`.
 
 - Between the brackets is one name and its type: what is written in
   `value[...]`. The type after the parentheses is what `value[i]` is,
   and is required. The body is a function's body with `self` and that
-  name in scope; `= expr` is short for `{ expr }`.
-- A `let` subscript is read-only: assigning to `value[i]` is an error.
-- A `var` subscript can be assigned to as well. It has a `get` and a
-  `set`, both required, in either order; `set` runs when `value[i] = x`
-  is written, with `x` as `newValue`.
+  name in scope.
+- A subscript with a `get` alone is read-only: assigning to `value[i]` is an
+  error.
+- `set ([i:I64])=v:T { ... }` runs when `value[i] = x` is written, with `x` as
+  `v`. As that of a property does, it goes with a `get` that takes and gives
+  the same.
 - In `set`, `self` is the variable that was assigned into, and can be
   given another value altogether, `self = other`, which is how the
   subscript of a union changes it. `value` must be a `var`, or a field or
   an element of one.
-- A subscript of an optional, `var ([k:K]):V?`, is assigned a `V` as
+- A subscript of an optional, `get ([k:K]):V?`, is assigned a `V` as
   well, which `set` is given as `.some(x)`: `value[k] = x` as for a map,
   and `value[k] = nil` to give it a `nil`.
 - `value[i] += x` reads with `get` and then writes with `set`; `i` is
@@ -1007,15 +1000,15 @@ operator's function is written in parentheses: `let ([i:I64]):T { ... }`.
 - Any type can be given one, numbers and `Bool` too, but for `Bytes`,
   `Text`, arrays and maps, which have their own `[]`.
 - A subscript is exported as a function is, alone or with its `extend`.
-- A [trait](#traits) asks for one without a body: `let ([i:Type]):Type`
-  for a subscript that is read, `var ([i:Type]):Type` for one that is
-  assigned to as well. A type meets it with a subscript that takes the
-  same type and gives the same, whatever the name between the brackets;
-  a `var` one meets either, a `let` one only a `let`. `value[i]` on a
+- A [trait](#traits) asks for one without a body: `get ([i:Type]):Type`
+  for a subscript that is read, and `set ([i:Type])=value:Type` beside it for
+  one that is assigned to as well. A type meets it with a subscript that takes
+  the same type and gives the same, whatever the name between the brackets;
+  one with a `set` meets either. `value[i]` on a
   value whose type is a type parameter bound by the trait is then the
   trait's, and is assigned to, `value[i] = x`, `value[i] += x` and
-  `f(var value[i])`, only where the trait asks with `var`.
-- An extension of a trait can give one, `let` or `var`, to every type
+  `f(var value[i])`, only where the trait asks for the `set`.
+- An extension of a trait can give one, with a `set` or without, to every type
   that implements it. A trait has one for each type between the
   brackets, among those it asks for and those its extensions give.
 
@@ -1023,15 +1016,11 @@ operator's function is written in parentheses: `let ([i:I64]):T { ... }`.
 struct Grid { .width:I64, .cells:[I64] }
 
 extend Grid {
-  var ([i:I64]):I64 {
-    get { .cells[i] }
-    set { .cells[i] = newValue }
-  }
-  var ([at:(I64, I64)]):I64 {
-    get { .cells[at.1 * .width + at.0] }
-    set { .cells[at.1 * .width + at.0] = newValue }
-  }
-  let ([row:Text]):[I64] {
+  get ([i:I64]):I64 { .cells[i] }
+  set ([i:I64])=v:I64 { .cells[i] = v }
+  get ([at:(I64, I64)]):I64 { .cells[at.1 * .width + at.0] }
+  set ([at:(I64, I64)])=v:I64 { .cells[at.1 * .width + at.0] = v }
+  get ([row:Text]):[I64] {
     if row == "top" { .cells[0 ..< .width] } else { .cells[.width...] }
   }
 }
@@ -1057,12 +1046,12 @@ trait Name {
   let .name(param:Type, ...):Type
   let ::name(param:Type, ...):Type
   let .name<T:Bound, ...>(param:Type, ...):Type
-  let .name:Type
-  var .name:Type
-  let ::name:Type
+  get .name:Type
+  set .name=value:Type
+  get ::name:Type
   let ::(infix ±)(lhs:Self, rhs:Self):Type
-  let ([name:Type]):Type
-  var ([name:Type]):Type
+  get ([name:Type]):Type
+  set ([name:Type])=value:Type
   ...
 }
 trait Name: Trait + Trait { ... }
@@ -1071,19 +1060,18 @@ trait Name: Trait + Trait { ... }
 A trait declares functions without bodies, of a value (`.name`) or of the
 type (`::name`), and properties without bodies. In their signatures `Self` stands for the type
 that implements the trait. A function does not stand in for a property,
-nor a property for a function. `var .name:Type` asks for a property
-with a `set`; `let .name:Type` is content with either kind.
-`let ::name:Type` asks for a property of the type itself, read as
-`T::name`, which an extension for the trait gives as `let ::name = value`:
-its type is the trait's unless one is written, and the value is worked
-out each time it is read. `let ::(infix ±)(...)`, and `prefix` and
+nor a property for a function. `get .name:Type` asks for a property, with
+a `set` or without, and `set .name=value:Type` beside it for one with a `set`.
+`get ::name:Type` asks for a property of the type itself, read as
+`T::name`, which an extension for the trait gives as `get ::name { value }`:
+its type is the trait's unless one is written.
+`let ::(infix ±)(...)`, and `prefix` and
 `postfix`, ask for the function of an
 [operator](operators.md#your-own-operators); of `+` and the other
 operators that are methods, it asks for the method, `.plus(rhs:Self)`,
-and its first value is a `Self`. `let ([name:Type]):Type` asks for a
-[subscript](#subscripts) that is read, and `var ([name:Type]):Type` for
-one with a `set` as well; a trait asks for one of each type between the
-brackets.
+and its first value is a `Self`. `get ([name:Type]):Type` asks for a
+[subscript](#subscripts), and `set ([name:Type])=value:Type` for its `set` as
+well; a trait asks for one of each type between the brackets.
 
 ```ts
 extend Type:Trait { let .name(...) ... { body } ... }
@@ -1167,7 +1155,8 @@ every type that implements the trait.
   the type's own function of that name if it has one, and otherwise the
   one given by the trait's extension. On a value whose type is a type
   parameter bound by the trait it always means the trait's.
-- It holds only `let .name`, subscripts and the functions of operators,
+- It holds only `let .name`, `get .name`, subscripts and the functions of
+  operators,
   `let ::(infix ±)(...)`, each of which takes a `Self`: no other
   functions of the type, no variables. `a ± b` on a value of a type of
   the trait, and `T::(infix ±)(a, b)`, call the trait's, unless the type
@@ -1270,17 +1259,17 @@ trait Arithmetic {
 }
 trait Numeric: Arithmetic { let .abs():Self }
 trait Strideable: Comparable {
-  let ::max:Self; let ::min:Self
+  get ::max:Self; get ::min:Self
   let .advanced(by:Int64):Self; let .distance(to:Self):Int64
 }
 trait Integer: Numeric + Comparable + Textable {
-  let .i64:Int64; let ::fromI64(x:Int64):Self
+  get .i64:Int64; let ::fromI64(x:Int64):Self
   let .rem(y:Self):Self
   let ::parse(s:Bytes):Self?
   let ::parseRadix(s:Bytes, radix:Int64):Self?  // T::parse(s, radix: r)
 }
 trait FixedWidthInteger: Integer + Strideable {
-  let .hex:Text
+  get .hex:Text
   let .plusNocheck(y:Self):Self; let .minusNocheck(y:Self):Self
   let .timesNocheck(y:Self):Self; let .divNocheck(y:Self):Self
   let ::pow(base:Self, exponent:Self, mod:Self):Self
@@ -1295,23 +1284,23 @@ trait ElementaryFunctions {
 }
 trait FloatingPoint: Numeric + ElementaryFunctions + Textable {
   let .unaryMinus():Self
-  let ::nan:Self
-  let ::infinity:Self
-  let ::pi:Self
-  let ::greatestFiniteMagnitude:Self
-  let ::leastNormalMagnitude:Self
-  let ::leastNonzeroMagnitude:Self
-  let ::ulpOfOne:Self
+  get ::nan:Self
+  get ::infinity:Self
+  get ::pi:Self
+  get ::greatestFiniteMagnitude:Self
+  get ::leastNormalMagnitude:Self
+  get ::leastNonzeroMagnitude:Self
+  get ::ulpOfOne:Self
   let .ceil():Self; let .floor():Self
   let .trunc():Self; let .round():Self
   let .min(b:Self):Self; let .max(b:Self):Self
   let .rem(y:Self):Self
   let ::atan2(y:Self, x:Self):Self; let ::hypot(x:Self, y:Self):Self
   // and the rest
-  let .f64:Float64; let ::fromF64(x:Float64):Self; let .hex:Text
+  get .f64:Float64; let ::fromF64(x:Float64):Self; get .hex:Text
 }
 extend FloatingPoint {
-  let .isNaN:Bool; let .isInfinite:Bool; let .isFinite:Bool; let .isZero:Bool
+  get .isNaN:Bool; get .isInfinite:Bool; get .isFinite:Bool; get .isZero:Bool
 }
 ```
 
@@ -2174,7 +2163,7 @@ and `lazy`, which asks for nothing.
 
 ```ts
 trait Collection<Element>: Sequence<Element> {
-  let .count:I64
+  get .count:I64
   let .at(i:I64):Element?
 }
 ```
@@ -2432,7 +2421,7 @@ type is, and a message of the compiler's names the type `[K:V]`.
 `Hashable`, which refines `Equatable`:
 
 ```ts
-trait Hashable: Equatable { let .hashValue:I64 }
+trait Hashable: Equatable { get .hashValue:I64 }
 ```
 
 Equal keys must have equal `hashValue`s, which says nothing without
@@ -2991,8 +2980,10 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
 - `export extend Type { ... }` exports every function and variable in the
   block. In a block without it, `export let .name()` exports that one. So
   a type's functions that are the file's own are in an `extend` of their
-  own, or are the ones not marked. `export let Type.name()` and
-  `export let Type::name = value` export the one they declare.
+  own, or are the ones not marked. `export let Type.name()`,
+  `export let Type::name = value` and `export get Type.name:T` export the one
+  they declare. A `set` that is not marked is the file's own, though its `get`
+  is exported.
 - What a type has by a trait, in `extend Type: Trait { ... }`, is
   available wherever the type and the trait both are, and `export` of it,
   the block or one function, is an error. If the trait is not exported, no

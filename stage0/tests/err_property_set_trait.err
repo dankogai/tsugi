@@ -1,0 +1,1 @@
+err_property_set_trait.tsugi:1:20: error: a `set` goes with a `get` of the same name: `Sized` has no `get` of `size`

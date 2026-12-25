@@ -286,7 +286,7 @@ type's arguments may be written before `::` to say which one is meant.
 struct Stack<T> { .items:[T] }
 
 extend Stack<T> {
-  let ::empty:Stack<T> = Stack([])
+  get ::empty:Stack<T> { Stack([]) }
   var .push(x:T) { .items.push(x) }
 }
 
@@ -431,7 +431,7 @@ error, `` `Tree` holds a value of its own type: declare it
 recursive struct Tree { .value:I64, .kids:[Tree] = [] }
 
 extend Tree {
-  let .total:I64 {
+  get .total:I64 {
     var n = .value
     for k in .kids { n += k.total }
     n
@@ -460,8 +460,8 @@ let main() {
 
 ## Functions and properties
 
-`let Type.name` gives a struct a function, a property or a variable of
-its own, and `extend` several at once.
+`let Type.name` gives a struct a function or a variable of its own,
+`get Type.name` a property, and `extend` several at once.
 Inside them `.x` is `self.x`, and `::name` is something of the type.
 
 ```typescript
@@ -470,14 +470,12 @@ struct Point { .x:I64, .y:I64 }
 extend Point {
   let ::origin = Point(0, 0)
 
-  let .norm:I64 { .x * .x + .y * .y }
+  get .norm:I64 { .x * .x + .y * .y }
 
-  var .both:I64 {
-    get { .x + .y }
-    set {
-      .x = newValue
-      .y = 0
-    }
+  get .both:I64 { .x + .y }
+  set .both=v:I64 {
+    .x = v
+    .y = 0
   }
 
   let .plus(other:Point):Point { Point(.x + other.x, .y + other.y) }
@@ -505,8 +503,12 @@ let main() {
 3: 9
 ```
 
+A property is worked out each time it is read, by its `get`, and is read
+without `()`, as a field is. `set .both=v:I64` is what `p.both = 7` does, with
+the 7 as `v`; `norm` has no `set`, and is only read.
+
 A function that changes the value it is called on is declared `var`, as
-`shift` is, and so is the `set` of a property. In a function declared
+`shift` is, and a `set` changes it too. In a `get` and in a function declared
 `let`, `self` is a `let`: nothing is changed through it. A function
 declared `var` is called only on a `var`, which is why `p` is one.
 
@@ -521,11 +523,9 @@ var tenths = 10
 struct Point { .x:I64, .y:I64 }
 
 extend Point {
-  var ::scale:F64 {
-    get { F64(tenths) / 10.0 }
-    set { tenths = I64(newValue * 10.0) }
-  }
-  let .width:F64 { F64(.x) * ::scale }
+  get ::scale:F64 { F64(tenths) / 10.0 }
+  set ::scale=v:F64 { tenths = I64(v * 10.0) }
+  get .width:F64 { F64(.x) * ::scale }
 }
 
 let main() {
@@ -552,34 +552,31 @@ arithmetic, until it has `plus` and the rest: then `p + q` is
 
 ## Subscripts
 
-`let ([i:I64]):T { ... }` in an `extend` says what `value[i]` is, and
-`var ([i:I64]):T { get { ... } set { ... } }` what `value[i] = x` does as
-well, with `x` as `newValue`. A type may have several, which take
-different types:
+`get ([i:I64]):T { ... }` in an `extend` says what `value[i]` is, and
+`set ([i:I64])=v:T { ... }` what `value[i] = x` does, with `x` as `v`. A type
+may have several, which take different types:
 
 ```typescript
 struct Scores { .names:[Text], .points:[I64] }
 
 extend Scores {
-  var ([name:Text]):I64 {
-    get {
-      for i in 0 ..< .names.count {
-        if .names[i] == name { return .points[i] }
-      }
-      0
+  get ([name:Text]):I64 {
+    for i in 0 ..< .names.count {
+      if .names[i] == name { return .points[i] }
     }
-    set {
-      for i in 0 ..< .names.count {
-        if .names[i] == name {
-          .points[i] = newValue
-          return
-        }
-      }
-      .names.push(name)
-      .points.push(newValue)
-    }
+    0
   }
-  let ([i:I64]):Text { .names[i] }
+  set ([name:Text])=v:I64 {
+    for i in 0 ..< .names.count {
+      if .names[i] == name {
+        .points[i] = v
+        return
+      }
+    }
+    .names.push(name)
+    .points.push(v)
+  }
+  get ([i:I64]):Text { .names[i] }
 }
 
 let main() {
@@ -597,7 +594,7 @@ let main() {
 1: ada
 ```
 
-Outside an `extend` the type comes first, `let Scores([i:I64]):Text
+Outside an `extend` the type comes first, `get Scores([i:I64]):Text
 { ... }`. The rules are in the
 [reference](reference.md#subscripts).
 

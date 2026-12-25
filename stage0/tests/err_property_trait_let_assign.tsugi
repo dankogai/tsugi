@@ -1,5 +1,5 @@
 struct Box { .w:I64 }
-trait Sized { var .size:I64 }
-trait Seen { let .seen:I64 }
+trait Sized { get .size:I64; set .size=v:I64 }
+trait Seen { get .seen:I64 }
 let poke<T:Seen>(x:T) { x.seen = 1 }
 let main() {}

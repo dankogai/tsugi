@@ -23,7 +23,8 @@ errors.
   `T?` and `T^`.
 - Declarations: the name after `let` and `var`; of a function,
   `let name(...)`, `let .name(...)`, `let ::name(...)`,
-  `let Type.name(...)`; of an operator's function, `let ::(infix +)(...)`;
+  `let Type.name(...)`; of a property after `get` and `set`,
+  `get .name:T { ... }`; of an operator's function, `let ::(infix +)(...)`;
   of a type after `struct`, `union`, `enum`, `trait` and `typealias`; the
   choices of a `union` and an `enum`; `precedencegroup` and
   `infix operator`.

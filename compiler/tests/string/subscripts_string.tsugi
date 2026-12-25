@@ -2,26 +2,22 @@
 struct Index { .names:[String], .pages:[I64] }
 
 extend Index {
-  var ([name:String]):I64 {
-    get {
-      for i in 0 ..< .names.count { if .names[i] == name { return .pages[i] } }
-      0
-    }
-    set {
-      for i in 0 ..< .names.count {
-        if .names[i] == name {
-          .pages[i] = newValue
-          return
-        }
+  get ([name:String]):I64 {
+    for i in 0 ..< .names.count { if .names[i] == name { return .pages[i] } }
+    0
+  }
+  set ([name:String])=v:I64 {
+    for i in 0 ..< .names.count {
+      if .names[i] == name {
+        .pages[i] = v
+        return
       }
-      .names.push(name)
-      .pages.push(newValue)
     }
+    .names.push(name)
+    .pages.push(v)
   }
-  var ([i:I64]):String {
-    get { .names[i] }
-    set { .names[i] = newValue }
-  }
+  get ([i:I64]):String { .names[i] }
+  set ([i:I64])=v:String { .names[i] = v }
 }
 
 var index = Index([], [])
@@ -36,7 +32,7 @@ say(index[`${index[1]}`])
 var w = World()
 say(w.eval("struct P { .xs:[I64] }"))
 say(w.eval(
-  "extend P { var ([i:I64]):I64 { get { .xs[i] } set { .xs[i] = newValue } } }",
+  "extend P { get ([i:I64]):I64 { .xs[i] } set ([i:I64])=v:I64 { .xs[i] = v } }",
 ))
 say(w.eval("var p = P([1, 2])"))
 say(w.eval("p[1] = 20"))

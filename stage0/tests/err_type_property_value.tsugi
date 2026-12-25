@@ -1,6 +1,6 @@
 struct P { .x:I64 }
 extend P {
-  let .twice:I64 { .x * 2 }
-  let ::two:I64 { 2 }
+  get .twice:I64 { .x * 2 }
+  get ::two:I64 { 2 }
 }
 let main() { say([P(1)].map(P::twice)) }

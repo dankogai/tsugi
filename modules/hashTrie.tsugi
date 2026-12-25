@@ -283,18 +283,16 @@ export extend HashTrieDict<K:Hashable, V> {
     t
   }
 
-  let .isEmpty:Bool { .count == 0 }
+  get .isEmpty:Bool { .count == 0 }
 
   // `t[k]`, `.some(v)` or `nil`; `t[k] = v` sets it, and `t[k] = nil` takes
   // the key out.
-  var ([k:K]):V? {
-    get { trieGet(.root, k, stirred(k.hashValue)) }
-    set {
-      if let v = newValue {
-        .set(k, v)
-      } else {
-        .remove(k)
-      }
+  get ([k:K]):V? { trieGet(.root, k, stirred(k.hashValue)) }
+  set ([k:K])=value:V? {
+    if let v = value {
+      .set(k, v)
+    } else {
+      .remove(k)
     }
   }
 
@@ -394,7 +392,7 @@ extend HashTrieDict<K:Hashable, V:Equatable>:Equatable {
 }
 
 extend HashTrieDict<K:Hashable, V:Hashable>:Hashable {
-  let .hashValue:I64 { .toDict().hashValue }
+  get .hashValue:I64 { .toDict().hashValue }
 }
 
 extend HashTrieDict<K:Hashable + Textable, V:Textable>:Textable {
@@ -416,8 +414,8 @@ export extend HashTrieSet<T:Hashable> {
     s
   }
 
-  let .count:I64 { .dict.count }
-  let .isEmpty:Bool { .dict.count == 0 }
+  get .count:I64 { .dict.count }
+  get .isEmpty:Bool { .dict.count == 0 }
   let .has(x:T):Bool { .dict.has(x) }
   // Puts `x` in, if it is not there.
   var .push(x:T) { .dict.set(x, ()) }
@@ -494,7 +492,7 @@ extend HashTrieSet<T:Hashable>:Equatable {
 }
 
 extend HashTrieSet<T:Hashable>:Hashable {
-  let .hashValue:I64 { .toSet().hashValue }
+  get .hashValue:I64 { .toSet().hashValue }
 }
 
 extend HashTrieSet<T:Hashable + Textable>:Textable {

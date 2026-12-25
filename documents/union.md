@@ -454,20 +454,18 @@ assigned into.
 recursive union Tree { .leaf(I64), .node([Tree]), nil }
 
 extend Tree {
-  var ([i:I64]):Tree {
-    get {
-      match self {
-        .node(kids) => if i < kids.count { kids[i] } else { nil },
-        _ => nil,
-      }
+  get ([i:I64]):Tree {
+    match self {
+      .node(kids) => if i < kids.count { kids[i] } else { nil },
+      _ => nil,
     }
-    set {
-      var kids:[Tree] = []
-      if let .node(old) = self { kids = old }
-      while kids.count <= i { kids.push(nil) }
-      kids[i] = newValue
-      self = .node(kids)
-    }
+  }
+  set ([i:I64])=v:Tree {
+    var kids:[Tree] = []
+    if let .node(old) = self { kids = old }
+    while kids.count <= i { kids.push(nil) }
+    kids[i] = v
+    self = .node(kids)
   }
 }
 

@@ -6,7 +6,7 @@ extend Point:Equatable {
 }
 
 extend Point:Hashable {
-  let .hashValue:I64 { self.x * 31 + self.y }
+  get .hashValue:I64 { self.x * 31 + self.y }
 }
 
 extend Point:Textable {

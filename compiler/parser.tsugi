@@ -653,7 +653,48 @@ struct SubscriptHead {
   .key:lexer.Tok,
   .ty:ast.TypeExpr,
   .text:Bytes,
-  .ret:ast.TypeExpr,
+}
+
+// What a property or a subscript is declared with: where it is, what it is
+// named, whether it is of the type and not of a value, and of a subscript,
+// what is in its `[]`. `ret` is the type that a `get` gives, and `value`
+// what a `set` names what is assigned.
+struct Accessor {
+  .pos:ast.Pos,
+  .name:Bytes,
+  .typed:Bool = false,
+  .key:ast.Param? = nil,
+  .ret:ast.TypeExpr? = nil,
+  .value:ast.Param? = nil,
+}
+
+extend Accessor {
+  // The name of its function, which that of a `set` has a `=` after.
+  get .short:Bytes { if !present(.value) { .name } else { .name ++ '=' } }
+  get .prop:Bool { !present(.value) && !present(.key) }
+  get .takesSelf:Bool { !.typed && (!present(.value) || !present(.key)) }
+  let .params(pos:ast.Pos):[ast.Param] {
+    var ps:[ast.Param] = []
+    if !.typed { ps.push(selfParam(pos, present(.value))) }
+    if let key = .key { ps.push(key) }
+    if let value = .value { ps.push(value) }
+    ps
+  }
+}
+
+// A `set` goes with a `get` of the same name in the same extension or
+// trait: `x.name += 1` needs both. `made` is the names of what is there.
+let paired(made:[(Bytes, ast.Pos)], where:Bytes) {
+  for (name, pos) in made {
+    if !ast.setsName(name) { continue }
+    let read = name.sliced(0, name.count - 1)
+    if made.some({ $0.0 == read }) { continue }
+    ast.fail(
+      pos,
+      'a `set` goes with a `get` of the same name: ' ++ where ++
+        ' has no `get` of `' ++ read ++ '`',
+    )
+  }
 }
 
 // Whose parameters are read. Its function may give them default values,
@@ -701,6 +742,10 @@ let lastOnes(ps:[ast.Param]) {
   }
 }
 
+// A `get` or `set` at the top of a file, `get Type.name:T { }`: the type as
+// it is written, and which of the program's extensions it is.
+struct Outside { .on:Bytes, .at:I64 }
+
 struct Parser {
   .toks:[lexer.Tok],
   .modName:Bytes,
@@ -738,6 +783,7 @@ struct Parser {
   .derivations:I64 = 0,
   // Whether the extension read next is an enum's that gives way.
   .sparing:Bool = false,
+  .outside:[Outside] = [],
   // Where `export` is, before the declaration being read.
   .exportAt:ast.Pos? = nil,
   // Counts the hidden variables made for tuples.
@@ -784,7 +830,7 @@ recursive union Names {
 }
 
 extend Names {
-  let .pos:ast.Pos {
+  get .pos:ast.Pos {
     match self {
       .one(pos, _) => pos,
       .tuple(pos, _) => pos,
@@ -2004,21 +2050,24 @@ extend Parser {
     if .wordAt(.i) { .next() } else { .expect(.lower, what) }
   }
 
-  // `let` or `var`, which begins everything a trait or an extension holds.
+  // `let`, `var`, `get` or `set`, which begins everything a trait or an
+  // extension holds.
   var .letOrVar():lexer.Tok {
     .asyncWord()
     if .isKw('fn') { .noFn() }
-    if !.isKw('let') && !.isKw('var') {
-      .foreign(.tok())
+    let t = .tok()
+    if !.isKw('let') && !.isKw('var') &&
+      !(t.kind == .lower && (t.text == 'get' || t.text == 'set')) {
+      .foreign(t)
       ast.fail(
-        .tok().pos,
-        'expected `let` or `var`, found ' ++ describe(.tok()),
+        t.pos,
+        'expected `let`, `var`, `get` or `set`, found ' ++ describe(t),
       )
     }
     .next()
   }
 
-  // trait Name { let .method(x:Self, ...):Type; let .prop:Type; ... }
+  // trait Name { let .method(x:Self, ...):Type; get .prop:Type; ... }
   var .traitDecl():ast.TraitDecl {
     let pos = .kw('trait').pos
     let name = .declared('a trait name').text
@@ -2036,41 +2085,34 @@ extend Parser {
       // What a trait asks for has no body: it asks for a function that
       // returns a Promise, which an `async` one is.
       .asyncTaken()
-      let settable = kw.text == 'var'
-      if .isOp('(') && .opAt(.i + 1, '[') {
-        // `let ([i:Int64]):Type` asks for a subscript that is read, and
-        // `var ([i:Int64]):Type` for one that is assigned to as well:
-        // for its `set` too, a function of the type as the type's own is.
-        let open = .tok().pos
-        let head = .subscriptHead()
+      let from = .i
+      if kw.kind == .lower {
+        // `get .name:Type` asks for a property of that name, and `set
+        // .name=value:Type` for one that can be assigned to as well.
+        let a = .accessorHead(kw, false)
+        let sets = present(a.value)
+        if a.typed && !.opAt(from, '::') {
+          ast.fail(
+            a.pos,
+            'a trait asks for functions and properties: `' ++ kw.text ++
+              ' .' ++ a.name ++ (if sets { '=value' } else { '' }) ++
+              ':Type`',
+          )
+        }
+        if a.typed && sets { ast.fail(kw.pos, noTypeSet) }
         .end()
-        let index = ast.Param {
-          name: head.key.text,
-          pos: head.key.pos,
-          ty: head.ty,
-        }
         methods.push(ast.MethodSig {
-          name: head.text,
-          pos: open,
-          params: [selfParam(kw.pos), index],
-          ret: .some(head.ret),
-          takesSelf: true,
+          name: a.short,
+          pos: a.pos,
+          params: a.params(kw.pos),
+          ret: a.ret,
+          takesSelf: a.takesSelf,
+          prop: a.prop,
         })
-        if settable {
-          methods.push(ast.MethodSig {
-            name: head.text ++ '=',
-            pos: open,
-            params: [
-              selfParam(kw.pos, true),
-              index,
-              ast.Param { name: 'newValue', pos: head.key.pos, ty: head.ret },
-            ],
-            ret: nil,
-            takesSelf: false,
-          })
-        }
         continue
       }
+      let settable = kw.text == 'var'
+      if .atSubscript() { .notLet(kw, from, from, true) }
       let dotted = .accept('.')
       let typed = !dotted && .accept('::')
       if typed && .atOperatorName(.i) {
@@ -2147,54 +2189,16 @@ extend Parser {
         })
         continue
       }
-      // `let .name:Type` asks for a property of that name, and
-      // `var .name:Type` for one that can be assigned to as well.
-      if !dotted {
-        if !typed {
-          ast.fail(
-            m.pos,
-            'a trait asks for functions and properties: `let .' ++ m.text ++
-              ':Type`',
-          )
-        }
-        // `let ::name:Type` asks for a property of the type itself.
-        if settable { ast.fail(kw.pos, staticLet) }
-        .op(':')
-        let ret = .typeExpr()
-        .end()
-        methods.push(ast.MethodSig {
-          name: m.text,
-          pos: m.pos,
-          params: [],
-          ret: .some(ret),
-          takesSelf: false,
-          prop: true,
-        })
-        continue
+      if !dotted && !typed {
+        ast.fail(
+          m.pos,
+          'a trait asks for functions and properties: `get .' ++ m.text ++
+            ':Type`',
+        )
       }
-      let own = selfParam(kw.pos)
-      .op(':')
-      let ret = .typeExpr()
-      .end()
-      methods.push(ast.MethodSig {
-        name: m.text,
-        pos: m.pos,
-        params: [own],
-        ret: .some(ret),
-        takesSelf: true,
-        prop: true,
-      })
-      if settable {
-        let value = ast.Param { name: 'newValue', pos: m.pos, ty: ret }
-        methods.push(ast.MethodSig {
-          name: m.text ++ '=',
-          pos: m.pos,
-          params: [selfParam(kw.pos, true), value],
-          ret: nil,
-          takesSelf: true,
-        })
-      }
+      .notLet(kw, from, from, true)
     }
+    paired(methods.map({ ($0.name, $0.pos) }), '`' ++ name ++ '`')
     .op('}')
     ast.TraitDecl {
       name: ast.qualify(.modName, name),
@@ -2211,32 +2215,33 @@ extend Parser {
   //   let .name(...) { }     a function called on a value
   //   let ::name(...) { }    a function of the type
   //   let ::(...) { }        a constructor
-  //   let .name:Type { }     a property
   //   let ::name = value     a variable of the type
-  // A generic type has no variables of its own: in an extension of one,
-  // `let ::name:Type = value` is a property of the type, worked out each
-  // time it is read, as in a trait.
+  //   get .name:Type { }     a property, and `set .name=value:Type { }`
+  //   get ::name:Type { }    a property of the type
+  //   get ([i:Type]):R { }   a subscript
+  // A generic type has no variables of its own, and what a trait asks of a
+  // type is not one: in an extension of either, it is a `get`. `begins` is
+  // where the type begins, at the top of a file.
   var .typeMember(
     kw:lexer.Tok,
     forTrait:Bool,
     var methods:[ast.FnDecl],
     var globals:[ast.GlobalDecl],
     generic:Bool = false,
+    begins:I64? = nil,
   ) {
-    let settable = kw.text == 'var'
-    if .isOp('(') && .opAt(.i + 1, '[') {
-      for m in .subscriptDecl(settable, kw.pos) {
-        methods.push(m)
-      }
+    if kw.kind == .lower {
+      methods.push(.accessorDecl(kw, forTrait))
       return
     }
+    let from = .i
+    let start = begins ?? from
+    let settable = kw.text == 'var'
+    if .atSubscript() { .notLet(kw, start, from) }
     if .isOp('.') {
-      if .memberCalled(.i + 1) {
-        .i += 1
-        methods.push(.fnRest('method', settable))
-      } else {
-        for m in .propDecl(settable, kw.pos) { methods.push(m) }
-      }
+      if !.memberCalled(.i + 1) { .notLet(kw, start, from) }
+      .i += 1
+      methods.push(.fnRest('method', settable))
       return
     }
     if .isOp('::') && .atOperatorName(.i + 1) {
@@ -2260,43 +2265,16 @@ extend Parser {
       methods.push(.fnRest('static'))
       return
     }
-    let own = .typePropDecl(settable)
-    if own.count > 0 {
-      for m in own { methods.push(m) }
-      return
-    }
-    if forTrait || generic {
-      // `let ::name = value`: a property of the type, which the trait
-      // asks for. It is worked out each time it is read.
-      if settable { ast.fail(kw.pos, staticLet) }
-      .accept('::')
-      let name = .memberName('a property name')
-      // With no type written it has the type the trait says.
-      let ret = if .accept(':') {
-        Option.some(.typeExpr())
-      } else if forTrait {
-        nil
-      } else {
-        ast.failAs(.tok().pos, 'a property of a generic type needs its type')
-      }
-      .op('=')
-      let value = .expr()
-      .end()
-      methods.push(ast.fnDecl(
-        name: ast.qualify(.modName, name.text),
-        short: name.text,
-        mod: .mod,
-        pos: name.pos,
-        tparams: [],
-        params: [],
-        ret: ret,
-        body: expression(value.pos, .blockExpr(stmts: [], tail: .some(value))),
-        takesSelf: false,
-        prop: true,
-      ))
-      return
-    }
+    if forTrait || generic { .notLet(kw, start, from) }
     .accept('::')
+    if .tok().kind != .eof && .opAt(.i + 1, ':') {
+      // `let ::name:Type { ... }`, whose braces are no value.
+      let name = .i
+      .i += 2
+      let _ = .typeExpr()
+      if .isOp('{') { .notLet(kw, start, from) }
+      .i = name
+    }
     let g = .letDecl(kw)
     g.asMember()
     globals.push(g)
@@ -2550,6 +2528,7 @@ extend Parser {
     }
     .extending = []
     .op('}')
+    paired(methods.map({ ($0.short, $0.pos) }), 'this extension')
     ast.ImplDecl {
       mod: .mod,
       pos: pos,
@@ -2563,13 +2542,15 @@ extend Parser {
     }
   }
 
-  // `let Type.name(...) { }`, `let Type::name = value` and the like, at
-  // the top of a file: an extension of `Type` that holds that one thing.
+  // `let Type.name(...) { }`, `let Type::name = value`, `get Type.name:T {
+  // }` and the like, at the top of a file: an extension of `Type` that
+  // holds that one thing.
   var .memberDecl(kw:lexer.Tok, exported:Bool):ast.ImplDecl {
+    let start = .i
     let of = .extended()
-    // `let Type([i:Int64]):T { }` is a subscript.
-    let subscript = .isOp('(') && .opAt(.i + 1, '[')
-    if !.isOp('.') && !.isOp('::') && !subscript {
+    let on = .written(start, .i)
+    // `get Type([i:Int64]):T { }` is a subscript.
+    if !.isOp('.') && !.isOp('::') && !.atSubscript() {
       ast.fail(
         .tok().pos,
         'expected `.` or `::` and a name after the type, found ' ++
@@ -2579,10 +2560,14 @@ extend Parser {
     var methods:[ast.FnDecl] = []
     var globals:[ast.GlobalDecl] = []
     .extending = of.tparams
-    .typeMember(kw, false, var methods, var globals, of.tparams.count > 0)
+    let generic = of.tparams.count > 0
+    .typeMember(kw, false, var methods, var globals, generic, .some(start))
     .extending = []
     for m in methods { m.access(exported) }
     for g in globals { g.access(exported) }
+    if kw.kind == .lower {
+      .outside.push(Outside { on: on, at: .program.impls.count })
+    }
     ast.ImplDecl {
       mod: .mod,
       pos: kw.pos,
@@ -2592,6 +2577,34 @@ extend Parser {
       methods: methods,
       globals: globals,
     }
+  }
+
+  // Each `set` that is written so goes with the `get` of the same type,
+  // as it is written, and of the same name: into its extension.
+  var .pairOutside() {
+    var gone:[I64] = []
+    for o in .outside {
+      let m = .program.impls[o.at].methods[0]
+      if !ast.setsName(m.short) { continue }
+      let read = m.short.sliced(0, m.short.count - 1)
+      let own = .outside.find({
+        $0.on == o.on && .program.impls[$0.at].methods[0].short == read
+      })
+      if let p = own {
+        .program.impls[p.at].methods.push(m)
+        gone.push(o.at)
+      } else {
+        paired([(m.short, m.pos)], 'this file')
+      }
+    }
+    if gone.count > 0 {
+      var kept:[ast.ImplDecl] = []
+      for (at, d) in .program.impls.enumerated() {
+        if !gone.includes(at) { kept.push(d) }
+      }
+      .program.impls = kept
+    }
+    .outside = []
   }
 
   // `typealias Name = Type` gives a type that exists another name, and
@@ -2830,14 +2843,14 @@ extend Parser {
     }
     let mine = '(match self { ' ++ numbered ++ ' })'
     let theirs = '(match b { ' ++ numbered ++ ' })'
-    let src = 'extend ' ++ name ++ ' { let ::all:[' ++ name ++ '] = [' ++
-      all ++ ']; let ::parse<Text__:STD::Matchable>(text:Text__):' ++ name ++
+    let src = 'extend ' ++ name ++ ' { get ::all:[' ++ name ++ '] { [' ++
+      all ++ '] } let ::parse<Text__:STD::Matchable>(text:Text__):' ++ name ++
       '? { match STD::enumText(text) { ' ++ read ++ '_ => nil } } } ' ++
       'extend ' ++ name ++ ':Equatable { let .equals(b:' ++
       name ++ '):Bool { ' ++ mine ++ ' == ' ++ theirs ++ ' } } ' ++
       'extend ' ++ name ++ ':Comparable { let .less(b:' ++ name ++
       '):Bool { ' ++ mine ++ ' < ' ++ theirs ++ ' } } ' ++
-      'extend ' ++ name ++ ':Hashable { let .hashValue:I64 { ' ++
+      'extend ' ++ name ++ ':Hashable { get .hashValue:I64 { ' ++
       mine ++ '.hashValue } } ' ++
       'extend ' ++ name ++ ':Textable { let .toText():String { ' ++
       'STD::textOf(match self { ' ++ named ++ ' }) } }'
@@ -2916,7 +2929,7 @@ extend Parser {
     let src = 'extend ' ++ ty ++ ':STD::Equatable { ' ++
       'let .equals(b:Self):Bool { ' ++ equal ++ ' } } extend ' ++ ty ++
       ':STD::Hashable { ' ++
-      'let .hashValue:I64 { ' ++ hash ++ ' } } extend ' ++ ty ++
+      'get .hashValue:I64 { ' ++ hash ++ ' } } extend ' ++ ty ++
       ':STD::Textable { let .toText():STD::Text { STD::textOf(' ++ text ++
       ') } }'
     var made:[lexer.Tok] = []
@@ -2930,242 +2943,177 @@ extend Parser {
     .derivations = 3
   }
 
-  // `let .name: Type { ... }` or `let .name: Type = value`, in an
-  // extension: a property of every value of the type, worked out each time
-  // it is read. It is a function of `self` that is called without being
-  // written as a call.
-  //
-  // `var .name: Type { get { ... } set { ... } }` can be assigned to as
-  // well: `value.name = x` runs `set` with `x` as `newValue`. The setter is
-  // a second function, named `name=`.
-  var .propDecl(settable:Bool, pos:ast.Pos):[ast.FnDecl] {
-    let own = selfParam(pos)
-    .op('.')
-    let name = .memberName('a property name')
-    .op(':')
-    let ret = .typeExpr()
-    let (getter, setter) = .worked(settable)
-    var made = [ast.fnDecl(
-      name: ast.qualify(.modName, name.text),
-      short: name.text,
-      mod: .mod,
-      pos: name.pos,
-      tparams: [],
-      params: [own],
-      ret: .some(ret),
-      body: getter,
-      takesSelf: true,
-      prop: true,
-    )]
-    if let body = setter {
-      made.push(ast.fnDecl(
-        name: ast.qualify(.modName, name.text ++ '='),
-        short: name.text ++ '=',
-        mod: .mod,
-        pos: name.pos,
-        tparams: [],
-        params: [
-          selfParam(pos, true),
-          ast.Param { name: 'newValue', pos: name.pos, ty: ret },
-        ],
-        ret: nil,
-        body: body,
-        takesSelf: true,
-      ))
-    }
-    made
-  }
-
-  // What a property is worked out by, after its type: a body, or `= value`;
-  // or for one declared `var`, `{ get { ... } set { ... } }`, both, in
-  // either order.
-  var .worked(settable:Bool):(ast.Expr, ast.Expr?) {
-    var getter:ast.Expr? = nil
-    var setter:ast.Expr? = nil
-    var hasGet = false
-    var hasSet = false
-    if settable {
-      .op('{')
-      while !.isOp('}') {
-        let t = .tok()
-        if t.kind == .lower && t.text == 'get' {
-          if hasGet { ast.fail(t.pos, '`get` is written twice') }
-          .next()
-          getter = .some(.block())
-          hasGet = true
-        } else if t.kind == .lower && t.text == 'set' {
-          if hasSet { ast.fail(t.pos, '`set` is written twice') }
-          .next()
-          setter = .some(.block())
-          hasSet = true
-        } else {
-          ast.fail(t.pos, 'expected `get` or `set`')
-        }
-      }
-      let close = .tok().pos
-      .op('}')
-      if !hasGet {
-        ast.fail(close, 'a `var` property needs a `get`')
-      }
-      if !hasSet {
+  // What a property or a subscript is declared with, after its `get` or
+  // `set`:
+  //   get .name:Type            set .name=value:Type
+  //   get ::name:Type           set ::name=value:Type
+  //   get ([i:Int64]):Type      set ([i:Int64])=value:Type
+  // A property of the type may leave out its type where `bare`: it is what
+  // the trait says.
+  var .accessorHead(kw:lexer.Tok, bare:Bool):Accessor {
+    var a = Accessor { pos: .tok().pos, name: '' }
+    var shown = ''
+    if .atSubscript() {
+      let from = .i
+      let head = .subscriptKey()
+      a.key = .some(ast.Param {
+        name: head.key.text,
+        pos: head.key.pos,
+        ty: head.ty,
+      })
+      a.name = head.text
+      shown = .written(from, .i)
+    } else {
+      let dotted = .accept('.')
+      let colons = !dotted && .accept('::')
+      a.typed = !dotted
+      let m = .memberName('a property name')
+      a.pos = m.pos
+      a.name = m.text
+      shown = (if dotted { '.' } else if colons { '::' } else { '' }) ++ m.text
+      if .isOp('(') || .isOp('<') {
         ast.fail(
-          close,
-          'a `var` property needs a `set`: declare it with `let` if it ' ++
-            'has none',
+          kw.pos,
+          '`' ++ kw.text ++ '` is of a property, which is read without ' ++
+            '`()`: a function is declared with `let`, or with `var` if it ' ++
+            'changes its value',
         )
       }
-    } else if .accept('=') {
-      let value = .expr()
-      .end()
-      getter = .some(expression(
-        value.pos,
-        .blockExpr(stmts: [], tail: .some(value)),
-      ))
     }
-    (getter ?? .block(), setter)
-  }
-
-  // `let ::name:Type { ... }`, or `var ::name:Type { get { ... } set { ...
-  // } }`: a property of the type itself, worked out each time it is read.
-  // It and its `set`, named `name=`, are functions of the type. Nothing is
-  // read, and there are none, if what is next is not one: `let ::name:Type =
-  // value`.
-  var .typePropDecl(settable:Bool):[ast.FnDecl] {
-    let from = .i
-    .accept('::')
-    if .tok().kind != .eof && .opAt(.i + 1, ':') {
-      let name = .memberName('a property name')
+    if kw.text != 'set' {
+      if bare && a.typed && .isOp('{') { return a }
+      if !.isOp(':') {
+        ast.fail(
+          .tok().pos,
+          'expected `:` and a type, as in `get ' ++ shown ++ ':T`, found ' ++
+            describe(.tok()),
+        )
+      }
       .op(':')
-      let ret = .typeExpr()
-      if .isOp('{') {
-        let (getter, setter) = .worked(settable)
-        var made = [ast.fnDecl(
-          name: ast.qualify(.modName, name.text),
-          short: name.text,
-          mod: .mod,
-          pos: name.pos,
-          tparams: [],
-          params: [],
-          ret: .some(ret),
-          body: getter,
-          takesSelf: false,
-          prop: true,
-        )]
-        if let body = setter {
-          made.push(ast.fnDecl(
-            name: ast.qualify(.modName, name.text ++ '='),
-            short: name.text ++ '=',
-            mod: .mod,
-            pos: name.pos,
-            tparams: [],
-            params: [ast.Param { name: 'newValue', pos: name.pos, ty: ret }],
-            ret: nil,
-            body: body,
-            takesSelf: false,
-          ))
-        }
-        return made
+      a.ret = .some(.typeExpr())
+      return a
+    }
+    if !.isOp('=') {
+      ast.fail(
+        .tok().pos,
+        'expected `=` and a name for what is assigned, as in `set ' ++ shown ++
+          '=value:T`, found ' ++ describe(.tok()),
+      )
+    }
+    .op('=')
+    let v = .expect(.lower, 'a name for what is assigned')
+    .op(':')
+    let ty = .typeExpr()
+    a.value = .some(ast.Param { name: v.text, pos: v.pos, ty: ty })
+    if let key = a.key {
+      if key.name == v.text {
+        ast.fail(v.pos, 'parameter `' ++ v.text ++ '` is defined twice')
       }
     }
-    .i = from
-    []
+    a
   }
 
-  // `let ([i:Int64]):Type { ... }`: what `value[i]` is, for a value of the
-  // type. It is a function of the value and of what is between the
-  // brackets, by the name `[Int64]`: the type as it is written. A type
-  // may have several, of different types, and `value[i]` is the one of
-  // the type that `i` has.
+  // `get .name:Type { ... }`: a property of every value of the type,
+  // worked out each time it is read. It is a function of `self` that is
+  // called without being written as a call. `get ::name:Type { ... }` is
+  // one of the type itself, a function of the type.
   //
-  // `var ([i:Int64]):Type { get { ... } set { ... } }` can be assigned to
-  // as well: `value[i] = x` runs `set` with `x` as `newValue`. The setter
-  // is a second function, `[Int64]=`, of the type and not of a value:
-  // its first parameter is the variable that holds the value, by the name
-  // `self`, as if declared `var`, so that `set` may give it another.
-  var .subscriptDecl(settable:Bool, pos:ast.Pos):[ast.FnDecl] {
-    let open = .tok().pos
-    let head = .subscriptHead()
-    let key = head.key
-    let ty = head.ty
-    let text = head.text
-    let ret = head.ret
-    var getter:ast.Expr? = nil
-    var setter:ast.Expr? = nil
-    var hasGet = false
-    var hasSet = false
-    if settable {
-      .op('{')
-      while !.isOp('}') {
-        let t = .tok()
-        if t.kind == .lower && t.text == 'get' {
-          if hasGet { ast.fail(t.pos, '`get` is written twice') }
-          .next()
-          getter = .some(.block())
-          hasGet = true
-        } else if t.kind == .lower && t.text == 'set' {
-          if hasSet { ast.fail(t.pos, '`set` is written twice') }
-          .next()
-          setter = .some(.block())
-          hasSet = true
-        } else {
-          ast.fail(t.pos, 'expected `get` or `set`')
-        }
-      }
-      let close = .tok().pos
-      .op('}')
-      if !hasGet {
-        ast.fail(close, 'a `var` subscript needs a `get`')
-      }
-      if !hasSet {
-        ast.fail(
-          close,
-          'a `var` subscript needs a `set`: declare it with `let` if it ' ++
-            'has none',
-        )
-      }
-    } else if .accept('=') {
-      let value = .expr()
-      .end()
-      getter = .some(expression(
-        value.pos,
-        .blockExpr(stmts: [], tail: .some(value)),
-      ))
-    }
-    var made = [ast.fnDecl(
-      name: ast.qualify(.modName, text),
-      short: text,
+  // `set .name=value:Type { ... }` is what `x.name = v` runs, with `v` as
+  // `value`: a second function, named `name=`.
+  //
+  // `get ([i:Int64]):Type { ... }` is what `x[i]` is. It is a function of
+  // the value and of what is between the brackets, by the name `[Int64]`:
+  // the type as it is written. A type may have several, of different
+  // types, and `x[i]` is the one of the type that `i` has. Its `set`,
+  // `[Int64]=`, is of the type and not of a value: its first parameter is
+  // the variable that holds the value, by the name `self`, as if declared
+  // `var`, so that `set` may give it another.
+  var .accessorDecl(kw:lexer.Tok, forTrait:Bool):ast.FnDecl {
+    let a = .accessorHead(kw, forTrait)
+    let short = a.short
+    ast.fnDecl(
+      name: ast.qualify(.modName, short),
+      short: short,
       mod: .mod,
-      pos: open,
+      pos: a.pos,
       tparams: [],
-      params: [
-        selfParam(pos),
-        ast.Param { name: key.text, pos: key.pos, ty: ty },
-      ],
-      ret: .some(ret),
-      body: getter ?? .block(),
-      takesSelf: true,
-    )]
-    if let body = setter {
-      made.push(ast.fnDecl(
-        name: ast.qualify(.modName, text ++ '='),
-        short: text ++ '=',
-        mod: .mod,
-        pos: open,
-        tparams: [],
-        params: [
-          selfParam(pos, true),
-          ast.Param { name: key.text, pos: key.pos, ty: ty },
-          ast.Param { name: 'newValue', pos: key.pos, ty: ret },
-        ],
-        ret: nil,
-        body: body,
-        takesSelf: false,
-      ))
-    }
-    made
+      params: a.params(kw.pos),
+      ret: a.ret,
+      body: .block(),
+      takesSelf: a.takesSelf,
+      prop: a.prop,
+    )
   }
 
-  var .subscriptHead():SubscriptHead {
+  // Whether what is next is a subscript, `([i:Int64])`.
+  let .atSubscript():Bool { .isOp('(') && .opAt(.i + 1, '[') }
+
+  // Whether what is next is the type that a `let` at the top of a file
+  // gives something to: `Type.name`, `module.Type::name`, `[T].name`; or
+  // what is `n` tokens on.
+  let .atMember(n:I64 = 0):Bool {
+    let j = .i + n
+    (.toks[j].kind == .upper || .qualifiedAt(n) ||
+      (.opAt(j, '[') && .toks[j + 1].kind == .upper)) && !.atParts(n)
+  }
+
+  // Whether a declaration by `get` or `set` is here, at the top of a file.
+  // They are names too, `get(x)` and `set[i]`.
+  let .atAccessor():Bool {
+    let t = .tok()
+    t.kind == .lower && (t.text == 'get' || t.text == 'set') &&
+      .peek(1).kind != .eof && .peek(1).pos.line == t.pos.line &&
+      .atMember(1)
+  }
+
+  // The tokens from `from` up to `to`, as they are written on one line.
+  let .written(from:I64, to:I64):Bytes {
+    var all = ''
+    for j in from ..< to {
+      let text = .toks[j].text
+      all ++= if text == ',' { ', ' } else { text }
+    }
+    all
+  }
+
+  // `let .name:Type { ... }` and `var .name:Type { get { ... } set { ... }
+  // }`, as tsugi was once written, or `= value` for the braces: `get` and
+  // `set` are what declares these. The name begins at `from`, or the type
+  // before it at `start`.
+  var .notLet(kw:lexer.Tok, start:I64, from:I64, asks:Bool = false) {
+    .i = from
+    let what = if .atSubscript() { 'a subscript' } else { 'a property' }
+    if .atSubscript() {
+      let _ = .subscriptKey()
+    } else {
+      if !.accept('.') { .accept('::') }
+      let _ = .memberName('a property name')
+    }
+    let head = .written(start, .i)
+    var ty = ':T'
+    if .isOp(':') {
+      let colon = .i
+      .i += 1
+      let _ = .typeExpr()
+      ty = .written(colon, .i)
+    }
+    let body = if asks { '' } else { ' { ... }' }
+    let getter = '`get ' ++ head ++ ty ++ body ++ '`'
+    ast.fail(
+      kw.pos,
+      what ++ ' is declared with `get`' ++ if kw.text == 'let' {
+        ': ' ++ getter
+      } else {
+        ', and with `set` if it is assigned to: ' ++ getter ++
+          ' and `set ' ++ head ++ '=value' ++ ty ++ body ++ '`'
+      },
+    )
+  }
+
+  // `([name:Type])`, what a subscript is declared with, and asked for by a
+  // trait: the name and the type of what is in `[]`, and the name of the
+  // subscript.
+  var .subscriptKey():SubscriptHead {
     .op('(')
     .op('[')
     let key = .expect(.lower, 'the name of what is in `[]`')
@@ -3191,16 +3139,7 @@ extend Parser {
     if .isOp(',') { ast.fail(.tok().pos, 'a subscript takes one value') }
     .op(']')
     .op(')')
-    if !.isOp(':') {
-      ast.fail(
-        .tok().pos,
-        'expected `:` and the type of `value[' ++ key.text ++ ']`, found ' ++
-          describe(.tok()),
-      )
-    }
-    .op(':')
-    let ret = .typeExpr()
-    SubscriptHead { key: key, ty: ty, text: text, ret: ret }
+    SubscriptHead { key: key, ty: ty, text: text }
   }
 
   // `let name = value` or `var name: Type = value`, in a block, `inBody`, or
@@ -3432,7 +3371,7 @@ extend Parser {
   }
 
   // Whether what is `n` tokens on is such parentheses, and not one name.
-  // With a `[` in them, `let Type([i:I64]):T { ... }`, they are a
+  // With a `[` in them, `get Type([i:I64]):T { ... }`, they are a
   // subscript's.
   let .atParts(n:I64):Bool {
     let j = .i + n
@@ -3740,11 +3679,15 @@ extend Parser {
       }
       // Swift's rule: an operator between two values has space on both
       // sides of it or on neither. Before a closing bracket it is missing
-      // its value, which the next step says.
+      // its value, which the next step says. In `a/.b` it has none, though
+      // the dot makes `/` one after a value, if there were such a one.
       let next = .peek(if .shifted() { 2 } else { 1 })
+      let dotted = t.fix == .postfix && next.kind == .op &&
+        next.text == '.' && next.pos.line == t.pos.line &&
+        next.pos.col == t.pos.col + text.count
       let ends = next.kind == .eof ||
         next.kind == .op && lexer.has([')', ']', '}', ',', ';'], next.text)
-      if t.fix != .unset && t.fix != .infix && !ends {
+      if t.fix != .unset && t.fix != .infix && !ends && !dotted {
         ast.fail(
           t.pos,
           '`' ++ text ++ '` between two values has a space on both sides ' ++
@@ -4743,13 +4686,13 @@ extend Parser {
         let declares = if t.kind == .kw {
           ast.has(declaring, t.text)
         } else {
-          t.kind == .lower && t.text == 'recursive'
+          t.kind == .lower && t.text == 'recursive' || .atAccessor()
         }
         if !declares {
           ast.fail(
             t.pos,
             'expected `struct`, `union`, `enum`, `typealias`, `trait`, ' ++
-              '`extend`, `let` or `var` after `export`, found ' ++
+              '`extend`, `let`, `var`, `get` or `set` after `export`, found ' ++
               describe(t),
           )
         }
@@ -4851,11 +4794,11 @@ extend Parser {
         // The `let` after it is the declaration, and `export` is its.
         .asyncWord()
         continue
+      } else if .atAccessor() {
+        .program.impls.push(.memberDecl(.next(), exported))
       } else if .isKw('let') || .isKw('var') {
         let kw = .next()
-        let typed = .tok().kind == .upper || .atQualified() ||
-          (.isOp('[') && .toks[.i + 1].kind == .upper)
-        if typed && !.atParts(0) {
+        if .atMember() {
           .program.impls.push(.memberDecl(kw, exported))
         } else if .called(.i) && kw.text == 'let' {
           let f = .fnRest('fn')
@@ -4896,7 +4839,7 @@ extend Parser {
           ast.fail(
             .tok().pos,
             'expected `struct`, `union`, `enum`, `typealias`, `trait`, ' ++
-              '`extend`, `let`, `var` or `use`, found ' ++
+              '`extend`, `let`, `var`, `get`, `set` or `use`, found ' ++
               describe(.tok()) ++
               ': only the file being compiled has statements at its top',
           )
@@ -5004,7 +4947,8 @@ let makerLet = 'a constructor is declared with `let`: there is no value ' ++
 let fnLet = 'a function of a type is declared with `let`: only ' ++
   '`var .name(...)`, which changes the value it is called on, is declared ' ++
   'with `var`'
-let staticLet = 'a property of the type is declared with `let`'
+let noTypeSet = 'a trait asks for no `set` of the type\'s own: `get ' ++
+  '::name:Type` is what it can ask for'
 
 let isBlock(e:ast.Expr):Bool {
   match e.node {
@@ -5049,6 +4993,7 @@ export let parse(
     table: operatorTable(operators ++ [declarations(toks)]),
   }
   parser.run()
+  parser.pairOutside()
   parser.program
 }
 

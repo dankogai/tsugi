@@ -4,7 +4,7 @@ infix operator <+>: AdditionPrecedence
 prefix operator ~~
 
 trait Monoid {
-  let ::empty:Self
+  get ::empty:Self
   let .combine(y:Self):Self
 }
 
@@ -14,21 +14,21 @@ extend Monoid {
 }
 
 extend I64:Monoid {
-  let ::empty = 0
+  get ::empty { 0 }
   let .combine(y:I64):I64 { self + y }
 }
 
 struct Name { .s:Bytes }
 
 extend Name:Monoid {
-  let ::empty = Name('')
+  get ::empty { Name('') }
   let .combine(y:Name):Name { Name(.s ++ y.s) }
 }
 
 struct Max { .n:I64 }
 
 extend Max:Monoid {
-  let ::empty = Max(I64::min)
+  get ::empty { Max(I64::min) }
   let .combine(y:Max):Max { if y.n > .n { y } else { self } }
   // A type's own function is used in place of the one given, but not
   // where the type is known only as a type parameter.

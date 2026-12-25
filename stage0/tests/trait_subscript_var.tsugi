@@ -1,46 +1,39 @@
 // A trait asks for a subscript that is assigned to as well.
 trait Cells<E> {
-  let .size:I64
-  var ([i:I64]):E
+  get .size:I64
+  get ([i:I64]):E
+  set ([i:I64])=v:E
 }
 
 struct Row { .cells:[F64] }
 // Given in the extension for the trait.
 extend Row:Cells<F64> {
-  let .size:I64 { .cells.count }
-  var ([i:I64]):F64 {
-    get { .cells[i] }
-    set { .cells[i] = newValue }
-  }
+  get .size:I64 { .cells.count }
+  get ([i:I64]):F64 { .cells[i] }
+  set ([i:I64])=v:F64 { .cells[i] = v }
 }
 
 // One the type already has is taken as it is.
 struct Ring { .items:[Bytes] }
 extend Ring {
-  let .size:I64 { .items.count }
-  var ([at:Int64]):Bytes {
-    get { .items[at % .items.count] }
-    set { .items[at % .items.count] = newValue }
-  }
+  get .size:I64 { .items.count }
+  get ([at:Int64]):Bytes { .items[at % .items.count] }
+  set ([at:Int64])=v:Bytes { .items[at % .items.count] = v }
 }
 extend Ring:Cells<Bytes> {}
 
 // A generic type, and a union, whose `set` gives `self` another value.
 struct Pair<T> { .a:T, .b:T }
 extend Pair<T>:Cells<T> {
-  let .size:I64 { 2 }
-  var ([i:I64]):T {
-    get { if i == 0 { .a } else { .b } }
-    set { if i == 0 { .a = newValue } else { .b = newValue } }
-  }
+  get .size:I64 { 2 }
+  get ([i:I64]):T { if i == 0 { .a } else { .b } }
+  set ([i:I64])=v:T { if i == 0 { .a = v } else { .b = v } }
 }
 union Slot { .empty, .full(I64) }
 extend Slot:Cells<I64> {
-  let .size:I64 { 1 }
-  var ([i:I64]):I64 {
-    get { match self { .empty => 0, .full(n) => n } }
-    set { self = .full(newValue) }
-  }
+  get .size:I64 { 1 }
+  get ([i:I64]):I64 { match self { .empty => 0, .full(n) => n } }
+  set ([i:I64])=v:I64 { self = .full(v) }
 }
 
 let fill<E, S:Cells<E>>(var xs:S, with:E) {
@@ -56,37 +49,33 @@ let double(var n:I64) { n *= 2 }
 let doubled<S:Cells<I64>>(var xs:S, i:I64) { double(var xs[i]) }
 
 // A trait that only reads is met by the same subscripts.
-trait Indexed<E> { let ([i:I64]):E }
+trait Indexed<E> { get ([i:I64]):E }
 extend Row:Indexed<F64> {}
 let first<E, S:Indexed<E>>(xs:S):E { xs[0] }
 
 // The extension of a trait assigns through the subscript, and a trait
 // that refines it has the `set` too.
-trait Tally { let .size:I64; var ([i:I64]):I64 }
+trait Tally { get .size:I64; get ([i:I64]):I64; set ([i:I64])=v:I64 }
 extend Tally {
   var .clear() { for i in 0 ..< .size { self[i] = 0 } }
   var .scale(by:I64) { for i in 0 ..< .size { self[i] *= by } }
 }
 struct Board { .width:I64, .cells:[I64] }
 extend Board:Tally {
-  let .size:I64 { .cells.count }
-  var ([i:I64]):I64 {
-    get { .cells[i] }
-    set { .cells[i] = newValue }
-  }
+  get .size:I64 { .cells.count }
+  get ([i:I64]):I64 { .cells[i] }
+  set ([i:I64])=v:I64 { .cells[i] = v }
 }
-trait Grid: Tally { let .width:I64 }
+trait Grid: Tally { get .width:I64 }
 extend Board:Grid {}
 let mark<G:Grid>(var g:G, x:I64, y:I64) { g[y * g.width + x] = 1 }
 
 // A subscript of a subscript, both through traits.
 struct Table { .rows:[Pair<I64>] }
 extend Table:Cells<Pair<I64>> {
-  let .size:I64 { .rows.count }
-  var ([i:I64]):Pair<I64> {
-    get { .rows[i] }
-    set { .rows[i] = newValue }
-  }
+  get .size:I64 { .rows.count }
+  get ([i:I64]):Pair<I64> { .rows[i] }
+  set ([i:I64])=v:Pair<I64> { .rows[i] = v }
 }
 let put<R:Cells<I64>, T:Cells<R>>(var t:T, i:I64, j:I64, v:I64) {
   t[i][j] = v
@@ -95,10 +84,8 @@ let put<R:Cells<I64>, T:Cells<R>>(var t:T, i:I64, j:I64, v:I64) {
 // A subscript the trait only reads may have a `set` in its extension.
 struct Line { .cells:[I64] }
 extend Line:Indexed<I64> {
-  var ([i:I64]):I64 {
-    get { .cells[i] }
-    set { .cells[i] = newValue }
-  }
+  get ([i:I64]):I64 { .cells[i] }
+  set ([i:I64])=v:I64 { .cells[i] = v }
 }
 
 let main() {

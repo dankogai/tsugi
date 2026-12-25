@@ -1,0 +1,1 @@
+err_property_get_called.tsugi:2:12: error: `get` is of a property, which is read without `()`: a function is declared with `let`, or with `var` if it changes its value

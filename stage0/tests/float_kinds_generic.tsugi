@@ -40,13 +40,13 @@ extend Own:ElementaryFunctions {
 }
 extend Own:FloatingPoint {
   let .unaryMinus():Own { Own(x: -.x) }
-  let ::nan = Own(x: F64::nan)
-  let ::infinity = Own(x: F64::infinity)
-  let ::pi = Own(x: F64::pi)
-  let ::greatestFiniteMagnitude = Own(x: F64::greatestFiniteMagnitude)
-  let ::leastNormalMagnitude = Own(x: F64::leastNormalMagnitude)
-  let ::leastNonzeroMagnitude = Own(x: F64::leastNonzeroMagnitude)
-  let ::ulpOfOne = Own(x: F64::ulpOfOne)
+  get ::nan { Own(x: F64::nan) }
+  get ::infinity { Own(x: F64::infinity) }
+  get ::pi { Own(x: F64::pi) }
+  get ::greatestFiniteMagnitude { Own(x: F64::greatestFiniteMagnitude) }
+  get ::leastNormalMagnitude { Own(x: F64::leastNormalMagnitude) }
+  get ::leastNonzeroMagnitude { Own(x: F64::leastNonzeroMagnitude) }
+  get ::ulpOfOne { Own(x: F64::ulpOfOne) }
   let .ceil():Own { Own(x: ceil(.x)) }
   let .floor():Own { Own(x: floor(.x)) }
   let .trunc():Own { Own(x: trunc(.x)) }
@@ -63,9 +63,9 @@ extend Own:FloatingPoint {
   let ::log2(a:Own):Own { Own(x: F64::log2(a.x)) }
   let ::sign(a:Own):Own { Own(x: F64::sign(a.x)) }
   let ::random(from:Own, to:Own, using:Random):Own { from }
-  let .f64:F64 { .x }
+  get .f64:F64 { .x }
   let ::fromF64(x:F64):Own { Own(x: x) }
-  let .hex:Text { .x.hex }
+  get .hex:Text { .x.hex }
 }
 
 let main() {

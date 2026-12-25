@@ -1,7 +1,0 @@
-struct P { .x:I64 }
-extend P {
-  let .twice:I64 { .x * 2 }
-  let ::two:I64 { 2 }
-}
-extend P { var ::k:I64 { get { 1 } } }
-let main() {}

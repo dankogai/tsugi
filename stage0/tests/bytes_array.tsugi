@@ -2,7 +2,7 @@
 // is a value of its own.
 trait Grows { var .push(x:Byte) }
 extend Bytes:Grows {}
-trait Cells<E> { var ([i:I64]):E }
+trait Cells<E> { get ([i:I64]):E; set ([i:I64])=v:E }
 extend Bytes:Cells<Byte> {}
 let grow<T:Grows>(var x:T) { x.push('!') }
 let first<T:Cells<Byte>>(var x:T) { x[0] = 'J' }

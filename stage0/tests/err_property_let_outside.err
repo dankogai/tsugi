@@ -1,0 +1,1 @@
+err_property_let_outside.tsugi:2:1: error: a property is declared with `get`: `get P<T>.pair:(T, T) { ... }`

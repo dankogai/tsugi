@@ -54,7 +54,7 @@ say("13: ", forward.count, " ", forward == backward, " ",
 
 // Keys whose hashes are alike are kept in lists past the last level.
 struct Poor { .n:I64 }
-extend Poor:Hashable { let .hashValue:I64 { .n % 3 } }
+extend Poor:Hashable { get .hashValue:I64 { .n % 3 } }
 var poor = HashTrieDict<Poor, I64>()
 for i in 0 ..< 30 { poor.set(Poor(i), i) }
 for i in 0 ..< 10 { poor.remove(Poor(i * 3)) }

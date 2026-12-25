@@ -323,7 +323,7 @@ let main() {
 
 ```ts
 trait Collection<Element>: Sequence<Element> {
-  let .count:I64
+  get .count:I64
   let .at(i:I64):Element?
 }
 ```

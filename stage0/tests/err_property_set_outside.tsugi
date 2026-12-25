@@ -1,0 +1,3 @@
+struct P { .x:I64 }
+get P.a:I64 { .x }
+set P.b=v:I64 { .x = v }

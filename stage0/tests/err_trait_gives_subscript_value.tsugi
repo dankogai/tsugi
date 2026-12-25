@@ -3,10 +3,8 @@ trait Stored<E> {
   var .put(i:I64, x:E)
 }
 extend Stored {
-  var ([i:I64]):E {
-    get { .at(i) }
-    set { .put(i, newValue) }
-  }
+  get ([i:I64]):E { .at(i) }
+  set ([i:I64])=v:E { .put(i, v) }
 }
 struct Row { .cells:[F64] }
 extend Row:Stored<F64> {

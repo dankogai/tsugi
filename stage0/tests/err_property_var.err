@@ -1,0 +1,1 @@
+err_property_var.tsugi:3:3: error: a property is declared with `get`, and with `set` if it is assigned to: `get .size:I64 { ... }` and `set .size=value:I64 { ... }`

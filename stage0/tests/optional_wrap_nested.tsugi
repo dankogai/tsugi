@@ -31,7 +31,7 @@ let gone(n:I64):I64?? { if n > 0 { return half(n) } else { nil } }
 struct Box { .n:I64 }
 
 extend Box {
-  let .big:I64? { if .n > 9 { .n } else { nil } }
+  get .big:I64? { if .n > 9 { .n } else { nil } }
   let .way():I64?? { if .n > 9 { .big } else { nil } }
 }
 

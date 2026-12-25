@@ -4,11 +4,12 @@ struct Inner { .xs:[I64], .n:I64 }
 struct Outer { .in:Inner?, .tag:Bytes, .m:[Bytes:Inner] }
 extend Outer {
   var .grow(by:I64) { .in!.xs.push(by); .in?.n += by; .m['k']?.xs.push(by) }
-  let .size:I64 { .in?.xs.count ?? 0 }
+  get .size:I64 { .in?.xs.count ?? 0 }
 }
 extend Inner {
   var .add(x:I64):I64 { .xs.push(x); .n += 1; .n }
-  var .twice:I64 { get { .n * 2 } set { .n = newValue / 2 } }
+  get .twice:I64 { .n * 2 }
+  set .twice=v:I64 { .n = v / 2 }
 }
 let make():Outer { Outer(.some(Inner([1], 0)), 't', ['k': Inner([], 0)]) }
 var top:Outer? = .some(make())

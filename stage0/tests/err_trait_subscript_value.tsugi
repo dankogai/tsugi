@@ -1,3 +1,3 @@
-trait Cells<E> { var ([i:I64]):E }
+trait Cells<E> { get ([i:I64]):E; set ([i:I64])=v:E }
 let put<S:Cells<I64>>(var xs:S) { xs[0] = 'a' }
 let main() {}

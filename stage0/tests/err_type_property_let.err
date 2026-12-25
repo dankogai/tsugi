@@ -1,0 +1,1 @@
+err_type_property_let.tsugi:2:12: error: a property is declared with `get`: `get ::k:I64 { ... }`

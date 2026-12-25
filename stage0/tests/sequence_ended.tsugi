@@ -17,7 +17,7 @@ extend Bag:Sequence<I64> {
 }
 
 extend Bag {
-  let .last:Bytes { 'mine' }
+  get .last:Bytes { 'mine' }
   let .isEmpty():I64 { 7 }
 }
 

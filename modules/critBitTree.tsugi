@@ -33,7 +33,7 @@
 // no bit of them differs.
 export trait CritBitKey: Equatable {
   // How many bits it has. Past them every bit is 0.
-  let .critBitCount:I64
+  get .critBitCount:I64
   // The bit at the place `at`, from 0.
   let .critBit(at:I64):Bool
   // The first place where its bits and those of `b` differ, or `nil` where
@@ -98,55 +98,55 @@ let floatBits(x:F64):I64 {
 }
 
 extend I64:CritBitKey {
-  let .critBitCount:I64 { 64 }
+  get .critBitCount:I64 { 64 }
   let .critBit(at:I64):Bool { bitOf(signedBits(self), at) }
   let .firstDifferingBit(b:I64):I64? { differingBit(self, b) }
 }
 
 extend I32:CritBitKey {
-  let .critBitCount:I64 { 64 }
+  get .critBitCount:I64 { 64 }
   let .critBit(at:I64):Bool { bitOf(signedBits(I64(self)), at) }
   let .firstDifferingBit(b:I32):I64? { differingBit(I64(self), I64(b)) }
 }
 
 extend I16:CritBitKey {
-  let .critBitCount:I64 { 64 }
+  get .critBitCount:I64 { 64 }
   let .critBit(at:I64):Bool { bitOf(signedBits(I64(self)), at) }
   let .firstDifferingBit(b:I16):I64? { differingBit(I64(self), I64(b)) }
 }
 
 extend I8:CritBitKey {
-  let .critBitCount:I64 { 64 }
+  get .critBitCount:I64 { 64 }
   let .critBit(at:I64):Bool { bitOf(signedBits(I64(self)), at) }
   let .firstDifferingBit(b:I8):I64? { differingBit(I64(self), I64(b)) }
 }
 
 extend U64:CritBitKey {
-  let .critBitCount:I64 { 64 }
+  get .critBitCount:I64 { 64 }
   let .critBit(at:I64):Bool { bitOf(.i64, at) }
   let .firstDifferingBit(b:U64):I64? { differingBit(.i64, b.i64) }
 }
 
 extend U32:CritBitKey {
-  let .critBitCount:I64 { 64 }
+  get .critBitCount:I64 { 64 }
   let .critBit(at:I64):Bool { bitOf(.i64, at) }
   let .firstDifferingBit(b:U32):I64? { differingBit(.i64, b.i64) }
 }
 
 extend U16:CritBitKey {
-  let .critBitCount:I64 { 64 }
+  get .critBitCount:I64 { 64 }
   let .critBit(at:I64):Bool { bitOf(.i64, at) }
   let .firstDifferingBit(b:U16):I64? { differingBit(.i64, b.i64) }
 }
 
 extend U8:CritBitKey {
-  let .critBitCount:I64 { 64 }
+  get .critBitCount:I64 { 64 }
   let .critBit(at:I64):Bool { bitOf(.i64, at) }
   let .firstDifferingBit(b:U8):I64? { differingBit(.i64, b.i64) }
 }
 
 extend F64:CritBitKey {
-  let .critBitCount:I64 { 64 }
+  get .critBitCount:I64 { 64 }
   let .critBit(at:I64):Bool { bitOf(floatBits(self), at) }
   let .firstDifferingBit(b:F64):I64? {
     differingBit(floatBits(self), floatBits(b))
@@ -154,7 +154,7 @@ extend F64:CritBitKey {
 }
 
 extend F32:CritBitKey {
-  let .critBitCount:I64 { 64 }
+  get .critBitCount:I64 { 64 }
   let .critBit(at:I64):Bool { bitOf(floatBits(F64(self)), at) }
   let .firstDifferingBit(b:F32):I64? {
     differingBit(floatBits(F64(self)), floatBits(F64(b)))
@@ -162,7 +162,7 @@ extend F32:CritBitKey {
 }
 
 extend Bool:CritBitKey {
-  let .critBitCount:I64 { 1 }
+  get .critBitCount:I64 { 1 }
   let .critBit(at:I64):Bool { at == 0 && self }
   let .firstDifferingBit(b:Bool):I64? { if self == b { nil } else { .some(0) } }
 }
@@ -189,7 +189,7 @@ let bytesDifferingBit(a:Bytes, b:Bytes):I64? {
 }
 
 extend Bytes:CritBitKey {
-  let .critBitCount:I64 { .count * 9 }
+  get .critBitCount:I64 { .count * 9 }
   let .critBit(at:I64):Bool { bytesBit(self, at) }
   let .firstDifferingBit(b:Bytes):I64? { bytesDifferingBit(self, b) }
 }
@@ -197,7 +197,7 @@ extend Bytes:CritBitKey {
 // A Text has the bits of its UTF-8, so its order is that of the code
 // points.
 extend Text:CritBitKey {
-  let .critBitCount:I64 { .bytes.count * 9 }
+  get .critBitCount:I64 { .bytes.count * 9 }
   let .critBit(at:I64):Bool { bytesBit(.bytes, at) }
   let .firstDifferingBit(b:Text):I64? { bytesDifferingBit(.bytes, b.bytes) }
 }
@@ -394,24 +394,22 @@ export extend CBTDict<K:CritBitKey, V> {
   }
 
   // How many keys it has.
-  let .count:I64 { cbtCount(.root) }
-  let .isEmpty:Bool { cbtCount(.root) == 0 }
+  get .count:I64 { cbtCount(.root) }
+  get .isEmpty:Bool { cbtCount(.root) == 0 }
 
   // `t[k]`, `.some(v)` or `nil`; `t[k] = v` sets it, and `t[k] = nil` takes
   // the key out.
-  var ([k:K]):V? {
-    get {
-      if let .leaf(key, v) = cbtNearest(.root, k) {
-        if key.firstDifferingBit(k) == nil { return .some(v) }
-      }
-      nil
+  get ([k:K]):V? {
+    if let .leaf(key, v) = cbtNearest(.root, k) {
+      if key.firstDifferingBit(k) == nil { return .some(v) }
     }
-    set {
-      if let v = newValue {
-        .set(k, v)
-      } else {
-        .remove(k)
-      }
+    nil
+  }
+  set ([k:K])=value:V? {
+    if let v = value {
+      .set(k, v)
+    } else {
+      .remove(k)
     }
   }
 
@@ -442,8 +440,8 @@ export extend CBTDict<K:CritBitKey, V> {
   }
 
   // The entry of the least key and that of the greatest.
-  let .first:(key:K, value:V)? { cbtFirst(.root, false) }
-  let .last:(key:K, value:V)? { cbtFirst(.root, true) }
+  get .first:(key:K, value:V)? { cbtFirst(.root, false) }
+  get .last:(key:K, value:V)? { cbtFirst(.root, true) }
 
   // The entries whose keys begin with `p`, which share the nodes of this
   // one: `t.withPrefix("ap")` of Text keys.
@@ -533,8 +531,8 @@ export extend CBTSet<T:CritBitKey> {
     s
   }
 
-  let .count:I64 { .dict.count }
-  let .isEmpty:Bool { .dict.isEmpty }
+  get .count:I64 { .dict.count }
+  get .isEmpty:Bool { .dict.isEmpty }
   let .has(x:T):Bool { .dict.has(x) }
   // Puts `x` in, if it is not there.
   var .push(x:T) { .dict.set(x, ()) }
@@ -562,8 +560,8 @@ export extend CBTSet<T:CritBitKey> {
     x
   }
 
-  let .first:T? { .dict.first?.key }
-  let .last:T? { .dict.last?.key }
+  get .first:T? { .dict.first?.key }
+  get .last:T? { .dict.last?.key }
   let .withPrefix(p:T):CBTSet<T> { CBTSet(.dict.withPrefix(p)) }
 
   let .union(t:CBTSet<T>):CBTSet<T> {
@@ -622,7 +620,7 @@ extend CBTSet<T:CritBitKey>:Equatable {
 }
 
 extend CBTSet<T:CritBitKey + Hashable>:Hashable {
-  let .hashValue:I64 { setOf(self).hashValue }
+  get .hashValue:I64 { setOf(self).hashValue }
 }
 
 extend CBTSet<T:CritBitKey + Textable>:Textable {
@@ -660,7 +658,7 @@ export extend CBADict<K:CritBitKey, V> {
     t
   }
 
-  let .isEmpty:Bool { .count == 0 }
+  get .isEmpty:Bool { .count == 0 }
 
   // The slot that the bits of `k` lead to; there is a key.
   let .nearest(k:K):I64 {
@@ -678,17 +676,15 @@ export extend CBADict<K:CritBitKey, V> {
     if .slotKeys[i].firstDifferingBit(k) == nil { i } else { -1 }
   }
 
-  var ([k:K]):V? {
-    get {
-      let i = .slot(k)
-      if i < 0 { nil } else { .some(.slotValues[i]) }
-    }
-    set {
-      if let v = newValue {
-        .set(k, v)
-      } else {
-        .remove(k)
-      }
+  get ([k:K]):V? {
+    let i = .slot(k)
+    if i < 0 { nil } else { .some(.slotValues[i]) }
+  }
+  set ([k:K])=value:V? {
+    if let v = value {
+      .set(k, v)
+    } else {
+      .remove(k)
     }
   }
 
@@ -828,8 +824,8 @@ export extend CBADict<K:CritBitKey, V> {
   }
 
   // The entry of the least key and that of the greatest.
-  let .first:(key:K, value:V)? { .end(false) }
-  let .last:(key:K, value:V)? { .end(true) }
+  get .first:(key:K, value:V)? { .end(false) }
+  get .last:(key:K, value:V)? { .end(true) }
   let .end(last:Bool):(key:K, value:V)? {
     if .count == 0 { return nil }
     let i = .edge(.root, last)
@@ -1000,8 +996,8 @@ export extend CBASet<T:CritBitKey> {
     s
   }
 
-  let .count:I64 { .dict.count }
-  let .isEmpty:Bool { .dict.isEmpty }
+  get .count:I64 { .dict.count }
+  get .isEmpty:Bool { .dict.isEmpty }
   let .has(x:T):Bool { .dict.has(x) }
   var .push(x:T) { .dict.set(x, ()) }
   var .insert(x:T) { .dict.set(x, ()) }
@@ -1028,8 +1024,8 @@ export extend CBASet<T:CritBitKey> {
     x
   }
 
-  let .first:T? { .dict.first?.key }
-  let .last:T? { .dict.last?.key }
+  get .first:T? { .dict.first?.key }
+  get .last:T? { .dict.last?.key }
   let .withPrefix(p:T):CBASet<T> { CBASet(.dict.withPrefix(p)) }
   let .insertionOrder():[T] { .dict.insertionOrder().map { $0.key } }
 
@@ -1077,7 +1073,7 @@ extend CBASet<T:CritBitKey>:Equatable {
 }
 
 extend CBASet<T:CritBitKey + Hashable>:Hashable {
-  let .hashValue:I64 { setOf(self).hashValue }
+  get .hashValue:I64 { setOf(self).hashValue }
 }
 
 extend CBASet<T:CritBitKey + Textable>:Textable {

@@ -1,0 +1,1 @@
+err_property_set_twice.tsugi:5:8: error: `P` already has a `set` of `a`

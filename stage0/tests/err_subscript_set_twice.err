@@ -1,0 +1,1 @@
+err_subscript_set_twice.tsugi:5:7: error: `Stack` already has a `set` of `[I64]`

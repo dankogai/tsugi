@@ -1,6 +1,6 @@
 // An `enum` that a program gives an `all` or a `parse` keeps it.
 trait Listed {
-  let ::all:[Self]
+  get ::all:[Self]
 }
 
 enum A { .x, .y }
@@ -14,7 +14,7 @@ extend B {
 
 enum D { .x, .y }
 extend D {
-  let .all:I64 { 4 }
+  get .all:I64 { 4 }
 }
 
 let main() {

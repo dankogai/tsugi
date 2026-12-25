@@ -38,19 +38,19 @@ extend BigInt {
 
   // The number in an Int64, wrapping around where it does not fit: its
   // lowest 64 bits in two's complement.
-  let .i64:I64 { jsToI64(self) }
+  get .i64:I64 { jsToI64(self) }
 
   // The nearest Float64, the even one of two as near, and an infinity
   // past the greatest: what `F64(x)` is.
-  let .f64:F64 { jsToF64(self) }
+  get .f64:F64 { jsToF64(self) }
 
-  let .isZero:Bool { jsSign(self) == 0 }
+  get .isZero:Bool { jsSign(self) == 0 }
 
   // -1, 0 or 1.
-  let .signum:I64 { jsSign(self) }
+  get .signum:I64 { jsSign(self) }
 
   // How many bits the size of the number takes: 0 for 0.
-  let .bitWidth:I64 { jsBits(self) }
+  get .bitWidth:I64 { jsBits(self) }
 
   // The remainder has the sign of the number divided, as with the other
   // integers. A division by zero traps on the way back from the host.
@@ -160,5 +160,5 @@ extend BigInt:Comparable {
 }
 extend BigInt:Hashable {
   // The same number as bigint.tsugi makes of it.
-  let .hashValue:I64 { jsHash(self) }
+  get .hashValue:I64 { jsHash(self) }
 }

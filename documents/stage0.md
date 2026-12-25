@@ -497,22 +497,25 @@ One that a trait asks for is `Trait::(x:y:)`, and `makersOf` finds it by the
 bounds of a type parameter. Where the fields of a struct keep the promise, the
 checker writes a hidden function that fills them, `Type%Trait::(x:y:)`.
 
-A property, `let .name:Type { body }`, is a function of `self` marked as one, and
-reading `value.name` is rewritten into a call of it. A `var` property's
-`set` is a second function, `name=`, of `self` and `newValue`, and
-`value.name = x` is rewritten into a call of that.
+A property, `get .name:Type { body }`, is a function of `self` marked as one,
+and reading `value.name` is rewritten into a call of it. Its `set` is a second
+function, `name=`, of `self` and what it names the value, and
+`value.name = x` is rewritten into a call of that. `paired` of the parser
+stops at a `set` with no `get` beside it; those written outside an `extend`
+are put into one extension by `pairOutside`, and the checker compares their
+types.
 
-**Subscripts.** `let ([i:Int64]):T { body }` is a function of `self` and
+**Subscripts.** `get ([i:Int64]):T { body }` is a function of `self` and
 `i` under the name `[Int64]`, the type as it is written between the
 brackets (with `<`, `>` and `|` for the parentheses and commas of a tuple
 or a function, which the assembler would not take in a name). `value[i]`
 of a type that is not a `Text`, an array or a map is looked up
 among the subscripts its type has: the only one, or the one whose
 parameter has the type of `i`, compared by its head alone; and the index
-is rewritten into a call of it. The `set` of a `var` subscript is a
+is rewritten into a call of it. The `set` of a subscript is a
 second function, `[Int64]=`, which is not one of `self`: it belongs to
 the type and takes the value as a first parameter declared `var`, named
-`self`, then `i` and `newValue`. So `self` can be assigned to in it,
+`self`, then `i` and the new value. So `self` can be assigned to in it,
 which a function called on a value does not allow, and `value[i] = x` is
 rewritten into `Type::[Int64]=(var value, i, x)`, as `m[k] = v` of a map
 is into `mapSet(var m, k, v)`. Where `value` is itself a field, an

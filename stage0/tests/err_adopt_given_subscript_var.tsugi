@@ -10,8 +10,9 @@ extend Row:Stored<F64> {
   var .put(i:I64, x:F64) { .cells[i] = x }
 }
 extend Stored {
-  var ([i:I64]):E { get { .at(i) } set { .put(i, newValue) } }
+  get ([i:I64]):E { .at(i) }
+  set ([i:I64])=v:E { .put(i, v) }
 }
-trait Cells { var ([i:I64]):I64 }
+trait Cells { get ([i:I64]):I64; set ([i:I64])=v:I64 }
 extend Row:Cells {}
 let main() {}

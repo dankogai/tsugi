@@ -49,8 +49,8 @@ extend Fixed {
     for _ in 0 ..< places { scale *= 10.0 }
     Fixed(I64((x * scale).round()), places)
   }
-  let .f64:F64 { F64(.units.toText().bytes ++ 'e-' ++ .places.toText().bytes) }
-  let .whole:I64 { I64(.f64) }
+  get .f64:F64 { F64(.units.toText().bytes ++ 'e-' ++ .places.toText().bytes) }
+  get .whole:I64 { I64(.f64) }
 }
 extend Fixed:Textable {
   let .toText():Text {

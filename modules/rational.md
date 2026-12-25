@@ -63,7 +63,8 @@ and of a `BigRat`:
   what it is without its fraction, `r.whole`.
 - What `BigRat(x)` takes is a `RealNumber`, the trait of the module that asks for
   `x.bigRat`. Every integer and float has it, so `0.5.bigRat` is `(1n/2n)`, and
-  a program's type can: `extend Money:RealNumber { let .bigRat:BigRat { ... } }`.
+  a program's type can:
+  `extend Money:RealNumber { get .bigRat:BigRat { ... } }`.
 - `BigRat(text: s)` is nan where `s` writes no number, and
   `BigRat::parse(s)` is `nil`. So it is with more than 100,000 zeros,
   `1e100001`, which would be a number of that many digits.

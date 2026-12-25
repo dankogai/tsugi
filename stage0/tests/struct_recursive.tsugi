@@ -5,7 +5,7 @@ recursive struct Tree { .value:I64, .kids:[Tree] = [] }
 recursive struct Entry { .name:Bytes, .next:Entry?, .more:[Bytes:Entry] = [:] }
 
 extend Tree {
-  let .total:I64 {
+  get .total:I64 {
     var n = .value
     for k in .kids { n += k.total }
     n

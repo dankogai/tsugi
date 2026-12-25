@@ -1,1 +1,1 @@
-err_property_notype.tsugi:2:24: error: expected `:`, found `{`
+err_property_notype.tsugi:2:24: error: expected `:` and a type, as in `get .double:T`, found `{`

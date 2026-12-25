@@ -1,0 +1,7 @@
+struct Stack { .items:[I64] }
+extend Stack {
+  var ([i:I64]):I64 {
+    get { .items[i] }
+    set { .items[i] = newValue }
+  }
+}

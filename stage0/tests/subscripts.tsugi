@@ -1,57 +1,51 @@
-// `let ([i:Int64]):T { ... }` in an `extend` is what `value[i]` is, and
-// `var ([i:Int64]):T { get { ... } set { ... } }` what `value[i] = x`
-// does as well. A type may have several, told apart by what they take.
+// `get ([i:Int64]):T { ... }` in an `extend` is what `value[i]` is, and
+// `set ([i:Int64])=v:T { ... }` what `value[i] = x` does. A type may have
+// several, told apart by what they take.
 struct Grid { .w:I64, .cells:[I64] }
 
 extend Grid {
-  var ([i:I64]):I64 {
-    get { .cells[i] }
-    set { .cells[i] = newValue }
-  }
-  var ([at:(I64, I64)]):I64 {
-    get { .cells[at.1 * .w + at.0] }
-    set { .cells[at.1 * .w + at.0] = newValue }
-  }
+  get ([i:I64]):I64 { .cells[i] }
+  set ([i:I64])=v:I64 { .cells[i] = v }
+  get ([at:(I64, I64)]):I64 { .cells[at.1 * .w + at.0] }
+  set ([at:(I64, I64)])=v:I64 { .cells[at.1 * .w + at.0] = v }
   // `set` may give the variable another value altogether.
-  var ([name:Bytes]):I64 {
-    get { if name == 'first' { .cells[0] } else { .cells[.cells.count - 1] } }
-    set {
-      if name == 'first' {
-        .cells[0] = newValue
-      } else {
-        self = Grid(1, [newValue])
-      }
+  get ([name:Bytes]):I64 {
+    if name == 'first' { .cells[0] } else { .cells[.cells.count - 1] }
+  }
+  set ([name:Bytes])=v:I64 {
+    if name == 'first' {
+      .cells[0] = v
+    } else {
+      self = Grid(1, [v])
     }
   }
   // Declared `let`, it is only read.
-  let ([pick:(I64):Bool]):[I64] { .cells.filter(pick) }
-  let ([key:I64?]):I64 = key ?? -1
+  get ([pick:(I64):Bool]):[I64] { .cells.filter(pick) }
+  get ([key:I64?]):I64 { key ?? -1 }
 }
 
 // A union is a value: its `set` gives the variable a new one.
 recursive union Tree { .leaf(I64), .node([Tree]), nil }
 
 extend Tree {
-  var ([i:I64]):Tree {
-    get {
-      match self {
-        .node(kids) => if i < kids.count { kids[i] } else { nil },
-        _ => nil,
-      }
-    }
-    set {
-      match self {
-        .node(kids) => {
-          var now = kids.sliced(0, kids.count)
-          while now.count <= i { now.push(nil) }
-          now[i] = newValue
-          self = .node(now)
-        }
-        _ => { self = .node([newValue]) }
-      }
+  get ([i:I64]):Tree {
+    match self {
+      .node(kids) => if i < kids.count { kids[i] } else { nil },
+      _ => nil,
     }
   }
-  let .n:I64 {
+  set ([i:I64])=v:Tree {
+    match self {
+      .node(kids) => {
+        var now = kids.sliced(0, kids.count)
+        while now.count <= i { now.push(nil) }
+        now[i] = v
+        self = .node(now)
+      }
+      _ => { self = .node([v]) }
+    }
+  }
+  get .n:I64 {
     match self {
       .leaf(n) => n,
       .node(kids) => kids.count,

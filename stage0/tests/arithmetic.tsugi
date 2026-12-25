@@ -23,9 +23,9 @@ extend Money:Numeric {
 }
 
 // A trait that refines Arithmetic has the arithmetic.
-trait Scalable: Arithmetic { let ::unit:Self }
-extend I64:Scalable { let ::unit:I64 = 1 }
-extend Money:Scalable { let ::unit = Money(100) }
+trait Scalable: Arithmetic { get ::unit:Self }
+extend I64:Scalable { get ::unit:I64 { 1 } }
+extend Money:Scalable { get ::unit { Money(100) } }
 let doubled<T:Scalable>(x:T):T { x * (T::unit + T::unit) }
 
 let half<T:FloatingPoint>(x:T, two:T):T { x / two }

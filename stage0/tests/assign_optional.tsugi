@@ -7,40 +7,36 @@ struct Point { .x:I64, .y:I64? }
 struct Table<V> { .keys:[Bytes], .values:[V] }
 
 extend Table<V> {
-  var ([k:Bytes]):V? {
-    get {
-      for i in 0 ..< .keys.count {
-        if .keys[i] == k { return .some(.values[i]) }
-      }
-      nil
+  get ([k:Bytes]):V? {
+    for i in 0 ..< .keys.count {
+      if .keys[i] == k { return .some(.values[i]) }
     }
-    set {
-      var at = -1
-      for i in 0 ..< .keys.count {
-        if .keys[i] == k { at = i }
+    nil
+  }
+  set ([k:Bytes])=value:V? {
+    var at = -1
+    for i in 0 ..< .keys.count {
+      if .keys[i] == k { at = i }
+    }
+    if let v = value {
+      if at < 0 {
+        .keys.push(k)
+        .values.push(v)
+      } else {
+        .values[at] = v
       }
-      if let v = newValue {
-        if at < 0 {
-          .keys.push(k)
-          .values.push(v)
-        } else {
-          .values[at] = v
-        }
-      } else if at >= 0 {
-        .keys.splice(at, 1)
-        .values.splice(at, 1)
-      }
+    } else if at >= 0 {
+      .keys.splice(at, 1)
+      .values.splice(at, 1)
     }
   }
-  var .first:V? {
-    get { .values.count > 0 ? .values[0] : nil }
-    set { if let v = newValue { .values[0] = v } }
-  }
+  get .first:V? { .values.count > 0 ? .values[0] : nil }
+  set .first=value:V? { if let v = value { .values[0] = v } }
   // Inside the type, a `V` is put in `.some(...)` as well.
   var .put(k:Bytes, v:V) { self[k] = v }
 }
 
-trait Store<E> { var ([k:Bytes]):E? }
+trait Store<E> { get ([k:Bytes]):E?; set ([k:Bytes])=v:E? }
 
 extend Table<V>:Store<V> {}
 

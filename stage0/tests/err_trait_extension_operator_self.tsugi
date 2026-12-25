@@ -1,7 +1,7 @@
 infix operator <+>
 
 trait Zero {
-  let ::zero:Self
+  get ::zero:Self
 }
 
 extend Zero {

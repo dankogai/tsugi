@@ -1,44 +1,39 @@
-// `var .name: Type { get { ... } set { ... } }`: a property that can be
-// assigned to as well as read.
+// `get .name:Type { ... }` and `set .name=v:Type { ... }`: a property that
+// can be assigned to as well as read.
 struct Celsius { .degrees:F64 }
 
 extend Celsius {
-  var .fahrenheit:F64 {
-    get { .degrees * 1.8 + 32.0 }
-    set { .degrees = (newValue - 32.0) / 1.8 }
-  }
+  get .fahrenheit:F64 { .degrees * 1.8 + 32.0 }
+  set .fahrenheit=v:F64 { .degrees = (v - 32.0) / 1.8 }
 
   // Inside the type, `.name = value` sets it too.
   var .freeze() { .fahrenheit = 32.0 }
 }
 
 trait Sized {
-  var .size:I64
+  get .size:I64
+  set .size=v:I64
 }
 
 trait Seen {
-  let .seen:I64
+  get .seen:I64
 }
 
 struct Box { .w:I64, .log:[I64] }
 
 // `set` may come first.
 extend Box:Sized {
-  var .size:I64 {
-    set {
-      .log.push(newValue)
-      .w = newValue
-    }
-    get { .w }
+  get .size:I64 { .w }
+  set .size=v:I64 {
+    .log.push(v)
+    .w = v
   }
 }
 
 // A trait that only reads a property is content with one that has a `set`.
 extend Box:Seen {
-  var .seen:I64 {
-    get { .log.count }
-    set { .log = array(newValue, { i in i }) }
-  }
+  get .seen:I64 { .log.count }
+  set .seen=v:I64 { .log = array(v, { i in i }) }
 }
 
 let grow<T:Sized>(var x:T) {
@@ -51,10 +46,8 @@ let seen<T:Seen>(x:T):I64 { x.seen }
 struct Pair { .left:Box, .right:Box }
 
 extend Array<T> {
-  var .last:T {
-    get { self[.count - 1] }
-    set { self[.count - 1] = newValue }
-  }
+  get .last:T { self[.count - 1] }
+  set .last=v:T { self[.count - 1] = v }
 }
 
 let main() {

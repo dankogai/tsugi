@@ -324,8 +324,8 @@ let main() {
   declared with its type, an assignment, an argument, a returned value or
   what a function ends in, a field, an element of an array or a map, what
   a [link](Link.md) links to, and the `set` of a property or of a
-  [subscript](reference.md#subscripts). So a type whose subscript is
-  `var ([k:K]):V?` takes `t[k] = v` as a map does `m[k] = v`, and
+  [subscript](reference.md#subscripts). So a type with a
+  `set ([k:K])=v:V?` takes `t[k] = x` as a map does `m[k] = x`, and
   `t[k] = nil` gives its `set` a `nil`.
 - Where a `T??` is wanted a `T` is put in two, and a `T?` in one, beside a
   `nil` too: `if n > 0 { half(n) } else { nil }` is an `I64??` where one is

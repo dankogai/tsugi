@@ -3,12 +3,12 @@
 use stores
 
 trait Reads<E> {
-  let ([i:Int64]):E
+  get ([i:Int64]):E
 }
 
 struct Tape { .cells:[I64] }
 extend Tape:stores.Stored<I64> {
-  let .size:I64 { .cells.count }
+  get .size:I64 { .cells.count }
   let .at(i:I64):I64 { .cells[i] }
   var .put(i:I64, x:I64) { .cells[i] = x }
 }

@@ -1,1 +1,1 @@
-err_extend_trait_let.tsugi:2:20: error: `Z` has no function `n`
+err_extend_trait_let.tsugi:3:9: error: `Z` has no function `n`

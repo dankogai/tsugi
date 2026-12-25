@@ -4,8 +4,8 @@ use grids
 
 struct Squares { .n:I64 }
 extend Squares:grids.Cells {
-  let .count:I64 { .n }
-  let ([i:I64]):I64 { i * i }
+  get .count:I64 { .n }
+  get ([i:I64]):I64 { i * i }
 }
 extend grids.Evens:grids.Cells {}
 
@@ -14,10 +14,8 @@ let top<T:grids.Cells>(xs:T):I64 { xs[xs.count - 1] }
 // A type here with a `set` of its own is taken for the other trait.
 struct Box { .value:I64 }
 extend Box {
-  var ([i:I64]):I64 {
-    get { .value }
-    set { .value = newValue + i }
-  }
+  get ([i:I64]):I64 { .value }
+  set ([i:I64])=v:I64 { .value = v + i }
 }
 extend Box:grids.Slots {}
 let lower<T:grids.Slots>(var xs:T, i:I64) { xs[i] -= 1 }

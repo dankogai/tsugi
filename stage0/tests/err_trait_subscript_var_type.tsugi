@@ -1,9 +1,7 @@
-trait Cells<E> { var ([i:I64]):E }
+trait Cells<E> { get ([i:I64]):E; set ([i:I64])=v:E }
 struct Row { .cells:[F64] }
 extend Row:Cells<F64> {
-  var ([i:I64]):I64 {
-    get { 0 }
-    set {}
-  }
+  get ([i:I64]):I64 { 0 }
+  set ([i:I64])=v:I64 {}
 }
 let main() {}

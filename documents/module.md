@@ -224,8 +224,9 @@ its module ``, and so are `bank.note("x")` and `bank.notes`.
   file does not export, behind functions that it does.
 - `export extend Type { ... }` exports every function and variable in the
   block. In a block without it, `export let .name()` exports that one.
-  `export let Type.name()` and `export let Type::name = value` export the
-  one they declare.
+  `export let Type.name()`, `export let Type::name = value` and
+  `export get Type.name:T` export the one they declare. A property may
+  export its `get` and keep its `set`: another file then only reads it.
 - The functions a trait is given, in `extend Trait { ... }`, are exported
   as a type's are, by the block or one at a time.
 - An exported `var` can be assigned to by the files that use the module,

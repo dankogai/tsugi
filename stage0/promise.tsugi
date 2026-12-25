@@ -76,7 +76,7 @@ let promiseState<T>():PromiseState<T>^ {
 
 extend Promise<T> {
   // Whether it has its value.
-  let .isResolved:Bool { ._state^.resolved }
+  get .isResolved:Bool { ._state^.resolved }
 
   // Gives it its value, and has every function that waits for it run
   // later with that. A second value is dropped, as JavaScript's is.

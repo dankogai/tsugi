@@ -409,7 +409,7 @@ extend BigInt {
 
   // The number in an Int64, wrapping around where it does not fit: its
   // lowest 64 bits in two's complement.
-  let .i64:I64 {
+  get .i64:I64 {
     var size:U64 = 0
     if ._limbs.count > 0 { size = ._limbs[0] }
     if ._limbs.count > 1 { size = size | (._limbs[1] &<< 32) }
@@ -418,7 +418,7 @@ extend BigInt {
 
   // The nearest Float64, the even one of two as near, and an infinity
   // past the greatest: what `F64(x)` is.
-  let .f64:F64 {
+  get .f64:F64 {
     let n = bigBitLength(._limbs)
     var out = 0.0
     if n < 64 {
@@ -434,13 +434,13 @@ extend BigInt {
     if ._negative { 0.0 - out } else { out }
   }
 
-  let .isZero:Bool { ._limbs.count == 0 }
+  get .isZero:Bool { ._limbs.count == 0 }
 
   // -1, 0 or 1.
-  let .signum:I64 { if ._negative { -1 } else if .isZero { 0 } else { 1 } }
+  get .signum:I64 { if ._negative { -1 } else if .isZero { 0 } else { 1 } }
 
   // How many bits the size of the number takes: 0 for 0.
-  let .bitWidth:I64 { bigBitLength(._limbs) }
+  get .bitWidth:I64 { bigBitLength(._limbs) }
 
   // The remainder has the sign of the number divided, as with the other
   // integers.
@@ -563,7 +563,7 @@ extend BigInt:Comparable {
   }
 }
 extend BigInt:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = if ._negative { 1 } else { 0 }
     for limb in ._limbs { h = h &* 1000003 &+ limb.i64 }
     h

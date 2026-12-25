@@ -85,7 +85,7 @@ out, the least first.
 ```ts
 trait CritBitKey: Equatable {
   // How many bits it has; past them every bit is 0.
-  let .critBitCount:I64
+  get .critBitCount:I64
   // The bit at the place `at`, from 0, the most significant first.
   let .critBit(at:I64):Bool
   // The first place where its bits and those of `b` differ, or `nil`.
@@ -100,11 +100,11 @@ use { CBTSet, CritBitKey } from './modules/critBitTree.tsugi'
 struct Day { .month:I64, .day:I64 }
 
 extend Day {
-  let .bits:I64 { .month * 32 + .day }
+  get .bits:I64 { .month * 32 + .day }
 }
 
 extend Day:CritBitKey {
-  let .critBitCount:I64 { 64 }
+  get .critBitCount:I64 { 64 }
   let .critBit(at:I64):Bool { .bits.critBit(at) }
   let .firstDifferingBit(b:Day):I64? { .bits.firstDifferingBit(b.bits) }
 }

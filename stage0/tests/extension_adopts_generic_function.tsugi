@@ -38,7 +38,7 @@ let tagged<T:Tagged>(t:T):Bytes { t.tag(1) ++ ', ' ++ t.tag('one') }
 
 // What a trait's extension gives, counted for another trait.
 trait Named {
-  let .name:Bytes
+  get .name:Bytes
 }
 
 extend Named {
@@ -50,7 +50,7 @@ trait Labels {
 }
 
 extend Item:Named {
-  let .name:Bytes { 'an item' }
+  get .name:Bytes { 'an item' }
 }
 
 extend Item:Labels {}

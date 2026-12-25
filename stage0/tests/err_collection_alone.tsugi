@@ -1,5 +1,5 @@
 struct Ring<T> { .xs:[T] }
 extend Ring<T>:Collection<T> {
-  let .count:I64 { 5 }
+  get .count:I64 { 5 }
   let .at(i:I64):T? { .xs.at(i % .xs.count) }
 }

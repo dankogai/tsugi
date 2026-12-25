@@ -187,7 +187,7 @@ say("43: ", Complex(BigFloat(2)), ' ', Complex<BigFloat>(1), ' ',
 
 // A program's own number joins them by one property.
 struct Cents { .n:I64 }
-extend Cents:RealNumber { let .bigRat:BigRat { BigInt(.n).over(100) } }
+extend Cents:RealNumber { get .bigRat:BigRat { BigInt(.n).over(100) } }
 say("44: ", BigFloat(Cents(1250)), ' ', BigRat(Cents(1250)), ' ',
   Rational<I64>(Cents(5)), ' ', Complex<BigFloat>(Cents(25)))
 

@@ -18,5 +18,6 @@ export extend Sorted {
     Self { xs: xs.sorted(), seen: seen }
   }
   var .add(x:I64) { .xs = (.xs ++ [x]).sorted() }
-  var .least:I64 { get { .xs[0] } set { .add(newValue) } }
+  get .least:I64 { .xs[0] }
+  set .least=v:I64 { .add(v) }
 }

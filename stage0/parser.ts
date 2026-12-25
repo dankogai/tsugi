@@ -27,6 +27,7 @@ import {
   type Pos,
   type Program,
   qualify,
+  setsName,
   type Stmt,
   type TraitDecl,
   type TraitRef,
@@ -991,7 +992,8 @@ export function parse(
       "there is no `fn`: " + NO_FN,
     );
   }
-  const STATIC_LET = "a property of the type is declared with `let`";
+  const NO_TYPE_SET = "a trait asks for no `set` of the type's own: `get " +
+    "::name:Type` is what it can ask for";
   const MAKER_LET = "a constructor is declared with `let`: there is no " +
     "value yet that it could change";
   const FN_LET = "a function of a type is declared with `let`: only " +
@@ -1318,188 +1320,195 @@ export function parse(
     };
   }
 
-  // `let .name:Type { ... }` or `let .name:Type = value`: a property of
-  // every value of the type, worked out each time it is read. It is a
-  // function of `self` that is called without being written as a call.
-  //
-  // `var .name:Type { get { ... } set { ... } }` can be assigned to as
-  // well: `value.name = x` runs `set` with `x` as `newValue`. The setter
-  // is a second function, named `name=`.
-  function propDecl(settable: boolean, pos: Pos): FnDecl[] {
-    const self = selfParam(pos);
-    op(".");
-    const name = memberName("a property name");
-    op(":");
-    const ret = typeExpr();
-    const { body, setter } = accessors(settable, "property");
-    const made: FnDecl[] = [{
-      name: qualify(modName, name.text),
-      short: name.text,
-      mod,
-      pos: name.pos,
-      tparams: [],
-      params: [self],
-      ret,
-      body,
-      self: true,
-      prop: true,
-    }];
-    if (setter !== undefined) {
-      made.push({
-        name: qualify(modName, name.text + "="),
-        short: name.text + "=",
-        mod,
-        pos: name.pos,
-        tparams: [],
-        params: [
-          selfParam(pos, true),
-          { name: "newValue", pos: name.pos, ty: ret },
-        ],
-        body: setter,
-        self: true,
-      });
+  // What a property or a subscript is declared with, after its `get` or
+  // `set`: where it is, what it is named, whether it is of the type and
+  // not of a value, and of a subscript, what is in its `[]`.
+  //   get .name:Type            set .name=value:Type
+  //   get ::name:Type           set ::name=value:Type
+  //   get ([i:Int64]):Type      set ([i:Int64])=value:Type
+  // `ret` is the type, which a property of the type may leave out where
+  // `bare`: it is what the trait says. `value` is what `set` names what is
+  // assigned.
+  type Accessor = {
+    pos: Pos;
+    name: string;
+    typed: boolean;
+    key?: Param;
+    ret?: TypeExpr;
+    value?: Param;
+  };
+  function accessorHead(kw: Tok, bare: boolean): Accessor {
+    const sets = kw.text === "set";
+    let pos = toks[i].pos;
+    let name: string;
+    let typed = false;
+    let key: Param | undefined = undefined;
+    let shown: string;
+    if (atSubscript()) {
+      const from = i;
+      const s = subscriptKey();
+      key = { name: s.key.text, pos: s.key.pos, ty: s.ty };
+      name = s.text;
+      shown = written(from, i);
+    } else {
+      typed = !accept(".");
+      const colons = typed && accept("::");
+      const m = memberName("a property name");
+      pos = m.pos;
+      name = m.text;
+      shown = (!typed ? "." : colons ? "::" : "") + name;
+      if (at("op", "(") || at("op", "<")) {
+        fail(
+          kw.pos,
+          "`" + kw.text + "` is of a property, which is read without `()`: " +
+            "a function is declared with `let`, or with `var` if it changes " +
+            "its value",
+        );
+      }
     }
-    return made;
-  }
-
-  // `let ::name:Type { ... }`, or `var ::name:Type { get { ... } set { ...
-  // } }`: a property of the type itself, worked out each time it is read.
-  // It and its `set`, named `name=`, are functions of the type. Nothing is
-  // read if what is next is not one: `let ::name:Type = value`.
-  function typePropDecl(settable: boolean): FnDecl[] | undefined {
-    const from = i;
-    accept("::");
-    if (!at("eof") && toks[i + 1].k === "op" && toks[i + 1].text === ":") {
-      const name = memberName("a property name");
+    if (!sets) {
+      if (bare && typed && at("op", "{")) return { pos, name, typed, key };
+      if (!at("op", ":")) {
+        fail(
+          toks[i].pos,
+          "expected `:` and a type, as in `get " + shown + ":T`, found " +
+            describe(toks[i]),
+        );
+      }
       op(":");
-      const ret = typeExpr();
-      if (at("op", "{")) {
-        const { body, setter } = accessors(settable, "property");
-        const f = { mod, pos: name.pos, tparams: [] };
-        const made: FnDecl[] = [{
-          ...f,
-          name: qualify(modName, name.text),
-          short: name.text,
-          params: [],
-          ret,
-          body,
-          prop: true,
-        }];
-        if (setter !== undefined) {
-          made.push({
-            ...f,
-            name: qualify(modName, name.text + "="),
-            short: name.text + "=",
-            params: [{ name: "newValue", pos: name.pos, ty: ret }],
-            body: setter,
-          });
-        }
-        return made;
-      }
+      return { pos, name, typed, key, ret: typeExpr() };
     }
-    i = from;
-    return undefined;
-  }
-
-  // What a property or a subscript is worked out by, after its type: a
-  // body, or `= value`; or for one declared `var`, `{ get { ... } set {
-  // ... } }`, both, in either order.
-  function accessors(
-    settable: boolean,
-    what: string,
-  ): { body: Expr; setter?: Expr } {
-    if (!settable) {
-      if (accept("=")) {
-        const value = expr();
-        end();
-        return { body: { k: "block", pos: value.pos, stmts: [], tail: value } };
-      }
-      return { body: block() };
-    }
-    let body: Expr | undefined;
-    let setter: Expr | undefined;
-    op("{");
-    while (!at("op", "}")) {
-      const t = toks[i];
-      if (at("lower", "get")) {
-        if (body !== undefined) fail(t.pos, "`get` is written twice");
-        i++;
-        body = block();
-      } else if (at("lower", "set")) {
-        if (setter !== undefined) fail(t.pos, "`set` is written twice");
-        i++;
-        setter = block();
-      } else fail(t.pos, "expected `get` or `set`");
-    }
-    const close = toks[i].pos;
-    op("}");
-    if (body === undefined) {
-      fail(close, "a `var` " + what + " needs a `get`");
-    }
-    if (setter === undefined) {
+    if (!at("op", "=")) {
       fail(
-        close,
-        "a `var` " + what + " needs a `set`: declare it with `let` if it " +
-          "has none",
+        toks[i].pos,
+        "expected `=` and a name for what is assigned, as in `set " + shown +
+          "=value:T`, found " + describe(toks[i]),
       );
     }
-    return { body, setter };
-  }
-
-  // `let ([i:Int64]):Type { ... }`: what `value[i]` is, for a value of the
-  // type. It is a function of the value and of what is between the
-  // brackets, by the name `[Int64]`: the type as it is written. A type
-  // may have several, of different types, and `value[i]` is the one of
-  // the type that `i` has.
-  //
-  // `var ([i:Int64]):Type { get { ... } set { ... } }` can be assigned to
-  // as well: `value[i] = x` runs `set` with `x` as `newValue`. The setter
-  // is a second function, `[Int64]=`, of the type and not of a value:
-  // its first parameter is the variable that holds the value, by the name
-  // `self`, as if declared `var`, so that `set` may give it another.
-  function subscriptDecl(settable: boolean, pos: Pos): FnDecl[] {
-    const open = toks[i].pos;
-    const { key, ty, text, ret } = subscriptHead();
-    const { body, setter } = accessors(settable, "subscript");
-    const at_: Param = { name: key.text, pos: key.pos, ty };
-    const made: FnDecl[] = [{
-      name: qualify(modName, text),
-      short: text,
-      mod,
-      pos: open,
-      tparams: [],
-      params: [selfParam(pos), at_],
-      ret,
-      body,
-      self: true,
-    }];
-    if (setter !== undefined) {
-      made.push({
-        name: qualify(modName, text + "="),
-        short: text + "=",
-        mod,
-        pos: open,
-        tparams: [],
-        params: [
-          selfParam(pos, true),
-          { ...at_ },
-          { name: "newValue", pos: key.pos, ty: ret },
-        ],
-        body: setter,
-      });
+    op("=");
+    const v = expect("lower", undefined, "a name for what is assigned");
+    op(":");
+    const ret = typeExpr();
+    const value: Param = { name: v.text, pos: v.pos, ty: ret };
+    if (key?.name === v.text) {
+      fail(v.pos, "parameter `" + v.text + "` is defined twice");
     }
-    return made;
+    return { pos, name, typed, key, ret, value };
   }
 
-  // `([name:Type]):Type`, what a subscript is declared with, and asked
-  // for by a trait: the name and the type of what is in `[]`, the name
-  // of the subscript, and the type of `value[i]`.
-  function subscriptHead(): {
-    key: Tok;
-    ty: TypeExpr;
-    text: string;
-    ret: TypeExpr;
-  } {
+  // `get .name:Type { ... }`: a property of every value of the type,
+  // worked out each time it is read. It is a function of `self` that is
+  // called without being written as a call. `get ::name:Type { ... }` is
+  // one of the type itself, a function of the type.
+  //
+  // `set .name=value:Type { ... }` is what `x.name = v` runs, with `v` as
+  // `value`: a second function, named `name=`.
+  //
+  // `get ([i:Int64]):Type { ... }` is what `x[i]` is. It is a function of
+  // the value and of what is between the brackets, by the name `[Int64]`:
+  // the type as it is written. A type may have several, of different
+  // types, and `x[i]` is the one of the type that `i` has. Its `set`,
+  // `[Int64]=`, is of the type and not of a value: its first parameter is
+  // the variable that holds the value, by the name `self`, as if declared
+  // `var`, so that `set` may give it another.
+  function accessorDecl(kw: Tok, forTrait: boolean): FnDecl {
+    const { pos, name, typed, key, ret, value } = accessorHead(kw, forTrait);
+    const sets = value !== undefined;
+    const params: Param[] = typed ? [] : [selfParam(kw.pos, sets)];
+    if (key !== undefined) params.push(key);
+    if (sets) params.push(value);
+    const short = sets ? name + "=" : name;
+    const f: FnDecl = {
+      name: qualify(modName, short),
+      short,
+      mod,
+      pos,
+      tparams: [],
+      params,
+      body: block(),
+    };
+    if (!sets) f.ret = ret;
+    if (!typed && !(sets && key !== undefined)) f.self = true;
+    if (!sets && key === undefined) f.prop = true;
+    return f;
+  }
+
+  // A `set` goes with a `get` of the same name in the same extension or
+  // trait: `x.name += 1` needs both.
+  function paired(made: { name: string; pos: Pos }[], where: string) {
+    for (const m of made) {
+      if (!setsName(m.name)) continue;
+      const name = m.name.slice(0, -1);
+      if (made.some((o) => o.name === name)) continue;
+      fail(
+        m.pos,
+        "a `set` goes with a `get` of the same name: " + where +
+          " has no `get` of `" + name + "`",
+      );
+    }
+  }
+  // Whether what is next is a subscript, `([i:Int64])`.
+  function atSubscript(): boolean {
+    return at("op", "(") && toks[i + 1].k === "op" && toks[i + 1].text === "[";
+  }
+
+  // Whether what is next is the type that a `let` at the top of a file
+  // gives something to: `Type.name`, `module.Type::name`, `[T].name`.
+  function atMember(): boolean {
+    return (toks[i].k === "upper" || atQualified() ||
+      (at("op", "[") && toks[i + 1].k === "upper")) && !atParts(i);
+  }
+  // Whether a declaration by `get` or `set` is here, at the top of a file.
+  // They are names too, `get(x)` and `set[i]`.
+  function atAccessor(): boolean {
+    if (!at("lower", "get") && !at("lower", "set")) return false;
+    i++;
+    const here = !newline() && atMember();
+    i--;
+    return here;
+  }
+
+  // The tokens from `from` up to `to`, as they are written on one line.
+  function written(from: number, to: number): string {
+    return toks.slice(from, to).map((t) => t.text === "," ? ", " : t.text)
+      .join("");
+  }
+
+  // `let .name:Type { ... }` and `var .name:Type { get { ... } set { ... }
+  // }`, as tsugi was once written, or `= value` for the braces: `get` and
+  // `set` are what declares these. The name begins at `from`, or the type
+  // before it at `start`.
+  function notLet(kw: Tok, start: number, from: number, asks = false): never {
+    i = from;
+    const what = atSubscript() ? "a subscript" : "a property";
+    if (atSubscript()) subscriptKey();
+    else {
+      if (!accept(".")) accept("::");
+      memberName("a property name");
+    }
+    const head = written(start, i);
+    let ty = ":T";
+    if (at("op", ":")) {
+      const colon = i++;
+      typeExpr();
+      ty = written(colon, i);
+    }
+    const body = asks ? "" : " { ... }";
+    const get = "`get " + head + ty + body + "`";
+    return fail(
+      kw.pos,
+      what + " is declared with `get`" +
+        (kw.text === "let"
+          ? ": " + get
+          : ", and with `set` if it is assigned to: " + get + " and `set " +
+            head + "=value" + ty + body + "`"),
+    );
+  }
+
+  // `([name:Type])`, what a subscript is declared with, and asked for by a
+  // trait: the name and the type of what is in `[]`, and the name of the
+  // subscript.
+  function subscriptKey(): { key: Tok; ty: TypeExpr; text: string } {
     op("(");
     op("[");
     const key = expect("lower", undefined, "the name of what is in `[]`");
@@ -1514,16 +1523,7 @@ export function parse(
     if (at("op", ",")) fail(toks[i].pos, "a subscript takes one value");
     op("]");
     op(")");
-    if (!at("op", ":")) {
-      fail(
-        toks[i].pos,
-        "expected `:` and the type of `value[" + key.text + "]`, found " +
-          describe(toks[i]),
-      );
-    }
-    op(":");
-    const ret = typeExpr();
-    return { key, ty, text, ret };
+    return { key, ty, text };
   }
 
   // Whether token `j` is a name with parameters after it: a function.
@@ -1582,18 +1582,25 @@ export function parse(
     return { name, fix, op: o, method };
   }
 
-  // `let` or `var`, which begins everything a trait or an extension holds.
+  // `let`, `var`, `get` or `set`, which begins everything a trait or an
+  // extension holds.
   function letOrVar(): Tok {
     asyncWord();
     if (at("kw", "fn")) noFn();
-    if (!at("kw", "let") && !at("kw", "var")) {
+    if (
+      !at("kw", "let") && !at("kw", "var") && !at("lower", "get") &&
+      !at("lower", "set")
+    ) {
       foreign(toks[i]);
-      fail(toks[i].pos, "expected `let` or `var`, found " + describe(toks[i]));
+      fail(
+        toks[i].pos,
+        "expected `let`, `var`, `get` or `set`, found " + describe(toks[i]),
+      );
     }
     return toks[i++];
   }
 
-  // trait Name { let .method(x:Self, ...):Type; let .prop:Type; ... }
+  // trait Name { let .method(x:Self, ...):Type; get .prop:Type; ... }
   function traitDecl(): TraitDecl {
     const pos = expect("kw", "trait", "`trait`").pos;
     const name = declared("a trait name").text;
@@ -1610,38 +1617,38 @@ export function parse(
       // What a trait asks for has no body: it asks for a function that
       // returns a Promise, which an `async` one is.
       asyncTaken();
-      const settable = kw.text === "var";
-      if (
-        at("op", "(") && toks[i + 1].k === "op" && toks[i + 1].text === "["
-      ) {
-        // `let ([i:Int64]):Type` asks for a subscript that is read, and
-        // `var ([i:Int64]):Type` for one that is assigned to as well:
-        // for its `set` too, a function of the type as the type's own is.
-        const open = toks[i].pos;
-        const { key, ty, text, ret } = subscriptHead();
-        end();
-        const index: Param = { name: key.text, pos: key.pos, ty };
-        methods.push({
-          name: text,
-          pos: open,
-          params: [selfParam(kw.pos), index],
-          ret,
-          self: true,
-        });
-        if (settable) {
-          methods.push({
-            name: text + "=",
-            pos: open,
-            params: [
-              selfParam(kw.pos, true),
-              { ...index },
-              { name: "newValue", pos: key.pos, ty: ret },
-            ],
-            self: false,
-          });
+      if (kw.k === "lower") {
+        // `get .name:Type` asks for a property of that name, and `set
+        // .name=value:Type` for one that can be assigned to as well.
+        const from = i;
+        const { pos, name, typed, key, ret, value } = accessorHead(kw, false);
+        const sets = value !== undefined;
+        if (typed && toks[from].text !== "::") {
+          fail(
+            pos,
+            "a trait asks for functions and properties: `" + kw.text + " ." +
+              name + (sets ? "=value" : "") + ":Type`",
+          );
         }
+        if (typed && sets) fail(kw.pos, NO_TYPE_SET);
+        end();
+        const params: Param[] = typed ? [] : [selfParam(kw.pos, sets)];
+        if (key !== undefined) params.push(key);
+        if (sets) params.push(value);
+        const m: MethodSig = {
+          name: sets ? name + "=" : name,
+          pos,
+          params,
+          self: !typed && !(sets && key !== undefined),
+        };
+        if (!sets) m.ret = ret;
+        if (!sets && key === undefined) m.prop = true;
+        methods.push(m);
         continue;
       }
+      const from = i;
+      const settable = kw.text === "var";
+      if (atSubscript()) notLet(kw, from, from, true);
       const dotted = accept(".");
       const typed = !dotted && accept("::");
       if (typed && atOperatorName()) {
@@ -1713,55 +1720,16 @@ export function parse(
         });
         continue;
       }
-      // `let .name:Type` asks for a property of that name, and
-      // `var .name:Type` for one that can be assigned to as well.
-      if (!dotted) {
-        if (!typed) {
-          fail(
-            m.pos,
-            "a trait asks for functions and properties: `let ." + m.text +
-              ":Type`",
-          );
-        }
-        // `let ::name:Type` asks for a property of the type itself.
-        if (settable) fail(kw.pos, STATIC_LET);
-        op(":");
-        const ret = typeExpr();
-        end();
-        methods.push({
-          name: m.text,
-          pos: m.pos,
-          params: [],
-          ret,
-          self: false,
-          prop: true,
-        });
-        continue;
+      if (!dotted && !typed) {
+        fail(
+          m.pos,
+          "a trait asks for functions and properties: `get ." + m.text +
+            ":Type`",
+        );
       }
-      const self = selfParam(kw.pos);
-      op(":");
-      const ret = typeExpr();
-      end();
-      methods.push({
-        name: m.text,
-        pos: m.pos,
-        params: [self],
-        ret,
-        self: true,
-        prop: true,
-      });
-      if (settable) {
-        methods.push({
-          name: m.text + "=",
-          pos: m.pos,
-          params: [
-            selfParam(kw.pos, true),
-            { name: "newValue", pos: m.pos, ty: ret },
-          ],
-          self: true,
-        });
-      }
+      notLet(kw, from, from, true);
     }
+    paired(methods, "`" + name + "`");
     op("}");
     return {
       name: qualify(modName, name),
@@ -1778,29 +1746,31 @@ export function parse(
   //   let .name(...) { }     a function called on a value
   //   let ::name(...) { }    a function of the type
   //   let ::(...) { }        a constructor
-  //   let .name:Type { }     a property
-  //   let ::name:Type { }    a property of the type
   //   let ::name = value     a variable of the type
-  // A generic type has no variables of its own: in an extension of one,
-  // `let ::name:Type = value` is a property of the type, worked out each
-  // time it is read, as in a trait.
+  //   get .name:Type { }     a property, and `set .name=value:Type { }`
+  //   get ::name:Type { }    a property of the type
+  //   get ([i:Type]):R { }   a subscript
+  // A generic type has no variables of its own, and what a trait asks of a
+  // type is not one: in an extension of either, it is a `get`. `start` is
+  // where the type begins, at the top of a file.
   function typeMember(
     kw: Tok,
     forTrait: boolean,
     methods: FnDecl[],
     globals: GlobalDecl[],
     generic = false,
+    start = i,
   ) {
-    const settable = kw.text === "var";
-    if (at("op", "(") && toks[i + 1].k === "op" && toks[i + 1].text === "[") {
-      methods.push(...subscriptDecl(settable, kw.pos));
+    if (kw.k === "lower") {
+      methods.push(accessorDecl(kw, forTrait));
       return;
     }
+    const settable = kw.text === "var";
+    if (atSubscript()) notLet(kw, start, i);
     if (at("op", ".")) {
-      if (called(i + 1, true)) {
-        i++;
-        methods.push(fnRest("method", settable));
-      } else methods.push(...propDecl(settable, kw.pos));
+      if (!called(i + 1, true)) notLet(kw, start, i);
+      i++;
+      methods.push(fnRest("method", settable));
       return;
     }
     if (at("op", "::") && atOperatorName(i + 1)) {
@@ -1823,40 +1793,17 @@ export function parse(
       methods.push(fnRest("static"));
       return;
     }
-    const worked = typePropDecl(settable);
-    if (worked !== undefined) {
-      methods.push(...worked);
-      return;
-    }
-    if (forTrait || generic) {
-      // `let ::name = value`: a property of the type, which the trait
-      // asks for. It is worked out each time it is read.
-      if (settable) fail(kw.pos, STATIC_LET);
-      accept("::");
-      const name = memberName("a property name");
-      // With no type written it has the type the trait says.
-      const ret = accept(":")
-        ? typeExpr()
-        : forTrait
-        ? undefined
-        : fail(toks[i].pos, "a property of a generic type needs its type");
-      op("=");
-      const value = expr();
-      end();
-      methods.push({
-        name: qualify(modName, name.text),
-        short: name.text,
-        mod,
-        pos: name.pos,
-        tparams: [],
-        params: [],
-        ret,
-        body: { k: "block", pos: value.pos, stmts: [], tail: value },
-        prop: true,
-      });
-      return;
-    }
+    const from = i;
+    if (forTrait || generic) notLet(kw, start, from);
     accept("::");
+    if (!at("eof") && toks[i + 1].k === "op" && toks[i + 1].text === ":") {
+      // `let ::name:Type { ... }`, whose braces are no value.
+      const name = i;
+      i += 2;
+      typeExpr();
+      if (at("op", "{")) notLet(kw, start, from);
+      i = name;
+    }
     const g = letDecl(kw);
     g.member = true;
     globals.push(g);
@@ -2202,6 +2149,10 @@ export function parse(
     }
     extending = [];
     op("}");
+    paired(
+      methods.map((m) => ({ name: m.short, pos: m.pos })),
+      "this extension",
+    );
     return {
       mod,
       pos,
@@ -2215,14 +2166,15 @@ export function parse(
     };
   }
 
-  // `let Type.name(...) { }`, `let Type::name = value` and the like, at
-  // the top of a file: an extension of `Type` that holds that one thing.
+  // `let Type.name(...) { }`, `let Type::name = value`, `get Type.name:T {
+  // }` and the like, at the top of a file: an extension of `Type` that
+  // holds that one thing.
   function memberDecl(kw: Tok, exported: boolean): ImplDecl {
+    const from = i;
     const { tparams, target } = extended();
-    // `let Type([i:Int64]):T { }` is a subscript.
-    const subscript = at("op", "(") && toks[i + 1].k === "op" &&
-      toks[i + 1].text === "[";
-    if (!at("op", ".") && !at("op", "::") && !subscript) {
+    const on = written(from, i);
+    // `get Type([i:Int64]):T { }` is a subscript.
+    if (!at("op", ".") && !at("op", "::") && !atSubscript()) {
       fail(
         toks[i].pos,
         "expected `.` or `::` and a name after the type, found " +
@@ -2232,11 +2184,11 @@ export function parse(
     const methods: FnDecl[] = [];
     const globals: GlobalDecl[] = [];
     extending = tparams;
-    typeMember(kw, false, methods, globals, tparams.length > 0);
+    typeMember(kw, false, methods, globals, tparams.length > 0, from);
     extending = [];
     for (const m of methods) access(m, exported);
     for (const g of globals) access(g, exported);
-    return {
+    const d: ImplDecl = {
       mod,
       pos: kw.pos,
       tparams,
@@ -2245,6 +2197,27 @@ export function parse(
       methods,
       globals,
     };
+    if (kw.k === "lower") outside.push({ on, d });
+    return d;
+  }
+  // Each `get` and `set` that is written so, with the type as it is
+  // written. A `set` goes with the `get` of the same type and name.
+  let outside: { on: string; d: ImplDecl }[] = [];
+  function pairOutside() {
+    for (const { on, d } of outside) {
+      const m = d.methods[0];
+      if (!setsName(m.short)) continue;
+      const name = m.short.slice(0, -1);
+      const own = outside.find((o) =>
+        o.on === on && o.d.methods[0]?.short === name
+      );
+      if (own === undefined) {
+        paired([{ name: m.short, pos: m.pos }], "this file");
+      }
+      own!.d.methods.push(m);
+      program.impls = program.impls.filter((x) => x !== d);
+    }
+    outside = [];
   }
 
   // `typealias Name = Type` gives a type that exists another name, and
@@ -2466,9 +2439,9 @@ export function parse(
     const read = names.map((c) => [c, c]).concat(
       aliases.map((a) => [a.name, a.of]),
     );
-    const src = "extend " + name + " { let ::all:[" + name + "] = [" +
+    const src = "extend " + name + " { get ::all:[" + name + "] { [" +
       names.map(pat).join(", ") +
-      "]; let ::parse<Text__:STD::Matchable>(text:Text__):" +
+      "] } let ::parse<Text__:STD::Matchable>(text:Text__):" +
       name + "? { match STD::enumText(text) { " +
       read.map(([c, of]) => "'" + ascii(c) + "' => .some(" + pat(of) + "), ")
         .join("") +
@@ -2477,7 +2450,7 @@ export function parse(
       "):Bool { " + order("self") + " == " + order("b") + " } } " +
       "extend " + name + ":Comparable { let .less(b:" + name +
       "):Bool { " + order("self") + " < " + order("b") + " } } " +
-      "extend " + name + ":Hashable { let .hashValue:I64 { " +
+      "extend " + name + ":Hashable { get .hashValue:I64 { " +
       order("self") + ".hashValue } } " +
       "extend " + name +
       ":Textable { let .toText():String { STD::textOf(match " +
@@ -2552,7 +2525,7 @@ export function parse(
     }
     const src = "extend " + ty + ":STD::Equatable { let .equals(b:Self):Bool " +
       "{ " + equal + " } } extend " + ty + ":STD::Hashable { " +
-      "let .hashValue:I64 { " + hash + " } } extend " + ty +
+      "get .hashValue:I64 { " + hash + " } } extend " + ty +
       ":STD::Textable { let .toText():STD::Text { STD::textOf(" + text +
       ") } }";
     const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
@@ -2828,7 +2801,7 @@ export function parse(
     of?: { name: string; mod?: string; labels?: string[] };
   };
   // Whether what is at `j` is such parentheses, and not one name. With a
-  // `[` in them, `let Type([i:I64]):T { ... }`, they are a subscript's.
+  // `[` in them, `get Type([i:I64]):T { ... }`, they are a subscript's.
   function atParts(j: number): boolean {
     const is = (k: number, c: string) =>
       toks[k].k === "op" && toks[k].text === c;
@@ -3145,11 +3118,15 @@ export function parse(
       }
       // Swift's rule: an operator between two values has space on both
       // sides of it or on neither. Before a closing bracket it is missing
-      // its value, which the next step says.
+      // its value, which the next step says. In `a/.b` it has none, though
+      // the dot makes `/` one after a value, if there were such a one.
       const next = toks[i + (shifted() ? 2 : 1)];
+      const dotted = t.fix === "postfix" && next.k === "op" &&
+        next.text === "." && next.pos.line === t.pos.line &&
+        next.pos.col === t.pos.col + text.length;
       const ends = next.k === "eof" ||
         next.k === "op" && [")", "]", "}", ",", ";"].includes(next.text);
-      if (t.fix !== undefined && t.fix !== "infix" && !ends) {
+      if (t.fix !== undefined && t.fix !== "infix" && !ends && !dotted) {
         fail(
           t.pos,
           "`" + text + "` between two values has a space on both sides or " +
@@ -4107,12 +4084,12 @@ export function parse(
           "var",
           "async",
         ].includes(toks[i].text)
-        : at("lower", "recursive");
+        : at("lower", "recursive") || atAccessor();
       if (!declares) {
         fail(
           toks[i].pos,
           "expected `struct`, `union`, `enum`, `typealias`, `trait`, " +
-            "`extend`, `let` or `var` after `export`, found " +
+            "`extend`, `let`, `var`, `get` or `set` after `export`, found " +
             describe(toks[i]),
         );
       }
@@ -4205,12 +4182,11 @@ export function parse(
       // The `let` after it is the declaration, and `export` is its.
       asyncWord();
       continue;
+    } else if (atAccessor()) {
+      program.impls.push(memberDecl(toks[i++], exported));
     } else if (at("kw", "let") || at("kw", "var")) {
       const kw = toks[i++];
-      if (
-        (toks[i].k === "upper" || atQualified() ||
-          (at("op", "[") && toks[i + 1].k === "upper")) && !atParts(i)
-      ) {
+      if (atMember()) {
         program.impls.push(memberDecl(kw, exported));
       } else if (called(i) && kw.text === "let") {
         program.fns.push(access(fnRest("fn"), exported));
@@ -4245,7 +4221,8 @@ export function parse(
         fail(
           toks[i].pos,
           "expected `struct`, `union`, `enum`, `typealias`, `trait`, " +
-            "`extend`, `let`, `var` or `use`, found " + describe(toks[i]) +
+            "`extend`, `let`, `var`, `get`, `set` or `use`, found " +
+            describe(toks[i]) +
             ": only the file being compiled has statements at its top",
         );
       }
@@ -4280,5 +4257,6 @@ export function parse(
     if (toks[i - 1].k === "op" && toks[i - 1].text === "}") accept(";");
     exportAt = undefined;
   }
+  pairOutside();
   return program;
 }

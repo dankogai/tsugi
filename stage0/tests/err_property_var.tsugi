@@ -1,0 +1,7 @@
+struct P { .x:I64 }
+extend P {
+  var .size:I64 {
+    get { .x }
+    set { .x = newValue }
+  }
+}

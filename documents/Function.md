@@ -737,11 +737,11 @@ struct Point { .x:I64, .y:I64 }
 
 let Point.plus(other:Point):Point { Point(.x + other.x, .y + other.y) }
 let Point::diagonal(n:I64):Point { Point(n, n) }
-let Point.norm:I64 { .x * .x + .y * .y }
+get Point.norm:I64 { .x * .x + .y * .y }
 let Point::origin = Point(0, 0)
 
 let Text.shout():Text { self ++ "!" }
-let Int64.isEven:Bool { self % 2 == 0 }
+get Int64.isEven:Bool { self % 2 == 0 }
 
 extend Point {
   let .scaled(k:I64):Point { Point(.x * k, .y * k) }
@@ -772,11 +772,10 @@ let main() {
 | `var Type.name(a:A):R { ... }`       | the same, which changes the value      |
 | `let Type::name(a:A):R { ... }`      | a function of the type                 |
 | `let Type::(a:A):Type { ... }`       | a [constructor](struct.md#constructors), `Type(a: x)` |
-| `let Type.name:R { ... }`            | a property that is read                |
-| `var Type.name:R { get { } set { } }` | a property that is read and assigned  |
-| `let Type::name:R { ... }`           | a property of the type                 |
-| `var Type::name:R { get { } set { } }` | one that is assigned to as well     |
 | `let Type::name = value`             | a variable of the type; `var` likewise |
+| `get Type.name:R { ... }`            | a property, which is no function: it is read without `()` |
+| `set Type.name=value:R { ... }`      | what assigning to that property does   |
+| `get Type::name:R { ... }`           | a property of the type; `set` likewise |
 | `let Type<T:Bound>.name ...`         | any of them, for a generic type        |
 
 - `self` is never written among the parameters: the dot says it is there.

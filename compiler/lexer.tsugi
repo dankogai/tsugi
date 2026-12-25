@@ -41,7 +41,7 @@ export struct Tok {
 
 export extend Tok {
   // The token as a message quotes it.
-  let .written:Bytes { if .raw == '' { .text } else { .raw } }
+  get .written:Bytes { if .raw == '' { .text } else { .raw } }
 }
 
 let keywords = [

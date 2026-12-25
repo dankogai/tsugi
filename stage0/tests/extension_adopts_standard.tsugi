@@ -9,7 +9,7 @@ extend Money {
   let .abs():Money { Money(.cents.abs()) }
   let .equals(b:Money):Bool { .cents == b.cents }
   let .less(b:Money):Bool { .cents < b.cents }
-  let .hashValue:I64 { .cents }
+  get .hashValue:I64 { .cents }
   let .toText():Text { Text('$' ++ .cents.toText().bytes) }
 }
 extend Money:Arithmetic {}
@@ -27,7 +27,7 @@ extend Id:Equatable {}
 extend Id:Hashable {}
 
 // A core type's property.
-trait Counted { let .count:I64 }
+trait Counted { get .count:I64 }
 extend Text:Counted {}
 extend Set<T:Hashable>:Counted {}
 extend Map<K:Hashable, V>:Counted {}

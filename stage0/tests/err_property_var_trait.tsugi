@@ -1,0 +1,1 @@
+trait Sized { var .size:I64 }

@@ -1,1 +1,1 @@
-err_static_property_var.tsugi:1:13: error: a property of the type is declared with `let`
+err_static_property_var.tsugi:1:29: error: a trait asks for no `set` of the type's own: `get ::name:Type` is what it can ask for

@@ -1,1 +1,1 @@
-err_trait_subscript_set.tsugi:4:1: error: `[Int64]` must be a `var` with a `set` to implement `Cells`
+err_trait_subscript_set.tsugi:4:1: error: `[Int64]` must have a `set` to implement `Cells`

@@ -1,39 +1,36 @@
-// `let ::name:T { ... }` is a property of the type itself, worked out each
-// time it is read, and `var ::name:T` with a `get` and a `set` one that can
+// `get ::name:T { ... }` is a property of the type itself, worked out each
+// time it is read, and `set ::name=v:T { ... }` makes it one that can
 // be assigned to. `P::name` is of the type, and `p.name` of its value.
 var stored = 1
 
 struct Point { .x:I64, .y:I64 }
 
 extend Point {
-  var ::unit:I64 {
-    get { stored }
-    set { stored = newValue * 10 }
-  }
-  let ::corner:Self { Self(::unit, ::unit) }
-  let .far:I64 { .x + .y + ::unit }
+  get ::unit:I64 { stored }
+  set ::unit=v:I64 { stored = v * 10 }
+  get ::corner:Self { Self(::unit, ::unit) }
+  get .far:I64 { .x + .y + ::unit }
   let ::next():I64 {
     ::unit += 1
     ::unit
   }
   // Beside a field of that name.
-  let ::x:Bytes { 'the x' }
+  get ::x:Bytes { 'the x' }
 }
 
-let Point::twice:I64 { Point::unit * 2 }
-var Point::both:[I64] {
-  set { stored = newValue[0] + newValue[-1] }
-  get { [stored, stored] }
-}
+get Point::twice:I64 { Point::unit * 2 }
+get Point::both:[I64] { [stored, stored] }
+set Point::both=v:[I64] { stored = v[0] + v[-1] }
 
 struct Box<T> { .held:T }
 extend Box<T> {
-  let ::none:[T] { [] }
-  var ::shared:I64 { get { stored } set { stored = newValue } }
+  get ::none:[T] { [] }
+  get ::shared:I64 { stored }
+  set ::shared=v:I64 { stored = v }
 }
 
-trait Sized { let ::size:I64 }
-extend Point:Sized { let ::size:I64 { Point::unit + 2 } }
+trait Sized { get ::size:I64 }
+extend Point:Sized { get ::size:I64 { Point::unit + 2 } }
 let size<T:Sized>(x:T):I64 { T::size }
 
 struct Count { .n:I64 }

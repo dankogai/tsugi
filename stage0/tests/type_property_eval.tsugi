@@ -1,8 +1,8 @@
 var w = World()
 let show(s:Bytes) { say(w.eval(String(s))) }
 show('struct P { .x:I64 }; var n = 1')
-show('extend P { var ::k:I64 { get { n } set { n = newValue * 2 } } }')
+show('get P::k:I64 { n }; set P::k=v:I64 { n = v * 2 }')
 show('P::k = 5; P::k += 1; P::k')
-show('extend P { let .t:I64 { 1 } }; [P(1)].map(P::t)')
+show('extend P { get .t:I64 { 1 } }; [P(1)].map(P::t)')
 show('P::x')
 show('[1, 2, 3][1...-1]')

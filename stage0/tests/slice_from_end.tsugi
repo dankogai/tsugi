@@ -1,7 +1,7 @@
 // An end of a slice below zero counts from the last place, as an index
 // does: `xs[2 ... -2]` is `xs[2...xs.count - 2]`.
 struct Cut { .xs:[I64], .n:I64 }
-extend Cut { let .most:[I64] { .xs[0 ... -.n] } }
+extend Cut { get .most:[I64] { .xs[0 ... -.n] } }
 
 let last<T>(xs:[T], n:I64):[T] { xs.sliced(0, n) }
 

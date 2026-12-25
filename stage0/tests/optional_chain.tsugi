@@ -3,7 +3,7 @@
 struct P { .name:Bytes, .nick:Bytes?, .xs:[I64] }
 extend P {
   let .twice(n:I64):I64 { n * 2 }
-  let .none:I64? { nil }
+  get .none:I64? { nil }
 }
 let a:P? = .some(P('ab', .some('bb'), [1, 2]))
 let n:P? = nil

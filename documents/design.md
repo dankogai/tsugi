@@ -202,9 +202,17 @@ to make, so it is `n.toText(radix: 16)`.
 
 What a value simply has is a property, read without parentheses. How many
 items a `Bytes`, an array or a map holds is `x.count`: the number is kept,
-not counted. A property that runs code, `let Point.norm:I64 { ... }`, is
+not counted. A property that runs code, `get Point.norm:I64 { ... }`, is
 read the same way, and so is a fixed way of looking at a value:
 `n.hex` is short for `n.toText(radix: 16, sign: true, prefix: true)`.
+
+A property that runs code is no function to whoever writes `p.norm`, so it is
+not declared as one. `let` and `var` declare what is kept or called, and `get`
+and `set` what is worked out. A `set` looks as its use does, `set
+Point.norm=n:I64 { ... }` and `p.norm = 5`, and names what it is given
+itself: tsugi had Swift's `var .norm:I64 { get { ... } set { ... } }` at
+first, where a getter is a `var` though it changes nothing, and `newValue`
+comes from nowhere.
 
 - A reader can tell work from a stored value at a glance: `p.x` reads a
   field, `p.norm()` runs code.

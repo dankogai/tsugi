@@ -6,7 +6,7 @@ postfix operator *!
 infix operator ***: MultiplicationPrecedence
 
 trait Monoid {
-  let ::empty:Self
+  get ::empty:Self
   let ::(infix <+>)(lhs:Self, rhs:Self):Self
 }
 
@@ -31,7 +31,7 @@ extend Monoid {
 struct Vec { .x:I64, .y:I64 }
 
 extend Vec:Monoid {
-  let ::empty = Vec(0, 0)
+  get ::empty { Vec(0, 0) }
   let ::(infix <+>)(lhs:Self, rhs:Self):Self {
     Vec(lhs.x + rhs.x, lhs.y + rhs.y)
   }
@@ -45,7 +45,7 @@ extend Vec:Group {
 }
 
 extend I64:Monoid {
-  let ::empty = 1
+  get ::empty { 1 }
   let ::(infix <+>)(lhs:I64, rhs:I64):I64 { lhs * rhs }
 }
 

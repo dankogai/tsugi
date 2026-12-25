@@ -1,3 +1,6 @@
-trait Sliced { var ([places:Range<I64>]):Self }
+trait Sliced {
+  get ([places:Range<I64>]):Self
+  set ([places:Range<I64>])=v:Self
+}
 extend Array<T>:Sliced {}
 let main() {}

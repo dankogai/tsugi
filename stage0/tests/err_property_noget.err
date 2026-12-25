@@ -1,1 +1,1 @@
-err_property_noget.tsugi:4:52: error: a `var` property needs a `get`
+err_property_noget.tsugi:2:19: error: a `set` goes with a `get` of the same name: this extension has no `get` of `size`

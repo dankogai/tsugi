@@ -2,19 +2,17 @@ export struct Shelf { .books:[Bytes] }
 
 // Exported with the `extend` they are in.
 export extend Shelf {
-  var ([i:I64]):Bytes {
-    get { .books[i] }
-    set { .books[i] = newValue }
-  }
+  get ([i:I64]):Bytes { .books[i] }
+  set ([i:I64])=v:Bytes { .books[i] = v }
 }
 
 extend Shelf {
   // Not exported: for this module alone.
-  let ([title:Bytes]):I64 {
+  get ([title:Bytes]):I64 {
     for i in 0 ..< .books.count { if .books[i] == title { return i } }
     -1
   }
-  export let ([back:I8]):Bytes { .books[.books.count - 1 - I64(back)] }
+  export get ([back:I8]):Bytes { .books[.books.count - 1 - I64(back)] }
 }
 
 export let find(s:Shelf, title:Bytes):I64 { s[title] }

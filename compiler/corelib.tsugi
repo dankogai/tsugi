@@ -143,8 +143,8 @@ extend Int64 {
   }
 
   // `-0o52`, `0o0` and `+0o52`: the sign but for zero, and the base.
-  let .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
-  let .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
+  get .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
+  get .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
 }
 
 // The digits of `m`, which is not positive, without its sign, in `radix`.
@@ -274,8 +274,8 @@ trait Numeric: Arithmetic {
 // `distance(to: y)` how many steps `y` is away, and `max` and `min` are
 // the last and the first of the type, where a range with one end stops.
 trait Strideable: Comparable {
-  let ::max:Self
-  let ::min:Self
+  get ::max:Self
+  get ::min:Self
   let .advanced(by:I64):Self
   let .distance(to:Self):I64
 }
@@ -287,7 +287,7 @@ trait Strideable: Comparable {
 // of a text is, or nil if it is none of the type, and `parseRadix` that of
 // digits in another base: `T::parse(s, radix: 16)`.
 trait Integer: Numeric + Comparable + Textable {
-  let .i64:I64
+  get .i64:I64
   let ::fromI64(x:I64):Self
   let .rem(y:Self):Self
   let ::parse(s:Bytes):Self?
@@ -303,7 +303,7 @@ trait Integer: Numeric + Comparable + Textable {
 // come, from the host\'s random bytes or from `using`: of the whole type if
 // no range is given. An empty range traps.
 trait FixedWidthInteger: Integer + Strideable {
-  let .hex:Text
+  get .hex:Text
   let ::random(range:Range<Self>, using:Random):Self
   let .plusNocheck(y:Self):Self
   let .minusNocheck(y:Self):Self
@@ -323,7 +323,7 @@ trait UnsignedInteger: Integer {}
 // the one worth 2^i is set, and `_withBit(i, on)` the number with that
 // one set or cleared.
 trait BinaryInteger: Integer {
-  let ._bitCount:I64
+  get ._bitCount:I64
   let ._bit(i:I64):Bool
   let ._withBit(i:I64, on:Bool):Self
 }
@@ -335,15 +335,13 @@ trait BinaryInteger: Integer {
 struct Bits<N> { .of:N }
 
 extend Bits<N:BinaryInteger> {
-  let .count:I64 { .of._bitCount }
-  var ([i:I64]):Bool {
-    get { .of._bit(i) }
-    set { .of = .of._withBit(i, newValue) }
-  }
+  get .count:I64 { .of._bitCount }
+  get ([i:I64]):Bool { .of._bit(i) }
+  set ([i:I64])=v:Bool { .of = .of._withBit(i, v) }
 }
 
 extend BinaryInteger {
-  let .bits:Bits<Self> { Bits(of: self) }
+  get .bits:Bits<Self> { Bits(of: self) }
 }
 
 // The bit of `n` worth 2^i, of the `width` bits its type has, and `n`
@@ -402,7 +400,7 @@ extend Bool {
   // A coin tossed: `true` or `false`, alike, from the host\'s random bytes
   // or from `using`.
   let ::random(using:Random = Random()):Bool { using.next() < 0 }
-  let .i64:I64 { if self { 1 } else { 0 } }
+  get .i64:I64 { if self { 1 } else { 0 } }
   let .rem(y:Bool):Bool { bitOf(.i64 % y.i64) }
   let .plusNocheck(y:Bool):Bool { self != y }
   let .minusNocheck(y:Bool):Bool { self != y }
@@ -666,13 +664,13 @@ extend ElementaryFunctions {
 // the float in base 16 as `x.hex` writes it.
 trait FloatingPoint: Numeric + ElementaryFunctions + Textable {
   let .unaryMinus():Self
-  let ::nan:Self
-  let ::infinity:Self
-  let ::pi:Self
-  let ::greatestFiniteMagnitude:Self
-  let ::leastNormalMagnitude:Self
-  let ::leastNonzeroMagnitude:Self
-  let ::ulpOfOne:Self
+  get ::nan:Self
+  get ::infinity:Self
+  get ::pi:Self
+  get ::greatestFiniteMagnitude:Self
+  get ::leastNormalMagnitude:Self
+  get ::leastNonzeroMagnitude:Self
+  get ::ulpOfOne:Self
   // The whole number at or above, at or below, toward zero and nearest, a
   // half going away from zero; and the lesser and the greater of two, which
   // is nan if either is. The square root is ElementaryFunctions\'.
@@ -700,9 +698,9 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Textable {
   // alike to come, from the host\'s random bytes or from `using`. A range
   // that is empty or not finite traps.
   let ::random(from:Self, to:Self, using:Random):Self
-  let .f64:F64
+  get .f64:F64
   let ::fromF64(x:F64):Self
-  let .hex:Text
+  get .hex:Text
   // What the function or operator of a complex number named `f`, \'sin\' or
   // \'times\', gives of `z` and `w`, of a type that Float64 is too narrow for,
   // and else nil. Every Numeric has the one below, so a type need not say.
@@ -719,10 +717,10 @@ extend Numeric {
 // may have no Float64: its sign has one, 0 for 0 and nan for nan. What is
 // between a number and itself is 0, and nan if it is infinite.
 extend FloatingPoint {
-  let .isNaN:Bool { Self::sign(self).f64.isNaN }
-  let .isInfinite:Bool { !.isNaN && !.isFinite }
-  let .isFinite:Bool { Self::sign(self - self).f64.isZero }
-  let .isZero:Bool { Self::sign(self).f64.isZero }
+  get .isNaN:Bool { Self::sign(self).f64.isNaN }
+  get .isInfinite:Bool { !.isNaN && !.isFinite }
+  get .isFinite:Bool { Self::sign(self - self).f64.isZero }
+  get .isZero:Bool { Self::sign(self).f64.isZero }
 }
 
 extend I8:Arithmetic {
@@ -827,14 +825,14 @@ extend F32:Numeric {
 }
 
 extend I8:Strideable {
-  let ::max = 127
-  let ::min = -128
+  get ::max { 127 }
+  get ::min { -128 }
   let .advanced(by:I64):I8 { I8(I64(self) + by) }
   let .distance(to:I8):I64 { I64(to) - I64(self) }
 }
 extend I8:Integer {
   let .rem(y:I8):I8 { self % y }
-  let .i64:I64 { I64(self) }
+  get .i64:I64 { I64(self) }
   let ::fromI64(x:I64):I8 { I8((x << 56) >> 56) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):I8? { integerRead(s) }
@@ -847,7 +845,7 @@ extend I8:FixedWidthInteger {
   let ::pow(base:I8, exponent:I8, mod:I8 = 0):I8 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
+  get .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
   let ::random(
     range:Range<I8> = I8::min ... I8::max,
     using:Random = Random(),
@@ -855,14 +853,14 @@ extend I8:FixedWidthInteger {
 }
 extend I8:SignedInteger { let .unaryMinus():I8 { -self } }
 extend I16:Strideable {
-  let ::max = 32767
-  let ::min = -32768
+  get ::max { 32767 }
+  get ::min { -32768 }
   let .advanced(by:I64):I16 { I16(I64(self) + by) }
   let .distance(to:I16):I64 { I64(to) - I64(self) }
 }
 extend I16:Integer {
   let .rem(y:I16):I16 { self % y }
-  let .i64:I64 { I64(self) }
+  get .i64:I64 { I64(self) }
   let ::fromI64(x:I64):I16 { I16((x << 48) >> 48) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):I16? { integerRead(s) }
@@ -875,7 +873,7 @@ extend I16:FixedWidthInteger {
   let ::pow(base:I16, exponent:I16, mod:I16 = 0):I16 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
+  get .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
   let ::random(
     range:Range<I16> = I16::min ... I16::max,
     using:Random = Random(),
@@ -883,14 +881,14 @@ extend I16:FixedWidthInteger {
 }
 extend I16:SignedInteger { let .unaryMinus():I16 { -self } }
 extend I32:Strideable {
-  let ::max = 2147483647
-  let ::min = -2147483648
+  get ::max { 2147483647 }
+  get ::min { -2147483648 }
   let .advanced(by:I64):I32 { I32(I64(self) + by) }
   let .distance(to:I32):I64 { I64(to) - I64(self) }
 }
 extend I32:Integer {
   let .rem(y:I32):I32 { self % y }
-  let .i64:I64 { I64(self) }
+  get .i64:I64 { I64(self) }
   let ::fromI64(x:I64):I32 { I32((x << 32) >> 32) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):I32? { integerRead(s) }
@@ -903,7 +901,7 @@ extend I32:FixedWidthInteger {
   let ::pow(base:I32, exponent:I32, mod:I32 = 0):I32 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
+  get .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
   let ::random(
     range:Range<I32> = I32::min ... I32::max,
     using:Random = Random(),
@@ -911,14 +909,14 @@ extend I32:FixedWidthInteger {
 }
 extend I32:SignedInteger { let .unaryMinus():I32 { -self } }
 extend I64:Strideable {
-  let ::max = 9223372036854775807
-  let ::min = 0 - 9223372036854775807 - 1
+  get ::max { 9223372036854775807 }
+  get ::min { 0 - 9223372036854775807 - 1 }
   let .advanced(by:I64):I64 { self + by }
   let .distance(to:I64):I64 { to &- self }
 }
 extend I64:Integer {
   let .rem(y:I64):I64 { self % y }
-  let .i64:I64 { self }
+  get .i64:I64 { self }
   let ::fromI64(x:I64):I64 { x }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):I64? { integerRead(s) }
@@ -931,7 +929,7 @@ extend I64:FixedWidthInteger {
   let ::pow(base:I64, exponent:I64, mod:I64 = 0):I64 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
+  get .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
   let ::random(
     range:Range<I64> = I64::min ... I64::max,
     using:Random = Random(),
@@ -939,14 +937,14 @@ extend I64:FixedWidthInteger {
 }
 extend I64:SignedInteger { let .unaryMinus():I64 { -self } }
 extend U8:Strideable {
-  let ::max = 255
-  let ::min = 0
+  get ::max { 255 }
+  get ::min { 0 }
   let .advanced(by:I64):U8 { U8(I64(self) + by) }
   let .distance(to:U8):I64 { I64(to) - I64(self) }
 }
 extend U8:Integer {
   let .rem(y:U8):U8 { self % y }
-  let .i64:I64 { I64(self) }
+  get .i64:I64 { I64(self) }
   let ::fromI64(x:I64):U8 { U8(x & 0xff) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):U8? { integerRead(s) }
@@ -959,7 +957,7 @@ extend U8:FixedWidthInteger {
   let ::pow(base:U8, exponent:U8, mod:U8 = 0):U8 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .toTextRadix(16, prefix: true) }
+  get .hex:Text { .toTextRadix(16, prefix: true) }
   let ::random(
     range:Range<U8> = U8::min ... U8::max,
     using:Random = Random(),
@@ -967,14 +965,14 @@ extend U8:FixedWidthInteger {
 }
 extend U8:UnsignedInteger {}
 extend U16:Strideable {
-  let ::max = 65535
-  let ::min = 0
+  get ::max { 65535 }
+  get ::min { 0 }
   let .advanced(by:I64):U16 { U16(I64(self) + by) }
   let .distance(to:U16):I64 { I64(to) - I64(self) }
 }
 extend U16:Integer {
   let .rem(y:U16):U16 { self % y }
-  let .i64:I64 { I64(self) }
+  get .i64:I64 { I64(self) }
   let ::fromI64(x:I64):U16 { U16(x & 0xffff) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):U16? { integerRead(s) }
@@ -987,7 +985,7 @@ extend U16:FixedWidthInteger {
   let ::pow(base:U16, exponent:U16, mod:U16 = 0):U16 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .toTextRadix(16, prefix: true) }
+  get .hex:Text { .toTextRadix(16, prefix: true) }
   let ::random(
     range:Range<U16> = U16::min ... U16::max,
     using:Random = Random(),
@@ -995,14 +993,14 @@ extend U16:FixedWidthInteger {
 }
 extend U16:UnsignedInteger {}
 extend U32:Strideable {
-  let ::max = 4294967295
-  let ::min = 0
+  get ::max { 4294967295 }
+  get ::min { 0 }
   let .advanced(by:I64):U32 { U32(I64(self) + by) }
   let .distance(to:U32):I64 { I64(to) - I64(self) }
 }
 extend U32:Integer {
   let .rem(y:U32):U32 { self % y }
-  let .i64:I64 { I64(self) }
+  get .i64:I64 { I64(self) }
   let ::fromI64(x:I64):U32 { U32(x & 0xffffffff) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):U32? { integerRead(s) }
@@ -1015,7 +1013,7 @@ extend U32:FixedWidthInteger {
   let ::pow(base:U32, exponent:U32, mod:U32 = 0):U32 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .toTextRadix(16, prefix: true) }
+  get .hex:Text { .toTextRadix(16, prefix: true) }
   let ::random(
     range:Range<U32> = U32::min ... U32::max,
     using:Random = Random(),
@@ -1023,8 +1021,8 @@ extend U32:FixedWidthInteger {
 }
 extend U32:UnsignedInteger {}
 extend U64:Strideable {
-  let ::max = 18446744073709551615
-  let ::min = 0
+  get ::max { 18446744073709551615 }
+  get ::min { 0 }
   let .advanced(by:I64):U64 {
     if by < 0 { self - U64(0 - by) } else { self + U64(by) }
   }
@@ -1035,7 +1033,7 @@ extend U64:Strideable {
 extend U64:Integer {
   let .rem(y:U64):U64 { self % y }
   // The bits as they are: the integers past Int64 are negative.
-  let .i64:I64 {
+  get .i64:I64 {
     if self <= U64(9223372036854775807) {
       I64(self)
     } else {
@@ -1060,7 +1058,7 @@ extend U64:FixedWidthInteger {
   let ::pow(base:U64, exponent:U64, mod:U64 = 0):U64 {
     powInteger(base, exponent, mod)
   }
-  let .hex:Text { .toTextRadix(16, prefix: true) }
+  get .hex:Text { .toTextRadix(16, prefix: true) }
   let ::random(
     range:Range<U64> = U64::min ... U64::max,
     using:Random = Random(),
@@ -1069,20 +1067,20 @@ extend U64:FixedWidthInteger {
 extend U64:UnsignedInteger {}
 
 extend F64:FloatingPoint {
-  let .isNaN:Bool { self != self }
-  let .isInfinite:Bool { .magnitude == F64::infinity }
-  let .isFinite:Bool { .exponentBitPattern != 0x7ff }
-  let .isZero:Bool { self == 0.0 }
+  get .isNaN:Bool { self != self }
+  get .isInfinite:Bool { .magnitude == F64::infinity }
+  get .isFinite:Bool { .exponentBitPattern != 0x7ff }
+  get .isZero:Bool { self == 0.0 }
   let .unaryMinus():F64 { -self }
   // A quiet NaN of positive sign, as Swift\'s, the same on every machine:
   // one that arithmetic makes, as `0.0 / 0.0`, may have either sign.
-  let ::nan = floatFromBits(0x7ff8000000000000)
-  let ::infinity = 1.0 / 0.0
-  let ::pi = 3.141592653589793
-  let ::greatestFiniteMagnitude = 0x1.fffffffffffffp1023
-  let ::leastNormalMagnitude = 0x1p-1022
-  let ::leastNonzeroMagnitude = 0x1p-1074
-  let ::ulpOfOne = 0x1p-52
+  get ::nan { floatFromBits(0x7ff8000000000000) }
+  get ::infinity { 1.0 / 0.0 }
+  get ::pi { 3.141592653589793 }
+  get ::greatestFiniteMagnitude { 0x1.fffffffffffffp1023 }
+  get ::leastNormalMagnitude { 0x1p-1022 }
+  get ::leastNonzeroMagnitude { 0x1p-1074 }
+  get ::ulpOfOne { 0x1p-52 }
   let .ceil():F64 { ceil64(self) }
   let .floor():F64 { floor64(self) }
   let .trunc():F64 { trunc64(self) }
@@ -1113,9 +1111,9 @@ extend F64:FloatingPoint {
     while x >= to { x = from + (to - from) * randomUnit64(using) }
     x
   }
-  let .f64:F64 { self }
+  get .f64:F64 { self }
   let ::fromF64(x:F64):F64 { x }
-  let .hex:Text {
+  get .hex:Text {
     .toTextRadix(16, sign: true, prefix: true, expsign: true)
   }
 }
@@ -1138,18 +1136,18 @@ extend F64:ElementaryFunctions {
   let ::tanh(x:F64):F64 { mathTanh(x) }
 }
 extend F32:FloatingPoint {
-  let .isNaN:Bool { self != self }
-  let .isInfinite:Bool { .magnitude == F32::infinity }
-  let .isFinite:Bool { .exponentBitPattern != 0xff }
-  let .isZero:Bool { self == 0.0 }
+  get .isNaN:Bool { self != self }
+  get .isInfinite:Bool { .magnitude == F32::infinity }
+  get .isFinite:Bool { .exponentBitPattern != 0xff }
+  get .isZero:Bool { self == 0.0 }
   let .unaryMinus():F32 { -self }
-  let ::nan = floatFromBits32(0x7fc00000)
-  let ::infinity = 1.0 / 0.0
-  let ::pi = 3.141592653589793
-  let ::greatestFiniteMagnitude = 0x1.fffffep127
-  let ::leastNormalMagnitude = 0x1p-126
-  let ::leastNonzeroMagnitude = 0x1p-149
-  let ::ulpOfOne = 0x1p-23
+  get ::nan { floatFromBits32(0x7fc00000) }
+  get ::infinity { 1.0 / 0.0 }
+  get ::pi { 3.141592653589793 }
+  get ::greatestFiniteMagnitude { 0x1.fffffep127 }
+  get ::leastNormalMagnitude { 0x1p-126 }
+  get ::leastNonzeroMagnitude { 0x1p-149 }
+  get ::ulpOfOne { 0x1p-23 }
   let .ceil():F32 { ceil32(self) }
   let .floor():F32 { floor32(self) }
   let .trunc():F32 { trunc32(self) }
@@ -1179,9 +1177,9 @@ extend F32:FloatingPoint {
     while x >= to { x = from + (to - from) * randomUnit32(using) }
     x
   }
-  let .f64:F64 { F64(self) }
+  get .f64:F64 { F64(self) }
   let ::fromF64(x:F64):F32 { F32(x) }
-  let .hex:Text {
+  get .hex:Text {
     .toTextRadix(16, sign: true, prefix: true, expsign: true)
   }
 }
@@ -1271,17 +1269,17 @@ extend Float64 {
   // significand that is not `isSubnormal`, one of neither all zeros nor
   // all ones `isNormal`; and every float `isCanonical`. The
   // others are above, where it is a FloatingPoint.
-  let .isSignalingNaN:Bool {
+  get .isSignalingNaN:Bool {
     .isNaN && (.significandBitPattern & 0x8000000000000) == 0
   }
-  let .isNormal:Bool {
+  get .isNormal:Bool {
     .exponentBitPattern != 0 && .exponentBitPattern != 0x7ff
   }
-  let .isSubnormal:Bool {
+  get .isSubnormal:Bool {
     .exponentBitPattern == 0 && .significandBitPattern != 0
   }
-  let .isCanonical:Bool { true }
-  let .floatingPointClass:FloatingPointClassification {
+  get .isCanonical:Bool { true }
+  get .floatingPointClass:FloatingPointClassification {
     floatClass(
       floatBits(self) < 0,
       .exponentBitPattern,
@@ -1292,23 +1290,23 @@ extend Float64 {
   }
 
   // The number without its sign, a NaN\'s too.
-  let .magnitude:F64 { floatFromBits(floatBits(self) & I64::max) }
+  get .magnitude:F64 { floatFromBits(floatBits(self) & I64::max) }
 
   // The bits of the exponent, 11 of them, and of the significand, 52, each
   // read as an integer.
-  let .exponentBitPattern:I64 { (floatBits(self) >> 52) & 0x7ff }
-  let .significandBitPattern:I64 { floatBits(self) & 0xfffffffffffff }
+  get .exponentBitPattern:I64 { (floatBits(self) >> 52) & 0x7ff }
+  get .significandBitPattern:I64 { floatBits(self) & 0xfffffffffffff }
 
   // How many bits of the significand there are after its first 1, past
   // which all are 0: 0 for a power of two, and -1 for a zero, an infinity
   // or a NaN.
-  let .significandWidth:I64 {
+  get .significandWidth:I64 {
     floatWidth(.exponentBitPattern, .significandBitPattern, 52, 0x7ff)
   }
 
   // The power of two at or below the magnitude, with the sign: nan unless
   // it is finite, and a zero of a zero.
-  let .binade:F64 {
+  get .binade:F64 {
     if !.isFinite { return F64::nan }
     let mask = floatBits(-F64::infinity)
     if .isSubnormal {
@@ -1319,7 +1317,7 @@ extend Float64 {
 
   // The step from the magnitude to the next float above it, as the
   // magnitude\'s binade has it: nan unless it is finite.
-  let .ulp:F64 {
+  get .ulp:F64 {
     if !.isFinite { return F64::nan }
     if !.isNormal { return F64::leastNormalMagnitude * F64::ulpOfOne }
     floatFromBits(floatBits(self) & 0x7ff0000000000000) * F64::ulpOfOne
@@ -1327,13 +1325,13 @@ extend Float64 {
 
   // The float next above, and the one next below. `-0.0` is `0.0` first,
   // an infinity stays where it is, and of a NaN they are a NaN.
-  let .nextUp:F64 {
+  get .nextUp:F64 {
     let x = self + 0.0
     if !(x < F64::infinity) { return x }
     let b = floatBits(x)
     floatFromBits(b + (if b < 0 { -1 } else { 1 }))
   }
-  let .nextDown:F64 { -(-self).nextUp }
+  get .nextDown:F64 { -(-self).nextUp }
 
   // A NaN that a machine that signals would signal of. WebAssembly does
   // not, and arithmetic makes it a quiet one.
@@ -1408,17 +1406,17 @@ extend Float32 {
   let .copysign(b:F32):F32 { copysign32(self, b) }
 
   // The same of a Float32: 8 bits of exponent and 23 of significand.
-  let .isSignalingNaN:Bool {
+  get .isSignalingNaN:Bool {
     .isNaN && (.significandBitPattern & 0x400000) == 0
   }
-  let .isNormal:Bool {
+  get .isNormal:Bool {
     .exponentBitPattern != 0 && .exponentBitPattern != 0xff
   }
-  let .isSubnormal:Bool {
+  get .isSubnormal:Bool {
     .exponentBitPattern == 0 && .significandBitPattern != 0
   }
-  let .isCanonical:Bool { true }
-  let .floatingPointClass:FloatingPointClassification {
+  get .isCanonical:Bool { true }
+  get .floatingPointClass:FloatingPointClassification {
     floatClass(
       floatBits32(self) >= 0x80000000,
       .exponentBitPattern,
@@ -1427,13 +1425,13 @@ extend Float32 {
       0x400000,
     )
   }
-  let .magnitude:F32 { floatFromBits32(floatBits32(self) & 0x7fffffff) }
-  let .exponentBitPattern:I64 { (floatBits32(self) >> 23) & 0xff }
-  let .significandBitPattern:I64 { floatBits32(self) & 0x7fffff }
-  let .significandWidth:I64 {
+  get .magnitude:F32 { floatFromBits32(floatBits32(self) & 0x7fffffff) }
+  get .exponentBitPattern:I64 { (floatBits32(self) >> 23) & 0xff }
+  get .significandBitPattern:I64 { floatBits32(self) & 0x7fffff }
+  get .significandWidth:I64 {
     floatWidth(.exponentBitPattern, .significandBitPattern, 23, 0xff)
   }
-  let .binade:F32 {
+  get .binade:F32 {
     if !.isFinite { return F32::nan }
     let mask = 0xff800000
     if .isSubnormal {
@@ -1441,18 +1439,18 @@ extend Float32 {
     }
     floatFromBits32(floatBits32(self) & mask)
   }
-  let .ulp:F32 {
+  get .ulp:F32 {
     if !.isFinite { return F32::nan }
     if !.isNormal { return F32::leastNormalMagnitude * F32::ulpOfOne }
     floatFromBits32(floatBits32(self) & 0x7f800000) * F32::ulpOfOne
   }
-  let .nextUp:F32 {
+  get .nextUp:F32 {
     let x = self + 0.0
     if !(x < F32::infinity) { return x }
     let b = floatBits32(x)
     floatFromBits32(b + (if b >= 0x80000000 { -1 } else { 1 }))
   }
-  let .nextDown:F32 { -(-self).nextUp }
+  get .nextDown:F32 { -(-self).nextUp }
   let signalingNaN = floatFromBits32(0x7fa00000)
 
   let zero:F32 = 0.0
@@ -1746,7 +1744,7 @@ extend VF64x2:Textable {
 }
 
 extend VI8x16:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 3
     h = (h &+ self.0.hashValue) &* 0x100000001b3
     h = (h &+ self.1.hashValue) &* 0x100000001b3
@@ -1768,7 +1766,7 @@ extend VI8x16:Hashable {
   }
 }
 extend VI16x8:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 3
     h = (h &+ self.0.hashValue) &* 0x100000001b3
     h = (h &+ self.1.hashValue) &* 0x100000001b3
@@ -1782,7 +1780,7 @@ extend VI16x8:Hashable {
   }
 }
 extend VI32x4:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 3
     h = (h &+ self.0.hashValue) &* 0x100000001b3
     h = (h &+ self.1.hashValue) &* 0x100000001b3
@@ -1792,7 +1790,7 @@ extend VI32x4:Hashable {
   }
 }
 extend VI64x2:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 3
     h = (h &+ self.0.hashValue) &* 0x100000001b3
     h = (h &+ self.1.hashValue) &* 0x100000001b3
@@ -3360,7 +3358,7 @@ extend Random {
   }
 
   // Its Int64s, one after another for ever: each walk draws on it.
-  let .lazy:Lazy<I64> {
+  get .lazy:Lazy<I64> {
     let g = self
     Lazy({ Iterator({ .some(g.next()) }) })
   }
@@ -3468,10 +3466,12 @@ struct Complex<F> {
 
 extend Complex<F:FloatingPoint> {
   // 0 + 0i.
-  let ::origin:Complex<F> = Complex(
-    real: F::fromF64(0.0),
-    imag: F::fromF64(0.0),
-  )
+  get ::origin:Complex<F> {
+    Complex(
+      real: F::fromF64(0.0),
+      imag: F::fromF64(0.0),
+    )
+  }
   // What the compiler makes of `Complex<F>(z)`, where the parts of `z` are of
   // another type: both are converted to `F` first.
   let ::_of(real:F, imag:F):Complex<F> { Complex(real: real, imag: imag) }
@@ -3494,28 +3494,24 @@ extend Complex<F:FloatingPoint> {
   }
   // The number with Float64 parts, and one with Float64 parts as one of
   // the type.
-  let .f64:Complex<F64> { cplx(.real.f64, .imag.f64) }
+  get .f64:Complex<F64> { cplx(.real.f64, .imag.f64) }
   let ::fromF64(z:Complex<F64>):Complex<F> {
     Complex(real: F::fromF64(z.real), imag: F::fromF64(z.imag))
   }
 
   // |z| and the angle from the positive real axis, -pi to pi: C11\'s
   // `cabs` and `carg`. Assigning one keeps the other.
-  var .abs:F {
-    get { F::hypot(.real, .imag) }
-    set {
-      let z = Complex::fromAbs(newValue, .arg)
-      .real = z.real
-      .imag = z.imag
-    }
+  get .abs:F { F::hypot(.real, .imag) }
+  set .abs=v:F {
+    let z = Complex::fromAbs(v, .arg)
+    .real = z.real
+    .imag = z.imag
   }
-  var .arg:F {
-    get { F::atan2(.imag, .real) }
-    set {
-      let z = Complex::fromAbs(.abs, newValue)
-      .real = z.real
-      .imag = z.imag
-    }
+  get .arg:F { F::atan2(.imag, .real) }
+  set .arg=v:F {
+    let z = Complex::fromAbs(.abs, v)
+    .real = z.real
+    .imag = z.imag
   }
 
   // `-z`.
@@ -3537,7 +3533,7 @@ extend Complex<F:FloatingPoint> {
   }
 
   // `(re.hex+im.hex.i)`: the parts in base 16, each with its sign.
-  let .hex:Text {
+  get .hex:Text {
     textOf(\'(\' ++ .real.hex.bytes ++ .imag.hex.bytes ++ \'.i)\')
   }
 }
@@ -4078,10 +4074,12 @@ extend GaussianInt<I:FixedWidthInteger> {
     GaussianInt(real: real, imag: imag)
   }
   // 0 + 0i.
-  let ::origin:GaussianInt<I> = GaussianInt(
-    real: I::fromI64(0),
-    imag: I::fromI64(0),
-  )
+  get ::origin:GaussianInt<I> {
+    GaussianInt(
+      real: I::fromI64(0),
+      imag: I::fromI64(0),
+    )
+  }
   // `n + 0i`, which is what `n + z` makes of `n`.
   let ::fromReal(real:I):GaussianInt<I> {
     GaussianInt(real: real, imag: I::fromI64(0))
@@ -4097,7 +4095,7 @@ extend GaussianInt<I:FixedWidthInteger> {
   }
 
   // a^2 + b^2, and `a - bi`.
-  let .norm:I { .real * .real + .imag * .imag }
+  get .norm:I { .real * .real + .imag * .imag }
   let ::conj(z:GaussianInt<I>):GaussianInt<I> {
     GaussianInt(real: z.real, imag: I::fromI64(0) - z.imag)
   }
@@ -4156,7 +4154,7 @@ extend GaussianInt<I:FixedWidthInteger> {
 
   // `(re.hex+im.hex.i)`: the parts in base 16, each with its sign, `+`
   // even for a zero.
-  let .hex:Text {
+  get .hex:Text {
     textOf(\'(\' ++ signedHex(.real.hex.bytes) ++ signedHex(.imag.hex.bytes) ++
       \'.i)\')
   }
@@ -4178,7 +4176,7 @@ extend GaussianInt<I:FixedWidthInteger>:Equatable {
 }
 
 extend GaussianInt<I:FixedWidthInteger>:Hashable {
-  let .hashValue:I64 { .real.i64 &* 0x100000001b3 &+ .imag.i64 }
+  get .hashValue:I64 { .real.i64 &* 0x100000001b3 &+ .imag.i64 }
 }
 
 // ---- BigInt ----
@@ -4240,7 +4238,7 @@ extend BigInt {
 
   // The nearest Float32, `F32(x)`: of its first bits, and one more that is
   // set if any after them is.
-  let .f32:F32 {
+  get .f32:F32 {
     if .isZero { return 0.0 }
     let size = .abs()
     let k = if size.bitWidth > 40 { size.bitWidth - 40 } else { 0 }
@@ -4293,9 +4291,9 @@ extend BigInt {
   let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
     .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
-  let .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
-  let .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
+  get .hex:Text { .toTextRadix(16, sign: true, prefix: true) }
+  get .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
+  get .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
 }
 
 extend BigInt:Textable {
@@ -4303,42 +4301,42 @@ extend BigInt:Textable {
 }
 
 extend I8:BinaryInteger {
-  let ._bitCount:I64 { 8 }
+  get ._bitCount:I64 { 8 }
   let ._bit(i:I64):Bool { bitAt(self, i, 8) }
   let ._withBit(i:I64, on:Bool):I8 { bitPut(self, i, on, 8) }
 }
 extend I16:BinaryInteger {
-  let ._bitCount:I64 { 16 }
+  get ._bitCount:I64 { 16 }
   let ._bit(i:I64):Bool { bitAt(self, i, 16) }
   let ._withBit(i:I64, on:Bool):I16 { bitPut(self, i, on, 16) }
 }
 extend I32:BinaryInteger {
-  let ._bitCount:I64 { 32 }
+  get ._bitCount:I64 { 32 }
   let ._bit(i:I64):Bool { bitAt(self, i, 32) }
   let ._withBit(i:I64, on:Bool):I32 { bitPut(self, i, on, 32) }
 }
 extend I64:BinaryInteger {
-  let ._bitCount:I64 { 64 }
+  get ._bitCount:I64 { 64 }
   let ._bit(i:I64):Bool { bitAt(self, i, 64) }
   let ._withBit(i:I64, on:Bool):I64 { bitPut(self, i, on, 64) }
 }
 extend U8:BinaryInteger {
-  let ._bitCount:I64 { 8 }
+  get ._bitCount:I64 { 8 }
   let ._bit(i:I64):Bool { bitAt(self, i, 8) }
   let ._withBit(i:I64, on:Bool):U8 { bitPut(self, i, on, 8) }
 }
 extend U16:BinaryInteger {
-  let ._bitCount:I64 { 16 }
+  get ._bitCount:I64 { 16 }
   let ._bit(i:I64):Bool { bitAt(self, i, 16) }
   let ._withBit(i:I64, on:Bool):U16 { bitPut(self, i, on, 16) }
 }
 extend U32:BinaryInteger {
-  let ._bitCount:I64 { 32 }
+  get ._bitCount:I64 { 32 }
   let ._bit(i:I64):Bool { bitAt(self, i, 32) }
   let ._withBit(i:I64, on:Bool):U32 { bitPut(self, i, on, 32) }
 }
 extend U64:BinaryInteger {
-  let ._bitCount:I64 { 64 }
+  get ._bitCount:I64 { 64 }
   let ._bit(i:I64):Bool { bitAt(self, i, 64) }
   let ._withBit(i:I64, on:Bool):U64 { bitPut(self, i, on, 64) }
 }
@@ -4346,7 +4344,7 @@ extend U64:BinaryInteger {
 // them every bit is that of its sign, as in an integer of any width, and
 // one of them can be set, which makes the number longer.
 extend BigInt:BinaryInteger {
-  let ._bitCount:I64 { .bitWidth }
+  get ._bitCount:I64 { .bitWidth }
   let ._bit(i:I64):Bool {
     bitInside(i, I64::max)
     !.shiftRight(i).bitAnd(BigInt::fromI64(1)).isZero
@@ -4459,26 +4457,26 @@ let nearestQuotient(p:I64, n:I64):I64 {
 
 // `y.i`, the number times i: `2.i` is the Gaussian integer 0 + 2i, and
 // `2.0.i` the complex number 0 + 2i.
-extend I8 { let .i:GaussianInt<I8> { GaussianInt(real: I8(0), imag: self) } }
+extend I8 { get .i:GaussianInt<I8> { GaussianInt(real: I8(0), imag: self) } }
 extend I16 {
-  let .i:GaussianInt<I16> { GaussianInt(real: I16(0), imag: self) }
+  get .i:GaussianInt<I16> { GaussianInt(real: I16(0), imag: self) }
 }
 extend I32 {
-  let .i:GaussianInt<I32> { GaussianInt(real: I32(0), imag: self) }
+  get .i:GaussianInt<I32> { GaussianInt(real: I32(0), imag: self) }
 }
-extend Int64 { let .i:GaussianInt<I64> { GaussianInt(real: 0, imag: self) } }
-extend U8 { let .i:GaussianInt<U8> { GaussianInt(real: U8(0), imag: self) } }
+extend Int64 { get .i:GaussianInt<I64> { GaussianInt(real: 0, imag: self) } }
+extend U8 { get .i:GaussianInt<U8> { GaussianInt(real: U8(0), imag: self) } }
 extend U16 {
-  let .i:GaussianInt<U16> { GaussianInt(real: U16(0), imag: self) }
+  get .i:GaussianInt<U16> { GaussianInt(real: U16(0), imag: self) }
 }
 extend U32 {
-  let .i:GaussianInt<U32> { GaussianInt(real: U32(0), imag: self) }
+  get .i:GaussianInt<U32> { GaussianInt(real: U32(0), imag: self) }
 }
 extend U64 {
-  let .i:GaussianInt<U64> { GaussianInt(real: U64(0), imag: self) }
+  get .i:GaussianInt<U64> { GaussianInt(real: U64(0), imag: self) }
 }
 extend FloatingPoint {
-  let .i:Complex<Self> { Complex(real: Self::fromF64(0.0), imag: self) }
+  get .i:Complex<Self> { Complex(real: Self::fromF64(0.0), imag: self) }
 }
 
 extend Float64:Textable {
@@ -4585,8 +4583,8 @@ extend U8 {
   let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
     .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .toTextRadix(8, prefix: true) }
-  let .bin:Text { .toTextRadix(2, prefix: true) }
+  get .oct:Text { .toTextRadix(8, prefix: true) }
+  get .bin:Text { .toTextRadix(2, prefix: true) }
 }
 extend U16:Textable { let .toText():Text { I64(self).toText() } }
 extend U16 {
@@ -4599,8 +4597,8 @@ extend U16 {
   let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
     .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .toTextRadix(8, prefix: true) }
-  let .bin:Text { .toTextRadix(2, prefix: true) }
+  get .oct:Text { .toTextRadix(8, prefix: true) }
+  get .bin:Text { .toTextRadix(2, prefix: true) }
 }
 extend U32:Textable { let .toText():Text { I64(self).toText() } }
 extend U32 {
@@ -4613,8 +4611,8 @@ extend U32 {
   let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
     .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .toTextRadix(8, prefix: true) }
-  let .bin:Text { .toTextRadix(2, prefix: true) }
+  get .oct:Text { .toTextRadix(8, prefix: true) }
+  get .bin:Text { .toTextRadix(2, prefix: true) }
 }
 extend I8:Textable { let .toText():Text { I64(self).toText() } }
 extend I8 {
@@ -4627,8 +4625,8 @@ extend I8 {
   let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
     .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
-  let .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
+  get .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
+  get .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
 }
 extend I16:Textable { let .toText():Text { I64(self).toText() } }
 extend I16 {
@@ -4641,8 +4639,8 @@ extend I16 {
   let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
     .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
-  let .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
+  get .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
+  get .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
 }
 extend I32:Textable { let .toText():Text { I64(self).toText() } }
 extend I32 {
@@ -4655,8 +4653,8 @@ extend I32 {
   let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
     .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
-  let .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
+  get .oct:Text { .toTextRadix(8, sign: true, prefix: true) }
+  get .bin:Text { .toTextRadix(2, sign: true, prefix: true) }
 }
 extend U64:Textable { let .toText():Text { .toTextRadix(10) } }
 
@@ -4673,8 +4671,8 @@ extend U64 {
   let .toTextPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):Text {
     .toTextRadix(radix, sign: sign, prefix: prefix)
   }
-  let .oct:Text { .toTextRadix(8, prefix: true) }
-  let .bin:Text { .toTextRadix(2, prefix: true) }
+  get .oct:Text { .toTextRadix(8, prefix: true) }
+  get .bin:Text { .toTextRadix(2, prefix: true) }
 }
 
 // A byte is the character it stands for, and one past ASCII, which is no
@@ -4689,16 +4687,16 @@ extend Byte:Textable {
 }
 
 // A byte as a number, and the number as a byte.
-extend Byte { let .u8:U8 { U8(self) } }
+extend Byte { get .u8:U8 { U8(self) } }
 
 // A Byte steps as its number does, so `\'a\'...\'z\'` is a range of them.
 extend Byte:Strideable {
-  let ::max = \'\\xff\'
-  let ::min = \'\\0\'
+  get ::max { \'\\xff\' }
+  get ::min { \'\\0\' }
   let .advanced(by:I64):Byte { Byte(I64(self) + by) }
   let .distance(to:Byte):I64 { I64(to) - I64(self) }
 }
-extend U8 { let .byte:Byte { Byte(self) } }
+extend U8 { get .byte:Byte { Byte(self) } }
 
 // A Float32 is a Float64 exactly, but its digits are the fewest that read
 // back as the Float32: nine at most.
@@ -4765,7 +4763,7 @@ struct Any {
 
 extend Any {
   // The name of the type of what it holds, as `Type.name` gives it.
-  let .typeName:Bytes { ._name }
+  get .typeName:Bytes { ._name }
 }
 
 // Writes what it holds, as `say` would write that, or between quotes in a
@@ -4848,7 +4846,7 @@ let asciiText(bs:Bytes):Text {
 }
 extend Unit:Textable { let .toText():Text { textOf(\'()\') } }
 extend Unit:Equatable { let .equals(b:()):Bool { true } }
-extend Unit:Hashable { let .hashValue:I64 { 0 } }
+extend Unit:Hashable { get .hashValue:I64 { 0 } }
 
 extend Array<T:Textable>:Textable {
   let .toText():Text {
@@ -4924,7 +4922,7 @@ struct Response { .status:I64, .body:Bytes }
 
 extend Response {
   // Whether the status is one of the 200s: it went well.
-  let .isOk:Bool { .status >= 200 && .status < 300 }
+  get .isOk:Bool { .status >= 200 && .status < 300 }
 }
 
 // Why `fetch` has no answer.
@@ -5053,7 +5051,7 @@ extend Option<T:Equatable>:Equatable {
 }
 
 extend Option<T:Hashable>:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     match self {
       nil => 0,
       .some(x) => x.hashValue &* 0x100000001b3 &+ 1,
@@ -5096,7 +5094,7 @@ extend Nil:Comparable {
 }
 
 extend Nil:Hashable {
-  let .hashValue:I64 = 0
+  get .hashValue:I64 { 0 }
 }
 
 extend Nil:Textable {
@@ -5121,7 +5119,7 @@ extend Result<T:Equatable, E:Equatable>:Equatable {
 }
 
 extend Result<T:Hashable, E:Hashable>:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     match self {
       .ok(x) => x.hashValue &* 0x100000001b3 &+ 2,
       .err(x) => x.hashValue &* 0x100000001b3 &+ 3,
@@ -5269,36 +5267,36 @@ let readFile(path:Bytes):Result<Bytes, FileError> {
 // equal values and, as far as possible, different for others. It means
 // nothing without `==`, so what is Hashable is Equatable.
 trait Hashable: Equatable {
-  let .hashValue:I64
+  get .hashValue:I64
 }
 
-extend Int64:Hashable { let .hashValue:I64 { self } }
-extend U8:Hashable { let .hashValue:I64 { I64(self) } }
-extend U16:Hashable { let .hashValue:I64 { I64(self) } }
-extend U32:Hashable { let .hashValue:I64 { I64(self) } }
-extend I8:Hashable { let .hashValue:I64 { I64(self) } }
-extend I16:Hashable { let .hashValue:I64 { I64(self) } }
-extend I32:Hashable { let .hashValue:I64 { I64(self) } }
+extend Int64:Hashable { get .hashValue:I64 { self } }
+extend U8:Hashable { get .hashValue:I64 { I64(self) } }
+extend U16:Hashable { get .hashValue:I64 { I64(self) } }
+extend U32:Hashable { get .hashValue:I64 { I64(self) } }
+extend I8:Hashable { get .hashValue:I64 { I64(self) } }
+extend I16:Hashable { get .hashValue:I64 { I64(self) } }
+extend I32:Hashable { get .hashValue:I64 { I64(self) } }
 extend U64:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     I64(self >> 32) &* 0x100000001b3 &+ I64(self & 0xffffffff)
   }
 }
-extend Byte:Hashable { let .hashValue:I64 { I64(self) } }
-extend Bool:Hashable { let .hashValue:I64 { if self { 1 } else { 0 } } }
+extend Byte:Hashable { get .hashValue:I64 { I64(self) } }
+extend Bool:Hashable { get .hashValue:I64 { if self { 1 } else { 0 } } }
 
 // A float\'s hash is its bits, so `0.0` and `-0.0` are two keys, though
 // they are `==`; and every NaN is one key, though none is `==` to itself:
 // a map tells keys apart as `mapSame` says.
 extend Float64:Hashable {
-  let .hashValue:I64 { .isNaN ? Self::nan.toBits() : .toBits() }
+  get .hashValue:I64 { .isNaN ? Self::nan.toBits() : .toBits() }
 }
 extend Float32:Hashable {
-  let .hashValue:I64 { .isNaN ? Self::nan.toBits() : .toBits() }
+  get .hashValue:I64 { .isNaN ? Self::nan.toBits() : .toBits() }
 }
 
 extend Bytes:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 0x65f94e7242111192
     var i = 0
     while i < self.count {
@@ -5310,7 +5308,7 @@ extend Bytes:Hashable {
 }
 
 extend Array<T:Hashable>:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = self.count
     var i = 0
     while i < self.count {
@@ -5697,7 +5695,7 @@ extend Dict<K, V> {
 // Equal maps have the same entries in whatever order, so each adds its own,
 // scrambled, to the hash.
 extend Dict<K:Hashable, V:Hashable>:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = .count
     for i in 0 ..< ._allKeys.count {
       if ._live[i] {
@@ -5770,14 +5768,14 @@ trait Sequence<Element> {
 // stride of one and the bits of an integer. `at(i)` is as JavaScript\'s: the
 // first is at 0, the last at -1, and it is nil where there is none.
 trait Collection<Element>: Sequence<Element> {
-  let .count:I64
+  get .count:I64
   let .at(i:I64):Element?
 }
 
 // What a sequence has to walk for, or to make an array for.
 extend Collection {
-  let .last:Element? { .at(-1) }
-  let .isEmpty:Bool { .count == 0 }
+  get .last:Element? { .at(-1) }
+  get .isEmpty:Bool { .count == 0 }
   let .picked(using:Random = Random()):Element? {
     if .count == 0 { return nil }
     .at(randomUpTo(U64::fromI64(.count - 1), using).i64)
@@ -5946,10 +5944,10 @@ extend Sequence {
   }
 
   // The first element, or nil if there is none.
-  let .first:Element? { .iterator().next() }
+  get .first:Element? { .iterator().next() }
 
   // The last element, or nil if there is none: a walk to the end.
-  let .last:Element? {
+  get .last:Element? {
     let it = .iterator()
     var last:Element? = nil
     while true {
@@ -5962,7 +5960,7 @@ extend Sequence {
   }
 
   // Whether there are no elements. It asks for one.
-  let .isEmpty:Bool {
+  get .isEmpty:Bool {
     match .iterator().next() { .some(_) => false, nil => true }
   }
 
@@ -5973,7 +5971,7 @@ extend Sequence {
   // The elements at `from ..< to`, as an array\'s `sliced`, which traps
   // where they are not all there; `s[from ..< to]` is the same.
   let .sliced(from:I64, to:I64):[Element] { .toArray().sliced(from, to) }
-  let ([r:Range<I64>]):[Element] { arraySlice(.toArray(), r) }
+  get ([r:Range<I64>]):[Element] { arraySlice(.toArray(), r) }
 
   // The elements and then `items`; `items` and then the elements; and the
   // elements with `items` in the place of the `deleteCount` from `start`:
@@ -6124,7 +6122,7 @@ extend Sequence {
 
   // The same elements, with `map`, `filter` and `prefix` that do their
   // work only as the elements are asked for.
-  let .lazy:Lazy<Element> { Lazy({ .iterator() }) }
+  get .lazy:Lazy<Element> { Lazy({ .iterator() }) }
 }
 
 // What can be joined, with one of its own kind between each two parts:
@@ -6182,7 +6180,7 @@ extend Sequence<Element:Comparable> {
 
   // The least element, the first of them if more than one is; nil if
   // there are none.
-  let .min:Element? {
+  get .min:Element? {
     let it = .iterator()
     var least = it.next()
     while true {
@@ -6196,7 +6194,7 @@ extend Sequence<Element:Comparable> {
 
   // The greatest element, the first of them if more than one is; nil if
   // there are none.
-  let .max:Element? {
+  get .max:Element? {
     let it = .iterator()
     var most = it.next()
     while true {
@@ -6435,7 +6433,7 @@ extend Lazy<Element> {
     if from < 0 || to < from { trap(\'slice out of range\') }
     lazySlice(.walk, from, to - from)
   }
-  let ([r:Range<I64>]):Lazy<Element> {
+  get ([r:Range<I64>]):Lazy<Element> {
     let from = sliceStart(r)
     if sliceToLast(r) { return lazySlice(.walk, from, -1) }
     if r.upperBound < 0 { trap(\'slice out of range\') }
@@ -6471,7 +6469,7 @@ extend Lazy<Element> {
     })
   }
 
-  let .lazy:Lazy<Element> { self }
+  get .lazy:Lazy<Element> { self }
 }
 
 extend Lazy<Element>:Sequence<Element> {
@@ -6594,14 +6592,14 @@ let rangeEndingUpTo<I:Strideable>(upper:I):Range<I> {
 }
 
 extend Range<I:Strideable> {
-  let .isEmpty:Bool {
+  get .isEmpty:Bool {
     if .closed { .upperBound < .lowerBound } else {
       .upperBound <= .lowerBound
     }
   }
 
   // How many integers are in it: `Int64::max`, if there are more.
-  let .count:I64 {
+  get .count:I64 {
     if .isEmpty { return 0 }
     let n = .lowerBound.distance(to: .upperBound)
     if n < 0 || .closed && n == I64::max { return I64::max }
@@ -6652,7 +6650,7 @@ extend Range<I:Equatable>:Equatable {
 }
 
 extend Range<I:Hashable>:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     let h = .lowerBound.hashValue &* 0x100000001b3 &+ .upperBound.hashValue
     h &* 0x100000001b3 &+ (if .closed { 1 } else { 0 })
   }
@@ -6679,7 +6677,7 @@ extend Range<I:Strideable> {
 
 extend Stride<I:Strideable> {
   // How many integers a walk comes to: `Int64::max`, if there are more.
-  let .count:I64 {
+  get .count:I64 {
     if .range.isEmpty { return 0 }
     let steps = ._steps
     if steps >= U64::fromI64(I64::max) { I64::max } else { steps.i64 + 1 }
@@ -6689,7 +6687,7 @@ extend Stride<I:Strideable> {
   // is from the first, and how far a step goes, are UInt64s: a range of
   // Int64 can be wider than the greatest Int64, and the step of the least
   // Int64 goes 2^63.
-  let ._steps:U64 {
+  get ._steps:U64 {
     let r = .range
     let last = if r.closed { r.upperBound } else {
       r.upperBound.advanced(by: -1)
@@ -6699,12 +6697,12 @@ extend Stride<I:Strideable> {
     span / size
   }
 
-  let .isEmpty:Bool { .range.isEmpty }
+  get .isEmpty:Bool { .range.isEmpty }
 
   // Where a walk begins: the first of the range, or going down its last,
   // which an empty range does not have. A `for` over a stride of Int64
   // counts from it, as the iterator does.
-  let ._first:I {
+  get ._first:I {
     let r = .range
     if .step > 0 || r.isEmpty {
       r.lowerBound
@@ -6833,7 +6831,7 @@ let setOf<T:Hashable>(xs:[T]):Set<T> {
 
 extend Set<T> {
   // How many elements there are.
-  let .count:I64 { .index.count }
+  get .count:I64 { .index.count }
 }
 
 extend Set<T:Hashable> {
@@ -6947,7 +6945,7 @@ extend Set<T:Hashable>:Equatable {
 // Equal sets have the same elements in whatever order, so each adds its
 // own, scrambled, to the hash.
 extend Set<T:Hashable>:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = .count
     for x in .index._keys() { h = h &+ hashScrambled(x.hashValue) }
     h
@@ -7096,9 +7094,9 @@ let isSpace(b:Byte):Bool {
 }
 
 // What is looked for in Bytes: one Byte, or a run of them.
-trait BytesPart { let ._part:Bytes }
-extend Byte:BytesPart { let ._part:Bytes { [self] } }
-extend Bytes:BytesPart { let ._part:Bytes { self } }
+trait BytesPart { get ._part:Bytes }
+extend Byte:BytesPart { get ._part:Bytes { [self] } }
+extend Bytes:BytesPart { get ._part:Bytes { self } }
 
 // Where `part` first is in `bs` at index `from` or later.
 let partFind(bs:Bytes, part:Bytes, from:I64):I64? {
@@ -9006,7 +9004,7 @@ extend Tuple2<
   A:Hashable,
   B:Hashable,
 >:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 2
     h = (h &+ ._0.hashValue) &* 0x100000001b3
     h = (h &+ ._1.hashValue) &* 0x100000001b3
@@ -9057,7 +9055,7 @@ extend Tuple3<
   B:Hashable,
   C:Hashable,
 >:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 3
     h = (h &+ ._0.hashValue) &* 0x100000001b3
     h = (h &+ ._1.hashValue) &* 0x100000001b3
@@ -9117,7 +9115,7 @@ extend Tuple4<
   C:Hashable,
   D:Hashable,
 >:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 4
     h = (h &+ ._0.hashValue) &* 0x100000001b3
     h = (h &+ ._1.hashValue) &* 0x100000001b3
@@ -9186,7 +9184,7 @@ extend Tuple5<
   D:Hashable,
   E:Hashable,
 >:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 5
     h = (h &+ ._0.hashValue) &* 0x100000001b3
     h = (h &+ ._1.hashValue) &* 0x100000001b3
@@ -9264,7 +9262,7 @@ extend Tuple6<
   E:Hashable,
   F:Hashable,
 >:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 6
     h = (h &+ ._0.hashValue) &* 0x100000001b3
     h = (h &+ ._1.hashValue) &* 0x100000001b3
@@ -9351,7 +9349,7 @@ extend Tuple7<
   F:Hashable,
   G:Hashable,
 >:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 7
     h = (h &+ ._0.hashValue) &* 0x100000001b3
     h = (h &+ ._1.hashValue) &* 0x100000001b3
@@ -9447,7 +9445,7 @@ extend Tuple8<
   G:Hashable,
   H:Hashable,
 >:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = 8
     h = (h &+ ._0.hashValue) &* 0x100000001b3
     h = (h &+ ._1.hashValue) &* 0x100000001b3
@@ -9729,12 +9727,12 @@ extend Text {
   }
 
   // Its UTF-8. Bytes do not change, so they are shared, not copied.
-  let .bytes:Bytes { ._bytes }
+  get .bytes:Bytes { ._bytes }
 
-  let .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
+  get .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
 
   // How many characters it has; they are counted each time.
-  let .count:I64 {
+  get .count:I64 {
     var n = 0
     var i = 0
     while i < ._bytes.count {
@@ -9744,7 +9742,7 @@ extend Text {
     n
   }
 
-  let .isEmpty:Bool { ._bytes.count == 0 }
+  get .isEmpty:Bool { ._bytes.count == 0 }
 
   // `a ++ b`.
   let .concat(other:Text):Text {
@@ -9873,7 +9871,7 @@ extend Text:Sequence<Character> {
 // by them: nothing is normalized.
 extend Text:Equatable { let .equals(b:Text):Bool { ._bytes == b._bytes } }
 extend Text:Comparable { let .less(b:Text):Bool { ._bytes < b._bytes } }
-extend Text:Hashable { let .hashValue:I64 { ._bytes.hashValue } }
+extend Text:Hashable { get .hashValue:I64 { ._bytes.hashValue } }
 
 extend Text:Joinable {
   let .between(parts:[Text]):Text {
@@ -9885,9 +9883,9 @@ extend Text:Textable {
 }
 
 extend Character {
-  let .bytes:Bytes { ._bytes.sliced(0, ._bytes.count) }
-  let .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
-  let .string:Text { Text { _bytes: ._bytes } }
+  get .bytes:Bytes { ._bytes.sliced(0, ._bytes.count) }
+  get .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
+  get .string:Text { Text { _bytes: ._bytes } }
 }
 
 extend Character:Equatable {
@@ -9896,7 +9894,7 @@ extend Character:Equatable {
 extend Character:Comparable {
   let .less(b:Character):Bool { ._bytes < b._bytes }
 }
-extend Character:Hashable { let .hashValue:I64 { ._bytes.hashValue } }
+extend Character:Hashable { get .hashValue:I64 { ._bytes.hashValue } }
 extend Character:Textable {
   let .toText():Text { textOf(._bytes) }
 }
@@ -9915,10 +9913,10 @@ extend CodePoints:Sequence<U32> {
 }
 
 extend CodePoints {
-  let .bytes:Bytes { ._bytes.sliced(0, ._bytes.count) }
+  get .bytes:Bytes { ._bytes.sliced(0, ._bytes.count) }
 
   // Every byte but those that continue a code point begins one.
-  let .count:I64 {
+  get .count:I64 {
     var n = 0
     for b in ._bytes {
       if I64(b) & 0xc0 != 0x80 { n += 1 }
@@ -10977,7 +10975,7 @@ extend Text {
   let .splitted<P:TextPart>(separator:P):[Text] { separator._splitting(self) }
 
   // The characters, each a Text of its own.
-  let .graphemes:[Text] { self.map({ c in c.string }) }
+  get .graphemes:[Text] { self.map({ c in c.string }) }
 }
 
 // A code point, as `s.codepoints` gives it, and what the database knows of
@@ -10985,51 +10983,51 @@ extend Text {
 // has the category Cn and no name, and its case is itself.
 extend U32 {
   // Its name, `LATIN SMALL LETTER E WITH ACUTE`, or an empty Text.
-  let .name:Text { Text { _bytes: ucName(I64(self)) } }
+  get .name:Text { Text { _bytes: ucName(I64(self)) } }
 
   // Its general category, two letters: `Lu`, `Ll`, `Nd`, `Zs`, `Cn`...
-  let .category:Bytes {
+  get .category:Bytes {
     let k = ucCategory(I64(self))
     if k < 0 { \'Cn\' } else { rxShortName(rxCategoryNames(), k) }
   }
 
   // Whether its general category is one of the letters L, M, N, P, S or Z.
-  let .isLetter:Bool { ucCategoryIs(I64(self), 76) }
-  let .isMark:Bool { ucCategoryIs(I64(self), 77) }
-  let .isNumber:Bool { ucCategoryIs(I64(self), 78) }
-  let .isPunctuation:Bool { ucCategoryIs(I64(self), 80) }
-  let .isSymbol:Bool { ucCategoryIs(I64(self), 83) }
-  let .isSpace:Bool { ucCategoryIs(I64(self), 90) }
+  get .isLetter:Bool { ucCategoryIs(I64(self), 76) }
+  get .isMark:Bool { ucCategoryIs(I64(self), 77) }
+  get .isNumber:Bool { ucCategoryIs(I64(self), 78) }
+  get .isPunctuation:Bool { ucCategoryIs(I64(self), 80) }
+  get .isSymbol:Bool { ucCategoryIs(I64(self), 83) }
+  get .isSpace:Bool { ucCategoryIs(I64(self), 90) }
 
   // Its canonical combining class: 0 for a starter, 230 for an acute.
-  let .combining:I64 {
+  get .combining:I64 {
     let cp = I64(self)
     if cp > 0x10ffff { 0 } else { ucCombining(ucLoad(), cp) }
   }
 
   // The simple case mappings, one code point to one: itself where there
   // is none. A Text\'s `.uppered()` and the rest have the full ones.
-  let .upper:U32 { U32(ucMapCase(I64(self), 0)) }
-  let .lower:U32 { U32(ucMapCase(I64(self), 1)) }
-  let .fold:U32 { U32(ucMapCase(I64(self), 2)) }
-  let .title:U32 { U32(ucMapCase(I64(self), 3)) }
+  get .upper:U32 { U32(ucMapCase(I64(self), 0)) }
+  get .lower:U32 { U32(ucMapCase(I64(self), 1)) }
+  get .fold:U32 { U32(ucMapCase(I64(self), 2)) }
+  get .title:U32 { U32(ucMapCase(I64(self), 3)) }
 
   // Its canonical decomposition, all the way, as NFD has it; and that
   // with the compatibility decompositions, as NFKD has it. An empty
   // Text where it has none.
-  let .decomposition:Text {
+  get .decomposition:Text {
     let cp = I64(self)
     if cp > 0x10ffff { return Text { _bytes: \'\' } }
     ucUnlessSame(ucDecomposed(ucLoad(), cp, false), cp)
   }
-  let .compatibility:Text {
+  get .compatibility:Text {
     let cp = I64(self)
     if cp > 0x10ffff { return Text { _bytes: \'\' } }
     ucUnlessSame(ucDecomposed(ucLoad(), cp, true), cp)
   }
 
   // Its script by the long name: `Latin`, `Han`, `Common`, `Unknown`.
-  let .script:Bytes {
+  get .script:Bytes {
     let cp = I64(self)
     if cp > 0x10ffff { return \'Unknown\' }
     if rxScriptRuns.count == 0 {
@@ -17901,17 +17899,17 @@ LW6011LW7011LW8011LW9011LWa011LWb011LWc011LWe011LWf011LWg011LWh011LWi011LWj01\\
 // parameter that asks for this is `Bytes` if nothing says which, as where
 // an argument is left out: see `fetch`.
 trait Matchable {
-  let ._text:Bytes
+  get ._text:Bytes
   let ::_make(b:Bytes):Self
 }
 
 extend Text:Matchable {
-  let ._text:Bytes { ._bytes }
+  get ._text:Bytes { ._bytes }
   let ::_make(b:Bytes):Text { Text { _bytes: utf8Repaired(b) } }
 }
 
 extend Bytes:Matchable {
-  let ._text:Bytes { self }
+  get ._text:Bytes { self }
   let ::_make(b:Bytes):Bytes { b }
 }
 
@@ -19177,7 +19175,7 @@ extend RxParser {
     .i = .cps.count
   }
 
-  let .more:Bool { .i < .cps.count }
+  get .more:Bool { .i < .cps.count }
 
   // The code point `k` after the next one, or -1 past the end.
   let .peek(k:I64):I64 {
@@ -19698,18 +19696,18 @@ extend RxParser {
   }
 
   // How case folds as the switches are, as `rxFoldPush` has it.
-  let .casing:I64 {
+  get .casing:I64 {
     if .turkish { 2 } else if .restrict { 1 } else { 0 }
   }
 
   // How a back reference matches as the switches are: 0 as it is, 1 in
   // any case, 2 in any case by `(?r)`, 3 by (*TURKISH_CASING).
-  let .folding:I64 {
+  get .folding:I64 {
     if !.fold { 0 } else { 1 + .casing }
   }
 
   // The letters of a word, for `\\w` and `\\b`, as the switches are.
-  let .wordSet:[I64] {
+  get .wordSet:[I64] {
     if .ucp && !.asciiW { rxUnicodeWord() } else { rxWord }
   }
 
@@ -20882,7 +20880,7 @@ struct RxCompiler {
 }
 
 extend RxCompiler {
-  let .here:I64 { .op.count }
+  get .here:I64 { .op.count }
 
   var .emit(op:I64, x:I64, y:I64, z:I64) {
     .op.push(op)
@@ -22361,7 +22359,7 @@ extend RegExp:Equatable {
 }
 
 extend RegExp:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     .source.hashValue &* 0x100000001b3 &+ .switches.hashValue
   }
 }
@@ -22653,40 +22651,40 @@ extend Date {
 
   // Whether the calendar reaches it: its seconds are a number, and one
   // that an Int64 holds. Of any other the parts below are 0.
-  let ._onCalendar:Bool {
+  get ._onCalendar:Bool {
     .epoch >= -9223372036854775808.0 && .epoch < 9223372036854775808.0
   }
 
   // Its days since the start of 1970, and its seconds since that of the
   // day.
-  let ._days:I64 { dateFloor(I64(.epoch.floor()), 86400) }
-  let ._ofDay:I64 { I64(.epoch.floor()) - ._days * 86400 }
+  get ._days:I64 { dateFloor(I64(.epoch.floor()), 86400) }
+  get ._ofDay:I64 { I64(.epoch.floor()) - ._days * 86400 }
 
-  let .year:I64 {
+  get .year:I64 {
     if !._onCalendar { return 0 }
     let (year, _, _) = dateCivil(._days)
     year
   }
   // From 1, which is January, to 12.
-  let .month:I64 {
+  get .month:I64 {
     if !._onCalendar { return 0 }
     let (_, month, _) = dateCivil(._days)
     month
   }
   // The day of the month, from 1.
-  let .day:I64 {
+  get .day:I64 {
     if !._onCalendar { return 0 }
     let (_, _, day) = dateCivil(._days)
     day
   }
   // The day of the week, from 0, which is Sunday, to 6.
-  let .weekday:I64 {
+  get .weekday:I64 {
     if !._onCalendar { return 0 }
     let n = ._days + 4
     n - dateFloor(n, 7) * 7
   }
   // The day of the year, from 1, which is 1 January, to 365 or 366.
-  let .dayOfYear:I64 {
+  get .dayOfYear:I64 {
     if !._onCalendar { return 0 }
     let days = ._days
     let (year, _, _) = dateCivil(days)
@@ -22697,25 +22695,25 @@ extend Date {
   // that its Thursday is in: `.dayOfWeek` is from 1, which is Monday, to
   // 7; `.weekOfYear` from 1 to 52 or 53; and `.yearOfWeek` the year the
   // week is of, which is not `.year` on some days about 1 January.
-  let .dayOfWeek:I64 { if ._onCalendar { dateWeekday(._days) } else { 0 } }
-  let .yearOfWeek:I64 {
+  get .dayOfWeek:I64 { if ._onCalendar { dateWeekday(._days) } else { 0 } }
+  get .yearOfWeek:I64 {
     if !._onCalendar { return 0 }
     let days = ._days
     let (year, _, _) = dateCivil(days - dateWeekday(days) + 4)
     year
   }
-  let .weekOfYear:I64 {
+  get .weekOfYear:I64 {
     if !._onCalendar { return 0 }
     let days = ._days
     let thursday = days - dateWeekday(days) + 4
     let (year, _, _) = dateCivil(thursday)
     (thursday - dateWeekOne(year)) / 7 + 1
   }
-  let .hour:I64 { if ._onCalendar { ._ofDay / 3600 } else { 0 } }
-  let .minute:I64 { if ._onCalendar { ._ofDay % 3600 / 60 } else { 0 } }
-  let .second:I64 { if ._onCalendar { ._ofDay % 60 } else { 0 } }
+  get .hour:I64 { if ._onCalendar { ._ofDay / 3600 } else { 0 } }
+  get .minute:I64 { if ._onCalendar { ._ofDay % 3600 / 60 } else { 0 } }
+  get .second:I64 { if ._onCalendar { ._ofDay % 60 } else { 0 } }
   // What is past the second, as near as a Float64 of seconds keeps it.
-  let .nanosecond:I64 {
+  get .nanosecond:I64 {
     if !._onCalendar { return 0 }
     let n = I64(((.epoch - .epoch.floor()) * 1e9).round())
     if n > 999999999 { 999999999 } else { n }
@@ -22784,7 +22782,7 @@ extend Date:Comparable {
 
 // As a Float64\'s: the two zeros apart, and every NaN alike.
 extend Date:Hashable {
-  let .hashValue:I64 { .epoch.hashValue &* 0x100000001b3 }
+  get .hashValue:I64 { .epoch.hashValue &* 0x100000001b3 }
 }
 
 // ---- Duration ----
@@ -22797,15 +22795,15 @@ struct Duration { .seconds:F64 }
 // What a length of time may be given as, to `sleep`: a Duration, or its
 // seconds alone as a Float64.
 trait Elapsing {
-  let ._seconds:F64
+  get ._seconds:F64
 }
 
 extend F64:Elapsing {
-  let ._seconds:F64 { self }
+  get ._seconds:F64 { self }
 }
 
 extend Duration:Elapsing {
-  let ._seconds:F64 { .seconds }
+  get ._seconds:F64 { .seconds }
 }
 
 // The duration that all of `s` is in ISO 8601: `P`, then weeks and days,
@@ -22919,9 +22917,9 @@ extend Duration {
   let ::parse<S:Matchable>(text:S):Duration? { durationParse(text._text) }
 
   // All of it in a larger unit, as Perl\'s Time::Seconds has them.
-  let .minutes:F64 { .seconds / 60.0 }
-  let .hours:F64 { .seconds / 3600.0 }
-  let .days:F64 { .seconds / 86400.0 }
+  get .minutes:F64 { .seconds / 60.0 }
+  get .hours:F64 { .seconds / 3600.0 }
+  get .days:F64 { .seconds / 86400.0 }
 
   // The same length, forwards.
   let .abs():Duration { Duration(.seconds.abs()) }
@@ -22990,7 +22988,7 @@ struct DurationParts {
 extend Duration {
   // Its parts. Those of one whose seconds are no number that an Int64
   // holds are all 0.
-  let .parts:DurationParts {
+  get .parts:DurationParts {
     let all = .seconds.abs()
     if !(all < 9223372036854775808.0) { return DurationParts() }
     let whole = all.floor()
@@ -23030,7 +23028,7 @@ extend Duration:Comparable {
 
 // As a Float64\'s: the two zeros apart, and every NaN alike.
 extend Duration:Hashable {
-  let .hashValue:I64 { .seconds.hashValue &* 0x100000001b3 }
+  get .hashValue:I64 { .seconds.hashValue &* 0x100000001b3 }
 }
 
 // ---- JSON and SION ----
@@ -23273,10 +23271,10 @@ extend DataReader {
     if .why.count == 0 { .why = .i.toText()._bytes ++ \': \' ++ why }
   }
 
-  let .failed:Bool { .why.count > 0 }
+  get .failed:Bool { .why.count > 0 }
 
   // The byte that is next, or -1 at the end.
-  let .peek:I64 { if .i < .s.count { I64(.s[.i]) } else { -1 } }
+  get .peek:I64 { if .i < .s.count { I64(.s[.i]) } else { -1 } }
 
   // Past spaces and comments, `//` to the end of the line and `/* */`,
   // which JSON5 has. Its spaces are JavaScript\'s: a tab, a vertical tab,
@@ -24033,7 +24031,7 @@ extend JSON {
   }
 
   // What kind of value it is, by name.
-  let .kind:Text {
+  get .kind:Text {
     textOf(match self {
       .error(_) => \'Error\',
       nil => \'Null\',
@@ -24045,7 +24043,7 @@ extend JSON {
     })
   }
 
-  let .isNil:Bool {
+  get .isNil:Bool {
     match self {
       nil => true,
       _ => false,
@@ -24053,7 +24051,7 @@ extend JSON {
   }
 
   // What went wrong, if it is an `.error`.
-  let .error:JSONError? {
+  get .error:JSONError? {
     match self {
       .error(e) => .some(e),
       _ => nil,
@@ -24061,14 +24059,14 @@ extend JSON {
   }
 
   // The value of each kind, if it is of that kind.
-  let .bool:Bool? {
+  get .bool:Bool? {
     match self {
       .bool(b) => .some(b),
       _ => nil,
     }
   }
 
-  let .number:F64? {
+  get .number:F64? {
     match self {
       .number(x) => .some(x),
       _ => nil,
@@ -24076,7 +24074,7 @@ extend JSON {
   }
 
   // The number as an integer, if it is a whole one that fits.
-  let .int:I64? {
+  get .int:I64? {
     match self {
       .number(x) => {
         if x.floor() == x && x >= -9223372036854775808.0 &&
@@ -24090,7 +24088,7 @@ extend JSON {
     }
   }
 
-  let .text:Text? {
+  get .text:Text? {
     match self {
       .text(s) => .some(s),
       _ => nil,
@@ -24098,16 +24096,16 @@ extend JSON {
   }
 
   // Its name until 0.3.1.
-  let .string:Text? { .text }
+  get .string:Text? { .text }
 
-  let .array:[JSON]? {
+  get .array:[JSON]? {
     match self {
       .array(items) => .some(items),
       _ => nil,
     }
   }
 
-  let .dict:[Text:JSON]? {
+  get .dict:[Text:JSON]? {
     match self {
       .dict(fields) => .some(fields),
       _ => nil,
@@ -24115,10 +24113,10 @@ extend JSON {
   }
 
   // Its name until 0.3.1.
-  let .object:[Text:JSON]? { .dict }
+  get .object:[Text:JSON]? { .dict }
 
   // How many values an array or an object holds; 0 for any other.
-  let .count:I64 {
+  get .count:I64 {
     match self {
       .array(items) => items.count,
       .dict(fields) => fields.count,
@@ -24145,57 +24143,53 @@ extend JSON {
   // `json[i] = value` puts it there, with `null` before it where the
   // array was shorter. What is `null`, or an `.error` that a subscript
   // gave, becomes an array first; any other value is left as it is.
-  var ([i:I64]):JSON {
-    get {
-      match self {
-        .array(items) => if i >= 0 - items.count && i < items.count {
-          items[i]
-        } else {
-          .error(.indexOutOfRange(i))
-        },
-        .error(_) => self,
-        _ => .error(.notSubscriptable(.kind)),
-      }
+  get ([i:I64]):JSON {
+    match self {
+      .array(items) => if i >= 0 - items.count && i < items.count {
+        items[i]
+      } else {
+        .error(.indexOutOfRange(i))
+      },
+      .error(_) => self,
+      _ => .error(.notSubscriptable(.kind)),
     }
-    set {
-      var items:[JSON] = []
-      match self {
-        .array(old) => { items = old }
-        nil => {}
-        .error(_) => {}
-        _ => { return }
-      }
-      if i < 0 - items.count { return }
-      while items.count <= i { items.push(nil) }
-      items[i] = newValue
-      self = .array(items)
+  }
+  set ([i:I64])=v:JSON {
+    var items:[JSON] = []
+    match self {
+      .array(old) => { items = old }
+      nil => {}
+      .error(_) => {}
+      _ => { return }
     }
+    if i < 0 - items.count { return }
+    while items.count <= i { items.push(nil) }
+    items[i] = v
+    self = .array(items)
   }
 
   // `json[key]` and `json[key] = value`, likewise of an object.
-  var ([key:Text]):JSON {
-    get {
-      match self {
-        .dict(fields) => if let found = fields[key] {
-          found
-        } else {
-          .error(.keyNonexistent(key))
-        },
-        .error(_) => self,
-        _ => .error(.notSubscriptable(.kind)),
-      }
+  get ([key:Text]):JSON {
+    match self {
+      .dict(fields) => if let found = fields[key] {
+        found
+      } else {
+        .error(.keyNonexistent(key))
+      },
+      .error(_) => self,
+      _ => .error(.notSubscriptable(.kind)),
     }
-    set {
-      var fields:[Text:JSON] = [:]
-      match self {
-        .dict(old) => { fields = old }
-        nil => {}
-        .error(_) => {}
-        _ => { return }
-      }
-      fields[key] = newValue
-      self = .dict(fields)
+  }
+  set ([key:Text])=v:JSON {
+    var fields:[Text:JSON] = [:]
+    match self {
+      .dict(old) => { fields = old }
+      nil => {}
+      .error(_) => {}
+      _ => { return }
     }
+    fields[key] = v
+    self = .dict(fields)
   }
 }
 
@@ -24390,7 +24384,7 @@ extend SION {
   }
 
   // What kind of value it is, by name.
-  let .kind:Text {
+  get .kind:Text {
     textOf(match self {
       .error(_) => \'Error\',
       nil => \'Nil\',
@@ -24406,7 +24400,7 @@ extend SION {
     })
   }
 
-  let .isNil:Bool {
+  get .isNil:Bool {
     match self {
       nil => true,
       _ => false,
@@ -24414,7 +24408,7 @@ extend SION {
   }
 
   // What went wrong, if it is an `.error`.
-  let .error:SIONError? {
+  get .error:SIONError? {
     match self {
       .error(e) => .some(e),
       _ => nil,
@@ -24422,21 +24416,21 @@ extend SION {
   }
 
   // The value of each kind, if it is of that kind.
-  let .bool:Bool? {
+  get .bool:Bool? {
     match self {
       .bool(b) => .some(b),
       _ => nil,
     }
   }
 
-  let .int:I64? {
+  get .int:I64? {
     match self {
       .int(n) => .some(n),
       _ => nil,
     }
   }
 
-  let .float:F64? {
+  get .float:F64? {
     match self {
       .float(x) => .some(x),
       _ => nil,
@@ -24444,7 +24438,7 @@ extend SION {
   }
 
   // An integer or a float, as a float.
-  let .number:F64? {
+  get .number:F64? {
     match self {
       .int(n) => .some(F64(n)),
       .float(x) => .some(x),
@@ -24452,14 +24446,14 @@ extend SION {
     }
   }
 
-  let .date:Date? {
+  get .date:Date? {
     match self {
       .date(x) => .some(x),
       _ => nil,
     }
   }
 
-  let .text:Text? {
+  get .text:Text? {
     match self {
       .text(s) => .some(s),
       _ => nil,
@@ -24467,30 +24461,30 @@ extend SION {
   }
 
   // Its name until 0.3.1.
-  let .string:Text? { .text }
+  get .string:Text? { .text }
 
-  let .data:Bytes? {
+  get .data:Bytes? {
     match self {
       .data(b) => .some(b),
       _ => nil,
     }
   }
 
-  let .ext:Bytes? {
+  get .ext:Bytes? {
     match self {
       .ext(b) => .some(b),
       _ => nil,
     }
   }
 
-  let .array:[SION]? {
+  get .array:[SION]? {
     match self {
       .array(items) => .some(items),
       _ => nil,
     }
   }
 
-  let .dict:[SION:SION]? {
+  get .dict:[SION:SION]? {
     match self {
       .dict(fields) => .some(fields),
       _ => nil,
@@ -24498,10 +24492,10 @@ extend SION {
   }
 
   // Its name until 0.3.1.
-  let .dictionary:[SION:SION]? { .dict }
+  get .dictionary:[SION:SION]? { .dict }
 
   // How many values an array or a dictionary holds; 0 for any other.
-  let .count:I64 {
+  get .count:I64 {
     match self {
       .array(items) => items.count,
       .dict(fields) => fields.count,
@@ -24527,36 +24521,32 @@ extend SION {
   // `sion[key] = value` sets it. What is `nil`, or an `.error` that a
   // subscript gave, becomes a dictionary first; any other value is left
   // as it is.
-  var ([key:SION]):SION {
-    get {
-      match self {
-        .dict(fields) => if let found = fields[key] {
-          found
-        } else {
-          .error(.keyNonexistent(SION::stringify(key)))
-        },
-        .error(_) => self,
-        _ => .error(.notSubscriptable(.kind)),
-      }
+  get ([key:SION]):SION {
+    match self {
+      .dict(fields) => if let found = fields[key] {
+        found
+      } else {
+        .error(.keyNonexistent(SION::stringify(key)))
+      },
+      .error(_) => self,
+      _ => .error(.notSubscriptable(.kind)),
     }
-    set {
-      var fields:[SION:SION] = [:]
-      match self {
-        .dict(old) => { fields = old }
-        nil => {}
-        .error(_) => {}
-        _ => { return }
-      }
-      fields[key] = newValue
-      self = .dict(fields)
+  }
+  set ([key:SION])=v:SION {
+    var fields:[SION:SION] = [:]
+    match self {
+      .dict(old) => { fields = old }
+      nil => {}
+      .error(_) => {}
+      _ => { return }
     }
+    fields[key] = v
+    self = .dict(fields)
   }
 
   // The same with a Text for a key.
-  var ([key:Text]):SION {
-    get { self[SION.text(key)] }
-    set { self[SION.text(key)] = newValue }
-  }
+  get ([key:Text]):SION { self[SION.text(key)] }
+  set ([key:Text])=v:SION { self[SION.text(key)] = v }
 
   // `sion[i]`: the value at `i` of an array, counted from its end where
   // `i` is below zero, or of the key `i` in a dictionary.
@@ -24564,36 +24554,34 @@ extend SION {
   // `sion[i] = value` puts it there, with `nil` before it where the
   // array was shorter. What is `nil`, or an `.error` that a subscript
   // gave, becomes an array first.
-  var ([i:I64]):SION {
-    get {
-      match self {
-        .array(items) => if i >= 0 - items.count && i < items.count {
-          items[i]
-        } else {
-          .error(.indexOutOfRange(i))
-        },
-        .dict(_) => self[SION.int(i)],
-        .error(_) => self,
-        _ => .error(.notSubscriptable(.kind)),
-      }
+  get ([i:I64]):SION {
+    match self {
+      .array(items) => if i >= 0 - items.count && i < items.count {
+        items[i]
+      } else {
+        .error(.indexOutOfRange(i))
+      },
+      .dict(_) => self[SION.int(i)],
+      .error(_) => self,
+      _ => .error(.notSubscriptable(.kind)),
     }
-    set {
-      var items:[SION] = []
-      match self {
-        .array(old) => { items = old }
-        .dict(_) => {
-          self[SION.int(i)] = newValue
-          return
-        }
-        nil => {}
-        .error(_) => {}
-        _ => { return }
+  }
+  set ([i:I64])=v:SION {
+    var items:[SION] = []
+    match self {
+      .array(old) => { items = old }
+      .dict(_) => {
+        self[SION.int(i)] = v
+        return
       }
-      if i < 0 - items.count { return }
-      while items.count <= i { items.push(nil) }
-      items[i] = newValue
-      self = .array(items)
+      nil => {}
+      .error(_) => {}
+      _ => { return }
     }
+    if i < 0 - items.count { return }
+    while items.count <= i { items.push(nil) }
+    items[i] = v
+    self = .array(items)
   }
 }
 
@@ -24654,7 +24642,7 @@ extend SION:Equatable {
 }
 
 extend SION:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     match self {
       .error(_) => 0,
       nil => 1,
@@ -24685,7 +24673,7 @@ extend SION:Hashable {
 // As SION\'s: a number as a Float64\'s, the two zeros apart and every NaN
 // alike, and an object whatever the order of its keys.
 extend JSON:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     match self {
       .error(_) => 0,
       nil => 1,
@@ -25681,7 +25669,7 @@ extend YAMLReader {
     if .why.count == 0 { .why = .i.toText()._bytes ++ \': \' ++ why }
   }
 
-  let .failed:Bool { .why.count > 0 }
+  get .failed:Bool { .why.count > 0 }
 
   // The byte `k` after the next, or -1 past the end.
   let .at(k:I64):I64 {
@@ -25689,14 +25677,14 @@ extend YAMLReader {
   }
 
   // How far into its line the next byte is.
-  let .column:I64 {
+  get .column:I64 {
     var j = .i
     while j > 0 && I64(.s[j - 1]) != 10 { j -= 1 }
     .i - j
   }
 
   // Whether only spaces are before the next byte on its line.
-  let .leads:Bool {
+  get .leads:Bool {
     var j = .i
     while j > 0 && I64(.s[j - 1]) == 32 { j -= 1 }
     j == 0 || I64(.s[j - 1]) == 10
@@ -28125,7 +28113,7 @@ extend JSON:Sequence<(key:JSON, value:JSON)> {
 
 extend SION {
   // Whether it has values in it to walk: an array or a dictionary.
-  let .isIterable:Bool {
+  get .isIterable:Bool {
     match self {
       .array(_) => true,
       .dict(_) => true,
@@ -28187,7 +28175,7 @@ extend SION {
 
 extend JSON {
   // Whether it has values in it to walk: an array or an object.
-  let .isIterable:Bool {
+  get .isIterable:Bool {
     match self {
       .array(_) => true,
       .dict(_) => true,
@@ -28686,7 +28674,7 @@ extend BigInt {
 
   // The number in an Int64, wrapping around where it does not fit: its
   // lowest 64 bits in two\'s complement.
-  let .i64:I64 {
+  get .i64:I64 {
     var size:U64 = 0
     if ._limbs.count > 0 { size = ._limbs[0] }
     if ._limbs.count > 1 { size = size | (._limbs[1] &<< 32) }
@@ -28695,7 +28683,7 @@ extend BigInt {
 
   // The nearest Float64, the even one of two as near, and an infinity
   // past the greatest: what `F64(x)` is.
-  let .f64:F64 {
+  get .f64:F64 {
     let n = bigBitLength(._limbs)
     var out = 0.0
     if n < 64 {
@@ -28711,13 +28699,13 @@ extend BigInt {
     if ._negative { 0.0 - out } else { out }
   }
 
-  let .isZero:Bool { ._limbs.count == 0 }
+  get .isZero:Bool { ._limbs.count == 0 }
 
   // -1, 0 or 1.
-  let .signum:I64 { if ._negative { -1 } else if .isZero { 0 } else { 1 } }
+  get .signum:I64 { if ._negative { -1 } else if .isZero { 0 } else { 1 } }
 
   // How many bits the size of the number takes: 0 for 0.
-  let .bitWidth:I64 { bigBitLength(._limbs) }
+  get .bitWidth:I64 { bigBitLength(._limbs) }
 
   // The remainder has the sign of the number divided, as with the other
   // integers.
@@ -28840,7 +28828,7 @@ extend BigInt:Comparable {
   }
 }
 extend BigInt:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = if ._negative { 1 } else { 0 }
     for limb in ._limbs { h = h &* 1000003 &+ limb.i64 }
     h
@@ -28889,19 +28877,19 @@ extend BigInt {
 
   // The number in an Int64, wrapping around where it does not fit: its
   // lowest 64 bits in two\'s complement.
-  let .i64:I64 { jsToI64(self) }
+  get .i64:I64 { jsToI64(self) }
 
   // The nearest Float64, the even one of two as near, and an infinity
   // past the greatest: what `F64(x)` is.
-  let .f64:F64 { jsToF64(self) }
+  get .f64:F64 { jsToF64(self) }
 
-  let .isZero:Bool { jsSign(self) == 0 }
+  get .isZero:Bool { jsSign(self) == 0 }
 
   // -1, 0 or 1.
-  let .signum:I64 { jsSign(self) }
+  get .signum:I64 { jsSign(self) }
 
   // How many bits the size of the number takes: 0 for 0.
-  let .bitWidth:I64 { jsBits(self) }
+  get .bitWidth:I64 { jsBits(self) }
 
   // The remainder has the sign of the number divided, as with the other
   // integers. A division by zero traps on the way back from the host.
@@ -29011,7 +28999,7 @@ extend BigInt:Comparable {
 }
 extend BigInt:Hashable {
   // The same number as bigint.tsugi makes of it.
-  let .hashValue:I64 { jsHash(self) }
+  get .hashValue:I64 { jsHash(self) }
 }
 '''
 
@@ -29094,7 +29082,7 @@ let promiseState<T>():PromiseState<T>^ {
 
 extend Promise<T> {
   // Whether it has its value.
-  let .isResolved:Bool { ._state^.resolved }
+  get .isResolved:Bool { ._state^.resolved }
 
   // Gives it its value, and has every function that waits for it run
   // later with that. A second value is dropped, as JavaScript\'s is.
@@ -29210,7 +29198,7 @@ let promiseState<T>():PromiseState<T>^ {
 
 extend Promise<T> {
   // Whether it has its value.
-  let .isResolved:Bool { ._state^.resolved }
+  get .isResolved:Bool { ._state^.resolved }
 
   // Gives it its value, and has every function that waits for it run
   // later with that. A second value is dropped, as JavaScript\'s is.
@@ -29297,7 +29285,7 @@ struct JSValue {}
 
 extend JSValue {
   // What JavaScript\'s `typeof` says of it, but `null` of null.
-  let .kind:Text { Text { _bytes: jsKind(self) } }
+  get .kind:Text { Text { _bytes: jsKind(self) } }
 }
 
 // As JavaScript\'s `Text(x)` has it.
@@ -29313,14 +29301,14 @@ let jsSameValue(a:JSValue, b:JSValue):Bool { jsSame(a, b) }
 // would be a BigInt there, where a number is more often what is meant, so a
 // program says which, `JSValue(F64(n))` or `JSValue(BigInt(n))`.
 trait JSConvertible {
-  let ._js:JSValue
+  get ._js:JSValue
 }
 
-extend F64:JSConvertible { let ._js:JSValue { jsNumber(self) } }
-extend Bool:JSConvertible { let ._js:JSValue { jsBool(self) } }
-extend Text:JSConvertible { let ._js:JSValue { jsString(._bytes) } }
-extend Bytes:JSConvertible { let ._js:JSValue { jsBytes(self) } }
-extend BigInt:JSConvertible { let ._js:JSValue { jsOfBig(self) } }
+extend F64:JSConvertible { get ._js:JSValue { jsNumber(self) } }
+extend Bool:JSConvertible { get ._js:JSValue { jsBool(self) } }
+extend Text:JSConvertible { get ._js:JSValue { jsString(._bytes) } }
+extend Bytes:JSConvertible { get ._js:JSValue { jsBytes(self) } }
+extend BigInt:JSConvertible { get ._js:JSValue { jsOfBig(self) } }
 
 extend JSValue {
   let ::from<T:JSConvertible>(x:T):JSValue { x._js }
@@ -29335,23 +29323,23 @@ extend JSValue {
   let ::fromBytesLiteral(bytes:Bytes):JSValue { jsBytes(bytes) }
 
   // What the value is, if it is one of those, and else `nil`.
-  let .number:F64? {
+  get .number:F64? {
     if jsKind(self) == \'number\' { .some(jsFloat(self)) } else { nil }
   }
-  let .bool:Bool? {
+  get .bool:Bool? {
     if jsKind(self) == \'boolean\' { .some(jsTruth(self)) } else { nil }
   }
-  let .text:Text? {
+  get .text:Text? {
     if jsKind(self) == \'string\' {
       .some(Text { _bytes: jsUTF8(self) })
     } else {
       nil
     }
   }
-  let .bytes:Bytes? {
+  get .bytes:Bytes? {
     if jsIsBytes(self) { .some(jsData(self)) } else { nil }
   }
-  let .bigInt:BigInt? {
+  get .bigInt:BigInt? {
     if jsKind(self) == \'bigint\' { .some(jsBig(self)) } else { nil }
   }
 

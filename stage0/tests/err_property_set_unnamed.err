@@ -1,0 +1,1 @@
+err_property_set_unnamed.tsugi:4:9: error: expected `=` and a name for what is assigned, as in `set .a=value:T`, found `:`

@@ -100,26 +100,26 @@ export extend BigFloat {
     ofRat(BigRat::ln2To(precision), precision)
   }
 
-  let .isNaN:Bool { .scale == endless && .mantissa.isZero }
-  let .isInfinite:Bool { .scale == endless && !.mantissa.isZero }
-  let .isFinite:Bool { .scale != endless }
-  let .isZero:Bool { .isFinite && .mantissa.isZero }
+  get .isNaN:Bool { .scale == endless && .mantissa.isZero }
+  get .isInfinite:Bool { .scale == endless && !.mantissa.isZero }
+  get .isFinite:Bool { .scale != endless }
+  get .isZero:Bool { .isFinite && .mantissa.isZero }
 
   // -1, 0 or 1; a whole number; and a whole number that is not negative:
   // `signum * significand * 2 ** exponent` is the number, as with `sign` it is
   // of a Float64.
-  let .signum:I64 { .mantissa.signum }
-  let .exponent:I64 { .scale }
-  let .significand:BigInt { .mantissa.abs() }
+  get .signum:I64 { .mantissa.signum }
+  get .exponent:I64 { .scale }
+  get .significand:BigInt { .mantissa.abs() }
 
   // The bits that the significand has, and what makes a whole number of it.
-  let .bitWidth:I64 { .mantissa.bitWidth }
-  let .denominator:BigFloat {
+  get .bitWidth:I64 { .mantissa.bitWidth }
+  get .denominator:BigFloat {
     if .isFinite && .scale < 0 { BigFloat(-.scale, 1n) } else { ::one }
   }
 
   // The number exactly.
-  let .bigRat:BigRat {
+  get .bigRat:BigRat {
     if .isNaN { return BigRat::nan }
     if .isInfinite { return BigRat::infinity * BigInt(.signum) }
     if .scale < 0 { .mantissa.over(1n << -.scale) } else {
@@ -127,19 +127,19 @@ export extend BigFloat {
     }
   }
   // The nearest Float64.
-  let .f64:F64 {
+  get .f64:F64 {
     if .isFinite && size(self).abs() > 2000 {
       return F64(.signum) * (if size(self) > 0 { F64::infinity } else { 0.0 })
     }
     .bigRat.f64
   }
   // The nearest Float32, `F32(x)`.
-  let .f32:F32 {
+  get .f32:F32 {
     if .isFinite && size(self).abs() > 2000 { return F32(.f64) }
     .bigRat.f32
   }
   // The number without its fraction. One that is nan or infinite traps.
-  let .whole:BigInt {
+  get .whole:BigInt {
     if !.isFinite { die(`${self} has no whole number`) }
     let n = .trunc()
     n.mantissa << n.scale
@@ -344,7 +344,7 @@ extend BigFloat:Comparable {
   let .less(y:BigFloat):Bool { !.isNaN && !y.isNaN && compared(self, y) < 0 }
 }
 extend BigFloat:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     let x = if .isFinite { normal(.mantissa, .scale) } else { self }
     x.mantissa.hashValue &* 31 &+ x.scale.hashValue
   }
@@ -375,13 +375,13 @@ extend BigFloat:ElementaryFunctions {
 // 0 the least, so those are 0. `ulpOfOne` is the step from 1 to the next of
 // `precision` bits.
 extend BigFloat:FloatingPoint {
-  let ::nan:BigFloat = BigFloat(endless, 0n)
-  let ::infinity:BigFloat = BigFloat(endless, 1n)
-  let ::pi:BigFloat = ::piTo(BigFloat::precision)
-  let ::greatestFiniteMagnitude:BigFloat = ::infinity
-  let ::leastNormalMagnitude:BigFloat = ::zero
-  let ::leastNonzeroMagnitude:BigFloat = ::zero
-  let ::ulpOfOne:BigFloat = BigFloat(1 - atLeastOne(BigFloat::precision), 1n)
+  get ::nan:BigFloat { BigFloat(endless, 0n) }
+  get ::infinity:BigFloat { BigFloat(endless, 1n) }
+  get ::pi:BigFloat { ::piTo(BigFloat::precision) }
+  get ::greatestFiniteMagnitude:BigFloat { ::infinity }
+  get ::leastNormalMagnitude:BigFloat { ::zero }
+  get ::leastNonzeroMagnitude:BigFloat { ::zero }
+  get ::ulpOfOne:BigFloat { BigFloat(1 - atLeastOne(BigFloat::precision), 1n) }
   let ::atan2(y:BigFloat, x:BigFloat):BigFloat {
     y.atan2Over(x, BigFloat::precision)
   }
@@ -423,7 +423,7 @@ extend BigFloat:FloatingPoint {
   }
   let ::fromF64(x:F64):BigFloat { ofF64(x) }
   // `+0x1.8p+1`, exactly.
-  let .hex:Text {
+  get .hex:Text {
     .toTextRadix(16, sign: true, prefix: true, expsign: true)
   }
   // So that a Complex<BigFloat> has products that are exact, and quotients
@@ -436,19 +436,23 @@ extend BigFloat:FloatingPoint {
 }
 
 extend BigFloat:BigFloatingPoint {
-  let ::e:BigFloat = ::one.expPrecision(BigFloat::precision)
-  let ::ln2:BigFloat = ::ln2To(BigFloat::precision)
-  let ::ln10:BigFloat = normal(10n, 0).logPrecision(BigFloat::precision)
-  let ::log2e:BigFloat = ::one.dividedBy(
-    ::ln2To(atLeastOne(BigFloat::precision) + 64),
-    BigFloat::precision,
-  )
-  let ::log10e:BigFloat = ::one.dividedBy(
-    normal(10n, 0).logPrecision(atLeastOne(BigFloat::precision) + 64),
-    BigFloat::precision,
-  )
-  let ::sqrt2:BigFloat = normal(2n, 0).sqrtPrecision(BigFloat::precision)
-  let ::sqrt1_2:BigFloat = BigFloat(-1, 1n).sqrtPrecision(BigFloat::precision)
+  get ::e:BigFloat { ::one.expPrecision(BigFloat::precision) }
+  get ::ln2:BigFloat { ::ln2To(BigFloat::precision) }
+  get ::ln10:BigFloat { normal(10n, 0).logPrecision(BigFloat::precision) }
+  get ::log2e:BigFloat {
+    ::one.dividedBy(
+      ::ln2To(atLeastOne(BigFloat::precision) + 64),
+      BigFloat::precision,
+    )
+  }
+  get ::log10e:BigFloat {
+    ::one.dividedBy(
+      normal(10n, 0).logPrecision(atLeastOne(BigFloat::precision) + 64),
+      BigFloat::precision,
+    )
+  }
+  get ::sqrt2:BigFloat { normal(2n, 0).sqrtPrecision(BigFloat::precision) }
+  get ::sqrt1_2:BigFloat { BigFloat(-1, 1n).sqrtPrecision(BigFloat::precision) }
 }
 extend BigFloat:RealNumber {}
 

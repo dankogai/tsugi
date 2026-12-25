@@ -28,7 +28,7 @@ extend Seq {
     }
     acc
   }
-  let .size:I64 { .total(0) { n, x in n + 1 } }
+  get .size:I64 { .total(0) { n, x in n + 1 } }
 }
 
 extend Array<T>:Seq<T> {
@@ -49,7 +49,7 @@ extend Countdown:Seq<I64> {
       if at[0] > 0 { at[0] -= 1; .some(at[0] + 1) } else { nil }
     } }
   }
-  let .size:I64 { .from }
+  get .size:I64 { .from }
 }
 
 let sum<S:Seq<I64>>(s:S):I64 { s.total(0) { $0 + $1 } }

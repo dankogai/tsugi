@@ -1,0 +1,1 @@
+err_infix_dot.tsugi:2:30: error: `/` between two values has a space on both sides or on neither: `a / b` or `a/b`

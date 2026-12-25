@@ -405,9 +405,35 @@ const grammar = {
       ],
     },
     accessors: {
-      // `get { }` and `set { }` of a `var` property: not reserved words.
-      match: `(?:^|(?<=[{};]))\\s*(get|set)(?=\\s*\\{)`,
-      captures: { 1: { name: "storage.type.accessor.tsugi" } },
+      // `get .name:T { }`, `set ::name=v:T { }`, `get ([i:I64]):T { }` and
+      // `get Type.name:T { }`: not reserved words.
+      patterns: [
+        {
+          name: "meta.definition.property.tsugi",
+          match:
+            `(?:^|(?<=[{};]))\\s*(?:(export)\\s+)?(get|set)[ \\t]+(?:(${PREFIX})(?:(\\.)|(::))|(\\.)|(::))(${LOWER})(?:\\s*(=)\\s*(${LOWER})(?=\\s*:))?`,
+          captures: {
+            1: { name: "keyword.control.export.tsugi" },
+            2: { name: "storage.type.accessor.tsugi" },
+            3: { patterns: [inc("#type-inner")] },
+            4: accessor,
+            5: staticAccessor,
+            6: accessor,
+            7: staticAccessor,
+            8: { name: "variable.other.property.tsugi" },
+            9: { name: "keyword.operator.assignment.tsugi" },
+            10: { name: "variable.parameter.tsugi" },
+          },
+        },
+        {
+          match:
+            `(?:^|(?<=[{};]))\\s*(?:(export)\\s+)?(get|set)(?=[ \\t]+(?:\\[|[^(){};=]*\\(\\[))`,
+          captures: {
+            1: { name: "keyword.control.export.tsugi" },
+            2: { name: "storage.type.accessor.tsugi" },
+          },
+        },
+      ],
     },
     labels: {
       patterns: [

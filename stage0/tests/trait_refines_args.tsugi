@@ -1,9 +1,9 @@
 // A trait may refine one with type parameters, and says what they are.
 trait Pairs<K, V>: Sequence<(K, V)> { let .has(k:K):Bool }
 extend Pairs { let .keysOf():[K] { .map { $0.0 } } }
-trait Numbered<V>: Pairs<I64, V> { let .next:I64 }
+trait Numbered<V>: Pairs<I64, V> { get .next:I64 }
 struct M { .xs:[(I64, Bytes)] }
-extend M:Numbered<Bytes> { let .next:I64 { .xs.count } }
+extend M:Numbered<Bytes> { get .next:I64 { .xs.count } }
 extend M:Pairs<I64, Bytes> { let .has(k:I64):Bool { .some { $0.0 == k } } }
 extend M:Sequence<(I64, Bytes)> {
   let .iterator():Iterator<(I64, Bytes)> { .xs.iterator() }

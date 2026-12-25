@@ -69,7 +69,7 @@ anywhere else:
 | --------------------------------------------------- | --------------------------------------- |
 | `recursive`                                         | before `struct`, `union` or `typealias` |
 | `as`, `from`                                        | in `use`; `as` also in `a as T`         |
-| `get`, `set`                                        | in a `var` property or subscript        |
+| `get`, `set`                                        | before a property or a subscript that is declared |
 | `precedencegroup`, `infix`, `prefix`, `postfix`, `operator` | at the start of a line at the top of a file |
 | `higherThan`, `lowerThan`, `associativity`, `assignment`, `left`, `right`, `none` | in a `precedencegroup` |
 | `STD`                                               | before `::`, for the standard library   |
@@ -353,7 +353,8 @@ param        = [ "var" | "let" ] lowerName ":" type [ "=" expr | "..." ] ;
 - `let (a, (b, _)) = value` names the members of a tuple, and
   `let Point(x, y) = value` the fields of a struct, all by name or none; each
   declares a variable for each name but `_`. With a `[` after the `(`,
-  `let Point([i:I64]):T { ... }`, it is a [subscript](#extensions).
+  `get Point([i:I64]):T { ... }`, it is a [subscript](#extensions), of `get`
+  and `set` only.
 - `var name? = value` declares an optional of what `value` is; the `?`
   touches the name. See [Optional.md](Optional.md#where-one-is-wanted).
 - A parameter declared `var` is the caller's variable, which the function
@@ -374,16 +375,17 @@ requirement = ( "let" | "var" ) "." label [ typeParams ] params
             | "let" [ "::" ] label [ typeParams ] params [ ":" type ] end
             | "let" "::" operatorName params [ ":" type ] end
             | "let" "::" [ typeParams ] params ":" type end
-            | ( "let" | "var" ) "." label ":" type end
-            | "let" "::" label ":" type end
-            | ( "let" | "var" ) subscriptHead end ;
+            | "get" ( "." | "::" ) label ":" type end
+            | "set" "." label "=" lowerName ":" type end
+            | "get" subscript ":" type end
+            | "set" subscript "=" lowerName ":" type end ;
 operatorName = "(" ( "infix" | "prefix" | "postfix" ) operator ")" ;
-subscriptHead = "(" "[" lowerName ":" type "]" ")" ":" type ;
+subscript   = "(" "[" lowerName ":" type "]" ")" ;
 ```
 
 - A requirement has no body, and its parameters no defaults.
 - `var .name(...)` asks for a function that changes the value it is called
-  on. `var .name:T` and `var ([i:I]):T` ask for a property and a subscript
+  on. `get` asks for a property or a subscript, and `set` beside it for one
   that can be assigned to as well.
 
 See [trait.md](trait.md).
@@ -393,18 +395,24 @@ See [trait.md](trait.md).
 ```ebnf
 extendDecl  = "extend" extended [ ":" traitRef ]
               "{" { [ "export" ] typeMember } "}" ;
-memberDecl  = ( "let" | "var" ) extended memberRest ;
+memberDecl  = ( "let" | "var" ) extended memberRest
+            | "get" extended getRest
+            | "set" extended setRest ;
 extended    = [ qualifier ] upperName [ typeParams ]
             | "[" upperName [ ":" ] "]" ;
-typeMember  = [ "async" ] ( "let" | "var" ) memberRest ;
+typeMember  = [ "async" ] ( "let" | "var" ) memberRest
+            | "get" getRest
+            | "set" setRest ;
 memberRest  = "." label [ typeParams ] params [ ":" type ] block
-            | "." label ":" type ( block | "=" expr end | accessors )
             | [ "::" ] lowerName [ typeParams ] params [ ":" type ] block
             | "::" operatorName params [ ":" type ] block
             | "::" [ typeParams ] params ":" type block
-            | [ "::" ] lowerName [ ":" type ] "=" expr end
-            | subscriptHead ( block | "=" expr end | accessors ) ;
-accessors   = "{" ( "get" block "set" block | "set" block "get" block ) "}" ;
+            | [ "::" ] lowerName [ ":" type ] "=" expr end ;
+getRest     = ( "." | [ "::" ] ) label ":" type block
+            | [ "::" ] label block
+            | subscript ":" type block ;
+setRest     = ( "." | [ "::" ] ) label "=" lowerName ":" type block
+            | subscript "=" lowerName ":" type block ;
 ```
 
 | Written                             | Is                                         |
@@ -414,15 +422,21 @@ accessors   = "{" ( "get" block "set" block | "set" block "get" block ) "}" ;
 | `let ::name(...) { }`               | a function of the type, `Type::name(...)`; `::` may be left out |
 | `let ::(...):Self { }`              | a [constructor](struct.md#constructors), `Type(label: value)` |
 | `let ::(infix ±)(a:Self, b:Self) { }` | the function of an operator              |
-| `let .name:T { }`, `let .name:T = e` | a property, worked out each time it is read |
-| `var .name:T { get { } set { } }`   | a property that can be assigned to; `set` has `newValue` |
-| `let ::name:T { }`                  | a property of the type, `Type::name`       |
-| `var ::name:T { get { } set { } }`  | one that can be assigned to                |
-| `let ::name = e`                    | a variable of the type; in a generic type, a property of the type, whose type is written |
-| `let ([i:I]):T { }`                 | a subscript, `value[i]`                    |
-| `var ([i:I]):T { get { } set { } }` | one that can be assigned to                |
+| `let ::name = e`                    | a variable of the type, which a generic type has none of |
+| `get .name:T { }`                   | a property, worked out each time it is read |
+| `set .name=v:T { }`                 | what `value.name = x` does, with `x` as `v` |
+| `get ::name:T { }`                  | a property of the type, `Type::name`       |
+| `set ::name=v:T { }`                | what `Type::name = x` does                 |
+| `get ([i:I]):T { }`                 | a subscript, `value[i]`                    |
+| `set ([i:I])=v:T { }`               | what `value[i] = x` does                   |
 
-- A `.name` followed by `(` or `<` is a function, and otherwise a property.
+- `let` and `var` declare what is kept or called, and `get` and `set` what is
+  worked out as it is read or assigned to.
+- The `=` of a `set` may have spaces around it or none.
+- A `set` goes with a `get` of the same name and type in the same extension or
+  trait. Outside one, each is written with the type, in the same file.
+- `get ::name { }`, with no type, is for an extension that a trait is named
+  in: it has the type the trait says.
 - Of the built-in operators, only `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*`
   and `&/`, and `-` and `+` before a value, are given functions:
   `let ::(infix +)(a:Self, b:Self):Self`. Any other is declared first.

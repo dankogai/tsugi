@@ -44,19 +44,20 @@ let main() {
 | `var .name(a:A):R`          | the same, which changes the value            |
 | `let ::name(a:A):R`         | a function of the type, `T::name(a)`         |
 | `let .name<U>(a:U):R`       | a function with type parameters of its own; [below](#generic-functions) |
-| `let .name:R`              | a property that is read, `x.name`            |
-| `let ::name:R`             | a property of the type, `T::name`            |
-| `var .name:R`              | a property that is read and assigned to      |
+| `get .name:R`               | a property, `x.name`                         |
+| `set .name=v:R`             | beside its `get`: one that is assigned to as well, `x.name = v` |
+| `get ::name:R`              | a property of the type, `T::name`            |
 | `let ::(infix ±)(lhs:Self, rhs:Self):R` | the function of an operator, `a ± b`; [below](#operators) |
-| `let ([i:A]):R`             | a subscript that is read, `x[i]`; [below](#subscripts) |
-| `var ([i:A]):R`             | a subscript that is read and assigned to     |
+| `get ([i:A]):R`             | a subscript, `x[i]`; [below](#subscripts)    |
+| `set ([i:A])=v:R`           | beside its `get`: one that is assigned to as well, `x[i] = v` |
 
 `Self` in a trait stands for the type that implements it.
 
 ```typescript
 trait Shape {
-  let .area:I64
-  var .side:I64
+  get .area:I64
+  get .side:I64
+  set .side=v:I64
   let ::unit():Self
   let .bigger(other:Self):Bool
 }
@@ -64,11 +65,9 @@ trait Shape {
 struct Square { .s:I64 }
 
 extend Square:Shape {
-  let .area:I64 { .s * .s }
-  var .side:I64 {
-    get { .s }
-    set { .s = newValue }
-  }
+  get .area:I64 { .s * .s }
+  get .side:I64 { .s }
+  set .side=v:I64 { .s = v }
   let ::unit():Square { Square(1) }
   let .bigger(other:Square):Bool { .area > other.area }
 }
@@ -108,7 +107,7 @@ so does a field of a struct, for a property:
 
 ```typescript
 trait Plus { let .plus(y:Self):Self }
-trait Named { let .name:Text }
+trait Named { get .name:Text }
 
 struct Money { .cents:I64, .name:Text }
 extend Money {
@@ -144,7 +143,7 @@ let main() {
   `let` or `var` alike. If it is not, the error says what it should be:
   "`Money` has a `plus` that is not `let .plus(Money):Money`, which
   `Plus` asks for".
-- A field meets `let .name:T`, and `var .name:T` too: it is read and
+- A field meets `get .name:T`, and `set .name=v:T` too: it is read and
   assigned to. A property is never given the name of a field, in any
   extension: "`Money` already has a field `name`".
 - An extension may give some of what the trait asks for and leave the
@@ -163,7 +162,7 @@ let main() {
   trait, such as `plusChecked` of the integers:
 
 ```typescript
-trait Counted { let .count:I64 }
+trait Counted { get .count:I64 }
 extend Bytes:Counted {}
 extend Array<T>:Counted {}
 extend Text:Counted {}
@@ -289,19 +288,19 @@ infix operator <+>: AdditionPrecedence
 prefix operator ~~
 
 trait Monoid {
-  let ::empty:Self
+  get ::empty:Self
   let ::(infix <+>)(lhs:Self, rhs:Self):Self
   let ::(prefix ~~)(x:Self):Self
 }
 
 extend I64:Monoid {
-  let ::empty = 0
+  get ::empty { 0 }
   let ::(infix <+>)(lhs:I64, rhs:I64):I64 { lhs + rhs }
   let ::(prefix ~~)(x:I64):I64 { x * 10 }
 }
 
 extend Text:Monoid {
-  let ::empty = ""
+  get ::empty { "" }
   let ::(infix <+>)(lhs:Text, rhs:Text):Text { lhs ++ rhs }
   let ::(prefix ~~)(x:Text):Text { x ++ x }
 }
@@ -472,7 +471,7 @@ trait Named {
 
 extend Named {
   let .greeting():Text { "hello, " ++ .name() }
-  let .initial:Text { .name()[0 ..< 1] }
+  get .initial:Text { .name()[0 ..< 1] }
   let .tagged<T:Textable>(tag:T):Text { .name() ++ "#" ++ tag.toText() }
 }
 
@@ -519,7 +518,8 @@ let main() {
   only known as a type parameter, as in `welcome` above, the trait's
   is called: which function runs is settled from what is known where
   the call is written.
-- Only functions and properties of values are given, `let .name`,
+- Only functions and properties of values are given, `let .name` and
+  `get .name`,
   [subscripts](#subscripts) and the functions of
   [operators](#operators); not other functions of the type, and not
   variables.
@@ -541,7 +541,7 @@ trait Container<Item> {
 }
 
 extend Container {
-  let .first:Item? {
+  get .first:Item? {
     if .items().count > 0 { .some(.items()[0]) } else { nil }
   }
 }
@@ -601,7 +601,7 @@ trait Container<Item> {
 
 // For every Container.
 extend Container {
-  let .size:I64 { .items().count }
+  get .size:I64 { .items().count }
 }
 
 // Only where the items are Textable.
@@ -611,7 +611,7 @@ extend Container<Item:Textable> {
 
 // The parameter under another name, and another trait.
 extend Container<E:Comparable> {
-  let .largest:E? { .items().sorted { $0 > $1 }.first }
+  get .largest:E? { .items().sorted { $0 > $1 }.first }
 }
 
 struct Opaque { .n:I64 }
@@ -625,7 +625,7 @@ let top<C:Container<E>, E:Comparable>(c:C):E? { c.largest }
 
 // A standard trait is extended the same way.
 extend Sequence<Element:Comparable> {
-  let .median:Element? {
+  get .median:Element? {
     let all = .sorted()
     all.sliced(all.count / 2, all.count).first
   }
@@ -739,39 +739,36 @@ let main() {
 ## Subscripts
 
 A trait asks for a subscript as an extension declares one, without the
-body: `let ([i:I64]):E` asks that `x[i]` be an `E` when `i` is an `I64`,
-and `var ([i:I64]):E` that `x[i] = e` can be written as well.
+body: `get ([i:I64]):E` asks that `x[i]` be an `E` when `i` is an `I64`,
+and `set ([i:I64])=e:E` beside it that `x[i] = e` can be written as well.
 
 ```typescript
 trait Cells<E> {
-  let .size:I64
-  var ([i:I64]):E
+  get .size:I64
+  get ([i:I64]):E
+  set ([i:I64])=v:E
 }
 
 struct Row { .cells:[F64] }
 
 extend Row:Cells<F64> {
-  let .size:I64 { .cells.count }
-  var ([i:I64]):F64 {
-    get { .cells[i] }
-    set { .cells[i] = newValue }
-  }
+  get .size:I64 { .cells.count }
+  get ([i:I64]):F64 { .cells[i] }
+  set ([i:I64])=v:F64 { .cells[i] = v }
 }
 
 struct Ring { .items:[Text] }
 
 extend Ring {
-  let .size:I64 { .items.count }
-  var ([at:Int64]):Text {
-    get { .items[at % .items.count] }
-    set { .items[at % .items.count] = newValue }
-  }
+  get .size:I64 { .items.count }
+  get ([at:Int64]):Text { .items[at % .items.count] }
+  set ([at:Int64])=v:Text { .items[at % .items.count] = v }
 }
 
 extend Ring:Cells<Text> {}
 
 extend Cells {
-  let .first:E { self[0] }
+  get .first:E { self[0] }
   var .fill(with:E) { for i in 0 ..< .size { self[i] = with } }
 }
 
@@ -803,12 +800,12 @@ let main() {
   meets the trait's when it takes the same type and gives the same one.
   The name between the brackets is each one's own, `i` and `at` above,
   and `I64` and `Int64` are one type.
-- `let` asks for a subscript that is read. A type's `var` subscript
-  meets it, as a `var` property meets a `let` one, and keeps its `set`;
+- A `get` alone asks for a subscript that is read. A type's that has a `set`
+  meets it, as such a property does, and keeps its `set`;
   on a value known only by the trait, `xs[i]` is then read and not
   assigned to.
-- `var` asks for the `set` as well, and the type's must be a `var`
-  subscript. `xs[i] = x`, `xs[i] += x` and `f(var xs[i])` are then
+- A `set` asks that the type's have one. `xs[i] = x`, `xs[i] += x` and
+  `f(var xs[i])` are then
   written on a value known only by the trait, which must be a `var`, as
   `xs` of `swap` is.
 - In `extend Type:Trait { }` the subscript is declared as in any other
@@ -827,8 +824,10 @@ them:
 
 ```typescript
 trait Keyed {
-  var ([key:Text]):Self
-  var ([i:I64]):Self
+  get ([key:Text]):Self
+  set ([key:Text])=v:Self
+  get ([i:I64]):Self
+  set ([i:I64])=v:Self
 }
 
 extend JSON:Keyed {}
@@ -855,26 +854,24 @@ let main() {
 ```
 
 An extension of a trait gives a subscript to every type of the trait,
-as it gives a function, and with `var` a `set` as well:
+as it gives a function, with a `set` or without:
 
 ```typescript
 trait Stored<E> {
-  let .size:I64
+  get .size:I64
   let .at(i:I64):E
   var .put(i:I64, x:E)
 }
 
 extend Stored {
-  var ([i:I64]):E {
-    get { .at(i) }
-    set { .put(i, newValue) }
-  }
+  get ([i:I64]):E { .at(i) }
+  set ([i:I64])=v:E { .put(i, v) }
 }
 
 struct Row { .cells:[F64] }
 
 extend Row:Stored<F64> {
-  let .size:I64 { .cells.count }
+  get .size:I64 { .cells.count }
   let .at(i:I64):F64 { .cells[i] }
   var .put(i:I64, x:F64) { .cells[i] = x }
 }
@@ -915,13 +912,11 @@ trait Stored<E> {
 }
 
 extend Stored {
-  var ([i:I64]):E {
-    get { .at(i) }
-    set { .put(i, newValue) }
-  }
+  get ([i:I64]):E { .at(i) }
+  set ([i:I64])=v:E { .put(i, v) }
 }
 
-trait Cells<E> { var ([i:Int64]):E }
+trait Cells<E> { get ([i:Int64]):E; set ([i:Int64])=v:E }
 
 struct Row { .cells:[F64] }
 
@@ -966,21 +961,22 @@ to a trait as well, and an empty extension takes it:
 
 ```typescript
 trait Indexed<E> {
-  let .count:I64
-  let ([i:I64]):E
+  get .count:I64
+  get ([i:I64]):E
 }
 
 extend Array<T>:Indexed<T> {}
 extend Bytes:Indexed<Byte> {}
 
 trait Slots<E> {
-  let .count:I64
-  var ([i:I64]):E
+  get .count:I64
+  get ([i:I64]):E
+  set ([i:I64])=v:E
 }
 
 extend Array<T>:Slots<T> {}
 
-trait Lookup<K, V> { let ([key:K]):V? }
+trait Lookup<K, V> { get ([key:K]):V? }
 
 extend Dict<K:Hashable, V>:Lookup<K, V> {}
 
@@ -1014,12 +1010,12 @@ let main() {
 ```
 
 - An array's `[i]` is read and assigned to, so it meets a trait that
-  asks with `let` and one that asks with `var`, as that of `Bytes` does. That
-  of a `Text` is only read, and meets `let`: a `Character`.
+  asks for a `get` and one that asks for a `set` too, as that of `Bytes` does.
+  That of a `Text` is only read, and meets a `get`: a `Character`.
 - A map's `[key]` gives a `V?`, since the key may not be there, and is
-  given a `V`: it meets `let ([key:K]):V?` and no `var`. A key is
+  given a `V`: it meets `get ([key:K]):V?` and no `set`. A key is
   `Hashable`, which the extension says: `Dict<K:Hashable, V>`.
-- A range of places counts too: `let ([places:Range<I64>]):Self` is met
+- A range of places counts too: `get ([places:Range<I64>]):Self` is met
   by arrays, `Bytes` and a `Text`, and is only read.
 - These types are still given no subscript of their own: where a trait
   asks for one, their extension for it is empty.
@@ -1032,7 +1028,7 @@ Four traits are known to every program, and stand behind operators,
 ```ts
 trait Equatable  { let .equals(b:Self):Bool }
 trait Comparable: Equatable { let .less(b:Self):Bool }
-trait Hashable: Equatable { let .hashValue:I64 }
+trait Hashable: Equatable { get .hashValue:I64 }
 trait Textable   { let .toText():Text }
 ```
 
@@ -1066,7 +1062,7 @@ extend Version:Comparable {
 }
 
 extend Version:Hashable {
-  let .hashValue:I64 { .major * 1000 + .minor }
+  get .hashValue:I64 { .major * 1000 + .minor }
 }
 
 extend Version:Textable {
@@ -1191,8 +1187,8 @@ let main() {
 ```
 
 - `T::max` and `T::min` are [properties of the type](#what-a-trait-can-ask-for),
-  which a trait asks for as `let ::max:Self` and an extension gives as
-  `let ::max = 255`. A trait of your own can ask for one the same way.
+  which a trait asks for as `get ::max:Self` and an extension gives as
+  `get ::max { 255 }`. A trait of your own can ask for one the same way.
 - `x.abs()` of the least value of a signed integer type traps: it has no
   positive of its type.
 - `x.i64` and `T::fromI64(n)` carry an integer of any type to an Int64

@@ -817,12 +817,13 @@ let main() {
 
 ## Functions of a type
 
-A type is given functions, properties and variables of its own with `let`,
-by writing the type before the name. `let Point.plus(...)`, with a dot, is
+A type is given functions and variables of its own with `let`, and
+properties with `get`, by writing the type before the name. `let Point.plus(...)`, with a dot, is
 called on a value, which is `self` in its body. `let Point::diagonal(...)`,
 with `::`, belongs to the type itself, as a variable `let Point::origin`
-does. A property, `let Point.norm:I64 { ... }`, is worked out from the
-value each time it is read, and is read like a field.
+does. A property, `get Point.norm:I64 { ... }`, is worked out from the
+value each time it is read, and is read like a field: it is no function, and
+has no `()`.
 
 `extend Point { ... }` holds several of them at once, each written without
 the type's name:
@@ -833,7 +834,7 @@ struct Point { .x:I64, .y:I64 }
 extend Point {
   let ::origin = Point(0, 0)
 
-  let .norm:I64 { .x * .x + .y * .y }
+  get .norm:I64 { .x * .x + .y * .y }
 
   let ::diagonal(n:I64):Point { Point(n, n) }
 
@@ -884,18 +885,15 @@ is changed through a `let`, whether by a function like `double`, by
 `push`, or by assigning to a field or an element; in a function declared
 `let`, `self` is a `let` too.
 
-A property declared with `var` can be assigned to as well. It says how to
-`get` its value and what to do when one is `set`, which arrives as
-`newValue`:
+A property can be assigned to if it has a `set` beside its `get`, which says
+what to do with what it is given, by a name of its own:
 
 ```typescript
 struct Celsius { .degrees:F64 }
 
 extend Celsius {
-  var .fahrenheit:F64 {
-    get { .degrees * 1.8 + 32.0 }
-    set { .degrees = (newValue - 32.0) / 1.8 }
-  }
+  get .fahrenheit:F64 { .degrees * 1.8 + 32.0 }
+  set .fahrenheit=v:F64 { .degrees = (v - 32.0) / 1.8 }
 }
 
 let main() {
@@ -912,18 +910,16 @@ let main() {
 ```
 
 A subscript says what `value[i]` is. It is declared in parentheses, with
-what goes between the brackets inside them, and like a property it is
-read-only with `let` and has a `get` and a `set` with `var`:
+what goes between the brackets inside them, and like a property it has a
+`get`, and a `set` if it is assigned to:
 
 ```typescript
 struct Week { .hours:[I64] }
 
 extend Week {
-  var ([day:Text]):I64 {
-    get { .hours[if day == "sat" { 5 } else { 6 }] }
-    set { .hours[if day == "sat" { 5 } else { 6 }] = newValue }
-  }
-  let ([day:I64]):I64 { .hours[day] }
+  get ([day:Text]):I64 { .hours[if day == "sat" { 5 } else { 6 }] }
+  set ([day:Text])=v:I64 { .hours[if day == "sat" { 5 } else { 6 }] = v }
+  get ([day:I64]):I64 { .hours[day] }
 }
 
 let main() {

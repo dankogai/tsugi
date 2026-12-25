@@ -1,0 +1,1 @@
+err_property_set_assigns.tsugi:5:5: error: cannot assign to `v`: declare it with `var`

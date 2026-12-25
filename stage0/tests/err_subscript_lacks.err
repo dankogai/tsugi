@@ -1,1 +1,1 @@
-err_subscript_lacks.tsugi:9:45: error: a `var` subscript needs a `set`: declare it with `let` if it has none
+err_subscript_lacks.tsugi:2:20: error: a `set` goes with a `get` of the same name: this extension has no `get` of `[I64]`

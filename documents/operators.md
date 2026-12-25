@@ -432,9 +432,9 @@ let main() {
 `target op= value` is `target = target op value`, for `+` `-` `*` `/` `%` `++`
 `&` `|` `~` `<|` `|>` `<<` and `>>`. The target is written once but worked out twice, so
 an index such as `xs[next()]` calls `next` twice. Assigning to a
-[`var` property](reference.md#properties) runs its `set`, and so does
+[property](reference.md#properties) runs its `set`, and so does
 assigning to `x[i]` where the type of `x` has a
-[`var` subscript](reference.md#subscripts).
+[subscript](reference.md#subscripts).
 
 What an optional holds is assigned to as `x! = v`, and a part of it as
 `x!.name = v`, or as `x?.name = v`, which does nothing if there is none: see
@@ -460,7 +460,7 @@ struct Point { .x:I64, .y:I64 }
 
 extend Point {
   let ::origin = Point(0, 0)
-  let .norm:I64 { .x * .x + .y * .y }
+  get .norm:I64 { .x * .x + .y * .y }
   let .isHome():Bool { .norm == ::origin.norm }
 }
 

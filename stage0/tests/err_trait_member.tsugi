@@ -1,2 +1,2 @@
-trait T { let x:I64 }
+trait T { get x:I64 }
 let main() { }

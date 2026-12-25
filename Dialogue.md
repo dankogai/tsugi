@@ -2787,3 +2787,18 @@ places, and it is its places, as in Swift: `m.at(0)` is a pair, and `m[k]` is
 what it was. The library had half of it already, a trait of its own for what
 knows where it ends, and that is gone. A trait could not refine one with type
 parameters until then, and now it can.
+
+"I think I have found a better way to define a getter and a setter", said Dan,
+who had peeves with Swift's: "getter changes nothing inside but why `var`?",
+"where the hell that `newValue` come from?", and that `{ get set }` "is plain
+ugly and against the rest of the grammar". So `get .prop:R { .whatever }` and
+`set .prop=rhs:R { .whatever = rhs }`. Claude liked the `set`, and would have
+kept `let` for the getter, which was one already. Dan would not: "computed
+properties are NOT FUNCTIONS grammatically since it computes=invokes without
+`()` on its butt. To keep it that way we need to somehow mark it as "not quite a
+function" and the simplest way is to declare it as `get`ter." And it "stands
+out to the eyes of meat proxies". That made the line a clean one: `let` and
+`var` are for what is kept or called, `get` and `set` for what is worked out.
+Some 900 declarations were rewritten by a script, and `let ::max = 127` in an
+extension for a trait, which had looked kept and was worked out at every read,
+had to say so too.

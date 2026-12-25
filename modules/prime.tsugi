@@ -37,25 +37,25 @@ extend Primality:Textable {
 }
 
 export extend Integer {
-  let .isPrime:Bool { primality(self).isPrime }
-  let .isSurelyPrime:Primality { primality(self) }
+  get .isPrime:Bool { primality(self).isPrime }
+  get .isSurelyPrime:Primality { primality(self) }
 
   // Baillie and PSW's test alone: that of Miller and Rabin to base 2, and a
   // Lucas test. Below 2 ** 64 it is right too.
-  let .isProbablePrime:Bool {
+  get .isProbablePrime:Bool {
     if let n = word(self) { return wordIsPrime(n) }
     self > Self::fromI64(0) && passesBoth(bigOf(self))
   }
 
   // The least prime above it. Where that does not fit the type it traps, as
   // the sum would.
-  let .nextPrime:Self {
+  get .nextPrime:Self {
     if self < Self::fromI64(2) { return Self::fromI64(2) }
     self + Self::fromI64(stepUp(self))
   }
 
   // The greatest prime below it, or nil where there is none.
-  let .prevPrime:Self? {
+  get .prevPrime:Self? {
     if self <= Self::fromI64(2) { return nil }
     if self == Self::fromI64(3) { return .some(Self::fromI64(2)) }
     .some(self - Self::fromI64(stepDown(self)))

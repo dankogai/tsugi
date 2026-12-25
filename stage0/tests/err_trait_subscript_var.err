@@ -1,1 +1,1 @@
-err_trait_subscript_var.tsugi:3:1: error: `[I64]` must be a `var` with a `set` to implement `Cells`
+err_trait_subscript_var.tsugi:3:1: error: `[I64]` must have a `set` to implement `Cells`

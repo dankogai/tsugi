@@ -20,15 +20,15 @@ let named:String = true.toText()
 say((shown.count, named, shown == String('42')))
 // A function of the one is a function of the other.
 extend Text {
-  let .twice:Text { self ++ self }
+  get .twice:Text { self ++ self }
 }
 extend String {
   let .shout():String { .uppered() ++ String('!') }
 }
 say((b.twice, a.shout(), String('x').twice.shout()))
 // A trait that the one has, the other has.
-trait Tagged { let .tag:Bytes }
-extend String:Tagged { let .tag:Bytes { 'text' } }
+trait Tagged { get .tag:Bytes }
+extend String:Tagged { get .tag:Bytes { 'text' } }
 let tagOf<T:Tagged>(x:T):Bytes { x.tag }
 say((tagOf(a), tagOf(b)))
 // And a program's own type may be made of either.

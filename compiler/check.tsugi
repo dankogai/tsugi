@@ -1006,7 +1006,11 @@ let reach(info:Info, mod:ast.Module, full:Bytes, pos:ast.Pos) {
     if home != mod.name {
       ast.fail(
         pos,
-        '`' ++ shownName(full) ++ '` is not exported by its module',
+        (if ast.setsName(full) {
+          'the `set` of `' ++ shownName(full.sliced(0, full.count - 1))
+        } else {
+          '`' ++ shownName(full)
+        }) ++ '` is not exported by its module',
       )
     }
   }
@@ -2850,7 +2854,8 @@ let declareDefaults(
       ast.fail(
         m.pos,
         'an extension of a trait gives functions of values and of ' ++
-          'operators: `let .' ++ m.short ++ '`',
+          'operators: `' ++ (if m.prop { 'get' } else { 'let' }) ++ ' .' ++
+          m.short ++ '`',
       )
     }
     // The function of an operator is found from the type of a value it
@@ -2865,8 +2870,7 @@ let declareDefaults(
     if info.fns.has(name) {
       ast.fail(
         m.pos,
-        '`' ++ t.short ++ '` already has a ' ++ memberKind(m.short) ++
-          ' `' ++ m.short ++ '`',
+        '`' ++ t.short ++ '` already has a ' ++ memberKind(m.short),
       )
     }
     if m.short.startsWith('[') && !m.short.endsWith('=') {
@@ -3034,8 +3038,7 @@ let declareImpl(
     if info.fns.has(full) {
       ast.fail(
         m.pos,
-        '`' ++ shown ++ '` already has a ' ++ memberKind(m.short) ++ ' `' ++
-          m.short ++ '`',
+        '`' ++ shown ++ '` already has a ' ++ memberKind(m.short),
       )
     }
     // A property is not named as a field is: the field would hide it.
@@ -3149,7 +3152,6 @@ let declareImpl(
               w,
               wantParams,
               wantRet,
-              info.fns.has(kept.forTrait ++ '::' ++ known ++ '='),
               generics(info, w, outer.count, env),
             ) ++ '` to implement `' ++ written ++ '`',
         )
@@ -3189,6 +3191,21 @@ let declareImpl(
     }
     program.fns.push(m)
   }
+  // What a `set` is given is what its `get` gives.
+  for m in d.methods {
+    if !m.name.endsWith('=') || m.isOperator { continue }
+    if let f = info.fns[m.name.sliced(0, m.name.count - 1)] {
+      let p = m.params[-1]
+      let ty = ast.sure(info.fns[m.name]).params[-1]
+      if !present(f.owner) || unify(ty, f.ret) { continue }
+      ast.fail(
+        p.pos,
+        '`' ++ p.name ++ '` is ' ++ ast.showType(ty) ++ ', and the `get` ' ++
+          'of `' ++ m.short.sliced(0, m.short.count - 1) ++ '` gives ' ++
+          ast.showType(f.ret),
+      )
+    }
+  }
   for var g in d.globals {
     if tparams.count > 0 {
       ast.fail(g.pos, 'a generic type cannot have variables of its own')
@@ -3225,19 +3242,23 @@ let asked(
   w:FnSig,
   wantParams:[ast.Type],
   wantRet:ast.Type,
-  settable:Bool = false,
   own:Bytes = '',
 ):Bytes {
   if short.startsWith('[') {
     // A subscript, or its `set`, which is given the new value last.
     let set = short.endsWith('=')
-    let word = if settable || set { 'var' } else { 'let' }
-    let gives = if set { wantParams[2] } else { wantRet }
-    return word ++ ' ([' ++ ast.showType(wantParams[1]) ++ ']):' ++
-      ast.showType(gives)
+    let taken = ' ([' ++ ast.showType(wantParams[1]) ++ '])'
+    return if set {
+      'set' ++ taken ++ '=value:' ++ ast.showType(wantParams[2])
+    } else {
+      'get' ++ taken ++ ':' ++ ast.showType(wantRet)
+    }
   }
   let head = if w.takesSelf { '.' } else { '::' }
-  if w.prop { return 'let ' ++ head ++ short ++ ':' ++ ast.showType(wantRet) }
+  if w.prop { return 'get ' ++ head ++ short ++ ':' ++ ast.showType(wantRet) }
+  if w.changes && short.endsWith('=') {
+    return 'set .' ++ short ++ 'value:' ++ ast.showType(wantParams[1])
+  }
   let maker = ast.isMaker(short)
   var all:[Bytes] = []
   for i in 0 ..< wantParams.count {
@@ -3493,9 +3514,6 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
     let has = if ownsIndex { '[i]' } else {
       full.sliced(r.head.count + 2, full.count)
     }
-    // Whether the trait asks for the `set` of this subscript too.
-    let settable = subscript &&
-      info.fns.has(r.forTrait ++ '::' ++ read ++ '=')
     if ownsIndex {
       // The `[]` built into Bytes, arrays, maps and a Text.
       if let b = builtInSubscript(r.target, wantParams[1], sets) {
@@ -3512,7 +3530,6 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           env,
           wantParams,
           wantRet,
-          settable,
         )
         forward(
           var program,
@@ -3532,7 +3549,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
       ast.fail(
         r.pos,
         '`' ++ r.shown ++ '` has a `[i]` that is not `' ++
-          asked(name, w, wantParams, wantRet, settable) ++ '`, which `' ++
+          asked(name, w, wantParams, wantRet) ++ '`, which `' ++
           r.written ++ '` asks for',
       )
     }
@@ -3552,7 +3569,6 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           env,
           wantParams,
           wantRet,
-          settable,
         )
         forward(
           var program,
@@ -3591,7 +3607,6 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           env,
           wantParams,
           wantRet,
-          settable,
         )
         everywhere(info, r, made, has, f.bounds, f.boundArgs, renamed)
         made.methods[name] = full
@@ -3620,7 +3635,6 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
             env,
             wantParams,
             wantRet,
-            settable,
           )
           forward(
             var program,
@@ -3741,7 +3755,6 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           env,
           wantParams,
           wantRet,
-          settable,
         )
         everywhere(info, r, made, had, from.bounds, from.boundArgs, renamed)
         wherever(info, r, made, had, g, gives.params.count, settled)
@@ -3773,12 +3786,12 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
       }
       ast.fail(
         r.pos,
-        '`' ++ reads ++ '` must be a `var` with a `set` to implement `' ++
+        '`' ++ reads ++ '` must have a `set` to implement `' ++
           r.written ++ '`',
       )
     }
     let lacks = if subscript || ast.isMaker(name) {
-      asked(name, w, wantParams, wantRet, settable)
+      asked(name, w, wantParams, wantRet)
     } else {
       name
     }
@@ -3848,7 +3861,6 @@ let fit(
   env:[Bytes:ast.Type],
   wantParams:[ast.Type],
   wantRet:ast.Type,
-  settable:Bool = false,
 ) {
   if !sameFn(got, skip, from, w, outer, env) ||
     got.takesSelf != w.takesSelf || got.changes != w.changes ||
@@ -3857,7 +3869,7 @@ let fit(
     ast.fail(
       r.pos,
       '`' ++ r.shown ++ '` has a `' ++ has ++ '` that is not `' ++
-        asked(name, w, wantParams, wantRet, settable, own) ++ '`, which `' ++
+        asked(name, w, wantParams, wantRet, own) ++ '`, which `' ++
         r.written ++ '` asks for',
     )
   }
@@ -4894,11 +4906,17 @@ let taken(t:ast.Type):Bytes {
 }
 
 let memberKind(short:Bytes):Bytes {
-  if short.startsWith('[') { 'subscript' } else if short.startsWith('(') {
+  if ast.setsName(short) {
+    return '`set` of `' ++ short.sliced(0, short.count - 1) ++ '`'
+  }
+  let kind = if short.startsWith('[') {
+    'subscript'
+  } else if short.startsWith('(') {
     'constructor'
   } else {
     'function'
   }
+  kind ++ ' `' ++ short ++ '`'
 }
 
 // Where the `(` is of a constructor's full name, `P::(x:y:)`, or -1 for any
@@ -5697,8 +5715,12 @@ extend Checker {
       if let b = .lookup(name) { .solid(e.pos, b.ty, instead) }
       ast.fail(
         e.pos,
-        '`self` is a `let` in a function declared `let`, ' ++ how ++
-          ': declare it `var .' ++ .f.short ++ '`' ++ instead,
+        if .f.prop || .f.short.startsWith('[') {
+          '`self` is a `let` in a `get`, ' ++ how ++ instead
+        } else {
+          '`self` is a `let` in a function declared `let`, ' ++ how ++
+            ': declare it `var .' ++ .f.short ++ '`' ++ instead
+        },
       )
     }
     ast.fail(
@@ -12719,7 +12741,7 @@ extend Checker {
               '`' ++ name ++ '` cannot be assigned to: it has no `set`',
             )
           }
-          // Assigning to a `var` property calls its `set`.
+          // Assigning to a property calls its `set`.
           var callee = target
           callee.node = .staticExpr(
             tyName: tyName,
@@ -12897,7 +12919,7 @@ extend Checker {
         }
         if !.hasField(t, name) && .isProperty(t, name) &&
           .settable(t, name) {
-          // Assigning to a `var` property calls its `set`.
+          // Assigning to a property calls its `set`.
           let callee = ast.expr(
             pos: target.pos,
             node: .fieldExpr(e: base, name: name ++ '=', namePos: namePos),

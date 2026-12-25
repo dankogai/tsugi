@@ -5,16 +5,14 @@ struct Flags { .bits:I64 }
 let Flags.union(o:Flags):Flags { Flags(.bits | o.bits) }
 let Flags.in(o:Flags):Bool { .bits & o.bits == .bits }
 let Flags::if(n:I64):Flags { Flags(n) }
-let Flags.match:I64 { .bits }
+get Flags.match:I64 { .bits }
 
 extend Flags {
   let .for(n:I64):Flags { Flags(.bits << n) }
   let ::struct():Flags { ::if(0) }
-  let .let:Bool { .bits == 0 }
-  var .var:I64 {
-    get { .bits }
-    set { .bits = newValue }
-  }
+  get .let:Bool { .bits == 0 }
+  get .var:I64 { .bits }
+  set .var=v:I64 { .bits = v }
   let .while():I64 { .for(1).match + .match }
 }
 

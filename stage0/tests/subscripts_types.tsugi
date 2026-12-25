@@ -1,20 +1,18 @@
 // Any type that has no `[]` of its own may be given a subscript.
 extend I64 {
-  let ([bit:I64]):Bool { (self >> bit) & 1 == 1 }
+  get ([bit:I64]):Bool { (self >> bit) & 1 == 1 }
 }
 
 extend Bool {
-  let ([then:Bytes]):Bytes { if self { then } else { '' } }
+  get ([then:Bytes]):Bytes { if self { then } else { '' } }
 }
 
 union Dir { .north, .south }
 
 extend Dir {
-  var ([i:I64]):Dir {
-    get { self }
-    set { self = if i > 0 { .south } else { newValue } }
-  }
-  let .n:I64 {
+  get ([i:I64]):Dir { self }
+  set ([i:I64])=v:Dir { self = if i > 0 { .south } else { v } }
+  get .n:I64 {
     match self {
       .north => 0,
       .south => 1,
@@ -27,13 +25,11 @@ let reset(var d:Dir) { d[0] = .north }
 // Outside an `extend`, the type is written before the `()`.
 struct Stack<T> { .items:[T] }
 
-let Stack<T>([i:I64]):T { .items[i] }
-var Stack<T>([back:I8]):T {
-  get { .items[.items.count - 1 - I64(back)] }
-  set { .items[.items.count - 1 - I64(back)] = newValue }
-}
+get Stack<T>([i:I64]):T { .items[i] }
+get Stack<T>([back:I8]):T { .items[.items.count - 1 - I64(back)] }
+set Stack<T>([back:I8])=v:T { .items[.items.count - 1 - I64(back)] = v }
 
-let Bool([n:I64]):I64 = if self { n } else { 0 }
+get Bool([n:I64]):I64 { if self { n } else { 0 } }
 
 let n = 5
 say((n[0], n[1], 6[1], true['yes'], false['no'], (1, 2).0[0]))

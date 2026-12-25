@@ -10,7 +10,7 @@ extend Money:Plus {}
 let sum<T:Plus>(a:T, b:T):T { a + b }
 
 // A property of the type itself, and one of a value.
-trait Bounded { let ::max:Self; let ::min:Self }
+trait Bounded { get ::max:Self; get ::min:Self }
 extend I8:Bounded {}
 extend U16:Bounded {}
 let span<T:Bounded + Textable>(x:T):Bytes {
@@ -18,7 +18,7 @@ let span<T:Bounded + Textable>(x:T):Bytes {
 }
 
 // A field is a property.
-trait Named { let .name:Bytes }
+trait Named { get .name:Bytes }
 struct Tag { .name:Bytes, .weight:I64 }
 extend Tag:Named {}
 struct City { .name:Bytes }
@@ -26,13 +26,13 @@ extend City:Named {}
 let hello<T:Named>(x:T):Bytes { 'hello, ' ++ x.name }
 
 // One that is set, too.
-trait Weighted { var .weight:I64 }
+trait Weighted { get .weight:I64; set .weight=v:I64 }
 extend Tag:Weighted {}
 let heavier<T:Weighted>(var x:T, by:I64) { x.weight += by }
 let reset<T:Weighted>(var x:T) { x.weight = 0 }
 
 // Some from the extension, the rest from the type.
-trait Shape { let .area():I64; let .name:Bytes; let .sides():I64 }
+trait Shape { let .area():I64; get .name:Bytes; let .sides():I64 }
 struct Square { .side:I64, .name:Bytes }
 extend Square { let .area():I64 { .side * .side } }
 extend Square:Shape { let .sides():I64 { 4 } }
@@ -41,7 +41,7 @@ let about<T:Shape>(x:T):Bytes {
 }
 
 // A generic type's field and function.
-trait Holder<E> { let .value:E; let .twice():[E] }
+trait Holder<E> { get .value:E; let .twice():[E] }
 struct Box<T> { .value:T }
 extend Box<T> { let .twice():[T] { [.value, .value] } }
 extend Box<T>:Holder<T> {}
@@ -50,7 +50,7 @@ let both<E, H:Holder<E>>(h:H):[E] { h.twice() }
 
 // Two traits that ask for the same function are both met by the one.
 trait Walker { let .move():Bytes }
-trait Swimmer { let .move():Bytes; let .depth:I64 }
+trait Swimmer { let .move():Bytes; get .depth:I64 }
 struct Duck { .depth:I64 }
 extend Duck:Swimmer {}
 extend Duck:Walker { let .move():Bytes { 'waddle' } }

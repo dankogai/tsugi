@@ -1,9 +1,7 @@
 struct Stack { .items:[I64] }
 extend Stack {
-  let ([i:I64]):I64 { .items[i] }
-  var ([k:Bytes]):I64 {
-    get { .items[0] }
-    set { .items[0] = newValue }
-  }
+  get ([i:I64]):I64 { .items[i] }
+  get ([k:Bytes]):I64 { .items[0] }
+  set ([k:Bytes])=v:I64 { .items[0] = v }
 }
 Stack([1])['a'] = 2

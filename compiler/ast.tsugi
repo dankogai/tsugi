@@ -126,10 +126,10 @@ export let module(
 }
 
 export extend Module {
-  let .imports:[Bytes] { ._uses^.imports }
-  let .ids:[Bytes] { ._uses^.ids }
-  let .names:[Bytes] { ._uses^.names }
-  let .fulls:[Bytes] { ._uses^.fulls }
+  get .imports:[Bytes] { ._uses^.imports }
+  get .ids:[Bytes] { ._uses^.ids }
+  get .names:[Bytes] { ._uses^.names }
+  get .fulls:[Bytes] { ._uses^.fulls }
   // `use name`, of the module `id`.
   let .use(name:Bytes, id:Bytes) {
     ._uses^.imports.push(name)
@@ -424,7 +424,8 @@ export struct MetaCell { .sol:Type? }
 export let meta(id:I64, div:Bool):Meta { Meta(id, div, MetaCell^(nil)) }
 
 export extend Meta {
-  var .sol:Type? { get { ._cell^.sol } set { ._cell^.sol = newValue } }
+  get .sol:Type? { ._cell^.sol }
+  set .sol=v:Type? { ._cell^.sol = v }
 }
 
 // Follows solved inference variables to the type they stand for.
@@ -811,10 +812,8 @@ export let pattern(pos:Pos, node:PatternNode):Pattern {
 }
 
 export extend Pattern {
-  var .node:PatternNode {
-    get { ._cell^.node }
-    set { ._cell^.node = newValue }
-  }
+  get .node:PatternNode { ._cell^.node }
+  set .node=v:PatternNode { ._cell^.node = v }
 }
 
 // The checker gives a name its `local`, and a constructor its full name,
@@ -879,7 +878,8 @@ export struct StmtCell { .node:StmtNode }
 export let stmt(pos:Pos, node:StmtNode):Stmt { Stmt(pos, StmtCell^(node)) }
 
 export extend Stmt {
-  var .node:StmtNode { get { ._cell^.node } set { ._cell^.node = newValue } }
+  get .node:StmtNode { ._cell^.node }
+  set .node=v:StmtNode { ._cell^.node = v }
 }
 
 export recursive union StmtNode {
@@ -924,9 +924,12 @@ export let expr(pos:Pos, node:Node, ty:Type? = nil, place:I64 = -1):Expr {
 }
 
 export extend Expr {
-  var .node:Node { get { ._cell^.node } set { ._cell^.node = newValue } }
-  var .ty:Type? { get { ._cell^.ty } set { ._cell^.ty = newValue } }
-  var .place:I64 { get { ._cell^.place } set { ._cell^.place = newValue } }
+  get .node:Node { ._cell^.node }
+  set .node=v:Node { ._cell^.node = v }
+  get .ty:Type? { ._cell^.ty }
+  set .ty=v:Type? { ._cell^.ty = v }
+  get .place:I64 { ._cell^.place }
+  set .place=v:I64 { ._cell^.place = v }
 }
 
 export recursive union Node {
@@ -1319,7 +1322,7 @@ export struct MethodSig {
   .params:[Param],
   .ret:TypeExpr?,
   .takesSelf:Bool,
-  // `let .name: T`: a property.
+  // `get .name:T`: a property.
   .prop:Bool = false,
   // `let .name<U>(...)`: the type parameters of the function's own.
   .tparams:[TypeParam] = [],
@@ -1425,7 +1428,7 @@ export struct FnDecl {
   .pos:Pos,
   .ret:TypeExpr?,
   .takesSelf:Bool,
-  // `let .name: T { ... }`: a property, read as `value.name`.
+  // `get .name:T { ... }`: a property, read as `value.name`.
   .prop:Bool,
   ._cell:FnCell^,
   // `let ::(infix ±)(...)`: the function of an operator.
@@ -1498,32 +1501,24 @@ export let fnDecl(
 }
 
 export extend FnDecl {
-  var .name:Bytes { get { ._cell^.name } set { ._cell^.name = newValue } }
-  var .tparams:[TypeParam] {
-    get { ._cell^.tparams }
-    set { ._cell^.tparams = newValue }
-  }
-  var .selfTy:Type? {
-    get { ._cell^.selfTy }
-    set { ._cell^.selfTy = newValue }
-  }
-  var .params:[Param] {
-    get { ._cell^.params }
-    set { ._cell^.params = newValue }
-  }
-  var .body:Expr { get { ._cell^.body } set { ._cell^.body = newValue } }
-  var .later:(():Expr)? {
-    get { ._cell^.later }
-    set { ._cell^.later = newValue }
-  }
-  var .boxed:[Bytes:Bool] {
-    get { ._cell^.boxed }
-    set { ._cell^.boxed = newValue }
-  }
-  let .exported:Bool { ._cell^.exported }
-  let .local:Bool { ._cell^.local }
+  get .name:Bytes { ._cell^.name }
+  set .name=v:Bytes { ._cell^.name = v }
+  get .tparams:[TypeParam] { ._cell^.tparams }
+  set .tparams=v:[TypeParam] { ._cell^.tparams = v }
+  get .selfTy:Type? { ._cell^.selfTy }
+  set .selfTy=v:Type? { ._cell^.selfTy = v }
+  get .params:[Param] { ._cell^.params }
+  set .params=v:[Param] { ._cell^.params = v }
+  get .body:Expr { ._cell^.body }
+  set .body=v:Expr { ._cell^.body = v }
+  get .later:(():Expr)? { ._cell^.later }
+  set .later=v:(():Expr)? { ._cell^.later = v }
+  get .boxed:[Bytes:Bool] { ._cell^.boxed }
+  set .boxed=v:[Bytes:Bool] { ._cell^.boxed = v }
+  get .exported:Bool { ._cell^.exported }
+  get .local:Bool { ._cell^.local }
   // Whether it is a function of a JavaScript module.
-  let .isJS:Bool { .js.module != '' }
+  get .isJS:Bool { .js.module != '' }
   // What `export` before the declaration makes of it, and the lack of one.
   let .access(exported:Bool) {
     if exported { ._cell^.exported = true } else { ._cell^.local = true }
@@ -1605,20 +1600,20 @@ export let globalDecl(
 }
 
 export extend GlobalDecl {
-  var .name:Bytes { get { ._cell^.name } set { ._cell^.name = newValue } }
-  var .ty:Type? { get { ._cell^.ty } set { ._cell^.ty = newValue } }
-  var .selfTy:Type? {
-    get { ._cell^.selfTy }
-    set { ._cell^.selfTy = newValue }
-  }
-  let .exported:Bool { ._cell^.exported }
-  let .local:Bool { ._cell^.local }
+  get .name:Bytes { ._cell^.name }
+  set .name=v:Bytes { ._cell^.name = v }
+  get .ty:Type? { ._cell^.ty }
+  set .ty=v:Type? { ._cell^.ty = v }
+  get .selfTy:Type? { ._cell^.selfTy }
+  set .selfTy=v:Type? { ._cell^.selfTy = v }
+  get .exported:Bool { ._cell^.exported }
+  get .local:Bool { ._cell^.local }
   let .access(exported:Bool) {
     if exported { ._cell^.exported = true } else { ._cell^.local = true }
   }
-  let .member:Bool { ._cell^.member }
+  get .member:Bool { ._cell^.member }
   let .asMember() { ._cell^.member = true }
-  let .takes:Takes? { ._cell^.takes }
+  get .takes:Takes? { ._cell^.takes }
 }
 
 // `id`: the module that `name` is to the file: see `moduleAt`.
@@ -1698,6 +1693,15 @@ export let bigPattern(pos:Pos, text:Bytes):Pattern {
     pos: pos,
     node: .bigPat(text: shown, value: bigLiteral(pos, shown)),
   )
+}
+
+// Whether `name` is that of a `set`, `count=` or `[Int64]=`, and not of the
+// function of an operator, `infix<=`.
+export let setsName(name:Bytes):Bool {
+  if name.count < 2 || !name.endsWith('=') { return false }
+  let c = name[-2]
+  c == ']' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' ||
+    c >= '0' && c <= '9' || c == '_'
 }
 
 // Whether a function of a type by the name `short` is a constructor, which

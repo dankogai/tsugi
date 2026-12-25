@@ -11,7 +11,7 @@ export extend Stored<E:Textable> {
 }
 
 extend Stored<E:Comparable> {
-  let .first:E? { .all().sorted { $0 < $1 }.first }
+  get .first:E? { .all().sorted { $0 < $1 }.first }
 }
 
 export struct Shelf { .books:[Bytes] }

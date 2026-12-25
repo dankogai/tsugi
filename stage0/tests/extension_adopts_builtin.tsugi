@@ -1,5 +1,5 @@
 // What is built into Bytes and arrays counts for a trait.
-trait Counted { let .count:I64 }
+trait Counted { get .count:I64 }
 extend Bytes:Counted {}
 extend Array<T>:Counted {}
 extend Text:Counted {}
@@ -12,7 +12,7 @@ extend Bytes:Sliced {}
 extend Array<T>:Sliced {}
 let middle<T:Sliced + Counted>(x:T):T { x.sliced(1, x.count - 1) }
 
-trait Stack<E> { var .push(x:E); var .pop():E; let .count:I64 }
+trait Stack<E> { var .push(x:E); var .pop():E; get .count:I64 }
 extend Array<T>:Stack<T> {}
 let swapTop<E, S:Stack<E>>(var s:S) {
   let a = s.pop()
@@ -25,7 +25,7 @@ let fill<S:Stack<I64>>(var s:S, n:I64) {
 }
 
 // The parts of a float.
-trait Parts { let .sign:I64; let .exponent:I64; let .significand:I64 }
+trait Parts { get .sign:I64; get .exponent:I64; get .significand:I64 }
 extend F64:Parts {}
 extend F32:Parts {}
 let parts<T:Parts>(x:T):[I64] { [x.sign, x.exponent, x.significand] }

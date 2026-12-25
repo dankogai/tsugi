@@ -1,5 +1,5 @@
-trait Cells<E> { var ([i:I64]):E }
+trait Cells<E> { get ([i:I64]):E; set ([i:I64])=v:E }
 struct Row { .cells:[F64] }
-extend Row { let ([at:Int64]):F64 { .cells[at] } }
+extend Row { get ([at:Int64]):F64 { .cells[at] } }
 extend Row:Cells<F64> {}
 let main() {}

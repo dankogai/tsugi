@@ -25,6 +25,28 @@ that a program has to be changed too; this file will say how.
 
 ### Changed
 
+- A property and a subscript are declared with `get` and `set`, and no longer
+  with `let` and `var`, which are for what is kept or called. A `set` names what
+  it is given itself, where it was `newValue`:
+
+  | Was                                    | Is                                 |
+  | -------------------------------------- | ---------------------------------- |
+  | `let .x:T { ... }`, `let .x:T = e`     | `get .x:T { ... }`                 |
+  | `var .x:T { get { ... } set { ... } }` | `get .x:T { ... }` and `set .x=v:T { ... }` |
+  | `let ([i:I64]):T { ... }`              | `get ([i:I64]):T { ... }`          |
+  | `var ([i:I64]):T { get { ... } set { ... } }` | `get ([i:I64]):T { ... }` and `set ([i:I64])=v:T { ... }` |
+  | `let .x:T` and `var .x:T` of a trait   | `get .x:T`, and `set .x=v:T` with it |
+  | `let ::x = e` in an extension for a trait | `get ::x { e }`                 |
+  | `let ::x:T = e` in one of a generic type | `get ::x:T { e }`                |
+
+  So are those of the type, `get ::x:T`, and those outside an `extend`,
+  `get Type.x:T`. A program with the old form does not compile, and the error
+  shows the new one. `let ::x = e` in the extension of a type that is not
+  generic is the variable it was, and nothing that reads or assigns to a
+  property is to be changed. See
+  [struct.md](documents/struct.md#functions-and-properties).
+- A `set` may be kept to its file where its `get` is exported:
+  `export get .x:T { ... }` and `set .x=v:T { ... }`.
 - `++=` puts what is added at the end of what is there in a field or an element
   too, `w.out ++= t` and `rows[i] ++= [x]`, and so does `s = s ++ t ++ u`,
   where nothing else holds it. 200,000 times over took one second to eleven,
@@ -41,6 +63,7 @@ that a program has to be changed too; this file will say how.
   is `escaped()` since 0.5.4.
 - `bs.find('b')`, `bs.findFrom('b', 1)` and `xs.contains(x)` are errors that say
   what to write: `indexOf`, and `includes` or `has`.
+- `a/.b`, with no space, is `a / .b`. It was an error.
 
 ## 0.5.4, 2026-12-25
 

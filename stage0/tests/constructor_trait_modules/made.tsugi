@@ -4,5 +4,5 @@ export struct Shut { .n:I64 }
 extend Shut { let ::(n:I64):Self { Self { n: n * 10 } } }
 extend Shut:Made {}
 export let make<T:Made>(n:I64):T { T(n: n) }
-export trait More: Made { let .n:I64 }
+export trait More: Made { get .n:I64 }
 export extend Made { let .up(n:I64):Self { Self(n: n) } }

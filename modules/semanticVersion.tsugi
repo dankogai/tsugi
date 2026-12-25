@@ -62,7 +62,7 @@ extend SemanticVersion {
 
   // Whether it is a version before a release: it has identifiers after a
   // `-`.
-  export let .isPrerelease:Bool { self.prerelease.count > 0 }
+  export get .isPrerelease:Bool { self.prerelease.count > 0 }
 
   // The next version of each kind, as npm's `version` makes them. A
   // version before a release is followed by that release, where it is of
@@ -115,7 +115,7 @@ extend SemanticVersion:Equatable {
 // identifiers after a `-` only by how many there are, for those of digits
 // are equal as numbers: `01`, which a version made by hand may have, and `1`.
 extend SemanticVersion:Hashable {
-  let .hashValue:I64 {
+  get .hashValue:I64 {
     var h = self.major &* 0x100000001b3 &+ self.minor
     h = h &* 0x100000001b3 &+ self.patch
     h &* 0x100000001b3 &+ self.prerelease.count

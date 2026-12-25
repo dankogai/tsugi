@@ -1,0 +1,2 @@
+struct P { .x:F64 }
+extend P { let .f():F64 { 1.0/ .x } }

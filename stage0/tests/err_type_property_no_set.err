@@ -1,1 +1,0 @@
-err_type_property_no_set.tsugi:6:36: error: a `var` property needs a `set`: declare it with `let` if it has none

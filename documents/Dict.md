@@ -232,7 +232,7 @@ A key type must implement the standard trait `Hashable`, which refines
 `Equatable`:
 
 ```ts
-trait Hashable: Equatable { let .hashValue:I64 }
+trait Hashable: Equatable { get .hashValue:I64 }
 ```
 
 `Int64`, `Bool`, `Text` and `Bytes` do, `[T]`, a [set](Set.md#sets-of-sets),
@@ -249,7 +249,7 @@ extend Point:Equatable {
 }
 
 extend Point:Hashable {
-  let .hashValue:I64 { .x * 31 + .y }
+  get .hashValue:I64 { .x * 31 + .y }
 }
 
 let main() {

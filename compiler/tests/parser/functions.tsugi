@@ -15,7 +15,7 @@ extend Point:Described {
 
 // A type is given things one at a time, without `extend`.
 let Point.norm():I64 { .x * .x + .y * .y }
-let Point.double:I64 { .x * 2 }
+get Point.double:I64 { .x * 2 }
 let Point::unit = Point(1, 1)
 var Point::made = 0
 let Point::make(x:I64):Point {
@@ -24,14 +24,12 @@ let Point::make(x:I64):Point {
 }
 let Point.fact(n:I64):I64 { if n < 2 { 1 } else { n * $(n - 1) } }
 let Point::count(n:I64):I64 { if n == 0 { 0 } else { 1 + $(n - 1) } }
-var Point.twice:I64 {
-  get { .x * 2 }
-  set { .x = newValue / 2 }
-}
+get Point.twice:I64 { .x * 2 }
+set Point.twice=v:I64 { .x = v / 2 }
 
 struct Box<T> { .value:T }
 let Box<T>.get():T { .value }
-let Box<T:Textable>.shown:Bytes { '[' ++ .value.toText().bytes ++ ']' }
+get Box<T:Textable>.shown:Bytes { '[' ++ .value.toText().bytes ++ ']' }
 
 let twice(f:(I64):I64, x:I64):I64 { f(f(x)) }
 let fib(n:I64):I64 { if n < 2 { n } else { $(n - 1) + $(n - 2) } }

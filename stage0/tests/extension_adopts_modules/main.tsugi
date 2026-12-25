@@ -4,7 +4,7 @@ use shapes
 trait Area { let .area():I64 }
 extend shapes.Circle:Area {}
 extend shapes.Square:Area {}
-trait Named { let .name:Bytes }
+trait Named { get .name:Bytes }
 extend shapes.Circle:Named {}
 
 let total<T:Area>(xs:[T]):I64 {

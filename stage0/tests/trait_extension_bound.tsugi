@@ -7,20 +7,20 @@ trait Container<Item> {
 
 // For every Container.
 extend Container {
-  let .size:I64 { .items().count }
+  get .size:I64 { .items().count }
 }
 
 // Under the trait's own name for the parameter.
 extend Container<Item:Textable> {
   let .labels():[Bytes] { .items().map { $0.toText().bytes } }
   // One of them calls another.
-  let .label:Bytes { .labels().joined(separator: '+') }
+  get .label:Bytes { .labels().joined(separator: '+') }
 }
 
 // Under a name of the extension's own, with two traits, a function with
 // a type parameter of its own, and a subscript.
 extend Container<E:Comparable + Textable> {
-  let .largest:E? {
+  get .largest:E? {
     var best:E? = nil
     for x in .items() {
       if let b = best { if x > b { best = .some(x) } } else { best = .some(x) }
@@ -34,7 +34,7 @@ extend Container<E:Comparable + Textable> {
     }
     out
   }
-  let ([over:E]):I64 {
+  get ([over:E]):I64 {
     var n = 0
     for x in .items() { if x > over { n += 1 } }
     n
@@ -86,7 +86,7 @@ extend Ages:Table<Opaque, I64> {
 
 // A standard trait is extended the same way.
 extend Sequence<Element:Comparable> {
-  let .least:Element? {
+  get .least:Element? {
     var best:Element? = nil
     for x in self {
       if let b = best { if x < b { best = .some(x) } } else { best = .some(x) }

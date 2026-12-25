@@ -70,7 +70,7 @@ let grown(m:Many):I64 {
 }
 
 extend Point {
-  let .isOrigin:Bool {
+  get .isOrigin:Bool {
     match self {
       Self(0, 0) => true,
       _ => false,

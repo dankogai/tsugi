@@ -1,8 +1,8 @@
 // What a trait's extension gives: a property, one that changes the
 // value, and one with a `var` parameter.
-trait Shape { let .side:I64; var .scale(by:I64) }
+trait Shape { get .side:I64; var .scale(by:I64) }
 extend Shape {
-  let .area:I64 { .side * .side }
+  get .area:I64 { .side * .side }
   var .double() { .scale(2) }
   let .addTo(var total:I64) { total += .area }
   let .describe(unit:Bytes):Bytes { .area.toText().bytes ++ ' ' ++ unit }
@@ -10,7 +10,7 @@ extend Shape {
 struct Square { .side:I64 }
 extend Square:Shape { var .scale(by:I64) { .side *= by } }
 
-trait Measured { let .area:I64 }
+trait Measured { get .area:I64 }
 trait Doubling { var .double() }
 trait Summed { let .addTo(var total:I64) }
 trait Described { let .describe(unit:Bytes):Bytes }

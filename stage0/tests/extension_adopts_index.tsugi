@@ -1,8 +1,8 @@
 // An empty extension counts the `[i]` built into arrays, Bytes, maps
 // and a Text.
 trait Indexed<E> {
-  let .count:I64
-  let ([i:I64]):E
+  get .count:I64
+  get ([i:I64]):E
 }
 extend Array<T>:Indexed<T> {}
 extend Bytes:Indexed<Byte> {}
@@ -16,8 +16,9 @@ let all<E, S:Indexed<E>>(xs:S):[E] {
 
 // One that is assigned to: an array's.
 trait Cells<E> {
-  let .count:I64
-  var ([i:I64]):E
+  get .count:I64
+  get ([i:I64]):E
+  set ([i:I64])=v:E
 }
 extend Array<T>:Cells<T> {}
 let swap<E, S:Cells<E>>(var xs:S, i:I64, j:I64) {
@@ -30,12 +31,12 @@ let bump<S:Cells<I64>>(var xs:S) {
 }
 
 // A map gives an Option for a key.
-trait Keyed<K, V> { let ([key:K]):V? }
+trait Keyed<K, V> { get ([key:K]):V? }
 extend Map<K:Hashable, V>:Keyed<K, V> {}
 let lookup<K, V, T:Keyed<K, V>>(t:T, k:K, or:V):V { t[k] ?? or }
 
 // A range of places.
-trait Sliced { let ([places:Range<I64>]):Self }
+trait Sliced { get ([places:Range<I64>]):Self }
 extend Array<T>:Sliced {}
 extend Bytes:Sliced {}
 let middle<T:Sliced>(xs:T):T { xs[1 ..< 3] }
@@ -43,8 +44,8 @@ let middle<T:Sliced>(xs:T):T { xs[1 ..< 3] }
 // A type of the program's beside the built-in ones.
 struct Ring { .items:[I64] }
 extend Ring:Indexed<I64> {
-  let .count:I64 { .items.count }
-  let ([i:I64]):I64 { .items[i % .items.count] }
+  get .count:I64 { .items.count }
+  get ([i:I64]):I64 { .items[i % .items.count] }
 }
 
 // A Text gives a Character, and a Text for a range.

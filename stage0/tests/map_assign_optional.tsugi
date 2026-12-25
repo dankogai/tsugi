@@ -1,0 +1,57 @@
+// A value that may be missing is assigned to a key: with none the key is
+// taken out.
+var m = ['a': 1, 'b': 2]
+m['a'] = nil
+say('0: ', m)
+let none:I64? = nil
+let five:I64? = 5
+m['c'] = five
+m['b'] = none
+m['d'] = m['e']
+say('1: ', m)
+m['c'] = m['c'].map { $0 + 1 }
+m['f'] = if m.count > 5 { 1 } else { nil }
+say('2: ', m)
+
+// A map whose values are optional keeps a `nil`.
+var o:[I64:I64?] = [1: 2]
+o[1] = nil
+o[2] = five
+say('3: ', o)
+let twice:I64?? = nil
+o[1] = twice
+say('4: ', o)
+
+// So does one of a union that has a `nil` of its own.
+var j = [1: JSON.number(3.0)]
+j[1] = nil
+say('5: ', j)
+
+// The place is worked out once, wherever the map is.
+struct S { .d:[Bytes:I64] }
+extend S {
+  get ([k:Bytes]):I64? { .d[k] }
+  set ([k:Bytes])=v:I64? { .d[k] = v }
+  get .all:[Bytes:I64] { .d }
+  set .all=v:[Bytes:I64] { .d = v }
+}
+let next(var n:I64):I64 { n += 1; n }
+var n = -1
+var xs = [S(['a': 1, 'b': 2])]
+xs[next(var n)].d['a'] = none
+say('6: ', xs, ' ', n)
+xs[0]['b']! += 5
+xs[0]['c'] = 4
+xs[0]['b'] = nil
+say('7: ', xs)
+xs[0].all['c'] = nil
+xs[0].all['z'] = five
+say('8: ', xs)
+
+let put<K:Hashable, V>(var m:[K:V], k:K, v:V?) { m[k] = v }
+put(var m, 'c', nil)
+put(var m, 'g', 7)
+say('9: ', m)
+let clear(var x:I64?) { x = nil }
+clear(var m['g'])
+say('10: ', m)

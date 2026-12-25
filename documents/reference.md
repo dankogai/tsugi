@@ -923,7 +923,12 @@ read as a field is, `value.name`, and inside the type's own functions as
   be named so: `table.set(key, v)`.
 - `value.name += x` reads with `get` and then writes with `set`, as every
   compound assignment does.
-- Calling a property, `value.name()`, is an error.
+- What a property gives can be changed in place if it has a `set`:
+  `value.name.x = 1`, `value.name! += 1`, `value.name.push(3)`. The `get` is run
+  once, what it gave is changed, and the `set` is run with that. Of a
+  `value.name?.x = 1` where there is no value, only the `get` is.
+- Calling a property, `value.name()`, is an error. The function that a property
+  gives is called with the property in parentheses, `(value.name)(x)`.
 - With `::` in place of the dot it is a property of the type, not of its values:
   `get Type::name:Type { body }`, read as `Type::name`, and
   `set Type::name=value:Type { body }`, run by `Type::name = x`. There is no
@@ -983,12 +988,14 @@ operator's function is written in parentheses: `get ([i:I64]):T { ... }`.
   an element of one.
 - A subscript of an optional, `get ([k:K]):V?`, is assigned a `V` as
   well, which `set` is given as `.some(x)`: `value[k] = x` as for a map,
-  and `value[k] = nil` to give it a `nil`.
+  and `value[k] = nil` to give it a `nil`. A `set` that hands it on to a
+  map, `.held[k] = v`, then takes the key out.
 - `value[i] += x` reads with `get` and then writes with `set`; `i` is
   worked out twice.
 - A subscript of a subscript is assigned to from the inside out:
   `tree[1][0] = x` reads `tree[1]`, runs its `set` for `[0]`, and then
-  runs the `set` of `tree` for `[1]` with what that left.
+  runs the `set` of `tree` for `[1]` with what that left. So does any other
+  change of what a subscript gives: `tree[1].xs.push(2)`, `t[k]! += 1`.
 - `value[i]` can be given to a parameter declared `var`, `f(var
   value[i])`, when the subscript has a `set`: what the function leaves
   is assigned back.
@@ -1353,6 +1360,7 @@ between its braces, optionally followed by a final expression.
 | `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Dict`  |
 | `expr.field = expr`          | stores into a struct                                      |
 | `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `~=` `<<=` `>>=` `&<<=` `&>>=` `**=` `&+=` `&-=` `&*=` `&/=` `&**=` `<\|=` `\|>=` |
+| `target ??= expr`            | `target = expr` if `target` is `nil`, and nothing if not   |
 | `expr`                       | evaluates `expr` and discards the value                   |
 
 - A name is in scope from the end of its own `let` or `var` to the end of the
@@ -1385,7 +1393,10 @@ between its braces, optionally followed by a final expression.
   statement on the same line.
 - In `target += expr` the target is written once but worked out twice, as
   it would be in `target = target + expr`: an index such as `xs[next()]`
-  calls `next` twice.
+  calls `next` twice. So it is in `target ??= expr`, whose `expr` is worked out
+  only where `target` is `nil`.
+- `m[k] = expr` of a map takes an `expr` that may be missing too, a `V?`: if it
+  is, the key is taken out. A map whose values may be `nil` keeps a `nil`.
 - Assignment is a statement, not an expression: it cannot appear inside a
   condition or an argument.
 - A value given where an optional is wanted is put in `.some(...)`:

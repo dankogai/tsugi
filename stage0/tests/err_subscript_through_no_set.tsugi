@@ -1,0 +1,4 @@
+struct B { .xs:[[I64]] }
+extend B { get ([i:I64]):[I64] { .xs[i] } }
+var b = B([[1], [2]])
+b[0][0] = 3

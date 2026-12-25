@@ -642,6 +642,8 @@ export type Expr =
       targs?: Type[];
       // What was written is a property, which this call reads.
       reads?: boolean;
+      // `(x.f)(y)`: what is called was written in parentheses.
+      grouped?: boolean;
       // `.rect(w: 1, h: 2)`: the names given, when what is called turns
       // out to be a choice of a union.
       labels?: string[];

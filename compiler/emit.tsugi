@@ -3070,7 +3070,7 @@ extend Code {
         if ast.isUnit(ty) { return '' }
         .readLocal(ast.sure(local), ty)
       }
-      .callExpr(callee, args, direct, targs, _, _) => {
+      .callExpr(callee, args, direct, targs, _, _, _) => {
         .call(e, ty, callee, args, direct, targs)
       }
       // Inside a closure, `$` is the closure it was called through.

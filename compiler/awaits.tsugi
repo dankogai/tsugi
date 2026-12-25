@@ -309,10 +309,11 @@ export let copied(e:ast.Expr):ast.Expr {
     .binaryExpr(op, l, r) => {
       .binaryExpr(op: op, l: copied(l), r: copied(r))
     }
-    .callExpr(callee: callee, args: args, labels: labels) => .callExpr(
+    .callExpr(callee, args, _, _, _, labels, grouped) => .callExpr(
       callee: copied(callee),
       args: allCopied(args),
       labels: labels,
+      grouped: grouped,
     ),
     .ctorExpr(
       name: name,

@@ -53,7 +53,8 @@ From loosest to tightest binding, in Swift's precedence groups:
 - As in Swift, a binary operator has space on both sides or on neither, and
   a unary one is written against its operand: `a + b`, `a+b` and `-x`, but
   not `a +b` or `- x`. The characters of an operator run together, so
-  `a*-b` is the operator `*-`; write `a * -b`.
+  `a*-b` is the operator `*-`; write `a * -b`. A `.name` with nothing before
+  its dot may follow at once: `a/.b` is `a / .b`.
 
 ## Arithmetic
 
@@ -435,6 +436,9 @@ an index such as `xs[next()]` calls `next` twice. Assigning to a
 [property](reference.md#properties) runs its `set`, and so does
 assigning to `x[i]` where the type of `x` has a
 [subscript](reference.md#subscripts).
+
+`x ??= y` is `x = y` where `x` is `nil`, and otherwise nothing: `y` is then not
+worked out.
 
 What an optional holds is assigned to as `x! = v`, and a part of it as
 `x!.name = v`, or as `x?.name = v`, which does nothing if there is none: see

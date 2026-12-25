@@ -979,6 +979,8 @@ export recursive union Node {
     // `.rect(w: 1, h: 2)`: the names given, when what is called turns out
     // to be a choice of a union.
     labels:[Bytes] = [],
+    // `(x.f)(y)`: what is called was written in parentheses.
+    grouped:Bool = false,
   ),
   // `id` is unique within the enclosing top-level function, and `captures`
   // are the locals around it that the body uses; both from the checker.

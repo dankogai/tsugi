@@ -895,6 +895,7 @@ const grammar = {
     },
     operators: {
       patterns: [
+        { name: "keyword.operator.assignment.tsugi", match: r`\?\?=(?!=)` },
         { name: "keyword.operator.nil-coalescing.tsugi", match: r`\?\?` },
         { name: "keyword.operator.optional.tsugi", match: r`\?` },
         { name: "keyword.operator.reference.tsugi", match: r`\^` },

@@ -1,0 +1,1 @@
+err_property_through_push.tsugi:2:4: error: `last` has no `set`: what it gives cannot be changed; `pushed` gives a new one

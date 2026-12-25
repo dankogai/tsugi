@@ -154,7 +154,7 @@ punct      = "??" | "::" | "(" | ")" | "{" | "}" | "." | "[" | "]"
 - A run of `>` is a token each, the last with an `=` after it if one is
   there: `>>` closes two lists of type arguments, `Option<Option<I64>>`.
   Two `<` or two `>` that touch, where an operator can be, are read as one
-  shift: `<<`, `>>`, `<<=` and `>>=`.
+  shift: `<<`, `>>`, `<<=` and `>>=`. So are `??` and `=`, as `??=`.
 - `=`, `=>` and `...` are operators by this rule, and do what the rules
   below say they do.
 
@@ -166,6 +166,8 @@ Where an operator stands is decided by the spaces around it, as in Swift:
 | before it only                | before a value         | `-x`     |
 | after it only                 | after a value          | `a...`   |
 
+- An operator between two values may have the dot of a `.name` right after
+  it: `a/.b` is `a / .b`.
 - An opening bracket, `,`, `;` and `:` before an operator count as space,
   and so does the start of the file.
 - A closing bracket, `,`, `;`, `:`, a comment and the end of the file after
@@ -455,7 +457,7 @@ statement   = expr [ assignOp expr ] ( end | (after a "}") ) ;
 assignOp    = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "++=" | "&="
             | "|=" | "~=" | "<<=" | ">>=" | "&+=" | "&-=" | "&*="
             | "&/=" | "&<<=" | "&>>=" | "**=" | "&**="
-            | "<|=" | "|>=" ;
+            | "<|=" | "|>=" | "??=" ;
 ```
 
 - The last statement of a block, with nothing after it but `}`, is the

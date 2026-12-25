@@ -1,0 +1,1 @@
+err_nil_assign_value.tsugi:2:7: error: assigned value must be Int64?, found Bytes

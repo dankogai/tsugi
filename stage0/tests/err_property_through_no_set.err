@@ -1,0 +1,1 @@
+err_property_through_no_set.tsugi:5:3: error: `p` has no `set`: what it gives cannot be changed

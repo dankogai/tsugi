@@ -221,7 +221,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - properties: `get Point.norm:I64 { .x * .x + .y * .y }`, or
   `get .norm:I64 { ... }` in an extension, is worked out at each read,
   `p.norm`. `set .norm=n:I64 { ... }` beside it says what `p.norm = x`
-  does, with `x` as `n`; without one it cannot be assigned to. A trait can
+  does, with `x` as `n`; without one it cannot be assigned to. With one, what
+  it gives is changed in place too: `p.at.x = 1`, `p.xs.push(2)`. A trait can
   ask for either: `trait Hashable: Equatable { get .hashValue:I64 }`. With
   `::` for the dot it is a property of the type itself, `Point::name`
 - subscripts: `get ([i:I64]):T { ... }` in an extension is what
@@ -528,7 +529,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   is, `a?[i]` and `f?(x)` too, and `a!` where it cannot be missing. Both change
   it where it is: `a!.push(3)`, `a?.n = 1`, `m[k]! += 1`
 - `x += 1`, and `-=` `*=` `/=` `%=` `**=` `++=` `&=` `|=` `~=` `<<=` `>>=`,
-  and `&+=` `&-=` `&*=` `&/=` `&**=` `&<<=` `&>>=` `<|=` `|>=`
+  and `&+=` `&-=` `&*=` `&/=` `&**=` `&<<=` `&>>=` `<|=` `|>=`; and `o ??= x`,
+  for an optional that has no value yet
+- `m[k] = nil`, or any `V?` that is `nil`, takes the key out of a map
 - three kinds of type: `struct Point { .x:I64, .y:I64 }` has all of its
   fields, `union Shape { .dot, .box(I64, I64) }` is one of its choices,
   and `enum Signal { .red, .yellow, .green }` is one of a list of names. An

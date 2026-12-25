@@ -1,0 +1,5 @@
+struct A { .n:I64 }
+struct B { .a:A }
+extend B { get .p:A { .a } }
+var b = B(A(1))
+b.p.n = 4

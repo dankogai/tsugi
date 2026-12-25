@@ -1,0 +1,1 @@
+err_subscript_through_no_set.tsugi:4:1: error: this subscript of `B` has no `set`: it cannot be assigned to

@@ -1,0 +1,1 @@
+err_map_assign_optional.tsugi:3:8: error: assigned value must be Int64, found Bytes?

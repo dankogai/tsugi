@@ -1,0 +1,1 @@
+err_property_through_self.tsugi:6:15: error: `self` is a `let` in a function declared `let`, whose `p` cannot be assigned to: declare it `var .go`

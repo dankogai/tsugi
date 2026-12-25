@@ -651,7 +651,8 @@ default is worked out afresh for each value, so two structs never share one
 array. `x += 1` is short for `x = x + 1`, and every other binary operator
 that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `**=`,
 `++=`, `&=`, `|=`, `~=`, `<|=`, `|>=`, `<<=` and `>>=`, and `&+=` and the
-others of the operators that wrap around.
+others of the operators that wrap around. `x ??= y`, of an optional, gives `x` a
+value only where it has none.
 
 ```typescript
 struct Counter { .name:Text, .n:I64 = 0, .log:[I64] = [] }

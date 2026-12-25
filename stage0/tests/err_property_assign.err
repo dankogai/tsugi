@@ -1,1 +1,1 @@
-err_property_assign.tsugi:5:5: error: `double` cannot be assigned to
+err_property_assign.tsugi:5:5: error: `double` cannot be assigned to: it has no `set`

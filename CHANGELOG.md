@@ -22,6 +22,14 @@ that a program has to be changed too; this file will say how.
 - `s.splitted(re)` of a `Text` by a `RegExp`; and `replaced`, `replacedAll`,
   `replace` and `replaceAll` of a `Text` take a `Text` in place of the
   `RegExp`, `s.replaced("o", with: "0")`, and put the other there as it is.
+- `x ??= y` gives an optional a value where it has none, and only then works out
+  `y`: `m[k] ??= []`. See [Optional.md](documents/Optional.md).
+- `m[k] = v` of a map takes a `v` that may be missing, and with `nil` takes the
+  key out. A map whose values may be `nil` keeps a `nil`, as it did. See
+  [Dict.md](documents/Dict.md).
+- What a property or a subscript with a `set` gives is changed in place:
+  `b.at.n = 4`, `b.near! += 1`, `b.xs.push(3)`, `rows[0].push(3)`. See
+  [reference.md](documents/reference.md#properties).
 
 ### Changed
 
@@ -64,6 +72,9 @@ that a program has to be changed too; this file will say how.
 - `bs.find('b')`, `bs.findFrom('b', 1)` and `xs.contains(x)` are errors that say
   what to write: `indexOf`, and `includes` or `has`.
 - `a/.b`, with no space, is `a / .b`. It was an error.
+- `(t.f)(4)` calls the function that a property `f` gives. It was refused, as
+  `t.f(4)` still is, which now says so.
+- Assigning to a property with no `set` says that it has none.
 
 ## 0.5.4, 2026-12-25
 

@@ -1,0 +1,108 @@
+// What a property or a subscript with a `set` gives can be changed in place:
+// it is taken once by the `get`, changed, and given to the `set`.
+struct A { .n:I64, .xs:[I64] }
+extend A {
+  var .up():I64 { .n += 1; .n }
+  var .bump(k:I64) { .n += k }
+}
+
+struct B { .a:A }
+extend B {
+  get .p:A { say('  get'); .a }
+  set .p=v:A { say('  set'); .a = v }
+  var .twice() { .p.n *= 2; self.p.xs.push(2) }
+}
+
+struct C { .b:B }
+extend C {
+  get .q:B { say('  getq'); .b }
+  set .q=v:B { say('  setq'); .b = v }
+}
+
+var b = B(A(1, [1]))
+b.p.n = 4
+say('0: ', b)
+b.p.xs.push(3)
+b.p.xs[0] = 9
+say('1: ', b)
+say('2: ', b.p.up())
+b.p.bump(10)
+b.twice()
+say('3: ', b)
+say('4: ', b.p.xs.pop() + b.p.xs.shift())
+b.p.xs ++= [4]
+say('5: ', b)
+
+// One in another: each is taken once, and put back from the inside out.
+var c = C(b)
+c.q.p.n = 1
+say('6: ', c.q.p.up())
+say('7: ', c)
+
+// Of an optional, `!` and `?.` too. With no value there is nothing to put.
+struct O { .x:I64?, .held:A? }
+extend O {
+  get .y:I64? { .x }
+  set .y=v:I64? { .x = v }
+  get .h:A? { .held }
+  set .h=v:A? { say('  seth'); .held = v }
+}
+var o = O(3, A(1, []))
+o.y! += 1
+o.h!.n = 5
+o.h?.n += 1
+o.h?.xs.push(7)
+say('8: ', o, ' ', o.h?.up())
+o.held = nil
+o.h?.n = 9
+say('9: ', o)
+
+// A subscript, whose place is worked out once.
+struct Rows { .rows:[[I64]] }
+extend Rows {
+  get ([i:I64]):[I64] { .rows[i] }
+  set ([i:I64])=v:[I64] { .rows[i] = v }
+}
+let next(var n:I64):I64 { n += 1; n }
+let add(var x:I64, k:I64) { x += k }
+var turns = -1
+var r = Rows([[1], [2]])
+r[next(var turns)].push(3)
+r[1][0] = 9
+add(var r[0][0], 10)
+say('10: ', r, ' ', turns)
+
+// What is given is worked out first.
+let change():I64 { b.a.n = 50; 3 }
+b.p.n = change()
+say('11: ', b.a.n)
+
+// Of a type, of a type parameter, and through a link.
+var stored = A(1, [])
+extend A { get ::one:A { stored } set ::one=v:A { stored = v } }
+A::one.n = 4
+A::one.xs.push(5)
+say('12: ', stored)
+
+trait Holds { get .in:A; set .in=v:A }
+extend B:Holds { get .in:A { .a } set .in=v:A { .a = v } }
+let raise<T:Holds>(var x:T) { x.in.n += 100 }
+raise(var b)
+say('13: ', b.a.n)
+
+let linked() {
+  var one = B(A(1, []))
+  let l = one^
+  l^.p.n = 3
+  let more = { l^.p.n += 1; one.p.n += 1 }
+  more()
+  say('14: ', one)
+}
+linked()
+
+struct Bit { .on:Bool }
+struct Light { .bit:Bit }
+extend Light { get .b:Bit { .bit } set .b=v:Bit { .bit = v } }
+var light = Light(Bit(true))
+light.b.on.flip()
+say('15: ', light)

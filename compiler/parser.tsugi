@@ -390,7 +390,7 @@ let ranged(e:ast.Expr):(ast.Expr, ast.Expr?, Bool) {
 }
 let compound = [
   '+=', '-=', '*=', '/=', '%=', '++=', '&=', '|=', '~=', '<<=', '>>=', '&+=',
-  '&-=', '&*=', '&/=', '&<<=', '&>>=', '**=', '&**=', '<|=', '|>=',
+  '&-=', '&*=', '&/=', '&<<=', '&>>=', '**=', '&**=', '<|=', '|>=', '??=',
 ]
 
 // Expressions that end in `}` and can stand as a statement without `;`.
@@ -620,10 +620,16 @@ let asked(e:ast.Expr):ast.Expr {
 
 // `e` with `value` assigned to it, or to what it asks for.
 let assigned(e:ast.Expr, value:ast.Expr):ast.Expr {
+  let l = asked(e)
+  instead(e, expression(l.pos, .assignExpr(target: l, value: value)))
+}
+
+// `e` with `made` in the place of what it asks for, or of itself.
+let instead(e:ast.Expr, made:ast.Expr):ast.Expr {
   match e.node {
     .matchExpr(scrut, var arms, quiet) => {
       if ast.chained(arms) {
-        arms[0].body = assigned(arms[0].body, value)
+        arms[0].body = instead(arms[0].body, made)
         return expression(e.pos, .matchExpr(
           scrut: scrut,
           arms: arms,
@@ -633,7 +639,7 @@ let assigned(e:ast.Expr, value:ast.Expr):ast.Expr {
     }
     _ => {}
   }
-  expression(e.pos, .assignExpr(target: e, value: value))
+  made
 }
 
 // The types the compiler itself has, which core does not declare: `STD::`
@@ -1054,14 +1060,19 @@ extend Parser {
 
   // The end of a line ends a statement, so a line that could begin a new
   // one is not read as more of the expression before it.
-  // `<<`, `>>`, `<<=` and `>>=` are each two tokens with nothing between
-  // them: whether the next token and the one after make one of those.
+  // `<<`, `>>`, `<<=`, `>>=` and `??=` are each two tokens with nothing
+  // between them: whether the next token and the one after make one of those.
   let .shifted():Bool {
     let t = .tok()
-    if t.kind != .op || (t.text != '<' && t.text != '>') { return false }
+    if t.kind != .op || (t.text != '<' && t.text != '>' && t.text != '??') {
+      return false
+    }
     let u = .peek(1)
-    u.kind == .op && (u.text == t.text || u.text == t.text ++ '=') &&
-      u.pos.line == t.pos.line && u.pos.col == t.pos.col + 1
+    let goes = if t.text == '??' { u.text == '=' } else {
+      u.text == t.text || u.text == t.text ++ '='
+    }
+    u.kind == .op && goes && u.pos.line == t.pos.line &&
+      u.pos.col == t.pos.col + t.text.count
   }
 
   // The operator that is next, if the next token is an operator at all.
@@ -3219,6 +3230,17 @@ extend Parser {
       .i = start
       let l = asked(.expr())
       .i = after
+      if text == '??=' {
+        // `x ??= y` is `x = y` where `x` is `nil`, and nothing where it is
+        // not: `y` is then not worked out.
+        let to = asked(e)
+        let put = expression(to.pos, .assignExpr(target: to, value: .expr()))
+        let none = expression(t.pos, .blockExpr(stmts: [], tail: nil))
+        return instead(e, expression(t.pos, .matchExpr(scrut: l, arms: [
+          ast.Arm { pat: some(wild(t.pos)), body: none },
+          ast.Arm { pat: wild(t.pos), body: put },
+        ])))
+      }
       let value = expression(t.pos, .binaryExpr(
         op: text.sliced(0, text.count - 1),
         l: l,
@@ -3879,9 +3901,14 @@ extend Parser {
       if .isOp('{') && !.bare && !.newline() {
         if trailed { break }
         match e.node {
-          .callExpr(callee, var args, _, _, _, labels) => {
+          .callExpr(callee, var args, _, _, _, labels, grouped) => {
             args.push(.closure())
-            e.node = .callExpr(callee: callee, args: args, labels: labels)
+            e.node = .callExpr(
+              callee: callee,
+              args: args,
+              labels: labels,
+              grouped: grouped,
+            )
           }
           .varExpr => { e = .trailing(e) }
           .fieldExpr => { e = .trailing(e) }
@@ -3948,6 +3975,7 @@ extend Parser {
         // has one for each argument up to the last named one, '' where
         // none is written.
         var labels:[Bytes] = []
+        let grouped = .parted(e)
         let args = .list('(', ')', {
           labels.push(.fieldLabel() ?? '')
           // `var x` gives a parameter declared `var` the variable itself.
@@ -3962,7 +3990,12 @@ extend Parser {
         }
         e = expression(
           e.pos,
-          .callExpr(callee: e, args: args, labels: labels),
+          .callExpr(
+            callee: e,
+            args: args,
+            labels: labels,
+            grouped: grouped,
+          ),
         )
       } else {
         .i += 1
@@ -3978,7 +4011,24 @@ extend Parser {
 
   // `f { ... }` is `f({ ... })`.
   var .trailing(callee:ast.Expr):ast.Expr {
-    expression(callee.pos, .callExpr(callee: callee, args: [.closure()]))
+    let grouped = .parted(callee)
+    expression(callee.pos, .callExpr(
+      callee: callee,
+      args: [.closure()],
+      grouped: grouped,
+    ))
+  }
+
+  // Whether `e`, which has just been read, is `(x.f)`: a member's name ends one
+  // that is not in parentheses.
+  let .parted(e:ast.Expr):Bool {
+    let member = match e.node {
+      .fieldExpr => true,
+      .staticExpr => true,
+      _ => false,
+    }
+    let last = .toks[.i - 1]
+    member && last.kind == .op && last.text == ')'
   }
 
   var .primary():ast.Expr {

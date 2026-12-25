@@ -1,0 +1,60 @@
+  get
+  set
+0: B(a: A(n: 4, xs: [1]))
+  get
+  set
+  get
+  set
+1: B(a: A(n: 4, xs: [9, 3]))
+  get
+  set
+2: 5
+  get
+  set
+  get
+  get
+  set
+  get
+  set
+3: B(a: A(n: 30, xs: [9, 3, 2]))
+  get
+  set
+  get
+  set
+4: 11
+  get
+  get
+  set
+5: B(a: A(n: 30, xs: [3, 4]))
+  getq
+  get
+  set
+  setq
+  getq
+  get
+  set
+  setq
+6: 2
+7: C(b: B(a: A(n: 2, xs: [3, 4])))
+  seth
+  seth
+  seth
+  seth
+8: O(x: some(4), held: some(A(n: 6, xs: [7]))) some(7)
+9: O(x: some(4), held: nil)
+10: Rows(rows: [[11, 3], [9]]) 0
+  get
+  set
+11: 3
+12: A(n: 4, xs: [5])
+13: 103
+  get
+  set
+  get
+  get
+  set
+  get
+  get
+  set
+14: B(a: A(n: 5, xs: []))
+15: Light(bit: Bit(on: false))

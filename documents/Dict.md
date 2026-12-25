@@ -68,6 +68,8 @@ let main() {
 | `[:]`          | `[K:V]` | a new empty map; the context must say which `K` and `V` |
 | `m[k]`         | `V?`     | `.some(v)` if `m` has the key `k`, else `nil`           |
 | `m[k] = v`     |          | sets the value of `k`, adding the key if it is new      |
+| `m[k] = o`     |          | of a `V?`: sets the value if there is one, and takes the key out if not |
+| `m[k] ??= v`   |          | adds the key with the value `v`, if it is not there     |
 | `m.count`      | `Int64`  | the number of keys                                      |
 | `m.has(k)`     | `Bool`   | whether `m` has the key                                 |
 | `m.remove(k)`  |          | takes the key out, if it is there                       |
@@ -85,6 +87,9 @@ let main() {
   `??` gives a value to use instead, `if let` runs only when it is, `m[k]?.f()`
   asks for more of it, and `m[k]!` is for a key that is sure to be there.
   Both change it in the map: `m[k]!.push(x)`, `m[k]! += 1`.
+- `m[k] = nil` is `m.remove(k)`, and `m[k] = n[k]` leaves `m` without the key if
+  `n` is. Where `nil` is a value of the map, as in a `[K:I64?]`, it is one
+  here too, and the key stays: `m.remove(k)` takes that out.
 - Keys are kept in the order they were first set. Setting the value of a
   key that is there does not move it; removing it and setting it again
   does.

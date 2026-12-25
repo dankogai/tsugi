@@ -1,0 +1,1 @@
+err_property_function_called.tsugi:3:10: error: `f` is a property: read it without `()`, and call the function it gives as `(x.f)(...)`

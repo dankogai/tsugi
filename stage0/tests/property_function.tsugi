@@ -1,0 +1,15 @@
+// A property may give a function, which is called by putting the property in
+// parentheses.
+struct T { .n:I64 }
+extend T {
+  get .f:(I64):I64 { let n = .n; { $0 + n } }
+  get .g:(():I64):I64 { { $0() * 2 } }
+  get ::h:(I64):I64 { { $0 * 3 } }
+  let .m(by:I64):I64 { .n + by }
+}
+let t = T(2)
+say((t.f)(4), ' ', (T(5).f)(4), ' ', (t.g) { 7 }, ' ', (T::h)(3))
+let f = t.f
+say(f(4), ' ', [1, 2].map(t.f))
+// A function may be in parentheses too, and has its names still.
+say((t.m)(by: 1), ' ', (t.m)(5))

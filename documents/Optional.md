@@ -67,6 +67,9 @@ let main() {
 - `??` works out its right side only when the left is `nil`, and groups
   right to left: `a ?? b ?? 0`. As in Swift, it binds tighter than a
   comparison, so `x ?? 0 == 0` is `(x ?? 0) == 0`.
+- `x ??= y` gives `x` the value `y` where `x` is `nil`, and otherwise leaves it
+  as it is and does not work out `y`. `m[k] ??= []` makes sure that the key is
+  there.
 - An optional is never used as its value without one of these: `half(10) + 1`
   is an error. Nor is it a condition: write `x != nil`.
 - `T?` is `Equatable` when `T` is, `Hashable` likewise, so that `[I64?:]`
@@ -325,8 +328,8 @@ let main() {
   what a function ends in, a field, an element of an array or a map, what
   a [link](Link.md) links to, and the `set` of a property or of a
   [subscript](reference.md#subscripts). So a type with a
-  `set ([k:K])=v:V?` takes `t[k] = x` as a map does `m[k] = x`, and
-  `t[k] = nil` gives its `set` a `nil`.
+  `set ([k:K])=v:V?` takes `t[k] = x` and `t[k] = nil` as a map does,
+  and its `set` is given the `nil`.
 - Where a `T??` is wanted a `T` is put in two, and a `T?` in one, beside a
   `nil` too: `if n > 0 { half(n) } else { nil }` is an `I64??` where one is
   returned.
@@ -375,6 +378,11 @@ let main() {
   var counts = ["x": 1]
   counts["x"]! += 1
   say("4: ", counts)
+  counts["x"] ??= 10
+  counts["y"] ??= 10
+  say("5: ", counts)
+  counts["x"] = nil
+  say("6: ", counts)
 }
 ```
 
@@ -384,6 +392,8 @@ let main() {
 2: nil
 3: ["a": [1, 2]]
 4: ["x": 2]
+5: ["x": 2, "y": 10]
+6: ["y": 10]
 ```
 
 - `e?.age = v` does nothing if `e` is `nil`, and then `v` is not worked out;
@@ -391,7 +401,10 @@ let main() {
 - `e! = v` gives `e` another value in place of the one that it holds, and traps
   if it holds none. `e = v` is for either. There is no `e? = v`.
 - `m[k]!` and `m[k]?` are the value of the key `k` itself, which is changed in
-  the map without a copy of it. `m[k] = v` is for a key that may be new.
+  the map without a copy of it. `m[k] = v` is for a key that may be new, and
+  with a `v` that may be missing it [takes the key out](Dict.md) where it is.
+- What is asked may be a property or a subscript that gives an optional, if it
+  has a `set`: `o.near! += 1` gives `o.near` what it was and one.
 - It goes as deep as you like, `a!.b?.c[0]! += 1`, and `f(var e!)` gives the
   value to a parameter declared [`var`](Function.md).
 - An optional is a value like any other, so a copy of it made before, `before`

@@ -1,0 +1,1 @@
+err_nil_assign_type.tsugi:2:3: error: this must be a value that may be missing, a `T?`, but is Int64

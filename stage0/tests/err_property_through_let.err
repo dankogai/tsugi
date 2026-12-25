@@ -1,0 +1,1 @@
+err_property_through_let.tsugi:5:1: error: `b` is a `let`, whose `p` cannot be assigned to: declare it with `var`

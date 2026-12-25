@@ -2802,3 +2802,13 @@ out to the eyes of meat proxies". That made the line a clean one: `let` and
 Some 900 declarations were rewritten by a script, and `let ::max = 127` in an
 extension for a trait, which had looked kept and was worked out at every read,
 had to say so too.
+
+"Check what is left to do for 0.6.0", and Claude had a confession to make first:
+it had told Dan that the example of the proposal ran as it was written, and it
+had not. `.real *= nv/.abs; .imag *= nv/.abs` works out `.abs` again when half
+of the number has changed already. Trying more such programs turned up one bug and
+four things missing, and "Fix all five", said Dan. `o.near! += 1` was refused of
+a property, and the reason was wider than that: nothing that a property gave
+could be changed in its place. Now it is taken by the `get`, changed, and given
+to the `set`, as in Swift, once each. `m[k] = nil` takes a key out of a map, and
+`x ??= y` came from JavaScript.

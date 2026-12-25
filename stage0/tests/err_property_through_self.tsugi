@@ -1,0 +1,7 @@
+struct A { .n:I64 }
+struct B { .a:A }
+extend B {
+  get .p:A { .a }
+  set .p=v:A { .a = v }
+  let .go() { .p.n = 3 }
+}

@@ -439,6 +439,7 @@ const COMPOUND = [
   "&**=",
   "<|=",
   "|>=",
+  "??=",
 ];
 
 // The types the compiler itself has, which core does not declare: `STD::`
@@ -564,14 +565,17 @@ export function parse(
     return false;
   }
 
-  // `<<`, `>>`, `<<=` and `>>=` are each two tokens with nothing between
-  // them: whether the next token and the one after make one of those.
+  // `<<`, `>>`, `<<=`, `>>=` and `??=` are each two tokens with nothing
+  // between them: whether the next token and the one after make one of those.
   function shifted(): boolean {
     const t = toks[i];
-    if (t.k !== "op" || (t.text !== "<" && t.text !== ">")) return false;
+    if (t.k !== "op" || !["<", ">", "??"].includes(t.text)) return false;
     const u = toks[i + 1];
-    return u.k === "op" && (u.text === t.text || u.text === t.text + "=") &&
-      u.pos.line === t.pos.line && u.pos.col === t.pos.col + 1;
+    return u.k === "op" &&
+      (t.text === "??"
+        ? u.text === "="
+        : u.text === t.text || u.text === t.text + "=") &&
+      u.pos.line === t.pos.line && u.pos.col === t.pos.col + t.text.length;
   }
   // The operator that is next, if the next token is an operator at all.
   function operator(): string {
@@ -2601,9 +2605,14 @@ export function parse(
   // `e` with `value` assigned to it, or to what it asks for: `l` is
   // `asked(e)`.
   function assigned(e: Expr, l: Expr, value: Expr): Expr {
-    if (e === l) return { k: "assign", pos: e.pos, target: e, value };
+    return instead(e, l, { k: "assign", pos: l.pos, target: l, value });
+  }
+
+  // `e` with `made` in the place of `l`, which is `asked(e)`.
+  function instead(e: Expr, l: Expr, made: Expr): Expr {
+    if (e === l) return made;
     const arm = (e as Expr & { k: "match" }).arms[0];
-    arm.body = assigned(arm.body, l, value);
+    arm.body = instead(arm.body, l, made);
     return e;
   }
 
@@ -2625,6 +2634,30 @@ export function parse(
       i = start;
       const l = asked(expr());
       i = after;
+      if (text === "??=") {
+        // `x ??= y` is `x = y` where `x` is `nil`, and nothing where it is
+        // not: `y` is then not worked out.
+        const pos = t.pos;
+        const put: Expr = {
+          k: "assign",
+          pos: to.pos,
+          target: to,
+          value: expr(),
+        };
+        const made: Expr = {
+          k: "match",
+          pos,
+          scrut: l,
+          arms: [
+            {
+              pat: some({ k: "wild", pos }),
+              body: { k: "block", pos, stmts: [] },
+            },
+            { pat: { k: "wild", pos }, body: put },
+          ],
+        };
+        return instead(e, to, made);
+      }
       const value: Expr = {
         k: "binary",
         pos: t.pos,
@@ -3335,6 +3368,13 @@ export function parse(
     return blockLike(e) && !wrapped ? e : suffixed(e, false);
   }
 
+  // Whether `e`, which has just been read, is `(x.f)`: a member's name ends one
+  // that is not in parentheses.
+  function parted(e: Expr): boolean {
+    return (e.k === "field" || e.k === "static") &&
+      toks[i - 1].k === "op" && toks[i - 1].text === ")";
+  }
+
   // `e` and what follows it. After a `?.`, `chained`, that is all that is
   // asked of the value there may be, up to an operator declared to go after
   // a value.
@@ -3353,7 +3393,9 @@ export function parse(
           e.k === "var" || e.k === "field" || e.k === "static" ||
           e.k === "callee"
         ) {
+          const grouped = parted(e);
           e = { k: "call", pos: e.pos, callee: e, args: [closure()] };
+          if (grouped) e.grouped = true;
         } else break;
         trailed = true;
         continue;
@@ -3421,6 +3463,7 @@ export function parse(
         // none is written.
         const labels: string[] = [];
         const callee = e;
+        const grouped = parted(e);
         const args = list("(", ")", (): Expr => {
           labels.push(fieldLabel() ?? "");
           // `var x` gives a parameter declared `var` the variable itself.
@@ -3433,6 +3476,7 @@ export function parse(
         while (labels.length > 0 && labels.at(-1) === "") labels.pop();
         e = { k: "call", pos: e.pos, callee, args };
         if (labels.length > 0) e.labels = labels;
+        if (grouped) e.grouped = true;
       } else {
         i++;
         const index = within(expr);

@@ -1,0 +1,40 @@
+// `x ??= y` gives `x` a value where it has none, and only then works out `y`.
+let made(n:I64):I64 { say('  made ', n); n }
+var x:I64? = nil
+x ??= made(3)
+x ??= made(4)
+say('0: ', x)
+x = nil
+x??=5
+say('1: ', x)
+var y:I64? = nil
+y ??= x
+say('2: ', y)
+y = nil
+x = nil
+y ??= x ?? 6
+say('3: ', y)
+
+var m:[I64:[I64]] = [:]
+for i in 0 ..< 5 {
+  m[i % 2] ??= []
+  m[i % 2]!.push(i)
+}
+say('4: ', m)
+
+struct P { .at:I64?, .next:I64? }
+extend P { get .near:I64? { .at } set .near=v:I64? { .at = v } }
+var ps = [P(nil, nil)]
+ps[0].at ??= 1
+ps[0].next ??= ps[0].at
+ps[0].near ??= 9
+say('5: ', ps)
+var p:P? = P(nil, 2)
+p?.at ??= 7
+p?.next ??= 8
+say('6: ', p)
+
+async let later(n:I64):I64 { await sleep(0.001); n }
+var z:I64? = nil
+z ??= await later(3)
+say('7: ', z)

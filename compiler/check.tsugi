@@ -5138,6 +5138,29 @@ let exprStmt(pos:ast.Pos, e:ast.Expr):ast.Stmt {
   ast.stmt(pos: pos, node: .exprStmt(e: e, semi: true))
 }
 
+// What an expression changes in what a property or a subscript with a `set`
+// gives, `n` in `b.p.n = 1`: `find` is what finding `b` takes, `take` puts
+// `b.p` in a `var` of its own, which is then changed in its place, and `back`
+// gives that to the `set`.
+struct Trip { .find:[ast.Stmt], .take:[ast.Stmt], .back:[ast.Stmt] }
+
+// What is said of the property `name`, in place of which a value is given.
+let noSet(name:Bytes, instead:Bytes):Bytes {
+  '`' ++ name ++ '` has no `set`: what it gives cannot be changed' ++ instead
+}
+
+// Refuses to call the property `name`, one of the type if `at` is `T::`, which
+// gives an `f`.
+let isRead(pos:ast.Pos, at:Bytes, name:Bytes, f:ast.Type) {
+  let then = match f {
+    .fnTy => {
+      ', and call the function it gives as `(' ++ at ++ name ++ ')(...)`'
+    }
+    _ => '',
+  }
+  ast.fail(pos, '`' ++ name ++ '` is a property: read it without `()`' ++ then)
+}
+
 // The state of checking one function.
 //   duties     settled once the types are known
 //   typed      every expression checked, so their types can be finalized
@@ -5196,6 +5219,8 @@ struct Checker {
   .asked:[ast.Expr] = [],
   .hows:[Bytes:Bytes] = [:],
   .wholes:[Bytes] = [],
+  // What the expression being checked changes in what properties give.
+  .trips:[Trip] = [],
 }
 
 extend Checker {
@@ -5414,8 +5439,16 @@ extend Checker {
       _ => {}
     }
     let how = .hows[local] ?? return
+    let before = .trips.count
     .changed(scrut, how)
     if ast.has(.wholes, local) { .notSelf(scrut) }
+    // What a property gave is put back only where there was a value.
+    let back = .backFrom(before)
+    if back.count > 0 {
+      var body = arms[0].body
+      let inner = ast.expr(body.pos, body.node)
+      body.node = .followed([], inner, ast.sure(body.ty), back)
+    }
     var stmts:[ast.Stmt] = []
     .fixed(scrut, var stmts)
     var uses:[ast.Expr] = []
@@ -5488,17 +5521,22 @@ extend Checker {
       }
       _ => {}
     }
+    .held(init, var stmts, false)
+  }
+
+  // A variable of the compiler's own that holds `init`, made in `stmts`.
+  var .held(init:ast.Expr, var stmts:[ast.Stmt], mut:Bool):ast.Expr {
     let name = '%v' ++ .copies.toText().bytes
     .copies += 1
     let ty = ast.sure(init.ty)
-    let local = .declare(name, ty, init.pos, false)
+    let local = .declare(name, ty, init.pos, mut)
     stmts.push(ast.stmt(
       pos: init.pos,
       node: .letStmt(
         name: name,
         ann: nil,
         init: init,
-        mut: false,
+        mut: mut,
         local: local,
       ),
     ))
@@ -5541,6 +5579,174 @@ extend Checker {
     made
   }
 
+  // Has `p`, the call that reads a property or a subscript, `name`, changed
+  // in place of a value: see `Trip`.
+  var .trip(
+    var p:ast.Expr,
+    callee:ast.Expr,
+    given:[ast.Expr],
+    direct:Bytes,
+    targs:[ast.Type],
+    instead:Bytes,
+  ) {
+    let pos = p.pos
+    let namePos = callee.pos
+    let name = match callee.node {
+      .varExpr(name: n) => n,
+      _ => '',
+    }
+    var find:[ast.Stmt] = []
+    var take:[ast.Stmt] = []
+    var args = given
+    var target:ast.Expr? = nil
+    if args.count == 0 {
+      if !.info.fns.has(direct ++ '=') {
+        ast.fail(namePos, noSet(name, instead))
+      }
+    } else {
+      let base = args[0]
+      let sub = name.startsWith('[')
+      let on = ast.opened(ast.sure(base.ty))
+      // That a subscript has none is said as its element is put back.
+      if !sub && !.settable(on, name) {
+        ast.fail(namePos, noSet(name, instead))
+      }
+      let how = if sub { 'whose elements cannot be assigned to' } else {
+        'whose `' ++ name ++ '` cannot be assigned to'
+      }
+      .changed(base, how)
+      .fixed(base, var find)
+      if sub { args[1] = .kept(args[1], var find) }
+      let at = .again(base)
+      let node = if sub {
+        ast.Node.indexExpr(e: at, i: .again(args[1]))
+      } else {
+        ast.Node.fieldExpr(e: at, name: name, namePos: namePos)
+      }
+      target = .some(ast.expr(pos, node))
+    }
+    let read = ast.Node.callExpr(
+      callee: callee,
+      args: args,
+      direct: .some(direct),
+      targs: targs,
+      reads: true,
+    )
+    let init = ast.expr(pos, read, p.ty)
+    .typed.push(init)
+    let own = .held(init, var take, true)
+    p.node = own.node
+    let hidden = match own.node {
+      .varExpr(name: n) => n,
+      _ => '',
+    }
+    var value = variable(pos, hidden)
+    var put = value
+    if let to = target {
+      put = ast.expr(pos, .assignExpr(target: to, value: value))
+      .expr(var put, nil, true)
+    } else {
+      // That of a type, whose `set` is a function of it.
+      .infer(var value)
+      put = ast.expr(
+        pos,
+        .callExpr(
+          callee: variable(namePos, name ++ '='),
+          args: [value],
+          direct: .some(direct ++ '='),
+          targs: targs,
+          reads: true,
+        ),
+        .some(.unitTy),
+      )
+      .typed.push(put)
+    }
+    .trips.push(Trip { find: find, take: take, back: [exprStmt(pos, put)] })
+  }
+
+  // What puts back all that the trips from `n` on took, the last taken first.
+  var .backFrom(n:I64):[ast.Stmt] {
+    var back:[ast.Stmt] = []
+    var i = .trips.count
+    while i > n {
+      i -= 1
+      back ++= .trips[i].back
+      .trips[i].back = []
+    }
+    back
+  }
+
+  // `first`, then `e`, whose type is `ty`, and then `back`, all of them
+  // checked: a block whose value is that of `e`.
+  var .followed(
+    first:[ast.Stmt],
+    given:ast.Expr,
+    ty:ast.Type,
+    back:[ast.Stmt],
+  ):ast.Node {
+    var e = given
+    e.ty = .some(ty)
+    .typed.push(e)
+    let t = ast.opened(ty)
+    let ends = match t {
+      .metaTy(m) => m.div,
+      _ => false,
+    }
+    if back.count == 0 || ends {
+      return .blockExpr(stmts: first, tail: .some(e))
+    }
+    if ast.kind(t) == 'unit' {
+      return .blockExpr(stmts: first ++ [exprStmt(e.pos, e)] ++ back, tail: nil)
+    }
+    var stmts = first
+    let tail = .held(e, var stmts, false)
+    .blockExpr(stmts: stmts ++ back, tail: .some(tail))
+  }
+
+  // `e`, of type `ty`, with what it changes in what a property gives taken
+  // before it and put back after it. What `e` gives to it is worked out
+  // before it is taken. The trips are those from `before` on.
+  var .roundTrip(var e:ast.Expr, ty:ast.Type, before:I64) {
+    var find:[ast.Stmt] = []
+    var take:[ast.Stmt] = []
+    for n in before ..< .trips.count {
+      find ++= .trips[n].find
+      take ++= .trips[n].take
+    }
+    let back = .backFrom(before)
+    while .trips.count > before { .trips.pop() }
+    let node = match e.node {
+      .assignExpr(target, value, moved) => ast.Node.assignExpr(
+        target: target,
+        value: .worked(value, var find),
+        moved: moved,
+      ),
+      .callExpr(callee, var args, .some(d), targs, reads, labels, grouped) => {
+        for n in 1 ..< args.count { args[n] = .worked(args[n], var find) }
+        ast.Node.callExpr(
+          callee: callee,
+          args: args,
+          direct: .some(d),
+          targs: targs,
+          reads: reads,
+          labels: labels,
+          grouped: grouped,
+        )
+      }
+      _ => e.node,
+    }
+    e.node = .followed(find ++ take, ast.expr(e.pos, node), ty, back)
+  }
+
+  // What is given to a call, `x`, worked out in `stmts`.
+  var .worked(x:ast.Expr, var stmts:[ast.Stmt]):ast.Expr {
+    match x.node {
+      .inoutExpr => x,
+      .lambdaExpr => x,
+      _ => .kept(x, var stmts),
+    }
+  }
+
   // Refuses to assign to `self!`: `self` stays the optional that it is.
   var .notSelf(e:ast.Expr) {
     var root = e
@@ -5559,6 +5765,15 @@ extend Checker {
         _ => { return }
       }
     }
+  }
+
+  // Whether `name`, in `(x.name)(y)` with `x` as `base`, is a property, whose
+  // function is then what is called.
+  var .ofProperty(base:ast.Expr, name:Bytes):Bool {
+    var on = base
+    .unknownBase(on)
+    let t = .settled(.infer(var on))
+    .isProperty(t, name) && !.hasField(t, name)
   }
 
   // Whether the one argument of `s.mapped(...)` is a function: a closure,
@@ -5701,6 +5916,16 @@ extend Checker {
         let found = .variable(root)
         if !present(found) {
           if made { return }
+          // What a property gives is changed, and given to its `set`.
+          match root.node {
+            .callExpr(callee, args, .some(d), targs, reads, _, _) => {
+              if reads {
+                .trip(var root, callee, args, d, targs, instead)
+                return
+              }
+            }
+            _ => {}
+          }
           ast.fail(
             e.pos,
             'this is a value that nothing holds, ' ++ how ++ instead,
@@ -7207,6 +7432,7 @@ extend Checker {
           'end this one with the operator',
       )
     }
+    let before = .trips.count
     let ty = .inner(var e, hint, drop)
     if drop {
       match e.node {
@@ -7217,6 +7443,7 @@ extend Checker {
         _ => {}
       }
     }
+    if .trips.count > before { .roundTrip(var e, ty, before) }
     e.ty = .some(ty)
     .typed.push(e)
     ty
@@ -8806,6 +9033,76 @@ extend Checker {
     .some(.blockExpr(stmts: stmts, tail: nil))
   }
 
+  // Whether `v`, assigned to `m[k]` where the values of `m` are of type
+  // `want`, is not such a value but one that may be missing: `nil` as it is
+  // written, or a `maybe`, a `V?` where a `V` is wanted. Otherwise it is empty.
+  var .mayLack(var v:ast.Expr, want:ast.Type):Bytes {
+    let bare = match v.node {
+      .ctorExpr => ast.bareNil(v),
+      _ => false,
+    }
+    let (got, found) = .toward(var v, want)
+    if bare && !unify(got, want) { return 'nil' }
+    let w = ast.opened(want)
+    if ast.kind(w) != 'meta' && depth(ast.opened(got)) == depth(w) + 1 &&
+      unify(got, .adtTy(name: 'core.Option', args: [want])) {
+      return 'maybe'
+    }
+    if !unify(got, want) {
+      gives(.info, v)
+      ast.fail(
+        v.pos,
+        'assigned value must be ' ++ ast.showType(want) ++ ', found ' ++
+          ast.showType(found),
+      )
+    }
+    ''
+  }
+
+  // `m[k] = v` of a `v` that may be missing: `match v { some(x) => m[k] = x,
+  // _ => m.remove(k) }`, and with `nil` written, `bare`, `m.remove(k)`. What
+  // finding `m[k]` takes is worked out once.
+  var .mapSetOrRemove(
+    var e:ast.Expr,
+    target:ast.Expr,
+    m:ast.Expr,
+    k:ast.Expr,
+    v:ast.Expr,
+    bare:Bool,
+  ) {
+    let pos = e.pos
+    var stmts:[ast.Stmt] = []
+    var key = k
+    if !bare {
+      .fixed(m, var stmts)
+      key = .kept(k, var stmts)
+    }
+    let callee = ast.Node.fieldExpr(e: m, name: 'remove', namePos: pos)
+    var made = ast.expr(
+      pos,
+      .callExpr(callee: ast.expr(pos, callee), args: [key]),
+    )
+    if !bare {
+      let at = ast.Node.indexExpr(e: .again(m), i: .again(key))
+      let put = ast.Node.assignExpr(
+        target: ast.expr(target.pos, at),
+        value: variable(pos, '%value'),
+      )
+      let there = ast.pattern(pos: pos, node: .ctorPat(
+        name: 'some',
+        args: [ast.pattern(pos: pos, node: .bindPat(name: '%value'))],
+        std: true,
+      ))
+      let none = ast.pattern(pos: pos, node: .wildPat)
+      made = ast.expr(pos, .matchExpr(scrut: v, arms: [
+        ast.Arm { pat: there, body: ast.expr(pos, put) },
+        ast.Arm { pat: none, body: made },
+      ]))
+    }
+    .expr(var made, nil, true)
+    e.node = .blockExpr(stmts: stmts, tail: .some(made))
+  }
+
   // `mapSet(var m, k, v)`. A map that is not a variable, as what a call
   // returns, is put in one first.
   var .mapSetCall(pos:ast.Pos, m:ast.Expr, k:ast.Expr, v:ast.Expr):ast.Node {
@@ -9393,6 +9690,10 @@ extend Checker {
       .callExpr(labels: labels) => labels,
       _ => [],
     }
+    let grouped = match e.node {
+      .callExpr(grouped: grouped) => grouped,
+      _ => false,
+    }
     if (name ?? '') == 'sequence' {
       // `sequence(first: x, next: f)` and `sequence(state: s, next: f)`
       // are two functions of core.tsugi, told apart by the name of the
@@ -9521,11 +9822,12 @@ extend Checker {
           owner = s.owner
           ownerPos = namePos
           if let found = name {
-            if ast.sure(.info.fns[found]).prop {
-              ast.fail(
-                namePos,
-                '`' ++ member ++ '` is a property: read it without `()`',
-              )
+            let f = ast.sure(.info.fns[found])
+            if f.prop {
+              // `(T::f)(x)` calls the function that the property gives.
+              if grouped { name = nil } else {
+                isRead(namePos, 'T::', member, f.ret)
+              }
             }
             // `I64::parse(s, radix: 16)` is the function `parseRadix` of
             // the type, as `x.toText(radix: 16)` is `toTextRadix` of a
@@ -9564,7 +9866,8 @@ extend Checker {
           operator = operatorOf(short)
         }
         if !present(name) && short != someName &&
-          !present(.variable(written)) {
+          !present(.variable(written)) &&
+          !(grouped && .ofProperty(base, short)) {
           // Unless it is a struct's field holding a function, the name
           // after the dot is a function of the value's type, and the value
           // its first argument.
@@ -9598,10 +9901,8 @@ extend Checker {
             }
             name = .some(.method(t, m, namePos))
             if .isProperty(t, m) && !reads {
-              ast.fail(
-                namePos,
-                '`' ++ m ++ '` is a property: read it without `()`',
-              )
+              let f = ast.sure(.info.fns[name ?? ''])
+              isRead(namePos, 'x.', m, f.ret)
             }
             if name == .some('Array::find') && given.count == 1 {
               var one = given[0]
@@ -9815,7 +10116,7 @@ extend Checker {
         }
         .changed(given[0], how, false, anew(.info, called))
       }
-      .direct(var e, callee, given, called, targs)
+      .direct(var e, callee, given, called, targs, reads)
       return ast.subst(f.ret, env)
     }
     // Anything else is a call through a function value.
@@ -9904,12 +10205,14 @@ extend Checker {
     args:[ast.Expr],
     name:Bytes,
     targs:[ast.Type],
+    reads:Bool = false,
   ) {
     e.node = .callExpr(
       callee: callee,
       args: args,
       direct: .some(name),
       targs: targs,
+      reads: reads,
     )
   }
 
@@ -12866,8 +13169,12 @@ extend Checker {
         match t {
           .adtTy(_, args, _) => {
             .expect(var i, args[0], 'map key')
-            .expect(var value, args[1], 'assigned value')
+            let maybe = .mayLack(var value, args[1])
             .keyDuties(args[0], e.pos)
+            if maybe != '' {
+              .mapSetOrRemove(var e, target, base, i, value, maybe == 'nil')
+              return .unitTy
+            }
             // `m[k] = v` is `mapSet(var m, k, v)` of core.tsugi, which is
             // given the map to change.
             e.node = .mapUpdate(e.pos, base, i, value) ??
@@ -12928,9 +13235,14 @@ extend Checker {
           .call(var e, callee, [value], true, nil)
           return .unitTy
         }
-        if (isFloat(t) && ast.has(floatParts, name)) ||
-          (!.hasField(t, name) && .isProperty(t, name)) {
+        if isFloat(t) && ast.has(floatParts, name) {
           ast.fail(namePos, '`' ++ name ++ '` cannot be assigned to')
+        }
+        if !.hasField(t, name) && .isProperty(t, name) {
+          ast.fail(
+            namePos,
+            '`' ++ name ++ '` cannot be assigned to: it has no `set`',
+          )
         }
         if ast.isTuple(t) {
           ast.fail(namePos, 'a member of a tuple cannot be assigned to')

@@ -3785,46 +3785,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function inPlace(e: Expr & { k: "match" }, local: string, ty: Type) {
     const chain = chains.get(local);
     if (chain?.how === undefined) return;
+    const before = trips.length;
     changed(e.scrut, chain.how);
     if (chain.whole) notSelf(e.scrut);
+    // What a property gave is put back only where there was a value.
+    const back = backOf(trips.slice(before));
+    if (back.length > 0) {
+      const body = e.arms[0].body;
+      replace(body, followed([], { ...body }, body.ty!, back));
+    }
     const stmts: Stmt[] = [];
-    const hide = (init: Expr): Expr => {
-      if (init.k === "int" || init.k === "str" || init.k === "bool") {
-        return init;
-      }
-      if (init.k === "var" && init.global === undefined) {
-        const b = lookup(init.name);
-        if (b === undefined || !b.mut) return init;
-      }
-      const { pos, ty } = init;
-      const name = "%v" + copies++;
-      const local = declare(name, ty!, pos);
-      stmts.push({ k: "let", pos, name, init, mut: false, local });
-      const made: Expr = { k: "var", pos, name, local, ty };
-      typed.push(made);
-      return made;
-    };
-    const fix = (p: Expr) => {
-      if (p.k === "field" && p.global === undefined) {
-        if (p.follow) p.e = hide(p.e);
-        else fix(p.e);
-      } else if (p.k === "index") {
-        fix(p.e);
-        p.i = hide(p.i);
-      }
-    };
-    fix(e.scrut);
-    const copy = (p: Expr): Expr => {
-      const made = { ...p };
-      if (made.k === "field" || made.k === "index") made.e = copy(made.e);
-      if (made.k === "index") made.i = copy(made.i);
-      if (made.k === "var") chains.get(made.local ?? "")?.uses.push(made);
-      typed.push(made);
-      return made;
-    };
+    fixed(e.scrut, stmts);
     for (const use of chain.uses) {
       const { pos, ty } = use;
-      const at = copy(e.scrut);
+      const at = again(e.scrut);
       replace(use, { k: "field", pos, e: at, name: SOME, namePos: e.pos, ty });
     }
     (e.arms[0].pat as Pattern & { k: "ctor" }).args = [
@@ -3836,6 +3810,164 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     replace(e, { k: "block", pos: e.pos, stmts, tail });
   }
 
+  // Works out what finding the place `p` takes in `stmts`, under names.
+  function fixed(p: Expr, stmts: Stmt[]) {
+    if (p.k === "field" && p.global === undefined) {
+      if (p.follow) p.e = steady(p.e, stmts);
+      else fixed(p.e, stmts);
+    } else if (p.k === "index") {
+      fixed(p.e, stmts);
+      p.i = steady(p.i, stmts);
+    }
+  }
+
+  // `init`, or a name for it in `stmts` if it may not stay the same.
+  function steady(init: Expr, stmts: Stmt[]): Expr {
+    if (init.k === "int" || init.k === "str" || init.k === "bool") return init;
+    if (init.k === "var" && init.global === undefined) {
+      const b = lookup(init.name);
+      if (b === undefined || !b.mut) return init;
+    }
+    return held(init, stmts, false);
+  }
+
+  // A variable of the compiler's own that holds `init`, made in `stmts`.
+  function held(init: Expr, stmts: Stmt[], mut: boolean): Expr {
+    const { pos, ty } = init;
+    const name = "%v" + copies++;
+    const local = declare(name, ty!, pos, mut);
+    stmts.push({ k: "let", pos, name, init, mut, local });
+    const made: Expr = { k: "var", pos, name, local, ty };
+    typed.push(made);
+    return made;
+  }
+
+  // Another of the place `p`, whose types are known.
+  function again(p: Expr): Expr {
+    const made = { ...p };
+    if (made.k === "field" || made.k === "index") made.e = again(made.e);
+    if (made.k === "index") made.i = again(made.i);
+    if (made.k === "var") chains.get(made.local ?? "")?.uses.push(made);
+    typed.push(made);
+    return made;
+  }
+
+  // What the expression being checked changes in what a property or a
+  // subscript with a `set` gives, `n` in `b.p.n = 1`: `find` is what finding
+  // `b` takes, `take` puts `b.p` in a `var` of its own, which is then changed
+  // in its place, and `back` gives that to the `set`.
+  type Trip = { find: Stmt[]; take: Stmt[]; back: Stmt[] };
+  const trips: Trip[] = [];
+
+  // Has `p`, the call that reads a property or a subscript, changed so. `e`
+  // is what is changed in it, as `how` says.
+  function trip(p: Expr & { k: "call" }, instead: string) {
+    const find: Stmt[] = [];
+    const take: Stmt[] = [];
+    const pos = p.pos;
+    const { name, pos: namePos } = p.callee as Expr & { k: "var" };
+    const init = { ...p, args: [...p.args] };
+    let target: Expr | undefined = undefined;
+    if (p.args.length === 0) {
+      if (!info.fns.has(p.direct + "=")) noSet(namePos, name, instead);
+    } else {
+      const base = p.args[0];
+      const sub = name.startsWith("[");
+      // That a subscript has none is said as its element is put back.
+      if (!sub && onValue(opened(base.ty!), name + "=") === undefined) {
+        noSet(namePos, name, instead);
+      }
+      changed(
+        base,
+        sub
+          ? "whose elements cannot be assigned to"
+          : "whose `" + name + "` cannot be assigned to",
+      );
+      fixed(base, find);
+      if (sub) init.args[1] = steady(p.args[1], find);
+      target = sub
+        ? { k: "index", pos, e: again(base), i: again(init.args[1]) }
+        : { k: "field", pos, e: again(base), name, namePos };
+    }
+    typed.push(init);
+    const { ty } = p;
+    const own = held(init, take, true) as Expr & { k: "var" };
+    replace(p, { ...own, ty });
+    const value: Expr = { k: "var", pos, name: own.name };
+    let put: Expr;
+    if (target === undefined) {
+      // That of a type, whose `set` is a function of it.
+      expr(value);
+      put = {
+        k: "call",
+        pos,
+        callee: { k: "var", pos: namePos, name: name + "=" },
+        args: [value],
+        direct: init.direct + "=",
+        targs: init.targs,
+        reads: true,
+        ty: UNIT,
+      };
+      typed.push(put);
+    } else {
+      put = { k: "assign", pos, target, value };
+      expr(put, undefined, true);
+    }
+    trips.push({ find, take, back: [{ k: "expr", pos, e: put, semi: true }] });
+  }
+
+  function noSet(pos: Pos, name: string, instead: string): never {
+    return fail(
+      pos,
+      "`" + name + "` has no `set`: what it gives cannot be changed" + instead,
+    );
+  }
+
+  // What puts back all that `made` took, the last taken first.
+  function backOf(made: Trip[]): Stmt[] {
+    const back = made.flatMap((t) => t.back).reverse();
+    for (const t of made) t.back = [];
+    return back;
+  }
+
+  // `first`, then `e`, whose type is `ty`, and then `back`, all of them
+  // checked: a block whose value is that of `e`.
+  function followed(first: Stmt[], e: Expr, ty: Type, back: Stmt[]): Expr {
+    const pos = e.pos;
+    e.ty = ty;
+    typed.push(e);
+    const t = opened(ty);
+    if (back.length === 0 || (t.k === "meta" && t.div === true)) {
+      return { k: "block", pos, stmts: first, tail: e, ty };
+    }
+    if (t.k === "unit") {
+      const stmts: Stmt[] = [...first, { k: "expr", pos, e, semi: true }];
+      stmts.push(...back);
+      return { k: "block", pos, stmts, tail: undefined, ty };
+    }
+    const stmts = [...first];
+    const tail = held(e, stmts, false);
+    stmts.push(...back);
+    return { k: "block", pos, stmts, tail, ty };
+  }
+
+  // `e`, of type `ty`, with what it changes in what a property gives taken
+  // before it and put back after it. What `e` gives to it is worked out
+  // before it is taken.
+  function roundTrip(e: Expr, ty: Type, mine: Trip[]) {
+    const find = mine.flatMap((t) => t.find);
+    const take = mine.flatMap((t) => t.take);
+    const back = backOf(mine);
+    const made = { ...e };
+    const given = (x: Expr) =>
+      x.k === "inout" || x.k === "lambda" ? x : steady(x, find);
+    if (made.k === "assign") made.value = given(made.value);
+    else if (made.k === "call" && made.direct !== undefined) {
+      made.args = made.args.map((x, n) => n === 0 ? x : given(x));
+    }
+    replace(e, followed([...find, ...take], made, ty, back));
+  }
+
   // Refuses to assign to `self!`: `self` stays the optional that it is.
   function notSelf(e: Expr) {
     let root = e;
@@ -3844,6 +3976,29 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (lookup("self")?.level === 0) {
       fail(e.pos, "`self` cannot be assigned to");
     }
+  }
+
+  // Whether `callee`, in `(x.f)(y)`, is a property, whose function is then
+  // what is called.
+  function ofProperty(callee: Expr & { k: "field" }): boolean {
+    unknownBase(callee.e);
+    const t = settled(expr(callee.e));
+    const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
+    return isProperty(t, callee.name) &&
+      !adt?.fields?.some((f) => f.name === callee.name);
+  }
+
+  // Refuses to call `callee`, which is the property `f`.
+  function isRead(callee: Expr & { k: "field" | "static" }, f: FnSig): never {
+    const at = callee.k === "static" ? "T::" : "x.";
+    return fail(
+      callee.namePos,
+      "`" + callee.name + "` is a property: read it without `()`" +
+        (f.ret.k === "fn"
+          ? ", and call the function it gives as `(" + at + callee.name +
+            ")(...)`"
+          : ""),
+    );
   }
 
   // Whether the one argument of `s.mapped(...)` is a function: a closure,
@@ -3932,6 +4087,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // A value that a call or a literal gives is a new one, which
         // nothing else holds: changing it would change nothing.
         if (made) return;
+        // What a property gives is changed, and given to its `set`.
+        if (root.k === "call" && root.reads) return trip(root, instead);
         fail(e.pos, "this is a value that nothing holds, " + how + instead);
       }
       if (info.globals.get(g)!.mut) return;
@@ -4364,6 +4521,84 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (a.k === "str" && b.k === "str") return a.value === b.value;
     if (a.k === "bool" && b.k === "bool") return a.value === b.value;
     return sameVar(a, b);
+  }
+
+  // Whether `v`, assigned to `m[k]` where the values of `m` are of type
+  // `want`, is not such a value but one that may be missing: "nil" as it is
+  // written, or a "maybe", a `V?` where a `V` is wanted.
+  function mayLack(v: Expr, want: Type): "nil" | "maybe" | undefined {
+    const bare = v.k === "ctor" && bareNil(v);
+    const [got, found] = toward(v, want);
+    if (bare && !unify(got, want)) return "nil";
+    const w = opened(want);
+    if (
+      w.k !== "meta" && depth(opened(got)) === depth(w) + 1 &&
+      unify(got, { k: "adt", name: "core.Option", args: [want] })
+    ) return "maybe";
+    if (!unify(got, want)) {
+      gives(info, v);
+      fail(
+        v.pos,
+        "assigned value must be " + showType(want) + ", found " +
+          showType(found),
+      );
+    }
+    return undefined;
+  }
+
+  // `m[k] = v` of a `v` that may be missing: `match v { some(x) => m[k] = x,
+  // _ => m.remove(k) }`, and with `nil` written `m.remove(k)`. What finding
+  // `m[k]` takes is worked out once.
+  function mapSetOrRemove(
+    e: Expr & { k: "assign" },
+    target: Expr & { k: "index" },
+    bare: boolean,
+  ) {
+    const pos = e.pos;
+    const stmts: Stmt[] = [];
+    if (!bare) fixed(target, stmts);
+    const remove: Expr = {
+      k: "call",
+      pos,
+      callee: {
+        k: "field",
+        pos,
+        e: target.e,
+        name: "remove",
+        namePos: pos,
+      },
+      args: [target.i],
+    };
+    const made: Expr = bare ? remove : {
+      k: "match",
+      pos,
+      scrut: e.value,
+      arms: [
+        {
+          pat: {
+            k: "ctor",
+            pos,
+            name: "some",
+            args: [{ k: "bind", pos, name: "%value" }],
+            std: true,
+          },
+          body: {
+            k: "assign",
+            pos,
+            target: {
+              k: "index",
+              pos: target.pos,
+              e: again(target.e),
+              i: again(target.i),
+            },
+            value: { k: "var", pos, name: "%value" },
+          },
+        },
+        { pat: { k: "wild", pos }, body: remove },
+      ],
+    };
+    expr(made, undefined, true);
+    replace(e, { k: "block", pos, stmts, tail: made });
   }
 
   // `mapSet(var m, k, v)`. A map that is not a variable, as what a call
@@ -6570,12 +6805,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           "end this one with the operator",
       );
     }
+    const before = trips.length;
     const ty = exprInner(e, hint, drop);
     if (drop && e.k === "call" && e.direct !== undefined) {
       const on = e.args[0]?.ty ?? UNIT;
       const why = unused(info, e.direct, opened(on));
       if (why !== undefined) fail(e.pos, why);
     }
+    if (trips.length > before) roundTrip(e, ty, trips.splice(before));
     e.ty = ty;
     typed.push(e);
     return ty;
@@ -7471,10 +7708,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           self = s.self;
           owner = s.owner;
           if (name !== undefined && info.fns.get(name)?.prop) {
-            fail(
-              callee.namePos,
-              "`" + callee.name + "` is a property: read it without `()`",
-            );
+            // `(T::f)(x)` calls the function that the property gives.
+            if (e.grouped) name = undefined;
+            else isRead(callee, info.fns.get(name)!);
           }
           // `I64::parse(s, radix: 16)` is the function `parseRadix` of the
           // type, as `x.toText(radix: 16)` is `toTextRadix` of a value.
@@ -7512,7 +7748,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
         } else if (
           name === undefined && callee.k === "field" &&
-          callee.name !== SOME && variable(callee) === undefined
+          callee.name !== SOME && variable(callee) === undefined &&
+          !(e.grouped && ofProperty(callee))
         ) {
           // Unless it is a record's field holding a function, the name
           // after the dot is a function of the value's type, and the value
@@ -7546,10 +7783,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             }
             name = method(t, callee.name, callee.namePos);
             if (isProperty(t, callee.name) && !e.reads) {
-              fail(
-                callee.namePos,
-                "`" + callee.name + "` is a property: read it without `()`",
-              );
+              isRead(callee, info.fns.get(name)!);
             }
             if (
               name === "Array::find" && e.args.length === 1 &&
@@ -10049,8 +10283,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           changed(target.e, "whose elements cannot be assigned to");
           if (t.k === "adt") {
             expect(target.i, t.args[0], "map key");
-            expect(e.value, t.args[1], "assigned value");
+            const maybe = mayLack(e.value, t.args[1]);
             keyDuties(t.args[0], e.pos);
+            if (maybe !== undefined) {
+              mapSetOrRemove(e, target, maybe === "nil");
+              return UNIT;
+            }
             // `m[k] = v` is `mapSet(var m, k, v)` of core.tsugi, which is
             // given the map to change.
             replace(
@@ -10115,11 +10353,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             });
             return exprInner(e, hint, drop);
           }
-          if (
-            (isFloat(base) && FLOAT_PARTS.includes(target.name)) ||
-            (!stored && isProperty(base, target.name))
-          ) {
+          if (isFloat(base) && FLOAT_PARTS.includes(target.name)) {
             fail(target.namePos, "`" + target.name + "` cannot be assigned to");
+          }
+          if (!stored && isProperty(base, target.name)) {
+            fail(
+              target.namePos,
+              "`" + target.name + "` cannot be assigned to: it has no `set`",
+            );
           }
           if (base.k === "adt" && isTupleName(base.name)) {
             fail(target.namePos, "a member of a tuple cannot be assigned to");

@@ -30,7 +30,7 @@
 #   bin/tsugi fetch FILE.tsugi
 #
 # `bin/tsugi --version` says the version, and the commit of the checkout it
-# is in, as git has it: `tsugi 0.6.0 (118e367)`. Where there is no git
+# is in, as git has it: `tsugi 0.6.1 (118e367)`. Where there is no git
 # or no checkout, or tsugi is only a part of one, it says the version alone,
 # as the compiler does.
 # Where this file itself is: what runs it may be a link to it, in a

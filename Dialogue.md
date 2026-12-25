@@ -2830,3 +2830,6 @@ that called a property a function. "Fix all four", said Dan. The error for the
 third found its first offenders at home: thirty constants of core's own,
 `let zero = 0.0` and the like, and the reference, which said that the `::` may
 be left out.
+
+"Release 0.6.1", on the morning after. It is a small one, but a program that
+left out a `::` has to put it in.

@@ -3926,6 +3926,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   type Trip = { find: Stmt[]; take: Stmt[]; back: Stmt[] };
   const trips: Trip[] = [];
 
+  // Each property whose place is being changed: one that is made of itself,
+  // `get .p:T { .p }`, has none.
+  const placing: string[] = [];
+
   // Makes `p`, the call that reads a property or a subscript, the place that
   // its `get` gives and its `set` assigns to, `b.a` for `b.p` of a `get
   // .p:T { .a }`: that is changed where it is, and nothing is copied. Says
@@ -3979,7 +3983,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ? "whose elements cannot be assigned to"
           : "whose `" + name + "` cannot be assigned to",
       );
-      if (atPlace(p)) return changed(p, how, false, instead);
+      const which = p.direct!;
+      if (!placing.includes(which) && atPlace(p)) {
+        placing.push(which);
+        changed(p, how, false, instead);
+        placing.pop();
+        return;
+      }
       fixed(base, find);
       if (sub) init.args[1] = steady(p.args[1], find);
       target = sub
@@ -11067,6 +11077,48 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
   improve();
+  // Makes `p`, the call that reads a property or a subscript, the field of
+  // `b` that its `get` gives, `b.a` for `b.p` of a `get .p:T { .a }`: what a
+  // function gives counts as held by something else, and is copied when it is
+  // changed next.
+  function atField(p: Expr & { k: "call" }) {
+    const path = info.fns.get(p.direct!)?.place;
+    if (path === undefined) return;
+    const { pos, ty } = p;
+    const steps = [...path];
+    let e = p.args[0];
+    e.ty = zonk(e.ty!, e.pos);
+    // More steps than this has only a property that is made of itself.
+    for (let n = 0; steps.length > 0; n++) {
+      const step = steps.shift()!;
+      const t = opened(e.ty!);
+      if (n > 99) return;
+      if (step === "[]") {
+        if (t.k !== "array") return;
+        e = { k: "index", pos, e, i: p.args[1], ty: t.elem };
+        continue;
+      }
+      if (t.k !== "adt") return;
+      const follow = step === "^";
+      if (follow && t.name !== LINK) return;
+      const name = follow ? "_target" : step;
+      const adt = info.adts.get(t.name)!;
+      const of = adt.fields?.find((d) => d.name === name);
+      if (of !== undefined) {
+        const ty = subst(of.ty, bind(adt.params, t.args));
+        e = { k: "field", pos, e, name, namePos: pos, ty };
+        if (follow) e.follow = true;
+        continue;
+      }
+      // One property may be another.
+      const more = info.fns.get(t.name + "::" + name)?.place;
+      if (more === undefined) return;
+      steps.unshift(...more);
+    }
+    // A `get` may give a `T?` of what is a `T`.
+    if (showType(e.ty!) === showType(ty!)) replace(p, e);
+  }
+
   for (const e of typed) {
     e.ty = zonk(e.ty!, e.pos);
     // Whatever it was found by, a function or a variable of another
@@ -11089,6 +11141,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         ty: zonk(c.ty, e.pos),
       }));
     }
+    if (e.k === "call" && e.reads) atField(e);
   }
   for (const b of bound) zonk(b.ty, b.pos);
   for (const d of duties) entail(d.trait, d.args, zonk(d.ty, d.pos), d.pos);

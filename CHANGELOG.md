@@ -20,7 +20,10 @@ that a program has to be changed too; this file will say how.
   `let f()`.
 - Changing what a property or a subscript gives copies nothing where its `get`
   and `set` only name a field, `{ .xs }` and `{ .xs = v }`, or an element of
-  one: `b.list.push(i)`, 80,000 times over, took 5 s and takes 0.02 s.
+  one, `{ .xs[i] }`: `b.list.push(i)`, 80,000 times over, took 5 s and takes
+  0.02 s. Nor does reading it, with a `set` or without one, make the next change
+  copy the whole. A place out of range in what such a subscript reads is
+  reported where the subscript is used, and not in its `get`.
 
 ### Fixed
 

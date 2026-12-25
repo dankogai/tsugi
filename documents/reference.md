@@ -935,8 +935,9 @@ read as a field is, `value.name`, and inside the type's own functions as
 - Where the two only give a field another name, `get .name:[T] { .items }` and
   `set .name=v:[T] { .items = v }`, or an element of one, `{ .items[i] }`, it is
   the field that is changed, where it is: `value.name.push(3)` copies nothing,
-  however long `items` is. Any other `get` gives a value of its own, and what
-  its `set` keeps is changed in a copy.
+  however long `items` is. Reading is the same, with a `set` or without one:
+  `value.name[0]` is `value.items[0]`. Any other `get` gives a value of its own,
+  and what its `set` keeps is changed in a copy.
 - Calling a property, `value.name()`, is an error. The function that a property
   gives is called with the property in parentheses, `(value.name)(x)`.
 - With `::` in place of the dot it is a property of the type, not of its values:

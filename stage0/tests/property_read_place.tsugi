@@ -1,0 +1,77 @@
+// What a property reads is the field that its `get` names: with a copy at
+// each reading these loops would take minutes.
+struct Row<T> { .items:[T] }
+extend Row<T> {
+  get .all:[T] { .items }
+}
+struct Box {
+  .xs:[I64],
+  .m:[I64:I64],
+  .rows:[[I64]],
+  .row:Row<I64>,
+  .to:Row<I64>^,
+}
+extend Box {
+  get .list:[I64] { .xs }
+  set .list=list:[I64] { .xs = list }
+  // One that is of another, and one of another type's.
+  get .again:[I64] { .list }
+  get .far:[I64] { .row.all }
+  get .linked:[I64] { .to^.all }
+  // One that can only be read.
+  get .seen:[I64:I64] { .m }
+  get ([i:I64]):[I64] { .rows[i] }
+  // Not the type of the field, and one that is worked out.
+  get .maybe:[I64]? { .xs }
+  get .twice:[I64] { .xs.map { $0 * 2 } }
+}
+
+var b = Box([1], [0: 1], [[1], [1]], Row([1]), Row([1])^)
+var sum = 0
+for i in 0 ..< 200000 {
+  b.xs.push(i)
+  b.list[0] += 1
+  sum += b.list.count + b.again[0] + (b.list.last ?? 0)
+  b.m[i % 1000] = i
+  sum += b.seen[0] ?? 0
+  b.rows[1].push(i)
+  sum += b[1][0] + b[-1].count
+  b.row.items.push(i)
+  sum += b.far.count
+  b.to^.items.push(i)
+  sum += b.linked[0]
+}
+say(sum, b.xs.count)
+
+// What was read stays as it was.
+b = Box([1, 2], [0: 1], [[3], [4]], Row([5]), Row([6])^)
+let list = b.list
+let far = b.far
+let linked = b.linked
+let row = b[0]
+b.xs.push(7)
+b.row.items[0] = 8
+b.to^.items[0] = 9
+b.rows[0].push(10)
+say(list, far, linked, row, b.maybe!, b.twice)
+say(b.list, b.far, b.linked, b[0])
+let count = { b.list.count + b.far.count }
+b.xs.push(11)
+say(count(), [b, b].map { $0.again.count })
+
+// One that is made of itself has no place. Nothing here reads it.
+struct Loop { .xs:[I64] }
+extend Loop {
+  get .p:[I64] { .p }
+  set .p=v:[I64] { .p = v }
+  get .q:[I64] { .r }
+  set .q=v:[I64] { .r = v }
+  get .r:[I64] { .q }
+  set .r=v:[I64] { .q = v }
+}
+var o = Loop([1])
+if o.xs.count > 1 {
+  o.p.push(1)
+  o.q.push(o.r[0])
+}
+say(o)

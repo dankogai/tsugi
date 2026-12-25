@@ -14870,6 +14870,9 @@ struct Checker {
   .open:[Duty] = [],
   .used:[Bytes:I64] = [:],
   .typed:[ast.Expr] = [],
+  // Each property whose place is being changed: one that is made of itself,
+  // `get .p:T { .p }`, has none.
+  .placing:[Bytes] = [],
   .capturing:[[Bytes:Binding]] = [],
   // The type of each of those lambdas, which is what `$` is inside it.
   .selves:[ast.Type] = [],
@@ -15345,6 +15348,58 @@ extend Checker {
     true
   }
 
+  // Makes `p`, the call of `name` that reads a property or a subscript, the
+  // field of `b` that its `get` gives, `b.a` for `b.p` of a `get .p:T { .a
+  // }`: what a function gives counts as held by something else, and is
+  // copied when it is changed next.
+  let .atField(var p:ast.Expr, args:[ast.Expr], name:Bytes) {
+    let reads = .info.fns[name] ?? return
+    if reads.place.count == 0 { return }
+    let pos = p.pos
+    var steps = reads.place
+    var e = args[0]
+    e.ty = .some(zonk(ast.sure(e.ty), e.pos))
+    // More steps than this has only a property that is made of itself.
+    var n = 0
+    while steps.count > 0 {
+      let step = steps.shift()
+      let t = ast.opened(ast.sure(e.ty))
+      if n > 99 { return }
+      n += 1
+      match t {
+        .arrayTy(elem) => {
+          if step != \'[]\' { return }
+          e = ast.expr(pos: pos, node: .indexExpr(e: e, i: args[1]))
+          e.ty = .some(elem)
+        }
+        .adtTy(on, targs, _) => {
+          if step == \'[]\' || step == \'^\' && on != linkName { return }
+          let follow = step == \'^\'
+          let field = if follow { \'_target\' } else { step }
+          let adt = .info.adts[on] ?? return
+          if let of = adt.fields.find({ $0.name == field }) {
+            e = ast.expr(pos: pos, node: .fieldExpr(
+              e: e,
+              name: field,
+              namePos: pos,
+              follow: follow,
+            ))
+            e.ty = .some(ast.subst(of.ty, ast.bind(adt.params, targs)))
+          } else {
+            // One property may be another.
+            let more = .info.fns[on ++ \'::\' ++ field] ?? return
+            if more.place.count == 0 { return }
+            steps = more.place ++ steps
+          }
+        }
+        _ => { return }
+      }
+    }
+    // A `get` may give a `T?` of what is a `T`.
+    let ty = ast.sure(e.ty)
+    if ast.showType(ty) == ast.showType(ast.sure(p.ty)) { p.node = e.node }
+  }
+
   // Has `p`, the call that reads a property or a subscript, `name`, changed
   // in place of a value: see `Trip`. What is changed in it is changed as
   // `from` says.
@@ -15383,8 +15438,10 @@ extend Checker {
         \'whose `\' ++ name ++ \'` cannot be assigned to\'
       }
       .changed(base, how)
-      if .atPlace(var p, args, direct) {
+      if !.placing.includes(direct) && .atPlace(var p, args, direct) {
+        .placing.push(direct)
         .changed(p, from, false, instead)
+        .placing.pop()
         return
       }
       .fixed(base, var find)
@@ -23799,7 +23856,7 @@ but,
         if let full = n { reach(.info, .mod, full, e.pos) }
       }
       match e.node {
-        .callExpr(callee, args, direct, targs, _, _) => {
+        .callExpr(callee, args, direct, targs, reads, _) => {
           if targs.count > 0 {
             e.node = .callExpr(
               callee: callee,
@@ -23808,6 +23865,7 @@ but,
               targs: zonkAll(targs, e.pos),
             )
           }
+          if let name = direct { if reads { .atField(var e, args, name) } }
         }
         .varExpr(name, local, function, targs, glob) => {
           if targs.count > 0 {

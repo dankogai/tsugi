@@ -2831,5 +2831,11 @@ third found its first offenders at home: thirty constants of core's own,
 `let zero = 0.0` and the like, and the reference, which said that the `::` may
 be left out.
 
-"Release 0.6.1", on the morning after. It is a small one, but a program that
-left out a `::` has to put it in.
+"Release 0.6.1", on the morning after, and Claude stopped before the tag. A
+suite was slow, and the slow test was its own, the one that was to show that
+nothing is copied any more: 54 seconds, which had passed and which nobody had
+looked at. `b.list.push(i)` copied nothing, but `b.list[0]` handed out the whole
+array, so that the next `push` copied it after all. "Fix it first", said Dan.
+Now what only names a field is that field, read or changed, and the test takes
+half a second. On the way there `get .p:[I64] { .p }`, a property made of
+itself, turned out to crash the compiler that had been about to be released.

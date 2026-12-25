@@ -170,8 +170,11 @@ export type TraitInfo = {
   methods: string[];
   params: string[];
   defaults: Map<string, string>;
-  // The traits it refines, directly: every type of it is of those too.
+  // The traits it refines, directly: every type of it is of those too. And
+  // the types it gives each, of its own `params`: `[Element]` for
+  // `trait Collection<Element>: Sequence<Element>`.
   supers: string[];
+  superArgs: Type[][];
 };
 // One `extend Head<A, B>: Trait`. `args` are the impl's type parameters in
 // the order the type takes them; `methods` maps a method's short name to
@@ -1502,6 +1505,10 @@ export const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   ...jsIntrinsics(),
 };
 
+// What takes a closure that says which of two goes first, with the name
+// `by` or without it.
+const TAKES_ORDER = ["sorted", "sort", "min", "max"];
+
 // The functions renamed, in 0.4.0 where a method that makes another type
 // became `toX()`: where the new name is there, a message says it.
 const RENAMED: Record<string, [string, string]> = {
@@ -1511,10 +1518,19 @@ const RENAMED: Record<string, [string, string]> = {
   json: ["toJSON", "0.4.0"],
   randomElement: ["picked", "0.5.4"],
   removing: ["removed", "0.5.4"],
+  findFrom: ["indexOf", "0.5.4"],
+};
+// And what other languages call it.
+const KNOWN_AS: Record<string, string[]> = {
+  contains: ["includes", "has"],
+  find: ["indexOf"],
 };
 function renamed(m: string, has: (now: string) => boolean): string {
-  if (!Object.hasOwn(RENAMED, m) || !has(RENAMED[m][0])) return "";
-  return "; it is `" + RENAMED[m][0] + "` since " + RENAMED[m][1];
+  if (Object.hasOwn(RENAMED, m) && has(RENAMED[m][0])) {
+    return "; it is `" + RENAMED[m][0] + "` since " + RENAMED[m][1];
+  }
+  const now = Object.hasOwn(KNOWN_AS, m) ? KNOWN_AS[m].find(has) : undefined;
+  return now === undefined ? "" : "; it is `" + now + "`";
 }
 
 // What makes anew what a function that changes its value makes of it:
@@ -1740,19 +1756,19 @@ function boundsOf(tparams: TypeParam[], info: Info, mod: Module): string[][] {
 }
 
 // The traits a type parameter is bounded by: those written, each followed
-// by those it refines, directly or not, and each once. A trait refined is
-// given no arguments.
+// by those it refines, directly or not, and each once: with the one that
+// is written.
 function bounded(
   p: TypeParam,
   info: Info,
   mod: Module,
-): [string, TraitRef | undefined][] {
-  const out: [string, TraitRef | undefined][] = [];
+): [string, TraitRef][] {
+  const out: [string, TraitRef][] = [];
   for (const b of p.bounds) {
     const name = traitName(info, mod, b);
     if (!out.some(([n]) => n === name)) out.push([name, b]);
     for (const s of refined(info, name)) {
-      if (!out.some(([n]) => n === s)) out.push([s, undefined]);
+      if (!out.some(([n]) => n === s)) out.push([s, b]);
     }
   }
   return out;
@@ -1799,9 +1815,35 @@ function boundArgsOf(
   names: string[],
 ): Type[][][] {
   return tparams.map((p) =>
-    bounded(p, info, mod).map(([, b]) =>
-      b === undefined ? [] : traitArgs(b, info, mod, names)
+    bounded(p, info, mod).map(([name, b]) =>
+      refinedArgs(
+        info,
+        traitName(info, mod, b),
+        traitArgs(b, info, mod, names),
+        name,
+      )
     )
+  );
+}
+
+// What `trait`, given `args`, gives `to`: itself, or one it refines.
+function refinedArgs(
+  info: Info,
+  trait: string,
+  args: Type[],
+  to: string,
+): Type[] {
+  if (trait === to) return args;
+  const of = info.traits.get(trait)!;
+  const n = of.supers.findIndex((s) =>
+    s === to || refined(info, s).includes(to)
+  );
+  const env = bind(of.params, args);
+  return refinedArgs(
+    info,
+    of.supers[n],
+    of.superArgs[n].map((t) => subst(t, env)),
+    to,
   );
 }
 
@@ -2271,18 +2313,14 @@ export function check(program: Program): Info {
       params: [],
       defaults: new Map(),
       supers: [],
+      superArgs: [],
     });
   }
-  // What each trait refines, which takes no type arguments, and refines
-  // nothing that refines it.
+  // What each trait refines, which refines nothing that refines it.
   for (const d of program.traits) {
     const supers: string[] = [];
     for (const r of d.supers) {
       const name = traitName(info, d.mod, r);
-      const decl = program.traits.find((t) => t.name === name);
-      if ((decl?.tparams.length ?? 0) > 0 || r.args.length > 0) {
-        fail(r.pos, "a trait refines only a trait without type parameters");
-      }
       if (supers.includes(name)) {
         fail(r.pos, "`" + r.name + "` is refined twice");
       }
@@ -2304,6 +2342,12 @@ export function check(program: Program): Info {
       }
     }
     info.traits.get(d.name)!.params = typeParams(d.tparams, info, d.mod);
+  }
+  for (const d of program.traits) {
+    const trait = info.traits.get(d.name)!;
+    trait.superArgs = d.supers.map((r) =>
+      traitArgs(r, info, d.mod, trait.params)
+    );
   }
   for (const d of program.traits) {
     const self: Type = { k: "param", name: "Self" };
@@ -2532,8 +2576,10 @@ export function check(program: Program): Info {
         bounds: [[full, ...supers], ...asked].concat(
           boundsOf(m.tparams, info, d.mod),
         ),
-        boundArgs: [[given, ...supers.map((): Type[] => [])], ...askedArgs]
-          .concat(boundArgsOf(m.tparams, info, d.mod, names)),
+        boundArgs: [
+          [given, ...supers.map((s) => refinedArgs(info, full, given, s))],
+          ...askedArgs,
+        ].concat(boundArgsOf(m.tparams, info, d.mod, names)),
         params: m.params.map((p) => resolveType(info, d.mod, names, p.ty)),
         ret: m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT,
         self: m.self === true,
@@ -2616,7 +2662,12 @@ export function check(program: Program): Info {
         methods: new Map(),
       };
       info.impls.set(key, impl);
-      info.conforms.set(head, [...(info.conforms.get(head) ?? []), trait]);
+      // What a trait gives comes before what one that it refines does.
+      const all = [...(info.conforms.get(head) ?? [])];
+      const above = refined(info, trait);
+      const n = all.findIndex((t) => above.includes(t));
+      all.splice(n < 0 ? all.length : n, 0, trait);
+      info.conforms.set(head, all);
     }
     selfType = target;
     for (const m of d.methods) {
@@ -3319,15 +3370,35 @@ export function check(program: Program): Info {
   }
   // A type of a trait is of every trait that one refines.
   for (const r of refines) {
-    for (const s of info.traits.get(r.trait)!.supers) {
-      if (implOf(info, s, r.head) === undefined) {
+    const of = info.traits.get(r.trait)!;
+    of.supers.forEach((s, n) => {
+      const has = implOf(info, s, r.head);
+      const short = info.traits.get(s)!.short;
+      const want = of.superArgs[n].map((t) =>
+        subst(t, bind(of.params, r.impl.traitArgs))
+      );
+      if (has === undefined) {
         fail(
           r.pos,
-          "`" + r.shown + "` must implement `" + info.traits.get(s)!.short +
-            "` too, which `" + info.traits.get(r.trait)!.short + "` refines",
+          "`" + r.shown + "` must implement `" + showTrait(short, want) +
+            "` too, which `" + of.short + "` refines",
         );
       }
-    }
+      const given = r.target.k === "adt"
+        ? r.target.args
+        : r.target.k === "array"
+        ? [r.target.elem]
+        : [];
+      const have = has.traitArgs.map((t) => subst(t, bind(has.tparams, given)));
+      if (!have.every((t, i) => unify(t, want[i]))) {
+        fail(
+          r.pos,
+          "`" + r.shown + "` is a `" + showTrait(short, have) +
+            "`, and `" + showTrait(of.short, r.impl.traitArgs) +
+            "` refines `" + showTrait(short, want) + "`",
+        );
+      }
+    });
   }
   // What is exported is declared with nothing its file keeps.
   for (const d of program.types) {
@@ -3370,7 +3441,8 @@ export function check(program: Program): Info {
   };
   for (const d of program.traits) {
     if (!d.exported) continue;
-    exportable(info, d.short, d.pos, [], info.traits.get(d.name)!.supers);
+    const trait = info.traits.get(d.name)!;
+    exportable(info, d.short, d.pos, trait.superArgs.flat(), trait.supers);
     for (const m of d.methods) signed(m.name, m.pos, d.name + "::" + m.name);
   }
   for (const f of program.fns) {
@@ -3590,9 +3662,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const head = typeHead(t);
     const impl = implOf(info, trait, head);
     if (impl === undefined) {
-      // The trait of what is looked for in Bytes is core's own.
+      // The trait of what is looked for in Bytes is core's own, and so is
+      // that of what is looked for in a Text.
       const lacks = trait === "core.BytesPart"
         ? "is neither Bytes nor a Byte"
+        : trait === "core.TextPart"
+        ? "is neither a Text nor a RegExp"
         : "does not implement `" + shown + "`";
       fail(pos, "`" + showType(t) + "` " + lacks);
     }
@@ -6105,6 +6180,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return long;
   }
 
+  // `sortedBy` for `sorted` and the like, called with one argument that has
+  // no name: `xs.sorted { $0.n < $1.n }` is `xs.sorted(by: { ... })`. Not
+  // where the type has a function of that name that takes something else.
+  function ordered(t: Type, m: string): string | undefined {
+    if (!TAKES_ORDER.includes(m)) return undefined;
+    const own = onValue(t, m);
+    if (own !== undefined && !own.prop && own.names?.[1] !== "by") {
+      return undefined;
+    }
+    return picked(t, m, ["by"], 0);
+  }
+
   // The function `m` of a value of type `t`, if it has one.
   function onValue(t: Type, m: string): FnSig | undefined {
     if (t.k === "param") {
@@ -7426,13 +7513,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // functions of one name apart.
             const n = (e.labels ?? []).findIndex((l) => l !== "");
             const long = n < 0
-              ? undefined
+              ? e.args.length === 1 ? ordered(t, callee.name) : undefined
               : picked(t, callee.name, e.labels!, n);
             if (long !== undefined) {
               // The name has done its work, and is not a parameter's.
               spelled = callee.name;
               callee.name = long;
-              e.labels = e.labels!.map((l, i) => i === n ? "" : l);
+              e.labels = e.labels?.map((l, i) => i === n ? "" : l);
             }
             if (
               callee.name === "mapped" && t.k === "adt" &&
@@ -7448,6 +7535,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               fail(
                 callee.namePos,
                 "`" + callee.name + "` is a property: read it without `()`",
+              );
+            }
+            if (
+              name === "Array::find" && e.args.length === 1 &&
+              ["str", "int", "var", "field", "call", "index", "static"]
+                .includes(e.args[0].k) &&
+              !["fn", "meta"].includes(opened(expr(e.args[0])).k)
+            ) {
+              fail(
+                e.args[0].pos,
+                "`find` takes a function, as `{ $0 == x }`: what looks for " +
+                  "a value is `indexOf`",
               );
             }
             skip = 1;

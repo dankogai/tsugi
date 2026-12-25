@@ -2777,3 +2777,13 @@ matter."
 "Release 0.5.4", on Christmas Day itself. This one asks for changes: a program
 that trims, slices or sorts says now whether it changes a thing or makes a new
 one, and is told so where it does not.
+
+"Check what is left to do for 0.5.5" found one slip of the release, a message
+that named a function by its old name, and four things that programs written to
+try it had asked for in vain. "Fix all five", said Dan, "and add `Collection`
+trait which is a randomly accessible `Sequence`. `Array` and `Dict` conforms,
+`Iterator` does not." What is random about a map could be its keys or its
+places, and it is its places, as in Swift: `m.at(0)` is a pair, and `m[k]` is
+what it was. The library had half of it already, a trait of its own for what
+knows where it ends, and that is gone. A trait could not refine one with type
+parameters until then, and now it can.

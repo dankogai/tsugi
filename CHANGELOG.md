@@ -5,6 +5,43 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- `Collection`, a trait: a sequence with a `count` that gives the element at any
+  place without a walk, `c.at(i)`. The first is at 0 and the last at -1, and
+  where there is none it is `nil`. Arrays, `Bytes`, maps, sets, ranges, their
+  strides and the bits of an integer are Collections; `Text`, `Iterator` and
+  `Lazy` are not. See [Sequence.md](documents/Sequence.md#collection).
+- A trait may refine one that has type parameters:
+  `trait Collection<Element>: Sequence<Element>`. See
+  [trait.md](documents/trait.md#refining-a-trait).
+- `people.sorted { $0.age < $1.age }`, with no `by`, of elements that are not
+  `Comparable` too, and so `sort`, `min` and `max`.
+- `s.splitted(re)` of a `Text` by a `RegExp`; and `replaced`, `replacedAll`,
+  `replace` and `replaceAll` of a `Text` take a `Text` in place of the
+  `RegExp`, `s.replaced("o", with: "0")`, and put the other there as it is.
+
+### Changed
+
+- `++=` puts what is added at the end of what is there in a field or an element
+  too, `w.out ++= t` and `rows[i] ++= [x]`, and so does `s = s ++ t ++ u`,
+  where nothing else holds it. 200,000 times over took one second to eleven,
+  and takes a fiftieth of one.
+- `picked()` of a range, a map or a set no longer makes an array of it first.
+- What an extension of a trait gives comes before what one of a trait that it
+  refines gives by the same name, whichever the type was given first.
+- `Collection` is in the place of `Ended`, which the standard library had for
+  itself.
+
+### Fixed
+
+- What `toText()` of `Bytes` past ASCII says on stopping named `escape()`, which
+  is `escaped()` since 0.5.4.
+- `bs.find('b')`, `bs.findFrom('b', 1)` and `xs.contains(x)` are errors that say
+  what to write: `indexOf`, and `includes` or `has`.
+
 ## 0.5.4, 2026-12-25
 
 ### Added

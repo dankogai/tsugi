@@ -416,7 +416,13 @@ let main() {
 - `S:Shape` is as `S:Shape + Named + Textable`, so `describe` may call
   `name` and `toText`, and pass `s` to `named`.
 - A trait refines what the traits it names refine, too. It cannot refine
-  itself, by any path, nor a trait with type parameters.
+  itself, by any path.
+- One with type parameters is given what they are, of the parameters of the
+  trait that refines it or not: [`Collection`](Sequence.md#collection) is
+  `trait Collection<Element>: Sequence<Element>`, and a type of
+  `Collection<Text>` must be of `Sequence<Text>`, and of no other.
+- What an extension of a trait [gives](#extending-a-trait) goes before what
+  one of a trait that it refines gives by the same name.
 - The standard number traits are built this way: `FloatingPoint` refines
   [`ElementaryFunctions`](#the-number-traits), which complex numbers
   implement too.
@@ -1114,7 +1120,8 @@ without being told where all its fields do: see
 
 A fifth, [`Sequence<Element>`](Sequence.md), is what arrays, maps and
 sets have in common, and gives them `map`, `filter`, `reduce` and
-`flatMap`.
+`flatMap`. A sixth, [`Collection<Element>`](Sequence.md#collection), refines
+it, and gives them the element at any place.
 
 ## The number traits
 
@@ -1277,10 +1284,12 @@ graph LR
 
   %% The traits of sequences and the rest
   Sequence("Sequence&lt;Element&gt;"):::otherTrait
-  Ended("Ended&lt;Element&gt;"):::otherTrait
+  Collection("Collection&lt;Element&gt;"):::otherTrait
   Joinable(Joinable):::otherTrait
   Matchable(Matchable):::otherTrait
   Elapsing(Elapsing):::otherTrait
+
+  Sequence --> Collection
 
   %% The numbers, every one Hashable but Complex
   subgraph Numbers [the numbers]
@@ -1327,27 +1336,21 @@ graph LR
   Duration[Duration]:::someType
 
   Strideable --> Byte
-  Sequence --> Bytes
-  Ended --> Bytes
+  Collection --> Bytes
   Joinable --> Bytes
   Matchable --> Bytes
   Sequence --> Text
   Joinable --> Text
   Matchable --> Text
-  Sequence --> Array
-  Ended --> Array
+  Collection --> Array
   Joinable --> Array
-  Sequence -.-> Range
-  Ended -.-> Range
-  Sequence --> Set
-  Ended --> Set
-  Sequence --> Dict
-  Ended --> Dict
-  Sequence -.-> Stride
-  Ended -.-> Stride
+  Collection -.-> Range
+  Collection --> Set
+  Collection --> Dict
+  Collection -.-> Stride
   Sequence --> JSON
   Sequence --> SION
-  Sequence --> Bits
+  Collection --> Bits
   Sequence --> CodePoints
   Sequence --> Lazy
   Sequence --> Iterator
@@ -1397,9 +1400,9 @@ library is `Textable`. What each type is of them is this table:
   which is the array `[Byte]`,
   a `Text` and its `codepoints`, the `bits` of an integer, `JSON` and
   `SION`, and what `lazy` and an iterator give.
-- `Ended` is of the sequences that know where they end without a walk
-  there: what gives them their `last` and `isEmpty`. Every other sequence
-  has the two from `Sequence`.
+- A [`Collection`](Sequence.md#collection) is a sequence with a `count`
+  that gives the element at any place at once. A `Text` is none, as its
+  characters are of many lengths, nor is a walk, `Iterator` or `Lazy`.
 - [`Joinable`](Sequence.md#joinable) is what `joined` puts together;
   `Matchable` is what a [`RegExp`](RegExp.md) looks through, and what
   [`fetch`](Promise.md#in-a-javascript-engine---js-and-fetch) is given; and
@@ -1408,6 +1411,9 @@ library is `Textable`. What each type is of them is this table:
 - A program built with `--js` has one more, which is not drawn:
   `JSConvertible`, what [`JSValue(x)`](JavaScript.md#jsvalue) takes. A
   `Float64`, a `Bool`, a `Text`, `Bytes` and a `BigInt` are of it.
+- Nor are two of the standard library's own drawn, which say what can be
+  looked for: `BytesPart`, in `Bytes`, is of `Bytes` and a `Byte`, and
+  `TextPart`, in a `Text`, of a `Text` and a `RegExp`.
 - A type that is of the gray traits only is in the table and not drawn:
   `Character`, `Date`, `nil`, `()`, an optional, a `Result`, a tuple, a
   `RegExp`, a `GaussianInt<I>`, the [vectors](Vector.md), the enums and
@@ -1422,7 +1428,6 @@ library is `Textable`. What each type is of them is this table:
 
 ## What a trait does not have
 
-- A trait refines only traits without type parameters.
 - A trait's parameters cannot have bounds where it is declared; an
   [extension of it](#extensions-with-bounds) can.
 - A trait is not a type: there is no value "of some `Described`", only

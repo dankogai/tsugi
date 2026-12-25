@@ -1,0 +1,4 @@
+// A walk is a Sequence, and no Collection.
+let f<C:Collection<E>, E>(c:C):E? { c.at(0) }
+say(f([1, 2]))
+say(f([1, 2].iterator()))

@@ -1126,8 +1126,11 @@ to with `var`, and only in a file that can see the extension.
 - `trait Name: A + B` refines `A` and `B`: a type that implements `Name`
   must implement them too, each in an extension of its own, and a type
   parameter bound by `Name` has their functions as well. A trait refines
-  what those refine in turn, but never itself, and only traits without
-  type parameters.
+  what those refine in turn, but never itself. One with type parameters is
+  given its types, which may be of `Name`'s own parameters,
+  `trait Name<E>: Sequence<E>`, and a type implements it with those same
+  types. What an extension of `Name` gives comes before what one of `A` gives
+  by the same name.
 - A function a trait asks for may have type parameters of its own,
   `let .name<U:Bound>(u:U):R`, which come after `Self` and the trait's
   and are named as none of those. Each call settles them. The function
@@ -2165,10 +2168,21 @@ order its keys were first set, `[T:]` a `Sequence<T>`, `Range<I>` a
 Each asks the sequence for a new iterator and walks it to its end, but
 for `prefix`, which stops asking after `n` elements, `prefix(while:)`,
 which stops at the first `false`, `first` and `isEmpty`, which ask for one,
-`last` of what knows its end, as arrays, `Bytes`, maps, sets, ranges and strides
-do, `zip`,
-which stops when either sequence ends, `every` and `some`, which stop at
-the first element that settles them, and `lazy`, which asks for nothing.
+`last` and `picked` of a `Collection`, `zip`, which stops when either sequence
+ends, `every` and `some`, which stop at the first element that settles them,
+and `lazy`, which asks for nothing.
+
+```ts
+trait Collection<Element>: Sequence<Element> {
+  let .count:I64
+  let .at(i:I64):Element?
+}
+```
+
+A `Collection` gives the element at any place without a walk: `c.at(0)` is the
+first, `c.at(-1)` the last, and it is `nil` where there is none. Arrays,
+`Bytes`, maps, sets, ranges, their strides and the bits of an integer are
+Collections; `Text`, `Iterator`, `Lazy`, `JSON` and `SION` are not.
 
 A name in the past tense gives a new value; the same name in the present
 tense, a command, changes what it is asked of, in place, and is called only
@@ -2201,10 +2215,10 @@ of `Equatable`, of `Joinable` or of `Comparable` elements more, from extensions 
 | `xs.findIndex(f)` `xs.findLastIndex(f)` | `[T]` | `Int64?` | the index of that element                  |
 
 `s.sorted(by: f)` is the function `sortedBy` and `s.sort(by: f)` is
-`sortBy`, which are of any sequence and any array; `sorted` and `sort`
-take `by` too, `{ $0 < $1 }` if it is left out. A closure written after
-the call has no name, so `s.sorted { ... }` is `sorted`, of `Comparable`
-elements only.
+`sortBy`, which are of any sequence and any array. The name `by` may be left
+out: `s.sorted { ... }`, `s.sorted(f)`, and `sort`, `min` and `max` with one
+argument, are the same, unless the type has a function of that name that
+takes something else.
 
 ```ts
 trait Joinable { let .between(parts:[Self]):Self }
@@ -2666,7 +2680,10 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `.captures`, `.named`, `.mark` and `.input`, its places counted in
   units.
 - By the Text, `s.replaced(re, with: t)` and `s.replacedAll(re, with: t)` are
-  the first two, and `s.replace` and `s.replaceAll` give a `var` that.
+  the first two, and `s.replace` and `s.replaceAll` give a `var` that;
+  `s.splitted(re)` is `re.splitted(s)`. A `Text` may stand for `re`: it is
+  found as whole characters, an empty one nowhere, and `t` takes its place as
+  it is, with no `$` read.
 
 ### JSON and SION
 

@@ -1,0 +1,1 @@
+err_trait_refines_differ.tsugi:2:1: error: `Ring` is a `Sequence<Int64>`, and `Collection<T>` refines `Sequence<T>`

@@ -1,0 +1,1 @@
+err_collection_iterator.tsugi:4:5: error: `Iterator<Int64>` does not implement `Collection`

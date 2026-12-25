@@ -3290,37 +3290,76 @@ export function emit(program: Program, info: Info): string {
       }
     }
 
-    // `target = target ++ x`, if `target` is a variable: what is in `x` is
-    // put at the end of the array it has, made its own if something else
-    // holds it too. Where working out `x` may do anything, the array is lent
-    // meanwhile, so that what changes the variable changes a copy; then the
-    // two are joined anew. A Text is what its Bytes are: it is lent, and they
-    // are what is added to.
-    function appended(target: Expr, value: Expr): string | undefined {
-      if (target.k !== "var" && target.k !== "field") return undefined;
-      const text = value.k === "call" && value.direct === "core.Text::concat";
-      const [l, r] = value.k === "binary" && value.op === "++"
-        ? [value.l, value.r]
-        : text
-        ? value.args
-        : [];
-      if (l === undefined) return undefined;
-      const t = typeOf(value);
-      if ((t.k !== "array" && !text) || (l.k !== "var" && l.k !== "field")) {
-        return undefined;
+    // The two that `e` joins with `++`, if it joins two arrays or Texts.
+    function joins(e: Expr): [Expr, Expr] | undefined {
+      if (e.k === "binary" && e.op === "++" && typeOf(e).k === "array") {
+        return [e.l, e.r];
       }
-      const g = target.global;
-      if (g === undefined ? target.k !== "var" : l.global !== g) {
-        return undefined;
-      }
+      return e.k === "call" && e.direct === "core.Text::concat"
+        ? [e.args[0], e.args[1]]
+        : undefined;
+    }
+
+    // Whether `a` and `b` are the one place, whatever `x` does that is
+    // worked out between them: a variable, or a field or an element of one,
+    // at a number written out or a variable that `x` does not change.
+    function samePlace(a: Expr, b: Expr, x: Expr): boolean {
       if (
-        g === undefined &&
-        (target.k !== "var" || l.k !== "var" || l.fn !== undefined ||
-          l.local !== target.local ||
-          l.local === undefined || l.local === w.self || asked(l))
-      ) return undefined;
+        a.k !== "int" && (a.k === "var" || a.k === "field") &&
+        a.global !== undefined
+      ) return (b.k === "var" || b.k === "field") && b.global === a.global;
+      if (a.k === "var") {
+        return b.k === "var" && b.global === undefined && b.fn === undefined &&
+          a.local !== undefined && a.local === b.local && !asked(a);
+      }
+      if (a.k === "field") {
+        return b.k === "field" && a.name === b.name && a.name !== "%some" &&
+          a.fn === undefined && b.fn === undefined && !a.follow &&
+          samePlace(a.e, b.e, x);
+      }
+      if (a.k !== "index" || b.k !== "index") return false;
+      const [i, j] = [a.i, b.i];
+      return typeOf(a.e).k === "array" && samePlace(a.e, b.e, x) &&
+        (i.k === "int"
+          ? j.k === "int" && i.text === j.text
+          : i.k === "var" && i.global === undefined &&
+            i.local !== undefined && !w.boxed.has(i.local) &&
+            samePlace(i, j, x) && quiet(x, () => false));
+    }
+
+    // `target = target ++ x`: what is in `x` is put at the end of the array
+    // that is there, made its own if something else holds it too. Where
+    // working out `x` may do anything, the array is lent meanwhile, so that
+    // what changes the target changes a copy; then the two are joined anew.
+    // A Text is what its Bytes are: it is lent, and they are what is added
+    // to. `target ++ x ++ y` is `target ++ (x ++ y)`.
+    function appended(target: Expr, value: Expr): string | undefined {
+      let both = joins(value);
+      if (both === undefined) return undefined;
+      let r = both[1];
+      const after: Expr[] = [];
+      for (let l = joins(both[0]); l !== undefined; l = joins(both[0])) {
+        after.unshift(r);
+        both = l;
+        r = l[1];
+      }
+      for (const x of after) {
+        r = value.k === "binary"
+          ? { ...value, l: r, r: x }
+          : { ...value, args: [r, x] } as Expr;
+      }
+      const l = both[0];
+      if (!samePlace(target, l, r)) return undefined;
+      if (l.k === "var" && l.local !== undefined && l.local === w.self) {
+        return undefined;
+      }
+      const text = value.k === "call";
+      const t = typeOf(value);
+      const g = target.k === "var" || target.k === "field"
+        ? target.global
+        : undefined;
       const append = helper(text ? BYTES : t, "append");
-      const place: Expr = { ...l, k: "var" } as Expr;
+      const place: Expr = g === undefined ? l : { ...l, k: "var" } as Expr;
       const held = (e: Expr): Expr =>
         !text ? e : {
           k: "field",
@@ -3341,6 +3380,31 @@ export function emit(program: Program, info: Info): string {
         : helper(t, "concat");
       const joined = "(call " + concat + " " + get(b, t) + " " + get(x, t) +
         ")";
+      // Else what is there now is let go.
+      let put: string;
+      if (g !== undefined) {
+        put = "(global.set $" + g + " " + joined + ")";
+      } else if (place.k !== "var") {
+        put = "(local.set " + x + " " + joined + ") " + expr({
+          k: "assign",
+          pos: value.pos,
+          target: place,
+          value: {
+            k: "var",
+            pos: value.pos,
+            name: "",
+            local: x.slice(1),
+            ty: t,
+          },
+          moved: true,
+          ty: { k: "unit" },
+        });
+      } else {
+        put = w.boxed.has(place.local!)
+          ? "(struct.set " + boxType(t) + " 0 (local.get $" + place.local! +
+            ") " + joined + ")"
+          : "(local.set $" + place.local! + " " + joined + ")";
+      }
       const more = text
         ? "(struct.get " + heapType(t) + " " + fieldIndex(t, "_bytes") + " " +
           get(x, t) + ")"
@@ -3349,15 +3413,7 @@ export function emit(program: Program, info: Info): string {
         mark(b, t, "add", 65536) + " (local.set " + x + " " + expr(r) +
         ")" + mark(b, t, "sub", 65536) + " (if (ref.eq " + get(b, t) + " " +
         expr(place) + ") (then (call " + append + " " +
-        mutable(held(place)) + " " + more + ")) (else " +
-        (g !== undefined
-          ? "(global.set $" + g + " " + joined + ")"
-          : w.boxed.has(target.k === "var" ? target.local! : "")
-          ? "(struct.set " + boxType(t) + " 0 (local.get $" +
-            (target as Expr & { k: "var" }).local! + ") " + joined + ")"
-          : "(local.set $" + (target as Expr & { k: "var" }).local! + " " +
-            joined + ")") +
-        ")))";
+        mutable(held(place)) + " " + more + ")) (else " + put + ")))";
     }
 
     // A sequence of instructions for `e`, for places that allow a sequence.

@@ -291,9 +291,9 @@ let main() {
   same. So `Text(s.filter(keep))` and `Text(s.lazy.map(f))` are how the
   functions of a sequence get back to a Text.
 - `a ++ b` joins two Texts, and only those: `"a" ++ 'b'` is an error.
-  `s ++= t` is `s = s ++ t`, and quick however long `s` is: a Text that a
-  loop makes piece by piece takes time by its length. Whatever else holds
-  what `s` was still does.
+  `s ++= t` is `s = s ++ t`, and quick however long `s` is, a variable, a
+  field or an element: a Text that a loop makes piece by piece takes time by
+  its length. Whatever else holds what `s` was still does.
 - A Text is `Textable`, and its `toText()` is itself: `say` writes its
   UTF-8, and a template takes it as it is.
 
@@ -612,7 +612,7 @@ let main() {
 | `s.indexOf(t)`              | the place of the first `t` in `s`, an `I64?`             |
 | `s.indexOf(t, from: n)`     | the same, of those at the place `n` or later             |
 | `s.lastIndexOf(t)`          | the place of the last                                    |
-| `s.splitted(separator: sep)` | the pieces of `s` between each `sep`, a `[Text]`         |
+| `s.splitted(separator: sep)` | the pieces of `s` between each `sep`, a `Text` or a `RegExp`: a `[Text]` |
 | `parts.joined(separator: sep)` | the Texts `parts` with `sep` between each two            |
 | `s.sliced(a, b)`            | the characters at `a ..< b`, as `s[a ..< b]`             |
 
@@ -666,11 +666,14 @@ let main() {
 | `s.normalize()`                              | `normalized`                               |
 | `s.slice(a, b)`                              | `sliced`, `s[a ..< b]`                     |
 | `s.escape()`                                 | `escaped`                                  |
-| `s.replace(re, with: t)` `s.replaceAll(re, with: t)` | `replaced` `replacedAll`: the first match of a [`RegExp`](RegExp.md#replacing), or every one, replaced by `t` |
+| `s.replace(part, with: t)` `s.replaceAll(part, with: t)` | `replaced` `replacedAll`: the first `part`, or every one, replaced by `t` |
 
 - Each takes what the other of its pair does, and gives nothing:
   `let t = s.trim()` is an error, which says to write `trimmed`. There is none
   for `unescaped`, which may be `nil`.
+- `part` is a `Text`, found as whole characters, or a
+  [`RegExp`](RegExp.md#replacing). What takes the place of a `Text` is `t` as
+  it is written, and of a match, `t` with its `$&`, `$1` and so on read.
 - On a `let`, or on what a call gives, a command is an error, which says
   the other name: `` `trimmed` gives a new one ``.
 
@@ -683,7 +686,7 @@ let main() {
   say("1: ", s.includes("b→c"), " ", s.includes("c→b"))
   say("2: ", s.indexOf("→"), " ", s.indexOf("→", from: 2), " ", s.indexOf("x"))
   say("3: ", s.lastIndexOf("→"))
-  say("4: ", s.splitted("→"))
+  say("4: ", s.splitted("→"), " ", "a1b22".splitted(/\d+/))
   say("5: ", s.includes("e"), " ", s.bytes.indexOf('e') != nil)
   say("6: ", s.includes("é"), " ", s.normalized().includes("é"))
   if let i = s.indexOf(", ") { say("7: ", s[..<i]) }
@@ -695,7 +698,7 @@ let main() {
 1: true false
 2: some(1) some(3) nil
 3: some(3)
-4: ["a", "b", "c, café"]
+4: ["a", "b", "c, café"] ["a", "b", ""]
 5: false true
 6: false true
 7: a→b→c

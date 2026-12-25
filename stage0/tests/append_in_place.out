@@ -1,0 +1,17 @@
+W(out: "wone", raw: 'rone', xs: [1, 3], in: In(t: "ione1", xs: []), all: ["a", "b"])
+W(out: "w", raw: 'r', xs: [1], in: In(t: "i", xs: []), all: ["a", "b"])
+W(out: "woneNwoneN!n", raw: 'ronenn', xs: [1, 3, 1, 1], in: In(t: "ione1n2NwoneNwoneN!n", xs: []), all: ["a", "b"])
+W(out: "w", raw: 'r', xs: [1], in: In(t: "i", xs: []), all: ["a", "b"])
+woneNwoneN!nxwoneNwoneN!nywoneNwoneN!n
+["ab", "bbq"]["a", "b"]
+[[1, 1], [2], [3]]1[[1], [2], [3]]
+[[9], [2, 2], [3]]2[[1], [2], [3]]
+[[0, 7], [1], [2]]1
+[[0, 7], [1, 1, 8, 1, 1, 9], [2]][[0], [1], [2]]
+[[0, 7, 5], [1, 1, 8, 1, 1, 9], [2]][0, 7]
+W(out: "pz", raw: '', xs: [1, 2, 1], in: In(t: "t", xs: []), all: [])W(out: "p", raw: '', xs: [1], in: In(t: "t", xs: []), all: [])
+W(out: "pzff", raw: '', xs: [1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1], in: In(t: "t", xs: []), all: [])
+[[0, 7, 5], [1, 1, 8, 1, 1, 9], [2, 0, 7, 5, 2, 0, 7, 5]]
+s1s2
+some("woneNwoneN!nxwoneNwoneN!nyopt")woneNwoneN!nxwoneNwoneN!ny
+300000300000600000

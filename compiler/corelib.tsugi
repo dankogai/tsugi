@@ -4358,6 +4358,13 @@ extend BigInt:BinaryInteger {
   }
 }
 
+extend Bits<N:BinaryInteger>:Collection<Bool> {
+  let .at(i:I64):Bool? {
+    let n = if i < 0 { i + .count } else { i }
+    if n < 0 || n >= .count { nil } else { .some(.of._bit(n)) }
+  }
+}
+
 extend Bits<N:BinaryInteger>:Sequence<Bool> {
   let .iterator():Iterator<Bool> {
     let of = .of
@@ -4833,7 +4840,7 @@ let asciiText(bs:Bytes):Text {
   var i = 0
   while i < bs.count {
     if I64(bs[i]) > 0x7e {
-      trap(\'toText() of Bytes past ASCII: escape() them first\')
+      trap(\'toText() of Bytes past ASCII: `escaped()` gives what to write\')
     }
     i += 1
   }
@@ -5758,19 +5765,23 @@ trait Sequence<Element> {
   let .iterator():Iterator<Element>
 }
 
-// What has an end that is there to be seen: its last element, or nil, and
-// whether it has none. An array, a map, a set, a range, a stride of one
-// and `Bytes` give them so without a walk, and the extension below gives
-// them the `last` and the `isEmpty` that every sequence has. Each is
-// `Ended` before it is a `Sequence`, whose own would come first.
-trait Ended<Element> {
-  let ._last:Element?
-  let ._none:Bool
+// A sequence that says how many elements it has, and gives the one at any
+// place without a walk to it: an array, `Bytes`, a map, a set, a range, a
+// stride of one and the bits of an integer. `at(i)` is as JavaScript\'s: the
+// first is at 0, the last at -1, and it is nil where there is none.
+trait Collection<Element>: Sequence<Element> {
+  let .count:I64
+  let .at(i:I64):Element?
 }
 
-extend Ended {
-  let .last:Element? { ._last }
-  let .isEmpty:Bool { ._none }
+// What a sequence has to walk for, or to make an array for.
+extend Collection {
+  let .last:Element? { .at(-1) }
+  let .isEmpty:Bool { .count == 0 }
+  let .picked(using:Random = Random()):Element? {
+    if .count == 0 { return nil }
+    .at(randomUpTo(U64::fromI64(.count - 1), using).i64)
+  }
 }
 
 // Turns `xs` round, in place.
@@ -6496,9 +6507,11 @@ let sequenceState<S, T>(state:S, next:(var S):T?):Iterator<T> {
 }
 
 // The bytes, each a `Byte`.
-extend Array<T>:Ended<T> {
-  let ._last:T? { if .count == 0 { nil } else { .some(self[.count - 1]) } }
-  let ._none:Bool { .count == 0 }
+extend Array<T>:Collection<T> {
+  let .at(i:I64):T? {
+    let n = if i < 0 { i + .count } else { i }
+    if n < 0 || n >= .count { nil } else { .some(self[n]) }
+  }
 }
 
 extend Array<T>:Sequence<T> {
@@ -6515,14 +6528,24 @@ extend Array<T>:Sequence<T> {
 
 // A map is the sequence of its keys with their values, in the order the
 // keys were first set.
-extend Dict<K, V>:Ended<(key:K, value:V)> {
-  let ._last:(key:K, value:V)? {
-    var i = ._allKeys.count - 1
-    while i >= 0 && !._live[i] { i -= 1 }
-    if i < 0 { return nil }
-    .some((key: ._allKeys[i], value: ._allValues[i]))
+extend Dict<K, V>:Collection<(key:K, value:V)> {
+  let .at(i:I64):(key:K, value:V)? {
+    if i >= .count || i < 0 - .count { return nil }
+    let n = ._allKeys.count
+    var e = if i < 0 { i + n } else { i }
+    if .count < n {
+      // The places of those taken out are passed over, from the end that
+      // `i` counts from.
+      let step = if i < 0 { -1 } else { 1 }
+      var left = if i < 0 { 0 - i } else { i + 1 }
+      e = if i < 0 { n } else { -1 }
+      while left > 0 {
+        e += step
+        if ._live[e] { left -= 1 }
+      }
+    }
+    .some((key: ._allKeys[e], value: ._allValues[e]))
   }
-  let ._none:Bool { .count == 0 }
 }
 
 extend Dict<K, V>:Sequence<(key:K, value:V)> {
@@ -6591,12 +6614,12 @@ extend Range<I:Strideable> {
   }
 }
 
-extend Range<I:Strideable>:Ended<I> {
-  let ._last:I? {
-    if .isEmpty { return nil }
-    .some(if .closed { .upperBound } else { .upperBound.advanced(by: -1) })
+extend Range<I:Strideable>:Collection<I> {
+  let .at(i:I64):I? {
+    if i >= .count || i < 0 - .count { return nil }
+    if i >= 0 { return .some(.lowerBound.advanced(by: i)) }
+    .some(.upperBound.advanced(by: if .closed { i + 1 } else { i }))
   }
-  let ._none:Bool { .isEmpty }
 }
 
 extend Range<I:Strideable>:Sequence<I> {
@@ -6693,15 +6716,18 @@ extend Stride<I:Strideable> {
   }
 }
 
-extend Stride<I:Strideable>:Ended<I> {
-  let ._last:I? {
+extend Stride<I:Strideable>:Collection<I> {
+  let .at(i:I64):I? {
     if .isEmpty { return nil }
+    let steps = ._steps
+    var left = U64::fromI64(if i < 0 { -1 - i } else { i })
+    if left > steps { return nil }
+    if i < 0 { left = steps - left }
     var x = ._first
     // All the steps at once can be further than an Int64 says.
     let size = U64::fromI64(if .step < 0 { 0 &- .step } else { .step })
     let far = U64(0x4000000000000000)
     let most = if size > far { U64(1) } else { far / size }
-    var left = ._steps
     while left > U64(0) {
       let go = if left < most { left } else { most }
       x = x.advanced(by: go.i64 * .step)
@@ -6709,7 +6735,6 @@ extend Stride<I:Strideable>:Ended<I> {
     }
     .some(x)
   }
-  let ._none:Bool { .isEmpty }
 }
 
 extend Stride<I:Strideable>:Sequence<I> {
@@ -6906,9 +6931,8 @@ extend Set<T:Hashable> {
   }
 }
 
-extend Set<T>:Ended<T> {
-  let ._last:T? { .index.last?.key }
-  let ._none:Bool { .count == 0 }
+extend Set<T>:Collection<T> {
+  let .at(i:I64):T? { .index.at(i)?.key }
 }
 
 extend Set<T>:Sequence<T> {
@@ -9608,6 +9632,51 @@ let wholeFind(bs:Bytes, part:Bytes, from:I64):(I64, I64)? {
   nil
 }
 
+// What is looked for in a Text, to split it there or to replace it: a Text,
+// found as whole characters, or a RegExp. An empty Text is found nowhere.
+trait TextPart {
+  let ._splitting(s:Text):[Text]
+  let ._replacing(s:Text, with:Text, all:Bool):Text
+}
+
+extend Text:TextPart {
+  let ._splitting(s:Text):[Text] {
+    let bs = s._bytes
+    var parts:[Text] = []
+    var start = 0
+    while ._bytes.count > 0 {
+      match wholeFind(bs, ._bytes, start) {
+        .some(found) => {
+          parts.push(Text { _bytes: bs.sliced(start, found.1) })
+          start = found.1 + ._bytes.count
+        }
+        nil => { break }
+      }
+    }
+    parts.push(Text { _bytes: bs.sliced(start, bs.count) })
+    parts
+  }
+
+  let ._replacing(s:Text, with:Text, all:Bool):Text {
+    let bs = s._bytes
+    var out:Bytes = \'\'
+    var start = 0
+    while ._bytes.count > 0 {
+      match wholeFind(bs, ._bytes, start) {
+        .some(found) => {
+          out ++= bs.sliced(start, found.1)
+          out ++= with._bytes
+          start = found.1 + ._bytes.count
+        }
+        nil => { break }
+      }
+      if !all { break }
+    }
+    if start == 0 { return s }
+    Text { _bytes: out ++ bs.sliced(start, bs.count) }
+  }
+}
+
 // `s[n]`: the character at place `n`, counted in characters from zero, or
 // from the end where `n` is below it: `s[-1]` is the last.
 let stringAt(s:Text, n:I64):Character {
@@ -10902,25 +10971,10 @@ extend Text {
     last
   }
 
-  // The pieces between each `separator`, as whole characters: always one
+  // The pieces between each `separator`, a Text or a RegExp: always one
   // more piece than there are separators, so some may be empty. An empty
-  // `separator` separates nothing.
-  let .splitted(separator:Text):[Text] {
-    let bs = ._bytes
-    var parts:[Text] = []
-    var start = 0
-    while separator._bytes.count > 0 {
-      match wholeFind(bs, separator._bytes, start) {
-        .some(found) => {
-          parts.push(Text { _bytes: bs.sliced(start, found.1) })
-          start = found.1 + separator._bytes.count
-        }
-        nil => { break }
-      }
-    }
-    parts.push(Text { _bytes: bs.sliced(start, bs.count) })
-    parts
-  }
+  // Text separates nothing.
+  let .splitted<P:TextPart>(separator:P):[Text] { separator._splitting(self) }
 
   // The characters, each a Text of its own.
   let .graphemes:[Text] { self.map({ c in c.string }) }
@@ -22271,16 +22325,28 @@ extend RegExp {
   }
 }
 
-// The same by the Text, as JavaScript has it: `replaced` and `replacedAll`
-// make a new one, and `replace` and `replaceAll` give a `var` that.
-extend Text {
-  let .replaced(re:RegExp, with:Text):Text { re.replace(self, with) }
-  let .replacedAll(re:RegExp, with:Text):Text { re.replaceAll(self, with) }
-  var .replace(re:RegExp, with:Text) {
-    ._bytes = .replaced(re, with)._bytes
+extend RegExp:TextPart {
+  let ._splitting(s:Text):[Text] { .splitted(s) }
+  let ._replacing(s:Text, with:Text, all:Bool):Text {
+    if all { .replaceAll(s, with) } else { .replace(s, with) }
   }
-  var .replaceAll(re:RegExp, with:Text) {
-    ._bytes = .replacedAll(re, with)._bytes
+}
+
+// The same by the Text, as JavaScript has it: `replaced` and `replacedAll`
+// make a new one, and `replace` and `replaceAll` give a `var` that. `part`
+// is a RegExp, or a Text, which `with` then takes the place of as it is.
+extend Text {
+  let .replaced<P:TextPart>(part:P, with:Text):Text {
+    part._replacing(self, with, false)
+  }
+  let .replacedAll<P:TextPart>(part:P, with:Text):Text {
+    part._replacing(self, with, true)
+  }
+  var .replace<P:TextPart>(part:P, with:Text) {
+    ._bytes = .replaced(part, with)._bytes
+  }
+  var .replaceAll<P:TextPart>(part:P, with:Text) {
+    ._bytes = .replacedAll(part, with)._bytes
   }
 }
 

@@ -191,7 +191,9 @@ array.
 
 A map is a [sequence](Sequence.md) of its keys with their values, each a
 tuple `(key:K, value:V)`, so it has `map`, `filter`, `reduce` and
-`flatMap`. They give arrays.
+`flatMap`. They give arrays. It is a [`Collection`](Sequence.md#collection)
+too: `m.at(0)` is the first of them, by its place and not by a key, and
+`m.last` the last.
 
 ```typescript
 let main() {

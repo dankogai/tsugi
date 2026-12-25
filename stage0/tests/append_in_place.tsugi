@@ -1,0 +1,46 @@
+// `++=` puts what is added at the end of what is there, in a field or an
+// element as in a variable, where nothing else holds it.
+struct In { .t:Text, .xs:[I64] }
+struct W { .out:Text, .raw:Bytes, .xs:[I64], .in:In, .all:[Text] }
+extend W {
+  var .add(t:Text) { .out ++= t; .raw ++= t.bytes; .in.t ++= t ++ .xs.count.toText(); .xs ++= [t.count] }
+  var .next():Text { .out ++= '!'.toText(); .add(Text('n')); Text('N') }
+  var .self1() { .out ++= .next(); .out ++= .out; .in.t ++= .next() ++ .out }
+}
+var w = W(Text('w'), 'r', [1], In(Text('i'), []), [Text('a'), Text('b')])
+let v = w
+w.add(Text('one')); say(w); say(v)
+w.self1(); say(w); say(v)
+let kept = w.out; let keptAll = w.all
+w.out ++= Text('x') ++ w.out ++ Text('y'); say(w.out, kept)
+w.all[0] ++= w.all[1]; w.all[1] ++= w.all[1] ++ Text('q'); say(w.all, keptAll)
+var i = 0
+var rows = [[1], [2], [3]]; let was = rows
+let bump():[I64] { i += 1; rows[0] = [9]; [i] }
+rows[i] ++= bump(); say(rows, i, was)
+rows[1] ++= bump(); say(rows, i, was)
+let go() {
+  var k = 0
+  var xs = [[0], [1], [2]]; let old = xs
+  xs[k] ++= if k == 0 { k += 1; [7] } else { [6] }
+  say(xs, k)
+  xs[k] ++= [k]; xs[k] = xs[k] ++ [8] ++ xs[k] ++ [9]; say(xs, old)
+  let first = xs[0]
+  xs[0] ++= if k == 1 { xs[0] = [5]; xs[0] } else { [] }; say(xs, first)
+  var p = W(Text('p'), '', [1], In(Text('t'), []), []); let q = p
+  p.out ++= Text('z'); p.xs ++= [2] ++ p.xs; say(p, q)
+  let f = { p.out ++= Text('f'); p.xs ++= p.xs }
+  f(); f(); say(p)
+  xs[2] ++= xs[0]; xs[2] ++= xs[2]; say(xs)
+  var s = Text('s'); s = s ++ Text('1') ++ s ++ Text('2'); say(s)
+  var o:W? = .some(w); o?.out ++= Text('opt'); say(o?.out, w.out)
+}
+go()
+// Long enough that a copy each time would take minutes.
+var long = W(Text(''), '', [], In(Text(''), []), [Text('')])
+for i in 0 ..< 300000 {
+  long.out ++= Text('x')
+  long.in.xs ++= [i]
+  long.all[0] = long.all[0] ++ Text('y') ++ Text('z')
+}
+say(long.out.bytes.count, long.in.xs.count, long.all[0].bytes.count)

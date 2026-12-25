@@ -63,9 +63,11 @@ let main() {
 | `xs.indexOf(x)`  | `Int64?` | the index of the first element equal to `x`, or `nil`  |
 | `xs.includes(x)` | `Bool`  | whether an element is equal to `x`                      |
 | `xs.find(f)`     | `T?`    | the first element of which `f` is true, or `nil`        |
+| `xs.at(i)`       | `T?`    | the element at `i`, or `nil` where `xs[i]` would trap   |
 
-- An array is a [sequence](Sequence.md), with all that every sequence
-  has: `xs.reversed()` and `xs.sorted(by: f)` are new arrays, and
+- An array is a [sequence](Sequence.md) and a
+  [`Collection`](Sequence.md#collection), with all that every sequence has:
+  `xs.reversed()` and `xs.sorted(by: f)` are new arrays, and
   `xs.sorted()`, `xs.min`, `xs.max`, `xs.splitted(separator: x)` and
   `parts.joined(separator: sep)` are [there too](Sequence.md#in-order).
   So are `xs.first` and `xs.last`, each `nil` if there is none, and

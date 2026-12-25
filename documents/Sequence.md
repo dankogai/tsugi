@@ -66,9 +66,9 @@ let main() {
 - `prefix` asks for no more than `n` elements, so it can be asked of a
   sequence without an end. So can `prefix(while:)`, if `keep` ever says
   `false`, and `first` and `isEmpty`, which ask for one.
-- `last` walks to the end, but of what knows where its end is: an array,
-  `Bytes`, a map, a set, a range and a stride. Those of the standard library
-  say so by a trait, `Ended`.
+- `last` walks to the end, and `picked` makes an array to pick from, but of a
+  [`Collection`](#collection), as an array, a map, a set and a range are: it
+  gives the element at any place at once.
 - The names are JavaScript's where it has one. But nothing here changes
   the sequence it is asked of, and so what JavaScript calls by a command,
   `push` or `splice`, is `pushed` and `spliced`: the command itself changes
@@ -130,7 +130,9 @@ is whether `a` goes before `b`. Elements of which neither goes before the
 other keep the order they had, so sorting by one thing after sorting by
 another keeps the first order among equals. Where the elements are
 `Comparable`, `sorted()` puts them from the least up, and `min` and
-`max` are the least and the greatest.
+`max` are the least and the greatest. The name `by` may be left out:
+`people.sorted { $0.age < $1.age }` is `people.sorted(by: { ... })`, and so
+are `sort`, `min` and `max`.
 
 A name in the past tense gives a new value and leaves the sequence as it
 was; the same name in the present tense, a command, changes the sequence
@@ -315,6 +317,85 @@ let main() {
 0: ["apples", "plums"]
 1: 15
 2: [4, 2]
+```
+
+## Collection
+
+```ts
+trait Collection<Element>: Sequence<Element> {
+  let .count:I64
+  let .at(i:I64):Element?
+}
+```
+
+A `Collection` is a sequence that can be looked into at any place: it says how
+many elements it has, and `c.at(i)` is the one at place `i` without a walk to
+it. The first is at 0 and the last at -1, as JavaScript's `at` has it, and
+where there is none it is `nil`, not a trap.
+
+```typescript
+let middle<C:Collection<E>, E>(c:C):E? { c.at(c.count / 2) }
+
+let main() {
+  let stock = ["apples": 3, "pears": 0, "plums": 12]
+  say("0: ", [10, 20, 30].at(1), " ", [10, 20, 30].at(-1), " ", [10].at(5))
+  say("1: ", stock.at(0), " ", stock.last)
+  say("2: ", middle([10, 20, 30]), " ", middle(stock), " ", middle(1 ... 9))
+  say("3: ", (1 ... 1000000000000).at(-2))
+}
+```
+
+```text
+0: some(20) some(30) nil
+1: some(("apples", 3)) some(("plums", 12))
+2: some(20) some(("pears", 0)) some(5)
+3: some(999999999999)
+```
+
+- An array, `Bytes`, a map, a set, a range, a stride of one and the `bits` of
+  an integer are Collections. What `iterator()` and `lazy` give are not, as
+  they are walks, nor is a `Text`, whose characters are of many lengths: its
+  `s[n]` walks.
+- The places of a map are those its keys were first set in, and its `m[k]` is
+  still by the key. After keys have been [removed](Dict.md), `at` passes over
+  the places they had, until the map next grows.
+- Every Collection has all that a sequence has, and `last`, `isEmpty` and
+  `picked` of its own that neither walk nor make an array.
+- A type of your own is one with a `count` and an `at`, and an extension for
+  [`Sequence`](#a-sequence-of-your-own) as well, of the same `Element`. A
+  Collection [refines](trait.md#refining-a-trait) it, and a function that
+  takes any sequence takes a Collection.
+
+```typescript
+// The same few elements, over and over.
+struct Ring<T> { .xs:[T], .count:I64 }
+
+extend Ring<T>:Collection<T> {
+  let .at(i:I64):T? {
+    let n = if i < 0 { i + .count } else { i }
+    if n < 0 || n >= .count { nil } else { .some(.xs[n % .xs.count]) }
+  }
+}
+
+extend Ring<T>:Sequence<T> {
+  let .iterator():Iterator<T> {
+    let ring = self
+    var i = [-1]
+    Iterator({
+      i[0] += 1
+      ring.at(i[0])
+    })
+  }
+}
+
+let main() {
+  let r = Ring(["a", "b", "c"], 5)
+  say("0: ", r.last, " ", r.isEmpty, " ", r.toArray())
+}
+```
+
+```text
+0: some("b") false ["a", "b", "c", "a", "b"]
 ```
 
 ## A sequence of your own

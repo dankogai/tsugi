@@ -236,7 +236,8 @@ before it. [type.md](type.md#typealias) has it.
 ## A sequence
 
 A set is a [sequence](Sequence.md) of its elements, so it has `map`,
-`filter`, `reduce` and `flatMap`, which give arrays.
+`filter`, `reduce` and `flatMap`, which give arrays. It is a
+[`Collection`](Sequence.md#collection) too, and `s.at(0)` is the first.
 
 ```typescript
 let main() {

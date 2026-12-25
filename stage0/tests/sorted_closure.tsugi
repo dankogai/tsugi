@@ -1,0 +1,24 @@
+// `xs.sorted { ... }` is `xs.sorted(by: { ... })`, for elements that have
+// no order of their own as well; and so are `sort`, `min` and `max`.
+struct P { .x:I64, .y:I64 }
+var ps = [P(1, 2), P(3, 1), P(5, 3)]
+say(ps.sorted { $0.y < $1.y })
+say(ps.sorted({ $0.y > $1.y }))
+say(ps.min { $0.y < $1.y })
+say(ps.max { $0.y < $1.y })
+let less = { (a:P, b:P) in a.y < b.y }
+say(ps.sorted(less), ps.min(less))
+ps.sort { $0.y < $1.y }; say(ps)
+ps.sort(by: { $0.x < $1.x }); say(ps)
+say([3, 1, 2].sorted { $0 > $1 }, [3, 1, 2].sorted(), [3, 1, 2].min)
+say(['b': 1, 'a': 2].sorted { $0.value > $1.value })
+let least<S:Sequence<E>, E>(s:S, by:(E, E):Bool):E? { s.min(by) }
+say(least([1, 2]) { $0 > $1 })
+// A function of the type's own goes on taking what it takes.
+struct L { .xs:[I64] }
+extend L {
+  let .sorted(n:I64):I64 { n }
+  let .min(f:(I64):I64):I64 { f(1) }
+}
+extend L:Sequence<I64> { let .iterator():Iterator<I64> { .xs.iterator() } }
+say(L([1]).sorted(3), L([1]).min { $0 })

@@ -1,0 +1,1 @@
+err_sorted_value.tsugi:1:19: error: argument 1 of `sorted` must be (Int64, Int64):Bool, found Int64

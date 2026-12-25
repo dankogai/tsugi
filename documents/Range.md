@@ -230,7 +230,9 @@ let main() {
 
 A range is a `Sequence<I>`, so it has everything
 [a sequence has](Sequence.md#what-every-sequence-has), and a `for` takes
-one.
+one. It is a [`Collection`](Sequence.md#collection) too, and so is a stride:
+`(1...9).at(4)` is `some(5)`, and `picked()` of a range takes no longer for a
+long one.
 
 ```typescript
 let total(r:Range<I64>):I64 { r.reduce(0) { $0 + $1 } }

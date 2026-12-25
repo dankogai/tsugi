@@ -1,0 +1,1 @@
+err_collection_alone.tsugi:2:1: error: `Ring` must implement `Sequence<T>` too, which `Collection` refines

@@ -1,0 +1,1 @@
+err_find_value.tsugi:1:16: error: `find` takes a function, as `{ $0 == x }`: what looks for a value is `indexOf`

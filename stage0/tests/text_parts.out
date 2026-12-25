@@ -1,0 +1,10 @@
+["a", "b", "c"]["a1", "22c"]["a1b22c"]
+f0o $1 boo
+f$& $1 b$&
+f[oo] $1 b[oo]
+foo $1 boo
+foo $1 boo
+aaaaaa
+f $1 b
+f $1 B
+e\u{0301}x

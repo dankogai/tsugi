@@ -1,0 +1,1 @@
+err_find_from.tsugi:1:11: error: `Bytes` has no function `findFrom`; it is `indexOf` since 0.5.4

@@ -50,9 +50,9 @@ let main() {
   [range](Range.md#a-slice); `s[a ... b]` includes `b`. A `b` below 0
   counts from the end: `s.sliced(1, -1)`.
 - `a ++ b` joins two into a new one, and `a ++= b` is `a = a ++ b`.
-  A `var` that is given more by `++=` keeps room at its end to grow into, so
-  that Bytes built a piece at a time take as long as the pieces, not the
-  square of the whole.
+  A `var`, or a field or an element of one, that is given more by `++=` keeps
+  room at its end to grow into, so that Bytes built a piece at a time take as
+  long as the pieces, not the square of the whole.
 - Bytes differ from other arrays in how they are written: `say('ab')` is
   `ab`, not `[a, b]`, and in what they have besides: all that is below.
 - `for b in s` gives each byte in turn. `Bytes` is a

@@ -1,0 +1,45 @@
+// A Collection is a sequence that gives the element at any place.
+say([10, 20, 30].at(1), [10].at(-1), [10].at(1), [10].at(-2))
+say([1].at(I64::min), [1].at(I64::max), 'abc'.at(-1) == .some('c'))
+var m = ['a': 1, 'b': 2, 'c': 3, 'd': 4]
+say(m.at(1), m.at(-1), m.at(4), m.at(-5))
+m.remove('b'); m.remove('d')
+say(m.at(0), m.at(1), m.at(2), m.at(-1), m.at(-2), m.at(-3), m.last)
+m.remove('a'); m.remove('c'); say(m.at(0), m.at(-1), m.last, m.isEmpty)
+say([1:, 2:, 3:].at(1), [1:].at(-1), [1:].at(1))
+say((1 ... 9).at(4), (1 ..< 9).at(-1), (1 ... 9).at(-9), (1 ... 9).at(-10))
+say((1 ... 9).at(9), (5 ..< 5).at(0), (U8(0) ... U8(255)).at(-1))
+let up = (1 ... 9).stride(by: 3); let down = (1 ... 9).stride(by: -3)
+say(up.at(0), up.at(2), up.at(3), up.at(-1), up.at(-3), up.at(-4))
+say(down.at(0), down.at(1), down.at(-1), down.last)
+let wide = (I64::min ... I64::max).stride(by: I64::max)
+say(wide.at(1), wide.at(2), wide.at(3), wide.at(-1))
+say(5.bits.at(0), 5.bits.at(-1), 5.bits.at(64))
+let middle<C:Collection<E>, E>(c:C):E? { c.at(c.count / 2) }
+say(middle([1, 2, 3]), middle(['a': 1, 'b': 2]), middle(1 ... 9))
+// What is a Collection is a Sequence.
+let total<S:Sequence<I64>>(s:S):I64 { s.reduce(0) { $0 + $1 } }
+let all<C:Collection<I64>>(c:C):(I64, I64, I64?, Bool, [I64]) {
+  (total(c), c.count, c.last, c.isEmpty, c.map { $0 * 2 })
+}
+say(all([1, 2, 3]), all(1 ... 4), all([7:]))
+// One is picked without an array of them all.
+let one = (1 ... 1000000000000).picked() ?? 0
+say(one >= 1 && one <= 1000000000000, (1 ..< 1).picked())
+// One of its own, whichever extension comes first.
+struct Ring<T> { .xs:[T], .count:I64 }
+extend Ring<T>:Sequence<T> {
+  let .iterator():Iterator<T> {
+    let me = self
+    var i = [-1]
+    Iterator({ i[0] += 1; me.at(i[0]) })
+  }
+}
+extend Ring<T>:Collection<T> {
+  let .at(i:I64):T? {
+    let n = if i < 0 { i + .count } else { i }
+    if n < 0 || n >= .count { nil } else { .some(.xs[n % .xs.count]) }
+  }
+}
+let r = Ring(['a', 'b', 'c'], 5)
+say(r.last ?? '', r.isEmpty, r.toArray(), middle(r) ?? '')

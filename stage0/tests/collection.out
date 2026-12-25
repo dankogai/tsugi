@@ -1,0 +1,16 @@
+some(20)some(10)nilnil
+nilniltrue
+some(('b', 2))some(('d', 4))nilnil
+some(('a', 1))some(('c', 3))nilsome(('c', 3))some(('a', 1))nilsome(('c', 3))
+nilnilniltrue
+some(2)some(1)nil
+some(5)some(8)some(1)nil
+nilnilsome(255)
+some(1)some(7)nilsome(7)some(1)nil
+some(9)some(6)some(3)some(3)
+some(-1)some(9223372036854775806)nilsome(9223372036854775806)
+some(true)some(false)nil
+some(2)some(('b', 2))some(5)
+(6, 3, some(3), false, [2, 4, 6])(10, 4, some(4), false, [2, 4, 6, 8])(7, 1, some(7), false, [14])
+truenil
+bfalse['a', 'b', 'c', 'a', 'b']c

@@ -571,7 +571,8 @@ trait's arguments are unified with what that type makes them: from the
 function's own bounds for a type parameter, from the extension for any
 other type. That is done after each argument of a call is checked, so
 that in `xs.map { $0 * 2 }` the closure already knows `$0` is an element
-of `xs`.
+of `xs`. A trait that refines one with parameters keeps what it gives them,
+in terms of its own; a bound by the first carries both, each with its types.
 
 An extension of a trait enters each of its functions as `Trait::name`
 too, generic in `Self`, the trait's parameters and its own, with a body.

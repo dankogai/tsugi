@@ -1,0 +1,1 @@
+say(Text('abc').splitted(1))

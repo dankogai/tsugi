@@ -450,7 +450,13 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   walk, whose `next()` is the next element or `nil`. One of `Equatable`
   elements has `splitted`, one of `Joinable` elements `joined`:
   `["a":, "b":].joined(separator: ",")`, and one of `Comparable`
-  elements `sorted()`, `min` and `max`
+  elements `sorted()`, `min` and `max`. Elements of any kind are put in order
+  by a closure: `people.sorted { $0.age < $1.age }`
+- a `Collection` is a sequence with a `count` and the element at any place,
+  `xs.at(-1)`, which is `nil` where there is none: arrays, maps, sets, ranges
+  and `Bytes` are, and a walk is not
+- `trait Collection<Element>: Sequence<Element>`: a trait may refine one that
+  has type parameters
 - a word of the language can be a name after a `.` or `::`:
   `a.union(b)`, `let .in(other:Self):Bool`
 - the spread `...xs`, every element of a sequence: `f(1, ...xs)`,

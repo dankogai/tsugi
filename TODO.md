@@ -47,8 +47,7 @@ golden tests there. What is left before stage0 can go:
   an optional, a link or a function where it names itself.
 - A default for a parameter whose type has a trait's own parameter in
   it, and arguments by name for a variadic function.
-- More of traits: a trait that refines a trait with type parameters,
-  bounds on a trait's parameters, functions of the type in an extension
+- More of traits: bounds on a trait's parameters, functions of the type in an extension
   of a trait, one `extend` for several traits, and two traits that ask
   one type for the same name in different ways.
 - More of [constructors](documents/struct.md#constructors): a variadic one.

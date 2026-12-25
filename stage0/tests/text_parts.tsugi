@@ -1,0 +1,15 @@
+// What a Text is split at, or has replaced, is a Text or a RegExp.
+let s = Text('a1b22c')
+say(s.splitted(/\d+/), s.splitted(Text('b')), s.splitted(Text('')))
+var t = Text('foo $1 boo')
+say(t.replaced(Text('o'), with: Text('0')))
+say(t.replacedAll(Text('oo'), with: Text('$&')))
+say(t.replacedAll(/o+/, with: Text('[$&]')))
+say(t.replaced(Text(''), with: Text('x')))
+say(t.replaced(Text('z'), with: Text('x')))
+say(Text('aaa').replacedAll(Text('a'), with: Text('aa')))
+t.replaceAll(Text('o'), with: Text('')); say(t)
+t.replace(Text('b'), with: Text('B')); say(t)
+// Whole characters are looked for: the first is an e with an accent.
+let e = Text::fromUTF8('e\xcc\x81e') ?? Text('?')
+say(e.replacedAll(Text('e'), with: Text('x')).escaped())

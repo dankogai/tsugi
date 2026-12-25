@@ -547,7 +547,9 @@ export let info(info:check.Info) {
       ''
     }
     let refines = if t.supers.count > 0 {
-      ' refines ' ++ t.supers.joined(separator: ',')
+      let all = t.supers.enumerated().map { $0.element ++
+        given(t.superArgs[$0.offset]) }
+      ' refines ' ++ all.joined(separator: ',')
     } else {
       ''
     }

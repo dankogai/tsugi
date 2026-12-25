@@ -425,7 +425,7 @@ Every standard type is known by its bare name, and several by two:
 | `Date`                                            | [Date.md](Date.md)                   |
 | `Duration`, `DurationParts`, `Elapsing`           | [Duration.md](Duration.md)           |
 | `Sys`                                             | [Sys.md](Sys.md)                     |
-| `Sequence<T>`, `Iterator<T>`, `Lazy<T>`, `Ended<T>` | [Sequence.md](Sequence.md)         |
+| `Sequence<T>`, `Collection<T>`, `Iterator<T>`, `Lazy<T>` | [Sequence.md](Sequence.md)    |
 | `()`, `Unit`                                      | [type.md](type.md)                   |
 | `World`, `Value`                                  | [World.md](World.md)                 |
 | `JSValue`, `JSWorld`, `JSConvertible`, with `--js` | [JavaScript.md](JavaScript.md)      |

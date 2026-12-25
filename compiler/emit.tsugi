@@ -774,6 +774,16 @@ let isAsked(e:ast.Expr):Bool {
   }
 }
 
+// The top-level variable that `e` is, if it is one: written `file.name` it
+// is a field to look at.
+let globalOf(e:ast.Expr):Bytes? {
+  match e.node {
+    .varExpr(global: g) => g,
+    .fieldExpr(global: g) => g,
+    _ => nil,
+  }
+}
+
 // The Bytes that `e`, a Text, holds.
 let bytesHeld(e:ast.Expr):ast.Expr {
   ast.expr(
@@ -4055,27 +4065,108 @@ extend Code {
     }
   }
 
-  // `target = target ++ x`, if `target` is a variable: what is in `x` is put
-  // at the end of the array it has, made its own if something else holds
-  // it too. Where working out `x` may do anything, the array is lent
-  // meanwhile, so that what changes the variable changes a copy; then the
-  // two are joined anew. A Text is what its Bytes are: it is lent, and they
-  // are what is added to.
-  var .appended(target:ast.Expr, value:ast.Expr):Bytes? {
-    var local:Bytes? = nil
-    var global:Bytes? = nil
-    match target.node {
-      .varExpr(local: l, global: g) => {
-        local = l
-        global = g
+  // The two that `e` joins with `++`, if it joins two arrays or Texts.
+  let .joins(e:ast.Expr):(ast.Expr, ast.Expr)? {
+    match e.node {
+      .binaryExpr(op: '++', l: l, r: r) => {
+        if ast.kind(.typeOf(e)) != 'array' { return nil }
+        .some((l, r))
       }
-      .fieldExpr(global: g) => { global = g }
-      _ => {}
+      .callExpr(args: args, direct: .some('core.Text::concat')) => {
+        .some((args[0], args[1]))
+      }
+      _ => nil,
     }
-    if local == nil && global == nil { return nil }
-    let (place, right) = .appends(value, local, global) ?? return nil
+  }
+
+  // Whether `a` and `b` are the one place, whatever `x` does that is worked
+  // out between them: a variable, or a field or an element of one, at a
+  // number written out or a variable that `x` does not change.
+  let .samePlace(a:ast.Expr, b:ast.Expr, x:ast.Expr):Bool {
+    if let g = globalOf(a) { return globalOf(b) == .some(g) }
+    match a.node {
+      .varExpr(local: la) => match b.node {
+        .varExpr(local: lb, function: nil, global: nil) => {
+          la != nil && la == lb && !isAsked(a)
+        }
+        _ => false,
+      },
+      .fieldExpr(e: ea, name: na, function: nil, follow: false) => {
+        match b.node {
+          .fieldExpr(e: eb, name: nb, function: nil) => {
+            na == nb && na != '%some' && .samePlace(ea, eb, x)
+          }
+          _ => false,
+        }
+      }
+      .indexExpr(ea, i) => match b.node {
+        .indexExpr(eb, j) => {
+          if ast.kind(.typeOf(ea)) != 'array' || !.samePlace(ea, eb, x) {
+            return false
+          }
+          match i.node {
+            .intExpr(text: ti) => match j.node {
+              .intExpr(text: tj) => ti == tj,
+              _ => false,
+            },
+            .varExpr(local: .some(li), global: nil) => {
+              !.w.boxed.has(li) && .samePlace(i, j, x) &&
+                ast.quiet(x, { _ in false })
+            }
+            _ => false,
+          }
+        }
+        _ => false,
+      },
+      _ => false,
+    }
+  }
+
+  // `target = target ++ x`: what is in `x` is put at the end of the array
+  // that is there, made its own if something else holds it too. Where
+  // working out `x` may do anything, the array is lent meanwhile, so that
+  // what changes the target changes a copy; then the two are joined anew. A
+  // Text is what its Bytes are: it is lent, and they are what is added to.
+  // `target ++ x ++ y` is `target ++ (x ++ y)`.
+  var .appended(target:ast.Expr, value:ast.Expr):Bytes? {
+    var (l, right) = .joins(value) ?? return nil
+    var after:[ast.Expr] = []
+    while let more = .joins(l) {
+      after.push(right)
+      l = more.0
+      right = more.1
+    }
     let t = .typeOf(value)
     let text = ast.kind(t) != 'array'
+    while after.count > 0 {
+      let x = after.pop()
+      right = ast.expr(
+        pos: value.pos,
+        node: match value.node {
+          .callExpr(callee: callee, direct: direct) => {
+            .callExpr(callee: callee, args: [right, x], direct: direct)
+          }
+          _ => .binaryExpr(op: '++', l: right, r: x),
+        },
+        ty: value.ty,
+      )
+    }
+    if !.samePlace(target, l, right) { return nil }
+    let global = globalOf(target)
+    let isVar = match l.node {
+      .varExpr => true,
+      _ => false,
+    }
+    if isVar && global == nil && .isSelf(l) { return nil }
+    // A top-level variable written `file.name` is read as `name` is.
+    let place = match l.node {
+      .fieldExpr(name: name, global: .some(g)) => ast.expr(
+        pos: l.pos,
+        node: .varExpr(name: name, global: .some(g)),
+        ty: l.ty,
+      ),
+      _ => l,
+    }
     let append = .em^.helper(text ? ast.bytesType : t, 'append')
     let changed = text ? bytesHeld(place) : place
     if ast.stillFrom([right], 0) {
@@ -4091,6 +4182,29 @@ extend Code {
     }
     let joined = '(call ' ++ concat ++ ' ' ++ localGet(b, t) ++ ' ' ++
       localGet(x, t) ++ ')'
+    // Else what is there now is let go.
+    let put = if let g = global {
+      '(global.set $' ++ g ++ ' ' ++ joined ++ ')'
+    } else if !isVar {
+      let kept = ast.expr(
+        pos: value.pos,
+        node: .varExpr(name: '', local: .some(x[1...])),
+        ty: .some(t),
+      )
+      '(local.set ' ++ x ++ ' ' ++ joined ++ ') ' ++
+        .assign(value, place, kept, true)
+    } else {
+      let local = match place.node {
+        .varExpr(local: .some(l)) => l,
+        _ => '',
+      }
+      if .w.boxed.has(local) {
+        '(struct.set ' ++ .em^.boxType(t) ++ ' 0 (local.get $' ++ local ++
+          ') ' ++ joined ++ ')'
+      } else {
+        '(local.set $' ++ local ++ ' ' ++ joined ++ ')'
+      }
+    }
     let more = if text {
       '(struct.get ' ++ .em^.heapType(t) ++ ' ' ++
         .em^.fieldIndex(t, '_bytes').toText().bytes ++ ' ' ++
@@ -4104,61 +4218,8 @@ extend Code {
       .mark(b, t, 'sub', '65536')
     code ++= ' (if (ref.eq ' ++ localGet(b, t) ++ ' ' ++ .expr(place) ++
       ') (then (call ' ++ append ++ ' '
-    code ++= .mutable(changed) ++ ' ' ++ more ++ ')) (else '
-    let l = local ?? ''
-    code ++= if let g = global {
-      '(global.set $' ++ g ++ ' ' ++ joined ++ ')'
-    } else if .w.boxed.has(l) {
-      '(struct.set ' ++ .em^.boxType(t) ++ ' 0 (local.get $' ++ l ++ ') ' ++
-        joined ++ ')'
-    } else {
-      '(local.set $' ++ l ++ ' ' ++ joined ++ ')'
-    }
+    code ++= .mutable(changed) ++ ' ' ++ more ++ ')) (else ' ++ put
     .some(code ++ ')))')
-  }
-
-  // The variable, and what is put after it, if `value` is the array or the
-  // Text of a variable with more after it, `s ++ x`: the local `local`, or
-  // else the top-level variable `global`.
-  let .appends(
-    value:ast.Expr,
-    local:Bytes?,
-    global:Bytes?,
-  ):(ast.Expr, ast.Expr)? {
-    let (l, r) = match value.node {
-      .binaryExpr(op: '++', l: l, r: r) => {
-        if ast.kind(.typeOf(value)) != 'array' { return nil }
-        (l, r)
-      }
-      .callExpr(args: args, direct: .some('core.Text::concat')) => {
-        (args[0], args[1])
-      }
-      _ => return nil,
-    }
-    let same = match l.node {
-      .varExpr(local: lo, function: f, global: g) => {
-        if f != nil {
-          false
-        } else if let want = global {
-          g == .some(want)
-        } else {
-          lo == local && !.isSelf(l) && !isAsked(l)
-        }
-      }
-      .fieldExpr(global: g) => global != nil && g == global,
-      _ => false,
-    }
-    if !same { return nil }
-    // A top-level variable written `file.name` is read as `name` is.
-    let place = match l.node {
-      .fieldExpr(name: name, global: g) => ast.expr(
-        pos: l.pos,
-        node: .varExpr(name: name, global: g),
-        ty: l.ty,
-      ),
-      _ => l,
-    }
-    .some((place, r))
   }
 
   // Puts `code`, a `t`, in the place `target`, which is `a!`. What was there

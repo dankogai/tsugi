@@ -489,7 +489,10 @@ export function dumpInfo(info: Info): string {
         (t.defaults.size > 0
           ? " gives " + [...t.defaults.keys()].join(",")
           : "") +
-        (t.supers.length > 0 ? " refines " + t.supers.join(",") : ""),
+        (t.supers.length > 0
+          ? " refines " +
+            t.supers.map((s, n) => s + given(t.superArgs[n])).join(",")
+          : ""),
     );
   }
   for (const [key, i] of info.impls) {

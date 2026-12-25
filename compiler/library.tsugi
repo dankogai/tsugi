@@ -9509,8 +9509,11 @@ export struct TraitInfo {
   .methods:[Bytes] = [],
   .params:[Bytes] = [],
   .defaults:[Bytes:Bytes] = [:],
-  // The traits it refines, directly: every type of it is of those too.
+  // The traits it refines, directly: every type of it is of those too. And
+  // the types it gives each, of its own `params`: `[Element]` for
+  // `trait Collection<Element>: Sequence<Element>`.
   .supers:[Bytes] = [],
+  .superArgs:[[ast.Type]] = [],
 }
 
 // An extension of a trait, for the traits that one refines and for what
@@ -10731,10 +10734,19 @@ let renamedTo:[Bytes:(Bytes, Bytes)] = [
   \'json\': (\'toJSON\', \'0.4.0\'),
   \'randomElement\': (\'picked\', \'0.5.4\'),
   \'removing\': (\'removed\', \'0.5.4\'),
+  \'findFrom\': (\'indexOf\', \'0.5.4\'),
+]
+// And what other languages call it.
+let knownAs:[Bytes:[Bytes]] = [
+  \'contains\': [\'includes\', \'has\'],
+  \'find\': [\'indexOf\'],
 ]
 let renamed(m:Bytes, has:(Bytes):Bool):Bytes {
   if let to = renamedTo[m] {
     if has(to.0) { return \'; it is `\' ++ to.0 ++ \'` since \' ++ to.1 }
+  }
+  for now in knownAs[m] ?? [] {
+    if has(now) { return \'; it is `\' ++ now ++ \'`\' }
   }
   \'\'
 }
@@ -11064,12 +11076,13 @@ let boundArgsOf(
   for p in tparams {
     var each:[[ast.Type]] = []
     for b in bounded(p, info, mod) {
-      let given = if let ref = b.1 {
-        traitArgs(ref, info, mod, names)
-      } else {
-        []
-      }
-      each.push(given)
+      let ref = b.1
+      each.push(refinedArgs(
+        info,
+        traitName(info, mod, ref),
+        traitArgs(ref, info, mod, names),
+        b.0,
+      ))
     }
     out.push(each)
   }
@@ -11136,29 +11149,47 @@ let boundsOf(
 }
 
 // The traits a type parameter is bounded by: those written, each followed
-// by those it refines, directly or not, and each once. A trait refined is
-// given no arguments.
+// by those it refines, directly or not, and each once: with the one that is
+// written.
 let bounded(
   p:ast.TypeParam,
   info:Info,
   mod:ast.Module,
-):[(Bytes, ast.TraitRef?)] {
-  var out:[(Bytes, ast.TraitRef?)] = []
+):[(Bytes, ast.TraitRef)] {
+  var out:[(Bytes, ast.TraitRef)] = []
   var seen:[Bytes] = []
   for b in p.bounds {
     let name = traitName(info, mod, b)
     if !ast.has(seen, name) {
       seen.push(name)
-      out.push((name, .some(b)))
+      out.push((name, b))
     }
     for s in refined(info, name) {
       if !ast.has(seen, s) {
         seen.push(s)
-        out.push((s, nil))
+        out.push((s, b))
       }
     }
   }
   out
+}
+
+// What the trait `of`, given `args`, gives `to`: itself, or one it refines.
+let refinedArgs(
+  info:Info,
+  of:Bytes,
+  args:[ast.Type],
+  to:Bytes,
+):[ast.Type] {
+  if of == to { return args }
+  let t = ast.sure(info.traits[of])
+  let env = ast.bind(t.params, args)
+  for (n, s) in t.supers.enumerated() {
+    if s == to || ast.has(refined(info, s), to) {
+      return refinedArgs(info, s, ast.substAll(t.superArgs[n], env), to)
+    }
+  }
+  []
 }
 
 // Every trait that `of` refines, directly or through another: each is
@@ -11609,14 +11640,28 @@ export let checkMore(
   // A type of a trait is of every trait that one refines.
   for r in refines {
     let made = ast.sure(info.traits[r.forTrait])
-    for s in made.supers {
-      if !present(implOf(info, s, r.head)) {
+    let mine = ast.sure(info.impls[implKey(r.forTrait, r.head)]).traitArgs
+    for (n, s) in made.supers.enumerated() {
+      let short = ast.sure(info.traits[s]).short
+      let env = ast.bind(made.params, mine)
+      let want = ast.substAll(made.superArgs[n], env)
+      let has = implOf(info, s, r.head) ?? ast.failAs(
+        r.pos,
+        \'`\' ++ r.shown ++ \'` must implement `\' ++ showTrait(short, want) ++
+          \'` too, which `\' ++ made.short ++ \'` refines\',
+      )
+      let given = match r.target {
+        .adtTy(args: args) => args,
+        .arrayTy(elem) => [elem],
+        _ => [],
+      }
+      let have = ast.substAll(has.traitArgs, ast.bind(has.tparams, given))
+      if !unifyAll(have, want) {
         ast.fail(
           r.pos,
-          \'`\' ++ r.shown ++ \'` must implement `\' ++
-            ast.sure(info.traits[s]).short ++ \'` too, which `\' ++ made.short \
-++
-            \'` refines\',
+          \'`\' ++ r.shown ++ \'` is a `\' ++ showTrait(short, have) ++
+            \'`, and `\' ++ showTrait(made.short, mine) ++ \'` refines `\' ++
+            showTrait(short, want) ++ \'`\',
         )
       }
     }
@@ -11649,7 +11694,9 @@ export let checkMore(
   }
   for d in program.traits {
     if !d.exported { continue }
-    exportable(info, d.short, d.pos, [], ast.sure(info.traits[d.name]).supers)
+    let made = ast.sure(info.traits[d.name])
+    exportable(info, d.short, d.pos, made.superArgs.flatMap { $0 }, made.supers\
+)
     for m in d.methods {
       signed(info, m.name, m.pos, d.name ++ \'::\' ++ m.name)
     }
@@ -12046,20 +12093,11 @@ let declareTraits(program:ast.Program, var info:Info) {
     }
     info.traits[d.name] = TraitInfo { name: d.name, short: d.short }
   }
-  // What each trait refines, which takes no type arguments, and refines
-  // nothing that refines it.
+  // What each trait refines, which refines nothing that refines it.
   for d in program.traits {
     var supers:[Bytes] = []
     for r in d.supers {
       let name = traitName(info, d.mod, r)
-      var params = 0
-      for t in program.traits {
-        if t.name == name { params = t.tparams.count }
-      }
-      if params > 0 || r.args.count > 0 {
-        ast.fail(r.pos, \'a trait refines only a trait without type parameters\
-\')
-      }
       if ast.has(supers, name) {
         ast.fail(r.pos, \'`\' ++ r.name ++ \'` is refined twice\')
       }
@@ -12085,6 +12123,13 @@ let declareTraits(program:ast.Program, var info:Info) {
     }
     var traitInfo = ast.sure(info.traits[d.name])
     traitInfo.params = typeParams(d.tparams, info, d.mod)
+    info.traits[d.name] = traitInfo
+  }
+  for d in program.traits {
+    var traitInfo = ast.sure(info.traits[d.name])
+    for r in d.supers {
+      traitInfo.superArgs.push(traitArgs(r, info, d.mod, traitInfo.params))
+    }
     info.traits[d.name] = traitInfo
   }
   for d in program.traits {
@@ -12306,9 +12351,8 @@ let declareDefaults(
     for n in 1 ..< scope.count { given.push(.paramTy(name: scope[n])) }
     // `Self` has the traits this one refines too.
     let supers = refined(info, full)
-    let unasked:[ast.Type] = []
     var mine = [given]
-    for _ in supers { mine.push(unasked) }
+    for s in supers { mine.push(refinedArgs(info, full, given, s)) }
     let bounds:[[Bytes]] = [[full] ++ supers] ++ asked
     let boundArgs:[[[ast.Type]]] = [mine] ++ askedArgs
     var params:[ast.Type] = []
@@ -12409,7 +12453,11 @@ let declareImpl(
     }
     info.impls[key] = made
     let none:[Bytes] = []
-    info.conforms[head] = (info.conforms[head] ?? none) ++ [full]
+    // What a trait gives comes before what one that it refines does.
+    var all = info.conforms[head] ?? none
+    let above = refined(info, full)
+    all.splice(all.findIndex { ast.has(above, $0) } ?? all.count, 0, full)
+    info.conforms[head] = all
     forTrait = .some(full)
     impl = .some(made)
   }
@@ -14725,8 +14773,11 @@ extend Checker {
     let impl = found ?? ast.failAs(
       pos,
       \'`\' ++ ast.showType(t) ++ \'` \' ++ if forTrait == \'core.BytesPart\' {
-        // The trait of what is looked for in Bytes is core\'s own.
+        // The trait of what is looked for in Bytes is core\'s own, and so is
+        // that of what is looked for in a Text.
         \'is neither Bytes nor a Byte\'
+      } else if forTrait == \'core.TextPart\' {
+        \'is neither a Text nor a RegExp\'
       } else {
         \'does not implement `\' ++ shown ++ \'`\'
       },
@@ -14981,6 +15032,26 @@ extend Checker {
     match ast.opened(.infer(var e)) {
       .fnTy => true,
       _ => false,
+    }
+  }
+
+  // Whether `e` is seen by itself to be a value and no function.
+  var .givesValue(var e:ast.Expr):Bool {
+    let seen = match e.node {
+      .strExpr => true,
+      .intExpr => true,
+      .varExpr => true,
+      .fieldExpr => true,
+      .callExpr => true,
+      .indexExpr => true,
+      .staticExpr => true,
+      _ => false,
+    }
+    if !seen { return false }
+    match ast.opened(.infer(var e)) {
+      .fnTy => false,
+      .metaTy(_) => false,
+      _ => true,
     }
   }
 
@@ -16286,6 +16357,20 @@ r\')
       }
     }
     long
+  }
+
+  // `sortedBy` for `sorted` and the like, called with one argument that has
+  // no name: `xs.sorted { $0.n < $1.n }` is `xs.sorted(by: { ... })`. Not
+  // where the type has a function of that name that takes something else.
+  let .ordered(t:ast.Type, m:Bytes):Bytes {
+    if m != \'sorted\' && m != \'sort\' && m != \'min\' && m != \'max\' { retur\
+n \'\' }
+    if let own = .function(t, m) {
+      if !own.prop && !(own.names.count > 1 && own.names[1] == \'by\') {
+        return \'\'
+      }
+    }
+    .picked(t, m, \'by\', false)
   }
 
   // Whether `m` of a value of type `t` is a function to call.
@@ -18971,14 +19056,18 @@ a
             // functions of one name apart.
             var m = short
             let n = firstNamed(labels)
-            if n >= 0 {
-              let long = .picked(t, short, labels[n], n > 0)
-              if long != \'\' {
-                // The name has done its work, and is not a parameter\'s.
-                spelled = short
-                m = long
-                labels[n] = \'\'
-              }
+            let long = if n >= 0 {
+              .picked(t, short, labels[n], n > 0)
+            } else if given.count == 1 {
+              .ordered(t, short)
+            } else {
+              \'\'
+            }
+            if long != \'\' {
+              // The name has done its work, and is not a parameter\'s.
+              spelled = short
+              m = long
+              if n >= 0 { labels[n] = \'\' }
             }
             if m == \'mapped\' && isNamed(t, \'core.Set\') && given.count == 1 \
 {
@@ -18993,6 +19082,16 @@ a
                 namePos,
                 \'`\' ++ m ++ \'` is a property: read it without `()`\',
               )
+            }
+            if name == .some(\'Array::find\') && given.count == 1 {
+              var one = given[0]
+              if .givesValue(var one) {
+                ast.fail(
+                  one.pos,
+                  \'`find` takes a function, as `{ $0 == x }`: what looks \' ++
+                    \'for a value is `indexOf`\',
+                )
+              }
             }
             skip = 1
             args = [base] ++ given

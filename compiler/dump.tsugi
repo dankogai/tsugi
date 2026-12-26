@@ -169,7 +169,7 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
 
 let stmt(s:ast.Stmt, depth:I64) {
   match s.node {
-    .letStmt(name, ann, init, mut, local, arity, unique, global, _) => {
+    .letStmt(name, ann, init, mut, local, arity, unique, global, _, _) => {
       let word = if mut { ' var' } else { ' let' }
       let many = if arity > 0 { ' arity=' ++ arity.toText().bytes } else { '' }
       let own = if unique { ' unique' } else { '' }
@@ -330,6 +330,11 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
         if let g = arm.guard { expr(g, d + 1, 'if: ') }
         expr(arm.body, d + 1, '')
       }
+    }
+    .fitsExpr(pat, inner) => {
+      head(e, depth, label, 'fits', '')
+      pattern(pat, d, '')
+      expr(inner, d, '')
     }
     .blockExpr(stmts, tail) => {
       head(e, depth, label, 'block', '')

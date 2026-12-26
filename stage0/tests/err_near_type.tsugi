@@ -1,0 +1,3 @@
+struct Point { .x:I64 }
+let f(p:Piont) { }
+let main() { }

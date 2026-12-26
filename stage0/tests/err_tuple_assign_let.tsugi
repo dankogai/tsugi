@@ -1,0 +1,5 @@
+let main() {
+  let y = 0
+  var s = 1
+  (s, y) = (1, 5)
+}

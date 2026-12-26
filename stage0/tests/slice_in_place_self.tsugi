@@ -1,0 +1,6 @@
+extend Array<T> { var .cut() { self[0 ..< 1].push(self[0]) } }
+let main() {
+  var xs = [1, 2]
+  xs.cut()
+  say(xs)
+}

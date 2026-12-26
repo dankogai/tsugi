@@ -1,0 +1,12 @@
+struct G { .xs:[I64] }
+extend G {
+  get ([r:Range<I64>]):[I64] { .xs[r] }
+  set ([r:Range<I64>])=ys:[I64] { .xs[r] = ys }
+}
+let main() {
+  var g = G(xs: [3, 1, 2])
+  g[0 ..< 2].sort()
+  say(g.xs)
+  g[0 ..< 2][0] = 8
+  say(g.xs)
+}

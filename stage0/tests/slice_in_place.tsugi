@@ -1,0 +1,40 @@
+let at(n:I64):I64 { say('at', n); n }
+struct P { .xs:[I64] }
+let twice(var ys:[I64]) { ys.push(0) }
+let main() {
+  var xs = [5, 4, 3, 2, 1]
+  xs[at(0) ..< at(3)].sort()
+  say(xs)
+  xs[... -3].push(9)
+  say(xs)
+  xs[1 ..< 3][0] = 7
+  say(xs)
+  xs[1 ..< 3][-1] += 100
+  say(xs)
+  let p = xs[0 ..< 2].pop()
+  say(p, xs)
+  xs[2 ...].reverse()
+  say(xs)
+  xs[1 ..< 4][0 ..< 2].reverse()
+  say(xs)
+  var b = 'hello'
+  b[1 ..< 3][0] = Byte(65)
+  b[3 ...].push(Byte(33))
+  b[0 ..< 2].reverse()
+  say(b)
+  var q = [P(xs: [3, 2, 1]), P(xs: [6, 5, 4])]
+  q[at(1)].xs[0 ..< 2].sort()
+  say(q)
+  twice(var q[0].xs[0 ..< 1])
+  say(q)
+  var m = ['a': [3, 2, 1]]
+  m['a']!.push(5)
+  m['a']![0 ..< 2].sort()
+  say(m)
+  let ys = xs
+  xs[0 ..< 1].push(1)
+  say(ys.count, xs.count)
+  let r = 0 ..< 2
+  xs[r].sort(by: { $0 > $1 })
+  say(xs)
+}

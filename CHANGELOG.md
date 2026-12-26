@@ -5,6 +5,43 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- An `if` and a `while` take more than one condition: `if let a = x, let b = y`,
+  `if let a = x, a > 2`, `while n > 0, let line = readLine()`. And `if let x` is
+  `if let x = x`. See
+  [Optional.md](documents/Optional.md#more-than-one-condition).
+- What changes an array changes a slice of it where it is:
+  `xs[0 ..< 2].sort()`, `xs[0 ..< 2][0] = 9`, and so with `Bytes` and with a
+  type's own subscript of a `Range`. See
+  [Array.md](documents/Array.md#in-the-middle).
+- `flatMap` takes a function that gives a `U?`, and leaves the `nil`s out:
+  `["1", "x", "3"].flatMap { I64::parse($0) }` is `[1, 3]`.
+- `parts.joined()` puts nothing between the parts.
+- `max(1, 2)` and `min("a", "b")`: of any two of a `Comparable` type, where
+  they were of floats alone.
+- [flowcontrol.md](documents/flowcontrol.md), a page on `if`, `match`, `for`,
+  `while` and what leaves them.
+- Errors that say what to do: `did you mean` of a name with one slip in it, be
+  it of a variable, a function, a field, a parameter, a choice or a type; what
+  makes a float of an integer, `write 3.0` or `F64(n)`; of `guard` and of
+  `for ... where`; and of an `if` without an `else` where its value is wanted.
+
+### Changed
+
+- `flatMap` of an array with a function that gives arrays takes about a sixth of
+  the time it took.
+
+### Fixed
+
+- `(xs[0], y) = (4, 5)` of a `[U8]`: a number, an array, a map, a closure or a
+  `nil` written there is of the type of what it is assigned to, as after
+  `xs[0] =`.
+- A trait as the type of a field was an `unknown type`; the error says that it is
+  a trait.
+
 ## 0.6.5, 2026-12-26
 
 ### Added

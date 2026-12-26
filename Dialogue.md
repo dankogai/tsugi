@@ -2937,3 +2937,23 @@ of pairs, `Dict(...pairs)`, with the three dots that a `Set` has. An array of
 `x++` is told that it is written `x += 1`.
 
 "Release 0.6.5", said Dan, as it stood. No program has to be changed for it.
+
+What was left for 0.6.6 came to six things, found by writing small programs as
+someone new to tsugi would and noting each place where it said no. "Fix all
+six", said Dan. `xs[1 ..< 3] = ys` had left a gap behind it: what can be
+assigned to ought to be changed too, and `xs[0 ..< 2].sort()` was refused. It
+now takes the slice out, sorts it and puts it back, which is what a property
+with a `set` did already. `if let a = x, let b = y` is Swift's, and takes the
+place of one `if` inside another. `flatMap` over a function that may find
+nothing leaves the nothings out, and `joined()` needs no `separator: ""`. The
+sixth was what the compiler says when it says no. `max(1, 2)` was told that
+`Int64` does not implement `ElementaryFunctions`, which is true and of no use to
+anyone; now it is 2. And `cuont` is asked whether it meant `count`.
+
+"I think we need `flowcontrol.md`", Dan said next, one that explains `if`,
+`match`, `for` and `while`, "not just in `tour.md`". Each type had a page of its
+own by then, and each operator a row in one, but whoever wanted to know how to
+leave two loops at once had to have read the tour. Writing it paid at once, as
+writing for a reader does: its example of an `if` that lacks an `else` got the
+old message, because the branch ended in a Text, and the new one had been taught
+of numbers alone.

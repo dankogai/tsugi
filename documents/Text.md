@@ -657,7 +657,7 @@ let main() {
 | `s.indexOf(t, from: n)`     | the same, of those at the place `n` or later             |
 | `s.lastIndexOf(t)`          | the place of the last                                    |
 | `s.splitted(separator: sep)` | the pieces of `s` between each `sep`, a `Text` or a `RegExp`: a `[Text]` |
-| `parts.joined(separator: sep)` | the Texts `parts` with `sep` between each two            |
+| `parts.joined(separator: sep)` | the Texts `parts` with `sep` between each two, or with nothing if it is left out |
 | `s.sliced(a, b)`            | the graphemes at `a ..< b`, as `s[a ..< b]`              |
 
 - The names are JavaScript's, in the past tense, since each gives a new

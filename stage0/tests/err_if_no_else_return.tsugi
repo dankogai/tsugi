@@ -1,0 +1,4 @@
+let f(n:I64):I64 {
+  if n > 2 { n * 2 }
+}
+let main() { f(1) }

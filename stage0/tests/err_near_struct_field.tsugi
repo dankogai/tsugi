@@ -1,0 +1,2 @@
+struct Point { .xval:I64 }
+let main() { say(Point(xvla: 1)) }

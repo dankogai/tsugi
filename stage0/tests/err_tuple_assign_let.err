@@ -1,0 +1,1 @@
+err_tuple_assign_let.tsugi:4:7: error: cannot assign to `y`: declare it with `var`

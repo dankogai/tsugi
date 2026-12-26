@@ -108,6 +108,8 @@ The [documents](documents/) folder has the full story:
   [union](documents/union.md), [trait](documents/trait.md), with
   [the tree](documents/trait.md#the-trait-tree) of the traits that come
   with the language, and [module](documents/module.md)
+- [flow control](documents/flowcontrol.md): `if`, `match`, `for`, `while` and
+  what leaves them
 - [literals](documents/literals.md) and
   [operators](documents/operators.md): every one, by example
 - [top level](documents/Toplevel.md): `say`, `sequence` and the other

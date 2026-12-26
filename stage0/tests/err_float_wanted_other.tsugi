@@ -1,0 +1,5 @@
+let main() {
+  let n = 3
+  let t = 2.5
+  say(n * 1.5)
+}

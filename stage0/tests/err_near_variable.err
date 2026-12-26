@@ -1,0 +1,1 @@
+err_near_variable.tsugi:3:7: error: unknown variable `cuont`; did you mean `count`?

@@ -1,0 +1,1 @@
+err_near_struct_field.tsugi:2:30: error: `Point` has no field `xvla`; did you mean `xval`?

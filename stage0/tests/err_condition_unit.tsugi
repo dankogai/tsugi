@@ -1,0 +1,1 @@
+let main() { if let a = [1].first, let _ = say(1) { say(a) } }

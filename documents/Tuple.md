@@ -81,7 +81,8 @@ let main() {
   them is exported.
 - `(a, b) = t` assigns each member to what stands in its place. The right
   side is worked out whole before anything is assigned, so
-  `(x, y) = (y, x)` swaps `x` and `y`.
+  `(x, y) = (y, x)` swaps `x` and `y`. A number written there is of the type
+  of what it is assigned to: `(xs[0], y) = (4, 5)` where `xs` is a `[U8]`.
 - `for (a, b) in xs` takes each tuple of an array apart.
 - `{ ((a, b)) in a + b }` takes apart the tuple that a closure
   [is given](Function.md#a-parameter-taken-apart).

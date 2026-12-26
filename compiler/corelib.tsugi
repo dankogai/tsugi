@@ -3311,6 +3311,10 @@ let log1p<F:FloatingPoint>(x:F):F { F::log1p(x) }
 let log2<F:FloatingPoint>(x:F):F { F::log2(x) }
 let max<F:FloatingPoint>(x:F, y:F):F { x.max(y) }
 let min<F:FloatingPoint>(x:F, y:F):F { x.min(y) }
+// What `max(x, y)` and `min(x, y)` are of anything else that has an order:
+// the first, where neither comes before the other.
+let greater<T:Comparable>(x:T, y:T):T { if x < y { y } else { x } }
+let lesser<T:Comparable>(x:T, y:T):T { if y < x { y } else { x } }
 let pow<Z:ElementaryFunctions>(x:Z, y:Z):Z { Z::pow(x, y) }
 let round<F:FloatingPoint>(x:F):F { x.round() }
 let sign<F:FloatingPoint>(x:F):F { F::sign(x) }
@@ -6217,6 +6221,33 @@ extend Sequence<Element:Comparable> {
 // in place of walking it, and so are quicker.
 extend Array<T:Joinable> {
   let .joined(separator:T):T { separator.between(self) }
+}
+
+// `xs.flatMap(f)` where `f` makes arrays, which are walked by counting too;
+// and where it makes optionals, of which those that are `nil` are left out.
+let flatMapArrays<T, U>(xs:[T], f:(T):[U]):[U] {
+  var out:[U] = []
+  for x in xs {
+    let ys = f(x)
+    for y in ys { out.push(y) }
+  }
+  out
+}
+let flatMapSome<T, U>(xs:[T], f:(T):U?):[U] {
+  var out:[U] = []
+  for x in xs { if let y = f(x) { out.push(y) } }
+  out
+}
+let flatMapSomeOf<T, U, S:Sequence<T>>(xs:S, f:(T):U?):[U] {
+  var out:[U] = []
+  let it = xs.iterator()
+  while true {
+    match it.next() {
+      .some(x) => { if let y = f(x) { out.push(y) } }
+      nil => break,
+    }
+  }
+  out
 }
 
 // And these, which every sequence has, are its own for the same reason.
@@ -9759,7 +9790,10 @@ let stringFrom<S:Sequence<Grapheme>>(xs:S):Text {
 }
 
 // `xs.joined(separator: t)` of a sequence of graphemes, which is a Text.
-let graphemesJoined<S:Sequence<Grapheme>>(xs:S, separator:Text):Text {
+let graphemesJoined<S:Sequence<Grapheme>>(
+  xs:S,
+  separator:Text = Text { _bytes: \'\' },
+):Text {
   xs.toArray().map({ c in c.string }).joined(separator: separator)
 }
 

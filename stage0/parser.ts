@@ -193,6 +193,10 @@ const FOREIGN: Record<string, string> = {
     "`struct Name { .field:T }`",
   interface: NO_TRAIT,
   protocol: NO_TRAIT,
+  guard: "`if let x = y { ... }` goes on where there is a value, and " +
+    "`if !cond { return }` leaves",
+  where: "a `for` over some of `xs` is `for x in xs.filter { ... }`, or " +
+    "has an `if` in it",
   const: "`let name = value` declares what does not change, and `var` " +
     "what does",
   mut: "`var name = value` declares what changes",
@@ -539,7 +543,7 @@ export function parse(
     if (t.k === "op" && t.text.startsWith("/*")) {
       fail(t.pos, NO_BLOCK_COMMENT);
     }
-    if (["and", "or", "catch"].includes(t.text)) foreign(t);
+    if (["and", "or", "catch", "where"].includes(t.text)) foreign(t);
     if (t.k === "op" && t.text === "->") fail(t.pos, NO_ARROW);
     if (t.k === "kw" && t.text === "while" && i > 0 && closed()) {
       fail(t.pos, NO_DO);
@@ -2939,6 +2943,7 @@ export function parse(
         init: value,
         mut: false,
         arity: target.args.length,
+        to: target.args,
       },
     ];
     for (const [n, a] of target.args.entries()) {
@@ -3115,19 +3120,75 @@ export function parse(
     return toks[i - 2].text;
   }
 
-  // The `let pattern =` of `if let` and `while let`, if one is next. A bare
-  // name stands for `.some(name)`, as in Swift, and so does a bare `_`,
-  // which asks only whether a value is there. With `var` for `let`, each
-  // name the pattern binds is a `var`.
-  function letPattern(): Pattern | undefined {
-    if (!at("kw", "let") && !at("kw", "var")) return undefined;
-    const mut = toks[i++].text === "var";
-    let pat = pattern();
-    if (mut) varPattern(pat);
-    if (pat.k === "bind" || pat.k === "wild") pat = some(pat);
-    op("=");
-    return pat;
+  // What an `if` or a `while` asks: conditions with commas between them,
+  // each of which must hold, and is asked if those before it do. One is a
+  // Bool, or `let pattern = value`, whose names the rest may use.
+  type Asked = { comma: Pos; pat?: Pattern; e: Expr };
+  function conditions(): Asked[] {
+    const all: Asked[] = [];
+    do all.push(condition()); while (accept(","));
+    return all;
   }
+  // One of them. In `let pattern = value` a bare name stands for
+  // `.some(name)`, as in Swift, and so does a bare `_`, which asks only
+  // whether a value is there; and `let x` alone is `let x = x`. With `var`
+  // for `let`, each name the pattern binds is a `var`.
+  function condition(): Asked {
+    const comma = toks[i - 1].pos;
+    if (toks[i - 1].text === "," && at("op", "{")) {
+      fail(toks[i].pos, "expected a condition after `,`, found `{`");
+    }
+    if (!at("kw", "let") && !at("kw", "var")) return { comma, e: plain() };
+    const mut = toks[i++].text === "var";
+    const pat = pattern();
+    if (mut) varPattern(pat);
+    const { pos } = pat;
+    if (pat.k === "bind" && (at("op", "{") || at("op", ","))) {
+      return { comma, pat: some(pat), e: { k: "var", pos, name: pat.name } };
+    }
+    op("=");
+    const whole = pat.k === "bind" || pat.k === "wild" ? some(pat) : pat;
+    return { comma, pat: whole, e: plain() };
+  }
+  // All of `asked`, as one expression.
+  function every(asked: Asked[]): Expr | undefined {
+    let all: Expr | undefined = undefined;
+    for (const { comma, pat, e } of asked) {
+      const r: Expr = pat === undefined
+        ? e
+        : { k: "fits", pos: pat.pos, pat, e };
+      all = all === undefined
+        ? r
+        : { k: "binary", pos: comma, op: "&&", l: all, r };
+    }
+    return all;
+  }
+  // The `match` of what `asked`, which has a `let`, asks, with `body` for
+  // when all of it holds and `other` for when not.
+  function matchOf(
+    pos: Pos,
+    asked: Asked[],
+    body: Expr,
+    other: Expr,
+    quiet: boolean,
+  ): Expr {
+    // A Bool before the first `let` is matched with `true`.
+    const first = asked.findIndex((a) => a.pat !== undefined);
+    const from = first === 0 ? 1 : first;
+    const scrut = first === 0 ? asked[0].e : every(asked.slice(0, first))!;
+    const pat: Pattern = first === 0
+      ? asked[0].pat!
+      : { k: "bool", pos: scrut.pos, value: true };
+    const guard = every(asked.slice(from));
+    return {
+      k: "match",
+      pos,
+      scrut,
+      arms: [{ pat, guard, body }, { pat: { k: "wild", pos }, body: other }],
+      quiet,
+    };
+  }
+
   function some(p: Pattern): Pattern {
     return { k: "ctor", pos: p.pos, name: "some", args: [p], std: true };
   }
@@ -3931,48 +3992,31 @@ export function parse(
     if (at("kw", "if")) {
       i++;
       // `if let pattern = value { } else { }` is a `match` with two arms.
-      const pat = letPattern();
-      const cond = plain();
+      const asked = conditions();
       const then = block();
       let els: Expr | undefined = undefined;
       if (at("kw", "else")) {
         i++;
         els = at("kw", "if") ? primary() : block();
       }
-      if (pat !== undefined) {
+      if (asked.some((a) => a.pat !== undefined)) {
         const none: Expr = { k: "block", pos, stmts: [] };
-        return {
-          k: "match",
-          pos,
-          scrut: cond,
-          arms: [
-            { pat, body: then },
-            { pat: { k: "wild", pos }, body: els ?? none },
-          ],
-          quiet: els === undefined,
-        };
+        return matchOf(pos, asked, then, els ?? none, els === undefined);
       }
-      return { k: "if", pos, cond, then, else: els };
+      return { k: "if", pos, cond: every(asked)!, then, else: els };
     }
     if (at("kw", "while")) {
       i++;
       // `while let pattern = value { }` goes round for as long as the
       // value fits, as
       // `while true { match value { pattern => { }, _ => break } }` does.
-      const pat = letPattern();
-      const cond = plain();
+      const asked = conditions();
       const body = block();
-      if (pat === undefined) return { k: "while", pos, cond, body, label };
-      const each: Expr = {
-        k: "match",
-        pos,
-        scrut: cond,
-        arms: [{ pat, body }, {
-          pat: { k: "wild", pos },
-          body: { k: "break", pos, label },
-        }],
-        quiet: true,
-      };
+      if (!asked.some((a) => a.pat !== undefined)) {
+        return { k: "while", pos, cond: every(asked)!, body, label };
+      }
+      const over: Expr = { k: "break", pos, label };
+      const each = matchOf(pos, asked, body, over, true);
       return {
         k: "while",
         pos,

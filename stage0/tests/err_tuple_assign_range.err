@@ -1,0 +1,1 @@
+err_tuple_assign_range.tsugi:4:17: error: integer literal is out of range for UInt8

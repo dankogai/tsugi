@@ -1,0 +1,11 @@
+let main() {
+  say(['a', 'b'].joined(), [Text('a'), Text('b')].joined())
+  say([[1], [2, 3]].joined())
+  say(Text('abc').joined(), Text('abc').graphemes.joined())
+  say([Text('abc'), Text('de')].map { $0.uppercased() }.joined())
+  say(['x', 'y'].lazy.map { $0 ++ '!' }.joined())
+  say(['a', 'b'].joined(separator: '-'))
+  let e:[Bytes] = []
+  say(e.joined().count)
+  say(Set(...['q']).joined())
+}

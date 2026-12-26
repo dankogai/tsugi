@@ -1,1 +1,1 @@
-err_module/util.tsugi:5:5: error: `util.Wrap` has no field `valu`
+err_module/util.tsugi:5:5: error: `util.Wrap` has no field `valu`; did you mean `value`?

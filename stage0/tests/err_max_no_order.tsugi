@@ -1,0 +1,2 @@
+struct V { .w:I64 }
+let main() { say(max(V(w: 1), V(w: 2)).w) }

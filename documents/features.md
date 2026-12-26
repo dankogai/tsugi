@@ -383,7 +383,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   in when no `break` leaves it;
   `break` and `continue`, which can name the loop they mean:
   `outer: for ... { ... break outer ... }`
-- `return` and `return value`, which leave the innermost function
+- `return` and `return value`, which leave the innermost function; for all of
+  these see [flowcontrol.md](flowcontrol.md)
 - functions are values declared with `let`, as everything else is:
   `let add(a:I64, b:I64):I64 { a + b }`, which is
   `let add:(I64, I64):I64 = { a, b in a + b }` written the short way;
@@ -450,6 +451,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - sequences: arrays, maps, sets and `Bytes` are `Sequence`s, and so is any type
   with `iterator()`. Every one has `map`, `filter`, `reduce` and
   `flatMap`: `xs.filter { $0 > 1 }.map { $0 * 2 }`,
+  `lines.flatMap { I64::parse($0) }` without the `nil`s,
   `m.reduce(0) { sum, each in sum + each.value }`, and
   `xs.reduce(into: 0) { (var sum, x) in sum += x }` where the function
   changes what it is given. `s.iterator()` is one
@@ -528,7 +530,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `.call(args: [], name: "f")`, and matched by name: `.call(name: f)` looks
   at one field and no other
 - `if let x = m[k] { ... } else { ... }` for a value that may be missing
-  (any pattern works: `if let .box(w, h) = s`),
+  (any pattern works: `if let .box(w, h) = s`; so do more conditions,
+  `if let a = x, let b = y, a < b`, and `if let x` where `x` is the name),
   `while let line = readLine() { ... }` for as long as there is one, and
   `m[k] ?? 0` for a default
 - `a?.b.c()`, which asks for more of what may be missing and is `nil` if it

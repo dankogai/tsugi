@@ -1,0 +1,5 @@
+let main() {
+  let n = [3].first
+  guard let m = n else { return }
+  say(m)
+}

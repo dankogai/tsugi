@@ -232,6 +232,8 @@ export type Info = {
   traits: Map<string, TraitInfo>;
   // `typealias Textable = Textable`: the trait each other name is of.
   traitAliases: Map<string, string>;
+  // Every trait declared, which is known before what each one asks for.
+  traitNames: Set<string>;
   impls: Map<string, ImplInfo>;
   // The traits each type implements, by the type's head, in order.
   conforms: Map<string, string[]>;
@@ -368,6 +370,7 @@ const RANGE = "core.Range";
 // The functions of core.tsugi that write values out, each of which takes
 // one value or several.
 const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
+const NO_ELSE = "this `if` has no `else`, so it gives no value";
 const NO_RANGE = "a range is of integers, `Byte`s or `Grapheme`s, not of ";
 const STRING = "core.Text";
 const GRAPHEME = "core.Grapheme";
@@ -668,7 +671,11 @@ function arranged(
       named = true;
       const at = names.indexOf(label, skip);
       if (at < 0) {
-        fail(arg.pos, "`" + shown + "` has no parameter `" + label + "`");
+        fail(
+          arg.pos,
+          "`" + shown + "` has no parameter `" + label + "`" +
+            near(label, names.slice(skip)),
+        );
       }
       if (slots[at] !== undefined) {
         fail(arg.pos, "`" + label + "` is given twice");
@@ -1331,7 +1338,8 @@ function notTrait(
   name: string,
   pos: Pos,
 ) {
-  const trait = (n: string) => info.traits.has(n) || info.traitAliases.has(n);
+  const trait = (n: string) =>
+    info.traitNames.has(n) || info.traitAliases.has(n);
   const full = standard(info, mod, q, name, pos, trait);
   if (trait(full)) {
     fail(
@@ -1657,11 +1665,53 @@ const TYPES_KNOWN_AS: Record<string, string> = {
   Optional: "T?",
   Maybe: "T?",
 };
-function unknownType(pos: Pos, name: string): never {
+function unknownType(
+  info: Info,
+  mod: Module,
+  pos: Pos,
+  name: string,
+): never {
   const now = Object.hasOwn(TYPES_KNOWN_AS, name)
     ? "; it is `" + TYPES_KNOWN_AS[name] + "`"
-    : "";
+    : nearType(info, mod, name);
   return fail(pos, "unknown type `" + name + "`" + now);
+}
+// The types that every file has and that a slip may be meant for.
+const STANDARD_TYPES = [
+  "Any",
+  "Array",
+  "BigInt",
+  "Bool",
+  "Byte",
+  "Bytes",
+  "Complex",
+  "Date",
+  "Dict",
+  "Duration",
+  "Float32",
+  "Float64",
+  "Grapheme",
+  "Int64",
+  "Iterator",
+  "JSON",
+  "Option",
+  "Promise",
+  "Random",
+  "Range",
+  "RegExp",
+  "Result",
+  "SION",
+  "Set",
+  "Text",
+];
+// The same of a type: one of this file's, or one of those.
+function nearType(info: Info, mod: Module, name: string): string {
+  const all = [...STANDARD_TYPES];
+  for (const full of [...info.adts.keys(), ...info.aliases.keys()]) {
+    const short = full.slice(full.lastIndexOf(".") + 1);
+    if (full === bare(mod, short)) all.push(short);
+  }
+  return near(name, all);
 }
 function knownAs(name: string): string {
   if (name === "defer") {
@@ -1670,6 +1720,32 @@ function knownAs(name: string): string {
   return Object.hasOwn(VALUES_KNOWN_AS, name)
     ? "; it is `" + VALUES_KNOWN_AS[name] + "`"
     : "";
+}
+// Whether `a` is `b` but for one slip: a letter more, a letter less, another
+// letter, or two side by side in the other order.
+function slip(a: string, b: string): boolean {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let j = a.length;
+  let k = b.length;
+  while (j > i && k > i && a[j - 1] === b[k - 1]) {
+    j--;
+    k--;
+  }
+  const m = j - i;
+  const n = k - i;
+  // Of three letters, another one makes another word.
+  return m + n === 1 || m === 1 && n === 1 && a.length > 3 ||
+    m === 2 && n === 2 && a[i] === b[i + 1] && a[i + 1] === b[i];
+}
+// What a message says after that there is no `name`, if one of `all` is
+// nearly that.
+function near(name: string, all: Iterable<string>): string {
+  if (name.length < 3) return "";
+  const found = [...all].filter((n) =>
+    n.length > 2 && /^[A-Za-z][A-Za-z0-9]*$/.test(n) && slip(name, n)
+  );
+  return found.length === 0 ? "" : "; did you mean `" + found.sort()[0] + "`?";
 }
 function renamed(m: string, has: (now: string) => boolean): string {
   if (m === "forEach" && has("map")) {
@@ -2168,7 +2244,7 @@ function resolveType(
     const adt = info.adts.get(full);
     if (adt === undefined) {
       notTrait(info, mod, t.mod, t.name, t.pos);
-      unknownType(t.pos, t.name);
+      unknownType(info, mod, t.pos, t.name);
     }
     arity = adt.params.length;
     const args = t.args.map((a) => resolveType(info, mod, tparams, a));
@@ -2231,6 +2307,7 @@ export function check(program: Program): Info {
     globals: new Map(),
     traits: new Map(),
     traitAliases: new Map(),
+    traitNames: new Set(program.traits.map((d) => d.name)),
     impls: new Map(),
     conforms: new Map(),
     local: new Map(),
@@ -3849,7 +3926,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         ? "is neither a Text nor a RegExp"
         : trait === "core.Strideable" && isNamed(t, GRAPHEME)
         ? "has no next one: a range of them is asked `has(c)`, and not walked"
-        : "does not implement `" + shown + "`";
+        : "does not implement `" + shown + "`" +
+          (isInteger(t) &&
+              ["core.FloatingPoint", "core.ElementaryFunctions"].includes(trait)
+            ? ": `F64(...)` makes a Float64 of it"
+            : "");
       fail(
         pos,
         "`" + showType(t) + "` " + lacks +
@@ -4328,6 +4409,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return true;
   }
 
+  // Whether `p` is `xs[a ..< b]`, of an array or Bytes.
+  function isSlice(p: Expr & { k: "call" }): boolean {
+    return p.direct === "core.arraySlice" || p.direct === "core.bytesSlice";
+  }
+
   // Has `p`, the call that reads a property or a subscript, changed so. What
   // is changed in it is changed as `how` says.
   function trip(
@@ -4355,7 +4441,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       if (inPlace()) return;
     } else {
       const base = p.args[0];
-      const sub = name.startsWith("[");
+      const sub = name.startsWith("[") || isSlice(p);
       // That a subscript has none is said as its element is put back.
       if (!sub && onValue(opened(base.ty!), name + "=") === undefined) {
         noSet(namePos, name, instead);
@@ -4592,8 +4678,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // A value that a call or a literal gives is a new one, which
         // nothing else holds: changing it would change nothing.
         if (made) return;
-        // What a property gives is changed, and given to its `set`.
-        if (root.k === "call" && root.reads) return trip(root, how, instead);
+        // What a property gives is changed, and given to its `set`; and so
+        // is a slice, which is then put in its place.
+        if (root.k === "call" && (root.reads || isSlice(root))) {
+          return trip(root, how, instead);
+        }
         fail(e.pos, "this is a value that nothing holds, " + how + instead);
       }
       if (info.globals.get(g)!.mut) return;
@@ -4769,6 +4858,150 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return { ...p, e: place(p.e) };
     }
     return p;
+  }
+
+  // Whether `name` is core.tsugi's `m` of an array or of any sequence, and
+  // not what an optional or a type of a program has by that name.
+  function ofSequences(name: string, m: string): boolean {
+    return ["Array::", "core.Array::", "core.Sequence::"].some((of) =>
+      name === of + m
+    );
+  }
+
+  // What `joined()` of a `t` puts between each two parts: an empty one of
+  // them, if they are Text, Bytes or arrays.
+  function nothingOf(t: Type, pos: Pos): Expr | undefined {
+    if (t.k === "param") return undefined;
+    const of = traitArgsOf(SEQUENCES, t);
+    if (of === undefined) return undefined;
+    const part = opened(of[0]);
+    const empty: Expr = { k: "str", pos, value: "" };
+    if (isBytes(part)) return empty;
+    if (part.k === "array") return { k: "array", pos, elems: [] };
+    if (!isNamed(part, STRING)) return undefined;
+    const callee: Expr = { k: "var", pos, name: "core.stringLiteral" };
+    return { k: "call", pos, callee, args: [empty] };
+  }
+
+  // Has `e`, `xs.flatMap(f)` with its arguments checked, be core.tsugi's own
+  // for what `f` makes: optionals, which are no sequence, or arrays, which
+  // are walked quicker as such. It gives a `ret`.
+  function flattened(e: Expr & { k: "call" }, targs: Type[], ret: Type) {
+    const made = opened(targs[targs.length - 1]);
+    const on = opened(expr(e.args[0]));
+    const some = isNamed(made, "core.Option");
+    if (
+      !some && made.k !== "meta" && traitArgsOf(SEQUENCES, made) === undefined
+    ) {
+      fail(
+        e.args[1].pos,
+        "`flatMap` takes a function that gives a sequence or an optional, " +
+          "and this gives " + showType(made),
+      );
+    }
+    if (!some && (made.k !== "array" || on.k !== "array")) return;
+    const name = !some
+      ? "flatMapArrays"
+      : on.k === "array"
+      ? "flatMapSome"
+      : "flatMapSomeOf";
+    const env = instead(e, targs[targs.length - 1], "core." + name);
+    unify(subst(info.fns.get(e.direct!)!.ret, env), ret);
+    improve();
+  }
+
+  // `core.max` or `core.min`, or of what is no float core.tsugi's own.
+  function ofOrder(name: string, ty: Type): string {
+    const t = opened(ty);
+    if (t.k === "meta" || traitArgsOf("core.FloatingPoint", t) !== undefined) {
+      return name;
+    }
+    return name === "core.max" ? "core.greater" : "core.lesser";
+  }
+
+  // Has `e`, a call whose arguments are checked, be of core.tsugi's `name`,
+  // which takes the same: what was asked of its type argument `was` no
+  // longer is.
+  function instead(
+    e: Expr & { k: "call" },
+    was: Type,
+    name: string,
+  ): Map<string, Type> {
+    duties.splice(0, duties.length, ...duties.filter((d) => d.ty !== was));
+    e.direct = name;
+    const f = info.fns.get(name)!;
+    e.targs = instantiate(f, e.pos);
+    const env = bind(f.tparams, e.targs);
+    f.params.forEach((t, i) => unify(subst(t, env), expr(e.args[i])));
+    return env;
+  }
+
+  // Fails if `e`, the block of an `if` at `pos` that has no `else`, ends in
+  // a value, where one is wanted of the `if`.
+  function valued(pos: Pos, e: Expr) {
+    if (IDLE.includes(last(e).k)) {
+      fail(pos, NO_ELSE);
+    }
+  }
+
+  // What `e` ends in, if it is a block, or else itself.
+  function last(e: Expr): Expr {
+    return e.k === "block" && e.tail !== undefined ? last(e.tail) : e;
+  }
+
+  // Looks at each number, array, map, closure and `nil` written out in the
+  // tuple `value`, which is to be assigned to the `targets`, as what is of the
+  // type of its target: `(bs[0], n) = (4, 5)`.
+  function eachTo(targets: Expr[], value: Expr) {
+    if (value.k !== "ctor" || !value.std || !value.name.startsWith("Tuple")) {
+      return;
+    }
+    if (value.args.length !== targets.length) return;
+    for (const [n, to] of targets.entries()) {
+      const v = value.args[n];
+      if (to.k === "ctor") {
+        eachTo(to.args, v);
+        continue;
+      }
+      const number = numeral(v);
+      const none = bareNil(v);
+      if (!number && !none && !["array", "map", "lambda"].includes(v.k)) {
+        continue;
+      }
+      const of = targetType(to);
+      if (of === undefined) continue;
+      if (none) {
+        // What takes a key out of a map is an optional too.
+        const o = opened(of);
+        const option = o.k === "adt" && o.name === "core.Option";
+        if (option || to.k === "index") {
+          expr(v, option ? o : { k: "adt", name: "core.Option", args: [o] });
+        }
+        continue;
+      }
+      const t = stripped(of);
+      const fits = number
+        ? ["int", "sized", "float", "float32"].includes(t.k)
+        : v.k === "array"
+        ? t.k === "array"
+        : v.k === "map"
+        ? t.k === "adt" && t.name === "core.Dict"
+        : t.k === "fn";
+      if (fits) expr(v, t);
+    }
+  }
+
+  // The type of what `to` is, a variable, a field or an element, that is
+  // assigned to, if that is easily told.
+  function targetType(to: Expr): Type | undefined {
+    if (to.k === "var" && to.name !== "_" || to.k === "field") {
+      return expr(place(to));
+    }
+    if (to.k !== "index" || to.i.k === "binary") return undefined;
+    if (!["var", "field", "index"].includes(to.e.k)) return undefined;
+    const on = opened(expr(place(to.e)));
+    if (on.k === "array") return on.elem;
+    return on.k === "adt" && on.name === "core.Dict" ? on.args[1] : undefined;
   }
 
   // `Type::[K]=(var value, i, v)`: the `set` of a subscript, which is
@@ -6548,9 +6781,29 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       fail(
         e.pos,
         what + " must be " + showType(want) + ", found " + showType(found) +
-          also + takingApart(e, want),
+          also + takingApart(e, want) + asFloat(e, want, found),
       );
     }
+  }
+
+  // What a message says where a float is wanted, a `want`, and `e` is an
+  // integer, a `got`.
+  function asFloat(e: Expr, want: Type, got: Type): string {
+    const t = stripped(want);
+    if (!["float", "float32"].includes(t.k) || !isInteger(opened(got))) {
+      return "";
+    }
+    if (e.k === "int" && /^[0-9]+$/.test(e.text)) {
+      return "; write `" + e.text + ".0`";
+    }
+    const given = e.k === "var" && /^[a-z]/.test(e.name) ? e.name : "...";
+    return "; `" + (t.k === "float" ? "F64" : "F32") + "(" + given +
+      ")` makes a " + showType(t) + " of it";
+  }
+
+  // The same where `e` is on the other side of what the message is of.
+  function otherFloat(e: Expr, want: Type, got: Type): string {
+    return asFloat(e, want, got).replace(/ of it$/, " of the other");
   }
 
   // What a message says of a closure of several values where one of a tuple
@@ -6678,9 +6931,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       });
     }
     if (!unify(got, whole)) {
+      // Of `n * 1.5` it is the `n` that a float could be made of.
+      const a = prior[prior.length - 1];
+      // There is no range of floats.
+      const other = what === "end of the range" ? "" : otherFloat(a, tb, t);
       fail(
         b.pos,
-        what + " must be " + showType(t) + ", found " + showType(tb),
+        what + " must be " + showType(t) + ", found " + showType(tb) +
+          asFloat(b, t, tb) + other,
       );
     }
     return [whole, tb];
@@ -7206,7 +7464,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         pos,
         t.k === "fn"
           ? "a value of type " + showType(t) + " has no fields" + also
-          : "`" + showType(t) + "` has no field `" + name + "`" + also,
+          : "`" + showType(t) + "` has no field `" + name + "`" +
+            (also || nearMember(t, name)),
       );
     }
     const f = adt.fields.find((d) => d.name === name);
@@ -7215,7 +7474,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       fail(pos, "`" + showType(t) + "` has no member `" + shown + "`");
     }
     if (f === undefined) {
-      fail(pos, "`" + showType(t) + "` has no field `" + name + "`" + also);
+      fail(
+        pos,
+        "`" + showType(t) + "` has no field `" + name + "`" +
+          (also || nearMember(t, name)),
+      );
     }
     return subst(f.ty, bind(adt.params, t.args));
   }
@@ -7280,8 +7543,48 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       !info.fns.has(bare(mod, base.name)) &&
       !info.globals.has(ownGlobal(base.name))
     ) {
-      fail(base.pos, "unknown variable or module `" + base.name + "`");
+      fail(
+        base.pos,
+        "unknown variable or module `" + base.name + "`" +
+          nearValue(base.name),
+      );
     }
+  }
+
+  // What a message says after that there is no variable or function `name`.
+  function nearValue(name: string): string {
+    const all: string[] = [...STANDARD_FNS, ...STANDARD_GLOBALS];
+    for (const s of scopes) all.push(...s.vars.keys());
+    for (const full of [...info.fns.keys(), ...info.globals.keys()]) {
+      const short = full.slice(full.lastIndexOf(".") + 1);
+      if (full === bare(mod, short)) all.push(short);
+    }
+    return near(name, all);
+  }
+  // The same of a field or a function `m` of a value of type `t`.
+  function nearMember(t: Type, m: string): string {
+    const head = typeHead(t);
+    const all = [...info.fns.keys()].map((full) =>
+      full.slice(full.lastIndexOf(":") + 1)
+    ).filter((n) => slip(m, n)).filter((n) => {
+      const full = fnOf(info, head, n) ?? inherited(info, head, n);
+      return full !== undefined && info.fns.get(full)!.self === true;
+    });
+    if (t.k === "array") all.push(COUNT, ...BUILTIN_METHODS);
+    const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
+    for (const f of adt?.fields ?? []) all.push(f.name);
+    return near(m, all);
+  }
+  // And of what the type of the head `head` itself has.
+  function nearStatic(head: string | undefined, m: string): string {
+    const all = [...info.fns.keys(), ...info.globals.keys()].map((full) =>
+      full.slice(full.lastIndexOf(":") + 1)
+    ).filter((n) => slip(m, n)).filter((n) => {
+      const full = fnOf(info, head, n) ?? inherited(info, head, n);
+      return info.globals.has(head + "::" + n) ||
+        full !== undefined && !info.fns.get(full)!.self;
+    });
+    return near(m, all);
   }
 
   // The function meant by `.m` after a value of type `t`: one that the
@@ -7335,7 +7638,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               hasMember(t, n) || head !== undefined &&
                 (fnOf(info, head, n) !== undefined ||
                   inherited(info, head, n) !== undefined)) ||
-              unready(t, (u) => hasMember(u, m))),
+              unready(t, (u) => hasMember(u, m)) || nearMember(t, m)),
       );
     }
     if (!f.self) {
@@ -7616,7 +7919,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         owner = subst(meant, bind(alias.params, alias.params.map(fresh)));
       } else if (!info.adts.has(head)) {
         notTrait(info, mod, e.mod, e.tyName, e.pos);
-        unknownType(e.pos, e.tyName);
+        unknownType(info, mod, e.pos, e.tyName);
       } else {
         self = {
           k: "adt",
@@ -7644,7 +7947,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     ) {
       ofValue(e);
     }
-    return fail(e.namePos, "`" + e.tyName + "` has no `" + e.name + "`");
+    return fail(
+      e.namePos,
+      "`" + e.tyName + "` has no `" + e.name + "`" + nearStatic(head, e.name),
+    );
   }
 
   // The type that `e` is, if it is one written where a value is expected:
@@ -7838,7 +8144,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         fail(
           target.namePos,
           "`" + showType(of).replace(/<.*/, "") + "` has no choice `." + name +
-            "`",
+            "`" +
+            near(
+              name,
+              of.k === "adt"
+                ? info.adts.get(of.name)!.ctors.map((c) => c.short)
+                : [],
+            ),
         );
       }
     }
@@ -8310,11 +8622,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return useGlobal(g, e.name, e.pos).ty;
         }
         // Not a variable: a top-level function used as a value.
-        const full = own(e.name);
+        let full = own(e.name);
+        if (full === "core.max" || full === "core.min") {
+          const want = hint === undefined ? undefined : opened(hint);
+          if (want?.k === "fn" && want.params.length === 2) {
+            full = ofOrder(full, want.params[1]);
+          }
+        }
         const f = info.fns.get(full);
         if (f === undefined && e.name === "self") noSelf(e.pos);
         if (f === undefined) {
-          fail(e.pos, "unknown variable `" + e.name + "`" + knownAs(e.name));
+          fail(
+            e.pos,
+            "unknown variable `" + e.name + "`" +
+              (knownAs(e.name) || nearValue(e.name)),
+          );
         }
         const targs = instantiate(f, e.pos);
         e.fn = full;
@@ -8470,7 +8792,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const adt = info.adts.get(full);
         if (adt === undefined) {
           if (!e.std) notTrait(info, mod, e.mod, e.name, e.pos);
-          unknownType(e.pos, e.name);
+          unknownType(info, mod, e.pos, e.name);
         }
         const decl = adt.fields;
         if (decl === undefined) {
@@ -8496,7 +8818,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (f === undefined) {
             fail(
               init.pos,
-              "`" + e.name + "` has no field `" + init.name + "`",
+              "`" + e.name + "` has no field `" + init.name + "`" +
+                near(init.name, decl.map((d) => d.name)),
             );
           }
           if (seen.includes(init.name)) {
@@ -8787,6 +9110,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               }
             }
             name = method(t, callee.name, callee.namePos);
+            if (ofSequences(name, "joined") && e.args.length === 0) {
+              const none = nothingOf(t, callee.namePos);
+              if (none !== undefined) e.args = [none];
+            }
             if (isProperty(t, callee.name) && !e.reads) {
               isRead(callee, info.fns.get(name)!);
             }
@@ -8950,7 +9277,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const f = info.fns.get(name);
           if (f === undefined) {
             const shown = shownName(name);
-            fail(e.pos, "unknown function `" + shown + "`" + knownAs(shown));
+            fail(
+              e.pos,
+              "unknown function `" + shown + "`" +
+                (knownAs(shown) || nearValue(shown)),
+            );
           }
           const targs = instantiate(f, e.pos);
           if (self !== undefined) unify(targs[0], self);
@@ -9011,7 +9342,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           e.direct = name;
           e.targs = targs;
-          return subst(f.ret, env);
+          const ret = subst(f.ret, env);
+          if (ofSequences(name, "flatMap")) flattened(e, targs, ret);
+          if (name === "core.max" || name === "core.min") {
+            const made = ofOrder(name, targs[0]);
+            if (made !== name) instead(e, targs[0], made);
+          }
+          return ret;
         }
         // Anything else is a call through a function value.
         // A closure called where it is written has the types of what it is
@@ -9745,12 +10082,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             }
           }
           if (Object.hasOwn(TYPES_KNOWN_AS, e.name)) {
-            unknownType(e.pos, e.name);
+            unknownType(info, mod, e.pos, e.name);
           }
           fail(
             e.pos,
-            "unknown constructor `" + e.name +
-              "`: a choice of a union is written with a dot",
+            "unknown constructor `" + e.name + "`" +
+              (nearType(info, mod, e.name) ||
+                ": a choice of a union is written with a dot"),
           );
         }
         const shown = "." + e.name;
@@ -9778,7 +10116,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const given = e.labels ?? c.names.slice(0, e.args.length);
           for (const name of given) {
             if (!c.names.includes(name)) {
-              fail(e.pos, "`" + shown + "` has no field `" + name + "`");
+              fail(
+                e.pos,
+                "`" + shown + "` has no field `" + name + "`" +
+                  near(name, c.names),
+              );
             }
           }
           const ordered: Expr[] = [];
@@ -10431,7 +10773,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (!unify(r, l)) {
             fail(
               e.r.pos,
-              what + " must be " + showType(l) + ", found " + showType(r),
+              what + " must be " + showType(l) + ", found " + showType(r) +
+                asFloat(e.r, l, r),
             );
           }
           return l;
@@ -10464,7 +10807,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 (e.op === "+" ? joins(l) : ""),
             );
           }
-          expect(e.r, l, what);
+          expect(e.r, l, what, otherFloat(e.l, expr(e.r, l), l));
         }
         return integral(e, l);
       }
@@ -10477,6 +10820,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // Without an `else` there is no value to give when the condition
         // fails, so there is none at all.
         if (drop || e.else === undefined) {
+          if (!drop && hint?.k !== "unit") valued(e.pos, e.then);
           expr(e.then, undefined, true);
           if (e.else !== undefined) expr(e.else, undefined, true);
           return UNIT;
@@ -10499,6 +10843,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "match": {
         const lean = orElse(e.arms) ? optionalOf(e.scrut, hint) : undefined;
+        const holds = e.arms[0]?.pat;
+        if (
+          holds?.k === "bool" && holds.pos.line === e.scrut.pos.line &&
+          holds.pos.col === e.scrut.pos.col
+        ) {
+          // What comes before the first `let` of `if c, let x = y { }`.
+          expect(e.scrut, BOOL, "a condition");
+        }
         const scrut = expr(e.scrut, lean);
         if (e.arms.length === 0) fail(e.pos, "`match` has no arms");
         if (drop && maybe(e.arms[0].pat) && bareNil(e.arms[1].body)) {
@@ -10525,6 +10877,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           pattern(arm.pat, scrut, new Set());
           guarded(arm);
           if (drop || e.quiet) {
+            if (!drop && hint?.k !== "unit") valued(e.pos, arm.body);
             // An arm that is a bare expression is put in a block, which
             // can throw its value away.
             if (opened(expr(arm.body, undefined, true)).k !== "unit") {
@@ -10560,6 +10913,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         return result!;
       }
+      case "fits": {
+        const t = expr(e.e);
+        pattern(e.pat, t, new Set());
+        if (opened(t).k === "unit") {
+          fail(e.e.pos, "cannot match on a value of type ()");
+        }
+        return BOOL;
+      }
       case "block": {
         pushScope();
         for (const s of e.stmts) {
@@ -10573,7 +10934,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               fail(
                 s.init.pos,
                 "`" + s.name + "` is declared " + showType(g.ty) +
-                  " but initialized with " + showType(found),
+                  " but initialized with " + showType(found) +
+                  asFloat(s.init, g.ty, found),
               );
             }
             g.ready = true;
@@ -10590,6 +10952,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               naming(s.init, s.name);
             }
             settleDot(s.name, s.init);
+            if (s.to !== undefined) eachTo(s.to, s.init);
             const takes = s.mut ? undefined : takesOf(s.init);
             // What it is declared to be is what is wanted of its value.
             const [t, found] = s.ann === undefined
@@ -10625,7 +10988,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                     ? "the struct"
                     : "`" + s.name + "`") +
                     " is declared " + showType(want) +
-                    " but initialized with " + showType(found ?? t),
+                    " but initialized with " + showType(found ?? t) +
+                    asFloat(s.init, want, found ?? t),
                 );
               }
             }
@@ -11251,7 +11615,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         } else if (target.k === "var") {
           const b = lookup(target.name);
           if (b === undefined) {
-            fail(target.pos, "unknown variable `" + target.name + "`");
+            fail(
+              target.pos,
+              "unknown variable `" + target.name + "`" +
+                nearValue(target.name),
+            );
           }
           if (
             target.name === "self" && b.level === 0 && f.self && !e.moved
@@ -11779,7 +12147,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // The guard of `arm`, if it has one, once its pattern has been checked.
   function guarded(arm: Arm) {
-    if (arm.guard !== undefined) expect(arm.guard, BOOL, "the guard of an arm");
+    if (arm.guard === undefined) return;
+    const what = arm.own ? "the guard of an arm" : "a condition";
+    expect(arm.guard, BOOL, what);
   }
 
   // Fails unless the arms fit every value of `ty`, and names a value that
@@ -11997,8 +12367,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       fail(
         f.body.pos,
         "`" + f.short + "` is declared " + showType(sig.ret) +
-          " but initialized with " + showType(found ?? got),
+          " but initialized with " + showType(found ?? got) +
+          asFloat(f.body, sig.ret, found ?? got),
       );
+    }
+    const end = last(f.body);
+    if (
+      opened(found ?? got).k === "unit" &&
+      (end.k === "if" && end.else === undefined || end.k === "match" &&
+          end.quiet)
+    ) {
+      fail(end.pos, NO_ELSE);
     }
     fail(
       f.pos,
@@ -12006,7 +12385,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         ? "the default of `" + f.short.split("%default.")[1] + "` must be "
         : "`" + f.name + "` must return ") +
         showType(sig.ret) + ", found " +
-        showType(found ?? got),
+        showType(found ?? got) + asFloat(last(f.body), sig.ret, found ?? got),
     );
   }
 

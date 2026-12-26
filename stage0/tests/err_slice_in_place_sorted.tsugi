@@ -1,0 +1,4 @@
+let main() {
+  var xs = [3, 2, 1]
+  xs[0 ..< 2].sorted().sort()
+}

@@ -34,7 +34,7 @@ let main() {
 | `s.filter(keep)`     | `[Element]`   | the elements `keep` says `true` to, in order   |
 | `s.reduce(start, f)` | `A`           | `f(f(f(start, a), b), c)` for `a`, `b`, `c`    |
 | `s.reduce(into: start, f)` | `A`     | `start` after `f` has changed it for each element |
-| `s.flatMap(f)`       | `[U]`         | the elements of every sequence `f` makes       |
+| `s.flatMap(f)`       | `[U]`         | the elements of every sequence `f` makes, or what is in every optional |
 | `s.prefix(n)`        | `[Element]`   | the first `n` elements, or all if fewer        |
 | `s.prefix(while: keep)` | `[Element]` | the elements before the first that `keep` says `false` to |
 | `s.first`            | `Element?`    | the first element, `nil` if there is none      |
@@ -83,7 +83,9 @@ let main() {
   and `some` of none `false`. Each stops at the first element that
   settles it.
 - `f` in `flatMap` may make any sequence: an array, a set, another
-  sequence of your own.
+  sequence of your own. It may also give a `U?`, and what is `nil` is then
+  left out: `["1", "x", "3"].flatMap { I64::parse($0) }` is `[1, 3]`, and
+  `xs.flatMap { $0 }` the values of a `[T?]`. Swift calls that `compactMap`.
 - They are written once, for the trait, in an
   [extension of it](trait.md#extending-a-trait): a type only has to give
   `iterator`.
@@ -159,6 +161,7 @@ value that is not used is an error:
 | `s.min` `s.max`         |                     | the least and the greatest element, or `nil` |
 | `s.min(by: f)` `s.max(by: f)` |               | the same in the order `f` says  |
 | `parts.joined(separator: sep)` |              | `parts` with `sep` between each two |
+| `parts.joined()`        |                     | `parts` one after another       |
 | `s.splitted(separator: sep)` |                | the pieces between each `sep`   |
 
 - Of `Bytes`, a `[Byte]`, they give `Bytes`. A `Text` is no array, and has
@@ -181,7 +184,9 @@ value that is not used is an error:
 - `joined` is of any sequence whose elements are
   [`Joinable`](#joinable), `Bytes`, `Text`s or arrays: an array of
   them, a set, a lazy sequence. It gives one of the same kind as the
-  elements.
+  elements. Without a `sep` there is nothing between them:
+  `["a", "b"].joined()` is `"ab"`. That is of `Bytes`, `Text`s, graphemes
+  and arrays; of a type of your own, say what is between.
 - `splitted` is of `Bytes` and of a `Text`, where `sep` is a piece of
   text, and of any other sequence whose elements are `Equatable`, where
   `sep` is one element and the pieces are arrays. There is always one
@@ -438,7 +443,7 @@ let main() {
 ## `for`
 
 `for` goes over any sequence. `break`, `continue` and the names of loops
-work as in any other loop.
+work as in [any other loop](flowcontrol.md#for).
 
 ```typescript
 struct Countdown { .from:I64 }

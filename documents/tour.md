@@ -371,7 +371,8 @@ let main() {
 
 `while` repeats for as long as a condition holds. `break` leaves a loop and
 `continue` goes on to its next turn; a loop can be given a name, and then
-either can say which loop is meant.
+either can say which loop is meant. [flowcontrol.md](flowcontrol.md) has all of
+this in one place.
 
 ```typescript
 let main() {
@@ -1559,7 +1560,8 @@ let main() {
 
 `if let` takes any pattern, `if let .rect(w, h) = shape { ... }`; a bare
 name is short for `.some(name)`, and a bare `_` for `.some(_)`, which asks
-only whether a value is there.
+only whether a value is there. More conditions may follow, each after a comma,
+and all have to hold: `if let a = ages["ann"], a > 30 { ... }`.
 
 A function of your own gives an optional the same way: it returns the value,
 or `nil`. A variable is made one by its type, or by a `?` after its name,
@@ -2040,6 +2042,8 @@ and `export`.
   `typealias`; [Function.md](Function.md), [struct.md](struct.md),
   [union.md](union.md) and [trait.md](trait.md) go through what a program
   declares.
+- [flowcontrol.md](flowcontrol.md) goes through `if`, `match`, `for`, `while`
+  and what leaves them.
 - [literals.md](literals.md) and [operators.md](operators.md) list every
   literal and operator.
 - [TODO.md](../TODO.md) lists what tsugi does not have yet.

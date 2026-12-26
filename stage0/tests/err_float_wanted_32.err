@@ -1,0 +1,1 @@
+err_float_wanted_32.tsugi:3:17: error: `t` is declared Float32 but initialized with Int64; `F32(...)` makes a Float32 of it

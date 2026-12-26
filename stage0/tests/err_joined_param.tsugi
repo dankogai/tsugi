@@ -1,0 +1,2 @@
+let f<J:Joinable>(xs:[J]):J { xs.joined() }
+let main() { say(f(['a'])) }

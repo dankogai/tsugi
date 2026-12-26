@@ -911,6 +911,9 @@ export recursive union StmtNode {
     // Written by the parser for an index in `x[i] += v`: what is wanted of
     // it is known where it is first used, and it is checked there.
     late:Bool = false,
+    // What the members of that tuple are then assigned to, in `(a, b) =
+    // value`: what is written out in `value` is of their types.
+    to:[Expr] = [],
   ),
   // `semi` is false for a block-like expression used as a statement.
   .exprStmt(e:Expr, semi:Bool),
@@ -1101,6 +1104,10 @@ export recursive union Node {
   .ifExpr(cond:Expr, then:Expr, otherwise:Expr?),
   // `quiet`: written as an `if let` without `else`, so it has no value.
   .matchExpr(scrut:Expr, arms:[Arm], quiet:Bool = false),
+  // `let pat = e` after a comma in the condition of an `if` or a `while`,
+  // which stands in the guard of an arm: whether `e` fits `pat`, whose
+  // names are the arm's from there on.
+  .fitsExpr(pat:Pattern, e:Expr),
   .blockExpr(stmts:[Stmt], tail:Expr?),
   .whileExpr(cond:Expr, body:Expr, label:Bytes?),
   // `for name in iter { }`, or `for name in iter ..< to { }`, with

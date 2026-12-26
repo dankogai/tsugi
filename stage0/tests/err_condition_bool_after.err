@@ -1,0 +1,1 @@
+err_condition_bool_after.tsugi:3:17: error: a condition must be Bool, found Int64

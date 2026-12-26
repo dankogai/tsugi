@@ -1,0 +1,1 @@
+err_guard.tsugi:3:3: error: there is no `guard`: `if let x = y { ... }` goes on where there is a value, and `if !cond { return }` leaves

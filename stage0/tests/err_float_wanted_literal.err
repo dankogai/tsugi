@@ -1,0 +1,1 @@
+err_float_wanted_literal.tsugi:1:26: error: `x` is declared Float64 but initialized with Int64; write `3.0`

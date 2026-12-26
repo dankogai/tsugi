@@ -1,0 +1,1 @@
+let main() { if let (a, b) { say(a) } }

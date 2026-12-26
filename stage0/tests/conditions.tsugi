@@ -1,0 +1,37 @@
+let f(a:I64?, b:I64?):I64 { if let x = a, let y = b { x + y } else { -1 } }
+let g(a:I64?):Bytes {
+  if let a, a > 2 { 'big' } else if let a { 'small' } else { 'none' }
+}
+struct P { .x:I64, .name:Bytes? }
+let main() {
+  say(f(1, 2), f(1, nil), f(nil, 2))
+  say(g(3), g(2), g(nil))
+  var p = P(x: 1, name: 'dan')
+  if p.x == 1, let n = p.name, n.count == 3 { say(n) }
+  if p.x == 2, let n = p.name { say(n) } else { say('no') }
+  if let .some(n) = p.name, let P(x, _) = p, x == 1, let (a, b) = (x, n) {
+    say(a, b)
+  }
+  if let n = p.name, let P(2, _) = p { say('two') }
+  if p.x == 1, p.x < 3 { say('both') }
+  let xs = [3, 1, 4, 1, 5]
+  var it = xs.iterator()
+  while let x = it.next(), x != 1 { say(x) }
+  var o:I64? = 3
+  while let n = o, n > 0 { o = n > 1 ? .some(n - 1) : nil; say('n', n) }
+  if var n = o, var m = o { n += m; say(n) } else { say('nil') }
+  var i = 0
+  while i < 9, let x = xs.first { i += x }
+  say(i)
+  let m = ['a': 1, 'b': 2]
+  if let a = m['a'], let b = m['b'] { say(a + b) }
+  let h = { (z:I64?):I64? in if let z, z > 1 { z } else { nil } }
+  say(h(1), h(5), h(nil))
+  let k = if let a = m['a'], a == 1 { { () in a + 10 } } else { { () in 0 } }
+  say(k())
+  if let _ = m['a'], let _ = m['zz'] { say('?') } else { say('ok') }
+  let q = [if let a = m['a'], a > 0 { a } else { 0 }, 7]
+  say(q)
+  let t:Bytes? = 'x'
+  if let t, let u = t.first, u == Byte(120) { say('x!') }
+}

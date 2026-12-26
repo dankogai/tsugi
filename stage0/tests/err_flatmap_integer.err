@@ -1,0 +1,1 @@
+err_flatmap_integer.tsugi:1:33: error: `flatMap` takes a function that gives a sequence or an optional, and this gives Int64

@@ -1515,6 +1515,7 @@ export extend Machine {
       .binaryExpr(_, left, _) => .after(e, f, left, 1),
       .ifExpr(cond, _, _) => .after(e, f, cond, 1),
       .matchExpr(scrut, _, _) => .after(e, f, scrut, 1),
+      .fitsExpr(e: inner) => .after(e, f, inner, 1),
       .blockExpr(stmts, tail) => .block(e, f, stmts, tail, 0),
       .whileExpr(cond, body, label) => {
         var l = Loop {
@@ -1724,6 +1725,10 @@ export extend Machine {
           }
         }
         wrong('a match that fits')
+      }
+      .fitsExpr(pat, inner) => {
+        let v = .vals.pop()
+        .give(.bool(.matches(pat, v, .typeOf(inner, f), f)))
       }
       .blockExpr(stmts, tail) => .block(e, f, stmts, tail, at),
       .returnExpr(value) => {

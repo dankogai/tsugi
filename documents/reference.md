@@ -522,7 +522,8 @@ members or more, and at most eight.
 - `(a, b) = t` assigns each member to what stands in its place: a
   variable, element or field, `_`, or parentheses again. The right side
   is worked out whole before anything is assigned, so `(x, y) = (y, x)`
-  swaps `x` and `y`.
+  swaps `x` and `y`. A number written there is of the type of what it is
+  assigned to.
 - A member of a `var` can be assigned to and changed, as a field can:
   `t.0 = 1`, `t.name += 1`, `t.1.push(2)`.
 - A tuple is `Textable`, `Equatable`, `Comparable` and `Hashable` when
@@ -1692,10 +1693,12 @@ are declared, however they are written.
 | `if let name = e { a }`                | the same with `.some(name)` for `p`: `e` is a `T?`            |
 | `if let _ = e { a }`                   | the same with `.some(_)` for `p`: `a` if `e` is not `nil`     |
 | `if var p = e { a }`                   | the same, with each name `p` binds a `var`                   |
+| `if let name { a }`                    | `if let name = name { a }`                                   |
+| `if c, let p = e, d { a } else { b }`  | `a` if [all of them](Optional.md#more-than-one-condition) hold, each with the names of those before it |
 | `match e { pattern => expr, ... }`     | the first arm whose pattern fits                             |
 | `while c { body }`                     | no value; repeats while `c` holds                            |
 | `while true { body }`                  | no value, or if no `break` leaves it, any: it never ends     |
-| `while let p = e { body }`             | no value; repeats while `e`, worked out each time, fits `p`  |
+| `while let p = e { body }`             | no value; repeats while `e`, worked out each time, fits `p`; more conditions may follow, as in an `if` |
 | `for x in xs { body }`                 | no value; `x` is each item of an `Array` or `Bytes` in turn  |
 | `for (a, b) in xs { body }`            | no value; `a` and `b` are the members of each tuple in turn  |
 | `for var x in xs { body }`             | the same, with `x` a `var`                                   |
@@ -1740,7 +1743,7 @@ About `async` and `await`:
 - [Promise.md](Promise.md) has the rest: the order things run in,
   `sleep`, `then`, `Promise::all`, `Promise::race`, and `fetch`.
 
-About loops:
+About loops, which [flowcontrol.md](flowcontrol.md) goes through by example:
 
 - The variable of a `for` is a `let`, made anew each time round: it cannot
   be assigned to, and nothing is changed through it. `for var x in xs`
@@ -2193,6 +2196,7 @@ order its keys were first set, `[T:]` a `Sequence<T>`, `Range<I>` a
 | `s.reduce(start, f)` | `A`, `(A, Element):A`           | `A`         | `start` combined with each element in turn   |
 | `s.reduce(into: start, f)` | `A`, `(var A, Element):()` | `A`       | `start` as `f` has changed it for each element in turn; it is the function `reduceInto` |
 | `s.flatMap(f)`       | `(Element):S`, `S:Sequence<U>`  | `[U]`       | the elements of each `f(x)`, one after another |
+| `s.flatMap(f)`       | `(Element):U?`       | `[U]`       | the value of each `f(x)` that is not `nil` |
 | `s.prefix(n)`        | `Int64`                         | `[Element]` | the first `n` elements, all of them if there are fewer, none if `n` is less than 1 |
 | `s.prefix(while: keep)` | `(Element):Bool`             | `[Element]` | the elements before the first that `keep` is `false` of; it is the function `prefixWhile` |
 | `s.first`            | a property                      | `Element?`  | the first element, or `nil`                  |
@@ -2254,7 +2258,7 @@ of `Equatable`, of `Joinable` or of `Comparable` elements more, from extensions 
 | `s.min` `s.max`         | `Sequence<T>`, `T:Comparable` | `T?` | the first of the least or the greatest elements; `nil` if there are none |
 | `s.splitted(separator: sep)` | `Bytes`, `Text`    | `[Bytes]`, `[Text]` | the pieces between each `sep`, one more than there are separators |
 | `xs.splitted(separator: x)` | `Sequence<T>`, `T:Equatable` | `[[T]]` | the pieces between each element equal to `x` |
-| `parts.joined(separator: sep)` | `Sequence<T>`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two |
+| `parts.joined(separator: sep)` | `Sequence<T>`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two; nothing, if it is left out and the parts are `Bytes`, `Text`s or arrays |
 | `xs.splice(start, n, items...)` | `[T]`      |             | takes `n` elements from `start` out and puts `items` in their place, in place; traps as `xs.sliced(start, start + n)` does |
 | `xs.unshift(items...)`  | `[T]`              |             | puts `items` before the first element, in place |
 | `xs.indexOf(x)` `xs.lastIndexOf(x)` | `[T]`, `T:Equatable` | `Int64?` | the index of the first or the last element equal to `x`; `nil` if none is |
@@ -2647,7 +2651,7 @@ here knows about UTF-8 or about upper and lower case.
 | `x.toBits()`            | `Int64`        | the 64 bits of the `Float64` `x`, read as an integer        |
 | `x.sqrt()` `x.abs()` `x.ceil()` `x.floor()` `x.trunc()` `x.round()` `x.roundEven()` | as `x` | of a float: the square root, the number without its sign, and the whole number above, below, toward zero and nearest; see [FloatingPoint.md](FloatingPoint.md#math) |
 | `x.min(y)` `x.max(y)` `x.copysign(y)` | as `x` | of two floats: the lesser, the greater, and `x` with the sign of `y` |
-| `F64::sin(x)` `F32::sin(x)` and so on | as `x` | the functions of JavaScript's `Math`: `sin` `cos` `tan` `asin` `acos` `atan` `atan2` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `exp` `expm1` `log` `log1p` `log2` `log10` `pow` `sqrt` `cbrt` `hypot` `abs` `sign` `ceil` `floor` `trunc` `round` `min` `max`, and `random()`; see [FloatingPoint.md](FloatingPoint.md#the-functions-of-math) |
+| `F64::sin(x)` `F32::sin(x)` and so on | as `x` | the functions of JavaScript's `Math`: `sin` `cos` `tan` `asin` `acos` `atan` `atan2` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `exp` `expm1` `log` `log1p` `log2` `log10` `pow` `sqrt` `cbrt` `hypot` `abs` `sign` `ceil` `floor` `trunc` `round` `min` `max`, and `random()`; `min(x, y)` and `max(x, y)` are of anything `Comparable`; see [FloatingPoint.md](FloatingPoint.md#the-functions-of-math) |
 | `sin(x)` `pow(x, y)` and so on | as `x` | the same at the top, for either float type; `abs(x)` for any number |
 | `x.sign`                | `Int64`        | 1 or -1 for the `Float64` `x`, and 0 for `nan`; no `()`     |
 | `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [FloatingPoint.md](FloatingPoint.md) |

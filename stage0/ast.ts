@@ -587,6 +587,9 @@ export type Stmt =
     global?: string;
     // The value must be a tuple of this many members: `let (a, b) = ...`.
     arity?: number;
+    // What the members of that tuple are then assigned to, in `(a, b) =
+    // value`: what is written out in `value` is of their types.
+    to?: Expr[];
     // A copy given to a parameter declared `var`, which is put back after
     // the call: `init` is a place, made to hold a value of its own.
     unique?: boolean;
@@ -763,6 +766,10 @@ export type Expr =
     | { k: "if"; cond: Expr; then: Expr; else?: Expr }
     // `quiet`: written as an `if let` without `else`, so it has no value.
     | { k: "match"; scrut: Expr; arms: Arm[]; quiet?: boolean }
+    // `let pat = e` after a comma in the condition of an `if` or a `while`,
+    // which stands in the guard of an arm: whether `e` fits `pat`, whose
+    // names are the arm's from there on.
+    | { k: "fits"; pat: Pattern; e: Expr }
     | { k: "block"; stmts: Stmt[]; tail?: Expr }
     | { k: "while"; cond: Expr; body: Expr; label?: string }
     // `for name in iter { }`, or `for name in iter ..< to { }` (`through`

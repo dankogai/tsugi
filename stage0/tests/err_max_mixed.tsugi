@@ -1,0 +1,1 @@
+let main() { say(max(1, 2.5)) }

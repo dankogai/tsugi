@@ -1,0 +1,1 @@
+err_float_wanted_name.tsugi:3:13: error: operand of `*` must be Float64, found Int64; `F64(n)` makes a Float64 of it

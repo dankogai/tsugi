@@ -1,0 +1,1 @@
+err_for_where.tsugi:1:30: error: there is no `where`: a `for` over some of `xs` is `for x in xs.filter { ... }`, or has an `if` in it

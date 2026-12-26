@@ -1,0 +1,5 @@
+let main() {
+  let n = 1
+  let xs = [1.5, n]
+  say(xs)
+}

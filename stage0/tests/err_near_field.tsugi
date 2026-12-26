@@ -1,0 +1,5 @@
+struct P { .name:Bytes }
+let main() {
+  let p = P(name: 'a')
+  say(p.nmae)
+}

@@ -1,0 +1,4 @@
+let main() {
+  say([3, 1].reduce(0, max), [2.5, 1.0].reduce(0.0, max))
+  say([3, 1].reduce(9, min))
+}

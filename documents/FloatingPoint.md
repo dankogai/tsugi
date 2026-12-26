@@ -282,7 +282,8 @@ let main() {
   integer of one.
 - All are exact, `sqrt` being the nearest float to the true root, as
   IEEE 754 asks. They are the instructions WebAssembly has.
-- `min` and `max` give `nan` if either is `nan`, and take `-0.0` as less
+- `min(x, y)` and `max(x, y)` are of anything `Comparable`. Of floats,
+  `min` and `max` give `nan` if either is `nan`, and take `-0.0` as less
   than `0.0`.
 - A negative literal needs parentheses, since `-2.5.abs()` is
   `-(2.5.abs())`.

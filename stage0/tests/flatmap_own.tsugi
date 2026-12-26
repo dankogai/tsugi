@@ -1,0 +1,19 @@
+// A type's own `joined` and `flatMap`, and those of an optional and a
+// `Result`, are not the ones of a sequence.
+struct Box { .xs:[Bytes] }
+extend Box:Sequence<Bytes> {
+  let .iterator():Iterator<Bytes> { .xs.iterator() }
+}
+extend Box {
+  let .joined():I64 { 42 }
+  let .flatMap(f:(Bytes):I64):I64 { f('abc') }
+}
+let main() {
+  say(Box(xs: ['a']).joined(), Box(xs: ['a']).flatMap { $0.count })
+  let o:I64? = 3
+  say(o.flatMap { $0 > 2 ? $0 : nil }, o.flatMap { _ in nil } ?? 1)
+  let r:Result<I64, Bytes> = .ok(4)
+  say(r.flatMap { $0 > 3 ? Result<I64, Bytes>.ok($0) : .err('x') })
+  say([1, 2].iterator().flatMap { [$0] })
+  say([1, 2].lazy.flatMap { $0 > 1 ? $0 : nil })
+}

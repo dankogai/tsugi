@@ -1,0 +1,2 @@
+union S { .box(w:I64, height:I64) }
+let main() { let c = S.box(w: 1, hieght: 2); say(c) }

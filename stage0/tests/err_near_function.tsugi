@@ -1,0 +1,4 @@
+let main() {
+  var xs = [1]
+  xs.puhs(2)
+}

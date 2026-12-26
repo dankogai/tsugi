@@ -106,7 +106,8 @@ let main() {
 
 ## Taking one apart
 
-`match` has an arm for each choice, and must cover them all. Its arms
+[`match`](flowcontrol.md#match) has an arm for each choice, and must cover them
+all. Its arms
 are of one type; beside an arm that is `nil`, the others are made
 [optionals](Optional.md#one-or-nil). In a pattern
 a choice is always written with the dot alone, since the type of what is

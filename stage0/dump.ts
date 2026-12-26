@@ -280,6 +280,10 @@ export function dump(program: Program): string {
           expr(arm.body, d + 1, "");
         }
         return;
+      case "fits":
+        head("");
+        pattern(e.pat, d, "");
+        return expr(e.e, d, "");
       case "block":
         head("");
         for (const s of e.stmts) stmt(s, d);

@@ -1,0 +1,4 @@
+let slow(n:I64):Promise<I64?> { async { n } }
+async let main() {
+  if let a = [1].first, let b = await slow(a) { say(a, b) }
+}

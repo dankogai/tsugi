@@ -1,1 +1,1 @@
-err_math_integer.tsugi:2:7: error: `Int64` does not implement `ElementaryFunctions`
+err_math_integer.tsugi:2:7: error: `Int64` does not implement `ElementaryFunctions`: `F64(...)` makes a Float64 of it

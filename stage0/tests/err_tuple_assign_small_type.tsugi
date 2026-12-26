@@ -1,0 +1,5 @@
+let main() {
+  var xs = [U8(1)]
+  var y = 0
+  (xs[0], y) = (y, 5)
+}

@@ -245,7 +245,7 @@ graphemes in UTF-8 or, with `/.../b`, as bytes.
 | `s.lastIndexOf(part)`    | `I64?`    | the index where it last appears                 |
 | `s.splitted(separator: sep)` | `[Bytes]` | the pieces of `s` between each `sep`        |
 | `s.lines()`              | `[Bytes]` | the lines of `s`, without their line ends       |
-| `parts.joined(separator: sep)` | `Bytes` | `parts` one after another with `sep` between them |
+| `parts.joined(separator: sep)` | `Bytes` | `parts` one after another with `sep` between them, or with nothing if it is left out |
 | `s.trimmed()`               | `Bytes`   | `s` without the white space at either end       |
 | `s.reversed()`           | `Bytes`   | the bytes of `s`, the last first                |
 | `s.sorted(by: f)`        | `Bytes`   | the bytes of `s` in the order `f` says          |

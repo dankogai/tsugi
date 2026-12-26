@@ -2129,6 +2129,10 @@ export function emit(program: Program, info: Info): string {
             if (!plainTy(typeOf(e.l)) || !plainTy(typeOf(e.r))) pure = false;
             walk(e.l);
             return walk(e.r);
+          case "fits":
+            pure = false;
+            walk(e.e);
+            return bound(e.pat);
           case "if":
             walk(e.cond);
             walk(e.then);
@@ -3167,6 +3171,16 @@ export function emit(program: Program, info: Info): string {
           // The checker proved the arms exhaustive.
           out.push("(unreachable)");
           return "(block " + end + result(ty) + " " + out.join(" ") + ")";
+        }
+        case "fits": {
+          const t = typeOf(e.e);
+          const of = temp(t);
+          const yes = label("yes");
+          const no = label("no");
+          return "(block " + yes + " (result i32) (block " + no +
+            " (local.set " + of + " " + expr(e.e) + ") " +
+            pattern(e.pat, of, t, no).join(" ") + " (br " + yes +
+            " (i32.const 1))) (i32.const 0))";
         }
         case "block": {
           if (e.stmts.length === 0 && e.tail !== undefined) return expr(e.tail);

@@ -1,0 +1,5 @@
+let main() {
+  let n = [3].first
+  if let n, n > 2 { say(n) } else { say(m) }
+  if let k = n, k > 2 { say(n) } else { say(k) }
+}

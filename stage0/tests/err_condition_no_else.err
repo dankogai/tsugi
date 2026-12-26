@@ -1,0 +1,1 @@
+err_condition_no_else.tsugi:3:11: error: this `if` has no `else`, so it gives no value

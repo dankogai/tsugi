@@ -1,0 +1,5 @@
+union Color { .red, .green }
+let main() {
+  let c = Color.gren
+  say(c)
+}

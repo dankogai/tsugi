@@ -1,0 +1,5 @@
+let size(n:I64) {
+  let word = if n < 10 { "small" }
+  say(word)
+}
+let main() { size(3) }

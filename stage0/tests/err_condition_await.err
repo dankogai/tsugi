@@ -1,0 +1,1 @@
+err_condition_await.tsugi:3:29: error: only what comes first in a condition can `await`: give what is awaited here a name before it

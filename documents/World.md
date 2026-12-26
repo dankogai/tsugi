@@ -179,7 +179,7 @@ let main() {
 1: err("1:1: index out of range")
 2: err("1:3: division by zero")
 3: err("1:1: the number does not fit in Int8")
-4: err("1:27: operand of `/` must be Int64, found Float64")
+4: err("1:27: operand of `/` must be Int64, found Float64; `F64(n)` makes a Float64 of the other")
 5: ok(())
 6: ok(4)
 7: ok(())

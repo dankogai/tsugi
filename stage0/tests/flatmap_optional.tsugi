@@ -1,0 +1,19 @@
+let half(n:I64):I64? { if n % 2 == 0 { n / 2 } else { nil } }
+let gen<T, S:Sequence<T>>(s:S, f:(T):T?):[T] { s.flatMap(f) }
+let main() {
+  say(['1', 'x', '3'].flatMap { I64::parse($0) })
+  say([1, nil, 3].flatMap { $0 })
+  say([1, 2, 3, 4].flatMap(half))
+  let ys:[U8] = ['1', '300', '3'].flatMap { U8::parse($0) }
+  say(ys)
+  say((0 ..< 6).flatMap(half), Set(...[4]).flatMap(half))
+  say(gen([1, 2], half))
+  say([1, 2].flatMap { [$0, $0] }, [[1], [2, 3]].flatMap { $0 })
+  say([1, 2].flatMap { 0 ..< $0 }, [1, 2].flatMap { $0 > 1 ? $0 : nil })
+  say(['a': 1, 'b': 2].flatMap { (kv) in kv.value > 1 ? kv.key : nil })
+  let zs:[F64] = [1, 2].flatMap { n in [F64(n), 0.5] }
+  say(zs)
+  let e:[I64] = [1].flatMap { _ in [] }
+  say(e)
+  say([1].flatMap { _ in half(1) })
+}

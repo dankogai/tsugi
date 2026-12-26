@@ -1,0 +1,4 @@
+let main() {
+  var xs = [1]
+  say(xs.conut)
+}

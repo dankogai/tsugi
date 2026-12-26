@@ -101,6 +101,7 @@ function kids(e: Expr): Expr[] {
     case "inout":
     case "unary":
     case "try":
+    case "fits":
     case "field":
       return [e.e];
     case "call":
@@ -196,6 +197,7 @@ export function rewriteAsync(
   // The names that `e` itself gives to what is inside it.
   function declares(e: Expr) {
     if (e.k === "match") { for (const a of e.arms) binds(a.pat); }
+    else if (e.k === "fits") binds(e.pat);
     else if (e.k === "for") (e.mut ? vars : lets).add(e.name);
     else if (e.k === "block") {
       for (const s of e.stmts) {
@@ -273,6 +275,7 @@ export function rewriteAsync(
       case "inout":
       case "unary":
       case "try":
+      case "fits":
       case "field":
         return { ...e, e: f(e.e) };
       case "call":
@@ -975,8 +978,11 @@ export function rewriteAsync(
           if (a.guard !== undefined && waits(a.guard)) {
             fail(
               a.guard.pos,
-              "the guard of an arm cannot `await`: give what is awaited " +
-                "a name before the `match`",
+              a.own
+                ? "the guard of an arm cannot `await`: give what is " +
+                  "awaited a name before the `match`"
+                : "only what comes first in a condition can `await`: give " +
+                  "what is awaited here a name before it",
             );
           }
         }

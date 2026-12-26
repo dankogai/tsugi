@@ -1,0 +1,22 @@
+async let slow(n:I64):I64? { await sleep(0.001); if n > 0 { n } else { nil } }
+async let main() {
+  if let a = await slow(3), a > 2, let b = [a].first {
+    say(a, b)
+  } else {
+    say('no')
+  }
+  if let a = await slow(0), a > 2 { say(a) } else { say('no') }
+  if await slow(1) == 1, let b = [7].first { say(b) }
+  var n = 3
+  while let a = await slow(n), a > 1 { say('a', a); n -= 1 }
+  if let a = [1].first, a == 1 { say(await slow(a)) }
+  let v = if let a = await slow(2), let b = [5].first { a + b } else { 0 }
+  say(v)
+  for i in 0 ..< 3 {
+    if let a = await slow(i), a > 1 {
+      say(a)
+      continue
+    }
+    say('i', i)
+  }
+}

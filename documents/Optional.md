@@ -59,6 +59,8 @@ let main() {
 | `if let .some(p) = e { ... } else { ... }` | the same with any pattern `p`, and an `else` |
 | `if var name = e { ... }`       | the same, with `name` a `var`                          |
 | `if let _ = e { ... }`          | runs if `e` is a `.some`, whose `x` gets no name       |
+| `if let name { ... }`           | is `if let name = name { ... }`                        |
+| `if let a = x, let b = y { ... }` | runs if [both are](#more-than-one-condition)         |
 | `while let name = e { ... }`    | runs again and again while `e` is a `.some`            |
 | `match e { .some(p) => ..., nil => ... }` | one arm or the other                         |
 | `try e`                         | the `x` of `.some(x)`; a `nil` is returned from the function instead |
@@ -212,6 +214,46 @@ let main() {
   with a space before it, it is the one of `cond ? a : b`.
 - Parentheses end it: `(ann?.city)?.name`. So does an operator, as in
   `ann?.city?.name ?? "nowhere"`.
+
+## More than one condition
+
+An `if` and a `while` take conditions one after another, with a comma
+between them, and go on only if all of them hold. Each is a `Bool`, or a
+`let` or `var` with a pattern, whose names are there for the conditions after
+it and in the block. One that does not hold is the last to be worked out.
+
+```typescript
+let half(n:I64):I64? { if n % 2 == 0 { n / 2 } else { nil } }
+
+let main() {
+  let ages = ["ann": 31, "bob": 27]
+  if let a = ages["ann"], let b = ages["bob"] { say("0: ", a + b) }
+  if let a = ages["ann"], a > 40 { say(a) } else { say("1: ", "not yet") }
+  let n = half(10)
+  if let n, let m = half(n) { say(m) } else { say("2: ", "odd") }
+  var rest:I64? = 12
+  while let r = rest, r > 3 {
+    say("3: ", r)
+    rest = half(r)
+  }
+}
+```
+
+```text
+0: 58
+1: not yet
+2: odd
+3: 12
+3: 6
+```
+
+- The `else` belongs to all of them, and has none of their names.
+- `if let n { ... }` is short for `if let n = n { ... }`, where `n` is a
+  variable. `self.n` has to be given a name: `if let n = .n { ... }`.
+- `a && b` is one condition and `a, b` two, which come to the same; only a
+  comma can have a `let` after it.
+- Only what is worked out first can [`await`](Promise.md): `if let a = await
+  f(), a > 0`, and not `if ok, let a = await f()`.
 
 ## `map` and `flatMap`
 

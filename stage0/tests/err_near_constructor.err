@@ -1,0 +1,1 @@
+err_near_constructor.tsugi:2:18: error: unknown constructor `Piont`; did you mean `Point`?

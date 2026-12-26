@@ -55,10 +55,11 @@ And so has each kind of declaration:
 | [union.md](union.md)   | `union`: choices, `match`, `nil`                   |
 | [trait.md](trait.md)   | `trait`: promises, bounds, standard traits, a tree  |
 
-And four pages cut across the types:
+And five pages cut across the types:
 
 | Document                     | Covers                                         |
 | ---------------------------- | ---------------------------------------------- |
+| [flowcontrol.md](flowcontrol.md) | `if`, `match`, `for`, `while`, `break`, `return` and the like |
 | [literals.md](literals.md)   | every way to write a value out                 |
 | [operators.md](operators.md) | every operator, its binding and its meaning    |
 | [Toplevel.md](Toplevel.md)   | the functions and values known by bare name    |

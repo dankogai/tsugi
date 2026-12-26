@@ -326,7 +326,8 @@ let main() {
 
 As an index, a range takes the elements at its places: `a[m..<n]` is a
 new array of `a[m]` up to but not `a[n]`, and `a[m...n]` includes `a[n]`.
-[`Bytes`](Bytes.md) are sliced the same way.
+[`Bytes`](Bytes.md) are sliced the same way. A slice of a `var` can be
+[assigned to and changed](Array.md#in-the-middle): `a[m..<n].sort()`.
 
 ```typescript
 let main() {

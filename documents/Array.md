@@ -121,6 +121,9 @@ let main() {
   say("7: ", xs)
   xs[...1] = []
   say("8: ", xs)
+  xs[1 ...].reverse()
+  xs[0 ..< 2].push(5)
+  say("9: ", xs)
 }
 ```
 
@@ -134,12 +137,18 @@ let main() {
 6: nil
 7: [0, 7, 8, 9, 22, 40]
 8: [8, 9, 22, 40]
+9: [8, 40, 5, 22, 9]
 ```
 
 - `xs[a ..< b] = ys` puts the elements of `ys`, an array, in the place of
   those of the [slice](Range.md#a-slice), and there may be more or fewer of
   them: `xs[a ..< b] = []` takes them out, and `xs[a ..< a] = ys` puts `ys`
   before the element at `a`. It traps where `xs[a ..< b]` does.
+- What changes an array changes a slice of one where it is:
+  `xs[a ..< b].sort()` puts those elements in order and leaves the others, and
+  `xs[a ..< b][0] = x` assigns the first of them. The slice is taken out,
+  changed, and put back with `xs[a ..< b] = ys`, so after a `push` or a `pop`
+  the array is longer or shorter.
 - `xs.splice(i, n, ys...)` takes the `n` elements from `i` out and puts the
   `ys` in their place: `xs.splice(i, 0, x)` puts `x` before the element at
   `i`, and `xs.splice(i, 1)` takes that one out. It traps unless all of them

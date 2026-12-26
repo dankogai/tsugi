@@ -1,0 +1,31 @@
+// Conditions one after another, and `joined()` and `flatMap` of Text.
+struct Person {
+  .name:Text,
+  .email:Text?,
+}
+
+let greet(p:Person?):Text {
+  if let p, let at = p.email?.indexOf("@"), at > 0 {
+    `${p.name} at ${at}`
+  } else if let p, p.name != "" {
+    p.name
+  } else {
+    "nobody"
+  }
+}
+
+let main() {
+  say(greet(Person(name: "Dan", email: "dan@example.com")))
+  say(greet(Person(name: "Ann", email: "@")))
+  say(greet(Person(name: "", email: nil)), " ", greet(nil))
+  say(["次", "の", "手"].joined())
+  say("次の手".graphemes.reversed().joined())
+  say(["a", "b"].lazy.map { $0.uppercased() }.joined())
+  say(["1", "x", "3"].flatMap { I64::parse($0) })
+  let words = ["a": "one", "b": "two"]
+  say(["b", "c", "a"].flatMap { words[$0] }.joined(separator: " "))
+  say(max("a", "b"), min("い", "ろ"), max("a".count, 2))
+  if let first = words["a"], let second = words["b"], first < second {
+    say(first ++ second)
+  }
+}

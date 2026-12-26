@@ -1,0 +1,26 @@
+struct P { .a:F64, .b:U8?, .f:(I64):I64 }
+let main() {
+  var p = P(a: 1.0, b: nil, f: { $0 })
+  var m = ['a': U8(1)]
+  var bs = [U8(1)]
+  var x = U16(0)
+  var fs = [F32(0.5)]
+  (p.a, p.b) = (2.0, 7)
+  (m['b'], x) = (3, 60000)
+  (bs, fs[0]) = ([1, 2, 3], -1.5)
+  (bs[1], (fs[0], x)) = (9, (2.25, 5))
+  (p.f, m) = ({ $0 + 1 }, ['z': 26])
+  say(p.a, p.b, p.f(1), m, x, bs, fs)
+  (p.b, x) = (nil, 1)
+  (m['z'], x) = (nil, 1 + 2)
+  (_, x) = (3, 4)
+  say(p.b, m, x)
+  var g = [[U8(1)]]
+  (g[0][0], g[0]) = (2, [7, 8])
+  say(g)
+  var i = 0
+  (i, bs[i]) = (2, 77)
+  say(i, bs)
+  (bs[0], bs[1]) = (bs[1], bs[0])
+  say(bs)
+}

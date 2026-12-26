@@ -1,0 +1,4 @@
+let main() {
+  let n = [3].first
+  if let x = n, x { say(x) }
+}

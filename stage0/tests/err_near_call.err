@@ -1,0 +1,1 @@
+err_near_call.tsugi:2:14: error: unknown function `helo`; did you mean `hello`?

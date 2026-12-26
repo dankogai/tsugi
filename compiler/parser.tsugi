@@ -465,6 +465,10 @@ let noTrait = 'what types have in common is declared with `trait`, ' ++
 let noThrow = 'what may fail gives a `Result`, and `.err(e)` where it does'
 let elseIf = 'it is written `else if`'
 let foreign = [
+  'guard': '`if let x = y { ... }` goes on where there is a value, and ' ++
+    '`if !cond { return }` leaves',
+  'where': 'a `for` over some of `xs` is `for x in xs.filter { ... }`, or ' ++
+    'has an `if` in it',
   'func': noFn,
   'function': noFn,
   'fun': noFn,
@@ -591,6 +595,49 @@ let some(p:ast.Pattern):ast.Pattern {
     pos: p.pos,
     node: .ctorPat(name: 'some', args: [p], std: true),
   )
+}
+
+// One condition of an `if` or a `while`: `e`, or `let pat = e`. `comma` is
+// where what is before it is.
+struct Asked { .comma:ast.Pos, .pat:ast.Pattern?, .e:ast.Expr }
+let withLet(asked:[Asked]):Bool { asked.some { present($0.pat) } }
+// All of `asked`, as one expression.
+let every(asked:[Asked]):ast.Expr {
+  let one = { (a:Asked):ast.Expr in
+    if let p = a.pat { return expression(p.pos, .fitsExpr(pat: p, e: a.e)) }
+    a.e
+  }
+  var all = one(asked[0])
+  for a in asked[1 ...] {
+    all = expression(a.comma, .binaryExpr(op: '&&', l: all, r: one(a)))
+  }
+  all
+}
+// The `match` of what `asked`, which has a `let`, asks, with `body` for when
+// all of it holds and `other` for when not.
+let matchOf(
+  pos:ast.Pos,
+  asked:[Asked],
+  body:ast.Expr,
+  other:ast.Expr,
+  quiet:Bool,
+):ast.Expr {
+  // A Bool before the first `let` is matched with `true`.
+  var first = 0
+  while !present(asked[first].pat) { first += 1 }
+  let from = if first == 0 { 1 } else { first }
+  let scrut = if first == 0 { asked[0].e } else { every(asked[..<first]) }
+  let pat = asked[0].pat ??
+    ast.pattern(pos: scrut.pos, node: .boolPat(value: true))
+  let guard = from < asked.count ? every(asked[from ...]) : nil
+  expression(pos, .matchExpr(
+    scrut: scrut,
+    arms: [
+      ast.Arm { pat: pat, body: body, guard: guard },
+      ast.Arm { pat: wild(pos), body: other },
+    ],
+    quiet: quiet,
+  ))
 }
 
 // Whether `e`, as it is written, can be a type with a `?` after it, as in
@@ -1030,7 +1077,7 @@ extend Parser {
     if t.kind == .op && t.text.startsWith('/*') {
       ast.fail(t.pos, lexer.noBlockComment)
     }
-    if lexer.has(['and', 'or', 'catch'], t.text) { .foreign(t) }
+    if lexer.has(['and', 'or', 'catch', 'where'], t.text) { .foreign(t) }
     if t.kind == .op && t.text == '->' { ast.fail(t.pos, noArrow) }
     if t.kind == .kw && t.text == 'while' && .i > 0 && .closed() {
       ast.fail(t.pos, noDo)
@@ -3545,6 +3592,7 @@ extend Parser {
       init: value,
       mut: false,
       arity: args.count,
+      to: args,
     )
     var stmts = [ast.stmt(pos: pos, node: first)]
     for n in 0 ..< args.count {
@@ -4377,21 +4425,11 @@ extend Parser {
       // `while let pattern = value { }` goes round for as long as the
       // value fits, as
       // `while true { match value { pattern => { }, _ => break } }` does.
-      let pat = .letPattern()
-      let cond = .plain()
+      let asked = .conditions()
       let body = .block()
-      if let p = pat {
-        let each = expression(pos, .matchExpr(
-          scrut: cond,
-          arms: [
-            ast.Arm { pat: p, body: body },
-            ast.Arm {
-              pat: wild(pos),
-              body: expression(pos, .breakExpr(label: label)),
-            },
-          ],
-          quiet: true,
-        ))
+      if withLet(asked) {
+        let over = expression(pos, .breakExpr(label: label))
+        let each = matchOf(pos, asked, body, over, true)
         let stmts = [statement(each, true)]
         return expression(pos, .whileExpr(
           cond: expression(pos, .boolExpr(value: true)),
@@ -4399,6 +4437,7 @@ extend Parser {
           label: label,
         ))
       }
+      let cond = every(asked)
       return expression(pos, .whileExpr(cond: cond, body: body, label: label))
     }
     if .isKw('for') {
@@ -4663,53 +4702,57 @@ extend Parser {
   }
 
   // `if cond { } else { }`, and `if let pattern = value { } else { }`,
-  // which is a `match` with two arms. A bare name there stands for
+  // which is a `match` with two arms.
+  // What an `if` or a `while` asks: conditions with commas between them,
+  // each of which must hold, and is asked if those before it do. One is a
+  // Bool, or `let pattern = value`, whose names the rest may use.
+  var .conditions():[Asked] {
+    var all = [.condition()]
+    while .accept(',') { all.push(.condition()) }
+    all
+  }
+  // One of them. In `let pattern = value` a bare name stands for
   // `.some(name)`, as in Swift, and so does a bare `_`, which asks only
-  // whether a value is there. With `var` for `let`, each name the pattern
-  // binds is a `var`.
-  // The `let pattern =` of `if let` and `while let`, if one is next. A bare
-  // name stands for `.some(name)`, as in Swift, and so does a bare `_`,
-  // which asks only whether a value is there. With `var` for `let`, each
-  // name the pattern binds is a `var`.
-  var .letPattern():ast.Pattern? {
-    if !.isKw('let') && !.isKw('var') { return nil }
+  // whether a value is there; and `let x` alone is `let x = x`. With `var`
+  // for `let`, each name the pattern binds is a `var`.
+  var .condition():Asked {
+    let comma = .peek(-1).pos
+    if .peek(-1).text == ',' && .isOp('{') {
+      ast.fail(.tok().pos, 'expected a condition after `,`, found `{`')
+    }
+    if !.isKw('let') && !.isKw('var') { return Asked(comma, nil, .plain()) }
     let mut = .next().text == 'var'
     var p = .pattern()
     if mut { varPattern(var p) }
-    let pat = match p.node {
-      .bindPat => some(p),
-      .wildPat => some(p),
-      _ => p,
+    match p.node {
+      .bindPat(name: name) => {
+        if .isOp('{') || .isOp(',') {
+          let same = expression(p.pos, .varExpr(name: name))
+          return Asked(comma, some(p), same)
+        }
+        p = some(p)
+      }
+      .wildPat => { p = some(p) }
+      _ => {}
     }
     .op('=')
-    .some(pat)
+    Asked(comma, p, .plain())
   }
 
   var .conditional(pos:ast.Pos):ast.Expr {
     .i += 1
-    let pat = .letPattern()
-    let cond = .plain()
+    let asked = .conditions()
     let then = .block()
     var otherwise:ast.Expr? = nil
     if .isKw('else') {
       .i += 1
       otherwise = .some(if .isKw('if') { .primary() } else { .block() })
     }
-    if let p = pat {
+    if withLet(asked) {
       let none = expression(pos, .blockExpr(stmts: [], tail: nil))
-      let quiet = match otherwise {
-        .some(_) => false,
-        nil => true,
-      }
-      return expression(pos, .matchExpr(
-        scrut: cond,
-        arms: [
-          ast.Arm { pat: p, body: then },
-          ast.Arm { pat: wild(pos), body: otherwise ?? none },
-        ],
-        quiet: quiet,
-      ))
+      return matchOf(pos, asked, then, otherwise ?? none, !present(otherwise))
     }
+    let cond = every(asked)
     expression(pos, .ifExpr(cond: cond, then: then, otherwise: otherwise))
   }
 

@@ -1,0 +1,1 @@
+err_near_property.tsugi:3:10: error: `[Int64]` has no field `conut`; did you mean `count`?

@@ -218,6 +218,7 @@ let kids(e:ast.Expr):[ast.Expr] {
     .inoutExpr(e: inner) => [inner],
     .unaryExpr(e: inner) => [inner],
     .tryExpr(e: inner) => [inner],
+    .fitsExpr(e: inner) => [inner],
     .fieldExpr(e: inner) => [inner],
     .callExpr(callee: callee, args: args) => [callee] ++ args,
     .ctorExpr(args: args) => args,
@@ -492,6 +493,7 @@ extend Rewriter {
       .matchExpr(arms: arms) => {
         for a in arms { .binds(a.pat) }
       }
+      .fitsExpr(pat: pat) => .binds(pat),
       .forExpr(name: name, mut: mut) => .declare(name, mut),
       .blockExpr(stmts: stmts) => {
         for s in stmts {
@@ -1154,8 +1156,11 @@ extend Rewriter {
             if waits(g) {
               ast.fail(
                 g.pos,
-                'the guard of an arm cannot `await`: give what is awaited ' ++
-                  'a name before the `match`',
+                a.own
+                  ? 'the guard of an arm cannot `await`: give what is ' ++
+                    'awaited a name before the `match`'
+                  : 'only what comes first in a condition can `await`: ' ++
+                    'give what is awaited here a name before it',
               )
             }
           }

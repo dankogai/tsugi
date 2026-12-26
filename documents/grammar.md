@@ -589,14 +589,17 @@ closureHead = commas1( [ "var" | "let" ] lowerName )
             | "(" commas( [ "var" | "let" ] lowerName | param | apart ) ")"
               [ ":" type ] ;
 apart       = names [ ":" type ] ;    (* of more than one name *)
-if          = "if" [ ( "let" | "var" ) pattern "=" ] expr block
-              [ "else" ( if | block ) ] ;
-while       = "while" [ ( "let" | "var" ) pattern "=" ] expr block ;
+if          = "if" conditions block [ "else" ( if | block ) ] ;
+while       = "while" conditions block ;
+conditions  = condition { "," condition } ;
+condition   = ( "let" | "var" ) ( pattern "=" expr | lowerName ) | expr ;
 for         = "for" [ "var" ] names "in" expr block ;
 match       = "match" expr "{" { arm [ "," ] } "}" ;
 arm         = pattern [ "if" expr ] "=>" ( block | expr ) ;
 ```
 
+- All the [conditions](Optional.md#more-than-one-condition) have to hold, and
+  each has the names of those before it. `let name` is `let name = name`.
 - In `if let` and `while let`, a bare name stands for `.some(name)`, and
   so does `_`, which asks only whether a value is there. `while let p = e`
   is `while true { match e { p => ..., _ => break } }`.

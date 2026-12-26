@@ -2620,6 +2620,11 @@ extend Code {
         .walkIndexed(l, var found)
         .walkIndexed(r, var found)
       }
+      .fitsExpr(pat: pat, e: inner) => {
+        found.pure = false
+        .walkIndexed(inner, var found)
+        bound(pat, var found)
+      }
       .ifExpr(cond: cond, then: then, otherwise: otherwise) => {
         .walkIndexed(cond, var found)
         .walkIndexed(then, var found)
@@ -3241,6 +3246,17 @@ extend Code {
           els ++ ')'
       }
       .matchExpr(scrut, arms, _) => .matching(e, ty, scrut, arms),
+      .fitsExpr(pat, inner) => {
+        let t = .typeOf(inner)
+        let of = .temp(t)
+        let yes = .label('yes')
+        let no = .label('no')
+        let value = .expr(inner)
+        '(block ' ++ yes ++ ' (result i32) (block ' ++ no ++ ' (local.set ' ++
+          of ++ ' ' ++ value ++ ') ' ++
+          .pattern(pat, of, t, no).joined(separator: ' ') ++ ' (br ' ++ yes ++
+          ' (i32.const 1))) (i32.const 0))'
+      }
       .blockExpr(stmts, tail) => {
         if stmts.count == 0 {
           if let t = tail { return .expr(t) }

@@ -1,0 +1,5 @@
+let twice(n:I64):I64 { n * 2 }
+let f(n:I64?):I64 {
+  if let n { twice(n) }
+}
+let main() { say(f(1)) }

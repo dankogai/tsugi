@@ -1,0 +1,1 @@
+err_float_wanted_return.tsugi:1:5: error: `f` must return Float64, found Int64; `F64(n)` makes a Float64 of it

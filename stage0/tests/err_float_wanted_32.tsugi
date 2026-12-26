@@ -1,0 +1,5 @@
+let main() {
+  let n = 1
+  let t:F32 = n * 2
+  say(t)
+}

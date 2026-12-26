@@ -1,0 +1,1 @@
+err_near_field.tsugi:4:9: error: `P` has no field `nmae`; did you mean `name`?

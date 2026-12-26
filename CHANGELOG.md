@@ -5,7 +5,7 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## Unreleased
+## 0.6.6, 2026-12-27
 
 ### Added
 
@@ -33,6 +33,8 @@ that a program has to be changed too; this file will say how.
 
 - `flatMap` of an array with a function that gives arrays takes about a sixth of
   the time it took.
+- `let v = if c { "a" }` is an error, as `let v = if c { 1 }` was: without an
+  `else` there is no value to give. It made `v` a `()`, and the Text was lost.
 
 ### Fixed
 

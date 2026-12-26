@@ -2957,3 +2957,5 @@ leave two loops at once had to have read the tour. Writing it paid at once, as
 writing for a reader does: its example of an `if` that lacks an `else` got the
 old message, because the branch ended in a Text, and the new one had been taught
 of numbers alone.
+
+"Release 0.6.6", said Dan, with the page and the six in it.

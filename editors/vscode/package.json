@@ -2,7 +2,7 @@
   "name": "tsugi",
   "displayName": "tsugi",
   "description": "Syntax coloring for the tsugi programming language",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "license": "MIT",
   "publisher": "tsugi",
   "repository": {

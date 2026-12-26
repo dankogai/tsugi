@@ -2879,3 +2879,6 @@ lost, any `Grapheme` will do for a `Text`. The compiler written in TypeScript,
 which reads no `"` at all, learned only the second half. The rest was about
 numbers again: in `let xs:[U8] = [1, 2].reversed()` they now see past the
 `.reversed()`.
+
+"Release 0.6.3", the third on one day. A program that says `Character` has to
+say `Grapheme` now, and the fewer there are that say it, the better.

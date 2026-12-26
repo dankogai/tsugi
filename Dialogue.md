@@ -2978,8 +2978,9 @@ was, and the compiler was changed.
 
 And there was something "taken too granted since we co-develop Tsugi. We can use
 Unicode identifiers, not just within quotation marks!" There was a test with a
-`let 次(...)` in it, and one line in the reference. It has a page now, [names.md](documents/names.md), which it shares with `_`, and a pet
-peeve of its own, in which a piece of sushi costs 300.
+`let 次(...)` in it, and one line in the reference. It has a page now,
+[names.md](documents/names.md), which it shares with `_`, and a pet peeve of its
+own, in which a piece of sushi costs 300.
 
 One thing had been missing in plain sight. "Our code samples have so few
 `return`s, so few that users almost mistake Tsugi does not support it", said Dan.
@@ -2988,3 +2989,5 @@ if they want." The README had none at all. Now its `fizzbuzz` is there twice, th
 tour and flowcontrol.md have pairs of functions that do the same, and
 [return.tsugi](examples/return.tsugi) is a whole program of them. Nothing had to
 be built: `return` had worked everywhere all along, and nobody had said so.
+
+"Release 0.6.7", said Dan, and all of it went out on the same day as 0.6.6.

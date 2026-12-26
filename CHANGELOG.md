@@ -5,7 +5,7 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## Unreleased
+## 0.6.7, 2026-12-27
 
 ### Added
 
@@ -30,6 +30,8 @@ that a program has to be changed too; this file will say how.
 ### Changed
 
 - `_` cannot be read: `let _ = 3` and then `say(_)` was 3, and is an error.
+- An extension of `Result` that declares a `.value` of its own is an error, now
+  that there is one.
 - `map`, `filter`, `reduce` and `toArray` of a range are 3 to 10 times as fast,
   and `zip` of two arrays 4 times. `xs.sorted()` of an array is 15 percent
   faster than it was, and of one of ten elements 3 times as fast.

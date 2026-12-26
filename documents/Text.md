@@ -47,7 +47,7 @@ the compiler says `Text` of either. `Text` is the name that goes with
 gives one.
 
 ```typescript
-let shout(s:String):Text { s.uppered() ++ "!" }
+let shout(s:String):Text { s.uppercased() ++ "!" }
 
 let main() {
   let a:Text = "tsugi"
@@ -222,7 +222,7 @@ let main() {
   for c in s { counts[c] = (counts[c] ?? 0) + 1 }
   say("0: ", s[0] == "n", " ", counts["a"])
   say("1: ", s.filter { !vowel($0) })
-  say("2: ", s[0].string.uppered() ++ s[1...] ++ s[4])
+  say("2: ", s[0].string.uppercased() ++ s[1...] ++ s[4])
   say("3: ", s.includes(s[2]), " ", s.splitted(s[2]))
 }
 ```
@@ -241,7 +241,7 @@ let main() {
   any length: `t[0]` and `t.first` take one from it.
 - Only a value becomes a Text so. A `[Grapheme]` is no `[Text]`: that is
   `cs.map { $0.string }`. A function of a Text's own is asked of the Text:
-  `c.string.uppered()`.
+  `c.string.uppercased()`.
 
 ## Views
 
@@ -420,7 +420,9 @@ let main() {
   list of literals has every Text in it.
 - Arms are tried in order, each compared in turn. It nests, in a tuple's
   pattern or a choice's, and `if let` takes it as it takes any pattern.
-- A Text literal matches a Text only, and a
+- One of a single grapheme matches a [`Grapheme`](#graphemes) as well, and so
+  does a [range](Range.md#graphemes) of two, `"a"..."z"`.
+- A Text literal matches no Bytes, and a
   [`Bytes` literal](Bytes.md#a-pattern) `Bytes` only:
   `match "yes" { 'yes' => ... }` is an error.
 
@@ -528,12 +530,12 @@ let main() {
   say("4: ", "é" == "e\u{301}")
   say("5: ", "é".normalized() == "e\u{301}".normalized())
   say("6: ", "㌀".normalized(form: .nfkc))
-  say("7: ", "Straße".uppered())
-  say("8: ", "ΣΊΣΥΦΟΣ".lowered())
+  say("7: ", "Straße".uppercased())
+  say("8: ", "ΣΊΣΥΦΟΣ".lowercased())
   say("9: ", "Straße".folded() == "STRASSE".folded())
-  say("10: ", "İstanbul".lowered())
-  say("11: ", "İstanbul".lowered(language: 'tr'))
-  say("12: ", "istanbul".uppered(language: 'tr'))
+  say("10: ", "İstanbul".lowercased())
+  say("11: ", "İstanbul".lowercased(language: 'tr'))
+  say("12: ", "istanbul".uppercased(language: 'tr'))
   say("13: ", "ǆemal’s ΌΣΟΣ ﬁle, they're 1st".titled())
   say("14: ", "élan vital".ucfirsted())
   say("15: ", "ÉLAN".lcfirsted())
@@ -561,18 +563,18 @@ let main() {
 16: ["é", "x"]
 ```
 
-| Written                | Is                                                          |
-| ---------------------- | ----------------------------------------------------------- |
-| `s.normalized()`        | `s` in normal form C, its graphemes composed                |
-| `s.normalized(form: f)` | in the form `f`: `.nfc`, `.nfd`, `.nfkc` or `.nfkd`          |
-| `s.uppered()`            | `s` in its upper case, by the full case mappings            |
-| `s.lowered()`            | and in its lower                                            |
-| `s.folded()`             | and by the full case folding                                |
-| `s.titled()`            | each word in title case: its first letter, the rest small   |
-| `s.ucfirsted()`          | its first code point in title case, as Perl's `ucfirst`     |
-| `s.lcfirsted()`          | its first code point in the lower case, as Perl's `lcfirst` |
-| `s.uppered(language: l)` | in the language `l`: `'tr'`, `'az'` or `'lt'` change it; so with the others above |
-| `s.graphemes`          | its graphemes in an array, a `[Grapheme]`                   |
+| Written                     | Is                                                          |
+| --------------------------- | ----------------------------------------------------------- |
+| `s.normalized()`            | `s` in normal form C, its graphemes composed                |
+| `s.normalized(form: f)`     | in the form `f`: `.nfc`, `.nfd`, `.nfkc` or `.nfkd`         |
+| `s.uppercased()`            | `s` in its upper case, by the full case mappings            |
+| `s.lowercased()`            | and in its lower                                            |
+| `s.folded()`                | and by the full case folding                                |
+| `s.titled()`                | each word in title case: its first letter, the rest small   |
+| `s.ucfirsted()`             | its first code point in title case, as Perl's `ucfirst`     |
+| `s.lcfirsted()`             | its first code point in the lower case, as Perl's `lcfirst` |
+| `s.uppercased(language: l)` | in the language `l`: `'tr'`, `'az'` or `'lt'` change it; so with the others above |
+| `s.graphemes`               | its graphemes in an array, a `[Grapheme]`                   |
 
 - The forms are those of
   [Unicode Standard Annex #15](https://www.unicode.org/reports/tr15/),
@@ -683,11 +685,11 @@ it is held.
 let main() {
   var s = "  hello  "
   s.trim()
-  s.upper()
+  s.uppercase()
   say("0: ", s)
   s.slice(0, 3)
   s.padEnd(5, with: ".")
-  say("1: ", s, " ", s.lowered(), " ", s)
+  say("1: ", s, " ", s.lowercased(), " ", s)
   s.replaceAll(/\./, with: "!")
   say("2: ", s, " ", s.replaced(/!/, with: "?"))
 }
@@ -699,15 +701,16 @@ let main() {
 2: HEL!! HEL?!
 ```
 
-| Changes `s`                                  | Gives a new Text                           |
-| -------------------------------------------- | ------------------------------------------ |
-| `s.trim()` `s.trimStart()` `s.trimEnd()`     | `trimmed` `trimmedStart` `trimmedEnd`      |
-| `s.padStart(n)` `s.padEnd(n)` `s.repeat(n)`  | `paddedStart` `paddedEnd` `repeated`       |
-| `s.upper()` `s.lower()` `s.title()` `s.fold()` | `uppered` `lowered` `titled` `folded`    |
-| `s.ucfirst()` `s.lcfirst()`                  | `ucfirsted` `lcfirsted`                    |
-| `s.normalize()`                              | `normalized`                               |
-| `s.slice(a, b)`                              | `sliced`, `s[a ..< b]`                     |
-| `s.escape()`                                 | `escaped`                                  |
+| Changes `s`                                 | Gives a new Text                      |
+| ------------------------------------------- | ------------------------------------- |
+| `s.trim()` `s.trimStart()` `s.trimEnd()`    | `trimmed` `trimmedStart` `trimmedEnd` |
+| `s.padStart(n)` `s.padEnd(n)` `s.repeat(n)` | `paddedStart` `paddedEnd` `repeated`  |
+| `s.uppercase()` `s.lowercase()`             | `uppercased` `lowercased`             |
+| `s.title()` `s.fold()`                      | `titled` `folded`                     |
+| `s.ucfirst()` `s.lcfirst()`                 | `ucfirsted` `lcfirsted`               |
+| `s.normalize()`                             | `normalized`                          |
+| `s.slice(a, b)`                             | `sliced`, `s[a ..< b]`                |
+| `s.escape()`                                | `escaped`                             |
 | `s.replace(part, with: t)` `s.replaceAll(part, with: t)` | `replaced` `replacedAll`: the first `part`, or every one, replaced by `t` |
 
 - Each takes what the other of its pair does, and gives nothing:

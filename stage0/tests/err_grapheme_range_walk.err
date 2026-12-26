@@ -1,0 +1,1 @@
+err_grapheme_range_walk.tsugi:1:34: error: `Grapheme` has no next one: a range of them is asked `has(c)`, and not walked

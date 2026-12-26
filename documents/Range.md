@@ -78,7 +78,8 @@ integers and are not equal.
 
 ## Integers
 
-A range is of integers, or of [`Byte`s](#bytes), and of nothing else:
+A range is of integers, of [`Byte`s](#bytes) or of
+[`Grapheme`s](#graphemes), and of nothing else:
 `1.0..<2.0` is an error. Any integer type will do.
 
 ```typescript
@@ -514,9 +515,52 @@ abcd
   Say what it is, `Byte('a').advanced(by: 1)` or `let a:Byte = 'a'`, or
   take it from a range or a `Bytes`.
 
+## Graphemes
+
+A range may be of [`Grapheme`s](Text.md#graphemes), and has every one that is
+ordered between its ends. It can be asked what it has, and cannot be walked.
+
+```typescript
+let kind(c:Grapheme):Text {
+  match c {
+    "a"..."z" | "A"..."Z" => "letter"
+    "0"..."9" => "digit"
+    "ぁ"..."ん" => "hiragana"
+    _ => "other"
+  }
+}
+
+let main() {
+  let early = "a"..."m"
+  say("0: ", (early, early.has("c"), early.has("z")))
+  say("1: ", "tsugi".filter { early.has($0) })
+  say("2: ", "t9ぎ!".map { kind($0) })
+  say("3: ", ("a"..."z").has("é"), " ", ("e"..."f").has("e\u{301}"))
+}
+```
+
+```text
+0: (a...m, true, false)
+1: ["g", "i"]
+2: ["letter", "digit", "hiragana", "other"]
+3: false true
+```
+
+- An end written as a `Text` literal makes the range one of Graphemes, and
+  each end must then be one: `"a"..."zz"` is an error. There is no range of
+  `Text`.
+- Graphemes are ordered by their code points, as [Texts](Text.md) are: `"é"`
+  written as one code point comes after `"z"`, and as an `e` with an accent
+  after it, between `"e"` and `"f"`.
+- There is no step from one Grapheme to the next. So the range has `has(c)`,
+  `includes(c)`, `isEmpty`, `closed` and its bounds, but no `count`, and a
+  `for` over it is an error. As a value it is written with both ends.
+- As a pattern it matches a `Grapheme` only, with one end or two. No arms
+  have every `Grapheme` in them, so a `match` needs a `_`.
+
 ## What a range does not have
 
-- Ends that are not integers or Bytes: floats, `Grapheme`.
+- Ends that are not integers, Bytes or Graphemes, as floats.
 - Assigning to a slice.
 
 The rules are stated in full in the [reference](reference.md#ranges).

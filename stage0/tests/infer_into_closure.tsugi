@@ -1,0 +1,33 @@
+// What is wanted of what a closure gives says what it takes, where the one is
+// the other by its arithmetic: `{ $0 + 1 }` gives a `U8` only of a `U8`.
+let ap<A, B>(xs:[A], f:(A):B):[B] { xs.map(f) }
+let total<S:Sequence<U8>>(xs:S):U8 { xs.reduce(0) { $0 + $1 } }
+let show(xs:[U8]) { say(xs) }
+
+let main() {
+  let a:[U8] = [1, 2].map { $0 + 1 }
+  let b:[I16] = [1, 2].map { x in -(x * 2) + 1 }
+  let c:[F32] = [1.5, 2.5].map { $0 * 2.0 }
+  let d:[U8] = (1 ... 3).map { $0 * $0 }
+  let e:[U8] = [1, 2].map { if $0 > 1 { $0 } else { 0 } }
+  let f:[U8] = [1, 2].map { match $0 { 1 => 9, _ => $0 << 1 } }
+  say(a, b, c, d, e, f)
+  let g:[U8] = [1, 2, 3].map { $0 + 1 }.filter { $0 > 2 }.reversed()
+  let h:U8 = [1, 2].map { $0 + 1 }.first ?? 0
+  let i:[U8?] = [1, 2].map { $0 + 1 }
+  say(g, h, i)
+  show([1, 2].map { $0 + 1 })
+  say(total([1, 2].map { $0 + 1 }))
+  // A function of anyone's own.
+  let j:[U8] = ap([1, 2]) { $0 + 1 }
+  let k:[U8] = ap([1, 2], f: { x in x ** 2 })
+  say(j, k)
+  // `array` takes what is wanted of it.
+  let l:[U8] = array(3) { 7 }
+  let m:[F64] = array(3) { F64($0) / 2.0 }
+  say(l, m)
+  // What is made another type says nothing of what it is made of.
+  let n:[F64] = [1, 2].map { F64($0) * 1.5 }
+  let o:[Bytes] = [1, 2].map { $0.toText().bytes }
+  say(n, o)
+}

@@ -14,6 +14,9 @@ How fast tsugi is at something, measured against something else.
 | [general.md](general.md)     | how tsugi does at [general tasks](#general-tasks) against those languages |
 | [dictandset.tsugi](dictandset.tsugi) | work for the maps and sets of [critBitTree](../modules/critBitTree.md) and [hashTrie](../modules/hashTrie.md) and the built-in ones: `dictandset.wasm N RUNS [memory]` |
 | [dictandset.ts](dictandset.ts) | builds it, runs it in wasmtime and V8, checks that every kind says the same, and prints the tables of [dictandset.md](dictandset.md) |
+| [arrayvslinkedlist.tsugi](arrayvslinkedlist.tsugi) | work for the [`LinkedList<T>`](../modules/linkedlist.md) and the built-in `[T]`: `arrayvslinkedlist.wasm RUNS N...` |
+| [arrayvslinkedlist.ts](arrayvslinkedlist.ts) | builds it, runs it in wasmtime and V8, checks that both say the same, and prints the tables of [arrayvslinkedlist.md](arrayvslinkedlist.md) |
+| [arrayvslinkedlist.md](arrayvslinkedlist.md) | how those [two](arrayvslinkedlist.md) do against each other |
 | [dictandset.md](dictandset.md) | how those [maps and sets](dictandset.md) do against each other |
 
 ```sh

@@ -1,0 +1,1 @@
+let f(c:Grapheme):I64 { match c { "a"... => 1 } }

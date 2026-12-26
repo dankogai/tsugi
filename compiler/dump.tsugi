@@ -137,6 +137,11 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
       let text = ast.rangeText(lo, hi, closed, byte)
       line(depth, label ++ 'range' ++ pos ++ ' ' ++ text)
     }
+    .graphemesPat(lo: lo, hi: hi, closed: closed) => {
+      let ends = [lo, hi].map { if let end = $0 { hex(end) } else { '' } }
+      let text = ends[0] ++ (if closed { '...' } else { '..<' }) ++ ends[1]
+      line(depth, label ++ 'range' ++ pos ++ ' ' ++ text ++ ' text')
+    }
     .boolPat(value) => {
       line(depth, label ++ 'bool' ++ pos ++ ' ' ++ value.toText().bytes)
     }

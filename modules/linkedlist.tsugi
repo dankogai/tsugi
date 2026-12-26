@@ -1,0 +1,377 @@
+// Linked lists that work as a `[T]` does: values, with its functions, whose
+// copies share their cells.
+//
+//   use { LinkedList } from './modules/linkedlist.tsugi'
+//
+//   var xs = LinkedList(elements: [2, 3])
+//   xs.unshift(1)              // takes as long however long the list is
+//   let ys = xs                // costs nothing
+//   xs.push(4)                 // as long as well; ys is as it was
+//
+// A cell has an element and a link to the cell after it. A list has links to
+// its first cell and to its last, and how many there are from the one to the
+// other. So the first and the last element are at hand, one can be put before
+// or after them all, and the first taken out, without a walk. Any other place
+// is walked to from the first.
+//
+// Lists share cells, and what lets them is that the element of a cell is
+// never changed and that its `next` is set once at most. So from a cell on,
+// the way is the same for good, and a list, which has only as many cells as it
+// counts, is not told when another goes on from its last one. A list whose
+// last cell has another after it already makes its cells anew before it puts
+// one of its own there.
+
+// One element, and the way to the next. It is no `recursive struct`, as a link
+// holds no cell.
+export struct LinkedCell<T> { .element:T, .next:Self^? = nil }
+
+// `LinkedList<I64>()`, which is empty, or `LinkedList(elements: [3, 1, 2])`.
+export struct LinkedList<T> {
+  .head:LinkedCell<T>^? = nil,
+  .tail:LinkedCell<T>^? = nil,
+  .count:I64 = 0,
+}
+
+// ---- The cells ----
+
+// The cell `n` places after `cell`, which there must be.
+let cellAfter<T>(cell:LinkedCell<T>^?, n:I64):LinkedCell<T>^? {
+  var at = cell
+  var left = n
+  while left > 0 {
+    at = at!^.next
+    left -= 1
+  }
+  at
+}
+
+// The first `n` elements in cells of their own, with nothing after the last.
+let copied<T>(xs:LinkedList<T>, n:I64):LinkedList<T> {
+  if n == 0 { return LinkedList<T>() }
+  var from = xs.head!
+  let head = LinkedCell<T>(from^.element)^
+  var tail = head
+  var left = n - 1
+  while left > 0 {
+    from = from^.next!
+    let cell = LinkedCell<T>(from^.element)^
+    tail^.next = cell
+    tail = cell
+    left -= 1
+  }
+  LinkedList(head: head, tail: tail, count: n)
+}
+
+// The last cell, if nothing comes after it yet. If something does, `xs` is
+// given cells of its own first.
+let openTail<T>(var xs:LinkedList<T>):LinkedCell<T>^ {
+  let tail = xs.tail!
+  if tail^.next == nil { return tail }
+  xs = copied(xs, xs.count)
+  xs.tail!
+}
+
+// Puts a list after another. Only this, `copied` and `append` ever set a
+// `next`.
+let link<T>(var xs:LinkedList<T>, more:LinkedList<T>) {
+  if more.count == 0 { return }
+  if xs.count == 0 {
+    xs = more
+    return
+  }
+  openTail(var xs)^.next = more.head
+  xs.tail = more.tail
+  xs.count += more.count
+}
+
+let append<T>(var xs:LinkedList<T>, x:T) {
+  let cell = LinkedCell<T>(x)^
+  if xs.count == 0 { xs.head = cell } else { openTail(var xs)^.next = cell }
+  xs.tail = cell
+  xs.count += 1
+}
+
+let prepend<T>(var xs:LinkedList<T>, x:T) {
+  let cell = LinkedCell<T>(x, xs.head)^
+  if xs.count == 0 { xs.tail = cell }
+  xs.head = cell
+  xs.count += 1
+}
+
+let listOf<T, S:Sequence<T>>(s:S):LinkedList<T> {
+  var out = LinkedList<T>()
+  for x in s { append(var out, x) }
+  out
+}
+
+// The list with `items` in place of the `deleteCount` elements from `start`:
+// the cells before them are made anew, and those after them shared.
+let splicedList<T>(
+  xs:LinkedList<T>,
+  start:I64,
+  deleteCount:I64,
+  items:[T],
+):LinkedList<T> {
+  let end = start + deleteCount
+  if start < 0 || deleteCount < 0 || end > xs.count {
+    die('slice out of range')
+  }
+  var out = copied(xs, start)
+  for x in items { append(var out, x) }
+  link(var out, slicedList(xs, end, xs.count))
+  out
+}
+
+// The elements at `from ..< to`, in the cells they are in.
+let slicedList<T>(xs:LinkedList<T>, from:I64, to:I64):LinkedList<T> {
+  let end = if to < 0 { to + xs.count } else { to }
+  if from < 0 || end < from || end > xs.count { die('slice out of range') }
+  if end == from { return LinkedList<T>() }
+  let head = cellAfter(xs.head, from)
+  let tail = if end == xs.count {
+    xs.tail
+  } else {
+    cellAfter(head, end - from - 1)
+  }
+  LinkedList(head: head, tail: tail, count: end - from)
+}
+
+// The place that `i` is, counted from the end if it is below zero.
+let placeOf<T>(xs:LinkedList<T>, i:I64):I64 {
+  let n = if i < 0 { i + xs.count } else { i }
+  if n < 0 || n >= xs.count { die('index out of range') }
+  n
+}
+
+// ---- What a `[T]` has ----
+
+export extend LinkedList<T> {
+  // Of any sequence: a `[T]`, a range or another list.
+  let ::fromElements<S:Sequence<T>>(elements:S):LinkedList<T> {
+    listOf(elements)
+  }
+
+  get .isEmpty:Bool { .count == 0 }
+  get .first:T? { if .count == 0 { nil } else { .some(.head!^.element) } }
+  get .last:T? { if .count == 0 { nil } else { .some(.tail!^.element) } }
+
+  // The element at `i`, or nil if there is none; -1 is the last.
+  let .at(i:I64):T? {
+    let n = if i < 0 { i + .count } else { i }
+    if n < 0 || n >= .count { return nil }
+    if n == .count - 1 { return .last }
+    .some(cellAfter(.head, n)!^.element)
+  }
+
+  // `xs[i]` ends the program where `xs.at(i)` is nil. `xs[i] = x` makes the
+  // cells up to that place anew.
+  get ([i:I64]):T { .at(placeOf(self, i))! }
+  set ([i:I64])=x:T { .splice(placeOf(self, i), 1, x) }
+
+  // The elements at the places in `r`, in the cells they are in, as
+  // `sliced(from, to)` gives them.
+  get ([r:Range<I64>]):LinkedList<T> {
+    let from = if r.lowerBound == I64::min { 0 } else { r.lowerBound }
+    if r.closed && r.upperBound == I64::max {
+      return slicedList(self, from, if .count < from { from } else { .count })
+    }
+    let last = if r.upperBound < 0 { .count } else { 0 }
+    let to = r.upperBound + last + (if r.closed { 1 } else { 0 })
+    if last > 0 && to < from { die('slice out of range') }
+    slicedList(self, from, if to < from { from } else { to })
+  }
+  let .sliced(from:I64, to:I64):LinkedList<T> { slicedList(self, from, to) }
+  var .slice(from:I64, to:I64) {
+    become(var self, slicedList(self, from, to))
+  }
+
+  // Puts `items` after the last element, and before the first.
+  var .push(items:T...) { for x in items { append(var self, x) } }
+  var .unshift(items:T...) {
+    var i = items.count
+    while i > 0 {
+      i -= 1
+      prepend(var self, items[i])
+    }
+  }
+  let .pushed(items:T...):LinkedList<T> {
+    var out = self
+    out.push(...items)
+    out
+  }
+  let .unshifted(items:T...):LinkedList<T> {
+    var out = self
+    out.unshift(...items)
+    out
+  }
+
+  // Takes the last element out and gives it, and the first. The one before
+  // the last has to be walked to.
+  var .pop():T {
+    if .count == 0 { die('pop from an empty list') }
+    let x = .tail!^.element
+    .slice(0, .count - 1)
+    x
+  }
+  var .shift():T {
+    if .count == 0 { die('shift from an empty list') }
+    let cell = .head!
+    if .count == 1 {
+      become(var self, LinkedList<T>())
+    } else {
+      .head = cell^.next
+      .count -= 1
+    }
+    cell^.element
+  }
+
+  // Takes the `deleteCount` elements from `start` out, and puts `items` in
+  // their place.
+  var .splice(start:I64, deleteCount:I64, items:T...) {
+    become(var self, splicedList(self, start, deleteCount, items))
+  }
+  let .spliced(start:I64, deleteCount:I64, items:T...):LinkedList<T> {
+    splicedList(self, start, deleteCount, items)
+  }
+
+  var .reverse() { become(var self, .reversed()) }
+  let .reversed():LinkedList<T> {
+    var out = LinkedList<T>()
+    for x in self { prepend(var out, x) }
+    out
+  }
+
+  // `sort(by:)` and `sorted(by:)`: `by(a, b)` is whether `a` goes first.
+  var .sortBy(by:(T, T):Bool) { become(var self, .sortedBy(by)) }
+  let .sortedBy(by:(T, T):Bool):LinkedList<T> {
+    listOf(.toArray().sorted(by: by))
+  }
+
+  var .shuffle(using:Random = Random()) {
+    become(var self, .shuffled(using: using))
+  }
+  let .shuffled(using:Random = Random()):LinkedList<T> {
+    listOf(.toArray().shuffled(using: using))
+  }
+
+  // Takes out one of the elements, chosen as `picked()` does, and gives it
+  // back, or nil if there are none.
+  let .picked(using:Random = Random()):T? {
+    if let i = (0 ..< .count).picked(using: using) { .at(i) } else { nil }
+  }
+  var .pick(using:Random = Random()):T? {
+    if let i = (0 ..< .count).picked(using: using) {
+      let x = self[i]
+      .splice(i, 1)
+      return .some(x)
+    }
+    nil
+  }
+
+  // The first element for which `f` is true, or nil, and the last; and their
+  // places.
+  let .find(f:(T):Bool):T? {
+    for x in self {
+      if f(x) { return .some(x) }
+    }
+    nil
+  }
+  let .findIndex(f:(T):Bool):I64? {
+    for (i, x) in .lazy.enumerated() {
+      if f(x) { return .some(i) }
+    }
+    nil
+  }
+  let .findLast(f:(T):Bool):T? {
+    var last:T? = nil
+    for x in self {
+      if f(x) { last = .some(x) }
+    }
+    last
+  }
+  let .findLastIndex(f:(T):Bool):I64? {
+    var last:I64? = nil
+    for (i, x) in .lazy.enumerated() {
+      if f(x) { last = .some(i) }
+    }
+    last
+  }
+}
+
+let become<T>(var xs:LinkedList<T>, ys:LinkedList<T>) { xs = ys }
+
+export extend LinkedList<T:Equatable> {
+  // The place of the first element that is `x`, or nil if none is, and that
+  // of the last; and whether one is.
+  let .indexOf(x:T):I64? { .findIndex { $0 == x } }
+  let .lastIndexOf(x:T):I64? { .findLastIndex { $0 == x } }
+  let .includes(x:T):Bool { .some { $0 == x } }
+}
+
+export extend LinkedList<T:Comparable> {
+  // From the least up, or as `by` says.
+  var .sort(by:(T, T):Bool = { $0 < $1 }) { .sortBy(by) }
+  let .sorted(by:(T, T):Bool = { $0 < $1 }):LinkedList<T> { .sortedBy(by) }
+}
+
+// ---- Traits ----
+
+// It is no `Collection`, which gives the element at any place without a walk.
+extend LinkedList<T>:Sequence<T> {
+  let .iterator():Iterator<T> {
+    var at = .head
+    var left = .count
+    Iterator({
+      if left == 0 { return nil }
+      let cell = at!
+      at = cell^.next
+      left -= 1
+      .some(cell^.element)
+    })
+  }
+}
+
+extend LinkedList<T:Equatable>:Equatable {
+  let .equals(b:LinkedList<T>):Bool {
+    if .count != b.count { return false }
+    let theirs = b.iterator()
+    for x in self {
+      if x != theirs.next()! { return false }
+    }
+    true
+  }
+}
+
+extend LinkedList<T:Comparable>:Comparable {
+  let .less(b:LinkedList<T>):Bool {
+    let theirs = b.iterator()
+    for x in self {
+      if let y = theirs.next() {
+        if x < y { return true }
+        if y < x { return false }
+      } else {
+        return false
+      }
+    }
+    .count < b.count
+  }
+}
+
+extend LinkedList<T:Hashable>:Hashable {
+  get .hashValue:I64 { .toArray().hashValue }
+}
+
+extend LinkedList<T:Textable>:Textable {
+  let .toText():Text { .toArray().toText() }
+}
+
+extend LinkedList<T>:Joinable {
+  let .between(parts:[LinkedList<T>]):LinkedList<T> {
+    var out = LinkedList<T>()
+    for (i, part) in parts.enumerated() {
+      if i > 0 { link(var out, self) }
+      link(var out, part)
+    }
+    out
+  }
+}

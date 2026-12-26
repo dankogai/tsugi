@@ -345,7 +345,7 @@ let main() {
 
   let counters = [7, 8].map(Counter::from)   // of the type
   say("1: ", counters.map { $0.n })
-  say("2: ", ["a", "b"].map { $0.uppered() })  // of each value
+  say("2: ", ["a", "b"].map { $0.uppercased() })  // of each value
 }
 ```
 

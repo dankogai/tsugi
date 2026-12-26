@@ -5,6 +5,41 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- The module [linkedlist](modules/linkedlist.md): `LinkedList<T>`, which works
+  as a `[T]` does and shares its cells with its copies, and
+  [how it does](benchmark/arrayvslinkedlist.md) against one.
+- `Self` in the fields of a `struct` and the choices of a `union` is the type
+  that is declared: `struct Cell<T> { .element:T, .next:Self^? }`.
+- `[1, nil, 3]` is an `[I64?]`, and `["a": 1, "b": nil]` a `[Text:I64?]`, as
+  `if` and `match` have done with a `nil` beside something else. So is
+  `[2, x]` of an `x` that is an `I64?`, where only `[x, 2]` was. And
+  `[[:], ["a": 1]]` takes the types of the empty map from the other.
+- Ranges of Graphemes: `"a"..."z"` is a pattern for a `Grapheme`, with one end
+  or two, and a value that `has(c)`. See
+  [Range.md](documents/Range.md#graphemes).
+- What is wanted of what a closure gives says what it takes, if it is
+  arithmetic on that: `let xs:[U8] = [1, 2].map { $0 + 1 }`. And
+  `array(3) { 0 }` is of what is wanted of it.
+- `(1 ..< 5).includes(x)` works out nothing but the two ends, as `has(x)` does.
+- Errors that say what to do: of a value that may be `nil`, as in
+  `m['a'] += 1`; of a function that nobody called, `say(m.keys)`; of a function
+  inside the braces of a `struct`; and of names that other languages use,
+  `length`, `append`, `forEach`, `toUpperCase`, `println` and `null`.
+
+### Changed
+
+- The commands and what makes a new `Text` in upper and lower case have the
+  names Swift gives the latter. The old names are errors that say so:
+
+  | 0.6.3                         | 0.6.4                               |
+  | ----------------------------- | ----------------------------------- |
+  | `s.uppered()` `s.lowered()`   | `s.uppercased()` `s.lowercased()`   |
+  | `s.upper()` `s.lower()`       | `s.uppercase()` `s.lowercase()`     |
+
 ## 0.6.3, 2026-12-26
 
 ### Added

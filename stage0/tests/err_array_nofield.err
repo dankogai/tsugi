@@ -1,1 +1,1 @@
-err_array_nofield.tsugi:1:12: error: `[Int64]` has no field `length`
+err_array_nofield.tsugi:1:12: error: `[Int64]` has no field `length`; `length` is `count`

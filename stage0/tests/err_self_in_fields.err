@@ -1,0 +1,1 @@
+err_self_in_fields.tsugi:1:1: error: `Node` holds a value of its own type: declare it `recursive struct Node`

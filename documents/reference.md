@@ -414,6 +414,10 @@ without it such a loop is an error, unless another type on the loop is
 `recursive`. A [link](#links) holds no value, so `.next:Name^?` needs no
 `recursive`.
 
+In the types of its fields, their default values and the choices of a union,
+`Self` is the type that is declared, with its own type parameters: in
+`struct Cell<T>`, `.next:Self^?` is `.next:Cell<T>^?`.
+
 The last field may be variadic. Its type is `[Type]`, and it holds the
 values given with no name after those of the other fields; with none it
 is empty, so it takes no default. No other field can be variadic.
@@ -1797,6 +1801,7 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | `"yes"` `""`          | the `Text` equal to it. Not read by stage0                |
 | `'a'` `'\n'`          | on a `Byte`, that `Byte`: a literal of one byte           |
 | `'a'...'z'` `'a'..<'z'` `'a'...` `...'z'` | a `Byte` in that range              |
+| `"a"..."z"` `"a"..<"z"` `"a"...` `..."z"` | a `Grapheme` in that range. Not read by stage0 |
 | `nil`                 | the choice `nil` of the union matched, or the `nil` of `Nil` |
 | `(p, q)`              | a tuple, if its members fit the sub-patterns              |
 | `( p )`               | what `p` fits                                             |
@@ -1819,7 +1824,8 @@ that `Byte`. A `match` on `Bytes` needs a catch-all arm.
 A `Text` literal in a pattern, `"yes"` or `"""yes"""`, matches the
 `Text` equal to it, and nothing of another type. A template with
 `${...}` in it is not a pattern. A `match` on a `Text` needs a catch-all
-arm.
+arm. A range of `Text` literals matches a `Grapheme` and nothing else; each
+end is one `Grapheme`, and a `match` on one needs a catch-all arm too.
 
 A choice in a pattern is one of the union that is matched, so the union
 is not named, whichever module declares it; the type of what is matched
@@ -2030,9 +2036,18 @@ What is wanted of a function or a property of something written out, where
 its elements' types say what it gives, says what they are:
 `let xs:[U8] = [1, 2].reversed()` is of `U8`, and so is
 `let n:U8 = [1, 2].first ?? 0`. It reaches through a chain of them,
-`[2, 1].sorted().reversed()`, but not into a closure: in
-`let xs:[U8] = [1, 2].map { $0 + 1 }` the `1` and the `2` are `Int64`, and
-that is an error.
+`[2, 1].sorted().reversed()`, and into a closure whose body is its parameter
+or arithmetic on it, or an `if` or a `match` of those: in
+`let xs:[U8] = [1, 2].map { $0 + 1 }` the `1` and the `2` are `U8`. Any other
+closure says nothing of what it takes: with statements before what it gives,
+`{ let y = $0; y + 1 }`, that is an error.
+
+Where nothing is wanted of the elements of an array or a set or the values of
+a map, they say together what they are, as the sides of a `match` do: one that
+is `nil` as it is written, or of a `T?`, makes them all `T?`, wherever it
+stands. So `[1, nil]`, `[nil, 1]` and, with an `x` of `I64?`, `[2, x]` are of
+`[I64?]`, and `["a": 1, "b": nil]` is a `[Text:I64?]`. It does not reach into
+an element: `[[1], [nil]]` is an error.
 
 What is wanted of a call of a generic function says what is wanted of its
 arguments. With `make<T>(x:T):[T]`, `let xs:[U8] = make(3)` makes the `3` a
@@ -2389,15 +2404,17 @@ to the other end. There is no `a..<`.
 | ---------------- | --------- | ----------------------------------------------- |
 | `r.isEmpty`      | `Bool`    | `b <= a` for `a ..< b`, and `b < a` for `a ... b` |
 | `r.count`        | `Int64`   | how many integers are in it; 0 if it is empty, and `Int64::max` if there are more than that |
-| `r.has(x)`       | `Bool`    | whether `x` is one of them                      |
+| `r.has(x)`       | `Bool`    | whether `x` is one of them; so `r.includes(x)`  |
 
-- These, and `Sequence<I>`, are of a `Range<I>` where `I` is
+- `r.count` and `Sequence<I>` are of a `Range<I>` where `I` is
   `Strideable`: an integer type or `Byte`. The elements are those from
   `a` up, each `x.advanced(by: 1)` of the one before; none past the last
   is worked out.
-- A range is of integers or of Bytes. An end written as a `Bytes` literal
-  makes it a `Range<Byte>`, and each end is then a `Byte`: `'a'...'z'`,
-  `s[0]..<'z'`, `'x'...`.
+- A range is of integers, of Bytes or of Graphemes. An end written as a
+  `Bytes` literal makes it a `Range<Byte>`, and each end is then a `Byte`:
+  `'a'...'z'`, `s[0]..<'z'`, `'x'...`. One written as a `Text` literal makes
+  it a `Range<Grapheme>`, `"a"..."z"`, which has both of its ends, and has
+  every `Grapheme` ordered between them. It is no `Sequence`.
 - `r.stride(by: n)`, with `n` an `Int64`, is a `Stride<I>`:
   `struct Stride<I> { .range:Range<I>, .step:Int64 }`, a `Sequence<I>`
   with a `count` and an `isEmpty`. Its elements are the first integer of

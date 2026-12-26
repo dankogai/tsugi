@@ -2692,6 +2692,18 @@ extend Parser {
     }
   }
 
+  // Fails if a function or a property is next, or is after a `;`: those of
+  // the type `name` are declared outside its braces.
+  let .noFunction(name:Bytes) {
+    let word = if .isOp(';') { .peek(1) } else { .tok() }
+    if !lexer.has(['let', 'var', 'get', 'set'], word.text) { return }
+    ast.fail(
+      word.pos,
+      'a function or a property of `' ++ name ++ '` is declared outside it: ' ++
+        '`extend ' ++ name ++ ' { ... }`',
+    )
+  }
+
   // `struct Name { field: Type, ... }` has all of its fields at once;
   // `union Name { A, B(Type), ... }` is one of its alternatives; and
   // `enum Name { A, B, ... }` is a union whose alternatives hold nothing,
@@ -2712,6 +2724,7 @@ extend Parser {
     if kind == 'struct' {
       let tparams = .typeParams()
       let fields = .list('{', '}', {
+        .noFunction(name)
         // A field is declared as it is read inside the type: `.x: I64`.
         if .tok().kind == .lower {
           ast.fail(
@@ -2725,6 +2738,7 @@ extend Parser {
         let of = .typeExpr()
         if !.isOp('...') {
           let made = .defaultOf(name, f.text, tparams, of)
+          .noFunction(name)
           return ast.FieldDecl(f.text, f.pos, of, made)
         }
         // `zs: T...` is a `[T]` of the values that follow the others.
@@ -2758,6 +2772,7 @@ extend Parser {
     }
     let tparams:[ast.TypeParam] = if enumerated { [] } else { .typeParams() }
     let all = .list('{', '}', {
+      .noFunction(name)
       // A choice is declared as it is matched: `.some(T)`, or `nil`.
       if .tok().kind == .upper || .tok().kind == .lower {
         ast.fail(
@@ -2812,6 +2827,7 @@ extend Parser {
       } else {
         []
       }
+      .noFunction(name)
       if names.count > 0 && names.count < fields.count {
         ast.fail(c.pos, 'name every field of `.' ++ c.text ++ '` or none')
       }
@@ -4782,12 +4798,36 @@ extend Parser {
           node: .rangePat(lo: nil, hi: .some(hi), closed: closed, byte: true),
         )
       }
+      if .tok().kind == .textLit {
+        let hi = .next().text
+        return ast.pattern(
+          pos: pos,
+          node: .graphemesPat(lo: nil, hi: .some(hi), closed: closed),
+        )
+      }
       ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
     }
     if t.kind == .textLit {
       // `"yes"`: the Text that is equal to it.
       .i += 1
-      return ast.pattern(pos: pos, node: .strPat(value: t.text, text: true))
+      if !.isOp('...') && !.isOp('..<') {
+        return ast.pattern(pos: pos, node: .strPat(value: t.text, text: true))
+      }
+      // `"a"..."z"`, `"a"..<"z"`, or `"a"...` with no end of its own.
+      let closed = .next().text == '...'
+      var hi:Bytes? = nil
+      if .tok().kind == .textLit {
+        hi = .some(.next().text)
+      } else if !closed || !.endless() {
+        ast.fail(
+          .tok().pos,
+          'expected a `Grapheme`, found ' ++ describe(.tok()),
+        )
+      }
+      return ast.pattern(
+        pos: pos,
+        node: .graphemesPat(lo: .some(t.text), hi: hi, closed: closed),
+      )
     }
     if t.kind == .strLit {
       // `'yes'`: Bytes, or the one Byte, which the type matched says.
@@ -4816,7 +4856,8 @@ extend Parser {
       if .isOp('...') || .isOp('..<') {
         ast.fail(
           .tok().pos,
-          'a range in a pattern is of integers or `Byte`s, not of `BigInt`s',
+          'a range in a pattern is of integers, `Byte`s or `Grapheme`s, '
+            ++ 'not of `BigInt`s',
         )
       }
       let sign = if minus > 0 { '-' } else { '' }

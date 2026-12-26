@@ -25,7 +25,7 @@ index["stra\u{df}e"] = 12
 index["caf\u{e9}"] = 7
 index["caf\u{e9}"] += 1
 say((index["stra\u{df}e"], index["caf\u{e9}"], index["none"]))
-index[0] = index[0].uppered()
+index[0] = index[0].uppercased()
 say(index.names)
 say(index[`${index[1]}`])
 

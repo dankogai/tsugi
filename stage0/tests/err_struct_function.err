@@ -1,0 +1,1 @@
+err_struct_function.tsugi:2:3: error: a function or a property of `Point` is declared outside it: `extend Point { ... }`

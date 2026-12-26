@@ -1,0 +1,1 @@
+err_self_in_fields_args.tsugi:1:34: error: `Self` takes no type arguments

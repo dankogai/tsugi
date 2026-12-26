@@ -1,0 +1,1 @@
+err_function_uncalled.tsugi:1:14: error: `():[Bytes:]` does not implement `Textable`; it is a function: `()` calls it

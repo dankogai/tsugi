@@ -1,0 +1,1 @@
+err_grapheme_range_covered.tsugi:2:29: error: this arm is never reached: those before it take all it fits

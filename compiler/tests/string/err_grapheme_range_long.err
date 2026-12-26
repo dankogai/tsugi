@@ -1,0 +1,1 @@
+err_grapheme_range_long.tsugi:1:19: error: this literal has 2 graphemes: a `Grapheme` is written with one

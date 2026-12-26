@@ -2277,6 +2277,17 @@ export function parse(
   // own type.
   function typeDecl(recursive = false): TypeDecl {
     const kind = toks[i].text;
+    // Functions and properties are declared outside the braces.
+    const noFunction = (name: string) => {
+      const word = toks[at("op", ";") ? i + 1 : i];
+      if (["let", "var", "get", "set"].includes(word.text)) {
+        fail(
+          word.pos,
+          "a function or a property of `" + name + "` is declared outside " +
+            "it: `extend " + name + " { ... }`",
+        );
+      }
+    };
     if (recursive && kind === "enum") {
       fail(toks[i].pos, "only a `struct` or a `union` is declared `recursive`");
     }
@@ -2286,6 +2297,7 @@ export function parse(
     if (kind === "struct") {
       const tparams = typeParams();
       const fields = list("{", "}", (): FieldDecl => {
+        noFunction(name);
         // A field is declared as it is read inside the type: `.x: I64`.
         if (toks[i].k === "lower") {
           fail(
@@ -2299,6 +2311,7 @@ export function parse(
         const of = typeExpr();
         if (!at("op", "...")) {
           const made = defaultOf(name, f.text, tparams, of);
+          noFunction(name);
           return { name: f.text, pos: f.pos, ty: of, default: made };
         }
         // `zs: T...` is a `[T]` of the values that follow the others.
@@ -2335,6 +2348,7 @@ export function parse(
     const tparams = kind === "enum" ? [] : typeParams();
     const aliases: CtorAlias[] = [];
     const all = list("{", "}", (): CtorDecl | undefined => {
+      noFunction(name);
       // A choice is declared as it is matched: `.some(T)`, or `nil`.
       if (toks[i].k === "upper" || toks[i].k === "lower") {
         const first = toks[i].text[0].toLowerCase() + toks[i].text.slice(1);
@@ -2377,6 +2391,7 @@ export function parse(
           return ty;
         })
         : [];
+      noFunction(name);
       if (names.length > 0 && names.length < fields.length) {
         fail(c.pos, "name every field of `." + c.text + "` or none");
       }
@@ -4140,7 +4155,8 @@ export function parse(
       if (at("op", "...") || at("op", "..<")) {
         fail(
           toks[i].pos,
-          "a range in a pattern is of integers or `Byte`s, not of `BigInt`s",
+          "a range in a pattern is of integers, `Byte`s or `Grapheme`s, " +
+            "not of `BigInt`s",
         );
       }
       return bigPattern(pos, (minus ? "-" : "") + toks[i - 1].text);

@@ -1,0 +1,117 @@
+// modules/linkedlist.tsugi, which bootstrap/test.sh puts beside the tests:
+// linked lists, which do what a `[T]` does and share their cells.
+use { LinkedList, LinkedCell } from './modules/linkedlist.tsugi'
+
+var a = LinkedList(elements: ["b", "a", "c"])
+let before = a
+a.push("d", "e")
+a.unshift("z")
+say("0: ", a, " ", before, " ", a.count, " ", a.first, a.last)
+say("1: ", a.pop(), a.shift(), " ", a, " ", a[1], a[-1], a.at(4))
+a[-1] = "x"
+a[0] ++= "y"
+say("2: ", a, " ", before, " ", a.sorted(), " ", a.sorted(by: { $0 > $1 }))
+a.sort(by: { $0 > $1 })
+a.reverse()
+say("3: ", a, " ", a.map { $0 ++ "!" }, " ", a.min, a.max)
+for (i, x) in a.enumerated() { say(i, " ", x) }
+say("4: ", LinkedList<I64>(), " ", LinkedList<I64>().isEmpty, " ",
+  LinkedList<I64>().last)
+let n = LinkedList(elements: 1 ... 6)
+say("5: ", n[2 ..< 4], n[4...], n[... -3], n[1 ... 1], n.sliced(1, -1))
+say("6: ", n.spliced(1, 2), n.spliced(1, 0, 8, 9), n.pushed(7), n.unshifted(0))
+say("7: ", n.find { $0 > 3 }, n.findLast { $0 < 3 }, n.findIndex { $0 > 9 },
+  " ", n.indexOf(3), n.lastIndexOf(3), n.includes(7))
+say("8: ", [n, n[...1], n].joined(separator: LinkedList(elements: [0])))
+say("9: ", n == n[0 ... 5], n < n.pushed(1), n[1...] < n, " ",
+  [n:, n[0...]:].count, " ", n.hashValue == n.toArray().hashValue)
+let o = LinkedList<I64?>(elements: [1, nil])
+say("10: ", o, " ", o.first, " ", o.last, " ", o.at(2))
+struct P { .n:I64 }
+var ps = LinkedList(elements: [P(2), P(1)])
+ps.sort(by: { $0.n < $1.n })
+ps[0].n += 5
+say("11: ", ps.map { $0.n })
+
+// The way from cell to cell. It goes on past the end of `n`, to the 7 that
+// `n.pushed(7)` put after the last cell of both: a list is `count` cells.
+var at:LinkedCell<I64>^? = n.head
+var sum = 0
+while let cell = at {
+  sum = sum * 10 + cell^.element
+  at = cell^.next
+}
+say("12: ", sum)
+
+// Six lists that share cells, each beside an array that is given the same
+// commands, chosen as if at random, must stay alike.
+var seed = 12345
+let some(n:I64):I64 {
+  seed = (seed &* 1103515245 &+ 12345) & 0x7fffffff
+  (seed >> 8) % n
+}
+var ls:[LinkedList<I64>] = array(6) { LinkedList<I64>() }
+var xs:[[I64]] = array(6) { [] }
+var wrong = 0
+for step in 0 ..< 6000 {
+  let i = some(6)
+  let j = some(6)
+  if xs[i].count > 30 {
+    xs[i] = []
+    ls[i] = LinkedList<I64>()
+  }
+  let c = xs[i].count
+  let from = some(c + 1)
+  let n = some(c - from + 1)
+  match some(12) {
+    0 | 1 | 2 => {
+      xs[i].push(step, 7)
+      ls[i].push(step, 7)
+    }
+    3 => {
+      xs[i].unshift(step, 8)
+      ls[i].unshift(step, 8)
+    }
+    4 if c > 0 => { if xs[i].pop() != ls[i].pop() { wrong += 1 } }
+    5 if c > 0 => { if xs[i].shift() != ls[i].shift() { wrong += 1 } }
+    6 | 7 => {
+      let copy = xs[i]
+      xs[j] = copy
+      ls[j] = ls[i]
+    }
+    8 if c > 0 => {
+      let k = some(2 * c) - c
+      xs[i][k] = step
+      ls[i][k] = step
+    }
+    9 => {
+      xs[i].splice(from, n, step)
+      ls[i].splice(from, n, step)
+    }
+    10 => {
+      let part = xs[i][from ..< from + n]
+      xs[j] = part
+      ls[j] = ls[i][from ..< from + n]
+    }
+    11 => {
+      let joined = [xs[i], xs[j], xs[i]].joined(separator: xs[0])
+      xs[j] = joined
+      ls[j] = [ls[i], ls[j], ls[i]].joined(separator: ls[0])
+    }
+    _ => {}
+  }
+  for k in 0 ..< 6 {
+    if ls[k].toArray() != xs[k] || ls[k].count != xs[k].count
+      || ls[k].last != xs[k].last {
+      wrong += 1
+    }
+  }
+}
+say("13: ", wrong)
+
+// Long ones, which nothing walks by calling itself.
+var long = LinkedList<I64>()
+for i in 0 ..< 100000 { long.push(i) }
+let twice = [long, long].joined(separator: LinkedList<I64>())
+say("14: ", twice.count, " ", twice[100000], " ", twice == long, " ",
+  twice[100000...] == long, " ", twice.reduce(0) { $0 + $1 })

@@ -461,6 +461,9 @@ let main() {
   an optional of it is wanted.
 - What is wanted of the whole is wanted of each side: `255` above is a
   `U8`.
+- So it is with the elements of an array or a set and the values of a map:
+  `[1, nil, 3]` is an `[I64?]` and `["a": 1, "b": nil]` a `[Text:I64?]`. So is
+  `[2, known]`, wherever `known` stands in it.
 - Only a `nil` that is written out makes an optional where none is
   wanted. `c ? 1 : known` is one because `known` is, as
   [above](#where-one-is-wanted). `e ?? nil` makes none.

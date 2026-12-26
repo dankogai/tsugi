@@ -23,7 +23,7 @@ extend Text {
   get .twice:Text { self ++ self }
 }
 extend String {
-  let .shout():String { .uppered() ++ String('!') }
+  let .shout():String { .uppercased() ++ String('!') }
 }
 say((b.twice, a.shout(), String('x').twice.shout()))
 // A trait that the one has, the other has.

@@ -27,31 +27,31 @@ let main() {
   // The full case mappings: the sharp s of `Strasse` is `SS` in capitals,
   // and folds to `ss`.
   let word = text([0x53, 0x74, 0x72, 0x61, 0xdf, 0x65])
-  say(word.uppered().codepoints)
-  say(word.lowered().codepoints)
+  say(word.uppercased().codepoints)
+  say(word.lowercased().codepoints)
   say(word.folded().codepoints)
   say(word.folded() == String('STRASSE').folded())
   say(String('MiXeD').folded() == String('mixed').folded())
   // A capital sigma is a final one at the end of a word: ODOS.
   let odos = text([0x39f, 0x394, 0x39f, 0x3a3])
-  say(odos.lowered().codepoints)
-  say(text([0x39f, 0x3a3, 0x39f]).lowered().codepoints)
-  say(text([0x3a3]).lowered().codepoints)
+  say(odos.lowercased().codepoints)
+  say(text([0x39f, 0x3a3, 0x39f]).lowercased().codepoints)
+  say(text([0x3a3]).lowercased().codepoints)
   // A ligature, and n with an apostrophe before it.
-  say(text([0xfb03, 0x149]).uppered().codepoints)
+  say(text([0xfb03, 0x149]).uppercased().codepoints)
   // The dotted capital I is i and a dot above, but in Turkish and Azeri
   // just i; there, i is the dotted capital, and I the dotless i.
-  say(text([0x130]).lowered().codepoints)
-  say(text([0x130]).lowered(language: 'tr').codepoints)
-  say(String('i').uppered(language: 'az').codepoints)
-  say(String('I').lowered(language: 'tr-TR').codepoints)
-  say(text([0x49, 0x307]).lowered(language: 'tr').codepoints)
+  say(text([0x130]).lowercased().codepoints)
+  say(text([0x130]).lowercased(language: 'tr').codepoints)
+  say(String('i').uppercased(language: 'az').codepoints)
+  say(String('I').lowercased(language: 'tr-TR').codepoints)
+  say(text([0x49, 0x307]).lowercased(language: 'tr').codepoints)
   say(String('I').folded(language: 'tr').codepoints)
   // In Lithuanian, an i keeps its dot under an accent above.
-  say(text([0x49, 0x301]).lowered(language: 'lt').codepoints)
-  say(text([0xcc]).lowered(language: 'lt').codepoints)
-  say(text([0x69, 0x307]).uppered(language: 'lt').codepoints)
-  say(String('ascii Only').uppered())
+  say(text([0x49, 0x301]).lowercased(language: 'lt').codepoints)
+  say(text([0xcc]).lowercased(language: 'lt').codepoints)
+  say(text([0x69, 0x307]).uppercased(language: 'lt').codepoints)
+  say(String('ascii Only').uppercased())
   say(text([0x65, 0x301, 0x41]).graphemes.count)
 
   let e = U32(0xe9)

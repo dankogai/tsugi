@@ -128,7 +128,8 @@ to `use`, each with a page of its own: [fractions](modules/rational.md),
 [floating-point numbers of any precision](modules/bignum.md),
 [primes](modules/prime.md), [CSV](modules/csv.md), [version
 numbers](modules/semanticVersion.md), [crit-bit
-trees](modules/critBitTree.md) and [hash tries](modules/hashTrie.md).
+trees](modules/critBitTree.md), [hash tries](modules/hashTrie.md) and [linked
+lists](modules/linkedlist.md).
 
 ## Design
 

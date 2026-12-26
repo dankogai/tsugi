@@ -2882,3 +2882,39 @@ numbers again: in `let xs:[U8] = [1, 2].reversed()` they now see past the
 
 "Release 0.6.3", the third on one day. A program that says `Character` has to
 say `Grapheme` now, and the fewer there are that say it, the better.
+
+"rename some Text methods", said Dan, looking over what was left for 0.6.4:
+"`.uppered()` -> `.uppercased()` and `.lowered()` -> `.lowercased()`." The rule
+that a command changes a thing and its past tense makes a new one had made both
+names, and nobody has ever said "uppered". Swift's words do the same and are
+English.
+
+And the survey came back with five things more, the first of them about those
+very names: with `uppercased` beside it, `s.upper()` was no longer the command
+that it is the past tense of. "Fix all five", said Dan, so it is
+`s.uppercase()`. `[1, nil, 3]` was an error, though an `if` had long known what
+to make of a `nil` on one side, and `[x, 2]` was good where `[2, x]` was not. A
+list has sides too, only more of them. `"a"..."z"` is a range now, of which one
+can ask what is in it but not what comes next, for who could say what comes
+after `"a"`? In `let xs:[U8] = [1, 2].map { $0 + 1 }`, which the documents of
+0.6.3 had called out of reach, the way from the result back to the numbers goes
+through the closure, and it is enough to read that far where the closure does
+nothing but arithmetic. The last was the messages: `println` is unknown to
+tsugi, but not to anyone who types it.
+
+"Add `LinkedList<T>` as a module", said Dan next, one that "works like `[T]`
+just like CBT, CBA, and HashTree work like `[K:V]` and `[K:]`", and wrote it
+down: `{ element:T, next:Self^ }`, "NOT recursive thanks to `Self^`". Two things
+stood in the way of that line. `Self` meant nothing in a struct's fields, and
+now it does. And where every cell has a next one no list ends, and none is
+empty, as a `[T]` may be; so Dan's struct, with a `?` after the link, became the
+cell, and the list what holds the first of them, the last and the count. A list
+of links is a list of shared things, and a `[T]` is a value. Both can be had if
+no cell is ever changed but for its `next`, once: then two lists may go on from
+one cell, and neither is told. The first to push goes on from the last cell for
+nothing, and only the second has to pay.
+
+Then Dan wanted it measured against the built-in array. A list wins at the
+front, by 50 times with a hundred elements and by 440,000 with a million, and
+nearly nowhere else. The measuring paid for itself before it was done, as it
+showed that the list made its cells anew three times as slowly as it had to.

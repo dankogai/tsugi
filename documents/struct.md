@@ -457,6 +457,8 @@ let main() {
 - Where one value is to be reached from several places and changed for
   all of them, a struct holds a [link](Link.md) instead, which needs no
   `recursive`: `struct Node { .value:I64, .next:Node^? }`.
+- A field may call the type `Self`, which has the type parameters that it has:
+  `struct Cell<T> { .element:T, .next:Self^? }`. So may a choice of a union.
 
 ## Functions and properties
 

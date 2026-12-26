@@ -1,0 +1,269 @@
+// The work that benchmark/arrayvslinkedlist.ts times: the `LinkedList<T>` of
+// the module linkedlist against the built-in `[T]`.
+//
+//   arrayvslinkedlist.wasm RUNS N...
+//   arrayvslinkedlist.wasm memory N
+//
+// For each N, each kind does each piece of work on N elements of Int64, and a
+// line is said of each: N, the kind, the work, how long one operation took in
+// nanoseconds, and a number that both kinds must say alike.
+//
+// A piece of work is done as many rounds as make it last long enough for the
+// clock, RUNS times over, and the quickest counts. All but `push` and
+// `iterate` leave as many elements as they find, so a round is like the one
+// before it.
+//
+// With `memory`, each kind only holds N elements, and says `@` before it makes
+// them and again while it holds them, for the host to weigh what is alive.
+use { LinkedList } from '../modules/linkedlist.tsugi'
+
+// How long the rounds of a piece of work are to last, in milliseconds.
+let enough = 40.0
+
+var runs = 3
+
+// The moment it is, in milliseconds.
+let now():F64 { Date::now().epoch * 1000.0 }
+
+// A place among `n` that looks random.
+let place(i:I64, n:I64):I64 { (i &* 2654435761 & 0xFFFFFFFF) % n }
+
+// Times `work`, which does as many rounds as it is given of `each` operations.
+// What it says of the first seven rounds is what both kinds must say.
+let time(n:I64, kind:Text, name:Text, each:I64, work:(I64):I64) {
+  let said = work(7)
+  var rounds = 1
+  var best = 0.0
+  while true {
+    let start = now()
+    let _ = work(rounds)
+    best = now() - start
+    if best >= enough { break }
+    rounds *= if best < enough / 10.0 { 8 } else { 2 }
+  }
+  for _ in 1 ..< runs {
+    let start = now()
+    let _ = work(rounds)
+    let t = now() - start
+    if t < best { best = t }
+  }
+  say(n, " ", kind, " ", name, " ", best * 1e6 / F64(rounds * each), " ", said)
+}
+
+// The work on the built-in array. That on the list is the same, word for word,
+// but for the type.
+let ofArray(n:I64) {
+  let kind = "Array"
+  let first:[I64] = array(n) { place($0, 1 << 32) }
+  time(n, kind, "push", n) { rounds in
+    var sum = 0
+    for _ in 0 ..< rounds {
+      var made:[I64] = []
+      for i in 0 ..< n { made.push(i) }
+      sum += made.count
+    }
+    sum
+  }
+  time(n, kind, "iterate", n) { rounds in
+    var sum = 0
+    for _ in 0 ..< rounds { for x in first { sum += x } }
+    sum
+  }
+  var xs = first
+  time(n, kind, "front", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds {
+      xs.unshift(i)
+      sum += xs.shift()
+    }
+    sum
+  }
+  var queue = first
+  time(n, kind, "queue", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds {
+      queue.push(i)
+      sum += queue.shift()
+    }
+    sum
+  }
+  var stack = first
+  time(n, kind, "stack", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds {
+      stack.push(i)
+      sum += stack.pop()
+    }
+    sum
+  }
+  time(n, kind, "read", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds { sum += first[place(i, n)] }
+    sum
+  }
+  var written = first
+  time(n, kind, "write", 1) { rounds in
+    for i in 0 ..< rounds { written[place(i, n)] = i }
+    written[place(3, n)]
+  }
+  var middle = first
+  time(n, kind, "middle", 1) { rounds in
+    for i in 0 ..< rounds {
+      middle.splice(n / 2, 0, i)
+      middle.splice(n / 2 + 1, 1)
+    }
+    middle[n / 2] + middle.count
+  }
+  time(n, kind, "slice", 1) { rounds in
+    var sum = 0
+    for _ in 0 ..< rounds { sum += first[n / 4 ..< n / 4 * 3].count }
+    sum
+  }
+  time(n, kind, "copy-unshift", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds {
+      var copy = first
+      copy.unshift(i)
+      sum += copy.count
+    }
+    sum
+  }
+  time(n, kind, "copy-push", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds {
+      var copy = first
+      copy.push(i)
+      sum += copy.count
+    }
+    sum
+  }
+  time(n, kind, "sort", n) { rounds in
+    var sum = 0
+    for _ in 0 ..< rounds { sum += first.sorted().first ?? 0 }
+    sum
+  }
+}
+
+let ofList(n:I64) {
+  let kind = "LinkedList"
+  let first:LinkedList<I64> = LinkedList(
+    elements: array(n) { place($0, 1 << 32) },
+  )
+  time(n, kind, "push", n) { rounds in
+    var sum = 0
+    for _ in 0 ..< rounds {
+      var made:LinkedList<I64> = LinkedList<I64>()
+      for i in 0 ..< n { made.push(i) }
+      sum += made.count
+    }
+    sum
+  }
+  time(n, kind, "iterate", n) { rounds in
+    var sum = 0
+    for _ in 0 ..< rounds { for x in first { sum += x } }
+    sum
+  }
+  var xs = first
+  time(n, kind, "front", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds {
+      xs.unshift(i)
+      sum += xs.shift()
+    }
+    sum
+  }
+  var queue = first
+  time(n, kind, "queue", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds {
+      queue.push(i)
+      sum += queue.shift()
+    }
+    sum
+  }
+  var stack = first
+  time(n, kind, "stack", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds {
+      stack.push(i)
+      sum += stack.pop()
+    }
+    sum
+  }
+  time(n, kind, "read", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds { sum += first[place(i, n)] }
+    sum
+  }
+  var written = first
+  time(n, kind, "write", 1) { rounds in
+    for i in 0 ..< rounds { written[place(i, n)] = i }
+    written[place(3, n)]
+  }
+  var middle = first
+  time(n, kind, "middle", 1) { rounds in
+    for i in 0 ..< rounds {
+      middle.splice(n / 2, 0, i)
+      middle.splice(n / 2 + 1, 1)
+    }
+    middle[n / 2] + middle.count
+  }
+  time(n, kind, "slice", 1) { rounds in
+    var sum = 0
+    for _ in 0 ..< rounds { sum += first[n / 4 ..< n / 4 * 3].count }
+    sum
+  }
+  time(n, kind, "copy-unshift", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds {
+      var copy = first
+      copy.unshift(i)
+      sum += copy.count
+    }
+    sum
+  }
+  time(n, kind, "copy-push", 1) { rounds in
+    var sum = 0
+    for i in 0 ..< rounds {
+      var copy = first
+      copy.push(i)
+      sum += copy.count
+    }
+    sum
+  }
+  time(n, kind, "sort", n) { rounds in
+    var sum = 0
+    for _ in 0 ..< rounds { sum += first.sorted().first ?? 0 }
+    sum
+  }
+}
+
+let weighArray(n:I64) {
+  say("@")
+  let xs = array(n) { $0 }
+  say("@")
+  say(n, " Array memory 0 ", xs.count)
+}
+
+let weighList(n:I64) {
+  say("@")
+  var xs = LinkedList<I64>()
+  for i in 0 ..< n { xs.push(i) }
+  say("@")
+  say(n, " LinkedList memory 0 ", xs.count)
+}
+
+let main() {
+  let given = args()
+  let sizes = given[1...].map { I64::parse($0) ?? 100 }
+  if given[0] == 'memory' {
+    weighArray(sizes[0])
+    weighList(sizes[0])
+    return
+  }
+  runs = I64::parse(given[0]) ?? 3
+  for n in sizes {
+    ofArray(n)
+    ofList(n)
+  }
+}

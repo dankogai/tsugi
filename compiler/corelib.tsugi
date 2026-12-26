@@ -6565,15 +6565,16 @@ extend Dict<K, V>:Sequence<(key:K, value:V)> {
 
 // The integers from `lowerBound` up to `upperBound`, which is one of them
 // if the range is `closed`: `a ..< b` is not, and `a ... b` is. One whose
-// end comes before its start is empty.
+// end comes before its start is empty. One of Graphemes has every Grapheme
+// that is ordered between the two, and no steps to walk it by.
 struct Range<I> { .lowerBound:I, .upperBound:I, .closed:Bool }
 
 // `a ..< b` and `a ... b`.
-let rangeUpTo<I:Strideable>(lower:I, upper:I):Range<I> {
+let rangeUpTo<I:Comparable>(lower:I, upper:I):Range<I> {
   Range(lower, upper, false)
 }
 
-let rangeThrough<I:Strideable>(lower:I, upper:I):Range<I> {
+let rangeThrough<I:Comparable>(lower:I, upper:I):Range<I> {
   Range(lower, upper, true)
 }
 
@@ -6591,24 +6592,27 @@ let rangeEndingUpTo<I:Strideable>(upper:I):Range<I> {
   Range(I::min, upper, false)
 }
 
-extend Range<I:Strideable> {
+extend Range<I:Comparable> {
   get .isEmpty:Bool {
     if .closed { .upperBound < .lowerBound } else {
       .upperBound <= .lowerBound
     }
   }
 
+  let .has(x:I):Bool {
+    if x < .lowerBound { return false }
+    if .closed { x <= .upperBound } else { x < .upperBound }
+  }
+  let .includes(x:I):Bool { .has(x) }
+}
+
+extend Range<I:Strideable> {
   // How many integers are in it: `Int64::max`, if there are more.
   get .count:I64 {
     if .isEmpty { return 0 }
     let n = .lowerBound.distance(to: .upperBound)
     if n < 0 || .closed && n == I64::max { return I64::max }
     if .closed { n + 1 } else { n }
-  }
-
-  let .has(x:I):Bool {
-    if x < .lowerBound { return false }
-    if .closed { x <= .upperBound } else { x < .upperBound }
   }
 }
 
@@ -9918,6 +9922,14 @@ extend Grapheme:Equatable {
 extend Grapheme:Comparable {
   let .less(b:Grapheme):Bool { ._bytes < b._bytes }
 }
+
+// Whether `c` is in a range of a pattern, `lo...hi`, whose ends are the UTF-8
+// of what is written. `last` is 2 if `hi` is one of them, 1 if it is not, and
+// 0 if there is no end.
+let graphemeWithin(c:Grapheme, lo:Bytes, hi:Bytes, last:I64):Bool {
+  if c._bytes < lo { return false }
+  last == 0 || c._bytes < hi || last == 2 && c._bytes == hi
+}
 extend Grapheme:Hashable { get .hashValue:I64 { ._bytes.hashValue } }
 extend Grapheme:Textable {
   let .toText():Text { textOf(._bytes) }
@@ -10862,10 +10874,10 @@ extend Text {
   // the full mappings, which may make a code point more or none: `SS` of
   // a sharp s, and a final sigma at the end of a word. `language`, such as
   // `\'tr\'`, `\'az\'` or `\'lt\'`, adds the mappings of that language.
-  let .uppered(language:Bytes = \'\'):Text {
+  let .uppercased(language:Bytes = \'\'):Text {
     Text { _bytes: ucCasedFully(._bytes, 0, language) }
   }
-  let .lowered(language:Bytes = \'\'):Text {
+  let .lowercased(language:Bytes = \'\'):Text {
     Text { _bytes: ucCasedFully(._bytes, 1, language) }
   }
   let .folded(language:Bytes = \'\'):Text {
@@ -10932,8 +10944,12 @@ extend Text {
   var .normalize(form:NormalForm = .nfc) {
     ._bytes = .normalized(form)._bytes
   }
-  var .upper(language:Bytes = \'\') { ._bytes = .uppered(language)._bytes }
-  var .lower(language:Bytes = \'\') { ._bytes = .lowered(language)._bytes }
+  var .uppercase(language:Bytes = \'\') {
+    ._bytes = .uppercased(language)._bytes
+  }
+  var .lowercase(language:Bytes = \'\') {
+    ._bytes = .lowercased(language)._bytes
+  }
   var .fold(language:Bytes = \'\') { ._bytes = .folded(language)._bytes }
   var .title(language:Bytes = \'\') { ._bytes = .titled(language)._bytes }
   var .ucfirst(language:Bytes = \'\') { ._bytes = .ucfirsted(language)._bytes }
@@ -11030,7 +11046,7 @@ extend U32 {
   }
 
   // The simple case mappings, one code point to one: itself where there
-  // is none. A Text\'s `.uppered()` and the rest have the full ones.
+  // is none. A Text\'s `.uppercased()` and the rest have the full ones.
   get .upper:U32 { U32(ucMapCase(I64(self), 0)) }
   get .lower:U32 { U32(ucMapCase(I64(self), 1)) }
   get .fold:U32 { U32(ucMapCase(I64(self), 2)) }

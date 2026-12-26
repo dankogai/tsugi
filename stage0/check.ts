@@ -368,7 +368,7 @@ const RANGE = "core.Range";
 // The functions of core.tsugi that write values out, each of which takes
 // one value or several.
 const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
-const NO_RANGE = "a range is of integers or of `Byte`s, not of ";
+const NO_RANGE = "a range is of integers, `Byte`s or `Grapheme`s, not of ";
 const STRING = "core.Text";
 const GRAPHEME = "core.Grapheme";
 const FROM_CODE_POINTS = "core.Text::fromCodePoints";
@@ -1609,13 +1609,39 @@ const RENAMED: Record<string, [string, string]> = {
   randomElement: ["picked", "0.5.4"],
   removing: ["removed", "0.5.4"],
   findFrom: ["indexOf", "0.5.4"],
+  uppered: ["uppercased", "0.6.4"],
+  lowered: ["lowercased", "0.6.4"],
+  upper: ["uppercase", "0.6.4"],
+  lower: ["lowercase", "0.6.4"],
 };
 // And what other languages call it.
 const KNOWN_AS: Record<string, string[]> = {
   contains: ["includes", "has"],
   find: ["indexOf"],
+  length: ["count"],
+  size: ["count"],
+  append: ["push"],
+  toUpperCase: ["uppercased"],
+  toLowerCase: ["lowercased"],
 };
+// The same of a variable and of a function that belongs to no type.
+const VALUES_KNOWN_AS: Record<string, string> = {
+  null: "nil",
+  undefined: "nil",
+  print: "say",
+  println: "say",
+  printf: "say",
+  puts: "say",
+};
+function knownAs(name: string): string {
+  return Object.hasOwn(VALUES_KNOWN_AS, name)
+    ? "; it is `" + VALUES_KNOWN_AS[name] + "`"
+    : "";
+}
 function renamed(m: string, has: (now: string) => boolean): string {
+  if (m === "forEach" && has("map")) {
+    return "; it is a loop, `for x in xs { ... }`";
+  }
   if (Object.hasOwn(RENAMED, m) && has(RENAMED[m][0])) {
     return "; it is `" + RENAMED[m][0] + "` since " + RENAMED[m][1];
   }
@@ -1644,8 +1670,8 @@ const ANEW: Record<string, string> = {
   trimEnd: "trimmedEnd",
   padStart: "paddedStart",
   padEnd: "paddedEnd",
-  upper: "uppered",
-  lower: "lowered",
+  uppercase: "uppercased",
+  lowercase: "lowercased",
   title: "titled",
   ucfirst: "ucfirsted",
   lcfirst: "lcfirsted",
@@ -2055,7 +2081,10 @@ function resolveType(
   let ty: Type;
   if (t.mod === undefined && t.name === "Self") {
     if (selfType === undefined) {
-      fail(t.pos, "`Self` only means something inside a trait or an extension");
+      fail(
+        t.pos,
+        "`Self` only means something inside a type, a trait or an extension",
+      );
     }
     if (t.args.length !== 0) fail(t.pos, "`Self` takes no type arguments");
     return selfType;
@@ -2326,8 +2355,21 @@ export function check(program: Program): Info {
   // Every type now has its name and its parameters, which is all that
   // another name for one needs.
   for (const a of info.aliases.values()) aliasType(info, a);
+  const defaultsIn = new Map<string, Type>();
   for (const d of program.types) {
     const adt = info.adts.get(d.name)!;
+    // Its fields may call it `Self`, with the parameters that it has, and so
+    // may the functions that make their default values.
+    selfType = {
+      k: "adt",
+      name: d.name,
+      args: adt.params.map((name): Type => ({ k: "param", name })),
+    };
+    const made = [
+      ...(d.fields ?? []).map((f) => f.default),
+      ...d.ctors.flatMap((c) => c.defaults ?? []),
+    ];
+    for (const f of made) if (f !== undefined) defaultsIn.set(f, selfType);
     if (d.fields !== undefined) {
       adt.fields = [];
       for (const f of d.fields) {
@@ -2387,6 +2429,7 @@ export function check(program: Program): Info {
       (adt.aliases ??= new Map()).set(a.name, a.of);
     }
   }
+  selfType = undefined;
   noLoops(program.types, info);
   // Traits, and the functions their methods are.
   for (const d of program.traits) {
@@ -2510,6 +2553,7 @@ export function check(program: Program): Info {
     if (f.self) {
       fail(f.params[0].pos, "only a function in an extension can take `self`");
     }
+    selfType = f.selfTy = defaultsIn.get(f.name);
     const tparams = typeParams(f.tparams, info, f.mod);
     info.fns.set(f.name, {
       tparams,
@@ -2523,6 +2567,7 @@ export function check(program: Program): Info {
       names: f.params.map((p) => p.name),
     });
     if (f.js !== undefined) crossing(f, info.fns.get(f.name)!);
+    selfType = undefined;
   }
   // Impls. Each method is an ordinary function under a name of its own,
   // generic in the impl's type parameters.
@@ -3765,8 +3810,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         ? "is neither Bytes nor a Byte"
         : trait === "core.TextPart"
         ? "is neither a Text nor a RegExp"
+        : trait === "core.Strideable" && isNamed(t, GRAPHEME)
+        ? "has no next one: a range of them is asked `has(c)`, and not walked"
         : "does not implement `" + shown + "`";
-      fail(pos, "`" + showType(t) + "` " + lacks);
+      fail(
+        pos,
+        "`" + showType(t) + "` " + lacks +
+          unready(t, (u) => implOf(info, trait, typeHead(u)) !== undefined),
+      );
     }
     const env = implEnv(impl, t);
     agree(impl.traitArgs.map((a) => subst(a, env)));
@@ -3868,6 +3919,34 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return scopes.some((s) => s.vars.has(name)) ||
       info.globals.has(ownGlobal(name)) || BUILTIN_FNS.includes(name) ||
       info.fns.has(own(name));
+  }
+
+  // What to add of a value of the type `t`, which will not do as it is: that
+  // it may be `nil`, or that it is a function which nobody called, where what
+  // it holds or gives `would` do.
+  function unready(t: Type, would: (t: Type) => boolean): string {
+    const u = opened(t);
+    if (u.k === "fn" && u.params.length === 0 && would(opened(u.ret))) {
+      return "; it is a function: `()` calls it";
+    }
+    return depth(u) > 0 && would(stripped(u))
+      ? "; it may be `nil`: `?? x` says what to take then, and `!` that it " +
+        "is not"
+      : "";
+  }
+
+  // Whether a value of the type `t` has a field, a property or a function `m`,
+  // or the operator that `m` is the function of.
+  function hasMember(t: Type, m: string): boolean {
+    if (t.k === "meta") return false;
+    if (methodArity(t, m) >= 0 || t.k === "array" && m === COUNT) return true;
+    if (isInteger(t) || isFloat(t) || t.k === "vec") {
+      return [ARITH_OPS, SET_OPS, BIG_OPS, UNARY_OPS].some((ops) =>
+        Object.values(ops).includes(m)
+      );
+    }
+    return t.k === "adt" &&
+      (info.adts.get(t.name)?.fields?.some((f) => f.name === m) ?? false);
   }
 
   function notOptional(t: Type): string {
@@ -6303,15 +6382,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return beside(l, t, r, what);
   }
 
-  // A range of integers or of Bytes, `e`, of one end or two: the work of
+  // A range of integers, of Bytes or of Graphemes, `e`, of one end or two: the work of
   // `name` in core.tsugi.
   function range(e: Expr, name: string, ends: Expr[], hint?: Type): Type {
     const f = info.fns.get("core." + name)!;
-    const targs = instantiate(f, e.pos);
+    const targs = f.tparams.map(fresh);
     const want = hint === undefined ? undefined : opened(hint);
     const whole = ends.length === 2;
     const end = name === "rangeFrom" ? "start" : "end";
-    const stepped = (t: Type) => isInteger(t) || t.k === "byte";
+    const stepped = (t: Type) =>
+      isInteger(t) || t.k === "byte" || isNamed(t, GRAPHEME);
     const hinted = want !== undefined && want.k === "adt" &&
       want.name === RANGE;
     if (hinted) {
@@ -6323,8 +6403,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     } else if (ends.some((x) => x.k === "str")) {
       // An end written as a literal is a Byte: there is no range of Bytes.
       unify(targs[0], BYTE);
+    } else if (ends.some(isText)) {
+      // And one written as a Text is a Grapheme.
+      unify(targs[0], { k: "adt", name: GRAPHEME, args: [] });
     }
-    if (hinted || opened(targs[0]).k === "byte") {
+    if (hinted || opened(targs[0]).k !== "meta") {
       if (whole) {
         expect(ends[0], targs[0], "start of the range");
         expect(ends[1], targs[0], "end of the range");
@@ -6341,6 +6424,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     else if (!stepped(of) && of.k !== "param") {
       fail(e.pos, NO_RANGE + showType(of));
     }
+    if (!whole && isNamed(of, GRAPHEME)) {
+      fail(
+        e.pos,
+        "a range of `Grapheme`s has a start and an end: there is no first " +
+          "or last one",
+      );
+    }
+    unify(instantiate(f, e.pos)[0], targs[0]);
     Object.assign(e, {
       k: "call",
       callee: { k: "var", pos: e.pos, name },
@@ -6426,7 +6517,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return besides([a], [ta], ta, b, what)[0];
   }
 
-  // The same of `b` after each of `prior`, the arms of a `match` before
+  // The same of `b` after the first of `prior`, the arms of a `match` before
   // it, which are of the type `sofar` and were found to be of `types`.
   // Gives the type of them all, and the type `b` was found to be.
   function besides(
@@ -6460,7 +6551,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // A Grapheme beside a Text is the Text of it.
     if (isNamed(t, STRING) && isNamed(tb, GRAPHEME)) return [asText(b), t];
     if (isNamed(t, GRAPHEME) && isNamed(tb, STRING)) {
-      for (const a of prior) if (isNamed(opened(a.ty!), GRAPHEME)) asText(a);
+      types.forEach((_, n) => {
+        if (isNamed(opened(prior[n].ty!), GRAPHEME)) asText(prior[n]);
+      });
       return [tb, tb];
     }
     let got: Type = tb;
@@ -6470,8 +6563,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     let whole: Type = t;
     if (depth(tb) > depth(t)) {
       whole = tb;
-      prior.forEach((a, n) => {
-        const was = opened(types[n]);
+      types.forEach((t, n) => {
+        const a = prior[n];
+        const was = opened(t);
         if (was.k === "meta" && was.div === true) return;
         let made = opened(a.ty!);
         for (let i = depth(made); i < depth(tb); i++) made = inSome(a);
@@ -6490,6 +6584,36 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       );
     }
     return [whole, tb];
+  }
+
+  // Checks `es`, which are to be of one type `elem`: the elements of an array
+  // or the values of a map, each of which `what` names. With nothing said of
+  // `elem` they are as the sides of a `match` are: `[1, nil]` is of `I64?`,
+  // and so is `[2, x]` of an `x` that is one.
+  function together(es: Expr[], elem: Type, what: (n: number) => string) {
+    if (es.length < 2 || opened(elem).k !== "meta") {
+      es.forEach((x, n) => expect(x, elem, what(n)));
+      return;
+    }
+    let sofar = optional(es, undefined, es.map((_, n) => what(n)));
+    if (sofar === undefined) {
+      const types: Type[] = [];
+      es.forEach((x, n) => {
+        if (sofar === undefined) {
+          sofar = fresh();
+          expect(x, sofar, what(n));
+          types.push(sofar);
+        } else if (x.k === "var" && late.has(x.name)) {
+          expect(x, sofar, what(n));
+          types.push(sofar);
+        } else {
+          const [t, found] = besides(es, types, sofar, x, what(n));
+          sofar = t;
+          types.push(found);
+        }
+      });
+    }
+    unify(elem, sofar!);
   }
 
   // `skip` is 1 when the first of `es` is the value a function was called
@@ -6575,7 +6699,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     es: Expr[],
     labels: string[],
   ): Type | undefined {
-    if (on.k === "array" && m === "sliced") return on;
+    return callOf(on, m, es, labels)?.[0];
+  }
+  // That, and what it takes after the value it is called on.
+  function callOf(
+    on: Type,
+    m: string,
+    es: Expr[],
+    labels: string[],
+  ): [Type, Type[]] | undefined {
+    if (on.k === "array" && m === "sliced") return [on, []];
     const n = labels.findIndex((l) => l !== "");
     const long = n >= 0
       ? picked(on, m, labels, n)
@@ -6595,7 +6728,83 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         have.forEach((h, k) => unify(subst(args[k], env), h));
       })
     );
-    return subst(f.ret, env);
+    return [subst(f.ret, env), f.params.slice(1).map((t) => subst(t, env))];
+  }
+
+  // Says of what a closure among `es` takes what is wanted of what it gives,
+  // where the one is the other by its arithmetic: `{ $0 + 1 }` gives a `U8`
+  // only of a `U8`. `params` are the types that `es` are to be of, and what
+  // is open in them is what the numbers written out in `on` are to be.
+  function through(es: Expr[], params: Type[], on: Expr[]) {
+    for (let i = 0; i < es.length && i < params.length; i++) {
+      const f = es[i];
+      const want = opened(params[i]);
+      if (f.k !== "lambda" || f.ty !== undefined || want.k !== "fn") continue;
+      const names = new Map<string, Type>();
+      const implicit = f.implicit === true;
+      if (!implicit && f.params.length !== want.params.length) continue;
+      want.params.forEach((t, n) => {
+        if (opened(t).k !== "meta") return;
+        if (implicit) names.set("$" + n, t);
+        else if (f.params[n].ann === undefined) names.set(f.params[n].name, t);
+      });
+      if (names.size > 0) tied(f.body, stripped(want.ret), names, on);
+    }
+  }
+  function tied(
+    e: Expr,
+    want: Type,
+    names: Map<string, Type>,
+    on: Expr[],
+  ) {
+    const both = (...es: (Expr | undefined)[]) =>
+      es.forEach((x) => x !== undefined && tied(x, want, names, on));
+    switch (e.k) {
+      case "var": {
+        const t = names.get(e.name);
+        if (t === undefined || opened(t).k !== "meta") return;
+        const pointed = on.some(hasPoint);
+        if (pointed ? isFloat(want) : isInteger(want)) unify(t, want);
+        return;
+      }
+      case "unary":
+        if (e.op === "-" || e.op === "+" || e.op === "~") both(e.e);
+        return;
+      case "binary":
+        if (["**", "<<", ">>", "&<<"].includes(e.op)) both(e.l);
+        else if (
+          ARITH_OPS[e.op] !== undefined || ["&", "|", "~"].includes(e.op)
+        ) both(e.l, e.r);
+        return;
+      case "block":
+        if (e.stmts.length === 0) both(e.tail);
+        return;
+      case "if":
+        if (e.else !== undefined) both(e.then, e.else);
+        return;
+      case "match":
+        for (const { pat, body } of e.arms) {
+          if (["wild", "int", "range", "bool", "str"].includes(pat.k)) {
+            both(body);
+          }
+        }
+    }
+  }
+  // Whether a number with a point in it is an element of `e`.
+  function hasPoint(e: Expr): boolean {
+    if (e.k === "array") return e.elems.some(hasPoint);
+    if (e.k === "binary" && e.op === "++") {
+      return hasPoint(e.l) || hasPoint(e.r);
+    }
+    return numeral(e) && floating(e);
+  }
+  // Whether every number that says what a `meta` in `t` is, is written out:
+  // those of `es`, which are to be of the types `params`.
+  function unsaid(es: Expr[], params: Type[]): boolean {
+    return es.every((e, i) =>
+      e.k === "lambda" || allKnown(params[i]) || numeral(e) ||
+      e.ty === undefined && shape(e) !== undefined
+    );
   }
 
   // The type of `e`, if it has a `shape` that is a `trait` of `elem`.
@@ -6624,12 +6833,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     let want = opened(samePos(whole?.[0], e.pos) ? whole![1] : hint);
     if (!allKnown(want)) return;
     const t = shape(on);
-    const ret = t === undefined ? undefined : givesOf(t, m, es, labels);
-    if (t === undefined || ret === undefined) return;
+    const call = t === undefined ? undefined : callOf(t, m, es, labels);
+    if (t === undefined || call === undefined) return;
+    const [ret, params] = call;
     for (let n = depth(want) - depth(ret); n > 0 && want.k === "adt"; n--) {
       want = opened(want.args[0]);
     }
     if (!unify(ret, want)) return;
+    if (labels.every((l) => l === "")) through(es, params, [on]);
     const args = t.k === "array" ? [t.elem] : t.k === "adt" ? t.args : [];
     if (args.some((a) => opened(a).k !== "meta")) expr(on, t);
   }
@@ -6924,7 +7135,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (t.k !== "array" && !(t.k === "adt" && t.name === "core.Dict")) {
       fail(
         e.pos,
-        what + " must be Bytes, a `[T]` or a `[K:V]`, found " + showType(t),
+        what + " must be Bytes, a `[T]` or a `[K:V]`, found " + showType(t) +
+          unready(
+            t,
+            (u) => u.k === "array" || u.k === "adt" && u.name === "core.Dict",
+          ),
       );
     }
     return t;
@@ -7000,15 +7215,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         "`" + showType(t) + "` has no function `" + m + "`" +
           (m === "len" || m === COUNT
             ? "; the number of items is `." + COUNT + "`, without `()`"
-            : m === "plus"
+            : m === "plus" && joins(t) !== ""
             ? joins(t)
             : head === STRING && OF_ARRAYS.includes(m)
             ? ": it is not an array, and `.toArray()` makes one of its " +
               "graphemes"
             : renamed(m, (n) =>
-              head !== undefined &&
-              (fnOf(info, head, n) !== undefined ||
-                inherited(info, head, n) !== undefined))),
+              hasMember(t, n) || head !== undefined &&
+                (fnOf(info, head, n) !== undefined ||
+                  inherited(info, head, n) !== undefined)) ||
+              unready(t, (u) => hasMember(u, m))),
       );
     }
     if (!f.self) {
@@ -7986,7 +8202,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const full = own(e.name);
         const f = info.fns.get(full);
         if (f === undefined && e.name === "self") noSelf(e.pos);
-        if (f === undefined) fail(e.pos, "unknown variable `" + e.name + "`");
+        if (f === undefined) {
+          fail(e.pos, "unknown variable `" + e.name + "`" + knownAs(e.name));
+        }
         const targs = instantiate(f, e.pos);
         e.fn = full;
         e.targs = targs;
@@ -8077,12 +8295,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // is `toText` since 0.4.0" says "`text` is" instead of "it is".
         const now = t.k === "meta"
           ? ""
-          : renamed(e.name, (m) => methodArity(t, m) >= 0);
+          : renamed(e.name, (m) => hasMember(t, m));
         return field(
           t,
           e.name,
           e.namePos,
-          now === "" ? "" : "; `" + e.name + "`" + now.slice("; it".length),
+          now === ""
+            ? unready(t, (u) => hasMember(u, e.name))
+            : "; `" + e.name + "`" + now.slice("; it".length),
         );
       }
       case "static": {
@@ -8546,7 +8766,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return UNIT;
         }
         if (name === "array") {
-          const elem = fresh();
+          const want = hint === undefined ? undefined : opened(hint);
+          const elem = want?.k === "array" ? want.elem : fresh();
           const f: Type = { k: "fn", params: [INT], ret: elem };
           args(e.pos, "`array`", e.args, [INT, f]);
           e.direct = name;
@@ -8612,7 +8833,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (name !== undefined) {
           const f = info.fns.get(name);
           if (f === undefined) {
-            fail(e.pos, "unknown function `" + shownName(name) + "`");
+            const shown = shownName(name);
+            fail(e.pos, "unknown function `" + shown + "`" + knownAs(shown));
           }
           const targs = instantiate(f, e.pos);
           if (self !== undefined) unify(targs[0], self);
@@ -8641,6 +8863,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (f.names !== undefined) e.labels = undefined;
           if (f.tparams.length > 0) {
             wantedResult(e, subst(f.ret, env), params, e.args, hint);
+            if (hint !== undefined && unsaid(e.args, params)) {
+              through(e.args, params, e.args);
+            }
           }
           // One that an operator stands for is spoken of as the operator.
           const op = callee.k === "field" && callee.namePos === callee.pos
@@ -9465,7 +9690,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const told = gathered;
         gathered = undefined;
         if (e.elems.some(spreads)) return spreading(e, elem, hint, drop, told);
-        e.elems.forEach((x, n) => expect(x, elem, element(told, n)));
+        together(e.elems, elem, (n) => element(told, n));
         return { k: "array", elem };
       }
       case "map": {
@@ -9494,13 +9719,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // order written.
         const written = e.entries.length > 0 &&
           e.entries.every((entry) => writtenKey(entry.key));
+        // Where nothing says what the values are, they say it together.
+        const apart = opened(value).k === "meta" &&
+          !e.entries.some((x) => spreads(x.key));
         for (const entry of e.entries) {
           if (spreads(entry.key)) {
             expect(entry.key.e, whole, "what is spread into a map");
             continue;
           }
           expect(entry.key, key, "map key");
-          expect(entry.value, value, "map value");
+          if (!apart) expect(entry.value, value, "map value");
+        }
+        if (apart) {
+          together(e.entries.map((x) => x.value), value, () => "map value");
         }
         keyDuties(key, e.pos);
         const pos = e.pos;
@@ -9575,7 +9806,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           tail: { k: "var", pos, name: m },
         };
         replace(e, made);
-        return exprInner(e, whole);
+        const t = exprInner(e, whole);
+        // What is said of an empty one later is said of its keys too.
+        unify(t, whole);
+        return t;
       }
       case "index": {
         const on = settled(expr(e.e));
@@ -10549,7 +10783,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               fail(
                 e.iter.pos,
                 "`for` loops over a `[T]`, Bytes, a range or a " +
-                  "Sequence, not " + showType(t),
+                  "Sequence, not " + showType(t) +
+                  unready(
+                    t,
+                    (u) => traitArgsOf(SEQUENCES, u) !== undefined,
+                  ),
               );
             }
             // Any other sequence is walked with its iterator:

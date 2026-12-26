@@ -1,0 +1,19 @@
+// A range of Graphemes has all that are ordered between its ends. It is asked
+// what is in it, and has no steps to be walked by.
+let within<T:Comparable>(a:T, b:T, x:T):Bool { (a ... b).has(x) }
+
+let main() {
+  let s = Text('cabz')
+  let r = s[1] ... s[0]
+  say(r, ' ', r.lowerBound, r.upperBound)
+  say(s.map { r.has($0) }, s.map { r.includes($0) })
+  let open = s[1] ..< s[0]
+  say(open, ' ', open.has(s[0]), ' ', open.has(s[2]))
+  say(r.isEmpty, (s[0] ... s[1]).isEmpty, (s[0] ..< s[0]).isEmpty)
+  say(r == s[1] ... s[0], r == open, [r:, open:].count)
+  let q:Range<Grapheme> = s[0] ... s[3]
+  say(s.filter { q.has($0) })
+  // What is no step from another can be asked of the others as well.
+  say(within(1, 5, 3), within(s[1], s[0], s[3]), within(1.0, 2.0, 1.5))
+  say((1 ..< 5).includes(4), (1 ..< 5).includes(5), ('a' ... 'z').includes('q'))
+}

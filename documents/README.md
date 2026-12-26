@@ -76,6 +76,7 @@ Each has a page beside it:
 | [semanticVersion.md](../modules/semanticVersion.md)  | `SemanticVersion`: versions, in order       |
 | [critBitTree.md](../modules/critBitTree.md)          | `CBTDict`, `CBTSet`, `CBADict`, `CBASet`: crit-bit trees, in order |
 | [hashTrie.md](../modules/hashTrie.md)                | `HashTrieDict`, `HashTrieSet`: CHAMP tries that share their copies |
+| [linkedlist.md](../modules/linkedlist.md)            | `LinkedList`: linked lists that work as a `[T]` |
 
 Structs, unions, enums and functions are types a program declares; the
 tour and the reference cover them.

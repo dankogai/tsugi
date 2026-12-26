@@ -1875,7 +1875,7 @@ let main() {
   say("2: ", Text(s.toArray().reversed()))
   say("3: ", s.indexOf("v"), " ", s.includes("👩"))
   say("4: ", s.splitted(" "))
-  say("5: ", `${s.uppered()}!`)
+  say("5: ", `${s.uppercased()}!`)
 }
 ```
 

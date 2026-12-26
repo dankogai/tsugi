@@ -1,0 +1,1 @@
+let main() { let s = Text('ab'); for c in s[0] ... s[1] { say(c) } }

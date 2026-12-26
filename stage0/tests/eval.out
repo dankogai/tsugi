@@ -30,7 +30,7 @@ l^.n = 5 => ok(())
 [l^.n, (l^.next ?? l)^.n, I64(1)^^] => ok([5, 2, 1])
 var top = 1 => ok(())
 top^ => err("1:1: `top` is a top-level `var`: only a local one has a link made to it")
-"straße".uppered() => ok("STRASSE")
+"straße".uppercased() => ok("STRASSE")
 144
 say(sq(12)) => ok(())
 let unused = 1 => ok(())

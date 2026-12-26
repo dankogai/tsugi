@@ -1,0 +1,1 @@
+err_grapheme_range_open.tsugi:1:25: error: `match` on Grapheme needs a catch-all arm

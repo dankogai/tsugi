@@ -834,6 +834,15 @@ export recursive union PatternNode {
   // out, as in `lo...` and `..<hi`.
   // `byte` for `'a'...'z'`: the ends are the numbers of Bytes.
   .rangePat(lo:Bytes?, hi:Bytes?, closed:Bool, byte:Bool = false),
+  // `"a"..."z"`: the Graphemes between these. The checker keeps the one that
+  // is matched in `local`, and `test` is whether it is one of them.
+  .graphemesPat(
+    lo:Bytes?,
+    hi:Bytes?,
+    closed:Bool,
+    local:Bytes = '',
+    test:Expr? = nil,
+  ),
   .boolPat(value:Bool),
   // `(p, q)`: a tuple whose members fit the patterns.
   .tuplePat(args:[Pattern]),

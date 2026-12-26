@@ -4357,6 +4357,11 @@ extend Code {
             localGet(v, t) ++ ' (i64.const ' ++ b ++ ')))')
         }
       }
+      .graphemesPat(local: local, test: test) => {
+        out.push(.bindLocal(local, t, .shared(t, localGet(v, t))))
+        out.push('(br_if ' ++ next ++ ' (i32.eqz ' ++
+          .expr(ast.sure(test)) ++ '))')
+      }
       .boolPat(value) => {
         out.push('(br_if ' ++ next ++ ' (i32.ne ' ++ localGet(v, t) ++
           ' (i32.const ' ++ bit(value) ++ ')))')

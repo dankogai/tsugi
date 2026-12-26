@@ -11,6 +11,7 @@ same name that tells of it.
 | [`critBitTree.tsugi`](critBitTree.tsugi)         | [`CBTDict`, `CBADict` and their sets](critBitTree.md) | maps and sets kept in the order of their keys |
 | [`csv.tsugi`](csv.tsugi)                         | [`CSV`](csv.md)                          | rows of fields, read and written, RFC 4180 |
 | [`hashTrie.tsugi`](hashTrie.tsugi)               | [`HashTrieDict` and `HashTrieSet`](hashTrie.md) | maps and sets whose copies share what they have in common |
+| [`linkedlist.tsugi`](linkedlist.tsugi)           | [`LinkedList`](linkedlist.md)            | lists that work as a `[T]` and share their cells |
 | [`prime.tsugi`](prime.tsugi)                     | [`n.isPrime`](prime.md)                  | whether an integer is prime, and the primes beside it |
 | [`rational.tsugi`](rational.tsugi)               | [`Rational` and `BigRat`](rational.md)   | fractions of any integer type              |
 | [`semanticVersion.tsugi`](semanticVersion.tsugi) | [`SemanticVersion`](semanticVersion.md)  | version numbers, read, ordered and bumped  |

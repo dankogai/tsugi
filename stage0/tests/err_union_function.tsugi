@@ -1,0 +1,1 @@
+union Shape { .circle(F64), .dot; get .area:F64 { 0.0 } }

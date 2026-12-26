@@ -617,9 +617,9 @@ onePattern  = "_"
             | "nil" | "true" | "false"
             | int [ ( "..." | "..<" ) int | "..." ]
             | [ "-" ] bigLit
-            | ( "..." | "..<" ) ( int | bytesLit )
+            | ( "..." | "..<" ) ( int | bytesLit | textLit )
             | bytesLit [ ( "..." | "..<" ) bytesLit | "..." ]
-            | textLit
+            | textLit [ ( "..." | "..<" ) textLit | "..." ]
             | "(" pattern ")"
             | "(" pattern "," commas(pattern) ")" ;
 int         = [ "-" ] intLit ;
@@ -630,7 +630,8 @@ int         = [ "-" ] intLit ;
 - A choice is written with a dot, `.some(x)`, and a struct as it is made,
   `Point(x: 0)`. The fields of either are named all or none.
 - `1...9`, `..<0` and `10...` are ranges of integers, and `'a'...'z'` one of
-  bytes, whose `Bytes` literals are one byte each.
+  bytes, whose `Bytes` literals are one byte each. `"a"..."z"` is one of
+  Graphemes, whose `Text` literals are one grapheme each.
 - `3n` matches a `BigInt`, and so does `3` where one is matched.
 - `'yes'` matches `Bytes`, or the one `Byte` it is, and `"yes"` a `Text`.
 

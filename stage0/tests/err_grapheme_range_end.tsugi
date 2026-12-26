@@ -1,0 +1,1 @@
+let main() { let s = Text('ab'); say(s[0]...) }

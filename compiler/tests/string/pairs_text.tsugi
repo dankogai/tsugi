@@ -2,7 +2,7 @@
 let main() {
   let s = "  Hi there "
   say(s.trimmed(), "|", s.trimmedStart(), "|", s.trimmedEnd(), "|", s, "|")
-  say(s.uppered(), "|", s.lowered(), "|", "ab cd".titled(), "|",
+  say(s.uppercased(), "|", s.lowercased(), "|", "ab cd".titled(), "|",
     "ab".ucfirsted(), "|", "AB".lcfirsted())
   say(s.sliced(2, 4), "|", s.sliced(2, -1), "|", "日本語".sliced(1, 3), "|",
     "ab".repeated(2), "|", "7".paddedStart(3, with: "0"), "|",
@@ -11,9 +11,9 @@ let main() {
   var t = s
   t.trim()
   say(t)
-  t.upper()
+  t.uppercase()
   say(t)
-  t.lower()
+  t.lowercase()
   t.title()
   say(t)
   t.lcfirst()

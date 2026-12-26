@@ -1,0 +1,29 @@
+// A `nil` or a value that may be missing among values that are written out:
+// an array, a set or a map of them is of optionals, whichever comes first.
+let kind<T>(x:T):Bytes { T.name }
+let count<T:Textable>(xs:T...) { say(T.name, ' ', xs) }
+
+let main() {
+  say([1, nil, 3], [nil, 1], [nil, nil])
+  let x:I64? = 1
+  say([x, 2], [2, x], [2, 3, x, 4, nil])
+  say(['a': 1, 'b': nil], ['a': nil, 'b': 2], ['a': 2, 'b': x])
+  say([1:, nil:], [2.5, nil])
+  say(kind([1, nil]), ' ', kind(['a': nil, 'b': 2.5]))
+  count(1, nil)
+  count(nil, 2, 3)
+  // One that already is an optional, or has a `nil` of its own.
+  say([if x == nil { 1 } else { nil }, 2])
+  say([JSON.number(1.0), nil])
+  let deep:I64?? = .some(nil)
+  say([x, deep, 3], [3, deep])
+  // What is wanted is what it is.
+  let known:[I64?] = [1, 2]
+  let sized:[U8?] = [1, nil]
+  say(known, sized)
+  // An empty map takes its types from the ones after it.
+  say([[:], ['a': 1]], [[], [1]])
+  // A Grapheme beside a Text is the Text of it, before it or after it.
+  let t = Text('ab')
+  say([t[0], t], [t, t[1]], [t[0], t[1]])
+}

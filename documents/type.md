@@ -325,7 +325,7 @@ let main() {
 | `(A, B)` `(a:A, b:B)`  | a tuple, two members to eight                      |
 | `(A, B):R` `(A):()`    | a function, and one that returns nothing           |
 | `( Type )`               | the type itself, for grouping: `((A):R)?`          |
-| `Self`                   | inside a trait or an extension, the type itself    |
+| `Self`                   | inside a trait, an extension or a type's own fields, the type itself |
 
 A type's name begins with a capital letter, and nothing else does:
 variables, functions, fields, choices and modules are lower case.

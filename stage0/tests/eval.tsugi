@@ -40,7 +40,7 @@ show(var w, 'l^.n = 5')
 show(var w, '[l^.n, (l^.next ?? l)^.n, I64(1)^^]')
 show(var w, 'var top = 1')
 show(var w, 'top^')
-show(var w, '"stra\xc3\x9fe".uppered()')
+show(var w, '"stra\xc3\x9fe".uppercased()')
 
 // What it prints, it prints; what it ends in is Unit.
 show(var w, 'say(sq(12))')

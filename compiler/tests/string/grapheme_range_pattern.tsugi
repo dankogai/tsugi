@@ -1,0 +1,31 @@
+// Ranges of Graphemes in patterns, with one end or two, and as values.
+let kind(c:Grapheme):Text {
+  match c {
+    "a"..."z" | "A"..."Z" => "letter",
+    "0"..."9" => "digit",
+    " " => "space",
+    "あ"..."ん" => "hiragana",
+    _ => "other",
+  }
+}
+let half(c:Grapheme):I64 {
+  match c {
+    ..<"h" => 1,
+    "h"..<"n" => 2,
+    "n"... => 3,
+    _ => 0,
+  }
+}
+let main() {
+  for c in "aZ 7ね!é" { say(c, " ", kind(c)) }
+  say("ahmnz".map { half($0) })
+  if let "a"..."m" = "hello"[0] { say("early") }
+  let pair = ("b"[0], 5)
+  say(match pair { ("a"..."f", n) if n > 5 => 0, ("a"..."f", n) => n, _ => -1 })
+  let r = "a"..."f"
+  say(r, " ", r.has("c"), " ", "xaybzc".filter { r.has($0) })
+  // Of one a mark is part of, the first code point says where it is.
+  say(("e"..."f").has("e\u{301}"), ("a"..."z").has("é"))
+  var w = World()
+  say(w.eval("match \"q\"[0] { \"a\"...\"m\" => 1, \"n\"... => 2, _ => 3 }"))
+}

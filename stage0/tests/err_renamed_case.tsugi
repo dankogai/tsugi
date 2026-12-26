@@ -1,0 +1,1 @@
+let main() { say(Text('a').uppercased(), Text('A').lowered()) }

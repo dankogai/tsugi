@@ -1,0 +1,7 @@
+6
+31 true
+Tree(n: 1, kids: [Tree(n: 2, kids: []), Tree(n: 3, kids: [Tree(n: 4, kids: [])])])
+2
+1 true
+3
+one 9

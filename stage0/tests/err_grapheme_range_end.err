@@ -1,0 +1,1 @@
+err_grapheme_range_end.tsugi:1:42: error: a range of `Grapheme`s has a start and an end: there is no first or last one

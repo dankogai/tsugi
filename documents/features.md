@@ -156,11 +156,13 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `s.lastIndexOf(t)` and `s.splitted(separator: t)` find whole graphemes,
   never a part of one. A literal of one grapheme is a `Grapheme` where one is
   wanted, `s[0] == "次"`, and a `Grapheme` is a `Text` where that is wanted.
+  `"a"..."z"` is a range of them, as a value and as a pattern.
   stage0 has the type but reads no literal of it
 - the Unicode Character Database, as Python's `unicodedata` has it:
-  `s.normalized()` (`form: .nfc`, `.nfd`, `.nfkc` or `.nfkd`); `s.uppered()`,
-  `s.lowered()` and `s.folded()` by the full case mappings, `ß` to `SS` and a
-  final sigma, with `language: 'tr'`, `'az'` or `'lt'` for theirs;
+  `s.normalized()` (`form: .nfc`, `.nfd`, `.nfkc` or `.nfkd`);
+  `s.uppercased()`, `s.lowercased()` and `s.folded()` by the full case
+  mappings, `ß` to `SS` and a final sigma, with `language: 'tr'`, `'az'` or
+  `'lt'` for theirs;
   `s.titled()`, `s.ucfirsted()` and `s.lcfirsted()` in title case;
   `s.graphemes`; `s.trimmed()`, `s.trimmedStart()`, `s.trimmedEnd()`,
   `s.paddedStart(n, with: f)`, `s.paddedEnd(n)`, `s.repeated(n)`; and of a code
@@ -315,8 +317,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   [fractions](../modules/rational.md), [floats of any
   precision](../modules/bignum.md), [primes](../modules/prime.md),
   [CSV](../modules/csv.md), [version numbers](../modules/semanticVersion.md),
-  [crit-bit trees](../modules/critBitTree.md) and
-  [hash tries](../modules/hashTrie.md)
+  [crit-bit trees](../modules/critBitTree.md),
+  [hash tries](../modules/hashTrie.md) and
+  [linked lists](../modules/linkedlist.md)
 - `use { now():Float64, label(s:Float64):Text as stamp } from
   './clock.js'`, in a program built with `--js`: the functions of a
   [JavaScript module](JavaScript.md), each with the type the file gives

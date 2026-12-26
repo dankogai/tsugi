@@ -1,0 +1,1 @@
+err_infer_into_closure.tsugi:3:24: error: function body must be UInt8, found Int64

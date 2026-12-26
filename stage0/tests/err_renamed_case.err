@@ -1,0 +1,1 @@
+err_renamed_case.tsugi:1:52: error: `Text` has no function `lowered`; it is `lowercased` since 0.6.4

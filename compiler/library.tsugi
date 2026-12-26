@@ -845,6 +845,15 @@ export recursive union PatternNode {
   // out, as in `lo...` and `..<hi`.
   // `byte` for `\'a\'...\'z\'`: the ends are the numbers of Bytes.
   .rangePat(lo:Bytes?, hi:Bytes?, closed:Bool, byte:Bool = false),
+  // `"a"..."z"`: the Graphemes between these. The checker keeps the one that
+  // is matched in `local`, and `test` is whether it is one of them.
+  .graphemesPat(
+    lo:Bytes?,
+    hi:Bytes?,
+    closed:Bool,
+    local:Bytes = \'\',
+    test:Expr? = nil,
+  ),
   .boolPat(value:Bool),
   // `(p, q)`: a tuple whose members fit the patterns.
   .tuplePat(args:[Pattern]),
@@ -7059,6 +7068,19 @@ ion
     }
   }
 
+  // Fails if a function or a property is next, or is after a `;`: those of
+  // the type `name` are declared outside its braces.
+  let .noFunction(name:Bytes) {
+    let word = if .isOp(\';\') { .peek(1) } else { .tok() }
+    if !lexer.has([\'let\', \'var\', \'get\', \'set\'], word.text) { return }
+    ast.fail(
+      word.pos,
+      \'a function or a property of `\' ++ name ++ \'` is declared outside it: \
+\' ++
+        \'`extend \' ++ name ++ \' { ... }`\',
+    )
+  }
+
   // `struct Name { field: Type, ... }` has all of its fields at once;
   // `union Name { A, B(Type), ... }` is one of its alternatives; and
   // `enum Name { A, B, ... }` is a union whose alternatives hold nothing,
@@ -7079,6 +7101,7 @@ ion
     if kind == \'struct\' {
       let tparams = .typeParams()
       let fields = .list(\'{\', \'}\', {
+        .noFunction(name)
         // A field is declared as it is read inside the type: `.x: I64`.
         if .tok().kind == .lower {
           ast.fail(
@@ -7092,6 +7115,7 @@ ion
         let of = .typeExpr()
         if !.isOp(\'...\') {
           let made = .defaultOf(name, f.text, tparams, of)
+          .noFunction(name)
           return ast.FieldDecl(f.text, f.pos, of, made)
         }
         // `zs: T...` is a `[T]` of the values that follow the others.
@@ -7127,6 +7151,7 @@ ion
     }
     let tparams:[ast.TypeParam] = if enumerated { [] } else { .typeParams() }
     let all = .list(\'{\', \'}\', {
+      .noFunction(name)
       // A choice is declared as it is matched: `.some(T)`, or `nil`.
       if .tok().kind == .upper || .tok().kind == .lower {
         ast.fail(
@@ -7181,6 +7206,7 @@ ion
       } else {
         []
       }
+      .noFunction(name)
       if names.count > 0 && names.count < fields.count {
         ast.fail(c.pos, \'name every field of `.\' ++ c.text ++ \'` or none\')
       }
@@ -9171,12 +9197,36 @@ ne
           node: .rangePat(lo: nil, hi: .some(hi), closed: closed, byte: true),
         )
       }
+      if .tok().kind == .textLit {
+        let hi = .next().text
+        return ast.pattern(
+          pos: pos,
+          node: .graphemesPat(lo: nil, hi: .some(hi), closed: closed),
+        )
+      }
       ast.fail(.tok().pos, \'expected an integer, found \' ++ describe(.tok()))
     }
     if t.kind == .textLit {
       // `"yes"`: the Text that is equal to it.
       .i += 1
-      return ast.pattern(pos: pos, node: .strPat(value: t.text, text: true))
+      if !.isOp(\'...\') && !.isOp(\'..<\') {
+        return ast.pattern(pos: pos, node: .strPat(value: t.text, text: true))
+      }
+      // `"a"..."z"`, `"a"..<"z"`, or `"a"...` with no end of its own.
+      let closed = .next().text == \'...\'
+      var hi:Bytes? = nil
+      if .tok().kind == .textLit {
+        hi = .some(.next().text)
+      } else if !closed || !.endless() {
+        ast.fail(
+          .tok().pos,
+          \'expected a `Grapheme`, found \' ++ describe(.tok()),
+        )
+      }
+      return ast.pattern(
+        pos: pos,
+        node: .graphemesPat(lo: .some(t.text), hi: hi, closed: closed),
+      )
     }
     if t.kind == .strLit {
       // `\'yes\'`: Bytes, or the one Byte, which the type matched says.
@@ -9206,7 +9256,8 @@ ne
       if .isOp(\'...\') || .isOp(\'..<\') {
         ast.fail(
           .tok().pos,
-          \'a range in a pattern is of integers or `Byte`s, not of `BigInt`s\',
+          \'a range in a pattern is of integers, `Byte`s or `Grapheme`s, \'
+            ++ \'not of `BigInt`s\',
         )
       }
       let sign = if minus > 0 { \'-\' } else { \'\' }
@@ -10939,13 +10990,38 @@ let renamedTo:[Bytes:(Bytes, Bytes)] = [
   \'randomElement\': (\'picked\', \'0.5.4\'),
   \'removing\': (\'removed\', \'0.5.4\'),
   \'findFrom\': (\'indexOf\', \'0.5.4\'),
+  \'uppered\': (\'uppercased\', \'0.6.4\'),
+  \'lowered\': (\'lowercased\', \'0.6.4\'),
+  \'upper\': (\'uppercase\', \'0.6.4\'),
+  \'lower\': (\'lowercase\', \'0.6.4\'),
 ]
 // And what other languages call it.
 let knownAs:[Bytes:[Bytes]] = [
   \'contains\': [\'includes\', \'has\'],
   \'find\': [\'indexOf\'],
+  \'length\': [\'count\'],
+  \'size\': [\'count\'],
+  \'append\': [\'push\'],
+  \'toUpperCase\': [\'uppercased\'],
+  \'toLowerCase\': [\'lowercased\'],
 ]
+// The same of a variable and of a function that belongs to no type.
+let valuesKnownAs:[Bytes:Bytes] = [
+  \'null\': \'nil\',
+  \'undefined\': \'nil\',
+  \'print\': \'say\',
+  \'println\': \'say\',
+  \'printf\': \'say\',
+  \'puts\': \'say\',
+]
+let sayKnownAs(name:Bytes):Bytes {
+  let now = valuesKnownAs[name] ?? return \'\'
+  \'; it is `\' ++ now ++ \'`\'
+}
 let renamed(m:Bytes, has:(Bytes):Bool):Bytes {
+  if m == \'forEach\' && has(\'map\') {
+    return \'; it is a loop, `for x in xs { ... }`\'
+  }
   if let to = renamedTo[m] {
     if has(to.0) { return \'; it is `\' ++ to.0 ++ \'` since \' ++ to.1 }
   }
@@ -10976,8 +11052,8 @@ let anewOf:[Bytes:Bytes] = [
   \'trimEnd\': \'trimmedEnd\',
   \'padStart\': \'paddedStart\',
   \'padEnd\': \'paddedEnd\',
-  \'upper\': \'uppered\',
-  \'lower\': \'lowered\',
+  \'uppercase\': \'uppercased\',
+  \'lowercase\': \'lowercased\',
   \'title\': \'titled\',
   \'ucfirst\': \'ucfirsted\',
   \'lcfirst\': \'lcfirsted\',
@@ -11548,7 +11624,7 @@ let resolveNamed(
   if !qualified && name == \'Self\' {
     let meant = selfType ?? ast.failAs(
       pos,
-      \'`Self` only means something inside a trait or an extension\',
+      \'`Self` only means something inside a type, a trait or an extension\',
     )
     if args.count != 0 { ast.fail(pos, \'`Self` takes no type arguments\') }
     return meant
@@ -11756,9 +11832,9 @@ export let checkMore(
     if d.local && keeps(d.mod) { info.local[d.name] = d.mod.name }
   }
   usedBare(program, var info)
-  declareTypes(program, var info)
+  let defaultsIn = declareTypes(program, var info)
   declareTraits(program, var info)
-  for f in program.fns {
+  for var f in program.fns {
     if ast.has(builtinFns, f.short) {
       ast.fail(f.pos, \'`\' ++ f.short ++ \'` is a built-in function\')
     }
@@ -11771,6 +11847,8 @@ export let checkMore(
         \'only a function in an extension can take `self`\',
       )
     }
+    f.selfTy = defaultsIn[f.name]
+    selfType = f.selfTy
     let tparams = typeParams(f.tparams, info, f.mod)
     let bounds = boundsOf(f.tparams, info, f.mod)
     let boundArgs = boundArgsOf(f.tparams, info, f.mod, tparams)
@@ -11790,6 +11868,7 @@ export let checkMore(
     if f.isJS {
       if let sig = info.fns[f.name] { crossing(f, sig) }
     }
+    selfType = nil
   }
   // Extensions. Each function is an ordinary one under a name of its own,
   // generic in the extension\'s type parameters. core\'s come first, so that
@@ -12064,7 +12143,10 @@ export let checkMore(
 
 // Every type name is declared first so that constructors can refer to any
 // of them.
-let declareTypes(program:ast.Program, var info:Info) {
+// Gives the type that each function is for which makes the default value of a
+// field: that of the field\'s own type, which is `Self` there.
+let declareTypes(program:ast.Program, var info:Info):[Bytes:ast.Type] {
+  var defaultsIn:[Bytes:ast.Type] = [:]
   for d in program.types {
     if let message = unsized(d.short) { ast.fail(d.pos, message) }
     if ast.has(builtinTypes, d.short) {
@@ -12162,6 +12244,17 @@ let declareTypes(program:ast.Program, var info:Info) {
   for a in info.aliases.values() { aliasType(info, a) }
   for d in program.types {
     var adt = ast.sure(info.adts[d.name])
+    // Its fields may call it `Self`, with the parameters that it has, and so
+    // may the functions that make their default values.
+    let me = ast.Type.adtTy(
+      name: d.name,
+      args: adt.params.map { .paramTy(name: $0) },
+    )
+    selfType = .some(me)
+    for f in d.fields { if let made = f.default { defaultsIn[made] = me } }
+    for c in d.ctors {
+      for f in c.defaults { if let made = f { defaultsIn[made] = me } }
+    }
     if d.isStruct {
       adt.isStruct = true
       for f in d.fields {
@@ -12220,7 +12313,9 @@ let declareTypes(program:ast.Program, var info:Info) {
     }
     info.adts[d.name] = adt
   }
+  selfType = nil
   noLoops(program.types, info)
+  defaultsIn
 }
 
 // Refuses a type of `types` that holds a value of its own type, through
@@ -14154,6 +14249,17 @@ let gathers(e:ast.Expr):Bool {
 let isArray(e:ast.Expr):Bool {
   if let .arrayExpr = e.node { true } else { false }
 }
+// Whether a number with a point in it is an element of `e`.
+let hasPoint(e:ast.Expr):Bool {
+  match e.node {
+    .arrayExpr(elems: elems) => elems.some({ hasPoint($0) }),
+    .binaryExpr(op, l, r) =>
+      if op == \'++\' { hasPoint(l) || hasPoint(r) } else {
+        numeral(e) && floating(e)
+      },
+    _ => numeral(e) && floating(e),
+  }
+}
 
 // Whether `a` and `b` are the same open type.
 let sameMeta(a:ast.Type, b:ast.Type):Bool {
@@ -14476,9 +14582,11 @@ let lettered(e:ast.Expr):Bool {
 }
 
 // Whether a range can be of `t`: an integer type or Byte.
-let stepped(t:ast.Type):Bool { ast.isInteger(t) || ast.kind(t) == \'byte\' }
+let stepped(t:ast.Type):Bool {
+  ast.isInteger(t) || ast.kind(t) == \'byte\' || isNamed(t, graphemeName)
+}
 
-let noRange = \'a range is of integers or of `Byte`s, not of \'
+let noRange = \'a range is of integers, `Byte`s or `Grapheme`s, not of \'
 
 // Whether `t` is Bool, the integer of one bit.
 let isBit(t:ast.Type):Bool { ast.kind(ast.opened(t)) == \'bool\' }
@@ -14614,8 +14722,20 @@ let anything(n:I64, pos:ast.Pos):[ast.Pattern] {
   array(n) { _ in ast.pattern(pos: pos, node: .wildPat) }
 }
 
-// Whether `a` and `b` are the same literal, of Bytes, a Text or a BigInt.
+// Whether the literal `a`, of Bytes, a Text or a BigInt, fits all that `b`
+// does: it is the same, or a range of Graphemes that has it.
 let sameLiteral(a:ast.Pattern, b:ast.Pattern):Bool {
+  if let .graphemesPat(lo: lo, hi: hi, closed: closed) = a.node {
+    let (from, to, last) = match b.node {
+      .strPat(value: x) => (x, Bytes?.some(x), true),
+      .graphemesPat(lo: l, hi: h, closed: c) => (l ?? \'\', h, c),
+      _ => return false,
+    }
+    if from < (lo ?? \'\') { return false }
+    let end = hi ?? return true
+    let theirs = to ?? return false
+    return theirs < end || theirs == end && (closed || !last)
+  }
   match (a.node, b.node) {
     (.strPat(value: x), .strPat(value: y)) => x == y,
     (.bigPat(text: x), .bigPat(text: y)) => x == y,
@@ -15186,6 +15306,36 @@ extend Checker {
     }
   }
 
+  // What to add of a value of the type `t`, which will not do as it is: that
+  // it may be `nil`, or that it is a function which nobody called, where what
+  // it holds or gives `would` do.
+  let .unready(t:ast.Type, would:(ast.Type):Bool):Bytes {
+    let u = ast.opened(t)
+    if let .fnTy(params, ret, _) = u {
+      if params.count == 0 && would(ast.opened(ret)) {
+        return \'; it is a function: `()` calls it\'
+      }
+    }
+    if depth(u) == 0 || !would(stripped(u)) { return \'\' }
+    \'; it may be `nil`: `?? x` says what to take then, and `!` that it is not\
+\'
+  }
+
+  // Whether a value of the type `t` has a field, a property or a function `m`,
+  // or the operator that `m` is the function of.
+  let .hasMember(t:ast.Type, m:Bytes):Bool {
+    let k = ast.kind(t)
+    if k == \'meta\' { return false }
+    if .methodArity(t, m) >= 0 || k == \'array\' && m == count { return true }
+    if ast.isInteger(t) || isFloat(t) || k == \'vec\' {
+      for ops in [arithOps, setOps, bigOps, unaryOps] {
+        for (_, name) in ops { if name == m { return true } }
+      }
+      return false
+    }
+    .hasField(t, m)
+  }
+
   // Fails unless type `t` implements the trait, given this function\'s
   // bounds. A self-named alias does if what it stands for does, which may
   // ask the same of the alias again: that is taken to be so.
@@ -15226,9 +15376,17 @@ extend Checker {
         \'is neither Bytes nor a Byte\'
       } else if forTrait == \'core.TextPart\' {
         \'is neither a Text nor a RegExp\'
+      } else if forTrait == \'core.Strideable\' && isNamed(t, graphemeName) {
+        \'has no next one: a range of them is asked `has(c)`, and not walked\'
       } else {
         \'does not implement `\' ++ shown ++ \'`\'
-      },
+      } ++ .unready(t, { u in
+        if let head = ast.typeHead(u) {
+          present(implOf(.info, forTrait, head))
+        } else {
+          false
+        }
+      }),
     )
     let env = implEnv(impl, t)
     .agree(shown, args, ast.substAll(impl.traitArgs, env), t, pos)
@@ -16398,7 +16556,7 @@ extend Checker {
     whole
   }
 
-  // The same of `b` after each of `prior`, the arms of a `match` before
+  // The same of `b` after the first of `prior`, the arms of a `match` before
   // it, which are of the type `sofar` and were found to be of `types`.
   // Gives the type of them all, and the type `b` was found to be.
   var .besides(
@@ -16442,7 +16600,7 @@ extend Checker {
       return (.asText(var b), t)
     }
     if isNamed(t, graphemeName) && isNamed(tb, stringName) {
-      for n in 0 ..< prior.count {
+      for n in 0 ..< types.count {
         if isNamed(ast.opened(ast.sure(prior[n].ty)), graphemeName) {
           let _ = .asText(var prior[n])
         }
@@ -16460,7 +16618,7 @@ extend Checker {
     var whole = t
     if depth(tb) > depth(t) {
       whole = tb
-      for n in 0 ..< prior.count {
+      for n in 0 ..< types.count {
         let was = ast.opened(types[n])
         if gone(was) { continue }
         var made = ast.opened(ast.sure(prior[n].ty))
@@ -16486,6 +16644,42 @@ extend Checker {
       )
     }
     (whole, tb)
+  }
+
+  // Checks `es`, which are to be of one type `elem`: the elements of an array
+  // or the values of a map, each of which `what` names. With nothing said of
+  // `elem` they are as the sides of a `match` are: `[1, nil]` is of `I64?`,
+  // and so is `[2, x]` of an `x` that is one.
+  var .together(var es:[ast.Expr], elem:ast.Type, what:(I64):Bytes) {
+    if es.count < 2 || ast.kind(ast.opened(elem)) != \'meta\' {
+      for n in 0 ..< es.count { .expect(var es[n], elem, what(n)) }
+      return
+    }
+    if es.some({ ast.endsNil($0) }) {
+      let whats = array(es.count) { what($0) }
+      if let t = .optional(var es, nil, whats, [], .unitTy) {
+        unify(elem, t)
+        return
+      }
+    }
+    var sofar = fresh()
+    .expect(var es[0], sofar, what(0))
+    var types = [sofar]
+    for n in 1 ..< es.count {
+      let waits = match es[n].node {
+        .varExpr(name: name) => .late.some({ $0.name == name }),
+        _ => false,
+      }
+      if waits {
+        .expect(var es[n], sofar, what(n))
+        types.push(sofar)
+        continue
+      }
+      let (t, found) = .besides(var es, types, sofar, var es[n], what(n))
+      sofar = t
+      types.push(found)
+    }
+    unify(elem, sofar)
   }
 
   // `T::name`, the function of an operator applied to values of types
@@ -17088,7 +17282,17 @@ extend Checker {
     count:I64,
     labels:[Bytes],
   ):ast.Type? {
-    if m == \'sliced\' && ast.kind(on) == \'array\' { return .some(on) }
+    let (ret, _) = .callOf(on, m, count, labels) ?? return nil
+    ret
+  }
+  // That, and what it takes after the value it is called on.
+  let .callOf(
+    on:ast.Type,
+    m:Bytes,
+    count:I64,
+    labels:[Bytes],
+  ):(ast.Type, [ast.Type])? {
+    if m == \'sliced\' && ast.kind(on) == \'array\' { return .some((on, [])) }
     let n = firstNamed(labels)
     let long = if n >= 0 {
       .picked(on, m, labels[n], n > 0)
@@ -17111,7 +17315,101 @@ extend Checker {
         for k in 0 ..< have.count { unify(args[k], have[k]) }
       }
     }
-    .some(ast.subst(f.ret, env))
+    let params = ast.substAll(f.params.sliced(1, f.params.count), env)
+    .some((ast.subst(f.ret, env), params))
+  }
+
+  // Says of what a closure among `es` takes what is wanted of what it gives,
+  // where the one is the other by its arithmetic: `{ $0 + 1 }` gives a `U8`
+  // only of a `U8`. `params` are the types that `es` are to be of, and what
+  // is open in them is what the numbers written out in `on` are to be.
+  let .through(es:[ast.Expr], params:[ast.Type], on:[ast.Expr]) {
+    for (f, param) in es.zip(params) {
+      if present(f.ty) { continue }
+      let (given, body, implicit) = match f.node {
+        .lambdaExpr(params: ps, body: body, implicit: implicit) =>
+          (ps, body, implicit),
+        _ => continue,
+      }
+      let (wants, ret) = match ast.opened(param) {
+        .fnTy(ps, ret, _) => (ps, ret),
+        _ => continue,
+      }
+      if !implicit && given.count != wants.count { continue }
+      var names:[Bytes:ast.Type] = [:]
+      for n in 0 ..< wants.count {
+        if ast.kind(ast.opened(wants[n])) != \'meta\' { continue }
+        if implicit {
+          names[\'$\' ++ n.toText().bytes] = wants[n]
+        } else if !present(given[n].ann) {
+          names[given[n].name] = wants[n]
+        }
+      }
+      if names.count > 0 { .tied(body, stripped(ret), names, on) }
+    }
+  }
+  let .tied(
+    e:ast.Expr,
+    want:ast.Type,
+    names:[Bytes:ast.Type],
+    on:[ast.Expr],
+  ) {
+    match e.node {
+      .varExpr(name: name) => {
+        let t = names[name] ?? return
+        if ast.kind(ast.opened(t)) != \'meta\' { return }
+        let fits = if on.some({ hasPoint($0) }) {
+          isFloat(want)
+        } else {
+          ast.isInteger(want)
+        }
+        if fits { unify(t, want) }
+      }
+      .unaryExpr(op, inner) => {
+        if ast.has([\'-\', \'+\', \'~\'], op) { .tied(inner, want, names, on) }
+      }
+      .binaryExpr(op, l, r) => {
+        if ast.has([\'**\', \'<<\', \'>>\', \'&<<\'], op) {
+          .tied(l, want, names, on)
+        } else if arithOps.has(op) || ast.has([\'&\', \'|\', \'~\'], op) {
+          .tied(l, want, names, on)
+          .tied(r, want, names, on)
+        }
+      }
+      .blockExpr(stmts, tail) => {
+        if stmts.count > 0 { return }
+        if let last = tail { .tied(last, want, names, on) }
+      }
+      .ifExpr(then: then, otherwise: otherwise) => {
+        let other = otherwise ?? return
+        .tied(then, want, names, on)
+        .tied(other, want, names, on)
+      }
+      .matchExpr(arms: arms) => {
+        for arm in arms {
+          let plain = match arm.pat.node {
+            .wildPat => true,
+            .intPat => true,
+            .rangePat => true,
+            .boolPat => true,
+            .strPat => true,
+            _ => false,
+          }
+          if plain { .tied(arm.body, want, names, on) }
+        }
+      }
+      _ => {}
+    }
+  }
+  // Whether every number that says what is open in `params`, the types that
+  // `es` are to be of, is written out.
+  let .unsaid(es:[ast.Expr], params:[ast.Type]):Bool {
+    for (e, param) in es.zip(params) {
+      if let .lambdaExpr = e.node { continue }
+      if allKnown(param) || numeral(e) { continue }
+      if !present(.shape(e)) { return false }
+    }
+    true
   }
 
   // The type of `e`, if it has a `shape` that is a trait of `elem`.
@@ -17132,13 +17430,13 @@ extend Checker {
   }
 
   // Where `hint` is wanted of the function or property `m` of `on`, called
-  // with `count` arguments, and `on` is written out, looks at `on` as what
-  // that takes: `let xs:[U8] = [1, 2].reversed()` is of a `[U8]`.
+  // with `es`, and `on` is written out, looks at `on` as what that takes:
+  // `let xs:[U8] = [1, 2].reversed()` is of a `[U8]`.
   var .lead(
     pos:ast.Pos,
     var on:ast.Expr,
     m:Bytes,
-    count:I64,
+    es:[ast.Expr],
     labels:[Bytes],
     hint:ast.Type?,
   ) {
@@ -17149,13 +17447,14 @@ extend Checker {
     }
     if !allKnown(want) { return }
     let t = .shape(on) ?? return
-    let ret = .gives(t, m, count, labels) ?? return
+    let (ret, params) = .callOf(t, m, es.count, labels) ?? return
     var over = depth(want) - depth(ret)
     while over > 0 {
       if let less = optionOf(want) { want = ast.opened(less) }
       over -= 1
     }
     if !unify(ret, want) { return }
+    if firstNamed(labels) < 0 { .through(es, params, [on]) }
     let args = match t {
       .arrayTy(elem) => [elem],
       .adtTy(_, args, _) => args,
@@ -17580,7 +17879,8 @@ r\')
       ast.fail(
         e.pos,
         what ++ \' must be Bytes, a `[T]` or a `[K:V]`, found \' ++
-          ast.showType(t),
+          ast.showType(t) ++
+          .unready(t, { ast.kind($0) == \'array\' || isMap($0) }),
       )
     }
     t
@@ -17676,18 +17976,24 @@ r\')
     }
     let hint = if m == \'len\' || m == count {
       \'; the number of items is `.\' ++ count ++ \'`, without `()`\'
-    } else if m == \'plus\' {
+    } else if m == \'plus\' && joins(t) != \'\' {
       joins(t)
     } else if head == .some(stringName) && ast.has(ofArrays, m) {
       \': it is not an array, and `.toArray()` makes one of its graphemes\'
     } else {
-      renamed(m, { n in
+      let now = renamed(m, { n in
+        if .hasMember(t, n) { return true }
         if let h = head {
           present(fnOf(.info, h, n)) || present(inherited(.info, h, n))
         } else {
           false
         }
       })
+      if now == \'\' && !present(found) {
+        .unready(t, { .hasMember($0, m) })
+      } else {
+        now
+      }
     }
     if m == \'await\' && !present(found) {
       ast.fail(pos, \'`await` needs a Promise, found \' ++ ast.showType(t))
@@ -18971,11 +19277,8 @@ e) {
         if ast.anySpread(elems) {
           return .spreading(var e, elems, rest, elem, hint, drop, told)
         }
-        var n = 0
-        for var x in elems {
-          .expect(var x, elem, element(told, n))
-          n += 1
-        }
+        var es = elems
+        .together(var es, elem, { element(told, $0) })
         .arrayTy(elem: elem)
       }
       .mapExpr(entries) => {
@@ -19012,6 +19315,9 @@ e) {
         for entry in entries {
           if !writtenKey(entry.key) { written = false }
         }
+        // Where nothing says what the values are, they say it together.
+        let apart = ast.kind(ast.opened(value)) == \'meta\' &&
+          !entries.some({ ast.spreads($0.key) })
         for var entry in entries {
           if let m = ast.spread(entry.key) {
             var more = m
@@ -19019,7 +19325,11 @@ e) {
             continue
           }
           .expect(var entry.key, key, \'map key\')
-          .expect(var entry.value, value, \'map value\')
+          if !apart { .expect(var entry.value, value, \'map value\') }
+        }
+        if apart {
+          var values = entries.map { $0.value }
+          .together(var values, value, { _ in \'map value\' })
         }
         .keyDuties(key, e.pos)
         let pos = e.pos
@@ -19067,7 +19377,10 @@ e) {
           stmts.push(exprStmt(at, ast.expr(pos: at, node: set)))
         }
         e.node = .blockExpr(stmts: stmts, tail: .some(variable(pos, m)))
-        .inner(var e, .some(mapTy), false)
+        let t = .inner(var e, .some(mapTy), false)
+        // What is said of an empty one later is said of its keys too.
+        unify(t, mapTy)
+        t
       }
       .indexExpr(var base, var i) => {
         let on = .settled(.infer(var base))
@@ -20063,7 +20376,10 @@ e) {
     let full = .own(name)
     let found = .info.fns[full]
     if !present(found) && name == \'self\' { .noSelf(e.pos) }
-    let f = found ?? ast.failAs(e.pos, \'unknown variable `\' ++ name ++ \'`\')
+    let f = found ?? ast.failAs(
+      e.pos,
+      \'unknown variable `\' ++ name ++ \'`\' ++ sayKnownAs(name),
+    )
     let targs = .instantiate(f, e.pos)
     e.node = .varExpr(name: name, function: .some(full), targs: targs)
     .fnType(f, targs)
@@ -20191,7 +20507,7 @@ a
       return .fnType(f, targs)
     }
     .unknownBase(base)
-    .lead(e.pos, var base, name, 0, [], hint)
+    .lead(e.pos, var base, name, [], [], hint)
     let t = .settled(.infer(var base))
     if let at = tupleMember(t, name) {
       // A member of a tuple by its name is the member at its place.
@@ -20237,10 +20553,10 @@ a
     // is `toText` since 0.4.0" says "`text` is" instead of "it is".
     let now = match t {
       .metaTy(_) => \'\',
-      _ => renamed(name, { m in .methodArity(t, m) >= 0 }),
+      _ => renamed(name, { m in .hasMember(t, m) }),
     }
     let also = if now.count == 0 {
-      \'\'
+      .unready(t, { .hasMember($0, name) })
     } else {
       \'; `\' ++ name ++ \'`\' ++ now.sliced(4, now.count)
     }
@@ -20635,7 +20951,7 @@ a
           // its first argument.
           // The value of a property has been looked at already.
           if !reads { .unknownBase(base) }
-          .lead(e.pos, var base, short, given.count, labels, hint)
+          .lead(e.pos, var base, short, given, labels, hint)
           let t = .settled(.infer(var base))
           if !.hasField(t, short) {
             // `xs.prefix(while: f)` is the function `prefixWhile`, if
@@ -20769,7 +21085,10 @@ a
       return .unitTy
     }
     if called == \'array\' {
-      let elem = fresh()
+      var elem = fresh()
+      if let want = hint {
+        if let .arrayTy(known) = ast.opened(want) { elem = known }
+      }
       let f = ast.Type.fnTy(params: [.intTy], ret: elem)
       .args(e.pos, \'`array`\', var args, [.intTy, f], 0)
       .direct(var e, callee, args, called, [])
@@ -20846,7 +21165,8 @@ a
     if present(name) {
       let f = .info.fns[called] ?? ast.failAs(
         e.pos,
-        \'unknown function `\' ++ shownName(called) ++ \'`\',
+        \'unknown function `\' ++ shownName(called) ++ \'`\' ++
+          sayKnownAs(shownName(called)),
       )
       let targs = .instantiate(f, e.pos)
       if let meant = selfTy { unify(targs[0], meant) }
@@ -20879,6 +21199,9 @@ a
       )
       if f.tparams.count > 0 {
         .wantedResult(e, ast.subst(f.ret, env), params, given, hint)
+        if present(hint) && .unsaid(given, params) {
+          .through(given, params, given)
+        }
       }
       // One that an operator stands for is spoken of as the operator.
       let what = if let op = operator {
@@ -21252,7 +21575,8 @@ a
     .inner(var e, hint, drop)
   }
 
-  // A range of integers or of Bytes, `e`, of one end or two: the work of
+  // A range of integers, of Bytes or of Graphemes, `e`, of one end or two: the\
+ work of
   // `name` in core.tsugi.
   var .range(
     var e:ast.Expr,
@@ -21261,7 +21585,7 @@ a
     hint:ast.Type?,
   ):ast.Type {
     let f = ast.sure(.info.fns[\'core.\' ++ name])
-    let targs = .instantiate(f, e.pos)
+    let targs = freshAll(f.tparams.count)
     let whole = ends.count == 2
     let end = if name == \'rangeFrom\' { \'start\' } else { \'end\' }
     var hinted = false
@@ -21283,11 +21607,14 @@ a
     }
     if !hinted {
       // An end written as a literal is a Byte: there is no range of Bytes.
-      for x in ends {
-        if lettered(x) { unify(targs[0], .byteTy) }
+      // And one written as a Text is a Grapheme.
+      if ends.some({ lettered($0) }) {
+        unify(targs[0], .byteTy)
+      } else if ends.some({ isText($0) }) {
+        unify(targs[0], .adtTy(name: graphemeName, args: []))
       }
     }
-    if hinted || ast.kind(ast.opened(targs[0])) == \'byte\' {
+    if hinted || ast.kind(ast.opened(targs[0])) != \'meta\' {
       if whole {
         .expect(var ends[0], targs[0], \'start of the range\')
         .expect(var ends[1], targs[0], \'end of the range\')
@@ -21306,6 +21633,15 @@ a
     } else if !stepped(of) && k != \'param\' {
       ast.fail(e.pos, noRange ++ ast.showType(of))
     }
+    if !whole && isNamed(of, graphemeName) {
+      ast.fail(
+        e.pos,
+        \'a range of `Grapheme`s has a start and an end: there is no first \' +\
++
+          \'or last one\',
+      )
+    }
+    unify(.instantiate(f, e.pos)[0], targs[0])
     e.node = .callExpr(
       callee: variable(e.pos, name),
       args: ends,
@@ -23742,7 +24078,11 @@ t))
       // A range of Int64 is counted through. Of another integer it is
       // made, and walked as any sequence is; and so is one with an end
       // written as a literal, which is of Bytes.
-      let of = if lettered(iter) || lettered(end) { ast.Type.byteTy } else {
+      let of = if lettered(iter) || lettered(end) {
+        ast.Type.byteTy
+      } else if isText(iter) || isText(end) {
+        ast.Type.adtTy(name: graphemeName, args: [])
+      } else {
         ast.opened(.sides(var iter, var end, \'end of the range\'))
       }
       if ast.kind(of) == \'meta\' { unify(of, .intTy) }
@@ -23780,7 +24120,8 @@ t))
           ast.fail(
             iter.pos,
             \'`for` loops over a `[T]`, Bytes, a range or a Sequence, \' ++
-              \'not \' ++ ast.showType(t),
+              \'not \' ++ ast.showType(t) ++
+              .unready(t, { present(.traitArgsOf(\'core.Sequence\', $0)) }),
           )
         }
         return .forEach(var e, name, namePos, mut, iter, body, label)
@@ -24280,6 +24621,56 @@ os),
               \'` matches nothing\',
           )
         }
+      }
+      .graphemesPat(lo: lo, hi: hi, closed: closed) => {
+        let want = ast.Type.adtTy(name: graphemeName, args: [])
+        if !unify(ty, want) {
+          ast.fail(
+            p.pos,
+            \'Grapheme range pattern cannot match \' ++ ast.showType(ty),
+          )
+        }
+        for end in [lo, hi] {
+          if let text = end { oneGrapheme(text, p.pos) }
+        }
+        if let to = hi {
+          let from = lo ?? \'\'
+          if to < from || to == from && !closed {
+            ast.fail(
+              p.pos,
+              \'the range `"\' ++ from ++ \'"\' ++ (closed ? \'...\' : \'..<\')\
+ ++
+                \'"\' ++ to ++ \'"` matches nothing\',
+            )
+          }
+        }
+        // `core.graphemeWithin(it, lo, hi, last)`.
+        let str = { (text:Bytes?):ast.Expr in
+          ast.expr(pos: p.pos, node: .strExpr(value: text ?? \'\'))
+        }
+        let last = if !present(hi) { \'0\' } else if closed { \'2\' } else { \'\
+1\' }
+        let local = .declare(\'%grapheme\', want, p.pos, false)
+        var test = ast.expr(
+          pos: p.pos,
+          node: .callExpr(
+            callee: std(p.pos, \'graphemeWithin\'),
+            args: [
+              variable(p.pos, \'%grapheme\'),
+              str(lo),
+              str(hi),
+              ast.expr(pos: p.pos, node: .intExpr(text: last)),
+            ],
+          ),
+        )
+        let _ = .infer(var test)
+        p.node = .graphemesPat(
+          lo: lo,
+          hi: hi,
+          closed: closed,
+          local: local,
+          test: .some(test),
+        )
       }
       .boolPat => {
         if !unify(ty, .boolTy) {
@@ -27846,6 +28237,12 @@ export extend Machine {
           return less(n, end)
         }
         true
+      }
+      .graphemesPat(lo: lo, hi: hi, closed: closed) => {
+        let text = bytesOf(fieldsOf(v)[0])
+        if text < (lo ?? \'\') { return false }
+        let end = hi ?? return true
+        text < end || closed && text == end
       }
       .boolPat(value) => boolOf(v) == value,
       .orPat(args) => {

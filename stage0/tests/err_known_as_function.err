@@ -1,0 +1,1 @@
+err_known_as_function.tsugi:1:14: error: unknown function `println`; it is `say`

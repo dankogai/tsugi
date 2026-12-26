@@ -1,0 +1,1 @@
+err_optional_property.tsugi:1:27: error: `[Int64]?` has no field `count`; it may be `nil`: `?? x` says what to take then, and `!` that it is not

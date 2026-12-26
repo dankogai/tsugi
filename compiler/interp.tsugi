@@ -2705,6 +2705,12 @@ export extend Machine {
         }
         true
       }
+      .graphemesPat(lo: lo, hi: hi, closed: closed) => {
+        let text = bytesOf(fieldsOf(v)[0])
+        if text < (lo ?? '') { return false }
+        let end = hi ?? return true
+        text < end || closed && text == end
+      }
       .boolPat(value) => boolOf(v) == value,
       .orPat(args) => {
         for a in args { if .matches(a, v, t, f) { return true } }

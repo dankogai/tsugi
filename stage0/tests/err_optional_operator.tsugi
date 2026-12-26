@@ -1,0 +1,4 @@
+let main() {
+  var counts:[Bytes:I64] = [:]
+  counts['a'] += 1
+}

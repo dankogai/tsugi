@@ -409,7 +409,7 @@ every object in it in order, that of their code points, and
 let main() {
   let json = JSON::parse(`{"b": 1, "a": {"z": null, "y": 2}, "B": 3}`)
   say("0: ", json.sorted())
-  say("1: ", json.sorted(by: { k0, k1 in k0.lowered() < k1.lowered() }))
+  say("1: ", json.sorted(by: { k0, k1 in k0.lowercased() < k1.lowercased() }))
   say("2: ", json)
 }
 ```

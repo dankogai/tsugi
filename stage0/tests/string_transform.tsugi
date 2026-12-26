@@ -12,7 +12,7 @@ let main() {
   // The digraph dz is a capital and a small letter in title case.
   say(text([0x1c6, 0x65, 0x6d, 0x61, 0x6c]).titled().codepoints)
   say(text([0x1c6]).ucfirsted().codepoints)
-  say(text([0x1c6]).uppered().codepoints)
+  say(text([0x1c6]).uppercased().codepoints)
   say(U32(0x1c6).title)
   say(U32(0x61).title)
   // The full mappings: the sharp s and the ligature fi are two letters,

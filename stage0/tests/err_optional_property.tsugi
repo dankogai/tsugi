@@ -1,0 +1,1 @@
+let f(xs:[I64]?):I64 { xs.count }

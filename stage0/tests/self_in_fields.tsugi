@@ -1,0 +1,37 @@
+// `Self` in the fields of a struct and of a union's choices: the type that is
+// declared, with the parameters that it has.
+struct Cell<T> { .element:T, .next:Self^? = nil }
+recursive struct Tree { .n:I64, .kids:[Self] = [] }
+recursive union Nat { .zero, .next(Self) }
+union Way<T> { .to(x:T, then:Self^? = nil), .end }
+struct Step { .n:I64 = 1, .f:(Self):Self = { Self(n: $0.n + 1) } }
+struct Pair<A, B> { .a:A, .b:B, .other:Pair<B, A>^? = nil, .same:Self^? = nil }
+
+let sum(cell:Cell<I64>^?):I64 {
+  if let c = cell { c^.element + sum(c^.next) } else { 0 }
+}
+let count(n:Nat):I64 {
+  match n {
+    .zero => 0,
+    .next(m) => 1 + count(m),
+  }
+}
+
+let main() {
+  let last = Cell(3)^
+  say(sum(Cell(1, Cell(2, last)^)^))
+  last^.element = 30
+  say(sum(Cell(1, last)^), ' ', Cell('a').next == nil)
+  say(Tree(1, [Tree(2), Tree(3, [Tree(4)])]))
+  say(count(.next(.next(.zero))))
+  let end = Way.to(x: 2)
+  match Way.to(x: 1, then: end^) {
+    .to(x, then) => say(x, ' ', then != nil),
+    .end => {}
+  }
+  let step = Step()
+  say((step.f)((step.f)(step)).n)
+  let p = Pair(a: 1, b: 'one')
+  let q = Pair(a: 2, b: 'two', same: p^, other: Pair(a: 'x', b: 9)^)
+  say(q.same!^.b, ' ', q.other!^.b)
+}

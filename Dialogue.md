@@ -2918,3 +2918,6 @@ Then Dan wanted it measured against the built-in array. A list wins at the
 front, by 50 times with a hundred elements and by 440,000 with a million, and
 nearly nowhere else. The measuring paid for itself before it was done, as it
 showed that the list made its cells anew three times as slowly as it had to.
+
+"Release 0.6.4", with the list in it. A program that says `uppered` has to say
+`uppercased` from now on, and an error tells it so.

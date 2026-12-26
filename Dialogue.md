@@ -2853,3 +2853,6 @@ module keeps to itself could be changed from outside, by the very shortcut that
 had made 0.6.1 fast. And asking the rule of a line that waits,
 `g[k].push(await f())`, showed the worst of them all, as old as `await`: it
 pushed to a copy, and the value was gone.
+
+"Release 0.6.2", on the same day as 0.6.1. Nobody who writes `await` should stay
+with a compiler that loses what is pushed.

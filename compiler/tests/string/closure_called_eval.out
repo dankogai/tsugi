@@ -4,4 +4,4 @@
 3: ok(3.75)
 4: ok(-9223372036854775808)
 5: ok(3)
-6: err("1:1: `Dict` has no constructor: `[k: v]` makes one")
+6: err("1:1: `Dict` takes pairs, `(key, value)`: of those in `xs` it is `Dict(...xs)`, and `[k: v]` makes one")

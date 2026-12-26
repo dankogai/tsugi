@@ -1,0 +1,1 @@
+err_throw.tsugi:1:14: error: there is no `throw`: what may fail gives a `Result`, and `.err(e)` where it does

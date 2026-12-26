@@ -324,8 +324,8 @@ let main() {
 
 - An operator is asked for as `let ::(infix ±)`, `let ::(prefix √)` or
   `let ::(postfix °)`. Like other functions of a type, it has no `var`.
-- Asking for `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*` or `&/`, or for `-`
-  or `+` before a value, asks for the method it is: `let ::(infix +)(lhs:
+- Asking for `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*`, `&/` or `++`, or for
+  `-` or `+` before a value, asks for the method it is: `let ::(infix +)(lhs:
   Self, rhs:Self):Self` is `let .plus(rhs:Self):Self`. So the first value
   is a `Self`.
 - On values of a type parameter, `a ± b` is the function of `±` in one of

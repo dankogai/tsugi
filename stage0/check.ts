@@ -1623,6 +1623,15 @@ const KNOWN_AS: Record<string, string[]> = {
   append: ["push"],
   toUpperCase: ["uppercased"],
   toLowerCase: ["lowercased"],
+  toString: ["toText"],
+  any: ["some"],
+  all: ["every"],
+  hasPrefix: ["startsWith"],
+  hasSuffix: ["endsWith"],
+  split: ["splitted"],
+  join: ["joined"],
+  substring: ["sliced"],
+  firstIndex: ["findIndex"],
 };
 // The same of a variable and of a function that belongs to no type.
 const VALUES_KNOWN_AS: Record<string, string> = {
@@ -1632,8 +1641,32 @@ const VALUES_KNOWN_AS: Record<string, string> = {
   println: "say",
   printf: "say",
   puts: "say",
+  loop: "while true { ... }",
 };
+// The same of a type.
+const TYPES_KNOWN_AS: Record<string, string> = {
+  Double: "F64",
+  Integer: "I64",
+  Boolean: "Bool",
+  Char: "Grapheme",
+  Void: "()",
+  List: "[T]",
+  Vec: "[T]",
+  HashMap: "[K:V]",
+  HashSet: "[T:]",
+  Optional: "T?",
+  Maybe: "T?",
+};
+function unknownType(pos: Pos, name: string): never {
+  const now = Object.hasOwn(TYPES_KNOWN_AS, name)
+    ? "; it is `" + TYPES_KNOWN_AS[name] + "`"
+    : "";
+  return fail(pos, "unknown type `" + name + "`" + now);
+}
 function knownAs(name: string): string {
+  if (name === "defer") {
+    return "; there is none: what is to be done last is written last";
+  }
   return Object.hasOwn(VALUES_KNOWN_AS, name)
     ? "; it is `" + VALUES_KNOWN_AS[name] + "`"
     : "";
@@ -2135,7 +2168,7 @@ function resolveType(
     const adt = info.adts.get(full);
     if (adt === undefined) {
       notTrait(info, mod, t.mod, t.name, t.pos);
-      fail(t.pos, "unknown type `" + t.name + "`");
+      unknownType(t.pos, t.name);
     }
     arity = adt.params.length;
     const args = t.args.map((a) => resolveType(info, mod, tparams, a));
@@ -2819,6 +2852,10 @@ export function check(program: Program): Info {
       ) {
         fail(m.pos, "`" + m.short + "` is built into `" + shown + "`");
       }
+      if (
+        (head === "Bytes" || head === "Array") && m.operator &&
+        m.short === "concat"
+      ) fail(m.pos, "`++` is built into `" + shown + "`");
       if (
         m.short.startsWith("[") &&
         ["Bytes", "Array", "core.Dict", STRING].includes(head)
@@ -5068,13 +5105,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // `mapSet(var m, k, v)`. A map that is not a variable, as what a call
   // returns, is put in one first.
-  function mapSetCall(pos: Pos, m: Expr, k: Expr, v: Expr): Expr {
+  // `sliceSet(var xs, r, ys)` is `xs[r] = ys` in the same way.
+  function mapSetCall(
+    pos: Pos,
+    m: Expr,
+    k: Expr,
+    v: Expr,
+    setter = "mapSet",
+  ): Expr {
     let root = m;
     while (root.k === "field" || root.k === "index") root = root.e;
     const call: Expr = {
       k: "call",
       pos,
-      callee: std(pos, "mapSet"),
+      callee: std(pos, setter),
       args: [{ k: "inout", pos: m.pos, e: m }, k, v],
     };
     if (root.k === "var" || root.k === "caret") return call;
@@ -5192,6 +5236,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     replace(e, made);
   }
 
+  // Fails if the range `i`, an `at`, is not one of places in an array.
+  function overSlice(i: Expr, at: Type & { k: "adt" }) {
+    if (!unify(at.args[0], INT)) {
+      fail(
+        i.pos,
+        "a range of places must be of Int64, found " + showType(at),
+      );
+    }
+  }
+
   // Makes `e` the expression `made`, in place.
   function replace(e: Expr, made: Expr) {
     for (const key of Object.keys(e)) {
@@ -5213,9 +5267,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // `Set(a, b)`, which `[a:, b:]` is too, is the set of those, and `Set(...xs)`
-  // that of the elements of `xs`: the work of `setOf` in core.tsugi.
-  function setMade(e: Expr & { k: "ctor" }, hint: Type | undefined): Type {
-    const f = info.fns.get("core.setOf")!;
+  // that of the elements of `xs`: the work of `setOf` in core.tsugi. And
+  // `Dict((k, v))` and `Dict(...pairs)` are maps, that of `dictOf`.
+  function setMade(
+    e: Expr & { k: "ctor" },
+    hint: Type | undefined,
+    of: "Set" | "Dict" = "Set",
+  ): Type {
+    const maker = of === "Set" ? "setOf" : "dictOf";
+    const f = info.fns.get("core." + maker)!;
     const targs = instantiate(f, e.pos);
     const env = bind(f.tparams, targs);
     const ret = subst(f.ret, env);
@@ -5230,14 +5290,30 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           args: e.written,
         }),
       );
+    } else if (!e.std) {
+      const alias = info.aliases.get(typeMade(e));
+      if (alias !== undefined) {
+        const free = bind(alias.params, alias.params.map(fresh));
+        unify(ret, subst(aliasType(info, alias), free));
+      }
     }
     if (hint !== undefined) {
       const want = opened(hint);
-      if (want.k === "adt" && want.name === "core.Set") unify(ret, want);
+      if (want.k === "adt" && want.name === "core." + of) unify(ret, want);
     }
     const elem = env.get(f.tparams[0])!;
     const only = e.args[0] ?? e;
-    if (
+    if (of === "Dict") {
+      const pair = (subst(f.params[0], env) as Type & { k: "array" }).elem;
+      const t = spreads(only) ? pair : opened(expr(only, pair));
+      if (t.k !== "meta" && !(t.k === "adt" && t.name === "core.Tuple2")) {
+        fail(
+          e.pos,
+          "`" + e.name + "` takes pairs, `(key, value)`: of those in `xs` it " +
+            "is `" + e.name + "(...xs)`, and `[k: v]` makes one",
+        );
+      }
+    } else if (
       !e.std && e.args.length === 1 && !spreads(only) && ofElements(only, elem)
     ) {
       // It was the set of the elements of `xs` before 0.2.0.
@@ -5254,11 +5330,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       rest: true,
     }];
     if (e.std) gathered = ["set element"];
-    args(e.pos, "`Set`", e.args, f.params.map((t) => subst(t, env)));
+    if (of === "Dict") gathered = ["what `" + e.name + "` takes"];
+    args(e.pos, "`" + of + "`", e.args, f.params.map((t) => subst(t, env)));
     Object.assign(e, {
       k: "call",
-      callee: { k: "var", pos: e.pos, name: "setOf" },
-      direct: "core.setOf",
+      callee: { k: "var", pos: e.pos, name: maker },
+      direct: "core." + maker,
       targs,
     });
     return ret;
@@ -5832,6 +5909,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const ways = makersOf(e).map((m) => m.slice(m.lastIndexOf("::") + 2));
     const head = headMade(e);
     if (head === undefined || info.adts.has(head)) return ways;
+    return [...ways, ...fromsOf(head)];
+  }
+
+  // The names of what the functions `from...` of the type `head` are given.
+  function fromsOf(head: string): string[] {
     const froms: string[] = [];
     for (const [full, sig] of info.fns) {
       const names = sig.names ?? [];
@@ -5841,7 +5923,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       if (home !== undefined && home !== mod.name) continue;
       froms.push("(" + names.map((n) => n + ":").join("") + ")");
     }
-    return [...ways, ...froms.sort()];
+    return froms.sort();
   }
 
   // The type that `e`, `T(x)` or `T(x, name: y)`, makes of the value `x`:
@@ -6458,15 +6540,33 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return u;
   }
 
-  function expect(e: Expr, want: Type, what: string) {
+  // What a message says if it is not is ended by `also`.
+  function expect(e: Expr, want: Type, what: string, also = "") {
     const [got, found] = toward(e, want);
     if (!unify(got, want)) {
       gives(info, e);
       fail(
         e.pos,
-        what + " must be " + showType(want) + ", found " + showType(found),
+        what + " must be " + showType(want) + ", found " + showType(found) +
+          also + takingApart(e, want),
       );
     }
+  }
+
+  // What a message says of a closure of several values where one of a tuple
+  // of as many is wanted.
+  function takingApart(e: Expr, want: Type): string {
+    const f = opened(want);
+    if (e.k !== "lambda" || f.k !== "fn" || f.params.length !== 1) return "";
+    const n = e.params.length;
+    const t = opened(f.params[0]);
+    if (n < 2 || t.k !== "adt" || t.name !== "core.Tuple" + n) return "";
+    const names = e.params.map((p) => p.name);
+    if (names.some((name) => name.startsWith("%"))) return "";
+    if (names[0].startsWith("$")) {
+      return "; it is given one tuple, of `$0.0` and `$0." + (n - 1) + "`";
+    }
+    return "; `{ ((" + names.join(", ") + ")) in ... }` takes a tuple apart";
   }
 
   // Where what is looked at as the inside of an optional is, and the optional
@@ -6659,6 +6759,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return e.name === "Set" && e.mod === undefined &&
             (e.std || typeMade(e) === "core.Set")
           ? { k: "adt", name: "core.Set", args: [fresh()] }
+          : e.args.length > 0 && e.labels === undefined && !e.std &&
+              e.of === undefined && e.mod === undefined && e.name !== "Self" &&
+              typeMade(e) === "core.Dict"
+          ? { k: "adt", name: "core.Dict", args: [fresh(), fresh()] }
           : undefined;
       case "block":
         return e.tail === undefined ? undefined : shape(e.tail);
@@ -6802,8 +6906,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // those of `es`, which are to be of the types `params`.
   function unsaid(es: Expr[], params: Type[]): boolean {
     return es.every((e, i) =>
-      e.k === "lambda" || allKnown(params[i]) || numeral(e) ||
-      e.ty === undefined && shape(e) !== undefined
+      e.k === "lambda" || i >= params.length || allKnown(params[i]) ||
+      numeral(e) || e.ty === undefined && shape(e) !== undefined
     );
   }
 
@@ -7119,14 +7223,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Checks an expression that must be a `Bytes` or an `Array`. Which of the
   // two decides what the operation means, so it has to be known already.
   function sequence(e: Expr, what: string, hint?: Type): Type {
-    const t = container(e, what, hint);
-    if (t.k === "adt") {
-      fail(e.pos, what + " must be Bytes or a `[T]`, found " + showType(t));
+    const t = settled(expr(e, hint));
+    if (t.k === "meta") {
+      fail(e.pos, "cannot infer the type of this value; annotate it");
+    }
+    if (t.k !== "array") {
+      fail(
+        e.pos,
+        what + " must be Text, Bytes, a `[T]` or of a type that defines " +
+          "`++`, found " + showType(t) + unready(t, (u) => u.k === "array"),
+      );
     }
     return t;
   }
 
-  // As sequence, but a `[K:V]` will do too.
+  // The type of `e`, which has to be an array or a `[K:V]`.
   function container(e: Expr, what: string, hint?: Type): Type {
     const t = settled(expr(e, hint));
     if (t.k === "meta") {
@@ -7505,7 +7616,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         owner = subst(meant, bind(alias.params, alias.params.map(fresh)));
       } else if (!info.adts.has(head)) {
         notTrait(info, mod, e.mod, e.tyName, e.pos);
-        fail(e.pos, "unknown type `" + e.tyName + "`");
+        unknownType(e.pos, e.tyName);
       } else {
         self = {
           k: "adt",
@@ -8359,7 +8470,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const adt = info.adts.get(full);
         if (adt === undefined) {
           if (!e.std) notTrait(info, mod, e.mod, e.name, e.pos);
-          fail(e.pos, "unknown type `" + e.name + "`");
+          unknownType(e.pos, e.name);
         }
         const decl = adt.fields;
         if (decl === undefined) {
@@ -8396,7 +8507,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             ? "member `" + init.name.slice(1) + "`"
             : "field `" + init.name + "`";
           if (init.value.k === "array" && init.value.rest) gathered = [what];
-          expect(init.value, subst(f.ty, env), what);
+          expect(init.value, subst(f.ty, env), what, e.ways);
           gathered = undefined;
         }
         for (const f of decl) {
@@ -8831,6 +8942,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return diverge();
         }
         if (name !== undefined) {
+          if (name === "core.graphemesJoined") {
+            // `cs.joined(separator: s)`, made this above.
+            spelled = "joined";
+            skip = 1;
+          }
           const f = info.fns.get(name);
           if (f === undefined) {
             const shown = shownName(name);
@@ -9510,9 +9626,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             return exprInner(e, hint, drop);
           }
           if (
-            made === "core.Set" && e.labels === undefined &&
-            e.args.length > 0
-          ) return setMade(e, hint);
+            (made === "core.Set" || made === "core.Dict") &&
+            e.labels === undefined && e.args.length > 0
+          ) return setMade(e, hint, made === "core.Set" ? "Set" : "Dict");
           const type = madeOf(e);
           if (type !== undefined) {
             if (e.written === undefined) {
@@ -9586,7 +9702,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 value: { k: "array", pos, elems: tail, rest: true },
               });
             }
-            Object.assign(e, { k: "record", fields });
+            const froms = e.labels === undefined ? fromsOf(made) : [];
+            const ways = froms.length === 0 ? "" : "; `" + e.name + "` has " +
+              froms.map((w) => "`" + w + "`").join(", ") + " too";
+            Object.assign(e, { k: "record", fields, ways });
             return exprInner(e, hint, drop);
           }
           if (e.written !== undefined) {
@@ -9624,6 +9743,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             if (how !== undefined) {
               fail(e.pos, "`" + e.name + "` has no constructor: " + how);
             }
+          }
+          if (Object.hasOwn(TYPES_KNOWN_AS, e.name)) {
+            unknownType(e.pos, e.name);
           }
           fail(
             e.pos,
@@ -9861,12 +9983,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (at.k === "adt" && at.name === RANGE) {
           // `xs[a ..< b]` is the elements at those places: the work of
           // `arraySlice` and `bytesSlice` in core.tsugi.
-          if (!unify(at.args[0], INT)) {
-            fail(
-              e.i.pos,
-              "a range of places must be of Int64, found " + showType(at),
-            );
-          }
+          overSlice(e.i, at);
           const name = t.k === "array" ? "arraySlice" : "bytesSlice";
           const f = info.fns.get("core." + name)!;
           const targs = instantiate(f, e.pos);
@@ -10202,7 +10319,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // `a.concat(b)`.
           const on = settled(expr(e.l, hint));
           if (
-            (on.k === "adt" || on.k === "param") &&
+            on.k !== "array" && on.k !== "meta" &&
             onValue(on, "concat")?.self
           ) {
             const callee: Expr = {
@@ -11243,6 +11360,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             );
             return exprInner(e, hint, drop);
           } else {
+            const at = opened(expr(target.i, INT));
+            if (at.k === "adt" && at.name === RANGE) {
+              // `xs[a ..< b] = ys` puts `ys` in the place of those.
+              overSlice(target.i, at);
+              expect(e.value, t, "assigned value");
+              replace(
+                e,
+                mapSetCall(e.pos, target.e, target.i, e.value, "sliceSet"),
+              );
+              return exprInner(e, hint, drop);
+            }
             expect(target.i, INT, "index");
             expect(e.value, t.k === "array" ? t.elem : BYTE, "assigned value");
           }

@@ -143,6 +143,18 @@ let placeOf<T>(xs:LinkedList<T>, i:I64):I64 {
   n
 }
 
+// Where the places in `r` begin, and where they end.
+let placesOf<T>(xs:LinkedList<T>, r:Range<I64>):(I64, I64) {
+  let from = if r.lowerBound == I64::min { 0 } else { r.lowerBound }
+  if r.closed && r.upperBound == I64::max {
+    return (from, if xs.count < from { from } else { xs.count })
+  }
+  let last = if r.upperBound < 0 { xs.count } else { 0 }
+  let to = r.upperBound + last + (if r.closed { 1 } else { 0 })
+  if last > 0 && to < from { die('slice out of range') }
+  (from, if to < from { from } else { to })
+}
+
 // ---- What a `[T]` has ----
 
 export extend LinkedList<T> {
@@ -168,17 +180,28 @@ export extend LinkedList<T> {
   get ([i:I64]):T { .at(placeOf(self, i))! }
   set ([i:I64])=x:T { .splice(placeOf(self, i), 1, x) }
 
+  // `xs ++ ys`: in the cells of both, if it can be.
+  let ::(infix ++)(xs:Self, ys:Self):Self {
+    var out = xs
+    link(var out, ys)
+    out
+  }
+
   // The elements at the places in `r`, in the cells they are in, as
-  // `sliced(from, to)` gives them.
+  // `sliced(from, to)` gives them. `xs[r] = ys` puts those of `ys`, however
+  // many, in their place, and makes the cells before them anew.
   get ([r:Range<I64>]):LinkedList<T> {
-    let from = if r.lowerBound == I64::min { 0 } else { r.lowerBound }
-    if r.closed && r.upperBound == I64::max {
-      return slicedList(self, from, if .count < from { from } else { .count })
-    }
-    let last = if r.upperBound < 0 { .count } else { 0 }
-    let to = r.upperBound + last + (if r.closed { 1 } else { 0 })
-    if last > 0 && to < from { die('slice out of range') }
-    slicedList(self, from, if to < from { from } else { to })
+    let (from, to) = placesOf(self, r)
+    slicedList(self, from, to)
+  }
+  set ([r:Range<I64>])=ys:LinkedList<T> {
+    let (from, to) = placesOf(self, r)
+    if from < 0 || to > .count { die('slice out of range') }
+    let rest = slicedList(self, to, .count)
+    var out = copied(self, from)
+    link(var out, ys)
+    link(var out, rest)
+    become(var self, out)
   }
   let .sliced(from:I64, to:I64):LinkedList<T> { slicedList(self, from, to) }
   var .slice(from:I64, to:I64) {

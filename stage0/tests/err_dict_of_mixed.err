@@ -1,0 +1,1 @@
+err_dict_of_mixed.tsugi:1:39: error: member `1` must be Int64, found Bytes

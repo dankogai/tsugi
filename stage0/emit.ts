@@ -326,6 +326,16 @@ function isRef(t: Type): boolean {
   return t.k === "array" || t.k === "adt" || t.k === "fn";
 }
 
+// The most elements that an array written out is made of at once, if they
+// are more than numbers written out.
+const LONG = 32;
+
+// Whether `e` is a number or a Bool written out.
+function plain(e: Expr): boolean {
+  return e.k === "int" || e.k === "float" || e.k === "bool" ||
+    (e.k === "unary" && e.op === "-" && plain(e.e));
+}
+
 const INT_OPS: Record<string, string> = {
   "+": "i64.add",
   "-": "i64.sub",
@@ -1723,6 +1733,27 @@ export function emit(program: Program, info: Info): string {
         e.local.startsWith("%maybe");
     }
 
+    // A long array of `es`, put in it one after another. With all of them
+    // made before it is, each would be held while those after it are made,
+    // which takes an engine as long as the square of how many there are to
+    // compile.
+    function filled(ty: Type, es: Expr[]): string {
+      const elem = (ty as Type & { k: "array" }).elem;
+      const h = heapType(ty);
+      const d = dataType(ty);
+      const xs = temp(ty);
+      const count = "(i32.const " + es.length + ")";
+      const kept = es.map((x) => storeElem(elem, owned(x)));
+      const whole = "(ref.as_non_null (local.get " + xs + "))";
+      return "(block (result (ref " + h + ")) (local.set " + xs +
+        " (struct.new " + h + " (array.new " + d + " " + kept[0] + " " +
+        count + ") " + count + " (i32.const 0)))" +
+        kept.slice(1).map((x, i) =>
+          " (array.set " + d + " (struct.get " + h + " 0 " + whole +
+          ") (i32.const " + (i + 1) + ") " + x + ")"
+        ).join("") + " " + whole + ")";
+    }
+
     // The value of `e` to keep where it is given: in a variable, a field
     // or an element, or as what a function returns. Unless `e` has just
     // been made, what it gives is held elsewhere too, and is flagged; but
@@ -3038,6 +3069,9 @@ export function emit(program: Program, info: Info): string {
           );
         }
         case "array":
+          if (e.elems.length > LONG && !e.elems.every(plain)) {
+            return filled(ty, e.elems);
+          }
           return "(struct.new " + heapType(ty) + " (array.new_fixed " +
             dataType(ty) + " " + e.elems.length +
             e.elems.map((x) =>

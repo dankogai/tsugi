@@ -439,8 +439,8 @@ setRest     = ( "." | "::" ) label "=" lowerName ":" type block
   trait. Outside one, each is written with the type, in the same file.
 - `get ::name { }`, with no type, is for an extension that a trait is named
   in: it has the type the trait says.
-- Of the built-in operators, only `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*`
-  and `&/`, and `-` and `+` before a value, are given functions:
+- Of the built-in operators, only `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*`,
+  `&/` and `++`, and `-` and `+` before a value, are given functions:
   `let ::(infix +)(a:Self, b:Self):Self`. Any other is declared first.
 - `memberDecl` is an extension that holds one thing, written at the top of a
   file: `let Point.norm():F64 { ... }`, `let Point::origin = Point(0, 0)`.

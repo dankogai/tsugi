@@ -107,6 +107,15 @@ let cases:[():Unit] = [
     let add = { (var ys:[I64], n:I64) in ys.push(n) }
     add(var xs[-2], { xs.push([]); 4 }())
   },
+  // A slice that is assigned to has to be there.
+  {
+    var xs = [1, 2, 3]
+    xs[2 ..< 5] = [9]
+  },
+  {
+    var xs = [1, 2, 3]
+    xs[zero(1) - 1...] = [9]
+  },
 ]
 
 let main() {

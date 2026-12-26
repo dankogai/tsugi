@@ -1374,7 +1374,8 @@ between its braces, optionally followed by a final expression.
 | `let name(p:T):R { body }`   | binds a [function](#functions): `let name = { (p:T):R in body }` |
 | `var name = expr`            | binds a variable that can be assigned to                  |
 | `name = expr`                | assigns to a `var`                                        |
-| `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Dict`  |
+| `expr[index] = expr`         | stores into a `[T]` or `Bytes`; sets a key of a `[K:V]`    |
+| `expr[range] = expr`         | puts the elements of an array in the place of a [slice](#ranges) |
 | `expr.field = expr`          | stores into a struct                                      |
 | `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `~=` `<<=` `>>=` `&<<=` `&>>=` `**=` `&+=` `&-=` `&*=` `&/=` `&**=` `<\|=` `\|>=` |
 | `target ??= expr`            | `target = expr` if `target` is `nil`, and nothing if not   |
@@ -1544,7 +1545,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `..<` `...`                 | two integers of one type             | a [`Range`](#ranges); they do not chain |
 | `+` `-`                     | numbers, a `Bool`, or a type with `plus`, `minus` | see below; a `Bool` is an integer of [one bit](Bool.md#a-bit) in these and in `*` `/` `%` `&+` `&-` `&*` |
 | `&+` `&-`                   | integers, or a type with `plusNocheck`, `minusNocheck` | wrapping around; level of `+` |
-| `++`                        | `Text`, `Bytes`, `[T]`          | concatenation; level of `+`   |
+| `++`                        | `Text`, `Bytes`, `[T]`, or a type with `concat` | concatenation; level of `+` |
 | `<\|` `\|>`                 | `[K:V]`                         | [both maps](#dictionaries), the right or the left value of a key of both; level of `+` |
 | `\|` `~`                    | integers, a `Bool`, or a type with `union`, `symmetricDifference` | bitwise or, exclusive or; level of `+` |
 | `*` `/`                     | numbers, or a type with `times`, `div` | see below                   |
@@ -1604,8 +1605,8 @@ On a struct, a union or a type parameter, `a + b` is `a.plus(b)`, `a - b`
 `a.minus(b)`, `a * b` `a.times(b)`, `a / b` `a.div(b)`, `a % b`
 `a.rem(b)`, `-a` `a.unaryMinus()` and `+a` `a.unaryPlus()`, and `a &+ b`
 `a.plusNocheck(b)`, `a &- b` `a.minusNocheck(b)`, `a &* b`
-`a.timesNocheck(b)` and `a &/ b` `a.divNocheck(b)`; on a type
-parameter they are the functions its traits ask for. Declaring
+`a.timesNocheck(b)` and `a &/ b` `a.divNocheck(b)`, and on any type but an
+array `a ++ b` is `a.concat(b)`; on a type parameter they are the functions its traits ask for. Declaring
 `let T::(infix +)(lhs:Self, rhs:Self)` declares `.plus`, and so on for the
 rest: these are their methods. If the other operand
 is a number, a literal or of a number type or a `BigInt`, and the type has a
@@ -2427,7 +2428,12 @@ to the other end. There is no `a..<`.
   is, as
   `a..<b` or `a...b`.
 - `x[r]` on `Bytes` or an array, with `r` a `Range<Int64>`, is a
-  [slice](#built-in-functions). It is not assigned to.
+  [slice](#built-in-functions). `x[r] = ys` puts the elements of `ys`, of the
+  type of `x` and of any number, in the place of those of the slice, as
+  `x.splice` does, and `x[r] ++= ys` puts them after it. It traps where `x[r]`
+  does. A slice is not changed in any other way: `x[r].sort()` is an error.
+- A type of one's own is given both by a [subscript](#subscripts) of a
+  `Range<I64>`.
 
 ### Sets
 
@@ -2510,6 +2516,7 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
 | ------------------ | ------------- | ----------------------------------------------------------- |
 | `[k: v, k: v]`     | `[K:V]`   | a new map; a key written twice keeps its last value         |
 | `[...m, k: v]`     | `[K:V]`   | the entries of `m`, and `k: v`; a later value wins          |
+| `Dict(...ps)`, `Dict((k, v), (k, v))` | `[K:V]` | a new map of pairs; the last of one key is kept |
 | `[:]`              | `[K:V]`   | a new empty map; the context must say which `K` and `V`     |
 | `m[k]`             | `V?`   | `.some(v)` if `m` has the key `k`, else `nil`               |
 | `m[k] = v`         |               | sets the value of `k`, adding the key if it is new          |
@@ -2948,7 +2955,7 @@ is ends it in the host's own words.
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |
 | `x[i]`, `x[i] = v`            | not `-x.count <= i < x.count`: an `i` below zero counts from the end |
-| `x.sliced(a, b)`, `x[a ..< b]` | not `0 <= a <= b <= x.count`, with `x.count` added to a `b` below zero |
+| `x.sliced(a, b)`, `x[a ..< b]`, `x[a ..< b] = ys` | not `0 <= a <= b <= x.count`, with `x.count` added to a `b` below zero |
 | `xs.splice(i, n, ys...)`      | not `0 <= i <= i + n <= xs.count`                      |
 | `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
 | `xs.pop()`                     | `xs` is empty                                          |

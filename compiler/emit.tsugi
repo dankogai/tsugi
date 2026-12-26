@@ -667,6 +667,21 @@ let retOf(t:ast.Type):ast.Type {
   }
 }
 
+// The most elements that an array written out is made of at once, if they
+// are more than numbers written out.
+let atOnce = 32
+
+// Whether `e` is a number or a Bool written out.
+let writtenOut(e:ast.Expr):Bool {
+  match e.node {
+    .intExpr => true,
+    .floatExpr => true,
+    .boolExpr => true,
+    .unaryExpr(op, inner) => op == '-' && writtenOut(inner),
+    _ => false,
+  }
+}
+
 let intOps:[Bytes:Bytes] = [
   '+': 'i64.add',
   '-': 'i64.sub',
@@ -2239,6 +2254,32 @@ extend Code {
     }
   }
 
+  // A long array of `es`, put in it one after another. With all of them
+  // made before it is, each would be held while those after it are made,
+  // which takes an engine as long as the square of how many there are to
+  // compile.
+  var .filled(ty:ast.Type, es:[ast.Expr]):Bytes {
+    let h = .em^.heapType(ty)
+    let d = .em^.dataType(ty)
+    let xs = .temp(ty)
+    let count = '(i32.const ' ++ es.count.toText().bytes ++ ')'
+    let whole = localGet(xs, ty)
+    var out:[Bytes] = []
+    for (i, e) in es.enumerated() {
+      let x = storeElem(elemOf(ty), .owned(e))
+      out.push(if i == 0 {
+        '(block (result (ref ' ++ h ++ ')) (local.set ' ++ xs ++
+          ' (struct.new ' ++ h ++ ' (array.new ' ++ d ++ ' ' ++ x ++ ' ' ++
+          count ++ ') ' ++ count ++ ' (i32.const 0)))'
+      } else {
+        ' (array.set ' ++ d ++ ' (struct.get ' ++ h ++ ' 0 ' ++ whole ++
+          ') (i32.const ' ++ i.toText().bytes ++ ') ' ++ x ++ ')'
+      })
+    }
+    out.push(' ' ++ whole ++ ')')
+    out.joined(separator: '')
+  }
+
   // The value of `e` to keep where it is given: in a variable, a field
   // or an element, or as what a function returns. Unless `e` has just
   // been made, what it gives is held elsewhere too, and is flagged; but
@@ -3133,6 +3174,9 @@ extend Code {
         read('(struct.get ' ++ h ++ ' ' ++ index ++ ' ' ++ .expr(inner) ++ ')')
       }
       .arrayExpr(elems: elems) => {
+        if elems.count > atOnce && !elems.every(writtenOut) {
+          return .filled(ty, elems)
+        }
         let h = .em^.heapType(ty)
         var all = ''
         for x in elems { all ++= ' ' ++ storeElem(elemOf(ty), .owned(x)) }

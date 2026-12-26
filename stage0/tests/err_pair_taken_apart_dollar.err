@@ -1,0 +1,1 @@
+err_pair_taken_apart_dollar.tsugi:1:34: error: argument 1 of `filter` must be ((Bytes, Int64)):Bool, found (_, Int64):Bool; it is given one tuple, of `$0.0` and `$0.1`

@@ -2921,3 +2921,17 @@ showed that the list made its cells anew three times as slowly as it had to.
 
 "Release 0.6.4", with the list in it. A program that says `uppered` has to say
 `uppercased` from now on, and an error tells it so.
+
+What was left for 0.6.5 came to five things, and Dan added one: "Fix all five
+plus `xs[1 ..< 3] = ys` since we already have `xs.splice()`". That was the
+argument in full, and it is a good one: a slice that can be read by its places
+and taken out by them was the only thing with brackets that could not be
+assigned to. It needs no new idea, as `ys` may be longer or shorter than what it
+replaces just as in a `splice`. The five were odds and ends of what 0.6.4 had
+shown up. The linked list had to do without `++`, because `++` was for what is
+built in, and now any type may have it. Measured against that list, the array
+had turned out to walk itself through an `Iterator`, as if it did not know its
+own places; it does now, and is 4 to 10 times as fast at it. A map can be made
+of pairs, `Dict(...pairs)`, with the three dots that a `Set` has. An array of
+4,000 tuples written out no longer keeps wasmtime thinking for four seconds. And
+`x++` is told that it is written `x += 1`.

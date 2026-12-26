@@ -1,0 +1,1 @@
+let main() { let x = Double(1) }

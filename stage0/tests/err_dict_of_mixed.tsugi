@@ -1,0 +1,1 @@
+let main() { say(Dict(('a', 1), ('b', 'c'))) }

@@ -133,6 +133,7 @@ let infixMethods:[Bytes:Bytes] = [
   '&-': 'minusNocheck',
   '&*': 'timesNocheck',
   '&/': 'divNocheck',
+  '++': 'concat',
 ]
 let prefixMethods:[Bytes:Bytes] = ['-': 'unaryMinus', '+': 'unaryPlus']
 
@@ -431,6 +432,18 @@ let noSignedRange(t:lexer.Tok) {
   )
 }
 
+// `x++` and `--x`, which other languages have.
+let noStep(t:lexer.Tok) {
+  let s = t.text
+  if t.kind != .op || s != '++' && s != '--' { return }
+  if t.fix != .prefix && t.fix != .postfix { return }
+  ast.fail(
+    t.pos,
+    'there is no `' ++ (if t.fix == .prefix { s ++ 'x' } else { 'x' ++ s }) ++
+      '`: it is written `x ' ++ s.sliced(0, 1) ++ '= 1`',
+  )
+}
+
 let notAssignable = 'only a variable, element or field can be assigned to'
 
 let describe(t:lexer.Tok):Bytes {
@@ -449,6 +462,7 @@ let noFn = 'a function is declared with `let`, ' ++
   '`{ x in ... }`'
 let noTrait = 'what types have in common is declared with `trait`, ' ++
   '`trait Name { ... }`'
+let noThrow = 'what may fail gives a `Result`, and `.err(e)` where it does'
 let elseIf = 'it is written `else if`'
 let foreign = [
   'func': noFn,
@@ -470,7 +484,16 @@ let foreign = [
   'and': 'it is written `&&`',
   'or': 'it is written `||`',
   'not': 'it is written `!`',
+  'throw': noThrow,
+  'raise': noThrow,
+  'catch': '`match` takes a `Result` apart, `.ok(x) => ...` and ' ++
+    '`.err(e) => ...`',
+  'impl': '`extend Type:Trait { ... }` gives a type what a trait asks for',
 ]
+let noArrow = 'there is no `->`: what a function gives is written after ' ++
+  '`:`, `let name(x:T):R { ... }`'
+let noDo = 'there is no `do { ... } while c`: it is written ' ++
+  '`while true { ...; if !c { break } }`'
 
 let expression(pos:ast.Pos, node:ast.Node):ast.Expr {
   ast.expr(pos: pos, node: node)
@@ -1007,7 +1030,11 @@ extend Parser {
     if t.kind == .op && t.text.startsWith('/*') {
       ast.fail(t.pos, lexer.noBlockComment)
     }
-    if t.text == 'and' || t.text == 'or' { .foreign(t) }
+    if lexer.has(['and', 'or', 'catch'], t.text) { .foreign(t) }
+    if t.kind == .op && t.text == '->' { ast.fail(t.pos, noArrow) }
+    if t.kind == .kw && t.text == 'while' && .i > 0 && .closed() {
+      ast.fail(t.pos, noDo)
+    }
     // `a` and then `as T` on a line of its own: a line that begins with
     // `as` is a statement, for `as` may be a name.
     let word = t.kind != .op && t.kind != .eof && !.newline()
@@ -2020,9 +2047,9 @@ extend Parser {
 
   // `::(infix ±)(lhs:Self, rhs:Self):Self { ... }`, the function of an
   // operator, which the type has as `infix±`, or `prefix√` or `postfix°`.
-  // Of `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*` and `&/`, and of `-` and
-  // `+` before a value, it is the method that operator is: `plus` and the
-  // rest, called on the first value.
+  // Of `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*`, `&/` and `++`, and of `-`
+  // and `+` before a value, it is the method that operator is: `plus` and
+  // the rest, called on the first value.
   var .operatorFn():ast.FnDecl {
     .op('::')
     let named = .operatorNamed()
@@ -2041,9 +2068,8 @@ extend Parser {
       } else {
         f.body = withBound(f.body, bound)
       }
-    } else {
-      f.isOperator = true
     }
+    f.isOperator = true
     f
   }
 
@@ -2067,8 +2093,8 @@ extend Parser {
       ast.fail(
         o.pos,
         '`' ++ o.text ++ '` is built in: of those, only `+` `-` `*` `/` ' ++
-          '`%` `&+` `&-` `&*` `&/`, and `-` and `+` before a value, are ' ++
-          'given functions',
+          '`%` `&+` `&-` `&*` `&/` `++`, and `-` and `+` before a value, ' ++
+          'are given functions',
       )
     }
     if method == '' && !declared {
@@ -3766,6 +3792,7 @@ extend Parser {
     if t.fix != .unset && !known {
       if text.startsWith('/*') { ast.fail(t.pos, lexer.noBlockComment) }
       noSignedRange(t)
+      noStep(t)
       ast.fail(
         t.pos,
         '`' ++ text ++ '` is not an operator between two values: declare ' ++
@@ -3860,6 +3887,8 @@ extend Parser {
       let ends = next.kind == .eof ||
         next.kind == .op && lexer.has([')', ']', '}', ',', ';'], next.text)
       if t.fix != .unset && t.fix != .infix && !ends && !dotted {
+        // `x++` alone on its line, or before an operator, and no `a++ b`.
+        if next.pos.line != t.pos.line || next.fix == .infix { noStep(t) }
         ast.fail(
           t.pos,
           '`' ++ text ++ '` between two values has a space on both sides ' ++
@@ -3980,6 +4009,7 @@ extend Parser {
       // An operator declared to go before a value, as `√x`.
       if !lexer.has(.table.prefix, t.text) {
         noSignedRange(t)
+        noStep(t)
         ast.fail(
           t.pos,
           '`' ++ t.text ++ '` is not an operator before a value: declare ' ++
@@ -4441,6 +4471,7 @@ extend Parser {
       .bare = outerBare
       return expression(pos, .matchExpr(scrut: scrut, arms: arms))
     }
+    if .i > 0 { noStep(.peek(-1)) }
     ast.failAs(pos, 'expected an expression, found ' ++ describe(t))
   }
 

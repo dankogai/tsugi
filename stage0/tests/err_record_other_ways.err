@@ -1,0 +1,1 @@
+err_record_other_ways.tsugi:6:20: error: field `xs` must be [Int64], found Bytes; `P` has `(elements:)`, `(hex:)` too

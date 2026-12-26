@@ -1,0 +1,1 @@
+err_operator_concat_other.tsugi:5:29: error: operand of `++` must be V, found Int64

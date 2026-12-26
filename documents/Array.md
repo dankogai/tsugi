@@ -59,6 +59,7 @@ let main() {
 | `xs.picked()`    | `T?`    | one of the elements, chosen at random, or `nil`         |
 | `xs.pick()`      | `T?`    | the same, and takes it out                              |
 | `xs.splice(i, n, ys...)` |  | takes `n` elements from `i` out, and puts `ys` in their place: [below](#in-the-middle) |
+| `xs[a ..< b] = ys` |       | puts the elements of `ys` in the place of the slice, as many as they are |
 | `xs.unshift(ys...)` |      | puts `ys` before the first element                      |
 | `xs.indexOf(x)`  | `Int64?` | the index of the first element equal to `x`, or `nil`  |
 | `xs.includes(x)` | `Bool`  | whether an element is equal to `x`                      |
@@ -116,6 +117,10 @@ let main() {
   say("4: ", ys.lastIndexOf(1), " ", ys.find { $0 > 3 })
   say("5: ", ys.findIndex { $0 > 3 }, " ", ys.findLast { $0 < 4 })
   say("6: ", ys.findLastIndex { $0 > 9 })
+  xs[1 ..< 3] = [7, 8, 9]
+  say("7: ", xs)
+  xs[...1] = []
+  say("8: ", xs)
 }
 ```
 
@@ -127,8 +132,14 @@ let main() {
 4: some(3) some(4)
 5: some(2) some(1)
 6: nil
+7: [0, 7, 8, 9, 22, 40]
+8: [8, 9, 22, 40]
 ```
 
+- `xs[a ..< b] = ys` puts the elements of `ys`, an array, in the place of
+  those of the [slice](Range.md#a-slice), and there may be more or fewer of
+  them: `xs[a ..< b] = []` takes them out, and `xs[a ..< a] = ys` puts `ys`
+  before the element at `a`. It traps where `xs[a ..< b]` does.
 - `xs.splice(i, n, ys...)` takes the `n` elements from `i` out and puts the
   `ys` in their place: `xs.splice(i, 0, x)` puts `x` before the element at
   `i`, and `xs.splice(i, 1)` takes that one out. It traps unless all of them
@@ -341,6 +352,6 @@ about `...xs`.
 | ---------------- | ------------------------------------------- |
 | `xs[i]`, `xs[i] = x` | not `-xs.count <= i < xs.count`             |
 | `xs.pop()`       | `xs` is empty                               |
-| `xs.sliced(a, b)`, `xs[a ..< b]` | not `0 <= a <= b <= xs.count`, with `xs.count` added to a `b` below 0 |
+| `xs.sliced(a, b)`, `xs[a ..< b]`, `xs[a ..< b] = ys` | not `0 <= a <= b <= xs.count`, with `xs.count` added to a `b` below 0 |
 | `xs.splice(i, n, ys...)` | not `0 <= i <= i + n <= xs.count` |
 | `array(n, f)`    | `n` is negative or larger than 2³¹ - 1      |

@@ -1,0 +1,1 @@
+err_impl.tsugi:1:1: error: there is no `impl`: `extend Type:Trait { ... }` gives a type what a trait asks for

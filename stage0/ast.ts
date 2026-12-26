@@ -712,6 +712,9 @@ export type Expr =
       adt?: string;
       // A tuple, whose struct is core's whatever the file declares.
       std?: boolean;
+      // Where the checker made it of `Point(x)`: what a message adds of the
+      // other ways to make one.
+      ways?: string;
     }
     // `e.name`: a record field or, when `fn` is set by the checker, the
     // function `name` of module `e` used as a value, or when `global` is,

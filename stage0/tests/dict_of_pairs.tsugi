@@ -1,0 +1,28 @@
+// `Dict((k, v), ...)` is the map of those pairs, and `Dict(...pairs)` that
+// of the pairs of a sequence: the last of a key is the one it has.
+typealias M = [I64:U8]
+typealias N<V> = [Bytes:V]
+let shown(m:[Bytes:U8]):Bytes { m.toText().bytes }
+let squares = Dict(...(1 ... 3).map { ($0, $0 * $0) })
+
+let main() {
+  let ps = [('a', 1), ('b', 2), ('a', 3)]
+  say(Dict(...ps), Dict(('x', 1), ('y', 2)), Dict(...ps, ('z', 0)))
+  say(Dict(...['x', 'y'].zip(1 ... 2)), Dict(...'ab'.enumerated()))
+  let m = ['a': 1, 'b': 2]
+  say(Dict(...m.toArray()) == m, Dict(...m.map { ((k, v)) in (v, k) }))
+  say(squares, squares[2])
+
+  // The types come from what is wanted, where it is said.
+  let u:[Bytes:U8] = Dict(('a', 1))
+  let e:[Bytes:I64]? = Dict(('q', 1))
+  say(u, e, shown(Dict(('a', 1))), Dict<Bytes, U8>(('a', 1)))
+  let maybe:[Bytes:I64?] = Dict(('a', nil), ('b', 1))
+  say(maybe)
+  say(M((1, 2)), N(('a', 2)), N<U8>(('a', 2)))
+  let none:[(I64, Bytes)] = []
+  say(Dict(...none).count)
+  var grown = Dict((1, 'one'))
+  grown[2] = 'two'
+  say(grown)
+}

@@ -152,6 +152,7 @@ export const INFIX_METHODS: Record<string, string> = {
   "&-": "minusNocheck",
   "&*": "timesNocheck",
   "&/": "divNocheck",
+  "++": "concat",
 };
 // The method that `name`, `infix+` or `prefix-`, is the function of.
 export function operatorMethod(name: string): string | undefined {
@@ -181,6 +182,7 @@ const NO_FN = "a function is declared with `let`, " +
   "`{ x in ... }`";
 const NO_TRAIT = "what types have in common is declared with `trait`, " +
   "`trait Name { ... }`";
+const NO_THROW = "what may fail gives a `Result`, and `.err(e)` where it does";
 const ELSE_IF = "it is written `else if`";
 const FOREIGN: Record<string, string> = {
   func: NO_FN,
@@ -202,7 +204,16 @@ const FOREIGN: Record<string, string> = {
   and: "it is written `&&`",
   or: "it is written `||`",
   not: "it is written `!`",
+  throw: NO_THROW,
+  raise: NO_THROW,
+  catch: "`match` takes a `Result` apart, `.ok(x) => ...` and " +
+    "`.err(e) => ...`",
+  impl: "`extend Type:Trait { ... }` gives a type what a trait asks for",
 };
+const NO_ARROW = "there is no `->`: what a function gives is written after " +
+  "`:`, `let name(x:T):R { ... }`";
+const NO_DO = "there is no `do { ... } while c`: it is written " +
+  "`while true { ...; if !c { break } }`";
 
 // The declaration of a precedence group or an operator that begins at
 // token `j`, at the start of a line, if one does: what it declares, and
@@ -528,7 +539,11 @@ export function parse(
     if (t.k === "op" && t.text.startsWith("/*")) {
       fail(t.pos, NO_BLOCK_COMMENT);
     }
-    if (t.text === "and" || t.text === "or") foreign(t);
+    if (["and", "or", "catch"].includes(t.text)) foreign(t);
+    if (t.k === "op" && t.text === "->") fail(t.pos, NO_ARROW);
+    if (t.k === "kw" && t.text === "while" && i > 0 && closed()) {
+      fail(t.pos, NO_DO);
+    }
     // `a` and then `as T` on a line of its own: a line that begins with
     // `as` is a statement, for `as` may be a name.
     if (
@@ -1838,9 +1853,9 @@ export function parse(
 
   // `::(infix ±)(lhs:Self, rhs:Self):Self { ... }`, the function of an
   // operator, which the type has as `infix±`, or `prefix√` or `postfix°`.
-  // Of `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*` and `&/`, and of `-` and
-  // `+` before a value, it is the method that operator is: `plus` and the
-  // rest, called on the first value.
+  // Of `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*`, `&/` and `++`, and of `-`
+  // and `+` before a value, it is the method that operator is: `plus` and
+  // the rest, called on the first value.
   function operatorFn(): FnDecl {
     op("::");
     const { name, fix, op: o, method } = operatorNamed();
@@ -1864,6 +1879,7 @@ export function parse(
       params: [selfParam(first.pos), ...f.params.slice(1)],
       body,
       self: true,
+      operator: true,
     };
   }
 
@@ -1883,8 +1899,8 @@ export function parse(
       fail(
         o.pos,
         "`" + o.text + "` is built in: of those, only `+` `-` `*` `/` `%` " +
-          "`&+` `&-` `&*` `&/`, and `-` and `+` before a value, are given " +
-          "functions",
+          "`&+` `&-` `&*` `&/` `++`, and `-` and `+` before a value, are " +
+          "given functions",
       );
     }
     if (method === undefined && !declared) {
@@ -3165,6 +3181,7 @@ export function parse(
     if (t.fix !== undefined && !known) {
       if (text.startsWith("/*")) fail(t.pos, NO_BLOCK_COMMENT);
       noSignedRange(t);
+      noStep(t);
       fail(
         t.pos,
         "`" + text + "` is not an operator between two values: declare " +
@@ -3172,6 +3189,17 @@ export function parse(
       );
     }
     return undefined;
+  }
+
+  // `x++` and `--x`, which other languages have.
+  function noStep({ k, pos, text, fix }: Tok) {
+    if (k !== "op" || (text !== "++" && text !== "--")) return;
+    if (fix !== "prefix" && fix !== "postfix") return;
+    fail(
+      pos,
+      "there is no `" + (fix === "prefix" ? text + "x" : "x" + text) +
+        "`: it is written `x " + text[0] + "= 1`",
+    );
   }
 
   // `2...-2`: `...-` is one operator, and not the range that is meant.
@@ -3275,6 +3303,8 @@ export function parse(
       const ends = next.k === "eof" ||
         next.k === "op" && [")", "]", "}", ",", ";"].includes(next.text);
       if (t.fix !== undefined && t.fix !== "infix" && !ends && !dotted) {
+        // `x++` alone on its line, or before an operator, and no `a++ b`.
+        if (next.pos.line !== t.pos.line || next.fix === "infix") noStep(t);
         fail(
           t.pos,
           "`" + text + "` between two values has a space on both sides or " +
@@ -3392,6 +3422,7 @@ export function parse(
       // An operator declared to go before a value, as `√x`.
       if (!table.prefix.includes(t.text)) {
         noSignedRange(t);
+        noStep(t);
         fail(
           t.pos,
           "`" + t.text + "` is not an operator before a value: declare " +
@@ -4029,6 +4060,7 @@ export function parse(
       bare = outerBare;
       return { k: "match", pos, scrut, arms };
     }
+    if (i > 0) noStep(toks[i - 1]);
     return fail(pos, "expected an expression, found " + describe(t));
   }
 

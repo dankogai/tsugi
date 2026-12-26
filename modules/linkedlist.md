@@ -48,6 +48,8 @@ for x in ys { say("4: ", x) }
 | `xs[i]` `xs[-i]` `xs[i] = x`          | the element at `i`, or `i` from the end  |
 | `xs.at(i)`                            | `T?`: the same, or `nil` if there is none |
 | `xs[a ..< b]` `xs.sliced(a, b)`       | those at the places, a list              |
+| `xs[a ..< b] = ys`                    | puts a list, of any length, in their place |
+| `xs ++ ys` `xs ++= ys`                | a list of both, one after the other      |
 | `xs.push(x...)` `xs.pop()`            | puts elements at the end, and takes the last out |
 | `xs.unshift(x...)` `xs.shift()`       | puts them before the first, and takes the first out |
 | `xs.splice(i, n, x...)`               | takes `n` out from `i`, and puts others there |
@@ -63,9 +65,8 @@ for x in ys { say("4: ", x) }
   element at any place without a walk to it.
 - It is `Equatable`, `Comparable`, `Hashable` and `Textable` where `T` is, and
   reads as a `[T]` does.
-- `++` is for what is built in. `xs.push(...ys)` puts the elements of `ys` at
-  the end, and `[xs, ys].joined(separator: LinkedList<T>())` is both, which
-  makes no cell anew if it can share them.
+- `xs ++ ys` makes no cell anew where nothing comes after the last of `xs`
+  yet, and otherwise those of `xs` alone.
 - A place that is not there ends the program, as `die` does, where `xs[i]` of a
   `[T]` [traps](../documents/Array.md).
 
@@ -94,8 +95,8 @@ the same for good.
   cells and no more, does not see it. If the last cell has another after it by
   then, `ys` makes cells of its own first. So the first of two copies to be
   pushed to takes one step, and the second as many as it is long.
-- `xs[i] = x` and `xs.splice(i, n)` make the cells before the place anew, and
-  share those after it.
+- `xs[i] = x`, `xs[a ..< b] = ys` and `xs.splice(i, n)` make the cells before
+  the place anew, and share those after it.
 - So whoever goes from cell to cell by hand goes `count` cells and not until
   `.next` is `nil`, and changes none of them: that would change every list that
   shares it.

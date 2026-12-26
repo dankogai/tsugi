@@ -1,0 +1,97 @@
+// What an array does itself, and not by an iterator: the same as a loop
+// gives, at every place and length, and with what shares its elements left
+// as it was.
+let made(n:I64, from:I64 = 0):[I64] {
+  var out:[I64] = []
+  for i in 0 ..< n { out.push(from + i) }
+  out
+}
+
+let splicedBy(xs:[I64], at:I64, count:I64, ys:[I64]):[I64] {
+  var out:[I64] = []
+  for i in 0 ..< at { out.push(xs[i]) }
+  for y in ys { out.push(y) }
+  for i in at + count ..< xs.count { out.push(xs[i]) }
+  out
+}
+
+var tried = 0
+var wrong = 0
+let same<T:Equatable>(a:T, b:T, what:Bytes) {
+  tried += 1
+  if a != b {
+    wrong += 1
+    say('wrong: ', what)
+  }
+}
+
+for n in 0 ... 9 {
+  let xs = made(n)
+  for at in 0 ... n {
+    for count in 0 ... n - at {
+      for more in 0 ... 3 {
+        let ys = made(more, from: 100)
+        let want = splicedBy(xs, at, count, ys)
+        var own = made(n)
+        own.splice(at, count, ...ys)
+        same(own, want, 'splice')
+        var shared = xs
+        shared.splice(at, count, ...ys)
+        same(shared, want, 'splice of a copy')
+        var ranged = xs
+        ranged[at ..< at + count] = ys
+        same(ranged, want, 'a slice assigned')
+        same(xs.spliced(at, count, ...ys), want, 'spliced')
+        // What is there goes on being an array like any other.
+        own.push(7)
+        same(own, want ++ [7], 'push after splice')
+      }
+      var part:[I64] = []
+      for i in at ..< at + count { part.push(xs[i]) }
+      var cut = xs
+      cut.slice(at, at + count)
+      same(cut, part, 'slice')
+      var mine = made(n)
+      mine.slice(at, at + count)
+      mine.push(7)
+      same(mine, part ++ [7], 'push after slice')
+    }
+    var first:[I64] = []
+    for i in 0 ..< at { first.push(xs[i]) }
+    same(xs.prefix(at), first, 'prefix')
+    same(xs.prefix(while: { $0 < at }), first, 'prefix(while:)')
+  }
+  var back:[I64] = []
+  for i in 0 ..< n { back.unshift(i) }
+  same(xs.reversed(), back, 'reversed')
+  same(xs, made(n), 'the array itself')
+}
+say(tried, ' tried, ', wrong, ' wrong')
+
+let xs = [3, 1, 2]
+say(xs.map { $0 * 2 }, xs.filter { $0 > 1 }, xs.flatMap { [$0, 0] })
+say(xs.reduce(1) { $0 * $1 }, xs.reduce(into: 0) { (var s, x) in s += x })
+say(xs.every { $0 > 0 }, xs.every { $0 > 1 }, xs.some { $0 > 2 })
+say(xs.enumerated(), xs.zip('ab'), xs.zip(5...))
+say(xs.pushed(4, 5), xs.unshifted(4, 5), xs.toArray())
+say(xs.prefix(-1), xs.prefix(9), xs.shuffled().sorted(), xs)
+say(xs.min, xs.max, xs.min(by: { $0 > $1 }), xs.max(by: { $0 > $1 }))
+
+// Of those that come neither before nor after another it is the first.
+let ps = [(1, 'a'), (0, 'b'), (1, 'c'), (0, 'd')]
+say(ps.min(by: { $0.0 < $1.0 }), ps.max(by: { $0.0 < $1.0 }))
+say(ps.sorted(by: { $0.0 < $1.0 }))
+say([F64::nan, 1.0].min, [1.0, F64::nan].max)
+let none:[I64] = []
+say(none.min, none.max, none.map { $0 }, none.reversed(), none.prefix(2))
+
+// A function that changes what it is called with has a copy to change.
+var ys = [1, 2, 3]
+say(ys.map { x in
+  ys.push(x)
+  x
+}, ys)
+let nested = [[1], [2]]
+var other = nested.reversed()
+other[0].push(9)
+say(nested, other)

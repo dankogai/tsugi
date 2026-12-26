@@ -1050,6 +1050,9 @@ export recursive union Node {
     fields:[FieldInit],
     adt:Bytes = '',
     written:[TypeExpr] = [],
+    // Where the checker made it of `Point(x)`: what a message adds of the
+    // other ways to make one.
+    ways:Bytes = '',
   ),
   // `e.name`: a field of a struct or, when the checker sets `function`, the
   // function `name` of module `e` used as a value, or when it sets

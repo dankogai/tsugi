@@ -1334,6 +1334,15 @@ let knownAs:[Bytes:[Bytes]] = [
   'append': ['push'],
   'toUpperCase': ['uppercased'],
   'toLowerCase': ['lowercased'],
+  'toString': ['toText'],
+  'any': ['some'],
+  'all': ['every'],
+  'hasPrefix': ['startsWith'],
+  'hasSuffix': ['endsWith'],
+  'split': ['splitted'],
+  'join': ['joined'],
+  'substring': ['sliced'],
+  'firstIndex': ['findIndex'],
 ]
 // The same of a variable and of a function that belongs to no type.
 let valuesKnownAs:[Bytes:Bytes] = [
@@ -1343,8 +1352,34 @@ let valuesKnownAs:[Bytes:Bytes] = [
   'println': 'say',
   'printf': 'say',
   'puts': 'say',
+  'loop': 'while true { ... }',
 ]
+// The same of a type.
+let typesKnownAs:[Bytes:Bytes] = [
+  'Double': 'F64',
+  'Integer': 'I64',
+  'Boolean': 'Bool',
+  'Char': 'Grapheme',
+  'Void': '()',
+  'List': '[T]',
+  'Vec': '[T]',
+  'HashMap': '[K:V]',
+  'HashSet': '[T:]',
+  'Optional': 'T?',
+  'Maybe': 'T?',
+]
+let unknownType(name:Bytes):Bytes {
+  let now = if let known = typesKnownAs[name] {
+    '; it is `' ++ known ++ '`'
+  } else {
+    ''
+  }
+  'unknown type `' ++ name ++ '`' ++ now
+}
 let sayKnownAs(name:Bytes):Bytes {
+  if name == 'defer' {
+    return '; there is none: what is to be done last is written last'
+  }
   let now = valuesKnownAs[name] ?? return ''
   '; it is `' ++ now ++ '`'
 }
@@ -1414,6 +1449,27 @@ let anew(info:Info, called:Bytes):Bytes {
   } else {
     ''
   }
+}
+
+// What a message says of a closure of several values where one of a tuple
+// of as many is wanted.
+let takingApart(e:ast.Expr, want:ast.Type):Bytes {
+  if let .lambdaExpr(params: params) = e.node {
+    if let .fnTy(params: takes) = ast.opened(want) {
+      let n = params.count.toText().bytes
+      if takes.count != 1 || params.count < 2 ||
+        !isNamed(ast.opened(takes[0]), 'core.Tuple' ++ n) { return '' }
+      let names = params.map { $0.name }
+      if names.some({ $0.startsWith('%') }) { return '' }
+      if names[0].startsWith('$') {
+        return '; it is given one tuple, of `$0.0` and `$0.' ++
+          (params.count - 1).toText().bytes ++ '`'
+      }
+      return '; `{ ((' ++ names.joined(separator: ', ') ++
+        ')) in ... }` takes a tuple apart'
+    }
+  }
+  ''
 }
 
 // Refuses to take what `e` gives, where it is a call of a function that
@@ -2025,10 +2081,7 @@ let resolveNamed(
     }
   } else {
     if !info.adts.has(full) { notTrait(info, mod, q, name, pos) }
-    let adt = info.adts[full] ?? ast.failAs(
-      pos,
-      'unknown type `' ++ name ++ '`',
-    )
+    let adt = info.adts[full] ?? ast.failAs(pos, unknownType(name))
     arity = adt.params.count
     ty = .adtTy(name: full, args: resolveAll(info, mod, tparams, args))
   }
@@ -3082,6 +3135,10 @@ let declareImpl(
     if (head == 'Bytes' || head == 'Array') &&
       (ast.has(builtinMethods, m.short) || m.short == count) {
       ast.fail(m.pos, '`' ++ m.short ++ '` is built into `' ++ shown ++ '`')
+    }
+    if (head == 'Bytes' || head == 'Array') && m.isOperator &&
+      m.short == 'concat' {
+      ast.fail(m.pos, '`++` is built into `' ++ shown ++ '`')
     }
     if m.short.startsWith('[') &&
       ast.has(['Bytes', 'Array', 'core.Dict', stringName], head) {
@@ -6763,14 +6820,20 @@ extend Checker {
     if b.mut && b.level < .capturing.count { .f.box(b.local) }
   }
 
-  var .expect(var e:ast.Expr, want:ast.Type, what:Bytes) {
+  // What a message says if it is not is ended by `also`.
+  var .expect(
+    var e:ast.Expr,
+    want:ast.Type,
+    what:Bytes,
+    also:Bytes = '',
+  ) {
     let (got, found) = .toward(var e, want)
     if !unify(got, want) {
       gives(.info, e)
       ast.fail(
         e.pos,
         what ++ ' must be ' ++ ast.showType(want) ++ ', found ' ++
-          ast.showType(found),
+          ast.showType(found) ++ also ++ takingApart(e, want),
       )
     }
   }
@@ -7509,10 +7572,24 @@ extend Checker {
         for x in entries { if ast.spreads(x.key) { return nil } }
         .adtTy(name: 'core.Dict', args: [fresh(), fresh()])
       }
-      .ctorExpr(name: name, mod: q, std: std) => {
-        if name != 'Set' || present(q) { return nil }
-        if !std && .typeMade(name, q, e.pos) != 'core.Set' { return nil }
-        .adtTy(name: 'core.Set', args: [fresh()])
+      .ctorExpr(
+        name: name,
+        mod: q,
+        args: args,
+        labels: labels,
+        of: of,
+        std: std,
+      ) => {
+        if present(q) { return nil }
+        if name == 'Set' &&
+          (std || .typeMade(name, q, e.pos) == 'core.Set') {
+          return .some(.adtTy(name: 'core.Set', args: [fresh()]))
+        }
+        if args.count == 0 || labels.count > 0 || std || present(of) ||
+          name == 'Self' || .typeMade(name, q, e.pos) != 'core.Dict' {
+          return nil
+        }
+        .adtTy(name: 'core.Dict', args: [fresh(), fresh()])
       }
       .blockExpr(_, tail) => {
         let last = tail ?? return nil
@@ -8131,17 +8208,23 @@ extend Checker {
   // Checks an expression that must be a `Bytes` or an `Array`. Which of the
   // two decides what the operation means, so it has to be known already.
   var .sequence(var e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
-    let t = .container(var e, what, hint)
-    if ast.kind(t) == 'adt' {
+    let t = .settled(.expr(var e, hint, false))
+    let k = ast.kind(t)
+    if k == 'meta' {
+      ast.fail(e.pos, 'cannot infer the type of this value; annotate it')
+    }
+    if k != 'array' {
       ast.fail(
         e.pos,
-        what ++ ' must be Bytes or a `[T]`, found ' ++ ast.showType(t),
+        what ++ ' must be Text, Bytes, a `[T]` or of a type that defines ' ++
+          '`++`, found ' ++ ast.showType(t) ++
+          .unready(t, { ast.kind($0) == 'array' }),
       )
     }
     t
   }
 
-  // As sequence, but a `[K:V]` will do too.
+  // The type of `e`, which has to be an array or a `[K:V]`.
   var .container(var e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
     let t = .settled(.expr(var e, hint, false))
     let k = ast.kind(t)
@@ -8576,7 +8659,7 @@ extend Checker {
         itself = .some(.adtTy(name: head, args: args))
       } else {
         notTrait(info, .mod, q, tyName, pos)
-        ast.fail(pos, 'unknown type `' ++ tyName ++ '`')
+        ast.fail(pos, unknownType(tyName))
       }
     }
     let full = head ++ '::' ++ name
@@ -9448,8 +9531,14 @@ extend Checker {
         e.node = .varExpr(name: name, function: s.function, targs: targs)
         .fnType(f, targs)
       }
-      .recordExpr(name: name, mod: q, fields: var fields, written: written) => {
-        .record(var e, name, q, var fields, written, false, hint)
+      .recordExpr(
+        name: name,
+        mod: q,
+        fields: var fields,
+        written: written,
+        ways: ways,
+      ) => {
+        .record(var e, name, q, var fields, written, false, hint, ways)
       }
       .callExpr(callee: callee, args: args, reads: reads) => {
         match callee.node {
@@ -10379,8 +10468,15 @@ extend Checker {
   }
 
   // `mapSet(var m, k, v)`. A map that is not a variable, as what a call
-  // returns, is put in one first.
-  var .mapSetCall(pos:ast.Pos, m:ast.Expr, k:ast.Expr, v:ast.Expr):ast.Node {
+  // returns, is put in one first. `sliceSet(var xs, r, ys)` is `xs[r] = ys`
+  // in the same way.
+  var .mapSetCall(
+    pos:ast.Pos,
+    m:ast.Expr,
+    k:ast.Expr,
+    v:ast.Expr,
+    setter:Bytes = 'mapSet',
+  ):ast.Node {
     var root = m
     while true {
       match root.node {
@@ -10400,7 +10496,7 @@ extend Checker {
       }
     }
     let call = ast.Node.callExpr(
-      callee: std(pos, 'mapSet'),
+      callee: std(pos, setter),
       args: [ast.expr(pos: m.pos, node: .inoutExpr(e: given)), k, v],
     )
     if stmts.count == 0 { return call }
@@ -10826,6 +10922,7 @@ extend Checker {
     written:[ast.TypeExpr],
     std:Bool,
     hint:ast.Type?,
+    ways:Bytes = '',
   ):ast.Type {
     // By another name, the struct is the one that name stands for, at the
     // types it gives it. A tuple's struct is core's whatever the file
@@ -10861,10 +10958,7 @@ extend Checker {
       }
     }
     if !std && !info.adts.has(full) { notTrait(info, .mod, q, name, e.pos) }
-    let adt = .info.adts[full] ?? ast.failAs(
-      e.pos,
-      'unknown type `' ++ name ++ '`',
-    )
+    let adt = .info.adts[full] ?? ast.failAs(e.pos, unknownType(name))
     if !adt.isStruct {
       ast.fail(e.pos, '`' ++ name ++ '` is not a record type')
     }
@@ -10899,7 +10993,7 @@ extend Checker {
         'field `' ++ init.name ++ '`'
       }
       if gathers(init.value) { .gathered = .some((what, -1)) }
-      .expect(var init.value, ast.subst(f.ty, env), what)
+      .expect(var init.value, ast.subst(f.ty, env), what, ways)
       .gathered = nil
     }
     for f in adt.fields {
@@ -11411,6 +11505,11 @@ extend Checker {
       return diverge()
     }
     if present(name) {
+      if called == 'core.graphemesJoined' {
+        // `cs.joined(separator: s)`, made this above.
+        spelled = 'joined'
+        skip = 1
+      }
       let f = .info.fns[called] ?? ast.failAs(
         e.pos,
         'unknown function `' ++ shownName(called) ++ '`' ++
@@ -11926,41 +12025,47 @@ extend Checker {
     if ranged { on } else { .adtTy(name: 'core.Grapheme', args: []) }
   }
 
+  // Whether the index `i`, an `at`, is a range. It has to be one of places
+  // in an array if it is.
+  let .overSlice(i:ast.Expr, at:ast.Type):Bool {
+    match at {
+      .adtTy(n, args, _) => {
+        if n != rangeName { return false }
+        if !unify(args[0], .intTy) {
+          ast.fail(
+            i.pos,
+            'a range of places must be of Int64, found ' ++ ast.showType(at),
+          )
+        }
+        true
+      }
+      _ => false,
+    }
+  }
+
   // Whether the index `i` of `base[i]` is a range. `xs[a ..< b]` is the
   // elements at those places: the work of `arraySlice` and `bytesSlice`
   // in core.tsugi.
   var .sliced(var e:ast.Expr, base:ast.Expr, var i:ast.Expr, t:ast.Type):Bool {
     let at = ast.opened(.expr(var i, .some(.intTy), false))
-    match at {
-      .adtTy(n, args, _) => {
-        if n == rangeName {
-          if !unify(args[0], .intTy) {
-            ast.fail(
-              i.pos,
-              'a range of places must be of Int64, found ' ++
-                ast.showType(at),
-            )
-          }
-          let name = match t {
-            .arrayTy => 'arraySlice',
-            _ => 'bytesSlice',
-          }
-          let f = ast.sure(.info.fns['core.' ++ name])
-          let targs = .instantiate(f, e.pos)
-          match t {
-            .arrayTy(elem) => { unify(targs[0], elem) }
-            _ => {}
-          }
-          e.node = .callExpr(
-            callee: variable(e.pos, name),
-            args: [base, i],
-            direct: .some('core.' ++ name),
-            targs: targs,
-          )
-          return true
-        }
+    if .overSlice(i, at) {
+      let name = match t {
+        .arrayTy => 'arraySlice',
+        _ => 'bytesSlice',
       }
-      _ => {}
+      let f = ast.sure(.info.fns['core.' ++ name])
+      let targs = .instantiate(f, e.pos)
+      match t {
+        .arrayTy(elem) => { unify(targs[0], elem) }
+        _ => {}
+      }
+      e.node = .callExpr(
+        callee: variable(e.pos, name),
+        args: [base, i],
+        direct: .some('core.' ++ name),
+        targs: targs,
+      )
+      return true
     }
     if !unify(at, .intTy) {
       ast.fail(
@@ -12191,6 +12296,12 @@ extend Checker {
     }
     let head = .headMade(name, q, pos) ?? return ways
     if info.adts.has(head) { return ways }
+    ways ++ .fromsOf(head)
+  }
+
+  // The names of what the functions `from...` of the type `head` are given.
+  let .fromsOf(head:Bytes):[Bytes] {
+    let info = .info
     var froms:[Bytes] = []
     for (full, sig) in info.fns {
       let names = sig.names
@@ -12203,7 +12314,7 @@ extend Checker {
       for n in names { way ++= n ++ ':' }
       froms.push(way ++ ')')
     }
-    ways ++ froms.sorted()
+    froms.sorted()
   }
 
   // What `Self` is here, where a value of it is made.
@@ -12487,7 +12598,8 @@ extend Checker {
   }
 
   // `Set(a, b)`, which `[a:, b:]` is too, is the set of those, and `Set(...xs)`
-  // that of the elements of `xs`: the work of `setOf` in core.tsugi.
+  // that of the elements of `xs`: the work of `setOf` in core.tsugi. And
+  // `Dict((k, v))` and `Dict(...pairs)` are maps, that of `dictOf`.
   var .setOf(
     var e:ast.Expr,
     name:Bytes,
@@ -12496,8 +12608,10 @@ extend Checker {
     std:Bool,
     written:[ast.TypeExpr],
     hint:ast.Type?,
+    of:Bytes = 'Set',
   ):ast.Type {
-    let f = ast.sure(.info.fns['core.setOf'])
+    let maker = if of == 'Set' { 'setOf' } else { 'dictOf' }
+    let f = ast.sure(.info.fns['core.' ++ maker])
     let targs = .instantiate(f, e.pos)
     let env = ast.bind(f.tparams, targs)
     let ret = ast.subst(f.ret, env)
@@ -12513,14 +12627,34 @@ extend Checker {
         false,
         [],
       ))
+    } else if !std {
+      if let alias = .info.aliases[.typeMade(name, q, e.pos)] {
+        let free = freshAll(alias.params.count)
+        let meant = aliasType(.info, alias)
+        unify(ret, ast.subst(meant, ast.bind(alias.params, free)))
+      }
     }
     if let want = hint {
       match ast.opened(want) {
-        .adtTy(n, _, _) => { if n == 'core.Set' { unify(ret, want) } }
+        .adtTy(n, _, _) => { if n == 'core.' ++ of { unify(ret, want) } }
         _ => {}
       }
     }
-    if !std && given.count == 1 && !ast.spreads(given[0]) {
+    if of == 'Dict' {
+      if let .arrayTy(pair) = ast.subst(f.params[0], env) {
+        var only = given[0]
+        let t = if ast.spreads(only) { pair } else {
+          ast.opened(.expr(var only, .some(pair), false))
+        }
+        if ast.kind(t) != 'meta' && !isNamed(t, 'core.Tuple2') {
+          ast.fail(
+            e.pos,
+            '`' ++ name ++ '` takes pairs, `(key, value)`: of those in ' ++
+              '`xs` it is `' ++ name ++ '(...xs)`, and `[k: v]` makes one',
+          )
+        }
+      }
+    } else if !std && given.count == 1 && !ast.spreads(given[0]) {
       if .ofElements(given[0], targs[0]) {
         // It was the set of the elements of `xs` before 0.2.0.
         ast.fail(
@@ -12535,11 +12669,12 @@ extend Checker {
       node: .arrayExpr(elems: given, rest: true),
     )]
     if std { .gathered = .some(('set element', -1)) }
-    .args(e.pos, '`Set`', var all, ast.substAll(f.params, env), 0)
+    if of == 'Dict' { .gathered = .some(('what `' ++ name ++ '` takes', -1)) }
+    .args(e.pos, '`' ++ of ++ '`', var all, ast.substAll(f.params, env), 0)
     e.node = .callExpr(
-      callee: variable(e.pos, 'setOf'),
+      callee: variable(e.pos, maker),
       args: all,
-      direct: .some('core.setOf'),
+      direct: .some('core.' ++ maker),
       targs: targs,
     )
     ret
@@ -13170,6 +13305,9 @@ extend Checker {
       if named == 'core.Set' && labels.count == 0 && given.count > 0 {
         return .setOf(var e, name, q, given, std, written, hint)
       }
+      if named == 'core.Dict' && labels.count == 0 && given.count > 0 {
+        return .setOf(var e, name, q, given, std, written, hint, 'Dict')
+      }
       if let wanted = .madeOf(e.pos, name, q, given, labels, written) {
         match wanted {
           .adtTy(full, targs, _) => {
@@ -13253,8 +13391,8 @@ extend Checker {
             )
           }
           var fields:[ast.FieldInit] = []
-          let named = if given.count < own { given.count } else { own }
-          for n in 0 ..< named {
+          let first = if given.count < own { given.count } else { own }
+          for n in 0 ..< first {
             let field = if labels.count == 0 {
               adt.fields[n].name
             } else {
@@ -13278,11 +13416,21 @@ extend Checker {
               value: value,
             })
           }
+          var ways = ''
+          if labels.count == 0 {
+            for w in .fromsOf(named) {
+              ways ++= (if ways == '' { '; `' ++ name ++ '` has ' } else {
+                ', '
+              }) ++ '`' ++ w ++ '`'
+            }
+            if ways != '' { ways ++= ' too' }
+          }
           e.node = .recordExpr(
             name: name,
             mod: q,
             fields: fields,
             written: written,
+            ways: ways,
           )
           return .inner(var e, hint, drop)
         }
@@ -13335,6 +13483,9 @@ extend Checker {
           )
         }
       }
+    }
+    if !present(found) && typesKnownAs.has(name) {
+      ast.fail(e.pos, unknownType(name))
     }
     let c = found ?? ast.failAs(
       e.pos,
@@ -13629,12 +13780,8 @@ extend Checker {
     if op == '++' {
       // On a type that has `concat`, a Text, `a ++ b` is `a.concat(b)`.
       let on = .settled(.expr(var l, hint, false))
-      let onType = match on {
-        .adtTy(_, _, _) => true,
-        .paramTy(_) => true,
-        _ => false,
-      }
-      if onType && .isFunction(on, 'concat') {
+      let open = ast.has(['array', 'meta'], ast.kind(on))
+      if !open && .isFunction(on, 'concat') {
         let callee = ast.Node.fieldExpr(e: l, name: 'concat', namePos: e.pos)
         e.node = .callExpr(
           callee: ast.expr(pos: e.pos, node: callee),
@@ -14592,6 +14739,13 @@ extend Checker {
             return .inner(var e, nil, true)
           }
           .arrayTy(elem) => {
+            let at = ast.opened(.expr(var i, .some(.intTy), false))
+            if .overSlice(i, at) {
+              // `xs[a ..< b] = ys` puts `ys` in the place of those.
+              .expect(var value, t, 'assigned value')
+              e.node = .mapSetCall(e.pos, base, i, value, 'sliceSet')
+              return .inner(var e, nil, true)
+            }
             .expect(var i, .intTy, 'index')
             .expect(var value, elem, 'assigned value')
           }

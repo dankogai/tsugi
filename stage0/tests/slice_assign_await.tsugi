@@ -1,0 +1,10 @@
+// `xs[a ..< b] = ys` where both wait.
+async let later(x:I64):I64 {
+  await sleep(Duration(0.001))
+  x
+}
+async let main() {
+  var xs = [1, 2, 3]
+  xs[0 ..< await later(1)] = [await later(4), 5]
+  say(xs)
+}

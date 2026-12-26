@@ -23,7 +23,7 @@ golden tests there. What is left before stage0 can go:
 - The compiler itself still stops at the first error with `exit`, where it
   could hand a `Result` up to `main`.
 - More of sequences: a lazy `flatMap`.
-- More of `Range`: ends that are not integers, and assigning to a slice.
+- More of `Range`: ends that are not integers.
 - More of `JSON` and `SION`: several items one after another in
   MessagePack and CBOR, and CBOR's keys in its fixed order;
   several documents in one text of YAML, and its comments kept; and a
@@ -36,7 +36,7 @@ golden tests there. What is left before stage0 can go:
   `grid[x, y]`; two that take the same type with different arguments,
   `[I64]` and `[Bytes]`; a type's own beside one its trait gives for
   the same type, when the two are written differently, `[I64]` and
-  `[Int64]`; and one for a range of a type's own, to assign to a slice.
+  `[Int64]`.
 - `Type.name` on a function type and on `T??`, which can now be asked
   only by way of a `typealias` or a type parameter; and more to ask of a
   type than its name.

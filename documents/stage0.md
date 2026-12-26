@@ -590,8 +590,16 @@ into `let w = s.iterator()` and a `while true` around
 `match w.next() { .some(x) => body, nil => break }`.
 
 `Set(...xs)` is rewritten by the checker to a call of `setOf` in
-`core.tsugi`, the one constructor that is not a struct's fields. The parser
-reads `[a:, b:]` as that constructor.
+`core.tsugi`, and `Dict(...ps)` to one of `dictOf`: the two constructors that
+are not a struct's fields. The parser reads `[a:, b:]` as the first.
+
+`xs[r] = ys`, where `r` is a range, is a call of `sliceSet`, `xs[r]` one of
+`arraySlice`, and `a ++ b` of anything but an array one of its `concat`.
+
+An array written out is one `array.new_fixed` of its elements. If there are more
+than 32, and they are not all numbers, each is put in its place by an
+`array.set`: wasmtime takes a time to compile the former that grows as the
+square of how many there are, since all are held at once.
 
 **The spread** `...xs` is a unary node, `spread`, which the parser makes only
 among arguments and in brackets, and which the checker takes away:

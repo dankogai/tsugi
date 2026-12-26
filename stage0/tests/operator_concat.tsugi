@@ -1,0 +1,41 @@
+// `++` is given to a type as `+` is, by `::(infix ++)`.
+struct V { .x:I64 }
+extend V {
+  let ::(infix ++)(a:Self, b:Self):Self { V(x: a.x * 10 + b.x) }
+}
+
+// A trait may ask for it.
+trait Joins { let ::(infix ++)(a:Self, b:Self):Self }
+struct Row<T> { .xs:[T] }
+extend Row<T>:Joins {
+  let ::(infix ++)(a:Self, b:Self):Self { Row(xs: a.xs ++ b.xs) }
+}
+extend Dict<Key:Hashable, Value>:Joins {
+  let ::(infix ++)(a:Self, b:Self):Self { a <| b }
+}
+extend I64 {
+  let ::(infix ++)(a:Self, b:Self):Self { a * 100 + b }
+}
+let twice<T:Joins>(x:T):T { x ++ x }
+
+let main() {
+  var v = V(x: 1) ++ V(x: 3)
+  say(v)
+  v ++= V(x: 5)
+  say(v, v ++ V(x: 0) ++ V(x: 7))
+  var vs = [v]
+  vs[0] ++= V(x: 2)
+  say(vs)
+  let f = V::(infix ++)
+  say(f(V(x: 1), V(x: 2)))
+  say([V(x: 1), V(x: 2)].reduce(V(x: 0)) { $0 ++ $1 })
+  say(V(x: 4).concat(V(x: 2)))
+
+  say(twice(Row(xs: [1, 2])), Row(xs: ['a']) ++ Row(xs: ['b']))
+  var m = ['a': 1] ++ ['b': 2]
+  m ++= ['a': 3]
+  say(m, 1 ++ 2 ++ 3)
+
+  // What is built in stays as it was.
+  say([1] ++ [2], 'a' ++ 'b', Text('c') ++ Text('d'))
+}

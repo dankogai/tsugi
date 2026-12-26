@@ -1,0 +1,1 @@
+err_arrow.tsugi:1:14: error: there is no `->`: what a function gives is written after `:`, `let name(x:T):R { ... }`

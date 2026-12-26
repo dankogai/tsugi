@@ -15,7 +15,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `RangeFormationPrecedence`     | `..<` `...`                      | integers              | a [range](Range.md), up to or through |
 | `AdditionPrecedence`           | `+` `-`                          | numbers, any type with `plus`, `minus` | sum, difference      |
 |                                | `&+` `&-`                        | integers, any type with `plusNocheck`, `minusNocheck` | the same, wrapping around |
-|                                | `++`                             | `Text`, `Bytes`, `[T]` | one after the other                  |
+|                                | `++`                             | `Text`, `Bytes`, `[T]`, any type with `concat` | one after the other |
 |                                | `\|` `~`                         | `Int64`, sets         | bitwise or, exclusive or              |
 |                                | `<\|` `\|>`                      | maps                  | both, and [whose value wins](Dict.md#merging) |
 | `MultiplicationPrecedence`     | `*` `/`                          | numbers, any type with `times`, `div` | product, quotient     |
@@ -366,7 +366,8 @@ let main() {
 4: 2
 ```
 
-`a ++ b` is a new `Text`, `Bytes` or array of both. `a ?? b` is the `x` of a `.some(x)`,
+`a ++ b` is a new `Text`, `Bytes` or array of both, and of any other type what
+[its function](#your-own-operators) of `++` gives. `a ?? b` is the `x` of a `.some(x)`,
 or else `b`, which is worked out only then. After an optional, `a!` is its
 value for certain, and `a?.name` asks for more of it if there is one: both are
 in [Optional.md](Optional.md#asking-for-more-e).
@@ -576,11 +577,12 @@ let main() {
   the one of `a`'s type if it has one whose parameters fit, and otherwise
   the one of `b`'s. Written out, it is `T::(infix ±)(a, b)`, and so for
   those that are methods, below: `T::(infix +)(a, b)` is `a.plus(b)`.
-- The functions of `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*` and `&/`, and of
-  `-` and `+` before a value, are the methods those operators are already:
-  `let ::(infix +)(lhs:Self, rhs:Self)` declares `.plus(rhs:Self)`, with
-  `lhs` for `self`. So their first value is a `Self`. No other operator
-  that is built in can be given a function.
+- The functions of `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*`, `&/` and `++`,
+  and of `-` and `+` before a value, are the methods those operators are
+  already: `let ::(infix +)(lhs:Self, rhs:Self)` declares `.plus(rhs:Self)`,
+  with `lhs` for `self`, and that of `++` is `.concat`. So their first value
+  is a `Self`. No other operator that is built in can be given a function, and
+  arrays keep the `++` they have.
 - A [trait](trait.md#operators) may ask for the function of an operator,
   `let ::(infix ±)(lhs:Self, rhs:Self):Self`, so that generic code can use
   it on a type parameter bound by the trait, and an

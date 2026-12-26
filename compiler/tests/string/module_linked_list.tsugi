@@ -63,7 +63,7 @@ for step in 0 ..< 6000 {
   let c = xs[i].count
   let from = some(c + 1)
   let n = some(c - from + 1)
-  match some(12) {
+  match some(15) {
     0 | 1 | 2 => {
       xs[i].push(step, 7)
       ls[i].push(step, 7)
@@ -98,6 +98,18 @@ for step in 0 ..< 6000 {
       xs[j] = joined
       ls[j] = [ls[i], ls[j], ls[i]].joined(separator: ls[0])
     }
+    12 => {
+      let k = some(6)
+      let both = xs[i] ++ xs[j]
+      xs[k] = both
+      ls[k] = ls[i] ++ ls[j]
+    }
+    13 | 14 => {
+      let ys = xs[j]
+      let zs = ls[j]
+      xs[i][from ..< from + n] = ys
+      ls[i][from ..< from + n] = zs
+    }
     _ => {}
   }
   for k in 0 ..< 6 {
@@ -115,3 +127,15 @@ for i in 0 ..< 100000 { long.push(i) }
 let twice = [long, long].joined(separator: LinkedList<I64>())
 say("14: ", twice.count, " ", twice[100000], " ", twice == long, " ",
   twice[100000...] == long, " ", twice.reduce(0) { $0 + $1 })
+
+// `++` and a slice that is assigned to, which leave what they are given.
+let ab = LinkedList(elements: ["a", "b"])
+let cd = LinkedList(elements: ["c", "d"])
+var all = ab ++ cd
+let whole = all
+all ++= ab
+all[1 ... 2] = LinkedList(elements: ["x", "y", "z"])
+say("15: ", ab, cd, " ", whole, " ", all)
+all[0 ..< 1] = LinkedList<Text>()
+all[all.count - 1 ..< all.count] ++= cd
+say("16: ", all, " ", cd ++ LinkedList<Text>(), LinkedList<Text>() ++ cd)

@@ -65,6 +65,7 @@ let main() {
 | -------------- | -------- | ------------------------------------------------------- |
 | `[k: v, k: v]` | `[K:V]` | a new map; a key written twice keeps its last value     |
 | `[...m, k: v]` | `[K:V]` | a new map of the entries of `m` and of `k: v`           |
+| `Dict(...ps)`  | `[K:V]` | a new map of the pairs `ps`, each a `(K, V)`; also `Dict((k, v), (k, v))` |
 | `[:]`          | `[K:V]` | a new empty map; the context must say which `K` and `V` |
 | `m[k]`         | `V?`     | `.some(v)` if `m` has the key `k`, else `nil`           |
 | `m[k] = v`     |          | sets the value of `k`, adding the key if it is new      |
@@ -100,6 +101,29 @@ let main() {
   `[...defaults, ...given]` a key of both has the value of `given`. Two maps
   in brackets alone, `[...a, ...b]`, are a map too. In an array, or as the
   arguments of a call, the pairs of a map are `...m.toArray()`.
+- `Dict(...ps)` makes a map of any sequence of pairs: an array of them, two
+  sequences that are [`zip`ped](Sequence.md), what a `map` gives, or the
+  `filter` of another map. Of a key that comes twice it keeps the last value.
+  `Dict(ps)`, without the `...`, is an error, as `Set(xs)` is.
+
+```typescript
+let main() {
+  let names = ["ada", "bob", "cy"]
+  let ages = Dict(...names.zip([36, 41, 29]))
+  say("0: ", ages)
+  say("1: ", Dict(...ages.filter { $0.value > 30 }))
+  say("2: ", Dict(...ages.map { ((k, v)) in (v, k) }))
+  say("3: ", Dict((1, "one"), (2, "two"))[2])
+}
+```
+
+```text
+0: ["ada": 36, "bob": 41, "cy": 29]
+1: ["ada": 36, "bob": 41]
+2: [36: "ada", 41: "bob", 29: "cy"]
+3: some("two")
+```
+
 - A map whose values are left out, `["ada":, "bob":]`, is a [set](Set.md).
 - `[K:V]` is `Textable` when `K` and `V` are, as `[k: v, k: v]`,
   `Equatable` when `V` is, and `Hashable`, so a key itself, when `V` is.

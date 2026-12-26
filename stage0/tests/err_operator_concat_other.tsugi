@@ -1,0 +1,5 @@
+struct V { .x:I64 }
+extend V {
+  let ::(infix ++)(a:Self, b:Self):Self { V(x: a.x + b.x) }
+}
+let main() { say(V(x: 1) ++ 3) }

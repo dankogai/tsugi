@@ -1,0 +1,1 @@
+err_operator_concat_array.tsugi:2:16: error: `++` is built into `Array`

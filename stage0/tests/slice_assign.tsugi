@@ -1,0 +1,87 @@
+// `xs[a ..< b] = ys` puts `ys` in the place of the elements there, however
+// many there are of each.
+struct P { .xs:[I64] }
+struct L { .xs:[I64] }
+extend L {
+  get ([r:Range<I64>]):[I64] { .xs[r] }
+  set ([r:Range<I64>])=ys:[I64] { .xs[r] = ys }
+}
+let told(x:I64):I64 { say('told ', x); x }
+var top = [1, 2, 3]
+
+let main() {
+  var xs = [1, 2, 3, 4, 5]
+  let kept = xs
+  xs[1 ..< 3] = [9, 9, 9]
+  say(xs, kept)
+  xs[...1] = []
+  say(xs)
+  xs[3...] = [0]
+  say(xs)
+  xs[1 ... -2] = [7, 7]
+  say(xs)
+  xs[0 ..< 0] = [1, 2]
+  xs[xs.count ..< xs.count] = [8]
+  say(xs)
+  xs[0...] = [1, 2, 3, 4]
+  xs[1 ..< 3] ++= [0]
+  say(xs)
+  xs[0 ... 1] = xs
+  say(xs)
+  // Two slices change places, and each is put where it was asked for.
+  xs = [1, 2, 3, 4]
+  (xs[0 ..< 2], xs[2 ..< 4]) = (xs[2 ..< 4], xs[0 ..< 2])
+  say(xs)
+
+  // Bytes are an array.
+  var b = 'hello'
+  b[1 ... 3] = 'ipp'
+  b[...0] = 'CH'
+  say(b)
+
+  // In a field, an element, a map and a link.
+  var p = P(xs: [1, 2, 3])
+  p.xs[1...] = [5]
+  var g = [[1, 2], [3, 4]]
+  g[0][0 ..< 1] = [7, 7]
+  var m = ['a': [1, 2]]
+  m['a']?[0 ..< 1] = [5, 6]
+  say(p, g, m)
+  var here = [1, 2]
+  let link = here^
+  link^[0 ..< 1] = [6, 6]
+  say(here, link^)
+  let clear = { here[0...] = [] }
+  clear()
+  say(here)
+  top[1 ... 2] = [4]
+  say(top)
+
+  // The elements take their type from the array, and so does `nil`.
+  var small:[U8] = [1, 2, 3]
+  small[0 ..< 2] = [9]
+  var maybe:[I64?] = [1, 2]
+  maybe[0 ..< 1] = [nil, 3]
+  say(small, maybe)
+
+  // Each part is worked out once, in the order written.
+  var ys = [1, 2, 3]
+  ys[told(0) ..< told(2)] = [told(5)]
+  say(ys)
+  ys[told(0) ..< told(1)] ++= [told(6)]
+  say(ys)
+
+  // The arrays in it are no one else's.
+  var deep = [[1], [2], [3]]
+  let was = deep
+  deep[0 ..< 2] = [[7, 7]]
+  deep[0].push(1)
+  deep[1].push(1)
+  say(deep, was)
+
+  // A type of its own has it by a subscript.
+  var l = L(xs: [1, 2, 3])
+  l[0 ..< 2] = [9]
+  l[0 ..< 1] ++= [3]
+  say(l)
+}

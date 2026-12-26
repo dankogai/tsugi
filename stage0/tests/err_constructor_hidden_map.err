@@ -1,1 +1,1 @@
-err_constructor_hidden_map.tsugi:1:22: error: `Dict` has no constructor: `[k: v]` makes one
+err_constructor_hidden_map.tsugi:1:22: error: `Dict` takes pairs, `(key, value)`: of those in `xs` it is `Dict(...xs)`, and `[k: v]` makes one

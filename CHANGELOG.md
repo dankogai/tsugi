@@ -5,6 +5,43 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- `xs[1 ..< 3] = ys` puts the elements of `ys`, more or fewer, in the place of
+  those of the slice, as `xs.splice` does, and `xs[1 ..< 3] ++= ys` puts them
+  after it. See [Array.md](documents/Array.md#in-the-middle).
+- `Dict(...pairs)` is the map of any sequence of pairs, and
+  `Dict((k, v), (k, v))` that of those. See [Dict.md](documents/Dict.md).
+- A type may give `++` a function, `let ::(infix ++)(a:Self, b:Self):Self`,
+  and a trait may ask for one. It is the method `concat`, as `+` is `plus`.
+- `LinkedList<T>` has `xs ++ ys` and `xs[a ..< b] = ys`.
+- Errors that say what to do: of `{ (k, v) in ... }` where one tuple is given,
+  which is taken apart by `{ ((k, v)) in ... }`; of `x++`, `do { } while`, `->`,
+  `throw`, `catch`, `impl` and `defer`; of `Double`, `List`, `HashMap` and other
+  names of types elsewhere, and of `hasPrefix`, `split`, `join`, `toString` and
+  the like; and of a struct that is given what one of its other constructors
+  takes, as `LinkedList([1, 2])`.
+
+### Changed
+
+- What an array does by itself no longer goes through an `Iterator`. Of 100,000
+  integers in wasmtime, `map` and `filter` take about a quarter of the time
+  they took, `reduce`, `reversed`, `min`, `max`, `every` and `some` a tenth,
+  `unshift` and `slice` less than a seventh, and a `splice` in the middle a
+  third.
+- A long array of optionals, tuples or arrays that is written out no longer
+  keeps wasmtime busy before the program starts: 4,000 tuples took it 4.3 s,
+  and take 0.6 s.
+
+### Fixed
+
+- A function with type parameters that was given too many arguments could stop
+  the compiler in TypeScript, where it now says how many it takes.
+- `cs.joined(1, 2)` of graphemes spoke of a `graphemesJoined`, which is the
+  compiler's own name.
+
 ## 0.6.4, 2026-12-26
 
 ### Added

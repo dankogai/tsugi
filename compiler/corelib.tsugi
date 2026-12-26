@@ -5554,6 +5554,12 @@ let mapOf<K:Hashable, V>(keys:[K], values:[V]):[K:V] {
   m
 }
 
+// `Dict((k, v), ...)` and `Dict(...pairs)`: the map of those, the last of
+// those with the same key.
+let dictOf<K:Hashable, V>(pairs:[(K, V)]):[K:V] {
+  mapOf(pairs.map { $0.0 }, pairs.map { $0.1 })
+}
+
 // The map of `mapOf` that has a key written twice, made one entry at a
 // time.
 let mapOne<K:Hashable, V>(keys:[K], values:[V]):[K:V] {
@@ -6213,7 +6219,133 @@ extend Array<T:Joinable> {
   let .joined(separator:T):T { separator.between(self) }
 }
 
+// And these, which every sequence has, are its own for the same reason.
 extend Array<T> {
+  let .toArray():[T] { self }
+
+  let .map<U>(f:(T):U):[U] {
+    var out:[U] = []
+    for x in self { out.push(f(x)) }
+    out
+  }
+
+  let .flatMap<U, S:Sequence<U>>(f:(T):S):[U] {
+    var out:[U] = []
+    for x in self {
+      for y in f(x) { out.push(y) }
+    }
+    out
+  }
+
+  let .filter(keep:(T):Bool):[T] {
+    var out:[T] = []
+    for x in self {
+      if keep(x) { out.push(x) }
+    }
+    out
+  }
+
+  let .reduce<A>(start:A, f:(A, T):A):A {
+    var acc = start
+    for x in self { acc = f(acc, x) }
+    acc
+  }
+
+  let .reduceInto<A>(start:A, f:(var A, T):()):A {
+    var acc = start
+    for x in self { f(var acc, x) }
+    acc
+  }
+
+  let .prefix(n:I64):[T] {
+    if n <= 0 { [] } else if n < .count { .sliced(0, n) } else { self }
+  }
+
+  let .prefixWhile(keep:(T):Bool):[T] {
+    var n = 0
+    for x in self {
+      if !keep(x) { break }
+      n += 1
+    }
+    .sliced(0, n)
+  }
+
+  let .pushed(items:T...):[T] { self ++ items }
+  let .unshifted(items:T...):[T] { items ++ self }
+  let .spliced(start:I64, deleteCount:I64, items:T...):[T] {
+    var out = self
+    spliceValues(var out, start, deleteCount, items)
+    out
+  }
+
+  let .zip<U, S:Sequence<U>>(other:S):[(T, U)] {
+    var out:[(T, U)] = []
+    let theirs = other.iterator()
+    for x in self {
+      match theirs.next() {
+        .some(y) => out.push((x, y)),
+        nil => break,
+      }
+    }
+    out
+  }
+
+  let .enumerated():[(offset:I64, element:T)] {
+    var out:[(offset:I64, element:T)] = []
+    for x in self { out.push((offset: out.count, element: x)) }
+    out
+  }
+
+  let .every(cond:(T):Bool):Bool {
+    for x in self {
+      if !cond(x) { return false }
+    }
+    true
+  }
+
+  let .some(cond:(T):Bool):Bool {
+    for x in self {
+      if cond(x) { return true }
+    }
+    false
+  }
+
+  let .reversed():[T] {
+    var out = self
+    reverseValues(var out)
+    out
+  }
+
+  let .shuffled(using:Random = Random()):[T] {
+    var out = self
+    shuffleValues(var out, using)
+    out
+  }
+
+  let .sortedBy(by:(T, T):Bool):[T] {
+    var out = self
+    sortValues(var out, by)
+    out
+  }
+
+  let .minBy(by:(T, T):Bool):T? {
+    if .count == 0 { return nil }
+    var least = self[0]
+    for x in self {
+      if by(x, least) { least = x }
+    }
+    .some(least)
+  }
+
+  let .maxBy(by:(T, T):Bool):T? {
+    if .count == 0 { return nil }
+    var most = self[0]
+    for x in self {
+      if by(most, x) { most = x }
+    }
+    .some(most)
+  }
+
   // Turns the array round, in place.
   var .reverse() { reverseValues(var self) }
 
@@ -6236,13 +6368,7 @@ extend Array<T> {
 
   // Leaves in the array the elements at `from ..< to`, which `sliced`
   // gives as a new one.
-  var .slice(from:I64, to:I64) {
-    let part = .sliced(from, to)
-    while .count > 0 {
-      let _ = .pop()
-    }
-    for x in part { .push(x) }
-  }
+  var .slice(from:I64, to:I64) { sliceValues(var self, from, to) }
 
   // `sort(by:)`: sorts the array in place, as `sorted(by:)` gives it.
   var .sortBy(by:(T, T):Bool) { sortValues(var self, by) }
@@ -6304,23 +6430,49 @@ let pickedValue<T>(xs:[T], using:Random):T? {
   .some(xs[randomUpTo(U64::fromI64(xs.count - 1), using).i64])
 }
 
-// `xs.splice(start, deleteCount, items...)`, which see.
+// `xs.splice(start, deleteCount, items...)`, which see. Near the end the few
+// elements from `start` are taken off and put back; anywhere else the array
+// is made anew, of whole runs, which is quicker than one at a time.
 let spliceValues<T>(var xs:[T], start:I64, deleteCount:I64, items:[T]) {
   let end = start + deleteCount
   if start < 0 || deleteCount < 0 || end > xs.count {
     trap(\'slice out of range\')
   }
-  let rest = xs.sliced(start + deleteCount, xs.count)
-  while xs.count > start {
-    let _ = xs.pop()
+  if fewer(xs.count - start, xs.count) {
+    let rest = xs.sliced(end, xs.count)
+    while xs.count > start {
+      let _ = xs.pop()
+    }
+    for x in items { xs.push(x) }
+    for x in rest { xs.push(x) }
+  } else if start == 0 {
+    xs = items ++ xs.sliced(end, xs.count)
+  } else {
+    xs = xs.sliced(0, start) ++ items ++ xs.sliced(end, xs.count)
   }
-  for x in items { xs.push(x) }
-  for x in rest { xs.push(x) }
 }
+
+// `xs.slice(from, to)`, in the same two ways.
+let sliceValues<T>(var xs:[T], from:I64, to:I64) {
+  if from == 0 && to >= 0 && to <= xs.count &&
+    fewer(xs.count - to, xs.count) {
+    while xs.count > to {
+      let _ = xs.pop()
+    }
+  } else {
+    xs = xs.sliced(from, to)
+  }
+}
+
+// Whether `n` elements are so few of `count` that they are moved one by one.
+let fewer(n:I64, count:I64):Bool { n < 8 || n < count / 8 }
 
 extend Array<T:Comparable> {
   // Sorts it in place, from the least up or as `by` says.
   var .sort(by:(T, T):Bool = { $0 < $1 }) { sortValues(var self, by) }
+
+  get .min:T? { .minBy { $0 < $1 } }
+  get .max:T? { .maxBy { $0 < $1 } }
 }
 
 extend Array<T:Equatable> {
@@ -6826,6 +6978,11 @@ let arraySlice<T>(xs:[T], r:Range<I64>):[T] {
   xs.sliced(from, sliceEnd(r, from, xs.count))
 }
 
+// `xs[r] = ys`: `ys`, of any number, in the place of those at `r`.
+let sliceSet<T>(var xs:[T], r:Range<I64>, ys:[T]) {
+  let from = sliceStart(r)
+  spliceValues(var xs, from, sliceEnd(r, from, xs.count) - from, ys)
+}
 let bytesSlice(bs:Bytes, r:Range<I64>):Bytes {
   let from = sliceStart(r)
   bs.sliced(from, sliceEnd(r, from, bs.count))

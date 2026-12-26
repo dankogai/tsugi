@@ -37,69 +37,70 @@ is: `2.0x` is twice as long, and `0.02x` a fiftieth.
 
 | Work | `[T]`, 100 | `LinkedList<T>` | | `[T]`, 10000 | `LinkedList<T>` | | `[T]`, 1000000 | `LinkedList<T>` | |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| push | 8.56 ns | 29.8 ns | 3.5x | 7.09 ns | 29.6 ns | 4.2x | 6.61 ns | 29.6 ns | 4.5x |
-| iterate | 2.01 ns | 18.9 ns | 9.4x | 1.93 ns | 18.4 ns | 9.5x | 1.94 ns | 18.5 ns | 9.5x |
-| front | 1.16 µs | 23.1 ns | 0.02x | 101 µs | 23.1 ns | 0.0002x | 10.2 ms | 23.0 ns | 0.000002x |
-| queue | 25.1 ns | 36.5 ns | 1.5x | 1.15 µs | 106 ns | 0.09x | 161 µs | 73.8 ns | 0.0005x |
-| stack | 12.5 ns | 2.45 µs | 196x | 12.5 ns | 159 µs | 12721x | 12.5 ns | 16.2 ms | 1298553x |
-| read | 3.99 ns | 295 ns | 74x | 3.99 ns | 79.7 µs | 20001x | 4.42 ns | 6.92 ms | 1567094x |
-| write | 4.52 ns | 866 ns | 192x | 4.52 ns | 82.5 µs | 18232x | 4.52 ns | 7.91 ms | 1748178x |
-| middle | 1.16 µs | 1.70 µs | 1.5x | 99.6 µs | 235 µs | 2.4x | 10.0 ms | 17.4 ms | 1.7x |
-| slice | 44.9 ns | 450 ns | 10x | 2.49 µs | 62.5 µs | 25x | 259 µs | 25.2 ms | 97x |
-| copy-unshift | 1.25 µs | 21.2 ns | 0.02x | 114 µs | 21.2 ns | 0.0002x | 11.7 ms | 21.1 ns | 0.000002x |
-| copy-push | 166 ns | 1.01 µs | 6.1x | 14.2 µs | 99.4 µs | 7.0x | 1.51 ms | 12.6 ms | 8.3x |
-| sort | 84.6 ns | 212 ns | 2.5x | 131 ns | 312 ns | 2.4x | 177 ns | 418 ns | 2.4x |
+| push | 9.15 ns | 31.9 ns | 3.5x | 7.53 ns | 31.3 ns | 4.2x | 7.10 ns | 31.6 ns | 4.4x |
+| iterate | 2.14 ns | 20.5 ns | 9.6x | 2.04 ns | 19.7 ns | 9.6x | 2.06 ns | 19.8 ns | 9.6x |
+| front | 205 ns | 24.6 ns | 0.1x | 13.7 µs | 24.7 ns | 0.002x | 1.52 ms | 24.1 ns | 0.00002x |
+| queue | 26.5 ns | 39.0 ns | 1.5x | 1.23 µs | 49.8 ns | 0.04x | 174 µs | 60.5 ns | 0.0003x |
+| stack | 13.5 ns | 1.75 µs | 129x | 13.2 ns | 173 µs | 13128x | 13.4 ns | 18.3 ms | 1368681x |
+| read | 4.23 ns | 312 ns | 74x | 4.24 ns | 81.3 µs | 19162x | 9.23 ns | 7.37 ms | 798465x |
+| write | 4.79 ns | 1.07 µs | 223x | 4.78 ns | 87.4 µs | 18288x | 4.88 ns | 8.74 ms | 1790924x |
+| middle | 432 ns | 1.78 µs | 4.1x | 31.8 µs | 168 µs | 5.3x | 3.15 ms | 20.0 ms | 6.4x |
+| slice | 47.3 ns | 480 ns | 10x | 2.71 µs | 64.7 µs | 24x | 303 µs | 8.94 ms | 30x |
+| copy-unshift | 229 ns | 22.7 ns | 0.1x | 18.3 µs | 21.4 ns | 0.001x | 2.02 ms | 22.6 ns | 0.00001x |
+| copy-push | 180 ns | 1.10 µs | 6.1x | 15.3 µs | 370 µs | 24x | 1.70 ms | 14.2 ms | 8.3x |
+| sort | 90.2 ns | 191 ns | 2.1x | 140 ns | 305 ns | 2.2x | 189 ns | 421 ns | 2.2x |
 
 ## In V8
 
 | Work | `[T]`, 100 | `LinkedList<T>` | | `[T]`, 10000 | `LinkedList<T>` | | `[T]`, 1000000 | `LinkedList<T>` | |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| push | 3.59 ns | 14.0 ns | 3.9x | 4.30 ns | 16.4 ns | 3.8x | 3.88 ns | 149 ns | 38x |
-| iterate | 0.93 ns | 5.65 ns | 6.0x | 0.84 ns | 6.05 ns | 7.2x | 0.84 ns | 6.75 ns | 8.0x |
-| front | 534 ns | 19.1 ns | 0.04x | 47.9 µs | 19.6 ns | 0.0004x | 5.38 ms | 20.0 ns | 0.000004x |
-| queue | 20.5 ns | 147 ns | 7.2x | 1.13 µs | 137 ns | 0.1x | 160 µs | 134 ns | 0.0008x |
-| stack | 4.47 ns | 946 ns | 212x | 4.41 ns | 119 µs | 27011x | 4.47 ns | 131 ms | 29304204x |
-| read | 1.55 ns | 126 ns | 81x | 1.55 ns | 16.6 µs | 10713x | 2.06 ns | 1.88 ms | 911805x |
-| write | 1.91 ns | 496 ns | 260x | 1.94 ns | 59.6 µs | 30752x | 1.94 ns | 59.4 ms | 30650683x |
-| middle | 534 ns | 961 ns | 1.8x | 48.8 µs | 107 µs | 2.2x | 4.88 ms | 141 ms | 29x |
-| slice | 50.5 ns | 202 ns | 4.0x | 3.30 µs | 25.4 µs | 7.7x | 207 µs | 2.87 ms | 14x |
-| copy-unshift | 671 ns | 13.4 ns | 0.02x | 82.0 µs | 13.4 ns | 0.0002x | 7.75 ms | 15.0 ns | 0.000002x |
-| copy-push | 160 ns | 626 ns | 3.9x | 36.1 µs | 66.4 µs | 1.8x | 2.38 ms | 120 ms | 51x |
-| sort | 35.4 ns | 70.8 ns | 2.0x | 57.8 ns | 102 ns | 1.8x | 85.0 ns | 270 ns | 3.2x |
+| push | 3.89 ns | 15.6 ns | 4.0x | 5.66 ns | 21.1 ns | 3.7x | 4.50 ns | 156 ns | 35x |
+| iterate | 0.99 ns | 6.26 ns | 6.3x | 1.17 ns | 7.81 ns | 6.7x | 0.97 ns | 7.88 ns | 8.1x |
+| front | 195 ns | 21.5 ns | 0.1x | 14.4 µs | 25.3 ns | 0.002x | 2.94 ms | 22.4 ns | 0.000008x |
+| queue | 21.9 ns | 149 ns | 6.8x | 1.62 µs | 153 ns | 0.09x | 195 µs | 156 ns | 0.0008x |
+| stack | 4.71 ns | 1.04 µs | 220x | 5.48 ns | 148 µs | 27069x | 5.36 ns | 137 ms | 25538651x |
+| read | 1.64 ns | 134 ns | 81x | 1.97 ns | 19.0 µs | 9681x | 3.99 ns | 2.16 ms | 539936x |
+| write | 2.03 ns | 542 ns | 267x | 2.44 ns | 75.2 µs | 30770x | 2.09 ns | 62.6 ms | 30019218x |
+| middle | 511 ns | 1.07 µs | 2.1x | 28.8 µs | 137 µs | 4.7x | 4.50 ms | 119 ms | 26x |
+| slice | 49.6 ns | 397 ns | 8.0x | 4.03 µs | 28.8 µs | 7.2x | 242 µs | 3.25 ms | 13x |
+| copy-unshift | 214 ns | 21.5 ns | 0.1x | 16.8 µs | 17.6 ns | 0.001x | 3.69 ms | 19.1 ns | 0.000005x |
+| copy-push | 164 ns | 885 ns | 5.4x | 46.9 µs | 78.1 µs | 1.7x | 3.38 ms | 122 ms | 36x |
+| sort | 39.1 ns | 84.2 ns | 2.2x | 73.4 ns | 100 ns | 1.4x | 97.0 ns | 287 ns | 3.0x |
 
 An element of 1000000 takes 8 bytes in a `[T]` and 88 in a `LinkedList<T>`, in
 V8.
 
-The quickest of 3 runs; tsugi 0.6.3 with what is new in 0.6.4, wasmtime
+The quickest of 3 runs; tsugi 0.6.4 with what is new in 0.6.5, wasmtime
 52.0.0, Deno 2.9.10 (V8 15.8.62.23-rusty), on Apple M1.
 
 ## What the numbers say
 
 - The front is the list's. `unshift` and `shift` take it 20 ns however long it
-  is, where the array moves all that it has: 50 times as fast at 100 elements
-  in wasmtime, and some 440,000 times at 1000000.
+  is, where the array moves all that it has: 8 times as fast at 100 elements
+  in wasmtime, and some 60,000 times at 1000000. Before 0.6.5 the array took
+  5 to 7 times as long over it as it does now.
 - So is a copy that is given one more at the front, for the same reason: the
   two lists share every cell but one, and the array is copied whole.
 - As a queue the array is the faster at 100 elements, by 1.5 to 7 times. Its
   `shift` moves the rest a place down, quickly, and is overtaken before 10000.
-- All that goes to a place is the array's. `xs[i]` takes it 2 to 4 ns, and the
-  list a walk, of 6 to 16 ns a cell in wasmtime: 74 times as long at 100, and a
-  million and a half times at 1000000. `write` makes the cells before the place
+- All that goes to a place is the array's. `xs[i]` takes it 2 to 9 ns, and the
+  list a walk, of 6 to 15 ns a cell in wasmtime: 74 times as long at 100, and
+  800,000 times at 1000000. `write` makes the cells before the place
   anew as well.
 - A list is a stack at its front and not at its end. `pop` has to walk to the
   last but one, and the `push` after it finds a cell there already, which other
   lists may count, and so makes all of them anew. That is the worst of the
-  table, 16 ms in wasmtime and 131 ms in V8 at 1000000, against 12.5 and 4.5 ns.
+  table, 18 ms in wasmtime and 137 ms in V8 at 1000000, against 13 and 5 ns.
 - `copy-push` is slow for the same reason: only the first copy that is given one
   more at the end can go on from the last cell they share, and each of the rest
   makes cells of its own.
 - In the middle neither is good. The array moves what comes after the place, and
-  the list walks to it and makes what comes before it anew: 1.5 to 2.4 times as
-  long in wasmtime, and in V8 up to 29 times.
+  the list walks to it and makes what comes before it anew: 4 to 6 times as
+  long in wasmtime, and in V8 2 to 26 times.
 - What walks from end to end, the list does in 6 to 10 times the array's time:
   a `for` asks it for each element through an `Iterator`, and reads an array's
   straight. `push` takes some 4 times as long, for a cell each, and `sort`
-  2 to 3 times, as it sorts an array and makes a list of that.
+  up to 3 times, as it sorts an array and makes a list of that.
 - In V8 a million cells are more than its collector takes lightly, and what
   makes them all, `push`, `copy-push`, `middle` and `write`, takes several times
   as long for each as with 10000.

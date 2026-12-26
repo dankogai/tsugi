@@ -1,0 +1,4 @@
+extend [T] {
+  let ::(infix ++)(a:Self, b:Self):Self { a }
+}
+let main() { }

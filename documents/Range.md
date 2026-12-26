@@ -378,7 +378,8 @@ let main() {
 - With [one end](#one-end) a slice takes the rest: `xs[n...]` is from
   place `n` through the last, and `xs[..<n]` and `xs[...n]` begin at the
   first.
-- A slice is read and not assigned to: `xs[0..<2] = ys` is an error.
+- `xs[m..<n] = ys` puts the elements of `ys` in the place of those, however
+  many there are of each: see [Array.md](Array.md#in-the-middle).
 - A [`Text`](Text.md#places-and-slices) is sliced too, by places
   counted in graphemes: `s[m..<n]` is a Text.
 - A map is not sliced: its brackets take a key.
@@ -561,6 +562,5 @@ let main() {
 ## What a range does not have
 
 - Ends that are not integers, Bytes or Graphemes, as floats.
-- Assigning to a slice.
 
 The rules are stated in full in the [reference](reference.md#ranges).

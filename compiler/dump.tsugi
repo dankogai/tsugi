@@ -250,7 +250,7 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       for t in written { typeExpr(t, d, 'of: ') }
       for a in args { expr(a, d, '') }
     }
-    .recordExpr(name, mod, fields, adt, written) => {
+    .recordExpr(name, mod, fields, adt, written, _) => {
       head(e, depth, label, 'record', ' ' ++ path(mod, name) ++
         noted('adt', adt))
       for t in written { typeExpr(t, d, 'of: ') }

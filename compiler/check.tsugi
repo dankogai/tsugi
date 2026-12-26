@@ -447,6 +447,10 @@ let rangeName = 'core.Range'
 // one value or several.
 let writers = ['core.say', 'core.print', 'core.warn', 'core.eprint']
 let stringName = 'core.Text'
+let graphemeName = 'core.Grapheme'
+let fromCodePoints = 'core.Text::fromCodePoints'
+// The traits whose first argument is what an array of the type holds.
+let arrayLike = ['core.Sequence', 'core.Collection']
 // The functions that read an integer of a type.
 let parses =
   /^(U?Int(8|16|32|64)|core\.(BigInt|Integer))::parse(Radix)?$/
@@ -989,6 +993,9 @@ let notTrait(info:Info, mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos) {
   if isTrait(full) {
     let shown = if present(q) { shownName(full) } else { name }
     ast.fail(pos, '`' ++ shown ++ '` is a trait, not a type')
+  }
+  if !present(q) && name == 'Character' {
+    ast.fail(pos, 'unknown type `Character`; it is `Grapheme` since 0.6.3')
   }
   if !present(q) && (name == 'JSValue' || name == 'JSWorld') {
     let isType:(Bytes):Bool = { n in info.adts.has(n) }
@@ -1671,7 +1678,7 @@ export let boundArgsAt(all:[[[ast.Type]]], i:I64, j:I64):[ast.Type] {
 }
 
 // What puts elements in, takes them out or orders them is for an array: a
-// Text is one value, though it can be walked by its characters.
+// Text is one value, though it can be walked by its graphemes.
 let ofArrays = [
   'push', 'pushed', 'pop', 'shift', 'unshift', 'unshifted', 'splice',
   'spliced', 'pick', 'picked', 'shuffle', 'shuffled', 'reverse', 'reversed',
@@ -3424,8 +3431,8 @@ let builtInSubscript(t:ast.Type, at:ast.Type, sets:Bool):FnSig? {
       }
       if name != stringName || sets { return nil }
       if ranged { return .some(indexSig(t, places, t, false)) }
-      let character = ast.Type.adtTy(name: 'core.Character', args: [])
-      return .some(indexSig(t, .intTy, character, false))
+      let grapheme = ast.Type.adtTy(name: 'core.Grapheme', args: [])
+      return .some(indexSig(t, .intTy, grapheme, false))
     }
     .arrayTy(elem) => {
       if !ranged { return .some(indexSig(t, .intTy, elem, sets)) }
@@ -4420,6 +4427,80 @@ let isText(e:ast.Expr):Bool {
   }
 }
 
+// Whether nothing in `t` is open.
+let allKnown(t:ast.Type):Bool {
+  match ast.prune(t) {
+    .metaTy(_) => false,
+    .arrayTy(elem) => allKnown(elem),
+    .adtTy(_, args, _) => {
+      for a in args { if !allKnown(a) { return false } }
+      true
+    }
+    .fnTy(params, ret, _) => {
+      for p in params { if !allKnown(p) { return false } }
+      allKnown(ret)
+    }
+    _ => true,
+  }
+}
+
+// What an element of an array written out is, the one at `n`, as `told`
+// says of the array: see `.gathered`.
+let element(told:(Bytes, I64)?, n:I64):Bytes {
+  let (what, from) = told ?? return 'array element'
+  if from < 0 { return what }
+  'argument ' ++ (from + n).toText().bytes ++ ' of ' ++ what
+}
+
+// What the Text literal `e` is, as UTF-8, if it is one.
+let textWritten(e:ast.Expr):Bytes? {
+  if !isText(e) { return nil }
+  match e.node {
+    .callExpr(args: args) => match args[0].node {
+      .strExpr(value: value) => .some(value),
+      _ => nil,
+    },
+    _ => nil,
+  }
+}
+
+// What a block that does nothing else ends in, `{ "a" }`, or `e` itself.
+let lastOf(e:ast.Expr):ast.Expr {
+  match e.node {
+    .blockExpr(stmts, tail) => {
+      if stmts.count > 0 { return e }
+      lastOf(tail ?? return e)
+    }
+    _ => e,
+  }
+}
+
+// Fails unless the Text literal `text`, where a Grapheme is wanted, is one.
+let oneGrapheme(text:Bytes, pos:ast.Pos) {
+  let count = Text::fromUTF8(text)!.count
+  if count != 1 {
+    ast.fail(
+      pos,
+      'this literal has ' ++ count.toText().bytes ++
+        ' graphemes: a `Grapheme` is written with one',
+    )
+  }
+}
+
+// Whether `e` is an array that the compiler made of what a variadic
+// parameter is given, and is still to be looked at.
+let gathers(e:ast.Expr):Bool {
+  match e.node {
+    .arrayExpr(rest: rest) => rest && !present(e.ty),
+    _ => false,
+  }
+}
+
+// Whether `e` is an array written out.
+let isArray(e:ast.Expr):Bool {
+  if let .arrayExpr = e.node { true } else { false }
+}
+
 // Whether `a` and `b` are the same open type.
 let sameMeta(a:ast.Type, b:ast.Type):Bool {
   match a {
@@ -4710,11 +4791,12 @@ let oneByte(e:ast.Expr):Bool {
 // one byte whose type, `want[i]`, is still open, with an argument after it
 // that is no such literal and is of that same type.
 let waits(es:[ast.Expr], want:[ast.Type], i:I64):Bool {
-  if !numeral(es[i]) && !oneByte(es[i]) { return false }
+  let written = { (e:ast.Expr):Bool in numeral(e) || oneByte(e) || isText(e) }
+  if !written(es[i]) { return false }
   match ast.opened(want[i]) {
     .metaTy(open) => {
       for j in i + 1 ..< es.count {
-        if numeral(es[j]) || oneByte(es[j]) { continue }
+        if written(es[j]) { continue }
         match ast.opened(want[j]) {
           .metaTy(m) => {
             if m.id == open.id { return true }
@@ -5316,6 +5398,10 @@ struct Checker {
   // optional that is wanted of it: that of `id(nil)` in
   // `let n:I64? = id(nil)`, and `I64?`.
   .whole:(ast.Pos, ast.Type)? = nil,
+  // What takes the array that is looked at next, if the compiler made it of
+  // what a variadic parameter is given, and which argument of it is the
+  // first in the array. With -1 for that it is what each of them is.
+  .gathered:(Bytes, I64)? = nil,
   // The choices `.name(x)` that an `await` was written after, in a function
   // of a type, by the names that awaits.tsugi gave them.
   .dots:[Bytes:ast.Expr] = [:],
@@ -6603,13 +6689,19 @@ extend Checker {
     let w = ast.opened(want)
     let n = depth(w)
     if n == 0 || ast.endsNil(e) || .choiceWritten(e, .some(w)) {
-      let t = .expr(var e, .some(want), false)
+      var t = .expr(var e, .some(want), false)
+      if isNamed(w, stringName) && isNamed(ast.opened(t), graphemeName) {
+        t = .asText(var e)
+      }
       return (t, t)
     }
     let was = .whole
     .whole = .some((e.pos, w))
-    let t = ast.opened(.expr(var e, .some(stripped(w)), false))
+    var t = ast.opened(.expr(var e, .some(stripped(w)), false))
     .whole = was
+    if isNamed(stripped(w), stringName) && isNamed(t, graphemeName) {
+      t = .asText(var e)
+    }
     // What has no value, or does not come back, is left as it is.
     if ast.kind(t) == 'meta' || ast.kind(t) == 'unit' { return (t, t) }
     var got = t
@@ -6658,7 +6750,11 @@ extend Checker {
       }
       return (t, found)
     }
-    let tb = ast.opened(.expr(var b, .some(stripped(t)), false))
+    // A Text written out beside a Grapheme is one too if it can be.
+    let long = isNamed(t, graphemeName) &&
+      Text::fromUTF8(textWritten(lastOf(b)) ?? 'a')!.count != 1
+    let lean = if long { nil } else { ast.Type?.some(stripped(t)) }
+    let tb = ast.opened(.expr(var b, lean, false))
     if ast.kind(tb) == 'meta' || ast.kind(tb) == 'unit' ||
       ast.kind(t) == 'unit' {
       if !unify(tb, t) {
@@ -6669,6 +6765,18 @@ extend Checker {
         )
       }
       return (t, tb)
+    }
+    // A Grapheme beside a Text is the Text of it.
+    if isNamed(t, stringName) && isNamed(tb, graphemeName) {
+      return (.asText(var b), t)
+    }
+    if isNamed(t, graphemeName) && isNamed(tb, stringName) {
+      for n in 0 ..< prior.count {
+        if isNamed(ast.opened(ast.sure(prior[n].ty)), graphemeName) {
+          let _ = .asText(var prior[n])
+        }
+      }
+      return (tb, tb)
     }
     var got = tb
     var i = depth(tb)
@@ -7138,6 +7246,7 @@ extend Checker {
     elem:ast.Type,
     hint:ast.Type?,
     drop:Bool,
+    told:(Bytes, I64)?,
   ):ast.Type {
     let whole = ast.Type.arrayTy(elem: elem)
     var only = !rest
@@ -7148,7 +7257,11 @@ extend Checker {
     // their type: `[0, ...bytes]`.
     for x in elems {
       var inner = ast.spread(x) ?? continue
-      let t = .settled(.expr(var inner, .some(want), false))
+      var lean = want
+      if allKnown(elem) && !isArray(inner) {
+        lean = .shaped(inner, 'core.Sequence', elem) ?? want
+      }
+      let t = .settled(.expr(var inner, .some(lean), false))
       if isMap(t) {
         if only {
           var entries:[ast.MapEntry] = []
@@ -7193,6 +7306,10 @@ extend Checker {
       }
       if run.count > 0 {
         var part = ast.expr(pos: run[0].pos, node: .arrayExpr(elems: run))
+        if let .some((what, from)) = told {
+          let first = if from < 0 { from } else { from + i - run.count }
+          .gathered = .some((what, first))
+        }
         .expect(var part, whole, 'array')
         parts.push(part)
         run = []
@@ -7221,6 +7338,214 @@ extend Checker {
     )
     let ty = ast.subst(f.ret, ast.bind(f.tparams, targs))
     ast.expr(pos: pos, node: node, ty: .some(ty))
+  }
+
+  // What `e` is, if it is an array, a range, a set or a map written out, or
+  // what a function or a property of one gives, with its elements' types
+  // still open: `[1, 2].reversed()`. Of an `if` or a `match` it is what the
+  // first side that says so is. `e` itself is not looked at yet.
+  let .shape(e:ast.Expr):ast.Type? {
+    if present(e.ty) { return nil }
+    match e.node {
+      .arrayExpr(elems, rest) => {
+        var some = rest || elems.count == 0
+        for x in elems { some = some || !ast.spreads(x) }
+        if elems.count == 0 && !rest { return nil }
+        if some { .arrayTy(elem: fresh()) } else { nil }
+      }
+      .binaryExpr(op, l, r) => {
+        if op == '++' {
+          if let t = .shape(l) { return .some(t) }
+          return .shape(r)
+        }
+        if op != '..<' && op != '...' { return nil }
+        if !numeral(l) || !numeral(r) { return nil }
+        .adtTy(name: rangeName, args: [fresh()])
+      }
+      .mapExpr(entries) => {
+        if entries.count == 0 { return nil }
+        for x in entries { if ast.spreads(x.key) { return nil } }
+        .adtTy(name: 'core.Dict', args: [fresh(), fresh()])
+      }
+      .ctorExpr(name: name, mod: q, std: std) => {
+        if name != 'Set' || present(q) { return nil }
+        if !std && .typeMade(name, q, e.pos) != 'core.Set' { return nil }
+        .adtTy(name: 'core.Set', args: [fresh()])
+      }
+      .blockExpr(_, tail) => {
+        let last = tail ?? return nil
+        .shape(last)
+      }
+      .ifExpr(then: then, otherwise: otherwise) => {
+        if let t = .shape(then) { return .some(t) }
+        let other = otherwise ?? return nil
+        .shape(other)
+      }
+      .matchExpr(scrut: scrut, arms: arms) => {
+        if orElse(arms) {
+          if let t = .shape(scrut) { return .some(stripped(t)) }
+        }
+        for arm in arms {
+          if let t = .shape(arm.body) { return .some(t) }
+        }
+        nil
+      }
+      .fieldExpr(e: base, name: name) => {
+        let on = .shape(base) ?? return nil
+        .gives(on, name, 0, [])
+      }
+      .callExpr(callee: callee, args: args, labels: labels) => {
+        match callee.node {
+          .fieldExpr(e: base, name: name) => {
+            let on = .shape(base) ?? return nil
+            .gives(on, name, args.count, labels)
+          }
+          _ => nil,
+        }
+      }
+      _ => nil,
+    }
+  }
+
+  // What the function or property `m` of a value of the type `on` gives,
+  // called with `count` arguments, if it has one. Where that says what is
+  // open in `on`, the one is not known without the other.
+  let .gives(
+    on:ast.Type,
+    m:Bytes,
+    count:I64,
+    labels:[Bytes],
+  ):ast.Type? {
+    if m == 'sliced' && ast.kind(on) == 'array' { return .some(on) }
+    let n = firstNamed(labels)
+    let long = if n >= 0 {
+      .picked(on, m, labels[n], n > 0)
+    } else if count == 1 {
+      .ordered(on, m)
+    } else {
+      ''
+    }
+    let f = .function(on, if long != '' { long } else { m }) ?? return nil
+    if f.params.count == 0 { return nil }
+    let targs = freshAll(f.tparams.count)
+    let env = ast.bind(f.tparams, targs)
+    if !unify(ast.subst(f.params[0], env), on) { return nil }
+    for i in 0 ..< targs.count {
+      for j in 0 ..< f.bounds[i].count {
+        let args = ast.substAll(boundArgsAt(f.boundArgs, i, j), env)
+        let t = ast.opened(targs[i])
+        if args.count == 0 || ast.kind(t) == 'meta' { continue }
+        let have = .traitArgsOf(f.bounds[i][j], t) ?? continue
+        for k in 0 ..< have.count { unify(args[k], have[k]) }
+      }
+    }
+    .some(ast.subst(f.ret, env))
+  }
+
+  // The type of `e`, if it has a `shape` that is a trait of `elem`.
+  let .shaped(e:ast.Expr, forTrait:Bytes, elem:ast.Type):ast.Type? {
+    let on = .shape(e) ?? return nil
+    let have = .traitArgsOf(forTrait, on) ?? return nil
+    if !unify(have[0], elem) { return nil }
+    match on {
+      // There is no range of anything else.
+      .adtTy(name, args, _) => {
+        if name == rangeName && !ast.isInteger(ast.opened(args[0])) {
+          return nil
+        }
+      }
+      _ => {}
+    }
+    .some(on)
+  }
+
+  // Where `hint` is wanted of the function or property `m` of `on`, called
+  // with `count` arguments, and `on` is written out, looks at `on` as what
+  // that takes: `let xs:[U8] = [1, 2].reversed()` is of a `[U8]`.
+  var .lead(
+    pos:ast.Pos,
+    var on:ast.Expr,
+    m:Bytes,
+    count:I64,
+    labels:[Bytes],
+    hint:ast.Type?,
+  ) {
+    if !present(hint) { return }
+    var want = ast.opened(ast.sure(hint))
+    if let known = .whole {
+      if samePos(known.0, pos) { want = ast.opened(known.1) }
+    }
+    if !allKnown(want) { return }
+    let t = .shape(on) ?? return
+    let ret = .gives(t, m, count, labels) ?? return
+    var over = depth(want) - depth(ret)
+    while over > 0 {
+      if let less = optionOf(want) { want = ast.opened(less) }
+      over -= 1
+    }
+    if !unify(ret, want) { return }
+    let args = match t {
+      .arrayTy(elem) => [elem],
+      .adtTy(_, args, _) => args,
+      _ => [],
+    }
+    for a in args {
+      if ast.kind(ast.opened(a)) != 'meta' {
+        let _ = .expr(var on, .some(t), false)
+        return
+      }
+    }
+  }
+
+  // The optional that `e` is to be where a `hint` is wanted of its value,
+  // if it is made of what is written out: `[1, 2].first!`.
+  let .optionalOf(e:ast.Expr, hint:ast.Type?):ast.Type? {
+    let known = hint ?? return nil
+    if !allKnown(known) || !present(.shape(e)) { return nil }
+    .some(.adtTy(name: 'core.Option', args: [known]))
+  }
+
+  // What is written out where any `Sequence<U32>` or `Collection<U32>` may
+  // be given is one: so the numbers are of `U32` in `f([1, 2])`, in
+  // `f(1 ..< 5)` and in `f([1:, 2:])`.
+  let .arrayFor(e:ast.Expr, want:ast.Type) {
+    let ty = ast.opened(want)
+    let wanted = match ty { .metaTy(m) => m, _ => return }
+    for d in .open {
+      if !ast.has(arrayLike, d.forTrait) { continue }
+      if ast.kind(ast.opened(d.args[0])) == 'meta' { continue }
+      match ast.opened(d.ty) {
+        .metaTy(m) => {
+          if m.id != wanted.id { continue }
+          if let made = .shaped(e, d.forTrait, d.args[0]) { unify(ty, made) }
+          return
+        }
+        _ => {}
+      }
+    }
+  }
+
+  // A Grapheme given where any type of a trait may be, one that a Text is of
+  // and a Grapheme is not, is the Text of it: `/a/.test(c)`.
+  var .textFor(var e:ast.Expr, want:ast.Type) {
+    let ty = ast.opened(want)
+    let wanted = match ty { .metaTy(m) => m, _ => return }
+    if !standalone(e) { return }
+    let t = .expr(var e, .some(ty), false)
+    if !isNamed(ast.opened(t), graphemeName) { return }
+    for d in .duties {
+      match ast.opened(d.ty) {
+        .metaTy(m) => {
+          if m.id == wanted.id &&
+            !present(implOf(.info, d.forTrait, graphemeName)) &&
+            present(implOf(.info, d.forTrait, stringName)) {
+            let _ = .asText(var e)
+            return
+          }
+        }
+        _ => {}
+      }
+    }
   }
 
   // `skip` is 1 when the first of `es` is the value a function was called
@@ -7296,7 +7621,13 @@ extend Checker {
         .improve()
         continue
       }
+      .arrayFor(es[i], want[i])
+      .textFor(var es[i], want[i])
+      if gathers(es[i]) && !present(.gathered) {
+        .gathered = .some((what, i + 1 - skip))
+      }
       .expect(var es[i], want[i], role)
+      .gathered = nil
       if i >= skip { gives(.info, es[i]) }
       // What this argument is may say what the next one takes.
       .improve()
@@ -7672,7 +8003,7 @@ extend Checker {
     } else if m == 'plus' {
       joins(t)
     } else if head == .some(stringName) && ast.has(ofArrays, m) {
-      ': it is not an array, and `.toArray()` makes one of its characters'
+      ': it is not an array, and `.toArray()` makes one of its graphemes'
     } else {
       renamed(m, { n in
         if let h = head {
@@ -8297,10 +8628,20 @@ extend Checker {
       }
       .boolExpr => return true,
       .strExpr => return true,
+      .callExpr => if .mayGive(e, want) { return true },
+      .fieldExpr => if .mayGive(e, want) { return true },
       _ => {}
     }
     numeral(e) || bigNumeral(e) || isText(e) || .asksWhole(e, want) ||
       .choiceWritten(e, .some(stripped(want)))
+  }
+
+  // Whether `e`, a call of what is written out, `[1, 2].first`, gives what
+  // could be `want`, or an optional of it.
+  let .mayGive(e:ast.Expr, want:ast.Type):Bool {
+    if !allKnown(want) { return false }
+    let t = .shape(e) ?? return false
+    unify(stripped(t), stripped(want))
   }
 
   // Whether `e` is `nil` or a choice of `want` itself, which may be an
@@ -8338,6 +8679,31 @@ extend Checker {
     )
     e.ty = nil
     .expr(var e, nil, false)
+  }
+
+  // The Text of the Grapheme `e`, which has been looked at, in its place.
+  var .asText(var e:ast.Expr):ast.Type {
+    match e.node {
+      .blockExpr(_, tail) => {
+        if var last = tail {
+          let t = .asText(var last)
+          e.ty = .some(t)
+          return t
+        }
+      }
+      _ => {}
+    }
+    let inner = ast.expr(e.pos, e.node, e.ty)
+    .typed.push(inner)
+    e.node = .fieldExpr(e: inner, name: 'string', namePos: e.pos)
+    e.ty = nil
+    ast.opened(.expr(var e, nil, false))
+  }
+
+  // The type of `e`, which a number is made of: a Grapheme is its Text.
+  var .readable(var e:ast.Expr):ast.Type {
+    let t = .infer(var e)
+    if isNamed(ast.opened(t), graphemeName) { .asText(var e) } else { t }
   }
 
   // `c ? 1 : nil`, `if c { 1 } else { nil }` and
@@ -8514,6 +8880,9 @@ extend Checker {
       }
     }
     if name == '' || !.info.fns.has(full ++ '::' ++ name) { return }
+    if full == graphemeName {
+      if let text = textWritten(e) { oneGrapheme(text, e.pos) }
+    }
     let f = ast.sure(.info.fns[full ++ '::' ++ name])
     var written = ast.expr(pos: e.pos, node: e.node)
     if f.tparams.count > 0 && f.params.count > 0 {
@@ -8904,6 +9273,8 @@ extend Checker {
         .ctor(var e, name, q, var args, labels, std, written, of, hint, drop)
       }
       .arrayExpr(elems, rest) => {
+        let told = .gathered
+        .gathered = nil
         var elem = fresh()
         if let want = hint {
           match ast.opened(want) {
@@ -8912,9 +9283,13 @@ extend Checker {
           }
         }
         if ast.anySpread(elems) {
-          return .spreading(var e, elems, rest, elem, hint, drop)
+          return .spreading(var e, elems, rest, elem, hint, drop, told)
         }
-        for var x in elems { .expect(var x, elem, 'array element') }
+        var n = 0
+        for var x in elems {
+          .expect(var x, elem, element(told, n))
+          n += 1
+        }
         .arrayTy(elem: elem)
       }
       .mapExpr(entries) => {
@@ -10081,7 +10456,8 @@ extend Checker {
   ):ast.Type {
     if name == someName {
       // `e!`, the value of an optional.
-      let t = .settled(.infer(var base))
+      let lean = .optionalOf(base, hint)
+      let t = .settled(.expr(var base, lean, false))
       if let held = optionOf(t) { return held }
       let held = fresh()
       if !unify(t, .adtTy(name: 'core.Option', args: [held])) {
@@ -10122,6 +10498,7 @@ extend Checker {
       return .fnType(f, targs)
     }
     .unknownBase(base)
+    .lead(e.pos, var base, name, 0, [], hint)
     let t = .settled(.infer(var base))
     if let at = tupleMember(t, name) {
       // A member of a tuple by its name is the member at its place.
@@ -10257,7 +10634,9 @@ extend Checker {
       } else {
         'field `' ++ init.name ++ '`'
       }
+      if gathers(init.value) { .gathered = .some((what, -1)) }
       .expect(var init.value, ast.subst(f.ty, env), what)
+      .gathered = nil
     }
     for f in adt.fields {
       if ast.has(seen, f.name) { continue }
@@ -10503,12 +10882,40 @@ extend Checker {
                 }
               }
             }
+            // `Text::fromCodePoints(xs)` of a sequence is of its elements,
+            // as `Text::fromCodePoints(...xs)` is.
+            if name == .some(fromCodePoints) && given.count == 1 &&
+              !ast.spreads(given[0]) && !numeral(given[0]) {
+              var xs = given[0]
+              let u32 = ast.sure(ast.intType('U32'))
+              var many = present(.shaped(xs, 'core.Sequence', u32))
+              if !many {
+                let t = ast.opened(.expr(var xs, .some(u32), false))
+                if let of = .traitArgsOf('core.Sequence', t) {
+                  many = true
+                  if !unify(of[0], u32) {
+                    ast.fail(
+                      xs.pos,
+                      'argument 1 of `Text::fromCodePoints` must be UInt32, ' ++
+                        'or a sequence of them, found ' ++ ast.showType(t),
+                    )
+                  }
+                }
+              }
+              if many {
+                args = [ast.expr(
+                  pos: xs.pos,
+                  node: .unaryExpr(op: 'spread', e: xs),
+                )]
+              }
+            }
             // The `parse` of an integer type reads Bytes, and of a Text
             // its UTF-8.
             if parses.test(name ?? '') && given.count > 0 &&
               !ast.spreads(given[0]) {
               var of = given[0]
-              if isNamed(ast.opened(.infer(var of)), stringName) {
+              let t = ast.opened(.infer(var of))
+              if isNamed(t, stringName) || isNamed(t, graphemeName) {
                 args = [ast.expr(pos: of.pos, node: .fieldExpr(
                   e: of,
                   name: 'bytes',
@@ -10531,6 +10938,7 @@ extend Checker {
           // its first argument.
           // The value of a property has been looked at already.
           if !reads { .unknownBase(base) }
+          .lead(e.pos, var base, short, given.count, labels, hint)
           let t = .settled(.infer(var base))
           if !.hasField(t, short) {
             // `xs.prefix(while: f)` is the function `prefixWhile`, if
@@ -10556,6 +10964,19 @@ extend Checker {
               // `_mappedBy`; `s.mapped(v)` gives each element the value `v`.
               var one = given[0]
               if .givesFunction(var one) { m = '_mappedBy' }
+            }
+            if m == 'joined' && ast.kind(t) != 'param' {
+              if let of = .traitArgsOf('core.Sequence', t) {
+                if isNamed(ast.opened(of[0]), graphemeName) {
+                  // Graphemes joined are a Text, and none of them.
+                  e.node = .callExpr(
+                    callee: variable(namePos, 'core.graphemesJoined'),
+                    args: [base] ++ given,
+                    labels: if labels.count > 0 { [''] ++ labels } else { [] },
+                  )
+                  return .inner(var e, hint, false)
+                }
+              }
             }
             name = .some(.method(t, m, namePos))
             if .isProperty(t, m) && !reads {
@@ -10590,6 +11011,7 @@ extend Checker {
         anew(.info, '%push'),
       )
       name = .some(.method(t, '_pushAll', callee.pos))
+      spelled = 'push'
       callee = variable(callee.pos, '_pushAll')
     }
     let called = name ?? ''
@@ -11191,7 +11613,7 @@ extend Checker {
     .adtTy(name: rangeName, args: [targs[0]])
   }
 
-  // `s[n]` is a character and `s[a ..< b]` a Text: the work of
+  // `s[n]` is a grapheme and `s[a ..< b]` a Text: the work of
   // `stringAt` and `stringSlice` in core.tsugi.
   var .place(
     var e:ast.Expr,
@@ -11219,7 +11641,7 @@ extend Checker {
       direct: .some('core.' ++ name),
       targs: [],
     )
-    if ranged { on } else { .adtTy(name: 'core.Character', args: []) }
+    if ranged { on } else { .adtTy(name: 'core.Grapheme', args: []) }
   }
 
   // Whether the index `i` of `base[i]` is a range. `xs[a ..< b]` is the
@@ -11389,7 +11811,7 @@ extend Checker {
       'core.Range' => { return makes('a...b') }
       'core.Link' => { return makes('x^') }
       'core.Promise' => { return makes('async { ... }') }
-      'core.Character' => { return .some('`text[0]` is one') }
+      'core.Grapheme' => { return makes(shown ++ '("a")') }
       'core.CodePoints' => { return .some('`text.codePoints` is one') }
       // The first choice of these is an error.
       'core.JSON' => { return makes(head ++ '.number(...)') }
@@ -11705,7 +12127,8 @@ extend Checker {
       if isTextual(of) && has('fromText') {
         return .some(madeBy(pos, full, 'fromText', labels, given))
       }
-    } else if has('fromText') && isTextual(ast.opened(.infer(var given[0]))) {
+    } else if has('fromText') &&
+      isTextual(ast.opened(.readable(var given[0]))) {
       return .some(madeBy(pos, full, 'fromText', labels, given))
     }
     if has('from') { return .some(madeBy(pos, full, 'from', labels, given)) }
@@ -11829,6 +12252,7 @@ extend Checker {
       pos: if given.count > 0 { given[0].pos } else { e.pos },
       node: .arrayExpr(elems: given, rest: true),
     )]
+    if std { .gathered = .some(('set element', -1)) }
     .args(e.pos, '`Set`', var all, ast.substAll(f.params, env), 0)
     e.node = .callExpr(
       callee: variable(e.pos, 'setOf'),
@@ -12061,7 +12485,7 @@ extend Checker {
       if given.count != 1 {
         ast.fail(e.pos, '`' ++ name ++ '` takes 1 or 3 arguments')
       }
-      var t = .settled(.infer(var given[0]))
+      var t = .settled(.readable(var given[0]))
       if ast.kind(t) == 'meta' {
         ast.fail(given[0].pos, 'cannot infer the type of this argument')
       }
@@ -12125,7 +12549,9 @@ extend Checker {
         e.node = given[0].node
         return .byteTy
       }
-      let t = .settled(.infer(var given[0]))
+      let t = .settled(
+        if toByte { .infer(var given[0]) } else { .readable(var given[0]) },
+      )
       let k = ast.kind(t)
       if k == 'meta' {
         ast.fail(given[0].pos, 'cannot infer the type of this argument')
@@ -12328,16 +12754,23 @@ extend Checker {
         )
         return .adtTy(name: anyName, args: [])
       }
+      if named == graphemeName && labels.count == 0 && given.count == 1 {
+        // `Grapheme("a")`: the one that a literal is.
+        let t = ast.Type.adtTy(name: graphemeName, args: [])
+        .expect(var given[0], t, 'argument 1 of `Grapheme`')
+        e.node = given[0].node
+        return t
+      }
       if named == 'core.Text' && labels.count == 0 && given.count == 1 {
         // `Text(x)` is the text of `x`, the work of `stringOf` in
-        // core.tsugi; or, of a sequence of characters, all of them
+        // core.tsugi; or, of a sequence of graphemes, all of them
         // joined, the work of `stringFrom`.
         var made = 'core.stringOf'
         let t = ast.opened(.expr(var given[0], nil, false))
         if let of = .traitArgsOf('core.Sequence', t) {
           match ast.opened(of[0]) {
             .adtTy(element, _, _) => {
-              if element == 'core.Character' { made = 'core.stringFrom' }
+              if element == 'core.Grapheme' { made = 'core.stringFrom' }
             }
             _ => {}
           }
@@ -12349,7 +12782,7 @@ extend Checker {
         // `BigInt(x)` is an integer of any type as a BigInt, or a float
         // without its fraction: the work of `bigIntOf` and of
         // `bigIntOfFloat` in core.tsugi.
-        let t = ast.opened(.infer(var given[0]))
+        let t = ast.opened(.readable(var given[0]))
         let wide = ast.kind(t) == 'float32'
         if wide || .hasWhole(given[0], t) {
           let x = if wide { numberOf('F64', given[0]) } else {
@@ -12379,7 +12812,8 @@ extend Checker {
       }
       let complex = named == 'core.Complex' || named == 'core.GaussianInt'
       if complex && labels.count == 0 && given.count == 1 {
-        if !numeral(given[0]) && isTextual(ast.opened(.infer(var given[0]))) {
+        if !numeral(given[0]) &&
+          isTextual(ast.opened(.readable(var given[0]))) {
           // `Complex(text)` is the number that `(1.0+2.0.i)` is, and
           // `GaussianInt(text)` the one that `(1+2.i)` is: the work of
           // `complexOfText`, `complex32OfText` and `gaussianOfText` in
@@ -13134,7 +13568,8 @@ extend Checker {
     quiet:Bool,
     hint:ast.Type?,
   ):ast.Type {
-    let scrutTy = .infer(var scrut)
+    let lean = if orElse(arms) { .optionalOf(scrut, hint) } else { nil }
+    let scrutTy = .expr(var scrut, lean, false)
     if arms.count == 0 { ast.fail(e.pos, '`match` has no arms') }
     var result:ast.Type? = nil
     if quiet && ast.chained(arms) && ast.bareNil(arms[1].body) {
@@ -14057,7 +14492,10 @@ extend Checker {
         // its number. Anywhere else it is Bytes, which those equal to it
         // match.
         if text {
-          if !unify(ty, .adtTy(name: stringName, args: [])) {
+          // Of a Grapheme, it is the one that is written.
+          if isNamed(ast.opened(ty), graphemeName) {
+            oneGrapheme(value, p.pos)
+          } else if !unify(ty, .adtTy(name: stringName, args: [])) {
             ast.fail(p.pos, 'Text pattern cannot match ' ++ ast.showType(ty))
           }
         } else if ast.kind(ast.opened(ty)) == 'byte' {
@@ -14829,18 +15267,23 @@ let still(
   }
 }
 
-// Whether a match of `scrut` with `arms` is `m[k] ?? d`, as the parser
-// makes it, whose `d` is a variable or written out.
-let orRead(scrut:ast.Expr, arms:[ast.Arm], m:ast.Expr, k:ast.Expr):Bool {
+// Whether `arms` are those that the parser makes of `a ?? b`.
+let orElse(arms:[ast.Arm]):Bool {
   if arms.count != 2 { return false }
   match arms[1].pat.node {
     .wildPat => {}
     _ => { return false }
   }
   match arms[0].body.node {
-    .varExpr(name: name) => { if name != '%value' { return false } }
-    _ => { return false }
+    .varExpr(name: name) => name == '%value',
+    _ => false,
   }
+}
+
+// Whether a match of `scrut` with `arms` is `m[k] ?? d`, as the parser
+// makes it, whose `d` is a variable or written out.
+let orRead(scrut:ast.Expr, arms:[ast.Arm], m:ast.Expr, k:ast.Expr):Bool {
+  if !orElse(arms) { return false }
   let plain = match arms[1].body.node {
     .intExpr => true,
     .floatExpr => true,

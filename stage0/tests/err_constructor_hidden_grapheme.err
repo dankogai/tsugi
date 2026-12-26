@@ -1,0 +1,1 @@
+err_constructor_hidden_grapheme.tsugi:1:22: error: `Grapheme` has no constructor: `Grapheme("a")` makes one

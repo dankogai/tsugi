@@ -1,1 +1,1 @@
-err_trait_args_differ.tsugi:2:18: error: `[Bytes]` is a `Sequence<Bytes>`, not a `Sequence<Int64>`
+err_trait_args_differ.tsugi:4:7: error: `[Bytes]` is a `Sequence<Bytes>`, not a `Sequence<Int64>`

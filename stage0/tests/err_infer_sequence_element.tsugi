@@ -1,0 +1,2 @@
+let total<S:Sequence<U8>>(xs:S):I64 { xs.toArray().count }
+let main() { say(total([1, 'ab'])) }

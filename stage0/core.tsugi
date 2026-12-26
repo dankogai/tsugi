@@ -4655,8 +4655,8 @@ extend U64 {
   get .bin:Text { .toTextRadix(2, prefix: true) }
 }
 
-// A byte is the character it stands for, and one past ASCII, which is no
-// character of its own, `\xNN` in lower-case hex, as a literal writes it.
+// A byte is the ASCII it stands for, and one past ASCII, which is no
+// text of its own, `\xNN` in lower-case hex, as a literal writes it.
 extend Byte:Textable {
   let .toText():Text {
     let n = I64(self)
@@ -4693,7 +4693,7 @@ extend Bool:Textable {
 extend Bytes:Textable { let .toText():Text { asciiText(self) } }
 
 // What a collection writes for an element, a key or a value `x`: a Text
-// or a Character between double quotes and a Bytes between single quotes,
+// or a Grapheme between double quotes and a Bytes between single quotes,
 // as a program writes them, a Byte as its number, and anything else as its
 // text. Between the quotes `\`, the quote and each control character are
 // escaped. A `Value` of a World's holding one of them is quoted too: it
@@ -4707,7 +4707,7 @@ let quotedText<T:Textable>(x:T):Bytes {
     return held
   }
   let s = x.toText()._bytes
-  if T.name == 'Text' || T.name == 'Character' { return quoted(s, 34) }
+  if T.name == 'Text' || T.name == 'Grapheme' { return quoted(s, 34) }
   if T.name == 'Bytes' { return quoted(s, 39) }
   if T.name == 'Byte' { return byteNumber(s).toText()._bytes }
   s
@@ -7215,7 +7215,7 @@ extend Bytes {
 
   // The bytes in base64: in the URL-safe alphabet, `-` and `_` for `+`
   // and `/`, if `urlsafe`, and padded with `=` to a multiple of four
-  // characters if `padding`.
+  // bytes if `padding`.
   let .toBase64(urlsafe:Bool = false, padding:Bool = false):Bytes {
     let digits = if urlsafe { base64URLSafe } else { base64Standard }
     var out:[Byte] = []
@@ -9446,14 +9446,14 @@ extend Tuple8<
 
 // ---- Text, or String ----
 //
-// Text that knows about Unicode. A Text is a sequence of characters,
+// Text that knows about Unicode. A Text is a sequence of graphemes,
 // each a grapheme cluster: what a reader takes for one letter, however
 // many code points it is made of. It is kept as UTF-8, which is valid
 // always, and it is never changed once made.
 //
 // stage0 reads no Text literal, `"..."`; this is written without one.
 //
-// `_bytes` is that UTF-8, here and in a Character and a CodePoints, and is
+// `_bytes` is that UTF-8, here and in a Grapheme and a CodePoints, and is
 // for this file alone: changing it would change the Text. `s.bytes` is a
 // copy of it.
 
@@ -9463,9 +9463,9 @@ struct Text { ._bytes:Bytes }
 typealias String = Text
 
 // One grapheme cluster.
-struct Character { ._bytes:Bytes }
+struct Grapheme { ._bytes:Bytes }
 
-// The code points of a Text or a Character, one after another.
+// The code points of a Text or a Grapheme, one after another.
 struct CodePoints { ._bytes:Bytes }
 
 // How many bytes the UTF-8 of a code point takes, from its first byte.
@@ -9560,8 +9560,8 @@ let utf8Repaired(s:Bytes):Bytes {
 // `Text(x)`: the text of `x`, which is a Text.
 let stringOf<T:Textable>(x:T):Text { x.toText() }
 
-// `Text(xs)` for a sequence of characters: all of them, joined.
-let stringFrom<S:Sequence<Character>>(xs:S):Text {
+// `Text(xs)` for a sequence of graphemes: all of them, joined.
+let stringFrom<S:Sequence<Grapheme>>(xs:S):Text {
   var out = ''
   let it = xs.iterator()
   while true {
@@ -9573,7 +9573,12 @@ let stringFrom<S:Sequence<Character>>(xs:S):Text {
   Text { _bytes: out }
 }
 
-// Where in the UTF-8 `bs` the character `n` characters after the one at
+// `xs.joined(separator: t)` of a sequence of graphemes, which is a Text.
+let graphemesJoined<S:Sequence<Grapheme>>(xs:S, separator:Text):Text {
+  xs.toArray().map({ c in c.string }).joined(separator: separator)
+}
+
+// Where in the UTF-8 `bs` the grapheme `n` graphemes after the one at
 // `from` begins: the end, if those `n` are the last. With fewer left, or
 // `n` negative, it traps.
 let stringStep(bs:Bytes, from:I64, n:I64):I64 {
@@ -9588,24 +9593,24 @@ let stringStep(bs:Bytes, from:I64, n:I64):I64 {
   i
 }
 
-// Whether a character of the UTF-8 `bs` ends at `to`, or begins there,
+// Whether a grapheme of the UTF-8 `bs` ends at `to`, or begins there,
 // where one begins at `from`.
-let characterEnds(bs:Bytes, from:I64, to:I64):Bool {
+let graphemeEnds(bs:Bytes, from:I64, to:I64):Bool {
   var i = from
   while i < to { i = graphemeEnd(bs, i) }
   i == to
 }
 
-// Where `part` is first in the UTF-8 `bs` as whole characters, at `from` or
-// later, where a character begins: how many characters after `from`, and the
-// byte. Only where `part` is among the bytes are the characters looked at.
+// Where `part` is first in the UTF-8 `bs` as whole graphemes, at `from` or
+// later, where a grapheme begins: how many graphemes after `from`, and the
+// byte. Only where `part` is among the bytes are the graphemes looked at.
 let wholeFind(bs:Bytes, part:Bytes, from:I64):(I64, I64)? {
   var n = 0
   var i = from
   var at = from - 1
   while true {
     if at < i { at = partFind(bs, part, i) ?? return nil }
-    if at == i && characterEnds(bs, i, i + part.count) {
+    if at == i && graphemeEnds(bs, i, i + part.count) {
       return .some((n, i))
     }
     if i >= bs.count { return nil }
@@ -9616,7 +9621,7 @@ let wholeFind(bs:Bytes, part:Bytes, from:I64):(I64, I64)? {
 }
 
 // What is looked for in a Text, to split it there or to replace it: a Text,
-// found as whole characters, or a RegExp. An empty Text is found nowhere.
+// found as whole graphemes, or a RegExp. An empty Text is found nowhere.
 trait TextPart {
   let ._splitting(s:Text):[Text]
   let ._replacing(s:Text, with:Text, all:Bool):Text
@@ -9660,16 +9665,16 @@ extend Text:TextPart {
   }
 }
 
-// `s[n]`: the character at place `n`, counted in characters from zero, or
+// `s[n]`: the grapheme at place `n`, counted in graphemes from zero, or
 // from the end where `n` is below it: `s[-1]` is the last.
-let stringAt(s:Text, n:I64):Character {
+let stringAt(s:Text, n:I64):Grapheme {
   let bs = s._bytes
   let i = stringStep(bs, 0, if n < 0 { n + s.count } else { n })
   if i >= bs.count { trap('index out of range') }
-  Character { _bytes: bs.sliced(i, graphemeEnd(bs, i)) }
+  Grapheme { _bytes: bs.sliced(i, graphemeEnd(bs, i)) }
 }
 
-// `s[r]`: the characters at the places in `r`, as a Text.
+// `s[r]`: the graphemes at the places in `r`, as a Text.
 let stringSlice(s:Text, r:Range<I64>):Text {
   let bs = s._bytes
   let from = sliceStart(r)
@@ -9694,19 +9699,13 @@ extend Text {
   }
 
   // The Text of these code points, unless one is a surrogate or past
-  // U+10FFFF.
-  let ::fromCodePoints<S:Sequence<U32>>(codepoints:S):Text? {
+  // U+10FFFF. The compiler takes a sequence of them for its elements.
+  let ::fromCodePoints(codepoints:U32...):Text? {
     var out:[Byte] = []
-    let it = codepoints.iterator()
-    while true {
-      match it.next() {
-        .some(u) => {
-          let cp = I64(u)
-          if cp > 0x10ffff || (cp >= 0xd800 && cp < 0xe000) { return nil }
-          utf8Push(var out, cp)
-        }
-        nil => break,
-      }
+    for u in codepoints {
+      let cp = I64(u)
+      if cp > 0x10ffff || (cp >= 0xd800 && cp < 0xe000) { return nil }
+      utf8Push(var out, cp)
     }
     .some(Text { _bytes: out })
   }
@@ -9716,7 +9715,7 @@ extend Text {
 
   get .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
 
-  // How many characters it has; they are counted each time.
+  // How many graphemes it has; they are counted each time.
   get .count:I64 {
     var n = 0
     var i = 0
@@ -9839,15 +9838,15 @@ let escapeCodePoint(var out:[Byte], cp:I64) {
   }
 }
 
-extend Text:Sequence<Character> {
-  let .iterator():Iterator<Character> {
+extend Text:Sequence<Grapheme> {
+  let .iterator():Iterator<Grapheme> {
     let s = ._bytes
     var at = [0]
     Iterator({
       let i = at[0]
       if i >= s.count { return nil }
       at[0] = graphemeEnd(s, i)
-      .some(Character { _bytes: s.sliced(i, at[0]) })
+      .some(Grapheme { _bytes: s.sliced(i, at[0]) })
     })
   }
 }
@@ -9867,20 +9866,36 @@ extend Text:Textable {
   let .toText():Text { self }
 }
 
-extend Character {
+extend Grapheme {
   get .bytes:Bytes { ._bytes.sliced(0, ._bytes.count) }
   get .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
   get .string:Text { Text { _bytes: ._bytes } }
 }
 
-extend Character:Equatable {
-  let .equals(b:Character):Bool { ._bytes == b._bytes }
+// Where a Text is wanted, a Grapheme is the Text of it: the compiler asks it
+// for its `string`. And where a Grapheme is wanted, a Text written out is.
+extend Grapheme {
+  let .concat(b:Text):Text { Text { _bytes: ._bytes ++ b._bytes } }
+
+  let ::fromTextLiteral(text:Text):Grapheme {
+    Grapheme { _bytes: text._bytes }
+  }
 }
-extend Character:Comparable {
-  let .less(b:Character):Bool { ._bytes < b._bytes }
+extend Grapheme:TextPart {
+  let ._splitting(s:Text):[Text] { .string._splitting(s) }
+  let ._replacing(s:Text, with:Text, all:Bool):Text {
+    .string._replacing(s, with, all)
+  }
 }
-extend Character:Hashable { get .hashValue:I64 { ._bytes.hashValue } }
-extend Character:Textable {
+
+extend Grapheme:Equatable {
+  let .equals(b:Grapheme):Bool { ._bytes == b._bytes }
+}
+extend Grapheme:Comparable {
+  let .less(b:Grapheme):Bool { ._bytes < b._bytes }
+}
+extend Grapheme:Hashable { get .hashValue:I64 { ._bytes.hashValue } }
+extend Grapheme:Textable {
   let .toText():Text { textOf(._bytes) }
 }
 
@@ -9916,7 +9931,7 @@ extend CodePoints:Textable {
 
 // ---- Grapheme clusters ----
 //
-// Where one character ends and the next begins: the extended grapheme
+// Where one grapheme ends and the next begins: the extended grapheme
 // clusters of Unicode Standard Annex #29, for Unicode 18.0.
 //
 // What a code point is for that purpose, its class. Hangul syllables,
@@ -10052,7 +10067,7 @@ let graphemeClass(cp:I64):I64 {
   gcOther
 }
 
-// Where the character that begins at `from` in the valid UTF-8 `s` ends.
+// Where the grapheme that begins at `from` in the valid UTF-8 `s` ends.
 let graphemeEnd(s:Bytes, from:I64):I64 {
   var i = from + utf8Width(I64(s[from]))
   // Most text is ASCII, where every byte but a CR before a LF is one.
@@ -10123,7 +10138,7 @@ let graphemeEnd(s:Bytes, from:I64):I64 {
 // `deno task unicode`, each read the first time it is wanted.
 
 // The normalization forms of Unicode Standard Annex #15. `nfd` takes each
-// character apart by its canonical decomposition, an e with an acute to an
+// grapheme apart by its canonical decomposition, an e with an acute to an
 // e and a combining acute, and `nfc` puts them back together again; `nfkd`
 // and `nfkc` take apart the compatibility decompositions too, so that the
 // ligature U+FB01 is `fi`.
@@ -10636,7 +10651,7 @@ let ucAllSpace(s:Bytes, from:I64, to:I64):Bool {
   true
 }
 
-// The valid UTF-8 `s` without the characters at its start, if `start`,
+// The valid UTF-8 `s` without the graphemes at its start, if `start`,
 // and at its end, if `end`, that are white space: whose code points are
 // all White_Space.
 let ucTrimmed(s:Bytes, start:Bool, end:Bool):Bytes {
@@ -10657,7 +10672,7 @@ let ucTrimmed(s:Bytes, start:Bool, end:Bool):Bytes {
   s.sliced(if start { from } else { 0 }, if end { to } else { s.count })
 }
 
-// The characters of `fill`, over and over, until there are `n` of them.
+// The graphemes of `fill`, over and over, until there are `n` of them.
 let ucFilled(fill:Bytes, n:I64):Bytes {
   var out:[Byte] = []
   var left = n
@@ -10851,7 +10866,7 @@ extend Text {
   }
 
   // Without the white space at both ends, at the start, or at the end: the
-  // characters whose code points are all White_Space.
+  // graphemes whose code points are all White_Space.
   let .trimmed():Text { Text { _bytes: ucTrimmed(._bytes, true, true) } }
   let .trimmedStart():Text {
     Text { _bytes: ucTrimmed(._bytes, true, false) }
@@ -10860,7 +10875,7 @@ extend Text {
     Text { _bytes: ucTrimmed(._bytes, false, true) }
   }
 
-  // `length` characters long, with as many of the characters of `fill`,
+  // `length` graphemes long, with as many of the graphemes of `fill`,
   // over and over, before it, or after it, as that takes. One that long
   // already, or a `fill` that is empty, leaves it as it is.
   let .paddedStart(length:I64, with:Text = Text(' ')):Text {
@@ -10879,7 +10894,7 @@ extend Text {
     Text { _bytes: array(count, { i in ._bytes }).joined(separator: '') }
   }
 
-  // Its characters at `from ..< to`, as `s[from ..< to]`, but that it
+  // Its graphemes at `from ..< to`, as `s[from ..< to]`, but that it
   // traps where `to` comes before `from`.
   let .sliced(from:I64, to:I64):Text {
     let end = if to < 0 { to + .count } else { to }
@@ -10911,20 +10926,20 @@ extend Text {
   var .repeat(count:I64) { ._bytes = .repeated(count)._bytes }
   var .escape() { ._bytes = .escaped()._bytes }
 
-  // As JavaScript's, but for whole characters: an `e` is not found in one
+  // As JavaScript's, but for whole graphemes: an `e` is not found in one
   // with an accent on it. Whether `part` is at the start, at the end, and
   // anywhere.
   let .startsWith(part:Text):Bool {
     let n = part._bytes.count
-    ._bytes.startsWith(part._bytes) && characterEnds(._bytes, 0, n)
+    ._bytes.startsWith(part._bytes) && graphemeEnds(._bytes, 0, n)
   }
   let .endsWith(part:Text):Bool {
     let n = ._bytes.count - part._bytes.count
-    ._bytes.endsWith(part._bytes) && characterEnds(._bytes, 0, n)
+    ._bytes.endsWith(part._bytes) && graphemeEnds(._bytes, 0, n)
   }
   let .includes(part:Text):Bool { wholeFind(._bytes, part._bytes, 0) != nil }
 
-  // The place of the first `part`, counted in characters, or nil if there
+  // The place of the first `part`, counted in graphemes, or nil if there
   // is none: of those at `from` or later, where that is given, all of them
   // if it is negative. `lastIndexOf(part)` is the place of the last.
   let .indexOf(part:Text, from:I64 = 0):I64? {
@@ -10946,7 +10961,7 @@ extend Text {
       let found = wholeFind(._bytes, part._bytes, i) ?? break
       n += found.0
       last = .some(n)
-      // The next may begin at the character after.
+      // The next may begin at the grapheme after.
       if found.1 == ._bytes.count { break }
       i = graphemeEnd(._bytes, found.1)
       n += 1
@@ -10959,8 +10974,8 @@ extend Text {
   // Text separates nothing.
   let .splitted<P:TextPart>(separator:P):[Text] { separator._splitting(self) }
 
-  // The characters, each a Text of its own.
-  get .graphemes:[Text] { self.map({ c in c.string }) }
+  // The graphemes, in an array.
+  get .graphemes:[Grapheme] { .toArray() }
 }
 
 // A code point, as `s.codepoints` gives it, and what the database knows of
@@ -17870,7 +17885,7 @@ LW6011LW7011LW8011LW9011LWa011LWb011LWc011LWe011LWf011LWg011LWh011LWi011LWj01\
 //
 // Regular expressions as PCRE writes them, matched by backtracking. A
 // RegExp has one of two modes. In Unicode mode, the default and the `u`
-// switch, the units it matches are characters, grapheme clusters, as a
+// switch, the units it matches are graphemes, grapheme clusters, as a
 // Text has them. In bytes mode, the `b` switch, they are bytes.
 //
 // A pattern is parsed into a tree of `RxNode`s, and the tree compiled
@@ -17921,7 +17936,7 @@ struct Callout {
 }
 
 // A match: `text` is what matched, at places `range` of `input`, which
-// count units: characters, or bytes in bytes mode. `captures[0]` is the
+// count units: graphemes, or bytes in bytes mode. `captures[0]` is the
 // whole match, and `captures[n]` the text of group `n`, nil if it took no
 // part; `named` has the text of each named group that did. `mark` is the
 // name of the last (*MARK), or other verb with a name, that it passed.
@@ -18944,7 +18959,7 @@ let rxDigitZero(cp:I64):I64 {
   0 - 1
 }
 
-// Whether `text` is a script run: its characters all of one script, but
+// Whether `text` is a script run: its code points all of one script, but
 // those of Common and Inherited, which may be with any; and its decimal
 // digits all of one set of ten.
 let rxIsScriptRun(text:Bytes, bytesMode:Bool):Bool {
@@ -19211,7 +19226,7 @@ extend RxParser {
     alts
   }
 
-  // The units of the literal code points `cps`: characters, or bytes.
+  // The units of the literal code points `cps`: graphemes, or bytes.
   let .units(cps:[I64]):[RxNode] {
     var out:[RxNode] = []
     if .error.count > 0 { return out }
@@ -20391,7 +20406,7 @@ extend RxParser {
         }
         if .error.count > 0 { return RxNode.seq([]) }
         if hi < 0 {
-          .fail('a range in a class must end in a character')
+          .fail('a range in a class must end in a code point')
           return RxNode.seq([])
         }
         if hi < lo {
@@ -20483,7 +20498,7 @@ extend RxParser {
     if c == 99 {
       let x = .peek(0)
       if x < 32 || x > 126 {
-        .fail('`\\c` needs a character after it')
+        .fail('`\\c` needs printable ASCII after it')
         return RxEsc.cp(0)
       }
       .i += 1
@@ -20732,7 +20747,7 @@ extend RxParser {
     } else if n > 0x10ffff {
       .fail('a code point is at most `\\x{10ffff}`')
     } else if !.bytesMode && n >= 0xd800 && n <= 0xdfff {
-      .fail('a surrogate is not a character')
+      .fail('no text has a surrogate in it')
     }
     RxEsc.cp(n)
   }
@@ -21387,7 +21402,7 @@ let rxRunOf<T:Matchable>(re:RegExp, s:T):RxRun {
   }
 }
 
-// Whether each character of `text` is a byte: it is ASCII, with no CR
+// Whether each grapheme of `text` is a byte: it is ASCII, with no CR
 // before a LF.
 let rxPlain(text:Bytes):Bool {
   var i = 0
@@ -21508,7 +21523,7 @@ extend RxRun {
   }
 
   // How many units the line break at unit `k` is, or 0 if there is none:
-  // by default "\n", and "\r\n" as one character.
+  // by default "\n", and "\r\n" as one grapheme.
   let .lineEnd(k:I64):I64 {
     let nl = .program.newline
     let i = .at(k)
@@ -23150,7 +23165,7 @@ let dataSpace(s:Bytes, i:I64):I64 {
 }
 
 // Whether `c` may begin a key of JSON5 without quotes: a letter, `$`,
-// `_`, or a byte of a character past ASCII.
+// `_`, or a byte of what is past ASCII.
 let dataLetter(c:I64):Bool {
   (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c == 36 || c == 95 ||
     c >= 0x80
@@ -23285,7 +23300,7 @@ extend DataReader {
   }
 
   // A name without quotes, as a key of JSON5 is: letters, digits, `$`
-  // and `_`, not beginning with a digit; any character past ASCII is
+  // and `_`, not beginning with a digit; any code point past ASCII is
   // taken for a letter.
   var .unquotedKey():Bytes {
     let from = .i
@@ -23390,7 +23405,7 @@ extend DataReader {
   // A string in quotes, `"` or `'`, from its first quote: its UTF-8.
   // Beside JSON's escapes are JSON5's: `\'`, `\v`, `\0`, `\x` and two
   // hexadecimal digits, a backslash before a line break, which leaves
-  // both out, and one before any other character, which is that one.
+  // both out, and one before any other code point, which is that one.
   var .quoted():Bytes {
     let quote = I64(.s[.i])
     // Most strings have no escape and no control character: they are the

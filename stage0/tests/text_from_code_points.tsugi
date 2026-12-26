@@ -1,0 +1,20 @@
+// `Text::fromCodePoints` takes any number of code points, or a sequence of
+// them, and numbers written out are `U32` there.
+let main() {
+  say(Text::fromCodePoints(0x6b21, 0x1f600))
+  say(Text::fromCodePoints([0x6b21, 0x1f600]))
+  say(Text::fromCodePoints([U32(0x6b21), U32(0x1f600)]))
+  say(Text::fromCodePoints(65 ... 90))
+  say(Text::fromCodePoints(), Text::fromCodePoints([]))
+  // A surrogate, and past U+10FFFF.
+  say(Text::fromCodePoints(65, 0xd800), Text::fromCodePoints(0x110000))
+  let u:U32 = 0x3042
+  let us:[U32] = [0x3044, 0x3046]
+  say(Text::fromCodePoints(u, u + 2, ...us, 0x21))
+  say(Text::fromCodePoints(us), Text::fromCodePoints(...us))
+  let s = Text::fromCodePoints(u) ?? Text('')
+  say(Text::fromCodePoints(s.codepoints))
+  say(Text::fromCodePoints(us.lazy.map { $0 + 1 }))
+  let f = Text::fromCodePoints
+  say(f([65, 66]))
+}

@@ -7,7 +7,7 @@ let all(re:RegExp, s:String) {
 
 let main() {
   let s = "café ne\u{301}e 🇯🇵🇺🇸 👨‍👩‍👧 ok"
-  // A unit is a character, whatever it is made of.
+  // A unit is a grapheme, whatever it is made of.
   all(/./, "né🇯🇵")
   all(/\X/, "e\u{301}👨‍👩‍👧")
   all(/e/, "e e\u{301} é")
@@ -20,7 +20,7 @@ let main() {
   all(/👨‍👩‍👧/, s)
   all(/[^ ]+/, s)
   all(/.{2}$/, s)
-  // Places count characters.
+  // Places count graphemes.
   if let m = /ok/.exec(s) {
     say(m.index)
     say(m.range)
@@ -28,7 +28,7 @@ let main() {
   }
   say(/\s+/.splitted(s))
   say(/(\w+)é/.replace("un café noir", with: "[$1]"))
-  // "\r\n" is one character, and ends a line.
+  // "\r\n" is one grapheme, and ends a line.
   all(/\R/, "a\r\nb\nc")
   all(/^\w/m, "a\r\nb\nc")
   all(/./, "a\r\nb")

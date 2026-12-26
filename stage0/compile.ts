@@ -86,7 +86,7 @@ function librarySource(name: string): string {
   );
 }
 
-// Text as a literal holds it: a character for each byte of its UTF-8.
+// Text as a literal holds it: a UTF-16 unit for each byte of its UTF-8.
 function byteString(text: string): string {
   let out = "";
   for (const b of new TextEncoder().encode(text)) {

@@ -1,8 +1,10 @@
 # Text
 
 A `Text` is text that knows about Unicode. It is a sequence of
-characters, and a character is what a reader takes for one: a grapheme
-cluster, however many code points and bytes it is made of.
+graphemes, and a grapheme is what a reader takes for one letter: a
+grapheme cluster of Unicode, however many code points and bytes it is made
+of. It is not called a character, which in other languages is a byte, a
+UTF-16 unit or a code point.
 
 ```typescript
 let main() {
@@ -13,7 +15,7 @@ let main() {
   say("3: ", family.bytes.count)
 
   let name = "世界"
-  say("4: ", `こんにちは、${name}！ ${name.count} characters`)
+  say("4: ", `こんにちは、${name}！ ${name.count} graphemes`)
   for ch in "né🇯🇵" { print(`[${ch}]`) }
   say("")
   say("5: ", name[1])
@@ -26,7 +28,7 @@ let main() {
 1: 1
 2: 5
 3: 18
-4: こんにちは、世界！ 2 characters
+4: こんにちは、世界！ 2 graphemes
 [n][é][🇯🇵]
 5: 界
 6: tsugi
@@ -36,7 +38,7 @@ Words are a `Text`. [`Bytes`](Bytes.md), in single quotes, are for bytes:
 what is in a file or on the wire, with nothing assumed about what it means.
 A `Text` is kept as UTF-8 that is always valid, and it is never changed once
 made: like a string of JavaScript's it is one value, not an array of
-characters. Whatever is done to a variable of it gives the variable another.
+graphemes. Whatever is done to a variable of it gives the variable another.
 
 `String` is another name of the same type, for those who know it by
 that one: `let s:String = "x"` is a `Text`, `String(42)` makes one, and
@@ -138,7 +140,7 @@ let main() {
   let n = 42
   let who = "世界"
   say("0: ", `n is ${n}, twice ${n * 2}`)
-  say("1: ", `${who} has ${who.count} characters`)
+  say("1: ", `${who} has ${who.count} graphemes`)
   say("2: ", `a point ${Point(1, 2)} and an array ${[n, n + 1]}`)
   say("3: ", `nested: ${`inner ${n + 1}`}`)
   say("4: ", `cost: \$${n}, and ${'Bytes'} too`)
@@ -147,7 +149,7 @@ let main() {
 
 ```text
 0: n is 42, twice 84
-1: 世界 has 2 characters
+1: 世界 has 2 graphemes
 2: a point (1, 2) and an array [42, 43]
 3: nested: inner 43
 4: cost: $42, and Bytes too
@@ -158,18 +160,18 @@ let main() {
 - A `$` not followed by `{` is itself, and `\$` is a `$` before a `{`.
 - A template may run over several lines, each line end being part of
   the text.
-- Only templates are worked out. `"${n}"` is those four characters.
+- Only templates are worked out. `"${n}"` is those four graphemes.
 
-## Characters
+## Graphemes
 
-The element of a Text is a `Character`: one grapheme cluster, as
+The element of a Text is a `Grapheme`: one grapheme cluster, as
 [Unicode Standard Annex #29](https://unicode.org/reports/tr29/) defines
 it, for Unicode 18.0.
 
 ```typescript
 let show(s:Text) {
   let sizes = s.map { $0.codepoints.count }
-  say(`${s}: ${s.count} characters, of ${sizes} code points`)
+  say(`${s}: ${s.count} graphemes, of ${sizes} code points`)
 }
 
 let main() {
@@ -185,25 +187,61 @@ let main() {
 ```
 
 ```text
-café: 4 characters, of [1, 1, 1, 1] code points
-café: 4 characters, of [1, 1, 1, 2] code points
-👍🏽: 1 characters, of [2] code points
-🇯🇵🇺🇸: 2 characters, of [2, 2] code points
-각: 1 characters, of [1] code points
-각: 1 characters, of [3] code points
-क्ष: 1 characters, of [3] code points
+café: 4 graphemes, of [1, 1, 1, 1] code points
+café: 4 graphemes, of [1, 1, 1, 2] code points
+👍🏽: 1 graphemes, of [2] code points
+🇯🇵🇺🇸: 2 graphemes, of [2, 2] code points
+각: 1 graphemes, of [1] code points
+각: 1 graphemes, of [3] code points
+क्ष: 1 graphemes, of [3] code points
 a
-b: 3 characters, of [1, 2, 1] code points
+b: 3 graphemes, of [1, 2, 1] code points
 ```
 
-| Of a Character `c` | Result       | Is                              |
+| Of a Grapheme `c`  | Result       | Is                              |
 | ------------------ | ------------ | ------------------------------- |
 | `c.codepoints`     | `CodePoints` | its code points                 |
 | `c.bytes`          | `Bytes`      | its UTF-8                       |
-| `c.string`         | `Text`       | the Text of that one character  |
+| `c.string`         | `Text`       | the Text of that one grapheme   |
 
-A Character is `Equatable`, `Comparable`, `Hashable` and `Textable`, as
-a Text is. There is no literal for one: `"é".first` is a `Character?`.
+A Grapheme is `Equatable`, `Comparable`, `Hashable` and `Textable`, as
+a Text is.
+
+A Text literal of one grapheme is a `Grapheme` where one is wanted, and
+`Grapheme("é")` is one anywhere. Where a Text is wanted, a Grapheme is the
+Text of it.
+
+```typescript
+let vowel(c:Grapheme):Bool {
+  match c { "a" | "e" | "i" | "o" | "u" => true, _ => false }
+}
+
+let main() {
+  let s = "naïve"
+  var counts:[Grapheme:I64] = [:]
+  for c in s { counts[c] = (counts[c] ?? 0) + 1 }
+  say("0: ", s[0] == "n", " ", counts["a"])
+  say("1: ", s.filter { !vowel($0) })
+  say("2: ", s[0].string.uppered() ++ s[1...] ++ s[4])
+  say("3: ", s.includes(s[2]), " ", s.splitted(s[2]))
+}
+```
+
+```text
+0: true some(1)
+1: ["n", "ï", "v"]
+2: Naïvee
+3: true ["na", "ve"]
+```
+
+- A literal of any other length is an error where a `Grapheme` is wanted.
+  Beside one in `c == "ab"`, or in the other side of an `if`, it is a Text,
+  and `c` is the Text of it.
+- A Text that is not written out is never made a `Grapheme`, as it may be of
+  any length: `t[0]` and `t.first` take one from it.
+- Only a value becomes a Text so. A `[Grapheme]` is no `[Text]`: that is
+  `cs.map { $0.string }`. A function of a Text's own is asked of the Text:
+  `c.string.uppered()`.
 
 ## Views
 
@@ -211,7 +249,7 @@ A Text can be looked at as three things.
 
 | Written        | Is                                   | Elements    |
 | -------------- | ------------------------------------ | ----------- |
-| `s` itself     | its characters                       | `Character` |
+| `s` itself     | its graphemes                        | `Grapheme`  |
 | `s.codepoints` | its code points                      | `U32`       |
 | `s.bytes`      | its UTF-8, in `Bytes` of their own   | `Byte`      |
 
@@ -236,7 +274,7 @@ let main() {
 5: [110, 97, 195, 175]
 ```
 
-- `s.count` counts characters, and walks the Text to do it, every
+- `s.count` counts graphemes, and walks the Text to do it, every
   time. `s.codepoints.count` and `s.bytes.count` are cheaper, and
   `s.isEmpty` costs nothing.
 - `s.codepoints` is a [sequence](Sequence.md) of `U32`, worked out as it
@@ -251,9 +289,9 @@ let main() {
 | ----------------------------- | ---------- | ------------------------------------------ |
 | `"..."` and a template        | `Text`     | what is written                            |
 | `Text(x)`                     | `Text`     | `x.toText()`, of `x` that is `Textable`    |
-| `Text(characters)`            | `Text`     | a sequence of `Character`, joined          |
+| `Text(graphemes)`             | `Text`     | a sequence of `Grapheme`, joined           |
 | `Text::fromUTF8(bytes)`       | `Text?`    | the Text of that UTF-8, or `nil`           |
-| `Text::fromCodePoints(us)`    | `Text?`    | the Text of a sequence of `U32`, or `nil`  |
+| `Text::fromCodePoints(u, v)`  | `Text?`    | the Text of those code points, or `nil`    |
 | `a ++ b`                      | `Text`     | one after the other                        |
 
 ```typescript
@@ -263,8 +301,8 @@ let main() {
   say("2: ", Text("naïve".filter { $0.bytes.count == 1 }))
   say("3: ", Text::fromUTF8('caf\xc3\xa9'))
   say("4: ", Text::fromUTF8('caf\xc3'))
-  say("5: ", Text::fromCodePoints([U32(0x6b21), U32(0x1f600)]))
-  say("6: ", Text::fromCodePoints([U32(0xd800)]))
+  say("5: ", Text::fromCodePoints(0x6b21, 0x1f600))
+  say("6: ", Text::fromCodePoints(0xd800))
   say("7: ", Text('plain ASCII'))
 }
 ```
@@ -285,9 +323,13 @@ let main() {
   traps, as Bytes need not be UTF-8. `Text::fromUTF8(bytes)` makes a
   Text of any UTF-8, and gives `nil` for what is not;
   [`bytes.escaped()`](Bytes.md#escapes) makes any Bytes ASCII.
+- `Text::fromCodePoints` takes any number of `U32`, or one sequence of
+  them: `Text::fromCodePoints(s.codepoints)`, `Text::fromCodePoints(65 ... 90)`
+  and `Text::fromCodePoints(...us, 0x301)`. It gives `nil` if one is a
+  surrogate or past U+10FFFF, and an empty Text for none.
 - UTF-8 here is the strict kind: no code point in a longer form than it
   needs, no surrogate, nothing past U+10FFFF.
-- `Text(s)` of a Text is that Text, and of its characters, the
+- `Text(s)` of a Text is that Text, and of its graphemes, the
   same. So `Text(s.filter(keep))` and `Text(s.lazy.map(f))` are how the
   functions of a sequence get back to a Text.
 - `a ++ b` joins two Texts, and only those: `"a" ++ 'b'` is an error.
@@ -384,7 +426,7 @@ let main() {
 
 ## A sequence
 
-A Text is a `Sequence<Character>`, so it has everything
+A Text is a `Sequence<Grapheme>`, so it has everything
 [a sequence has](Sequence.md#what-every-sequence-has).
 
 ```typescript
@@ -414,9 +456,9 @@ let main() {
 
 ## Places and slices
 
-`s[n]` is the character at place `n`, and `s[m..<n]` the Text of the
-characters at the places of a [range](Range.md). A place is counted in
-characters, from zero, or from the end if it is below zero: `s[-1]` is
+`s[n]` is the grapheme at place `n`, and `s[m..<n]` the Text of the
+graphemes at the places of a [range](Range.md). A place is counted in
+graphemes, from zero, or from the end if it is below zero: `s[-1]` is
 the last.
 
 ```typescript
@@ -431,7 +473,7 @@ let main() {
   say("6: ", s[8...11])
   say("7: ", s[8...11] == "café")
   let word = 0..<5
-  say("8: ", `${s[word]} has ${s[word].count} characters`)
+  say("8: ", `${s[word]} has ${s[word].count} graphemes`)
   say("9: ", "🇯🇵🇺🇸"[1])
   say("10: ", "abc"[1..<1].isEmpty)
   say("11: ", s[6...])
@@ -448,14 +490,14 @@ let main() {
 5: naïve
 6: café
 7: true
-8: naïve has 5 characters
+8: naïve has 5 graphemes
 9: 🇺🇸
 10: true
 11: 👨‍👩‍👧 café
 12: naïve
 ```
 
-- `s[n]` is a `Character`, and `s[m..<n]` and `s[m...n]` are Texts, new
+- `s[n]` is a `Grapheme`, and `s[m..<n]` and `s[m...n]` are Texts, new
   ones.
 - The place is an `Int64`, and the range one of `Int64`, a literal or a
   value: `s[word]`.
@@ -463,11 +505,11 @@ let main() {
   `s[m..<n]` unless `0 <= m <= n <= s.count`, as with an
   [array](Array.md).
 - A range with [one end](Range.md#one-end) takes the rest: `s[n...]` is
-  from place `n` on, and `s[..<n]` the first `n` characters.
+  from place `n` on, and `s[..<n]` the first `n` graphemes.
 - An end below zero counts from the last place, as an index does:
-  `s[..< -1]` is all but the last character.
-- Finding a place means walking from the start: a character is as many
-  bytes as it is. `s[n]` costs as much as `n` characters do, so a loop
+  `s[..< -1]` is all but the last grapheme.
+- Finding a place means walking from the start: a grapheme is as many
+  bytes as it is. `s[n]` costs as much as `n` graphemes do, so a loop
   over `s[i]` for every `i` is slow where `for ch in s` is not. One from
   the end costs as much as all of `s` does.
 - A Text is not changed: `s[0] = c` is an error.
@@ -521,7 +563,7 @@ let main() {
 
 | Written                | Is                                                          |
 | ---------------------- | ----------------------------------------------------------- |
-| `s.normalized()`        | `s` in normal form C, its characters composed                |
+| `s.normalized()`        | `s` in normal form C, its graphemes composed                |
 | `s.normalized(form: f)` | in the form `f`: `.nfc`, `.nfd`, `.nfkc` or `.nfkd`          |
 | `s.uppered()`            | `s` in its upper case, by the full case mappings            |
 | `s.lowered()`            | and in its lower                                            |
@@ -530,11 +572,11 @@ let main() {
 | `s.ucfirsted()`          | its first code point in title case, as Perl's `ucfirst`     |
 | `s.lcfirsted()`          | its first code point in the lower case, as Perl's `lcfirst` |
 | `s.uppered(language: l)` | in the language `l`: `'tr'`, `'az'` or `'lt'` change it; so with the others above |
-| `s.graphemes`          | its characters, each a Text of its own, in an array         |
+| `s.graphemes`          | its graphemes in an array, a `[Grapheme]`                   |
 
 - The forms are those of
   [Unicode Standard Annex #15](https://www.unicode.org/reports/tr15/),
-  the four choices of `enum NormalForm`. `.nfd` takes each character
+  the four choices of `enum NormalForm`. `.nfd` takes each grapheme
   apart, `é` into `e` and a combining acute, and puts the marks in their
   canonical order; `.nfc` takes it apart and puts it together again. `.nfkd`
   and `.nfkc` take apart the compatibility forms too: `ﬁ` becomes `fi`,
@@ -603,10 +645,10 @@ let main() {
 | --------------------------- | -------------------------------------------------------- |
 | `s.trimmed()`                  | without the white space at either end                     |
 | `s.trimmedStart()` `s.trimmedEnd()` | without that at the start, or at the end               |
-| `s.paddedStart(n, with: f)`    | `n` characters long, the characters of `f` before it, over and over; `f` is a space unless it says |
+| `s.paddedStart(n, with: f)`    | `n` graphemes long, the graphemes of `f` before it, over and over; `f` is a space unless it says |
 | `s.paddedEnd(n, with: f)`      | and after it                                             |
 | `s.repeated(n)`               | `s` `n` times over                                       |
-| `s.min` `s.max`             | its least and its greatest character, a `Character?`     |
+| `s.min` `s.max`             | its least and its greatest grapheme, a `Grapheme?`       |
 | `s.startsWith(t)` `s.endsWith(t)` | whether `s` begins or ends with the Text `t`       |
 | `s.includes(t)`             | whether `t` is anywhere in `s`                           |
 | `s.indexOf(t)`              | the place of the first `t` in `s`, an `I64?`             |
@@ -614,21 +656,21 @@ let main() {
 | `s.lastIndexOf(t)`          | the place of the last                                    |
 | `s.splitted(separator: sep)` | the pieces of `s` between each `sep`, a `Text` or a `RegExp`: a `[Text]` |
 | `parts.joined(separator: sep)` | the Texts `parts` with `sep` between each two            |
-| `s.sliced(a, b)`            | the characters at `a ..< b`, as `s[a ..< b]`             |
+| `s.sliced(a, b)`            | the graphemes at `a ..< b`, as `s[a ..< b]`              |
 
 - The names are JavaScript's, in the past tense, since each gives a new
   Text and leaves `s` as it is.
-- White space is a character whose code points are all White_Space: the
+- White space is a grapheme whose code points are all White_Space: the
   space, the tab, the line ends, the no-break space U+00A0, the
   ideographic space U+3000 and the rest. A space with an accent on it is
-  one character, and not white space.
-- `padStart` and `padEnd` count characters: an `é` written as `e` and an
+  one grapheme, and not white space.
+- `padStart` and `padEnd` count graphemes: an `é` written as `e` and an
   accent is one. A Text that long already, or a fill that is empty,
   comes back as it is.
 - `repeat` with a negative count traps.
 - A Text is no array, so it has no `push`, `reversed`, `sorted`, `shuffled`
-  or `splice`. `s.toArray()` makes one of its characters, and `Text(cs)` joins
-  them again: `Text(s.toArray().reversed())` keeps each character whole, `é`
+  or `splice`. `s.toArray()` makes one of its graphemes, and `Text(cs)` joins
+  them again: `Text(s.toArray().reversed())` keeps each grapheme whole, `é`
   its accent, and a flag one flag.
 
 ## Changing in place
@@ -671,7 +713,7 @@ let main() {
 - Each takes what the other of its pair does, and gives nothing:
   `let t = s.trim()` is an error, which says to write `trimmed`. There is none
   for `unescaped`, which may be `nil`.
-- `part` is a `Text`, found as whole characters, or a
+- `part` is a `Text`, found as whole graphemes, or a
   [`RegExp`](RegExp.md#replacing). What takes the place of a `Text` is `t` as
   it is written, and of a match, `t` with its `$&`, `$1` and so on read.
 - On a `let`, or on what a call gives, a command is an error, which says
@@ -704,14 +746,14 @@ let main() {
 7: a→b→c
 ```
 
-- What is found is whole characters. The last one of `s` is an `e` and an
+- What is found is whole graphemes. The last one of `s` is an `e` and an
   accent, so there is no `e` in it, though there is in its `bytes`; nor is
   one person found in a family of three. A [`RegExp`](RegExp.md) matches
-  by characters too.
+  by graphemes too.
 - The texts are compared as they are written. An `é` of one code point and
   one of two are different, as they are to `==`: [normalize](#normalization-and-case)
   both first where either may come.
-- A place is counted in characters, so `s[i]` and `s[i...]` take it.
+- A place is counted in graphemes, so `s[i]` and `s[i...]` take it.
 - An empty `t` is at the start, at the end and at every place between, but
   an empty `sep` separates nothing.
 
@@ -806,7 +848,7 @@ let main() {
 - `s.escaped()` is `s` as a [literal](literals.md#texts-and-unicode) writes it,
   without the quotes, in printable ASCII alone. `\n`, `\t`, `\r`, `\0`,
   `\\`, `\'` and `\"` stand for what they escape. Any other control
-  character, and each code point past U+007E, is `\u{XXXX}` in four
+  grapheme, and each code point past U+007E, is `\u{XXXX}` in four
   lower-case hex digits, or `\u{XXXXXX}` in six past U+FFFF. A `` ` ``
   and a `$` are left as they are, so what it gives is ready for `"..."`
   but not for a template.
@@ -827,9 +869,8 @@ let main() {
 
 ## What a Text does not have
 
-- A way of keeping where a character is, so that going back there is
+- A way of keeping where a grapheme is, so that going back there is
   free.
-- A literal for a `Character`.
 - Literals in stage0.
 
 The rules are stated in full in the [reference](reference.md#texts).

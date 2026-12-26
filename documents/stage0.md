@@ -142,7 +142,7 @@ The lexer produces seven kinds of token: integers, floats, strings,
 lower-case names, upper-case names, keywords, and operators. Two things are
 resolved there rather than later:
 
-- A string token already holds one character per **byte** of the literal:
+- A string token already holds one UTF-16 unit per **byte** of the literal:
   text is UTF-8 encoded and `\xNN` escapes are applied.
 - A float token holds the bit pattern of the value. `float.ts` converts hex
   floats itself, with exact rounding, using big integers.
@@ -190,7 +190,7 @@ that `use` names, without looking at the file system, so the parser can
 do it: each file's `Module` has, beside the names it uses modules by, the
 prefix each of them stands for, and the checker reads the one for the
 other. A path is kept to letters, digits, `_`, `-`, `.` and `/`, which
-are all characters of an identifier in the text format of wasm.
+may all be in an identifier in the text format of wasm.
 
 A module used by its URL is known by the URL, less its `.tsugi`, and
 `moduleAt` resolves what it uses in turn against that. `moduleFile` is
@@ -1098,7 +1098,7 @@ into it, from the files of the Unicode Character Database:
 deno task unicode path/to/ucd
 ```
 
-It rewrites `graphemeTable`, for where characters end, and the tables
+It rewrites `graphemeTable`, for where graphemes end, and the tables
 between `// ---- Unicode tables ----` and the end of them: for `\p`,
 script runs and case folding in a RegExp, and for the section
 `// ---- Unicode data ----`, the simple case mappings, the canonical

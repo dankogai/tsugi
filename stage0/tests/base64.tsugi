@@ -17,7 +17,7 @@ let main() {
   say(Bytes(base64: safe) == .some(all))
   say(Bytes(base64: '-_-_') == Bytes(base64: '+/+/'))
   // Not base64: a lone digit at the end, `=` that does not pad to four or
-  // is too many, a character of neither alphabet, and white space.
+  // is too many, a byte of neither alphabet, and white space.
   for bad in ['a', 'aGk==', 'aG=k', 'a===', 'aGk=a', 'Zg=', '!!!!', 'aG k', '=', 'aGk\n'] {
     say(Bytes(base64: bad))
   }

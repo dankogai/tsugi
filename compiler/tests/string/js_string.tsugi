@@ -1,4 +1,4 @@
-// A String crosses to JavaScript and back as the characters it has,
+// A String crosses to JavaScript and back as the graphemes it has,
 // whatever each side makes them of.
 use {
   shout(s:String):String,
@@ -13,7 +13,7 @@ use {
 
 async let main() {
   say(shout("héllo, 世界"))
-  say(`${units("🎉")} units, ${points("🎉")} point, ${"🎉".count} character`)
+  say(`${units("🎉")} units, ${points("🎉")} point, ${"🎉".count} grapheme`)
   say(greet("ダン"))
   say(greet("ダン").count)
   say(await later("あとで"))

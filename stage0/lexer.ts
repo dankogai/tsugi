@@ -56,7 +56,7 @@ const KEYWORDS = [
   "export",
 ];
 
-// Operators are runs of these characters, as Swift has them in ASCII:
+// Operators are runs of these signs, as Swift has them in ASCII:
 // `a +- b` is the one operator `+-`. A run that begins with `.` may hold
 // dots too, as `...` and `..<` do. `?` and `^` are tokens alone, for an
 // optional and a link, and so is `??`.
@@ -649,9 +649,9 @@ export function lex(src: string, file?: string): Tok[] {
       fail(pos, NOT_ASCII(String.fromCodePoint(cp)));
     }
     if (cp > 127) {
-      fail(pos, "unexpected character `" + String.fromCodePoint(cp) + "`");
+      fail(pos, "unexpected `" + String.fromCodePoint(cp) + "`");
     }
-    fail(pos, "unexpected character `" + c + "`");
+    fail(pos, "unexpected `" + c + "`");
   }
   toks.push({ k: "eof", text: "", pos: { line, col, file } });
   return toks;

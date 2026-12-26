@@ -54,7 +54,7 @@ let main() {
   say(c)
   say('a,b,,c'.splitted(separator: ','))
 
-  // A String is put in order as an array of its characters.
+  // A String is put in order as an array of its graphemes.
   let s = String('banana')
   say(String(s.toArray().reversed()))
   say(String(s.toArray().sorted(by: { x, y in x < y })))

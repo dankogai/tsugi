@@ -13,7 +13,7 @@ alone, rule by rule, [grammar.md](grammar.md).
 - Names are made of letters, digits and `_`, and do not start with a
   digit. Letters are Swift's: past ASCII, `café`, `次`, `Δ` and `𝑥` are
   names, and a combining mark may follow a letter. stage0 reads names of
-  ASCII only. Case matters, and the first character decides what a name
+  ASCII only. Case matters, and how it begins decides what a name
   can be:
 
   | Starts with                | Used for                                              |
@@ -21,8 +21,8 @@ alone, rule by rule, [grammar.md](grammar.md).
   | an upper-case letter, of category `Lu` or `Lt` | types, type parameters, traits    |
   | any other letter or `_`    | variables, functions, parameters, fields, choices, modules |
 
-- An operator is a run of the characters `/ = - + ! * % < > & | ~`, and of
-  Swift's operator characters past ASCII, such as `±`, `×` and `→`. The
+- An operator is a run of the signs `/ = - + ! * % < > & | ~`, and of
+  Swift's operator signs past ASCII, such as `±`, `×` and `→`. The
   longest run is one operator, as in Swift: `a+-b` is `a`, `+-` and `b`,
   so a sign after an operator has a space before it, `a + -b`. A run that
   begins with `..` may hold dots too, as `...` and `..<` do. A run of `>`
@@ -1234,12 +1234,12 @@ trait Textable   { let .toText():Text }
 made `Printable` gives `toText()` all the same.
 
 In what an array, a map, a set, a tuple, an optional or a result
-writes, a `Text` or a `Character` is between double quotes and `Bytes`
+writes, a `Text` or a `Grapheme` is between double quotes and `Bytes`
 between single quotes, as a program writes them, with `\`, the quote and
 each control character escaped, and a `Byte` is its number:
 `say(["a b", "c\n"])` writes `["a b", "c\n"]`, `say(('x', 1))` writes
 `('x', 1)`, and `say('ab'.toArray())` writes `[97, 98]`. A `Text`, a
-`Character`, `Bytes` or a `Byte` of its own is written as it is. So is
+`Grapheme`, `Bytes` or a `Byte` of its own is written as it is. So is
 a [`Value`](World.md#value) that holds one, quoted in a collection and
 bare on its own.
 
@@ -2020,6 +2020,20 @@ waited for, not one of `[T]` or `(T):T`. With no such argument, and nothing
 wanted of the call, the literal is what it is alone: `after('a')` is of
 `Bytes`, and `after(Byte('a'))` of `Byte`.
 
+An array, a set, a map or a range written out takes its elements' type from
+the trait that is asked of the parameter: with `total<S:Sequence<U8>>(xs:S)`,
+`total([1, 2])` is given a `[U8]`, `total([1:, 2:])` a `Set<U8>` and
+`total(1 ..< 5)` a `Range<U8>`. So does one that is spread, `let xs:[U8] =
+[...(1 ..< 5)]`, and one that a side of an `if` or a `match` ends in.
+
+What is wanted of a function or a property of something written out, where
+its elements' types say what it gives, says what they are:
+`let xs:[U8] = [1, 2].reversed()` is of `U8`, and so is
+`let n:U8 = [1, 2].first ?? 0`. It reaches through a chain of them,
+`[2, 1].sorted().reversed()`, but not into a closure: in
+`let xs:[U8] = [1, 2].map { $0 + 1 }` the `1` and the `2` are `Int64`, and
+that is an error.
+
 What is wanted of a call of a generic function says what is wanted of its
 arguments. With `make<T>(x:T):[T]`, `let xs:[U8] = make(3)` makes the `3` a
 `U8`, and `let xs:[I64?] = make(n)` puts an `n` of `I64` in `.some(...)`. It is
@@ -2275,17 +2289,17 @@ every sequence, and walk it.
 ```ts
 struct Text { ._bytes:Bytes }
 typealias String = Text
-struct Character { ._bytes:Bytes }
+struct Grapheme { ._bytes:Bytes }
 struct CodePoints { ._bytes:Bytes }
 ```
 
 `String` is `Text` by another name: either is written wherever a type
 is, and a message of the compiler's names the type `Text`.
 
-A `Text` is text as a sequence of characters. It holds UTF-8 that is
+A `Text` is text as a sequence of graphemes. It holds UTF-8 that is
 well formed, always, and is not changed once made; `_bytes` is not for a
 program to touch, and `s.bytes`, `c.bytes` and `s.codepoints.bytes` are
-copies of it. A `Character` is one extended grapheme cluster of
+copies of it. A `Grapheme` is one extended grapheme cluster of
 Unicode Standard Annex #29, by the properties of Unicode 18.0.
 
 A literal is read by the compiler written in tsugi, and not by stage0,
@@ -2309,10 +2323,10 @@ where `"` and a backtick are errors:
 
 | Function                         | Result       | Is                                              |
 | -------------------------------- | ------------ | ----------------------------------------------- |
-| `Text(x)`                        | `Text`       | of a `Textable` `x`, `x.toText()`, which traps for Bytes past ASCII; of a `Sequence<Character>`, the characters joined |
+| `Text(x)`                        | `Text`       | of a `Textable` `x`, `x.toText()`, which traps for Bytes past ASCII; of a `Sequence<Grapheme>`, the graphemes joined |
 | `Text::fromUTF8(utf8)`           | `Text?`      | the Text of those Bytes, `nil` unless they are well-formed UTF-8 |
-| `Text::fromCodePoints(us)`       | `Text?`      | of a `Sequence<U32>`, `nil` if one is a surrogate or past 0x10FFFF |
-| `s.count`                        | `Int64`      | how many characters; counted at each call       |
+| `Text::fromCodePoints(u, v, ...)` | `Text?`     | of any number of `U32`, or of one `Sequence<U32>`; `nil` if one is a surrogate or past 0x10FFFF |
+| `s.count`                        | `Int64`      | how many graphemes; counted at each call        |
 | `s.isEmpty`                      | `Bool`       | whether it has none                             |
 | `s.codepoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count`, and `bytes`, a copy of its UTF-8 |
 | `s.bytes`                        | `Bytes`      | a copy of its UTF-8                             |
@@ -2321,21 +2335,29 @@ where `"` and a backtick are errors:
 | `s.encodeURIComponent()`         | `Text`       | as JavaScript's: letters, digits and `-_.!~*'()` as they are, other bytes of the UTF-8 `%` and two upper-case hex digits |
 | `s.decodeURIComponent()`         | `Text?`      | as JavaScript's: each `%` and two hex digits the byte they are; `nil` if a `%` lacks them or the bytes are not UTF-8 |
 | `s.concat(t)`, `s ++ t`          | `Text`       | `s` and then `t`                                |
-| `s.startsWith(t)` `s.endsWith(t)` `s.includes(t)` | `Bool` | whether the Text `t` is at the start of `s`, at the end, or anywhere, as whole characters |
+| `s.startsWith(t)` `s.endsWith(t)` `s.includes(t)` | `Bool` | whether the Text `t` is at the start of `s`, at the end, or anywhere, as whole graphemes |
 | `s.indexOf(t, from: n)` `s.lastIndexOf(t)` | `Int64?` | the place of the first `t` in `s`, at `n` or later if it is given, and of the last; `nil` if there is none |
-| `s.splitted(separator: t)`       | `[Text]`     | the pieces of `s` between each `t`, as whole characters |
-| `s[n]`                           | `Character`  | the character at place `n`, an `Int64`; counted from the end if it is below zero; traps unless `-s.count <= n < s.count` |
-| `s[r]`                           | `Text`       | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]`, and a `b` below zero, are as for an array |
-| `c.codepoints` `c.bytes`         | as above     | of a `Character`                                |
-| `c.string`                       | `Text`       | the Text of the one `Character`                 |
+| `s.splitted(separator: t)`       | `[Text]`     | the pieces of `s` between each `t`, as whole graphemes |
+| `s[n]`                           | `Grapheme`   | the grapheme at place `n`, an `Int64`; counted from the end if it is below zero; traps unless `-s.count <= n < s.count` |
+| `s[r]`                           | `Text`       | with `r` a `Range<Int64>`, the graphemes at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]`, and a `b` below zero, are as for an array |
+| `c.codepoints` `c.bytes`         | as above     | of a `Grapheme`                                 |
+| `c.string`                       | `Text`       | the Text of the one `Grapheme`                  |
+| `Grapheme("é")`                  | `Grapheme`   | the one that the literal is                     |
 
-- `Text` is a `Sequence<Character>`, and with `Character` is
+- `Text` is a `Sequence<Grapheme>`, and with `Grapheme` is
   `Equatable`, `Comparable`, `Hashable` and `Textable`. Equality and
   order are those of the UTF-8 bytes, which is the order of the code
   points; nothing is normalized. `toText()` is the Text itself.
+- A `Text` literal of one grapheme is a `Grapheme` where one is wanted, and a
+  pattern for one; of any other length it is an error there. A `Grapheme`
+  where a `Text` is wanted, or beside a `Text` in `==`, `<` and the like or in
+  the sides of an `if` or a `match`, is `c.string`. So it is as an argument of
+  a type parameter, if the trait asked of it is one of `Text` and not of
+  `Grapheme`, and where a number is read: `I64(c)`. `c ++ t` is a `Text`, and
+  so is a sequence of graphemes `joined`.
 - `a ++ b` on a value of any type that has a function `concat` is
   `a.concat(b)`.
-- A place is counted in characters from zero, and found by walking
+- A place is counted in graphemes from zero, and found by walking
   from the start of the Text. `s[n]` and `s[r]` are not assigned to.
 
 ### Ranges
@@ -2649,9 +2671,9 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   line.
 - The switches are `i` `m` `s` `x` `xx` `n` and one of `b` (bytes mode)
   and `u` (Unicode mode, the default). Any other is an error.
-- In Unicode mode the unit of matching is a character, a grapheme cluster
+- In Unicode mode the unit of matching is a grapheme, a grapheme cluster
   as `Text` counts them: `.` and `\X` match one, a literal matches only
-  whole characters, and a class tests a character's first code point. In
+  whole graphemes, and a class tests a grapheme's first code point. In
   bytes mode the unit is a byte.
 - `\d`, `\w`, `\s`, `\b` and the POSIX classes are of ASCII, or of
   Unicode after `(*UCP)`; `\p{name}` and `\P{name}` are of Unicode's
@@ -2669,7 +2691,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `(?(1)yes|no)` and its kin choose by a condition: whether a group has
   matched, whether a call is under way, an assertion, or `DEFINE`.
 - `(?^)` turns the switches off, `(?J)` lets groups share a name, `(?xx)`
-  passes over spaces in a class, `(?r)` keeps ASCII and other characters
+  passes over spaces in a class, `(?r)` keeps ASCII and what is past it
   from matching each other in any case, and `(?aD)`, `(?aS)`, `(?aW)`,
   `(?aP)` and `(?aT)` make the escapes and classes of `(*UCP)` ASCII
   again. A lookbehind may be of more than one length, up to 255.
@@ -2688,7 +2710,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   match goes on, fails there, or the search ends.
 - A search that goes back more than 10,000,000 times, or the limit
   `(*LIMIT_MATCH=n)` sets, traps.
-- What a character is, its properties and its folding are of Unicode
+- What a grapheme is, its properties and its folding are of Unicode
   18.0.
 - The functions are `re.test(s)`, `re.exec(s)`, `re.matchAll(s)`,
   `re.replace(s, with: t)`, `re.replaceAll(s, with: t)`,
@@ -2700,7 +2722,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - By the Text, `s.replaced(re, with: t)` and `s.replacedAll(re, with: t)` are
   the first two, and `s.replace` and `s.replaceAll` give a `var` that;
   `s.splitted(re)` is `re.splitted(s)`. A `Text` may stand for `re`: it is
-  found as whole characters, an empty one nowhere, and `t` takes its place as
+  found as whole graphemes, an empty one nowhere, and `t` takes its place as
   it is, with no `$` read.
 
 ### JSON and SION

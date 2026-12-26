@@ -1,0 +1,37 @@
+// What is written out takes its type from what is wanted of it: also
+// where that is a set or a map, a side of an `if`, or what a function or a
+// property of it gives.
+let kind<T>(x:T):Bytes { T.name }
+let count<S:Sequence<U8>>(xs:S):Bytes { kind(xs.toArray()) }
+let pairs<S:Sequence<(Bytes, U8)>>(xs:S):Bytes {
+  kind(xs.toArray())
+}
+say(count([1:, 2:]), count(Set(1, 2)), count(Set(...[1, 2])))
+say(pairs(['a': 1]))
+say(count(if true { [1] } else { [2, 3] }))
+say(count(match 1 { 1 => [2], _ => [3, 4] }))
+say(count([1, 2].reversed()), count((1 ..< 4).toArray()))
+say(count([1, 2].filter { $0 > 1 }), count([1] ++ [2]))
+
+let xs:[U8] = [3, 1, 2].sorted()
+let ys:[U8] = [3, 1, 2].sorted().reversed()
+let zs:[U8]? = [3, 1, 2].reversed()
+say(xs, ys, zs)
+let first:U8? = [3, 1, 2].first
+let least:U8 = [3, 1, 2].first!
+let last:U8 = [3, 1, 2].last ?? 0
+say(first, least, last)
+let joint:Set<U8> = [1:, 2:].union([3:])
+let zipped:[(U8, U16)] = [1, 2].zip([3, 4]).toArray()
+say(joint, zipped)
+let sides:[U8] = if false { [1, 2].reversed() } else { [3, 1].sorted() }
+say(sides, [1, 2].reversed())
+
+// What is written out is worked out once, and in its order.
+var made = 0
+let next():I64 { made += 1; made }
+let some:[I64] = [next(), next()].reversed()
+say(some, made)
+// And it is of its own type where nothing is wanted, or something else is.
+let n:I64 = [1, 2].count
+say(n, kind([1, 2].reversed()))

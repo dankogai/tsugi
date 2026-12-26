@@ -68,12 +68,12 @@ say(s.bytes.count)
 
 A `Text` counts what a reader counts. Code points and UTF-8 are views, asked for by name.
 
-<!-- notes: JavaScript counts UTF-16 code units, Python code points; neither is what a person sees. tsugi's Text answers as Swift's String does: an element is a grapheme cluster, a Character. There is no UTF-16 view at all. And Bytes is a type of its own, in single quotes, so text and bytes never mix by accident. -->
+<!-- notes: JavaScript counts UTF-16 code units, Python code points; neither is what a person sees. tsugi's Text answers as Swift's String does: an element is a grapheme cluster, a Grapheme. There is no UTF-16 view at all. And Bytes is a type of its own, in single quotes, so text and bytes never mix by accident. -->
 
 ---
 
 <!-- layout: peeve -->
-# Peeve: a regex that cuts a character in half
+# Peeve: a regex that cuts a grapheme in half
 
 ```js title="JavaScript"
 "👍🏽!".replace(/./u, "X")
@@ -96,9 +96,9 @@ X!
 true
 ```
 
-A regular expression matches characters as `Text` counts them, never part of one.
+A regular expression matches graphemes as `Text` counts them, never part of one.
 
-<!-- notes: JavaScript's /./u and Python's . match a code point, so a thumb with a skin tone, or an e with an accent written after it, comes apart. In tsugi the unit of matching is a grapheme cluster, the same Character that Text counts: . is a whole character, and /e/ does not match the first half of e with an accent. Bytes mode, /.../b, matches byte by byte when that is what is wanted. -->
+<!-- notes: JavaScript's /./u and Python's . match a code point, so a thumb with a skin tone, or an e with an accent written after it, comes apart. In tsugi the unit of matching is a grapheme cluster, the same Grapheme that Text counts: . is a whole grapheme, and /e/ does not match the first half of e with an accent. Bytes mode, /.../b, matches byte by byte when that is what is wanted. -->
 
 ---
 
@@ -643,7 +643,7 @@ Dialogue.md tells every request in order, in the words it was asked in. design.m
 
 > **[Pablo Picasso](https://www.google.com/search?kgmid=%2Fm%2F060_7&q=picasso+great+artist+steal+meaning+pablo+picasso)**: Good artists copy; great artists steal.
 
-- **Swift**: `let`, `var`, `T?`, `if let`, `$0`, a closure after the call, `&+`, `Character`
+- **Swift**: `let`, `var`, `T?`, `if let`, `$0`, a closure after the call, `&+`, `Grapheme`
 - **OCaml**: unions, a `match` that covers every choice, types inferred
 - **Rust**: `trait`, `Result`, generics compiled for each type
 - **JavaScript**: `push` and `shift`, `${}`, `42n`, `/regexp/`, a map in the order it was set

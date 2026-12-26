@@ -1,2 +1,5 @@
 let total<S:Sequence<I64>>(s:S):I64 { s.reduce(0) { $0 + $1 } }
-let main() { say(total(['a', 'b'])) }
+let main() {
+  let names = ['a', 'b']
+  say(total(names))
+}

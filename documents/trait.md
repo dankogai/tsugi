@@ -1011,7 +1011,7 @@ let main() {
 
 - An array's `[i]` is read and assigned to, so it meets a trait that
   asks for a `get` and one that asks for a `set` too, as that of `Bytes` does.
-  That of a `Text` is only read, and meets a `get`: a `Character`.
+  That of a `Text` is only read, and meets a `get`: a `Grapheme`.
 - A map's `[key]` gives a `V?`, since the key may not be there, and is
   given a `V`: it meets `get ([key:K]):V?` and no `set`. A key is
   `Hashable`, which the extension says: `Dict<K:Hashable, V>`.
@@ -1366,7 +1366,7 @@ library is `Textable`. What each type is of them is this table:
 | `I8` to `U64`, `BigInt`, `Bool`, `Byte` | yes | yes         | yes        | yes         |
 | `Float64`, `Float32`           | yes         | yes          | yes        | yes         |
 | `Complex<F>`                   | yes         |              |            | yes         |
-| `Bytes`, `Text`, `Character`   | yes         | yes          | yes        | yes         |
+| `Bytes`, `Text`, `Grapheme`    | yes         | yes          | yes        | yes         |
 | `Duration`, `Date`, `SION`, `nil` | yes      | yes          | yes        | yes         |
 | an `enum`                      | yes         | yes          | yes        | yes         |
 | a struct or a union            | if its fields are |        | if its fields are | if its fields are |
@@ -1398,7 +1398,7 @@ library is `Textable`. What each type is of them is this table:
   `SION`, and what `lazy` and an iterator give.
 - A [`Collection`](Sequence.md#collection) is a sequence with a `count`
   that gives the element at any place at once. A `Text` is none, as its
-  characters are of many lengths, nor is a walk, `Iterator` or `Lazy`.
+  graphemes are of many lengths, nor is a walk, `Iterator` or `Lazy`.
 - [`Joinable`](Sequence.md#joinable) is what `joined` puts together;
   `Matchable` is what a [`RegExp`](RegExp.md) looks through, and what
   [`fetch`](Promise.md#in-a-javascript-engine---js-and-fetch) is given; and
@@ -1411,7 +1411,7 @@ library is `Textable`. What each type is of them is this table:
   looked for: `BytesPart`, in `Bytes`, is of `Bytes` and a `Byte`, and
   `TextPart`, in a `Text`, of a `Text` and a `RegExp`.
 - A type that is of the gray traits only is in the table and not drawn:
-  `Character`, `Date`, `nil`, `()`, an optional, a `Result`, a tuple, a
+  `Grapheme`, `Date`, `nil`, `()`, an optional, a `Result`, a tuple, a
   `RegExp`, a `GaussianInt<I>`, the [vectors](Vector.md), the enums and
   the errors of the standard library, a link `T^` and an
   [`Any`](Any.md). An `enum` of the program's is of all four as the

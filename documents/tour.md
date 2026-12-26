@@ -343,7 +343,7 @@ rather than run.
 
 ## Loops
 
-`for` takes the items of an array or the characters of a `Text` one at a time,
+`for` takes the items of an array or the graphemes of a `Text` one at a time,
 or the integers of a [range](Range.md): `a ..< b` stops before `b`, and
 `a ... b` includes it. A range is a value too, and as an index it takes a
 slice, `xs[1 ..< 3]`. `for` takes the elements of a map, a set or any other
@@ -1770,7 +1770,7 @@ piece at a time, and `eprint` is the same to standard error.
 likes.
 
 ```ts
-let digit(c:Character):Result<I64, Text> {
+let digit(c:Grapheme):Result<I64, Text> {
   match I64::parse(c.bytes) {
     .some(n) => .ok(n),
     nil => .err(`not a digit: ${c}`),
@@ -1863,7 +1863,7 @@ its statements, and in what its variables are made of, a module's too.
 
 ## Text
 
-Between double quotes is a `Text`: characters, as a reader counts them,
+Between double quotes is a `Text`: graphemes, as a reader counts them,
 whatever they are made of. A template, between backticks, is a `Text` too,
 with the text of a value where `${value}` is.
 
@@ -1888,8 +1888,8 @@ let main() {
 5: NAÏVE 👨‍👩‍👧!
 ```
 
-A place is counted in characters, and what is searched for is whole
-characters: the family is one, so no woman is found in it.
+A place is counted in graphemes, and what is searched for is whole
+graphemes: the family is one, so no woman is found in it.
 [Text.md](Text.md) has the rest, and [RegExp.md](RegExp.md) the patterns.
 
 A handful of functions take a `Text` apart and put it together:

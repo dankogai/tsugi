@@ -1,4 +1,4 @@
-// Operators may be of Swift's operator characters past ASCII.
+// Operators may be of Swift's operator signs past ASCII.
 precedencegroup ExponentPrecedence {
   higherThan: MultiplicationPrecedence
   associativity: right

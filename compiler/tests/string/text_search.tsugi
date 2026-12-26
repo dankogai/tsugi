@@ -1,5 +1,5 @@
 // `startsWith`, `endsWith`, `includes`, `indexOf`, `lastIndexOf` and
-// `splitted` of a Text: whole characters, and places counted in them.
+// `splitted` of a Text: whole graphemes, and places counted in them.
 let main() {
   let s = "a→b→c, café"
   say("0: ", s.startsWith("a→"), ' ', s.startsWith("b"), ' ', s.startsWith(""))
@@ -14,13 +14,13 @@ let main() {
   say("7: ", "".indexOf(""), ' ', "".lastIndexOf(""))
   say("8: ", "".includes("a"), ' ', "a".startsWith("ab"))
   say("8: ", "b".endsWith("ab"))
-  // An `é` that is an `e` and an accent is one character: no `e` is in it,
+  // An `é` that is an `e` and an accent is one grapheme: no `e` is in it,
   // and no accent either. Nor is it the `é` that is one code point.
   let e = "cafe\u{301} e"
   say("9: ", e.indexOf("e"), ' ', e.includes("\u{301}"), ' ', e.includes("é"))
   say("10: ", e.startsWith("cafe"), ' ', e.startsWith("cafe\u{301}"))
   say("11: ", e.indexOf(" "), ' ', e.splitted("e"), ' ', e.lastIndexOf("e"))
-  // A family is one character, though a man and a woman are in its bytes.
+  // A family is one grapheme, though a man and a woman are in its bytes.
   let family = "👨‍👩‍👧 👩"
   say("12: ", family.count, ' ', family.indexOf("👩"))
   say("12: ", family.endsWith("👧 👩"))

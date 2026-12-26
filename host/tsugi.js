@@ -277,7 +277,7 @@ export function jsValue(memory, about = {}) {
     part: (at, n) => {
       parts.push(new Uint8Array(memory().buffer, at, n).slice());
     },
-    // A byte order mark is a character like any other.
+    // A byte order mark is a code point like any other.
     string: () =>
       new TextDecoder("utf-8", { ignoreBOM: true }).decode(gathered()),
     bytes: gathered,
@@ -426,7 +426,7 @@ function jsPromise(memory, call, count, fail, ask) {
     return all;
   };
   // A method, and a header's name and value, are sent as the bytes they
-  // are: a character for each.
+  // are: a UTF-16 unit for each.
   const bytewise = (/** @type {Uint8Array} */ bytes) =>
     Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
   // What `fetchSet` has for the next `fetch`, and the name of the header

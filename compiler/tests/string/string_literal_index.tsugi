@@ -1,4 +1,4 @@
-// `s[n]` and `s[a ..< b]` on String literals: places are characters.
+// `s[n]` and `s[a ..< b]` on String literals: places are graphemes.
 
 let main() {
   let s = "naïve 👨‍👩‍👧 café 次"
@@ -16,7 +16,7 @@ let main() {
   say("🇯🇵🇺🇸"[1])
   say("日本語"[1...2])
   let word = 0..<5
-  say(`${s[word]} has ${s[word].count} characters, the last ${s[4]}`)
+  say(`${s[word]} has ${s[word].count} graphemes, the last ${s[4]}`)
   var out = ""
   for i in 0..<5 { out = s[i].string ++ out }
   say(out)

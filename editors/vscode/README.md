@@ -30,7 +30,7 @@ errors.
   `infix operator`.
 - Calls, `.name` and `::name`, labels and parameters, `name: value`,
   the parameters of a closure, `{ x in ... }`, and `$0`.
-- Operators, each run of operator characters as one: `&+`, `&<<`, `..<`,
+- Operators, each run of operator signs as one: `&+`, `&<<`, `..<`,
   `...`, `=>`, `??`, `^`, and those a program declares, `±` among them.
 - The functions every program has: `say`, `print`, `readFile`, `sqrt` and
   the rest.
@@ -66,7 +66,7 @@ code --install-extension tsugi-0.6.2.vsix
 
 `syntaxes/tsugi.tmLanguage.json` follows the lexer, `stage0/lexer.ts`
 and `compiler/lexer.tsugi`: when the lexer changes its keywords, literals
-or operator characters, change the grammar with it. It is not written by
+or operator signs, change the grammar with it. It is not written by
 hand but by `grammar.ts`, which has a name for each piece the patterns
 share, so change that and write the grammar anew:
 

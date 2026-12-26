@@ -55,8 +55,8 @@ golden tests there. What is left before stage0 can go:
   extension for one instance of a generic type, `[Bytes]`, as there is for
   `[Byte]`.
 - Trait values, where the extension is chosen at run time.
-- More of `Text`: a literal for a `Character`, and a way of keeping where a
-  character is, so that `s[n]` need not walk.
+- More of `Text`: a way of keeping where a grapheme is, so that `s[n]` need
+  not walk.
 - A struct's pattern for what a link leads to.
 - An `await` in the guard of an arm, `n if await f(n) => ...`.
 - A `BigInt` as the end of a range, `1n...9n`, as a value and in a pattern.
@@ -75,7 +75,7 @@ golden tests there. What is left before stage0 can go:
   `%` in it, and a `fetch` for the Worlds of evaluated code.
 - More for files beside `makeDirectory`: listing a directory, removing a
   file, and asking what a path is.
-- A path from `/` in `use`, and a path with other characters in it.
+- A path from `/` in `use`, and a path with anything else in it.
 
 ## Promise
 

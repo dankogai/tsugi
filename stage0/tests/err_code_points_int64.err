@@ -1,0 +1,1 @@
+err_code_points_int64.tsugi:3:28: error: argument 1 of `Text::fromCodePoints` must be UInt32, found Int64

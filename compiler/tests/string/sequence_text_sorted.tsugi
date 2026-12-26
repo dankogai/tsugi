@@ -1,5 +1,5 @@
-// The characters of a `Text` in order, which are an array: a Text is not
-// one. Its least and greatest are characters.
+// The graphemes of a `Text` in order, which are an array: a Text is not
+// one. Its least and greatest are graphemes.
 let main() {
   let t = "naïve"
   var cs = t.toArray()

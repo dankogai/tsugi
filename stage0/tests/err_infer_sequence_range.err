@@ -1,0 +1,1 @@
+err_infer_sequence_range.tsugi:2:30: error: integer literal is out of range for UInt8

@@ -1,17 +1,17 @@
-// String: text as characters, each a grapheme cluster. This file is read
+// String: text as graphemes, each a grapheme cluster. This file is read
 // by stage0 too, which has no String literal, so every String here is
 // made of Bytes, `String('...')`, with what is not ASCII written out.
 
 let show(s:String) {
   say(s)
   let parts = s.map { $0.codepoints.count.toText().bytes }
-  say('  ' ++ s.count.toText().bytes ++ ' characters, ' ++
+  say('  ' ++ s.count.toText().bytes ++ ' graphemes, ' ++
     s.codepoints.count.toText().bytes ++ ' code points, ' ++
     s.bytes.count.toText().bytes ++ ' bytes: ' ++ parts.joined(separator: ' '))
 }
 
 let main() {
-  // ASCII: every byte a character, but CR LF, which is one.
+  // ASCII: every byte a grapheme, but CR LF, which is one.
   show(String('hello'))
   show(String(''))
   say(String('a\r\nb\n\rc').map { $0.bytes.count })
@@ -22,7 +22,7 @@ let main() {
   show(utf8('\xe6\xac\xa1'))
   show(utf8('\xf0\x9f\x98\x80'))
 
-  // Several code points that are one character: a letter and an accent,
+  // Several code points that are one grapheme: a letter and an accent,
   // a family joined by ZWJ, a skin tone, flags two by two, Hangul jamo,
   // a keycap, and a conjunct of Devanagari.
   show(utf8('e\xcc\x81'))
@@ -56,7 +56,7 @@ let main() {
   say(bytes(mine).escaped())
   say(cafe)
 
-  // A character.
+  // A grapheme.
   if let last = cafe[3...].first {
     say(last)
     say(last.codepoints)
@@ -67,7 +67,7 @@ let main() {
   let accent = utf8('e\xcc\x81')
   if let pair = cafe.zip(accent).first { say(pair.0 < pair.1) }
 
-  // Making one: of anything printable, of characters, of UTF-8, of code
+  // Making one: of anything printable, of graphemes, of UTF-8, of code
   // points. What is not UTF-8 is nothing.
   say(String(42))
   say(String([1.5, 2.5]))

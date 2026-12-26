@@ -1,0 +1,2 @@
+let c = "abc"[0]
+match c { "a" => say(1), "" => say(2), _ => say(3) }

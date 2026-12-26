@@ -1,0 +1,32 @@
+// A Text literal of one grapheme is a Grapheme where one is wanted.
+let s = "abé"
+let g:Grapheme = "é"
+let maybe:Grapheme? = "a"
+var c = Grapheme("x")
+c = "y"
+say(g, maybe, c, typenameOf(g), typenameOf("é"))
+say(s[0] == "a", "a" == s[0], s[2] == g, s[1] != "a", s[1] < "c")
+// Beside one of any other length it is a Text, as it always was.
+say(s[0] == "ab", s[0] == "")
+
+let vowel(c:Grapheme):Bool { "aeiou".includes(c) }
+let kind(c:Grapheme):I64 { match c { "a" | "b" => 1, "é" => 2, _ => 3 } }
+say(vowel("a"), vowel("b"), s.map { kind($0) }, kind("z"))
+match s.first { .some("a") => say("an a"), _ => say("none") }
+
+let counts:[Grapheme:I64] = ["a": 1, "b": 2]
+say(counts["a"], counts.has("c"), counts)
+let gs:[Grapheme] = ["c", "a"].sorted()
+say(gs, gs.includes("a"), gs == ["a", "c"], gs ++ ["d"], Set(...gs).has("c"))
+struct Key { .on:Grapheme = "k", .n:I64 }
+say(Key(n: 1), Key(on: "q", n: 2))
+let same<T:Equatable>(a:T, b:T):Bool { a == b }
+say(same("a", s[0]), same(s[0], "b"))
+
+// And where a Text is wanted a Grapheme is one, also beside a literal.
+let yes = true
+let one:Text = yes ? s[0] : "none"
+say(one, yes ? "none" : s[0], [s[0], "b"], ["none", s[0]])
+say("x" ++ s[2] ++ "y", s[2] ++ "!", s[0].string.count)
+say("a-b-c".splitted("-"[0]), "a-b".replacedAll("-"[0], with: "+"[0]))
+for c in "a1b2" { if c == "1" || c == "2" { say(I64(c)) } }

@@ -1,0 +1,1 @@
+err_variadic_after_spread.tsugi:4:22: error: argument 4 of `all` must be Int64, found Bytes

@@ -1,1 +1,0 @@
-err_type_alone_character.tsugi:1:22: error: `Character` is a type, not a value: `text[0]` is one

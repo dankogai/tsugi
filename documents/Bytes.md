@@ -36,7 +36,7 @@ let main() {
 6: tab	here, quote ", byte A
 ```
 
-- `s.count` is the number of bytes, not of characters: `'\xe6\xac\xa1'` is three.
+- `s.count` is the number of bytes, not of graphemes: `'\xe6\xac\xa1'` is three.
 - `s[i]` is the `Byte` at `i`, counted from zero, and `s[-1]` the last:
   an index below 0 counts from the end, as of an
   [array](Array.md).
@@ -63,7 +63,7 @@ let main() {
 ## Byte
 
 A `Byte` is one element of a `Bytes`. It is not a number: it prints as
-the character it stands for, and there is no arithmetic on it. Its
+the ASCII it stands for, and there is no arithmetic on it. Its
 number is `b.u8`, a [`U8`](Integers.md#other-sizes), and `n.byte` is the
 byte of a `U8`. It is written as a literal of one byte, `'a'`, where a
 `Byte` is wanted.
@@ -154,7 +154,7 @@ let main() {
   `same('t', b)` with `b` a `Byte` compares two Bytes. See the
   [reference](reference.md#type-inference).
 - One byte it must be: `let b:Byte = 'ab'` is an error, and so are `''`
-  and a character past ASCII written as itself, which is more than one
+  and what is past ASCII written as itself, which is more than one
   byte.
 - It is a pattern too: `match b { 'a' => ..., '\n' => ..., _ => ... }`.
   On a `Byte` it is that `Byte`, and on a `Bytes` the
@@ -233,7 +233,7 @@ roses are red
 
 These functions work on bytes: nothing here knows about UTF-8 or about
 upper and lower case. A [`RegExp`](RegExp.md) matches `Bytes` too, as
-characters of UTF-8 or, with `/.../b`, as bytes.
+graphemes in UTF-8 or, with `/.../b`, as bytes.
 
 | Function                 | Result    | Does                                            |
 | ------------------------ | --------- | ----------------------------------------------- |
@@ -387,11 +387,11 @@ let main() {
 - `bs.toBase64(urlsafe: false, padding: false)` is `bs` in base64. With
   `urlsafe: true` it uses `-` and `_` for `+` and `/`, as URLs and file
   names want; with `padding: true` it ends in the `=` that make it a
-  multiple of four characters.
+  multiple of four bytes.
 - `Bytes(base64: s)`, the same as `Bytes::fromBase64(s)`, is the Bytes
   that `s` is the base64 of, as a `Bytes?`. It reads either alphabet,
   with the `=` at the end or without. Anything else gives `nil`: a
-  character of neither alphabet, white space and line ends among them,
+  byte of neither alphabet, white space and line ends among them,
   `=` anywhere but at the end, the wrong number of them, or a lone digit
   left over at the end.
 
@@ -419,7 +419,7 @@ let main() {
   lower case unless `uppercase: true`.
 - `Bytes(hex: s)`, the same as `Bytes::fromHex(s)`, is the Bytes that `s`
   is the hex of, as a `Bytes?`, its digits in either case. Anything else
-  gives `nil`: an odd number of digits, a character that is not a hex
+  gives `nil`: an odd number of digits, a byte that is not a hex
   digit, white space among them, and a `0x` in front.
 
 ## Percent-encoding

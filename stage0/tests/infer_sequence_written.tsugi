@@ -1,0 +1,25 @@
+// An array or a range written out takes its elements' type from the bound
+// of a type parameter.
+let total<S:Sequence<U8>>(xs:S):U8 { xs.reduce(U8(0)) { $0 + $1 } }
+let size<C:Collection<U16>>(xs:C):I64 { xs.count }
+let nested<S:Sequence<[U8]>>(xs:S):I64 { xs.toArray().count }
+let maybe<S:Sequence<I64?>>(xs:S):[I64?] { xs.toArray() }
+let applied<S:Sequence<(U8):U8>>(xs:S):[U8] { xs.toArray().map { $0(1) } }
+let open<T, S:Sequence<T>>(xs:S):[T] { xs.toArray() }
+let many(xs:U8...):I64 { xs.count }
+
+struct P { .n:I64 }
+extend P { let .of<S:Sequence<U8>>(xs:S):U8 { total(xs) } }
+
+let main() {
+  say(total([1, 2, 3]), ' ', total(1 ..< 5), ' ', total(1 ... 5))
+  say(size([1, 2]), ' ', size([]), ' ', size(0 ..< 300))
+  say(total([...[1, 2], 3]), ' ', nested([[1], [], [2, 3]]))
+  say(maybe([1, nil]), ' ', applied([{ $0 + 1 }, { $0 * 9 }]))
+  // With nothing asked of the elements they are what they are alone.
+  say(open([1, 2]), ' ', open(1 ..< 3), ' ', open(['a']))
+  say(P(1).of([1, 2]), ' ', P(1).of(xs: 3 ... 4))
+  // A range that is spread.
+  let xs:[I8] = [...(-2 ... -1), 0]
+  say(xs, ' ', many(...(1 ..< 5)), ' ', [...(1 ..< 3)])
+}

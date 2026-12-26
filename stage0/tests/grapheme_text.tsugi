@@ -1,0 +1,42 @@
+// Where a Text is wanted, a Grapheme is the Text of it.
+let kind<T>(x:T):Bytes { T.name }
+let abc = Text('abc')
+let a = abc[0]
+let bang(t:Text):Text { t ++ Text('!') }
+let same(t:Text?):Text { t ?? Text('none') }
+let first(t:Text):Text { t.first! }
+let given = { (c:Grapheme):Text in c }
+say(bang(a), same(a), first(abc), given(a))
+var t:Text = a
+t ++= abc[2]
+say(t, a ++ a, a ++ t, t ++ a, kind(a ++ a))
+let ts:[Text] = [a, t]
+let many:[Text] = abc.map { $0 }
+say(ts, many, [t, a])
+
+// The two beside each other are told apart as Texts.
+let one = Text('a')
+say(a == one, one == a, a != t, t < a, a < t, a == abc[0], a == abc[1])
+let yes = true
+say(kind(yes ? a : t), kind(yes ? t : a), yes ? a : t)
+say(kind(match 1 { 1 => a, 2 => a, _ => t }))
+
+struct Pair { .t:Text, .u:Text }
+var p = Pair(t: a, u: t)
+p.t = abc[1]
+p.u ++= a
+say(p)
+let counts = [one: 1]
+say(counts[a], abc.includes(a), abc.indexOf(abc[2]), abc.startsWith(a))
+say(abc.splitted(abc[1]), abc.replaced(a, with: abc[2]), /a/.test(a))
+say(Text('xyx').replacedAll(Text('x')[0], with: Text('-')))
+
+// `graphemes` are Graphemes, and joined they are a Text.
+let gs = abc.graphemes
+say(kind(gs), gs == abc.toArray(), gs.joined(separator: Text('-')))
+say(gs.reversed().joined(separator: a), kind(gs.joined(separator: a)))
+
+// A number is read from one.
+let seven = Text('7')[0]
+say(I64(seven), U8(seven), F64(seven), BigInt(seven))
+say(I64::parse(seven), I64::parse(a, radix: 16), I64::parse(a))

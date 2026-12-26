@@ -5,6 +5,37 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- `Text::fromCodePoints(0x6b21, 0x1f600)`, of any number of code points, and
+  a number written out there needs no `U32(...)`. One sequence of them is
+  still taken: `Text::fromCodePoints(s.codepoints)`.
+- An array, a set, a map or a range written out takes its elements' type from
+  what is asked of a type parameter: with `f<S:Sequence<U8>>(xs:S)`,
+  `f([1, 2])`, `f([1:, 2:])` and `f(1 ..< 5)`, which were errors. So does one
+  that is spread, `let xs:[U8] = [...(1 ..< 5)]`.
+- And from what is wanted of a function or a property of it:
+  `let xs:[U8] = [1, 2].reversed()`, `let n:U8 = [1, 2].first ?? 0`.
+- A `Text` literal of one grapheme is a `Grapheme` where one is wanted:
+  `s[0] == "a"`, `match c { "a" => ... }`, `counts["a"]`. `Grapheme("a")` is
+  one anywhere.
+- A `Grapheme` where a `Text` is wanted is the `Text` of it: `"x" ++ c`,
+  `t ++= c`, `s.includes(c)`, `I64(c)`, which all needed `c.string`.
+
+### Changed
+
+- `Character` is `Grapheme` now, the type of an element of a `Text`. A program
+  that writes `Character` has to be changed, and an error says so. The
+  documents and the messages say grapheme, code point or byte, whichever is
+  meant.
+- `s.graphemes` is a `[Grapheme]`, and was a `[Text]`. Where an array of Texts
+  is needed, it is `s.graphemes.map { $0.string }`.
+- What is wrong with an argument of a variadic parameter is said of that
+  argument, "argument 2 of `f` must be ...", and not of an "array element"
+  that nobody wrote.
+
 ## 0.6.2, 2026-12-26
 
 ### Added

@@ -1,1 +1,0 @@
-err_constructor_hidden_character.tsugi:1:22: error: `Character` has no constructor: `text[0]` is one

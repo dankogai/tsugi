@@ -1,1 +1,1 @@
-err_adopt_index_text.tsugi:2:1: error: `Text` has a `[i]` that is not `set ([Int64])=value:Character`, which `Cells` asks for
+err_adopt_index_text.tsugi:2:1: error: `Text` has a `[i]` that is not `set ([Int64])=value:Grapheme`, which `Cells` asks for

@@ -13,7 +13,7 @@ let rx(p:Bytes, sw:Bytes):RegExp? {
   }
 }
 
-// Which of the characters of `s` match `p`, as `1` and `0`.
+// Which of the graphemes of `s` match `p`, as `1` and `0`.
 let which(p:Bytes, s:Bytes) {
   if let re = rx('^' ++ p ++ '$', '') {
     var out:[Bytes] = []

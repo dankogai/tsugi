@@ -117,13 +117,13 @@ error: `(?Q` is not a kind of group
 error: unknown switch `q`
 error: `u` cannot be switched inside a pattern
 error: `[:nope:]` is not a class
-error: a range in a class must end in a character
+error: a range in a class must end in a code point
 error: a code point is at most `\x{10ffff}`
 error: in bytes mode, a byte is at most `\xff`
-error: a surrogate is not a character
+error: no text has a surrogate in it
 error: a relative reference goes back past the first group
 error: unknown switch `q`
 error: the switches `b` and `u` cannot both be on
 error: `(?#` is not closed
-error: `\c` needs a character after it
+error: `\c` needs printable ASCII after it
 error: `\X` is not an escape in a class

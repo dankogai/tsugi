@@ -1,0 +1,2 @@
+let first(c:Character):I64 { 1 }
+let main() {}

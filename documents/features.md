@@ -50,7 +50,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `Complex<F64>::atanh(z)`, `conj(z)`) and Annex G's infinities and
   signed zeros; it prints as `(1.0+2.0.i)`. `GaussianInt<I>` has integer
   parts, `3 + 4.i`, and a `/` that rounds to the nearest, with `%`
-- `Byte`, one element of a `Bytes`: it prints as its character, `b.u8` is
+- `Byte`, one element of a `Bytes`: it prints as its ASCII, `b.u8` is
   its number as a `U8`, and `n.byte` the byte of a `U8`
 - `+ - * /`, `%`, comparisons and `==` on both (`x % y` of floats is C's
   `fmod`, exact and with the sign of `x`, as that of integers), and on
@@ -145,16 +145,18 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `'''bytes'''` over several lines. Only printable ASCII is written as it
   is; anything else is an escape, `\t` or `\xNN`, so `次` is
   `'\xe6\xac\xa1'`
-- `Text`, which `String` is another name of: text as characters, each
+- `Text`, which `String` is another name of: text as graphemes, each
   a grapheme cluster as in Swift:
   `"次"`, `"""` over several lines, and a template between
   backticks, `` `n is ${n}` ``, where `${value}` is the text of a value.
   `s.codepoints` and `s.bytes` are its other two views. `s[n]` is the
-  character at place `n` and `s[m ..< n]` the Text of a
-  [range](Range.md) of places, counted in characters. `s.startsWith(t)`,
+  grapheme at place `n` and `s[m ..< n]` the Text of a
+  [range](Range.md) of places, counted in graphemes. `s.startsWith(t)`,
   `s.endsWith(t)`, `s.includes(t)`, `s.indexOf(t, from: n)`,
-  `s.lastIndexOf(t)` and `s.splitted(separator: t)` find whole characters,
-  never a part of one. stage0 has the type but reads no literal of it
+  `s.lastIndexOf(t)` and `s.splitted(separator: t)` find whole graphemes,
+  never a part of one. A literal of one grapheme is a `Grapheme` where one is
+  wanted, `s[0] == "次"`, and a `Grapheme` is a `Text` where that is wanted.
+  stage0 has the type but reads no literal of it
 - the Unicode Character Database, as Python's `unicodedata` has it:
   `s.normalized()` (`form: .nfc`, `.nfd`, `.nfkc` or `.nfkd`); `s.uppered()`,
   `s.lowered()` and `s.folded()` by the full case mappings, `ß` to `SS` and a
@@ -584,7 +586,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   of any length as one, for `Bytes`: `match b { 'GIF89a' => ..., _ => ... }`
 - `RegExp`, regular expressions in PCRE's syntax with an engine of its
   own: `/(\w+)@(\w+)/i` is checked when compiled, `RegExp(s, "i")` at run
-  time. They match `Text` or `Bytes`, a character at a time (`.` is a
+  time. They match `Text` or `Bytes`, a grapheme at a time (`.` is a
   whole grapheme) or, with `/.../b`, a byte at a time; lazy and possessive
   repeats, atomic and named groups, back references, lookahead and
   lookbehind (of more than one length too), Unicode properties

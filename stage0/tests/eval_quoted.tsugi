@@ -1,4 +1,4 @@
-// What a World gives back, in a collection: a Text, Bytes or a Character
+// What a World gives back, in a collection: a Text, Bytes or a Grapheme
 // it holds is quoted there, as one of the program's own is, and is written
 // bare on its own.
 let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }

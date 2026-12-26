@@ -15,7 +15,7 @@ a program declares, and how types are written.
 | `Float64`, `Float32`     | a floating-point number              | [FloatingPoint.md](FloatingPoint.md) |
 | `VI8x16` to `VF64x2`     | numbers side by side in 128 bits     | [Vector.md](Vector.md)               |
 | `Bool`                   | `true` or `false`                    | [Bool.md](Bool.md)                   |
-| `Text`, or `String`      | text, as characters                  | [Text.md](Text.md)                   |
+| `Text`, or `String`      | text, as graphemes                   | [Text.md](Text.md)                   |
 | `Bytes`                  | a sequence of bytes                  | [Bytes.md](Bytes.md)                 |
 | `[T]`, or `Array<T>`     | values of `T` in a row               | [Array.md](Array.md)                 |
 | `[K:V]`, or `Dict<K, V>` | a `V` for each key `K`               | [Dict.md](Dict.md)                     |

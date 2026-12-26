@@ -92,7 +92,7 @@ const isWord = (c: number) =>
   isDigit(c) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95;
 const show = (c: number) => String.fromCodePoint(c);
 
-// Characters, as core.tsugi's `graphemeEnd` makes them; Intl.Segmenter
+// Graphemes, as core.tsugi's `graphemeEnd` makes them; Intl.Segmenter
 // does the same work.
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -299,7 +299,7 @@ export function checkRegExp(
   const text = (from: number, to: number) =>
     String.fromCodePoint(...cps.slice(from, to));
 
-  // The units of literal code points: characters, or bytes.
+  // The units of literal code points: graphemes, or bytes.
   const units = (pending: number[]): Node[] => {
     if (error !== undefined) return [];
     if (bytesMode) return pending.map(() => ({ k: "unit" }));
@@ -381,7 +381,7 @@ export function checkRegExp(
       failed("in bytes mode, a byte is at most `\\xff`");
     } else if (n > 0x10ffff) failed("a code point is at most `\\x{10ffff}`");
     else if (!bytesMode && n >= 0xd800 && n <= 0xdfff) {
-      failed("a surrogate is not a character");
+      failed("no text has a surrogate in it");
     }
   };
 
@@ -454,7 +454,7 @@ export function checkRegExp(
     if (c === 99) {
       const x = peek(0);
       if (x < 32 || x > 126) {
-        failed("`\\c` needs a character after it");
+        failed("`\\c` needs printable ASCII after it");
         return 0;
       }
       i++;
@@ -751,7 +751,7 @@ export function checkRegExp(
         }
         if (error !== undefined) return { k: "seq", xs: [] };
         if (hi < 0) {
-          failed("a range in a class must end in a character");
+          failed("a range in a class must end in a code point");
           return { k: "seq", xs: [] };
         }
         if (hi < lo) {

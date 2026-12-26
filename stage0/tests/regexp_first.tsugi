@@ -36,13 +36,13 @@ let main() {
   // In any case.
   all('KA', 'i', 'ka Ka kA KA')
   all('[K]a', 'i', 'ka Ka')
-  // Past ASCII: a set, a literal, and text read by its characters.
+  // Past ASCII: a set, a literal, and text read by its graphemes.
   all('[\xce\xb1-\xcf\x89]+', '', 'abc \xce\xb1\xce\xb2 \xce\xb4')
   all('\xc3\xa9', '', 'caf\xc3\xa9 \xc3\xa9')
   all('e\xcc\x81', '', 'cafe\xcc\x81 e')
   all('o', '', 'a\r\no\r\nob')
   all('\\R', '', 'a\r\nb\nc')
-  // Bytes, not characters.
+  // Bytes, not graphemes.
   all('\xc3\xa9', 'b', 'caf\xc3\xa9 \xc3\xa9')
   all('[\\x80-\\xff]', 'b', 'a\xc3\xa9')
   // Where it ends, and at the end.

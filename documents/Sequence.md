@@ -163,9 +163,9 @@ value that is not used is an error:
 
 - Of `Bytes`, a `[Byte]`, they give `Bytes`. A `Text` is no array, and has
   none of these but `sliced` and `slice`, `min`, `max` and `splitted`:
-  `Text(s.toArray().sorted())` is one of its characters in order.
+  `Text(s.toArray().sorted())` is one of its graphemes in order.
 - `sorted()`, `sort()`, `min` and `max` are of a sequence whose
-  elements are `Comparable`, as numbers, characters, `Bytes`, `Text`s
+  elements are `Comparable`, as numbers, graphemes, `Bytes`, `Text`s
   and arrays of them are, and go by `<`. `sorted(by:)`, `sort(by:)`,
   `min(by:)` and `max(by:)` are of any.
 - `min` and `max` are the first of the least or the greatest where more
@@ -290,7 +290,7 @@ let main() {
 
 ## The standard sequences
 
-A [`Text`](Text.md) is one too, of its characters, and its
+A [`Text`](Text.md) is one too, of its graphemes, and its
 `codepoints` another, of `U32`.
 
 | Type        | Its elements                                              |
@@ -354,7 +354,7 @@ let main() {
 
 - An array, `Bytes`, a map, a set, a range, a stride of one and the `bits` of
   an integer are Collections. What `iterator()` and `lazy` give are not, as
-  they are walks, nor is a `Text`, whose characters are of many lengths: its
+  they are walks, nor is a `Text`, whose graphemes are of many lengths: its
   `s[n]` walks.
 - The places of a map are those its keys were first set in, and its `m[k]` is
   still by the key. After keys have been [removed](Dict.md), `at` passes over

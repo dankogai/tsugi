@@ -1,0 +1,1 @@
+err_infer_sequence_element.tsugi:2:28: error: array element must be UInt8, found Bytes

@@ -1,0 +1,4 @@
+// What a variadic parameter takes is named as the argument it is.
+let all(n:I64, xs:I64...):I64 { n + xs.count }
+let ys = [I64(1)]
+say(all(1, 2, ...ys, 'a'))

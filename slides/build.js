@@ -44,7 +44,7 @@ const SYNTAX = {
 const PANEL = "20242E";
 const W = 13.333, H = 7.5, MX = 0.6, TOP = 1.5, BOTTOM = 6.95;
 
-// How many columns a line takes in a fixed-width font: a wide character
+// How many columns a line takes in a fixed-width font: a wide code point
 // two, and a mark that joins the one before it none.
 const columns = (s) =>
   [...s].reduce((n, c) => {

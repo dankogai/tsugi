@@ -143,7 +143,7 @@ let main() {
   as its name with its fields and their labels, `Point(x: 1, y: 2)`,
   as it is made in full. A [`BigInt`](BigInt.md) is
   a `.record` of `core.BigInt`, and shows as its number. One that holds
-  a `Text`, `Bytes` or a `Character` is quoted in a collection, as they
+  a `Text`, `Bytes` or a `Grapheme` is quoted in a collection, as they
   are: `ok("a b")` and `["a b"]`, where on its own it is `a b`.
 - It is `Equatable`, element by element and field by field; a function is
   equal only to itself.

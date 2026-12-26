@@ -48,8 +48,8 @@ extend Ring:Indexed<I64> {
   get ([i:I64]):I64 { .items[i % .items.count] }
 }
 
-// A Text gives a Character, and a Text for a range.
-extend Text:Indexed<Character> {}
+// A Text gives a Grapheme, and a Text for a range.
+extend Text:Indexed<Grapheme> {}
 extend Text:Sliced {}
 
 let main() {

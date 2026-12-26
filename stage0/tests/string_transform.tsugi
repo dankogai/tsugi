@@ -42,7 +42,7 @@ let main() {
   say(String('abc').paddedEnd(7, with: String('-=')))
   say(String('abc').paddedEnd(2))
   say(String('7').paddedStart(3, with: String('0')))
-  // Counted in characters: an e with an accent is one.
+  // Counted in graphemes: an e with an accent is one.
   say(text([0x65, 0x301]).paddedEnd(3, with: String('.')).codepoints)
 
   say(String('ab').repeated(3))

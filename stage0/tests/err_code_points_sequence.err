@@ -1,0 +1,1 @@
+err_code_points_sequence.tsugi:2:26: error: argument 1 of `Text::fromCodePoints` must be UInt32, or a sequence of them, found [Int64]

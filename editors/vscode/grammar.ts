@@ -10,7 +10,7 @@ const UP = r`[\p{Lu}\p{Lt}]`;
 const LOWER = `(?!${UP})[\\p{L}_]${IC}*`;
 const UPPER = `${UP}${IC}*`;
 
-// Operator characters: ASCII, then Swift's past ASCII (lexer.tsugi's
+// Operator signs: ASCII, then Swift's past ASCII (lexer.tsugi's
 // operatorHeads and operatorMarks, without the marks past the basic plane).
 const heads = [
   0xa1,
@@ -113,7 +113,7 @@ const KW_ALL = KW_OPENS + "|self|true|false|nil";
 const RX_REST = r`(?=(?:[^/\\\[\n]|\\.|\[\^?\]?(?:[^\]\\\n]|\\.)*\])+/)`;
 
 const BUILTIN_TYPES =
-  "Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|I8|I16|I32|I64|U8|U16|U32|U64|Float32|Float64|F32|F64|VI8x16|VI16x8|VI32x4|VI64x2|VF32x4|VF64x2|BigInt|Byte|Bytes|Bool|Nil|Unit|Text|String|Character|Array|Dict|Dictionary|Map|Hash|Option|Link|Result|Set|Range|Stride|Iterator|Lazy|Any|Complex|GaussianInt|Date|Duration|JSON|SION|RegExp|Match|Random|Response|Promise|ArithmeticError|JSONError|SIONError|FileError|FetchError|FloatingPointClassification|NormalForm";
+  "Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|I8|I16|I32|I64|U8|U16|U32|U64|Float32|Float64|F32|F64|VI8x16|VI16x8|VI32x4|VI64x2|VF32x4|VF64x2|BigInt|Byte|Bytes|Bool|Nil|Unit|Text|String|Grapheme|Array|Dict|Dictionary|Map|Hash|Option|Link|Result|Set|Range|Stride|Iterator|Lazy|Any|Complex|GaussianInt|Date|Duration|JSON|SION|RegExp|Match|Random|Response|Promise|ArithmeticError|JSONError|SIONError|FileError|FetchError|FloatingPointClassification|NormalForm";
 // The traits of core, and `Printable`, another name of `Textable`.
 const CORE_TRAITS =
   "Equatable|Comparable|Hashable|Textable|Printable|Sequence|Joinable|Matchable|Strideable|Elapsing|Numeric|Arithmetic|Integer|BinaryInteger|SignedInteger|UnsignedInteger|FixedWidthInteger|FloatingPoint|ElementaryFunctions";
@@ -984,7 +984,7 @@ const grammar = {
   },
 };
 
-// ASCII only on disk: characters past it as \uXXXX.
+// ASCII only on disk: code points past it as \uXXXX.
 const json = JSON.stringify(grammar, null, 2).replace(
   /[\u0080-￿]/g,
   (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),

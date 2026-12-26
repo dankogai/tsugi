@@ -50,7 +50,7 @@ let valueQuoted(v:Value):Bytes {
     .string(s) => quoted(s._bytes, 34),
     .bytes(b) => quoted(b.toText().bytes, 39),
     .record(of, fields) => {
-      if of == 'core.Character' { return quoted(characterBytes(fields), 34) }
+      if of == 'core.Grapheme' { return quoted(graphemeBytes(fields), 34) }
       valueText(v)
     }
     _ => valueText(v),
@@ -70,8 +70,8 @@ let valueKey(v:Value):Bytes {
   s
 }
 
-// The UTF-8 of a Character, which is a record of it.
-let characterBytes(fields:[Value]):Bytes {
+// The UTF-8 of a Grapheme, which is a record of it.
+let graphemeBytes(fields:[Value]):Bytes {
   match fields[0] {
     .bytes(b) => b,
     _ => '',
@@ -81,7 +81,7 @@ let characterBytes(fields:[Value]):Bytes {
 // As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `("a", 2)`, and a
 // struct as its name with its fields, `Point(1, 2)`; a BigInt, which is
 // one, as its number. In a collection, which core's `quotedText` tells it
-// by `quotingValue`, a Text, Bytes and a Character are quoted, `"a b"`.
+// by `quotingValue`, a Text, Bytes and a Grapheme are quoted, `"a b"`.
 extend Value:Textable {
   let .toText():Text {
     if quotingValue {
@@ -120,7 +120,7 @@ let valueText(v:Value):Bytes {
     }
     .record(of, fields, names) => {
       if of == 'core.BigInt' { return bigValueText(fields) }
-      if of == 'core.Character' { return characterBytes(fields) }
+      if of == 'core.Grapheme' { return graphemeBytes(fields) }
       if of.startsWith('core.Tuple') { return '(' ++ valueTexts(fields) ++ ')' }
       valueName(of) ++ '(' ++ labelled(fields, names) ++ ')'
     }

@@ -1,0 +1,3 @@
+// A Text that is not written out is not known to be one grapheme.
+let t = "a"
+let g:Grapheme = t

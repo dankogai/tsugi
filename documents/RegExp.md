@@ -2,8 +2,8 @@
 
 A `RegExp` is a regular expression, in the syntax of PCRE (Perl's), with
 its own engine. It matches a `Text` or `Bytes`, and in its default
-mode it reads text as characters, as `Text` does: `.` is a whole
-character, however many code points make it.
+mode it reads text as graphemes, as `Text` does: `.` is a whole
+grapheme, however many code points make it.
 
 ```typescript
 let main() {
@@ -88,7 +88,7 @@ let main() {
 | `xx`   | as `x`, and spaces and tabs in a class are ignored too            |
 | `n`    | `( )` does not capture; only a named group does                   |
 | `b`    | bytes mode: a unit is a byte                                      |
-| `u`    | Unicode mode, the default: a unit is a character                  |
+| `u`    | Unicode mode, the default: a unit is a grapheme                   |
 
 `b` and `u` cannot both be on, and any other letter is an error. There is
 no `g`: `matchAll` and `replaceAll` are how to ask for every match.
@@ -100,27 +100,27 @@ Inside a pattern `(?i)`, `(?-i)` and `(?i:...)` switch `i`, `m`, `s`, `x`,
 | -------------- | ---------------------------------------------------------- |
 | `(?^)`         | turns off `i`, `m`, `n`, `r`, `s`, `x` and `xx`; letters after the `^` turn those on again: `(?^i)` |
 | `(?J)`         | groups of different numbers may share a name; see [Names shared by groups](#names-shared-by-groups) |
-| `(?r)`         | with `i`, ASCII and other characters never match each other; see [Case](#case) |
+| `(?r)`         | with `i`, ASCII and what is past it never match each other; see [Case](#case) |
 | `(?aD)` `(?aS)` `(?aW)` `(?aP)` `(?aT)` `(?a)` | in `(*UCP)`, `\d`, `\s`, `\w` and `\b`, the POSIX classes, or `[:digit:]` and `[:xdigit:]` alone, are of ASCII again; `(?a)` is all of them; see [Settings](#settings) |
 
 A pattern may also begin with settings in PCRE's way, such as `(*UCP)`:
 see [Settings](#settings).
 
-## Characters and bytes
+## Graphemes and bytes
 
-In Unicode mode, the default, the unit of matching is a character: a
-grapheme cluster, as `Text` counts them. `.` is one character (other
+In Unicode mode, the default, the unit of matching is a grapheme, a
+grapheme cluster of Unicode, as `Text` counts them. `.` is one grapheme (other
 than a line end, unless `s` is on), and so is `\X`, which is there for
 the patterns of other languages and matches a line end too. A literal
-character matches only a whole character, so `/e/` does not match the
+grapheme matches only a whole grapheme, so `/e/` does not match the
 first half of `e` with an accent after it, and `/e\x{301}/` matches it.
-`"\r\n"` is one character and one line end.
+`"\r\n"` is one grapheme and one line end.
 
 A class (`[a-z]`, `\w`, `[[:alpha:]]`) looks at the first code point of a
-character.
+grapheme.
 
 A `Bytes` matched in Unicode mode is read as UTF-8, a byte that is not
-part of a character standing for itself, as `Text(bs)` reads it.
+part of a grapheme standing for itself, as `Text(bs)` reads it.
 
 In bytes mode, `/.../b`, the unit is a byte: `.` is one byte, `\xff` is the
 byte 255, and a `Text` is matched as its UTF-8.
@@ -145,10 +145,10 @@ let main() {
 
 | Form                       | Matches                                                   |
 | -------------------------- | --------------------------------------------------------- |
-| `a` `\.` `\x41` `\x{e9}` `\o{101}` `\101` `\cI` | that character                       |
+| `a` `\.` `\x41` `\x{e9}` `\o{101}` `\101` `\cI` | that code point                      |
 | `\t` `\n` `\r` `\f` `\e` `\a` | tab, line feed, return, form feed, escape and bell |
-| `\N{U+e9}`                 | the character of that number, in Unicode mode             |
-| `\Q...\E`                  | the text between, every character as itself               |
+| `\N{U+e9}`                 | the code point of that number, in Unicode mode            |
+| `\Q...\E`                  | the text between, all of it as itself                     |
 | `.`                        | any one unit but a line end, unless `s` is on             |
 | `\X`                       | any one unit                                              |
 | `\C`                       | any one byte, in bytes mode only                          |
@@ -156,7 +156,7 @@ let main() {
 | `\R`                       | a line end: `\r\n`, `\n`, `\r`, and the other Unicode ones; see [Settings](#settings) |
 | `[abc]` `[^abc]` `[a-z]`   | one of these, none of these, one in this range            |
 | `(?[[a-z] - [aeiou]])`     | a class made of others; see [Classes with set operations](#classes-with-set-operations) |
-| `\d` `\w` `\s`             | an ASCII digit, word character (`[A-Za-z0-9_]`) or white space; of Unicode with `(*UCP)`, and `\p` is for the others |
+| `\d` `\w` `\s`             | an ASCII digit, one of a word (`[A-Za-z0-9_]`) or white space; of Unicode with `(*UCP)`, and `\p` is for the others |
 | `\D` `\W` `\S`             | any other                                                 |
 | `\h` `\v` `\H` `\V`        | horizontal or vertical white space of Unicode, or not     |
 | `[[:alpha:]]` `[[:^digit:]]` | a POSIX class, of ASCII, or of Unicode with `(*UCP)`: `alnum` `alpha` `ascii` `blank` `cntrl` `digit` `graph` `lower` `print` `punct` `space` `upper` `word` `xdigit` |
@@ -216,7 +216,7 @@ let main() {
 4
 ```
 
-The characters are of Unicode 18.0: what a character is, the properties
+All is of Unicode 18.0: what a grapheme is, the properties
 and the folding of case.
 
 ## Properties
@@ -290,9 +290,9 @@ long as both fold alike. A class takes in what folds as one of its own
 `\d`, `\w`, `\s` and `\p{...}` mean the same with `i` or without it,
 `\p{Lu}`, `\p{Ll}` and `\p{Lt}` aside (see [Properties](#properties)).
 
-With `(?r)` as well, an ASCII character and another never match each
+With `(?r)` as well, what is ASCII and what is not never match each
 other: `/(?ir)k/` does not match the Kelvin sign, nor `/(?ir)s/` the long
-`ſ`, nor `/(?ir)ss/` `ß`; `ß` and `ẞ` still match each other. A character
+`ſ`, nor `/(?ir)ss/` `ß`; `ß` and `ẞ` still match each other. A code point
 that is not ASCII and folds to one that is, or to text with one in it,
 folds then by its simple folding if that is not ASCII, and if it is, not
 at all.
@@ -454,7 +454,7 @@ escapes such as `\d`, `\p{Greek}` and `\x{e9}`, and POSIX classes such as
 
 `!` goes first, then `&`, and the others from left to right; parentheses
 group. Spaces and tabs are passed over, inside the classes too, as with
-`xx`. A character on its own is an error: it goes in a class, `[a]`.
+`xx`. A code point on its own is an error: it goes in a class, `[a]`.
 
 ```typescript
 let main() {
@@ -598,7 +598,7 @@ A pattern may begin with settings, each in its own `(*...)`:
 | `(*NO_AUTO_POSSESS)` `(*NO_DOTSTAR_ANCHOR)` `(*NO_JIT)` `(*NO_START_OPT)` `(*LIMIT_DEPTH=n)` `(*LIMIT_HEAP=n)` | nothing: they change how PCRE2 goes about a match, and this engine does none of that |
 
 A setting anywhere else is an error. In Unicode mode `"\r\n"` is one
-character, which ends a line by any of the settings but `(*NUL)`.
+grapheme, which ends a line by any of the settings but `(*NUL)`.
 
 In `(*UCP)`, `\d` is `\p{Nd}`; `\w` a letter, a number, a mark that takes
 no space or punctuation that joins (`\p{L}`, `\p{N}`, `\p{Mn}`, `\p{Pc}`),
@@ -641,10 +641,10 @@ let main() {
 ## Script runs
 
 `(*sr:x)`, or `(*script_run:x)`, matches what `x` does if all of it is of
-one script. A character of Common or Inherited, such as a space or an
+one script. A code point of Common or Inherited, such as a space or an
 accent, may be with any; Han may be with Hiragana and Katakana, with
 Hangul, or with Bopomofo, as Japanese, Korean and Chinese mix them; and
-the decimal digits must be of one set of ten. A character's scripts are its
+the decimal digits must be of one set of ten. A code point's scripts are its
 Script_Extensions. If not, it may be tried another way: `(*asr:x)`, or
 `(*atomic_script_run:x)`, is not. Such a check catches a name spelt with
 a letter of another script that looks the same.
@@ -772,7 +772,7 @@ let main() {
 | `.mark`     | `Bytes?`       | the name of the last mark it passed; see [Verbs](#verbs)   |
 | `.input`    | `T`            | the text that was searched                                 |
 
-Places count units: characters in Unicode mode, so that `s[m.range]` of a
+Places count units: graphemes in Unicode mode, so that `s[m.range]` of a
 `Text` is the match, and bytes in bytes mode.
 
 ```typescript

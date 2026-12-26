@@ -24,7 +24,7 @@ Each standard type has a page of its own:
 | [Complex.md](Complex.md)             | `Complex<F>` and `GaussianInt<I>`            |
 | [Bool.md](Bool.md)                   | `Bool`                                       |
 | [Bytes.md](Bytes.md)                 | `Bytes`, a sequence of bytes, and `Byte`     |
-| [Text.md](Text.md)                   | `Text`, `Character`, literals and templates  |
+| [Text.md](Text.md)                   | `Text`, `Grapheme`, literals and templates   |
 | [Array.md](Array.md)                 | `[T]`                                        |
 | [Dict.md](Dict.md)                     | `[K:V]`                                     |
 | [Range.md](Range.md)                 | `Range<I>`, `a ..< b`, `a ... b` and slices  |

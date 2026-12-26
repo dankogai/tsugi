@@ -1,0 +1,2 @@
+let xs = [I64(1), 2]
+say(Text::fromCodePoints(xs))

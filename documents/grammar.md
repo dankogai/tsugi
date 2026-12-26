@@ -1,6 +1,6 @@
 # Grammar
 
-This is the syntax of tsugi, from the characters of a file to the
+This is the syntax of tsugi, from the text of a file to the
 declarations it makes. It is taken from the parser of the compiler written
 in tsugi, [`compiler/lexer.tsugi`](../compiler/lexer.tsugi) and
 [`compiler/parser.tsugi`](../compiler/parser.tsugi). stage0 reads the same
@@ -113,7 +113,7 @@ template   = "`" { textChar | newline } "${" expr "}"
 - A `byteChar` is printable ASCII but `\` and `'`, or an escape: `\n`,
   `\t`, `\r`, `\0`, `\\`, `\"`, `\'`, or `\x` and two hex digits for any
   byte.
-- A `textChar` is any character but a control character, `\` and the
+- A `textChar` is any code point but a control character, `\` and the
   closing quote, or an escape: `\n`, `\t`, `\r`, `\0`, `\\`, `\"`, `\'`,
   `` \` ``, `\$`, or `\u{` one to six hex digits `}` for a code point.
 - A `Bytes` literal has no `\u`, and a `Text` literal no `\x`.
@@ -144,7 +144,7 @@ the next `/` on its line that is neither escaped by `\` nor in a class,
 operator   = opChar { opChar }
            | ".." { "." | opChar } ;
 opChar     = "/" | "=" | "-" | "+" | "!" | "*" | "%" | "<" | ">"
-           | "&" | "|" | "~" | (Swift's operator characters past ASCII) ;
+           | "&" | "|" | "~" | (Swift's operator signs past ASCII) ;
 punct      = "??" | "::" | "(" | ")" | "{" | "}" | "." | "[" | "]"
            | "," | ":" | "?" | ";" | "^" ;
 ```

@@ -411,7 +411,7 @@ Every standard type is known by its bare name, and several by two:
 | `F32` `F64`, `Float32` `Float64`                  | [FloatingPoint.md](FloatingPoint.md) |
 | `Bool`                                            | [Bool.md](Bool.md)                   |
 | `Byte`, `Bytes`                                   | [Bytes.md](Bytes.md)                 |
-| `Text`, `Character`, `CodePoints`                 | [Text.md](Text.md)                   |
+| `Text`, `Grapheme`, `CodePoints`                  | [Text.md](Text.md)                   |
 | `[T]`, `Array<T>`                                 | [Array.md](Array.md)                 |
 | `[K:V]`, `Dict<K, V>`                              | [Dict.md](Dict.md)                     |
 | `[T:]`, `Set<T>`                                  | [Set.md](Set.md)                     |

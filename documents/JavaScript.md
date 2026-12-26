@@ -91,7 +91,7 @@ Optional, a tuple, a struct, nor a function.
   an index that JavaScript has as a number is declared `Int32`, or
   `Float64`, and converted in tsugi: `I64(count(s))`.
 - A `Text` and a `Bytes` are copied each way. A string of JavaScript's is
-  UTF-16 and a `Text` is UTF-8, of the same characters; a lone surrogate
+  UTF-16 and a `Text` is UTF-8, of the same code points; a lone surrogate
   comes back as U+FFFD.
 - What comes back is held to its type. A number where a `Text` was
   declared, a fraction or a number out of range where an `Int32` was, a

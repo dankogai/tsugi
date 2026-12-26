@@ -370,6 +370,10 @@ const RANGE = "core.Range";
 const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
 const NO_RANGE = "a range is of integers or of `Byte`s, not of ";
 const STRING = "core.Text";
+const GRAPHEME = "core.Grapheme";
+const FROM_CODE_POINTS = "core.Text::fromCodePoints";
+// The traits whose first argument is what an array of the type holds.
+const ARRAY_LIKE = ["core.Sequence", "core.Collection"];
 // The functions that read an integer of a type.
 const PARSES = /^(U?Int(8|16|32|64)|core\.(BigInt|Integer))::parse(Radix)?$/;
 // A value of any type with its type: `Any(x)`.
@@ -429,7 +433,25 @@ function isText(e: Expr): boolean {
 }
 // Whether `t` is what a number is read from: a Text or Bytes.
 function isTextual(t: Type): boolean {
-  return isBytes(t) || (t.k === "adt" && t.name === "core.Text");
+  return isBytes(t) || isNamed(t, STRING);
+}
+// Whether `t` is the type `name`, which has no type parameters.
+function isNamed(t: Type, name: string): boolean {
+  return t.k === "adt" && t.name === name;
+}
+// Whether `arms` are those that the parser makes of `a ?? b`.
+function orElse(arms: Arm[]): boolean {
+  return arms.length === 2 && arms[1].pat.k === "wild" &&
+    arms[0].body.k === "var" && arms[0].body.name === "%value";
+}
+// Whether nothing in `t` is open.
+function allKnown(t: Type): boolean {
+  t = prune(t);
+  if (t.k === "meta") return false;
+  if (t.k === "array") return allKnown(t.elem);
+  if (t.k === "adt") return t.args.every(allKnown);
+  if (t.k === "fn") return allKnown(t.ret) && t.params.every(allKnown);
+  return true;
 }
 // What to add of `+` after a value of type `t`, which another language would
 // have join two.
@@ -812,7 +834,7 @@ function builtInSubscript(
   }
   if (t.k === "array") return got(INT, t.elem);
   if (sets) return undefined;
-  return got(INT, { k: "adt", name: "core.Character", args: [] });
+  return got(INT, { k: "adt", name: "core.Grapheme", args: [] });
 }
 
 // How a function that a trait asks for is declared, with `Self` and the
@@ -1317,6 +1339,9 @@ function notTrait(
       "`" + (q === undefined ? name : shownName(full)) +
         "` is a trait, not a type",
     );
+  }
+  if (q === undefined && name === "Character") {
+    fail(pos, "unknown type `Character`; it is `Grapheme` since 0.6.3");
   }
   if (q === undefined && (name === "JSValue" || name === "JSWorld")) {
     const adt = (n: string) => info.adts.has(n);
@@ -1914,7 +1939,7 @@ function refinedArgs(
 
 // The function that `head` has through one of its traits' extensions.
 // What puts elements in, takes them out or orders them is for an array: a
-// Text is one value, though it can be walked by its characters.
+// Text is one value, though it can be walked by its graphemes.
 const OF_ARRAYS = [
   "push",
   "pushed",
@@ -4834,10 +4859,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         );
       case "match": {
         const scrut = e.scrut;
-        const or = e.arms.length === 2 && e.arms[1].pat.k === "wild" &&
-            e.arms[0].body.k === "var" && e.arms[0].body.name === "%value"
-          ? e.arms[1].body
-          : undefined;
+        const or = orElse(e.arms) ? e.arms[1].body : undefined;
         if (
           or !== undefined && scrut.k === "index" && sameVar(scrut.e, m) &&
           sameKey(scrut.i, k) &&
@@ -5152,6 +5174,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       elems: e.args,
       rest: true,
     }];
+    if (e.std) gathered = ["set element"];
     args(e.pos, "`Set`", e.args, f.params.map((t) => subst(t, env)));
     Object.assign(e, {
       k: "call",
@@ -5171,6 +5194,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     elem: Type,
     hint: Type | undefined,
     drop: boolean,
+    told: typeof gathered,
   ): Type {
     const whole: Type = { k: "array", elem };
     const first = opened(hint ?? whole);
@@ -5181,7 +5205,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // their type: `[0, ...bytes]`.
     for (const x of e.elems) {
       if (!spreads(x)) continue;
-      const t = settled(expr(x.e, only && map(first) ? first : whole));
+      const t = settled(expr(
+        x.e,
+        (allKnown(elem) && x.e.k !== "array"
+          ? shaped(x.e, SEQUENCES, elem)
+          : undefined) ?? (only && map(first) ? first : whole),
+      ));
       if (map(t)) {
         if (only) {
           replace(e, {
@@ -5229,20 +5258,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const parts: Expr[] = [];
     let run: Expr[] = [];
-    const ended = () => {
+    const ended = (n: number) => {
       if (run.length === 0) return;
       const part: Expr = { k: "array", pos: run[0].pos, elems: run };
+      const from = told?.[1];
+      gathered = told &&
+        [told[0], from === undefined ? from : from + n - run.length];
       expect(part, whole, "array");
       parts.push(part);
       run = [];
     };
-    for (const x of e.elems) {
+    e.elems.forEach((x, n) => {
       if (spreads(x)) {
-        ended();
+        ended(n);
         parts.push(x.e);
       } else run.push(x);
-    }
-    ended();
+    });
+    ended(e.elems.length);
     const pos = e.pos;
     const all = parts.reduce((l, r) => ({ k: "binary", pos, op: "++", l, r }));
     // In a block, so that what is done to it is not done to `xs`.
@@ -5335,7 +5367,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return e.elems.every((x) => !spreads(x) && writtenOut(x, want));
     }
     return numeral(e) || bigNumeral(e) || e.k === "bool" || e.k === "str" ||
-      isText(e) || asksWhole(e, want) || choiceWritten(e, stripped(want));
+      isText(e) || asksWhole(e, want) || choiceWritten(e, stripped(want)) ||
+      (e.k === "call" || e.k === "field") && mayGive(e, want);
+  }
+
+  // Whether `e`, a call of what is written out, `[1, 2].first`, gives what
+  // could be `want`, or an optional of it.
+  function mayGive(e: Expr, want: Type): boolean {
+    const t = allKnown(want) ? shape(e) : undefined;
+    return t !== undefined && unify(stripped(t), stripped(want));
   }
 
   // Whether `e` is `nil` or a choice of `want` itself, which may be an
@@ -5645,7 +5685,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (full === "core.Range") return makes("a...b");
     if (full === "core.Link") return makes("x^");
     if (full === "core.Promise") return makes("async { ... }");
-    if (full === "core.Character") return "`text[0]` is one";
+    if (full === GRAPHEME) return makes(name + '("a")');
     if (full === "core.CodePoints") return "`text.codePoints` is one";
     // By an alias, a choice is written with its dot alone.
     const head = alias === undefined ? name : "";
@@ -5953,7 +5993,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
       }
       if (isTextual(of) && has("fromText")) return made("fromText");
-    } else if (has("fromText") && isTextual(opened(expr(x)))) {
+    } else if (has("fromText") && isTextual(opened(readable(x)))) {
       return made("fromText");
     }
     if (has("from")) return made("from");
@@ -6363,13 +6403,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const w = opened(want);
     const n = depth(w);
     if (n === 0 || endsNil(e) || choiceWritten(e, w)) {
-      const t = expr(e, want);
+      let t = expr(e, want);
+      if (isNamed(w, STRING) && isNamed(opened(t), GRAPHEME)) t = asText(e);
       return [t, t];
     }
     const was = whole;
     whole = [e.pos, w];
-    const t = opened(expr(e, stripped(w)));
+    let t = opened(expr(e, stripped(w)));
     whole = was;
+    if (isNamed(stripped(w), STRING) && isNamed(t, GRAPHEME)) t = asText(e);
     // What has no value, or does not come back, is left as it is.
     if (t.k === "meta" || t.k === "unit") return [t, t];
     let got: Type = t;
@@ -6414,6 +6456,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         );
       }
       return [t, tb];
+    }
+    // A Grapheme beside a Text is the Text of it.
+    if (isNamed(t, STRING) && isNamed(tb, GRAPHEME)) return [asText(b), t];
+    if (isNamed(t, GRAPHEME) && isNamed(tb, STRING)) {
+      for (const a of prior) if (isNamed(opened(a.ty!), GRAPHEME)) asText(a);
+      return [tb, tb];
     }
     let got: Type = tb;
     for (let i = depth(tb); i < depth(t); i++) got = inSome(b);
@@ -6462,6 +6510,177 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     };
   }
 
+  // What `e` is, if it is an array, a range, a set or a map written out, or
+  // what a function or a property of one gives, with its elements' types
+  // still open: `[1, 2].reversed()`. Of an `if` or a `match` it is what the
+  // first side that says so is. `e` itself is not looked at yet.
+  function shape(e: Expr): Type | undefined {
+    if (e.ty !== undefined) return undefined;
+    switch (e.k) {
+      case "array":
+        return e.rest || !e.elems.every(spreads)
+          ? { k: "array", elem: fresh() }
+          : undefined;
+      case "binary":
+        if (e.op === "++") return shape(e.l) ?? shape(e.r);
+        return (e.op === "..<" || e.op === "...") && numeral(e.l) &&
+            numeral(e.r)
+          ? { k: "adt", name: RANGE, args: [fresh()] }
+          : undefined;
+      case "map":
+        return e.entries.length > 0 && !e.entries.some((x) => spreads(x.key))
+          ? { k: "adt", name: "core.Dict", args: [fresh(), fresh()] }
+          : undefined;
+      case "ctor":
+        return e.name === "Set" && e.mod === undefined &&
+            (e.std || typeMade(e) === "core.Set")
+          ? { k: "adt", name: "core.Set", args: [fresh()] }
+          : undefined;
+      case "block":
+        return e.tail === undefined ? undefined : shape(e.tail);
+      case "if":
+        return shape(e.then) ??
+          (e.else === undefined ? undefined : shape(e.else));
+      case "match":
+        if (orElse(e.arms)) {
+          const t = shape(e.scrut);
+          if (t !== undefined) return stripped(t);
+        }
+        for (const arm of e.arms) {
+          const t = shape(arm.body);
+          if (t !== undefined) return t;
+        }
+        return undefined;
+      case "field": {
+        const on = shape(e.e);
+        return on === undefined ? undefined : givesOf(on, e.name, [], []);
+      }
+      case "call": {
+        if (e.callee.k !== "field") return undefined;
+        const on = shape(e.callee.e);
+        return on === undefined
+          ? undefined
+          : givesOf(on, e.callee.name, e.args, e.labels ?? []);
+      }
+    }
+    return undefined;
+  }
+
+  // What the function or property `m` of a value of the type `on` gives,
+  // called with `es`, if it has one. Where that says what is open in `on`,
+  // the one is not known without the other.
+  function givesOf(
+    on: Type,
+    m: string,
+    es: Expr[],
+    labels: string[],
+  ): Type | undefined {
+    if (on.k === "array" && m === "sliced") return on;
+    const n = labels.findIndex((l) => l !== "");
+    const long = n >= 0
+      ? picked(on, m, labels, n)
+      : es.length === 1
+      ? ordered(on, m)
+      : undefined;
+    const f = onValue(on, long ?? m);
+    if (f === undefined || !f.self || f.params.length === 0) return undefined;
+    const targs = f.tparams.map(fresh);
+    const env = bind(f.tparams, targs);
+    if (!unify(subst(f.params[0], env), on)) return undefined;
+    targs.forEach((t, i) =>
+      f.bounds[i].forEach((trait, j) => {
+        const args = f.boundArgs?.[i]?.[j] ?? [];
+        if (args.length === 0 || opened(t).k === "meta") return;
+        const have = traitArgsOf(trait, opened(t)) ?? [];
+        have.forEach((h, k) => unify(subst(args[k], env), h));
+      })
+    );
+    return subst(f.ret, env);
+  }
+
+  // The type of `e`, if it has a `shape` that is a `trait` of `elem`.
+  function shaped(e: Expr, trait: string, elem: Type): Type | undefined {
+    const on = shape(e);
+    if (on === undefined) return undefined;
+    const have = traitArgsOf(trait, on);
+    if (have === undefined || !unify(have[0], elem)) return undefined;
+    // There is no range of anything else.
+    const range = on.k === "adt" && on.name === RANGE;
+    return range && !isInteger(opened(on.args[0])) ? undefined : on;
+  }
+
+  // Where `hint` is wanted of the function or property `m` of `on`, called
+  // with `es`, and `on` is written out, looks at `on` as what that takes:
+  // `let xs:[U8] = [1, 2].reversed()` is of a `[U8]`.
+  function lead(
+    e: Expr,
+    on: Expr,
+    m: string,
+    es: Expr[],
+    labels: string[],
+    hint: Type | undefined,
+  ) {
+    if (hint === undefined) return;
+    let want = opened(samePos(whole?.[0], e.pos) ? whole![1] : hint);
+    if (!allKnown(want)) return;
+    const t = shape(on);
+    const ret = t === undefined ? undefined : givesOf(t, m, es, labels);
+    if (t === undefined || ret === undefined) return;
+    for (let n = depth(want) - depth(ret); n > 0 && want.k === "adt"; n--) {
+      want = opened(want.args[0]);
+    }
+    if (!unify(ret, want)) return;
+    const args = t.k === "array" ? [t.elem] : t.k === "adt" ? t.args : [];
+    if (args.some((a) => opened(a).k !== "meta")) expr(on, t);
+  }
+
+  // The optional that `e` is to be where a `hint` is wanted of its value,
+  // if it is made of what is written out: `[1, 2].first!`.
+  function optionalOf(e: Expr, hint: Type | undefined): Type | undefined {
+    return hint !== undefined && allKnown(hint) && shape(e) !== undefined
+      ? { k: "adt", name: "core.Option", args: [hint] }
+      : undefined;
+  }
+
+  // What is written out where any `Sequence<U32>` or `Collection<U32>` may
+  // be given is one: so the numbers are of `U32` in `f([1, 2])`, in
+  // `f(1 ..< 5)` and in `f([1:, 2:])`.
+  function arrayFor(e: Expr, want: Type) {
+    const ty = opened(want);
+    if (ty.k !== "meta") return;
+    const asked = open.find((d) =>
+      opened(d.ty) === ty && ARRAY_LIKE.includes(d.trait) &&
+      opened(d.args[0]).k !== "meta"
+    );
+    if (asked === undefined) return;
+    const made = shaped(e, asked.trait, asked.args[0]);
+    if (made !== undefined) unify(ty, made);
+  }
+
+  // A Grapheme given where any type of a trait may be, one that a Text is of
+  // and a Grapheme is not, is the Text of it: `/a/.test(c)`.
+  function textFor(e: Expr, want: Type) {
+    const ty = opened(want);
+    if (ty.k !== "meta" || !standalone(e)) return;
+    if (!isNamed(opened(expr(e, ty)), GRAPHEME)) return;
+    const asked = duties.some((d) =>
+      opened(d.ty) === ty && implOf(info, d.trait, GRAPHEME) === undefined &&
+      implOf(info, d.trait, STRING) !== undefined
+    );
+    if (asked) asText(e);
+  }
+
+  // What takes the array that is looked at next, if the compiler made it of
+  // what a variadic parameter is given, and which argument of it is the
+  // first in the array. With none said, it is what each of them is.
+  let gathered: [string, number?] | undefined = undefined;
+  // What the element `n` of an array is, as `told` of the array says.
+  function element(told: typeof gathered, n: number): string {
+    if (told === undefined) return "array element";
+    const [what, from] = told;
+    return from === undefined ? what : "argument " + (from + n) + " of " + what;
+  }
+
   function args(
     pos: Pos,
     what: string,
@@ -6482,7 +6701,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // argument after it that is no such literal is of that same type, the
     // literal waits for it, as one beside an operator does:
     // `span(1, U8(5))`, `same('t', b)`.
-    const written = (e: Expr) => numeral(e) || oneByte(e);
+    const written = (e: Expr) => numeral(e) || oneByte(e) || isText(e);
     const waits = (i: number): boolean => {
       if (i < skip || vars?.[i] === true || !written(es[i])) return false;
       const open = opened(want[i]);
@@ -6532,7 +6751,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         : what.startsWith("operand ")
         ? what
         : "argument " + (i + 1 - skip) + " of " + what;
+      arrayFor(arg, want[i]);
+      textFor(arg, want[i]);
+      if (arg.k === "array" && arg.rest && arg.ty === undefined) {
+        gathered ??= [what, i + 1 - skip];
+      }
       expect(es[i], want[i], role);
+      gathered = undefined;
       if (i >= skip) gives(info, es[i]);
       // What this argument is may say what the next one takes.
       improve();
@@ -6779,7 +7004,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             ? joins(t)
             : head === STRING && OF_ARRAYS.includes(m)
             ? ": it is not an array, and `.toArray()` makes one of its " +
-              "characters"
+              "graphemes"
             : renamed(m, (n) =>
               head !== undefined &&
               (fnOf(info, head, n) !== undefined ||
@@ -7388,6 +7613,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return expr(e);
   }
 
+  // The Text of the Grapheme `e`, which has been looked at, in its place.
+  function asText(e: Expr): Type {
+    if (e.k === "block" && e.tail !== undefined) {
+      e.ty = asText(e.tail);
+      return e.ty;
+    }
+    const inner = { ...e } as Expr;
+    typed.push(inner);
+    const { pos } = inner;
+    replace(e, { k: "field", pos, e: inner, name: "string", namePos: pos });
+    return opened(expr(e));
+  }
+
+  // The type of `e`, which a number is made of: a Grapheme is its Text.
+  function readable(e: Expr): Type {
+    const t = expr(e);
+    return isNamed(opened(t), GRAPHEME) ? asText(e) : t;
+  }
+
   // `c ? 1 : nil`, `if c { 1 } else { nil }` and
   // `match x { 1 => 5, _ => nil }`: where one side of an `if` or a
   // `match` is `nil` as it is written, the whole is an optional, and a
@@ -7751,7 +7995,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "field": {
         if (e.name === SOME) {
           // `e!`, the value of an optional.
-          const t = settled(expr(e.e));
+          const t = settled(expr(e.e, optionalOf(e.e, hint)));
           if (t.k === "adt" && t.name === "core.Option") return t.args[0];
           const held = fresh();
           if (!unify(t, { k: "adt", name: "core.Option", args: [held] })) {
@@ -7785,6 +8029,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return fnType(f, targs);
         }
         unknownBase(e.e);
+        lead(e, e.e, e.name, [], [], hint);
         const t = settled(expr(e.e));
         if (t.k === "adt" && isTupleName(t.name)) {
           // A member of a tuple by its name is the member at its place.
@@ -7927,13 +8172,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(init.pos, "field `" + init.name + "` is given twice");
           }
           seen.push(init.name);
-          expect(
-            init.value,
-            subst(f.ty, env),
-            e.std && isTupleName(full)
-              ? "member `" + init.name.slice(1) + "`"
-              : "field `" + init.name + "`",
-          );
+          const what = e.std && isTupleName(full)
+            ? "member `" + init.name.slice(1) + "`"
+            : "field `" + init.name + "`";
+          if (init.value.k === "array" && init.value.rest) gathered = [what];
+          expect(init.value, subst(f.ty, env), what);
+          gathered = undefined;
         }
         for (const f of decl) {
           if (seen.includes(f.name)) continue;
@@ -8120,6 +8364,30 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               e.labels = e.labels!.map((l, i) => i === n ? "" : l);
             }
           }
+          // `Text::fromCodePoints(xs)` of a sequence is of its elements, as
+          // `Text::fromCodePoints(...xs)` is.
+          if (
+            name === FROM_CODE_POINTS && e.args.length === 1 &&
+            !spreads(e.args[0]) && !numeral(e.args[0])
+          ) {
+            const xs = e.args[0];
+            let many = shaped(xs, SEQUENCES, INT_TYPES.U32) !== undefined;
+            if (!many) {
+              const t = opened(expr(xs, INT_TYPES.U32));
+              const of = traitArgsOf(SEQUENCES, t);
+              many = of !== undefined;
+              if (many && !unify(of![0], INT_TYPES.U32)) {
+                fail(
+                  xs.pos,
+                  "argument 1 of `Text::fromCodePoints` must be UInt32, or " +
+                    "a sequence of them, found " + showType(t),
+                );
+              }
+            }
+            if (many) {
+              e.args[0] = { k: "unary", pos: xs.pos, op: "spread", e: xs };
+            }
+          }
           // The `parse` of an integer type reads Bytes, and of a Text its
           // UTF-8.
           if (
@@ -8128,7 +8396,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ) {
             const of = e.args[0];
             const t = opened(expr(of));
-            if (t.k === "adt" && t.name === STRING) {
+            if (isNamed(t, STRING) || isNamed(t, GRAPHEME)) {
               e.args[0] = {
                 k: "field",
                 pos: of.pos,
@@ -8148,6 +8416,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // its first argument.
           // The value of a property has been looked at already.
           if (!e.reads) unknownBase(callee.e);
+          lead(e, callee.e, callee.name, e.args, e.labels ?? [], hint);
           const t = settled(expr(callee.e));
           const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
           if (!adt?.fields?.some((f) => f.name === callee.name)) {
@@ -8172,6 +8441,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               // `s.mapped { f }` and `s.mapped(f)` are core.tsugi's
               // `_mappedBy`; `s.mapped(v)` gives each element the value `v`.
               callee.name = "_mappedBy";
+            }
+            if (callee.name === "joined" && t.k !== "param") {
+              const of = traitArgsOf(SEQUENCES, t);
+              if (of !== undefined && isNamed(opened(of[0]), GRAPHEME)) {
+                // Graphemes joined are a Text, and none of them.
+                const pos = callee.namePos;
+                Object.assign(e, {
+                  callee: { k: "var", pos, name: "core.graphemesJoined" },
+                  args: [callee.e, ...e.args],
+                  labels: e.labels && ["", ...e.labels],
+                });
+                return exprInner(e, hint, drop);
+              }
             }
             name = method(t, callee.name, callee.namePos);
             if (isProperty(t, callee.name) && !e.reads) {
@@ -8206,6 +8488,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             anew(info, "%push"),
           );
           name = method(t, "_pushAll", e.callee.pos);
+          spelled = "push";
           e.callee = { k: "var", pos: e.callee.pos, name: "_pushAll" };
         }
         // core, and the eval library, may call the runtime by a bare name.
@@ -8614,7 +8897,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (e.args.length !== 1) {
             fail(e.pos, "`" + e.name + "` takes 1 or 3 arguments");
           }
-          let t = settled(expr(e.args[0]));
+          let t = settled(readable(e.args[0]));
           if (t.k === "meta") {
             fail(e.args[0].pos, "cannot infer the type of this argument");
           }
@@ -8671,7 +8954,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             replace(e, { ...e.args[0], pos: e.pos });
             return BYTE;
           }
-          const t = settled(expr(e.args[0]));
+          const t = settled(
+            made.k === "byte" ? expr(e.args[0]) : readable(e.args[0]),
+          );
           if (t.k === "meta") {
             fail(e.args[0].pos, "cannot infer the type of this argument");
           }
@@ -8859,12 +9144,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             e.args.length === 1
           ) {
             // `String(x)` is the text of `x`, the work of `stringOf` in
-            // core.tsugi; or, of a sequence of characters, all of them
+            // core.tsugi; or, of a sequence of graphemes, all of them
             // joined, the work of `stringFrom`.
             const of = traitArgsOf("core.Sequence", opened(expr(e.args[0])));
             const element = of === undefined ? undefined : opened(of[0]);
             const joins = element?.k === "adt" &&
-              element.name === "core.Character";
+              element.name === "core.Grapheme";
             const name = joins ? "core.stringFrom" : "core.stringOf";
             Object.assign(e, {
               k: "call",
@@ -8874,13 +9159,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             return exprInner(e, hint, drop);
           }
           if (
+            made === GRAPHEME && e.labels === undefined &&
+            e.args.length === 1
+          ) {
+            // `Grapheme("a")`: the one that a literal is.
+            const t: Type = { k: "adt", name: GRAPHEME, args: [] };
+            expect(e.args[0], t, "argument 1 of `Grapheme`");
+            replace(e, e.args[0]);
+            return t;
+          }
+          if (
             made === "core.BigInt" && e.labels === undefined &&
             e.args.length === 1
           ) {
             // `BigInt(x)` is an integer of any type as a BigInt, or a
             // float without its fraction: the work of `bigIntOf` and of
             // `bigIntOfFloat` in core.tsugi.
-            const t = opened(expr(e.args[0]));
+            const t = opened(readable(e.args[0]));
             const read = t.k === "float32"
               ? made1("F64", e.args[0])
               : hasWhole(e.args[0], t)
@@ -8916,7 +9211,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (
             (made === "core.Complex" || made === "core.GaussianInt") &&
             e.labels === undefined && e.args.length === 1 &&
-            !numeral(e.args[0]) && isTextual(opened(expr(e.args[0])))
+            !numeral(e.args[0]) && isTextual(opened(readable(e.args[0])))
           ) {
             // `Complex(text)` is the number that `(1.0+2.0.i)` is, and
             // `GaussianInt(text)` the one that `(1+2.i)` is: the work of
@@ -9167,8 +9462,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const elem = want !== undefined && want.k === "array"
           ? want.elem
           : fresh();
-        if (e.elems.some(spreads)) return spreading(e, elem, hint, drop);
-        for (const x of e.elems) expect(x, elem, "array element");
+        const told = gathered;
+        gathered = undefined;
+        if (e.elems.some(spreads)) return spreading(e, elem, hint, drop, told);
+        e.elems.forEach((x, n) => expect(x, elem, element(told, n)));
         return { k: "array", elem };
       }
       case "map": {
@@ -9283,7 +9580,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "index": {
         const on = settled(expr(e.e));
         if (on.k === "adt" && on.name === STRING) {
-          // `s[n]` is a character and `s[a ..< b]` a Text: the work of
+          // `s[n]` is a grapheme and `s[a ..< b]` a Text: the work of
           // `stringAt` and `stringSlice` in core.tsugi.
           const at = opened(expr(e.i, INT));
           const ranged = at.k === "adt" && at.name === RANGE;
@@ -9303,7 +9600,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             direct: "core." + name,
             targs: [],
           });
-          return ranged ? on : { k: "adt", name: "core.Character", args: [] };
+          return ranged ? on : { k: "adt", name: "core.Grapheme", args: [] };
         }
         const sub = subscriptOf(on, e.i, e.pos);
         if (sub !== undefined) {
@@ -9850,7 +10147,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         );
       }
       case "match": {
-        const scrut = expr(e.scrut);
+        const lean = orElse(e.arms) ? optionalOf(e.scrut, hint) : undefined;
+        const scrut = expr(e.scrut, lean);
         if (e.arms.length === 0) fail(e.pos, "`match` has no arms");
         if (drop && maybe(e.arms[0].pat) && bareNil(e.arms[1].body)) {
           // `a?.f()` as a statement: without a value there is nothing to do.

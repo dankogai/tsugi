@@ -1,8 +1,8 @@
-// `s[n]` is the character at a place, and `s[a ..< b]` the String of the
-// characters at the places of a range. Places are counted in characters.
+// `s[n]` is the grapheme at a place, and `s[a ..< b]` the String of the
+// graphemes at the places of a range. Places are counted in graphemes.
 
 let main() {
-  // "cafe\u{301} 次!": the fourth character is two code points.
+  // "cafe\u{301} 次!": the fourth grapheme is two code points.
   let s = utf8('cafe\xcc\x81 \xe6\xac\xa1!')
   say(s.count)
   say(s[0])
@@ -33,7 +33,7 @@ let main() {
   for i in 0..<s.count { print(String('[') ++ s[i].toText() ++ String(']')) }
   say('')
 
-  // Flags are one character each, of two code points.
+  // Flags are one grapheme each, of two code points.
   let flags = utf8('\xf0\x9f\x87\xaf\xf0\x9f\x87\xb5\xf0\x9f\x87\xba\xf0\x9f\x87\xb8')
   say(flags.count)
   say(flags[1].codepoints)

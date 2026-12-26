@@ -10,6 +10,6 @@ say(t.replaced(Text('z'), with: Text('x')))
 say(Text('aaa').replacedAll(Text('a'), with: Text('aa')))
 t.replaceAll(Text('o'), with: Text('')); say(t)
 t.replace(Text('b'), with: Text('B')); say(t)
-// Whole characters are looked for: the first is an e with an accent.
+// Whole graphemes are looked for: the first is an e with an accent.
 let e = Text::fromUTF8('e\xcc\x81e') ?? Text('?')
 say(e.replacedAll(Text('e'), with: Text('x')).escaped())

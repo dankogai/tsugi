@@ -146,7 +146,7 @@ belongs to no one type, such as `print` and `main`.
 - Inside a function, `.x` is `self.x`. Leaving `self` out entirely would make
   a field look like a local variable; writing it in full every time is
   noise. The leading dot keeps the difference visible at the cost of one
-  character.
+  keystroke.
 - A type has one function of each name. That keeps `x.name()` free of
   lookup rules, at the price that two traits cannot both give a type the
   same name.
@@ -330,12 +330,12 @@ is, what length means, what is valid. Calling a byte array `Text` would
 have answered them all wrongly by accident, so the name was reserved until
 there was a type that deserved it.
 
-The answers `Text` gives are Swift's. An element is a `Character`, a
+The answers `Text` gives are Swift's. An element is a `Grapheme`, a
 grapheme cluster, because that is what a reader counts; so `count` is the
 number of those, and costs a walk. Code points and UTF-8 are views, asked
 for by name, and there is no UTF-16. What is in a Text is valid always:
-making one of Bytes repairs or refuses. `s[n]` is the character at
-place `n`, found by walking there: a number is not where a character is,
+making one of Bytes repairs or refuses. `s[n]` is the grapheme at
+place `n`, found by walking there: a number is not where a grapheme is,
 and the cost is stated instead of hidden behind an index type.
 
 A `Text` is one value, as a string is in JavaScript, and nothing changes it:

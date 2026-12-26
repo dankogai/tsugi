@@ -31,7 +31,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
   }
 }
 
-// Which of the characters of `s` match `p`, as `1` and `0`.
+// Which of the graphemes of `s` match `p`, as `1` and `0`.
 let which(p:Bytes, s:Bytes) {
   if let re = rx('^' ++ p ++ '$', '') {
     var out:[Bytes] = []
@@ -164,7 +164,7 @@ let main() {
   which('\\p{SB=ATerm}', 'Aa.')
   which('\\p{vo=U}', 'a\xe3\x81\x82')
   which('\\p{Vertical_Orientation=Rotated}', 'a\xe3\x81\x82')
-  // A mark is a character of its own only at the start.
+  // A mark is a grapheme of its own only at the start.
   which('\\p{InSC=Consonant}', '\xe0\xa4\x95a')
   which('\\p{InSC=Virama}', '\xe0\xa5\x8d')
   which('\\p{InPC=Top}', '\xe0\xa5\x87')

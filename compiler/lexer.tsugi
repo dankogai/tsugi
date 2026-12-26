@@ -51,11 +51,11 @@ let keywords = [
   'async', 'await', 'export',
 ]
 
-// Operators are runs of these characters, as Swift has them in ASCII:
+// Operators are runs of these signs, as Swift has them in ASCII:
 // `a +- b` is the one operator `+-`. A run that begins with `..` may hold
 // dots too, as `...` and `..<` do. `?` and `^` are tokens alone, for an
 // optional and a link, and so is `??`. Beyond ASCII, Swift's
-// operator characters are in `operatorHeads` and `operatorMarks`.
+// operator signs are in `operatorHeads` and `operatorMarks`.
 let operatorBytes = '/=-+!*%<>&|~'
 // The other tokens that are not words, numbers or literals, longest first.
 let ops = [
@@ -420,9 +420,9 @@ extend Lexer {
   }
 
   // Moves on by `n` bytes, keeping the line and column. A column is counted
-  // the way stage0 counts it, in UTF-16 units: a character outside the basic
+  // the way stage0 counts it, in UTF-16 units: a code point outside the basic
   // plane, which takes four bytes of UTF-8, counts as two, and every other
-  // character as one.
+  // code point as one.
   var .advance(n:I64) {
     for k in 0 ..< n {
       let c = I64(.src[.i])
@@ -737,7 +737,7 @@ extend Lexer {
               'literal it is `\\u{' ++ hexOf(d) ++ '}`',
           )
         }
-        // Anything else is itself, a character of one byte or several.
+        // Anything else is itself, a code point of one byte or several.
         let size = if d >= 240 {
           4
         } else if d >= 224 {
@@ -781,7 +781,7 @@ extend Lexer {
             '`\\u` needs one to six hex digits in braces: `\\u{e9}`',
           )
         }
-        match Text::fromCodePoints([U32(cp)]) {
+        match Text::fromCodePoints(U32(cp)) {
           .some(one) => { value ++= one.bytes }
           nil => ast.fail(
             .pos(),
@@ -838,7 +838,7 @@ extend Lexer {
     }
   }
 
-  // Fails for the character at `.i`, whose first byte is `d`: it is not
+  // Fails for the code point at `.i`, whose first byte is `d`: it is not
   // printable ASCII, and has to be written as its bytes.
   let .unprintable(d:I64) {
     let size = if d >= 240 {
@@ -919,10 +919,10 @@ extend Lexer {
         }
       }
     }
-    // The whole character, not only its first byte.
+    // The whole code point, not only its first byte.
     var j = .i + 1
     while .at(j) >= 128 && .at(j) < 192 { j += 1 }
-    ast.fail(pos, 'unexpected character `' ++ .src.sliced(.i, j) ++ '`')
+    ast.fail(pos, 'unexpected `' ++ .src.sliced(.i, j) ++ '`')
   }
 
   var .run() {

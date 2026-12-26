@@ -2856,3 +2856,26 @@ pushed to a copy, and the value was gone.
 
 "Release 0.6.2", on the same day as 0.6.1. Nobody who writes `await` should stay
 with a compiler that loses what is pushed.
+
+"Let's stop using the word 'Character' since It has caused too many
+confusions. Is it a byte? a UTF-16 like Java(Script)?, a codepoint? Let's call
+it 'Grapheme'", said Dan, asking also what was left for 0.6.3. Some three
+hundred lines said "character", and each had to say what it meant, which was the
+point. Most meant a grapheme. But a class in a RegExp looks at a code point,
+base64 is of bytes, and an operator is made of signs. What is left are names
+that others gave: a control character, a character device and the Unicode
+Character Database. And
+`Text::fromCodePoints([U32(0x6b21), U32(0x1f600)])` "should also be written as
+`Text::fromCodePoints(0x6b21, 0x1f600)`", as in JavaScript. The brackets alone
+would not have been enough: the numbers in them did not see that a
+`Sequence<U32>` was wanted, there or in anyone's own function. Now they do.
+
+There was a list of five more, all found by using the new name for a while, and
+"Fix all five", said Dan. A `Grapheme` could be taken out of a `Text` and then
+hardly be used: `s[0] == "a"` was an error, and so was `"x" ++ s[0]`. Bytes had
+the answer already, where `'a'` is a `Byte` if a `Byte` is wanted. Now `"a"` is
+a `Grapheme` in the same way, and in the other direction, where nothing can be
+lost, any `Grapheme` will do for a `Text`. The compiler written in TypeScript,
+which reads no `"` at all, learned only the second half. The rest was about
+numbers again: in `let xs:[U8] = [1, 2].reversed()` they now see past the
+`.reversed()`.

@@ -1,0 +1,1 @@
+err_type_alone_grapheme.tsugi:1:22: error: `Grapheme` is a type, not a value: `Grapheme("a")` makes one

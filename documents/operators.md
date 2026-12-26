@@ -52,7 +52,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 - Postfix forms bind tighter than unary ones, so `-x.abs()` is `-(x.abs())`.
 - As in Swift, a binary operator has space on both sides or on neither, and
   a unary one is written against its operand: `a + b`, `a+b` and `-x`, but
-  not `a +b` or `- x`. The characters of an operator run together, so
+  not `a +b` or `- x`. The signs of an operator run together, so
   `a*-b` is the operator `*-`; write `a * -b`. A `.name` with nothing before
   its dot may follow at once: `a/.b` is `a / .b`.
 
@@ -333,7 +333,7 @@ smart shifts: a shift by the number of bits or more leaves 0, or -1 for a
 negative number shifted right, and a negative amount shifts the other way.
 `&<<` and `&>>` shift by their right operand modulo the number of bits, as the
 machine does. `>>` fills with the sign bit; there is no shift that fills with
-zeros. `<<` and `>>` are written with nothing between their two characters.
+zeros. `<<` and `>>` are written with nothing between their two signs.
 
 On a value that is not an integer, `a | b` is `a.union(b)`, `a & b` is
 `a.intersection(b)` and `a ~ b` is `a.symmetricDifference(b)`, the
@@ -568,7 +568,7 @@ let main() {
 - Where nothing orders two groups, as `DefaultPrecedence` and
   `AdditionPrecedence`, their operators are not mixed without parentheses.
 - An operator is a run of `/ = - + ! * % < > & | ~` and of Swift's operator
-  characters past ASCII, such as `±`, `×` and `√`; the compiler in tsugi
+  signs past ASCII, such as `±`, `×` and `√`; the compiler in tsugi
   reads those, and stage0 does not. One wholly of `>` cannot be declared,
   since it may close two lists of type arguments.
 - `let T::(infix ±)(lhs:A, rhs:B):R { ... }` gives the type `T` the function

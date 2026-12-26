@@ -12,7 +12,7 @@ let main() {
   say(/^\p{age=1.1}+$/.test("日本語"))
   say(/^\p{in=6.0}$/.test("😀"))
   say(/^\p{in=6.1}$/.test("😀"))
-  // A callout sees places in characters.
+  // A callout sees places in graphemes.
   var places:[I64] = []
   let re = /(?J)(?:(?<w>\p{Hangul}+)|(?<w>\p{Han}+))(?C1)/.callout({ c in
     places.push(c.index)
@@ -20,7 +20,7 @@ let main() {
   })
   for m in re.matchAll(s) { say(m.named['w'] ?? "") }
   say(places)
-  // `(?r)`, and a lookbehind of characters, not code points.
+  // `(?r)`, and a lookbehind of graphemes, not code points.
   say(/(?ir)straße/.test("STRASSE"))
   say(/(?ir)straße/.test("STRAẞE"))
   say(/(?i)K/.test("k"))

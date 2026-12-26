@@ -1,36 +1,36 @@
 hello
-  5 characters, 5 code points, 5 bytes: 1 1 1 1 1
+  5 graphemes, 5 code points, 5 bytes: 1 1 1 1 1
 
-  0 characters, 0 code points, 0 bytes: 
+  0 graphemes, 0 code points, 0 bytes: 
 [1, 2, 1, 1, 1, 1]
 café
-  4 characters, 4 code points, 5 bytes: 1 1 1 1
+  4 graphemes, 4 code points, 5 bytes: 1 1 1 1
 次
-  1 characters, 1 code points, 3 bytes: 1
+  1 graphemes, 1 code points, 3 bytes: 1
 😀
-  1 characters, 1 code points, 4 bytes: 1
+  1 graphemes, 1 code points, 4 bytes: 1
 é
-  1 characters, 2 code points, 3 bytes: 2
+  1 graphemes, 2 code points, 3 bytes: 2
 👨‍👩‍👧
-  1 characters, 5 code points, 18 bytes: 5
+  1 graphemes, 5 code points, 18 bytes: 5
 👨👩
-  2 characters, 2 code points, 8 bytes: 1 1
+  2 graphemes, 2 code points, 8 bytes: 1 1
 👍🏽
-  1 characters, 2 code points, 8 bytes: 2
+  1 graphemes, 2 code points, 8 bytes: 2
 🇯🇵🇺🇸
-  2 characters, 4 code points, 16 bytes: 2 2
+  2 graphemes, 4 code points, 16 bytes: 2 2
 🇯🇵🇺
-  2 characters, 3 code points, 12 bytes: 2 1
+  2 graphemes, 3 code points, 12 bytes: 2 1
 각
-  1 characters, 3 code points, 9 bytes: 3
+  1 graphemes, 3 code points, 9 bytes: 3
 각각
-  2 characters, 3 code points, 9 bytes: 2 1
+  2 graphemes, 3 code points, 9 bytes: 2 1
 1️⃣
-  1 characters, 3 code points, 7 bytes: 3
+  1 graphemes, 3 code points, 7 bytes: 3
 क्ष
-  1 characters, 3 code points, 9 bytes: 3
+  1 graphemes, 3 code points, 9 bytes: 3
 कष
-  2 characters, 2 code points, 6 bytes: 1 1
+  2 graphemes, 2 code points, 6 bytes: 1 1
 [99, 97, 102, 233]
 true
 4

@@ -1,0 +1,1 @@
+err_character_renamed.tsugi:1:13: error: unknown type `Character`; it is `Grapheme` since 0.6.3

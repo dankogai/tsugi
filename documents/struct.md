@@ -507,7 +507,8 @@ A property is worked out each time it is read, by its `get`, and is read
 without `()`, as a field is. `set .both=v:I64` is what `p.both = 7` does, with
 the 7 as `v`; `norm` has no `set`, and is only read. What a property gives may
 be changed in place if it has one: `p.at.x = 1` and `p.xs.push(2)` take it by
-its `get`, change it and give it to its `set`.
+its `get`, change it and give it to its `set`. Where the two only name a field,
+or an element of one, it is changed where it is, and nothing is copied.
 
 A function that changes the value it is called on is declared `var`, as
 `shift` is, and a `set` changes it too. In a `get` and in a function declared

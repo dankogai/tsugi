@@ -391,17 +391,19 @@ export function rewriteAsync(
     }
   }
 
-  // Whether `e` is a variable, or a field or an element of one: what a
-  // function is called on, or is assigned to, and so is left where it is.
+  // Whether `e` is a variable, or a field or an element of one, or of what is
+  // linked to: what a function is called on, or is given as `var`, and may
+  // change. So it is left where it is, but for what finds it: see `settled`.
   function place(e: Expr): boolean {
     switch (e.k) {
       case "var":
+      case "static":
+      case "caret":
         return true;
       case "field":
-      case "caret":
-        return place(e.e);
       case "index":
-        return place(e.e) && pure(e.i);
+      case "inout":
+        return place(e.e);
       default:
         return false;
     }
@@ -422,7 +424,7 @@ export function rewriteAsync(
       case "callee":
         return true;
       case "var":
-        return e.name.startsWith("%a") || e.name.startsWith("$") ||
+        return /^(%a|%to|\$)/.test(e.name) ||
           (lets.has(e.name) && !vars.has(e.name) && e.name !== "%maybe");
       case "call":
         // `.name(x)` is a choice of a union, which is known for one only
@@ -536,7 +538,8 @@ export function rewriteAsync(
     const vs: Expr[] = [];
     const named = (e: Expr, i: number, ready: boolean): Stmt[] => {
       const before: Stmt[] = [];
-      vs.push(part(e, [], before, ready));
+      const keeps = keep[i] && place(e);
+      vs.push(keeps ? settled(e, before, ready) : part(e, [], before, ready));
       return [...before, ...step(i + 1)];
     };
     const step = (i: number): Stmt[] => {
@@ -557,7 +560,7 @@ export function rewriteAsync(
           }),
         );
       }
-      if (pure(e) || (keep[i] && place(e))) {
+      if (pure(e) && !(keep[i] && place(e))) {
         vs.push(plain(e));
         return step(i + 1);
       }
@@ -661,19 +664,33 @@ export function rewriteAsync(
     return made === e ? { ...e } : made;
   }
 
-  // The place `e`, with a name for each index in it that may not be the
-  // same later, and for `e` itself if it is no place.
-  function settled(e: Expr, named: Stmt[]): Expr {
+  // The place `e`, with a name for each index in it and for each link on the
+  // way, and for `e` itself if it is no place. An index is named as `once` of
+  // parser.ts names it, so that the checker counts one below zero from the end
+  // as it is now. `ready` is as in `part`.
+  function settled(e: Expr, named: Stmt[], ready = false): Expr {
+    const own = (x: Expr) => ready ? x : plain(x);
     const keep = (v: Expr): Expr => {
-      if (pure(v)) return plain(v);
+      if (pure(v)) return own(v);
       const h = fresh();
-      named.push(bind(h, plain(v)));
+      named.push(bind(h, own(v)));
       return name(h, v.pos);
     };
+    const index = (i: Expr): Expr => {
+      if (i.k === "int" || i.k === "str") return i;
+      if (i.k === "var" && i.name.startsWith("%to")) return i;
+      if (dotted(i)) return part(i, [], named, ready);
+      const h = "%to" + fresh().slice(1);
+      const made = bind(h, own(i)) as Stmt & { k: "let" };
+      made.late = true;
+      named.push(made);
+      return name(h, i.pos);
+    };
     const fix = (p: Expr): Expr => {
-      if (p.k === "field" || p.k === "caret") return { ...p, e: fix(p.e) };
-      if (p.k === "index") return { ...p, e: fix(p.e), i: keep(p.i) };
-      return p.k === "var" ? p : keep(p);
+      if (p.k === "field" || p.k === "inout") return { ...p, e: fix(p.e) };
+      if (p.k === "caret") return { ...p, e: keep(p.e) };
+      if (p.k === "index") return { ...p, e: fix(p.e), i: index(p.i) };
+      return p.k === "var" || p.k === "static" ? p : keep(p);
     };
     return fix(e);
   }
@@ -709,13 +726,22 @@ export function rewriteAsync(
       soft: true,
     });
     return branch(pos, then, (inner) => {
-      // `m`, asked of after each of `outer`, and `whole` of the same.
+      // `m`, where `whole` asks again of what is around it, and `outer` is
+      // the value that the one around it has.
       const ask = (
         m: Expr & { k: "match" },
         whole: (v: Expr) => Expr,
+        outer?: () => Expr,
       ): Stmt[] => {
         const named: Stmt[] = [];
         const scrut = settled(m.scrut, named);
+        const by = (): Expr => ({
+          k: "field",
+          pos: m.pos,
+          e: outer === undefined ? copy(scrut) : instead(copy(scrut), outer),
+          name: "%some",
+          namePos: m.pos,
+        });
         const again = (body: Expr): Expr =>
           whole({
             ...m,
@@ -733,7 +759,7 @@ export function rewriteAsync(
         ) => seq(vs, marks, (got) => inner.gen(again(build(got))));
         let asked: Stmt[];
         if (body.k === "match" && chained(body) && !waits(body.scrut)) {
-          asked = ask(body, again);
+          asked = ask(body, again, by);
         } else if (body.k === "assign" && !waits(body.target)) {
           asked = go([body.value], ([value]) => ({ ...body, value }), []);
         } else if (body.k === "index" && !waits(body.e)) {
@@ -742,13 +768,6 @@ export function rewriteAsync(
           const marks = body.args.map((a) => a.k === "inout");
           asked = go(body.args, (args) => ({ ...body, args }), marks);
         } else {
-          const by = (): Expr => ({
-            k: "field",
-            pos: m.pos,
-            e: copy(scrut),
-            name: "%some",
-            namePos: m.pos,
-          });
           const rest = instead(body, by);
           asked = sub(rest, lifted(rest, [rest, m.arms[1].body], inner));
         }

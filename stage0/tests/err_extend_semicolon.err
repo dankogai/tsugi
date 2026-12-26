@@ -1,0 +1,1 @@
+err_extend_semicolon.tsugi:2:32: error: expected `let`, `var`, `get` or `set`, found `;`

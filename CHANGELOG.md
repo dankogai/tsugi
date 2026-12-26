@@ -5,6 +5,40 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- A member of a tuple in a `var` can be assigned to and changed, as a field
+  can: `t.0 = 5`, `t.name += 1`, `t.1.push(2)`, `f(var t.0)`. See
+  [Tuple.md](documents/Tuple.md).
+- `xs[await f()] = v`, as `xs[await f()] += v` was taken before.
+- A `;` may stand after a function in an `extend`, as in a trait:
+  `extend P { let .a():I64 { 1 }; let .b():I64 { 2 } }`.
+
+### Changed
+
+- The place that an assignment or a call changes is found before the value is
+  worked out, and an index below zero is counted from the end as it was then.
+  `xs[-1] = f()`, where `f` pushes to `xs`, changed the new last element, and
+  now changes the one that was last. The same holds for `xs[-1] += f()`,
+  `xs[k].n = f()` where `f` changes `k`, `xs[-1].push(f())` and
+  `add(var xs[-1], f())`, which put what it had changed back over the new one.
+- Changing or reading what a property gives copies nothing either where it names
+  an element at a place written out, `{ .rows[0] }` or `{ .rows[-1] }`, or where
+  one of the type names a top-level variable, `get ::all:[T] { store }`.
+
+### Fixed
+
+- A property that a module does not export could be changed in place from
+  another file, `s.rows.push(1)`, where it only names a field. So could one
+  whose `set` alone is not exported.
+- `g[k].push(await f())`, where `k` is a `var` or a call, pushed to a copy, and
+  what it pushed was lost. So it was with `m[k]!` and `r^`.
+- `f(var xs, await g())` was refused.
+- `a?.b?.xs[k] += await f()` was refused, or was more than the compiler could
+  write out.
+
 ## 0.6.1, 2026-12-26
 
 ### Changed

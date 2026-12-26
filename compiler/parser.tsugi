@@ -2583,6 +2583,8 @@ extend Parser {
         var globals,
         of.tparams.count > 0 || spare,
       )
+      // It ends in `}`, or at the end of its line.
+      .accept(';')
       .asyncTaken()
       if named || spare { continue }
       for k in m ..< methods.count { methods[k].access(present(own)) }
@@ -3293,7 +3295,9 @@ extend Parser {
   // from the same source, and of `rest`. What finding them takes is worked
   // out once and before, `xs[f()] += 1` as `{ let %at = f(); xs[%at] =
   // xs[%at] + 1 }`; not an index that is written out, nor one that is a
-  // variable, unless something else here may change that.
+  // variable, unless something else here may change that. An index is `%to`
+  // where `rest` may change how many elements there are: the checker counts
+  // one below zero from the end as it was before.
   var .once(
     to:ast.Expr,
     from:ast.Expr,
@@ -3303,16 +3307,20 @@ extend Parser {
     let places = parts(to)
     if places.count == 0 { return made }
     let again = parts(from)
-    let still = calm(rest) && places.every(calm)
+    let same = calm(rest)
+    let still = same && places.every(calm)
     // What a place begins with is told from an index by its name.
     let begins = parts(rootOf(to)).count > 0
     var stmts:[ast.Stmt] = []
     for n in 0 ..< places.count {
       var e = places[n]
       let named = match e.node { .varExpr => true, _ => false }
-      if constant(e) || named && still { continue }
-      let name = (if begins && n == 0 { '%on' } else { '%at' }) ++
-        .temps.toText().bytes
+      let fromEnd = !same && match e.node { .unaryExpr => true, _ => false }
+      if constant(e) && !fromEnd || named && still { continue }
+      let kind = if begins && n == 0 { '%on' } else {
+        if same { '%at' } else { '%to' }
+      }
+      let name = kind ++ .temps.toText().bytes
       .temps += 1
       stmts.push(ast.stmt(pos: e.pos, node: .letStmt(
         name: name,
@@ -3376,7 +3384,12 @@ extend Parser {
         if !assignable(asked(e)) {
           ast.fail(eq.pos, notAssignable)
         }
-        e = assigned(e, .expr())
+        let to = asked(e)
+        let value = .expr()
+        let put = expression(to.pos, .assignExpr(target: to, value: value))
+        // What finds the place is worked out before what is waited for.
+        let waits = awaits.waits(to) || awaits.waits(value)
+        e = instead(e, if waits { .once(to, to, value, put) } else { put })
       }
     }
     e

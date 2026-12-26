@@ -410,7 +410,8 @@ after putting the copy's types in place of its parameters.
 tuples. The parser reads `(A, B)` as the type `Tuple2<A, B>` marked as
 the standard one, `(a, b)` as a constructor of that name, and `t.0` as
 the field `_0`; the lexer reads the digits after a dot as an integer, so
-that `t.0.1` is not a float. Names of members ride on the type, where
+that `t.0.1` is not a float. A member is so assigned to as a field is. Names of
+members ride on the type, where
 unification does not look, and `t.name` is turned into the field at
 that place. `let (a, b) = e` and `(a, b) = e` are written out by the
 parser as a hidden variable for `e` and a `let` or an assignment for
@@ -681,6 +682,19 @@ work list. Nothing unreachable is emitted.
   `a?.b` is a `match` of which `.some(%maybe)` is the first arm. Where `b`
   changes `%maybe`, the checker writes `a!` in its place, after giving names
   to what finding `a` takes, so that `xs[f()]?.n = 1` calls `f` once.
+
+  A place is found before the value that is put there is worked out. Where that
+  value may change something, which `harmless` of the checker rules out for
+  what calls no function of the program's, `settle` makes a block of the
+  assignment or the call: `xs[k].n = f()` is `{ let %v0 = k; xs[%v0].n = f()
+  }`, and an index below zero is put in its variable counted from the start, by
+  `placeFrom` of core. `x[i] += v` has had its variables from the parser since
+  it was read, named `%to` where the checker is to count them so.
+
+  What a property or a subscript with a `set` gives is taken out, changed and
+  put back, which `trip` of the checker writes. Where the two only name a place,
+  `{ .a.b }` and `{ .a.b = v }`, `placeOf` has kept the way there with the
+  function's type, as `['a', 'b']`, and the call is made that place.
 - **Vectors.** `VI32x4(a, b, c, d)` is a `splat` of `a` and a
   `replace_lane` of each lane after it, and `v.2` an `extract_lane`. The
   operators that WebAssembly has for the shape are its instructions,

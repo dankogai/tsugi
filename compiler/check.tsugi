@@ -4914,12 +4914,16 @@ let taken(t:ast.Type):Bytes {
 // Where in `self` the value of the property or subscript `f` is kept, if
 // `f` is `get .p:T { .a.b }`, `get ([i:I64]):T { .a[i] }` or a `set` that
 // assigns to such a place what it is given: the name of each field, `^` for
-// what is linked to, and `[]` for the element that the subscript is given.
+// what is linked to, `[]` for the element that the subscript is given, and
+// `#0` for one at a place written out. Of a property of the type it begins
+// with `@` and the full name of a top-level variable: `{ store }`.
 let placeOf(f:ast.FnDecl):[Bytes] {
   let sets = f.short.endsWith('=')
   let sub = f.short.startsWith('[')
-  if !sub && !sets && !f.prop || f.params.count == 0 { return [] }
-  if f.params[0].name != 'self' { return [] }
+  if !sub && !sets && !f.prop { return [] }
+  let first = if f.params.count > 0 { f.params[0].name } else { '' }
+  let own = first == 'self'
+  if !own && (sub || f.params.count != (sets ? 1 : 0)) { return [] }
   var at:ast.Expr? = nil
   match f.body.node {
     .blockExpr(stmts, tail) => {
@@ -4944,6 +4948,11 @@ let placeOf(f:ast.FnDecl):[Bytes] {
   var given = 0
   while !isVariable(e, 'self') {
     match e.node {
+      .varExpr(name: name) => {
+        if own || name == first { return [] }
+        path.push('@' ++ ast.qualify(f.mod.name, name))
+        break
+      }
       .fieldExpr(e: inner, name: name) => {
         if name.startsWith('%') { return [] }
         path.push(name)
@@ -4954,9 +4963,18 @@ let placeOf(f:ast.FnDecl):[Bytes] {
         e = inner
       }
       .indexExpr(inner, i) => {
-        if !sub || !isVariable(i, f.params[1].name) { return [] }
-        path.push('[]')
-        given += 1
+        match i.node {
+          .intExpr(text) => path.push('#' ++ text),
+          .unaryExpr('-', n) => match n.node {
+            .intExpr(text) => path.push('#-' ++ text),
+            _ => { return [] }
+          },
+          _ => {
+            if !sub || !isVariable(i, f.params[1].name) { return [] }
+            path.push('[]')
+            given += 1
+          }
+        }
         e = inner
       }
       _ => { return [] }
@@ -4964,6 +4982,29 @@ let placeOf(f:ast.FnDecl):[Bytes] {
   }
   if given != (sub ? 1 : 0) { return [] }
   path.reversed()
+}
+
+// The index that the step `#0` or `#-1` of a place stands for.
+let indexOf(step:Bytes, pos:ast.Pos):ast.Expr {
+  let below = step[1] == '-'
+  let text = step.sliced(if below { 2 } else { 1 }, step.count)
+  let e = ast.expr(pos, .intExpr(text), .some(.intTy))
+  if !below { return e }
+  ast.expr(pos, .unaryExpr('-', e), .some(.intTy))
+}
+
+// Whether the two are one variable, or one number.
+let sameIndex(a:ast.Expr, b:ast.Expr):Bool {
+  match (a.node, b.node) {
+    (.intExpr(x), .intExpr(y)) => x == y,
+    (.strExpr(x), .strExpr(y)) => x == y,
+    (.unaryExpr(o, x), .unaryExpr(p, y)) => o == p && sameIndex(x, y),
+    (
+      .varExpr(local: l, function: f, global: g),
+      .varExpr(local: m, function: k, global: h),
+    ) => l == m && g == h && !present(f) && !present(k),
+    _ => false,
+  }
 }
 
 // Whether `e` is the variable `name`.
@@ -5300,6 +5341,11 @@ struct Checker {
   // begins with, which are kept.
   .late:[Late] = [],
   .begun:[Bytes:ast.Expr] = [:],
+  // The indexes that the compiler has put in a variable and that are not
+  // below zero, but where there is no such element.
+  .placed:[Bytes:Bool] = [:],
+  // What each index was that `fixed` has put in a variable.
+  .wasAt:[Bytes:ast.Expr] = [:],
 }
 
 struct Late { .name:Bytes, .init:ast.Expr }
@@ -5599,13 +5645,20 @@ extend Checker {
   }
 
   // Works out what finding the place `p` takes in `stmts`, under names.
-  var .fixed(place:ast.Expr, var stmts:[ast.Stmt]) {
+  //
+  // `taken` has what is put in each variable that holds what a property
+  // gives, where that is not yet done: see `roundTrip`.
+  var .fixed(
+    place:ast.Expr,
+    var stmts:[ast.Stmt],
+    taken:[Bytes:ast.Expr] = [:],
+  ) {
     var p = place
     match p.node {
       .fieldExpr(inner, name, namePos, _, _, global, _, follow, _) => {
         if present(global) { return }
         if !follow {
-          .fixed(inner, var stmts)
+          .fixed(inner, var stmts, taken)
           return
         }
         p.node = .fieldExpr(
@@ -5616,10 +5669,273 @@ extend Checker {
         )
       }
       .indexExpr(inner, i) => {
-        .fixed(inner, var stmts)
-        p.node = .indexExpr(e: inner, i: .kept(i, var stmts))
+        .fixed(inner, var stmts, taken)
+        match i.node {
+          .intExpr => { return }
+          .varExpr(local: .some(at)) => { if .placed.has(at) { return } }
+          _ => {}
+        }
+        let was = ast.expr(i.pos, i.node, i.ty)
+        if ast.kind(ast.opened(ast.sure(inner.ty))) == 'adt' {
+          let key = .kept(i, var stmts)
+          p.node = .indexExpr(e: inner, i: key)
+          match key.node {
+            .varExpr(local: at) => { .wasAt[at ?? ''] = was }
+            _ => {}
+          }
+          return
+        }
+        let written = match i.node {
+          .unaryExpr(_, n) => match n.node { .intExpr => true, _ => false },
+          _ => false,
+        }
+        let from = if written { .fromEnd(i, inner, taken) } else {
+          // Most are not below zero, and are asked no more.
+          let pos = i.pos
+          let int = ast.Type.intTy
+          let n = .kept(i, var stmts)
+          let less = ast.expr(pos, .intExpr('0'), .some(int))
+          let cond = ast.expr(pos, .binaryExpr('<', n, less), .some(.boolTy))
+          let of = { (tail:ast.Expr):ast.Expr in
+            let node = ast.Node.blockExpr(stmts: [], tail: .some(tail))
+            ast.expr(pos, node, .some(int))
+          }
+          let then = of(.fromEnd(ast.expr(n.pos, n.node, n.ty), inner, taken))
+          let other = of(ast.expr(n.pos, n.node, n.ty))
+          ast.expr(pos, .ifExpr(cond, then, .some(other)), .some(int))
+        }
+        let index = .held(from, var stmts, false)
+        p.node = .indexExpr(e: inner, i: index)
+        match index.node {
+          .varExpr(local: .some(at)) => {
+            .placed[at] = true
+            .wasAt[at] = was
+          }
+          _ => {}
+        }
       }
       _ => {}
+    }
+  }
+
+  // The index `i` of `xs`, counted from the start if it is below zero.
+  var .fromEnd(
+    i:ast.Expr,
+    xs:ast.Expr,
+    taken:[Bytes:ast.Expr] = [:],
+  ):ast.Expr {
+    let int = ast.Type.intTy
+    let many = ast.expr(
+      i.pos,
+      .callExpr(
+        callee: variable(i.pos, count),
+        args: [.now(xs, taken)],
+        direct: .some('%len'),
+      ),
+      .some(int),
+    )
+    ast.expr(
+      i.pos,
+      .callExpr(
+        callee: variable(i.pos, 'placeFrom'),
+        args: [i, many],
+        direct: .some('core.placeFrom'),
+      ),
+      .some(int),
+    )
+  }
+
+  // Another of `e`, of what a property that is in `taken` gives now.
+  var .now(e:ast.Expr, taken:[Bytes:ast.Expr]):ast.Expr {
+    var from = e
+    match e.node {
+      .varExpr(local: at) => {
+        from = taken[at ?? ''] ?? return .again(e)
+      }
+      .fieldExpr => {}
+      .indexExpr => {}
+      _ => { return .again(e) }
+    }
+    let node = match from.node {
+      .fieldExpr(on, name, namePos, function, targs, global, dot, link, ours) =>
+        ast.Node.fieldExpr(
+          e: .now(on, taken),
+          name: name,
+          namePos: namePos,
+          function: function,
+          targs: targs,
+          global: global,
+          dot: dot,
+          follow: link,
+          ours: ours,
+        ),
+      .indexExpr(on, i) => {
+        ast.Node.indexExpr(e: .now(on, taken), i: .again(i))
+      }
+      .callExpr(callee, args, direct, targs, reads, labels, grouped) => {
+        var given:[ast.Expr] = []
+        for x in args { given.push(.now(x, taken)) }
+        ast.Node.callExpr(
+          callee: callee,
+          args: given,
+          direct: direct,
+          targs: targs,
+          reads: reads,
+          labels: labels,
+          grouped: grouped,
+        )
+      }
+      _ => from.node,
+    }
+    let made = ast.expr(from.pos, node, from.ty)
+    .typed.push(made)
+    made
+  }
+
+  // Whether working `e`, which has been checked, out surely changes nothing.
+  let .harmless(e:ast.Expr):Bool {
+    match e.node {
+      .intExpr => true,
+      .boolExpr => true,
+      .floatExpr => true,
+      .strExpr => true,
+      .typeNameExpr => true,
+      .varExpr => true,
+      .calleeExpr => true,
+      .lambdaExpr => true,
+      .fieldExpr(e: inner) => .harmless(inner),
+      .unaryExpr(e: inner) => .harmless(inner),
+      .indexExpr(inner, i) => .harmless(inner) && .harmless(i),
+      .binaryExpr(l: l, r: r) => .harmless(l) && .harmless(r),
+      .ifExpr(cond, then, other) => {
+        if !.harmless(cond) || !.harmless(then) { return false }
+        if let e = other { .harmless(e) } else { true }
+      }
+      .blockExpr(stmts, tail) => {
+        if stmts.count > 0 { return false }
+        if let e = tail { .harmless(e) } else { true }
+      }
+      .ctorExpr(args: args) => .harmlessAll(args, 0),
+      .recordExpr(fields: fields) => {
+        for f in fields { if !.harmless(f.value) { return false } }
+        true
+      }
+      .arrayExpr(elems: elems) => .harmlessAll(elems, 0),
+      .callExpr(args: args, direct: direct) => {
+        let d = direct ?? ''
+        if !.harmlessAll(args, 0) { return false }
+        if d == '%len' || d == 'core.mapSure' { return true }
+        let f = .info.fns[d] ?? return false
+        if f.changes { return false }
+        // Core's own, which calls nothing of the program's; or a property
+        // that is a field.
+        if f.place.count > 0 { return true }
+        if !d.startsWith('core.') || f.tparams.count > 0 { return false }
+        for t in f.params { if ast.kind(t) == 'fn' { return false } }
+        true
+      }
+      _ => false,
+    }
+  }
+
+  // The same of all of `es` from the one at `from` on.
+  let .harmlessAll(es:[ast.Expr], from:I64):Bool {
+    for n in from ..< es.count { if !.harmless(es[n]) { return false } }
+    true
+  }
+
+  // Has the place that `e` changes, an assignment or a call, found before
+  // what may change something else in it: `xs[k].push(f())` is `{ let %v =
+  // k; xs[%v].push(f()) }`.
+  var .settle(var e:ast.Expr, ty:ast.Type) {
+    var place = e
+    var value:ast.Expr? = nil
+    match e.node {
+      .assignExpr(target, given, _) => {
+        if .harmless(given) { return }
+        place = target
+        value = .some(given)
+      }
+      .callExpr(args: args, direct: .some(d)) => {
+        if args.count < 2 { return }
+        if d != '%push' {
+          let f = .info.fns[d] ?? return
+          if !f.changes { return }
+        }
+        if .harmlessAll(args, 1) { return }
+        place = args[0]
+      }
+      _ => { return }
+    }
+    match place.node { .varExpr => { return } _ => {} }
+    var stmts:[ast.Stmt] = []
+    .fixed(place, var stmts)
+    if stmts.count == 0 { return }
+    // `xs[k] ++= v` still begins with what is there.
+    if let v = value {
+      var l = v
+      while true {
+        match l.node {
+          .binaryExpr(l: first) => { l = first }
+          .callExpr(args: args, direct: .some('core.Text::concat')) => {
+            l = args[0]
+          }
+          _ => break,
+        }
+      }
+      var made:[Bytes] = []
+      for s in stmts {
+        match s.node { .letStmt(local: at) => made.push(at), _ => {} }
+      }
+      .alike(l, place, made)
+    }
+    e.node = .followed(stmts, ast.expr(e.pos, e.node), ty, [])
+  }
+
+  // Gives `e` the indexes of `place`, which are variables of `made`, if it
+  // was the same place.
+  var .alike(e:ast.Expr, place:ast.Expr, made:[Bytes]) {
+    var pairs:[(ast.Expr, ast.Expr)] = []
+    var a = e
+    var b = place
+    while true {
+      match (a.node, b.node) {
+        (.varExpr(local: l, global: g), .varExpr(local: m, global: h)) => {
+          if l != m || g != h { return }
+          break
+        }
+        (
+          .fieldExpr(e: on, name: name, follow: link),
+          .fieldExpr(e: of, name: named, follow: linked),
+        ) => {
+          if name != named || link || linked { return }
+          a = on
+          b = of
+        }
+        (.indexExpr(on, i), .indexExpr(of, j)) => {
+          var was = j
+          var ours = false
+          match j.node {
+            .varExpr(local: at) => {
+              was = .wasAt[at ?? ''] ?? j
+              ours = made.includes(at ?? '')
+            }
+            _ => {}
+          }
+          if !sameIndex(i, was) { return }
+          if ours { pairs.push((a, j)) }
+          a = on
+          b = of
+        }
+        _ => { return }
+      }
+    }
+    for (x, i) in pairs {
+      var at = x
+      match x.node {
+        .indexExpr(e: on) => { at.node = .indexExpr(e: on, i: .again(i)) }
+        _ => {}
+      }
     }
   }
 
@@ -5714,8 +6030,20 @@ extend Checker {
     let reads = .info.fns[name] ?? return false
     let sets = .info.fns[name ++ '='] ?? return false
     if reads.place.count == 0 || reads.place != sets.place { return false }
-    var e = args[0]
+    reach(.info, .mod, name, p.pos)
+    reach(.info, .mod, name ++ '=', p.pos)
+    var e = p
+    if args.count > 0 { e = args[0] }
     for step in reads.place {
+      if step.startsWith('@') {
+        e = .topLevel(step, p.pos) ?? return false
+        continue
+      }
+      if step.startsWith('#') {
+        let i = indexOf(step, p.pos)
+        e = ast.expr(p.pos, .indexExpr(e: e, i: i))
+        continue
+      }
       e = ast.expr(p.pos, match step {
         '[]' => ast.Node.indexExpr(e: e, i: args[1]),
         '^' => ast.Node.caretExpr(e: e),
@@ -5736,6 +6064,14 @@ extend Checker {
     true
   }
 
+  // The top-level variable that the step `@main.xs` of a place stands for.
+  let .topLevel(step:Bytes, pos:ast.Pos):ast.Expr? {
+    let full = step.sliced(1, step.count)
+    let g = .info.globals[full] ?? return nil
+    if !g.ready && !.given.has(full) { return nil }
+    ast.expr(pos, .varExpr(name: full, global: .some(full)), .some(g.ty))
+  }
+
   // Makes `p`, the call of `name` that reads a property or a subscript, the
   // field of `b` that its `get` gives, `b.a` for `b.p` of a `get .p:T { .a
   // }`: what a function gives counts as held by something else, and is
@@ -5745,8 +6081,13 @@ extend Checker {
     if reads.place.count == 0 { return }
     let pos = p.pos
     var steps = reads.place
-    var e = args[0]
-    e.ty = .some(zonk(ast.sure(e.ty), e.pos))
+    var e = p
+    if steps[0].startsWith('@') {
+      e = .topLevel(steps.shift(), pos) ?? return
+    } else {
+      e = args[0]
+      e.ty = .some(zonk(ast.sure(e.ty), e.pos))
+    }
     // More steps than this has only a property that is made of itself.
     var n = 0
     while steps.count > 0 {
@@ -5756,12 +6097,15 @@ extend Checker {
       n += 1
       match t {
         .arrayTy(elem) => {
-          if step != '[]' { return }
-          e = ast.expr(pos: pos, node: .indexExpr(e: e, i: args[1]))
+          let at = step.startsWith('#')
+          if step != '[]' && !at { return }
+          let i = if at { indexOf(step, pos) } else { args[1] }
+          e = ast.expr(pos: pos, node: .indexExpr(e: e, i: i))
           e.ty = .some(elem)
         }
         .adtTy(on, targs, _) => {
-          if step == '[]' || step == '^' && on != linkName { return }
+          if step == '[]' || step.startsWith('#') { return }
+          if step == '^' && on != linkName { return }
           let follow = step == '^'
           let field = if follow { '_target' } else { step }
           let adt = .info.adts[on] ?? return
@@ -5814,6 +6158,7 @@ extend Checker {
       if !.info.fns.has(direct ++ '=') {
         ast.fail(namePos, noSet(name, instead))
       }
+      if .tripless(var p, args, direct, from, instead) { return }
     } else {
       let base = args[0]
       let sub = name.startsWith('[')
@@ -5826,12 +6171,7 @@ extend Checker {
         'whose `' ++ name ++ '` cannot be assigned to'
       }
       .changed(base, how)
-      if !.placing.includes(direct) && .atPlace(var p, args, direct) {
-        .placing.push(direct)
-        .changed(p, from, false, instead)
-        .placing.pop()
-        return
-      }
+      if .tripless(var p, args, direct, from, instead) { return }
       .fixed(base, var find)
       if sub { args[1] = .kept(args[1], var find) }
       let at = .again(base)
@@ -5879,6 +6219,24 @@ extend Checker {
       .typed.push(put)
     }
     .trips.push(Trip { find: find, take: take, back: [exprStmt(pos, put)] })
+  }
+
+  // Changes the place that `p`, the call of `direct`, gives, if it gives
+  // one; says whether it does.
+  var .tripless(
+    var p:ast.Expr,
+    args:[ast.Expr],
+    direct:Bytes,
+    from:Bytes,
+    instead:Bytes,
+  ):Bool {
+    if .placing.includes(direct) || !.atPlace(var p, args, direct) {
+      return false
+    }
+    .placing.push(direct)
+    .changed(p, from, false, instead)
+    .placing.pop()
+    true
   }
 
   // What puts back all that the trips from `n` on took, the last taken first.
@@ -5932,6 +6290,26 @@ extend Checker {
     }
     let back = .backFrom(before)
     while .trips.count > before { .trips.pop() }
+    var to:ast.Expr? = nil
+    match e.node {
+      .assignExpr(target, value, _) => {
+        if !.harmless(value) { to = .some(target) }
+      }
+      .callExpr(args: args, direct: .some(_)) => {
+        if args.count > 0 && !.harmlessAll(args, 1) { to = .some(args[0]) }
+      }
+      _ => {}
+    }
+    if let place = to {
+      var taken:[Bytes:ast.Expr] = [:]
+      for s in take {
+        match s.node {
+          .letStmt(local: at, init: init) => { taken[at] = init }
+          _ => {}
+        }
+      }
+      .fixed(place, var find, taken)
+    }
     let node = match e.node {
       .assignExpr(target, value, moved) => ast.Node.assignExpr(
         target: target,
@@ -6993,6 +7371,8 @@ extend Checker {
   var .variable(e:ast.Expr):Bytes? {
     var full:Bytes? = nil
     match e.node {
+      // What a property names: a file's own may be out of reach here.
+      .varExpr(global: .some(g)) => { return .some(g) }
       .varExpr(name: name) => {
         if !.isLocal(name) { full = .some(.ownGlobal(name)) }
       }
@@ -7689,7 +8069,9 @@ extend Checker {
         _ => {}
       }
     }
-    if .trips.count > before { .roundTrip(var e, ty, before) }
+    if .trips.count > before { .roundTrip(var e, ty, before) } else {
+      .settle(var e, ty)
+    }
     e.ty = .some(ty)
     .typed.push(e)
     ty
@@ -9499,7 +9881,26 @@ extend Checker {
       .fieldExpr(e: inner) => .fixPlace(inner, var stmts, var parts),
       .indexExpr(inner, i) => {
         .fixPlace(inner, var stmts, var parts)
-        parts.push(.hide(var stmts, i, false, i.pos))
+        // Counted from the start before the call: see `once` of the parser.
+        var late = true
+        match i.node {
+          .intExpr => { late = false }
+          .varExpr(name: name) => {
+            if name.startsWith('%to') { return parts.push(name) }
+          }
+          _ => {}
+        }
+        let name = (if late { '%tov' } else { '%v' }) ++
+          .copies.toText().bytes
+        .copies += 1
+        stmts.push(ast.stmt(pos: i.pos, node: .letStmt(
+          name: name,
+          ann: nil,
+          init: i,
+          mut: false,
+          late: late,
+        )))
+        parts.push(name)
       }
       .caretExpr(e: inner) => {
         parts.push(.hide(var stmts, inner, false, inner.pos))
@@ -10862,6 +11263,21 @@ extend Checker {
         i.pos,
         'index must be Int64 or a Range of it, found ' ++ ast.showType(at),
       )
+    }
+    match i.node {
+      .varExpr(name: name, local: .some(local)) => {
+        if name.startsWith('%to') && !.placed.has(local) {
+          // The first use of it counts it from the start.
+          .placed[local] = true
+          var init = ast.sure(.begun[name])
+          let made = ast.expr(init.pos, init.node, init.ty)
+          .typed.push(made)
+          let from = .fromEnd(made, base)
+          init.node = from.node
+          init.ty = from.ty
+        }
+      }
+      _ => {}
     }
     false
   }
@@ -12819,7 +13235,7 @@ extend Checker {
               local: .declare(name, fresh(), s.pos, false),
             )
             .late.push(Late(name, init))
-            if name.startsWith('%on') { .begun[name] = init }
+            if !name.startsWith('%at') { .begun[name] = init }
             continue
           }
           if global != '' {
@@ -13477,6 +13893,11 @@ extend Checker {
         }
         let t = ast.opened(.infer(var base))
         let k = ast.kind(t)
+        if let at = tupleMember(t, name) {
+          let place = '_' ++ at.toText().bytes
+          target.node = .fieldExpr(e: base, name: place, namePos: namePos)
+          return .inner(var e, nil, true)
+        }
         if k == 'array' && name == count {
           ast.fail(
             namePos,
@@ -13516,9 +13937,6 @@ extend Checker {
             '`' ++ name ++ '` cannot be assigned to: it has no `set`',
           )
         }
-        if ast.isTuple(t) {
-          ast.fail(namePos, 'a member of a tuple cannot be assigned to')
-        }
         if k == 'vec' {
           ast.fail(namePos, 'a lane of a vector cannot be assigned to')
         }
@@ -13527,7 +13945,8 @@ extend Checker {
           ast.fail(namePos, '`' ++ name ++ '` cannot be assigned to')
         }
         if !ours { .keptField(t, name, namePos) }
-        .changed(base, 'whose fields cannot be assigned to')
+        let what = if ast.isTuple(t) { 'members' } else { 'fields' }
+        .changed(base, 'whose ' ++ what ++ ' cannot be assigned to')
         .expect(var value, fieldTy, 'assigned value')
       }
       _ => {}
@@ -14173,8 +14592,9 @@ extend Checker {
       var named:[Bytes?] = []
       match e.node {
         .callExpr(direct: direct) => { named = [direct] }
-        .varExpr(function: function, global: glob) => {
-          named = [function, glob]
+        .varExpr(name: name, function: function, global: glob) => {
+          // One that a property names is the property's to reach.
+          if name != glob ?? '' { named = [function, glob] }
         }
         .fieldExpr(function: function, global: glob) => {
           named = [function, glob]

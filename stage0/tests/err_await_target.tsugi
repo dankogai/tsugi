@@ -1,1 +1,4 @@
-async let f() { var xs = [1]; xs[await Promise::resolved(0)] = 2 }
+async let f() {
+  var xs = [1, 2]
+  (xs[await Promise::resolved(0)], xs[1]) = (2, 3)
+}

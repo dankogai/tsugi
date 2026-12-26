@@ -519,7 +519,8 @@ members or more, and at most eight.
   variable, element or field, `_`, or parentheses again. The right side
   is worked out whole before anything is assigned, so `(x, y) = (y, x)`
   swaps `x` and `y`.
-- A member cannot be assigned to: `t.0 = 1` is an error.
+- A member of a `var` can be assigned to and changed, as a field can:
+  `t.0 = 1`, `t.name += 1`, `t.1.push(2)`.
 - A tuple is `Textable`, `Equatable`, `Comparable` and `Hashable` when
   all its members are. It is printed as `(1, "one")`, without names, and
   ordered by its first member, then its second, and so on.
@@ -931,13 +932,14 @@ read as a field is, `value.name`, and inside the type's own functions as
   once, what it gave is changed, and the `set` is run with that. Of a
   `value.name?.x = 1` where there is no value, only the `get` is. A compound
   assignment to such a part, `value.name.x += 1`, reads it first, with a `get`
-  more.
+  more; and so may an index into it that counts from the end.
 - Where the two only give a field another name, `get .name:[T] { .items }` and
-  `set .name=v:[T] { .items = v }`, or an element of one, `{ .items[i] }`, it is
-  the field that is changed, where it is: `value.name.push(3)` copies nothing,
-  however long `items` is. Reading is the same, with a `set` or without one:
-  `value.name[0]` is `value.items[0]`. Any other `get` gives a value of its own,
-  and what its `set` keeps is changed in a copy.
+  `set .name=v:[T] { .items = v }`, or an element of one, `{ .items[i] }` or
+  `{ .items[0] }`, it is the field that is changed, where it is:
+  `value.name.push(3)` copies nothing, however long `items` is. So it is with a
+  property of the type that names a top-level variable. Reading is the same,
+  with a `set` or without one: `value.name[0]` is `value.items[0]`. Any other
+  `get` gives a value of its own, and what its `set` keeps is changed in a copy.
 - Calling a property, `value.name()`, is an error. The function that a property
   gives is called with the property in parentheses, `(value.name)(x)`.
 - With `::` in place of the dot it is a property of the type, not of its values:
@@ -1379,8 +1381,9 @@ between its braces, optionally followed by a final expression.
   later binding of the same name hides the earlier one.
 - A statement ends at `;`, at the end of its line, or at the `}` that closes
   the block. The `;` is needed only between two statements on one line. The
-  same holds for `use`, top-level `let` and `var`, and the functions
-  listed in a `trait`. A `;` may also follow a declaration that ends in `}`.
+  same holds for `use`, top-level `let` and `var`, and the functions listed in
+  a `trait` or an `extend`. A `;` may also follow a declaration that ends in
+  `}`.
 - The end of a line does not end a statement inside `( )` or `[ ]`, or when
   the line stops in the middle of an expression, as after an operator or a
   dot. A line that begins with `+`, `-`, `~`, `...`, `..<`, `(`, `[` or
@@ -1402,11 +1405,13 @@ between its braces, optionally followed by a final expression.
   by a comma or by the end of a line.
 - `if`, `match`, `while` and `for` may be followed by another
   statement on the same line.
+- What finds the target is worked out before `expr`: `xs[i] = expr` is of the
+  element that `i` said first, whatever `expr` does to `i`, and
+  `xs[-1] = expr` of the one that was last before it.
 - `target += expr` is `target = target + expr`, but that what finds the target
-  is worked out once, before `expr`: an index such as `xs[next()]` calls `next`
-  once, and `xs[i]` is the element that `i` said first, whatever `expr` does to
-  `i`. So it is in `target ??= expr`, whose `expr` is worked out only where
-  `target` is `nil`.
+  is worked out once: an index such as `xs[next()]` calls `next` once. So it is
+  in `target ??= expr`, whose `expr` is worked out only where `target` is
+  `nil`.
 - `m[k] = expr` of a map takes an `expr` that may be missing too, a `V?`: if it
   is, the key is taken out. A map whose values may be `nil` keeps a `nil`.
 - Assignment is a statement, not an expression: it cannot appear inside a
@@ -1650,11 +1655,12 @@ without a space inside.
 
 Operands, arguments and elements are evaluated left to right, and each stays
 what it was when it was evaluated: `f(xs, xs.pop())` is given the `xs` from
-before the `pop`. What a call or an assignment changes is the variable as it is
-once the rest has been evaluated: `xs.push(xs.pop())` leaves `xs` as it was.
-The fields of a
-struct or choice are evaluated in the order they are declared,
-however they are written.
+before the `pop`. The place that a call or an assignment changes is found first
+as well, with every index and link on the way to it: `xs[-1].push(f())` pushes
+to the element that was the last before `f` was called. What is there is then
+changed as it is once the rest has been evaluated: `xs.push(xs.pop())` leaves
+`xs` as it was. The fields of a struct or choice are evaluated in the order they
+are declared, however they are written.
 
 ### Other forms
 

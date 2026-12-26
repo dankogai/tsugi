@@ -1,0 +1,1 @@
+err_property_in_place_hidden/main.tsugi:4:1: error: `store.Store::rows` is not exported by its module

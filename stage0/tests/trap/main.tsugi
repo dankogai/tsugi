@@ -93,6 +93,20 @@ let cases:[():Unit] = [
     var xs = [1, 2, 3]
     xs.splice(0, zero(1) - 1)
   },
+  // Nor was there such a place before the value was worked out.
+  {
+    var xs = [1]
+    xs[-2] = { xs.push(3); 4 }()
+  },
+  {
+    var xs = [1]
+    xs[zero(1) - 5].bits[0] = { xs.push(3); true }()
+  },
+  {
+    var xs = [[1]]
+    let add = { (var ys:[I64], n:I64) in ys.push(n) }
+    add(var xs[-2], { xs.push([]); 4 }())
+  },
 ]
 
 let main() {

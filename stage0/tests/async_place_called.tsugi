@@ -1,0 +1,64 @@
+// What a function is called on, or is given as `var`, is found before its
+// arguments are awaited, and is changed where it is then.
+async let soon(n:I64):I64 { await sleep(0.001); n }
+let id(n:I64):I64 { n }
+let add(var xs:[I64], n:I64) { xs.push(n) }
+var g = [[1], [2]]
+async let grow(n:I64):I64 { await sleep(0.001); g.push([n]); 10 }
+
+var k = 0
+g[k].push(await soon(3))
+g[id(1)].push(await soon(4))
+g[await soon(0)].push(await soon(5))
+say(g)
+g = [[1], [2]]
+g[-1].push(await grow(7))
+add(var g[-1], await grow(8))
+say(g)
+
+// In a function, whose variables are its own.
+async let go() {
+  var h = [[1], [2]]
+  var at = 0
+  let more = async { (n:I64):I64 in
+    await sleep(0.001)
+    h.push([n])
+    at += 1
+    11
+  }
+  h[at].push(await more(5))
+  add(var h[-1], await more(6))
+  h[-1][-1] += await more(7)
+  var one = [0]
+  add(var one, await soon(1))
+  say(h, at, one)
+}
+await go()
+
+// In a map, through a link, and of a type.
+struct P { .xs:[I64] }
+var store = [1]
+extend P { get ::all:[I64] { store } set ::all=v:[I64] { store = v } }
+var m = ['a': [1]]
+var key = 'a'
+m[key]!.push(await soon(2))
+P::all.push(await soon(2))
+let first = P([1])^
+let other = P([2])^
+var r = first
+async let swap():I64 { await sleep(0.001); r = other; 5 }
+r^.xs.push(await swap())
+say(m, P::all, first^, other^)
+
+// Of an optional, and of one in another.
+struct Q { .p:P? }
+var q:Q? = Q(P([5]))
+q?.p?.xs[-1] = await soon(8)
+q?.p?.xs[k] += await soon(1)
+q?.p?.xs.push(await soon(2))
+say(q, q?.p?.xs.includes(await soon(2)).toText())
+var ps:[P?] = [P([1])]
+async let another(n:I64):I64 { await sleep(0.001); ps.push(P([n])); 10 }
+ps[-1]?.xs.push(await another(3))
+ps[-1]?.xs[-1] = await another(4)
+say(ps)

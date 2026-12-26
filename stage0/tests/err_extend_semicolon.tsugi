@@ -1,0 +1,2 @@
+struct P { .x:I64 }
+extend P { let .a():I64 { .x };; let .b():I64 { 2 } }

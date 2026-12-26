@@ -1,0 +1,15 @@
+// A `;` may stand between the functions of an `extend`, as in a trait.
+trait Named { get .name:Bytes; let .hello():Bytes; get ::kind:Bytes }
+struct P { .x:I64 }
+extend P { let .a():I64 { .x }; let .b():I64 { .x * 2 }; get ::zero:P { P(0) } }
+extend P:Named {
+  get .name:Bytes { 'p' }; let .hello():Bytes { 'hello, ' ++ .name };
+  get ::kind:Bytes { 'point' };
+}
+extend P {
+  get .y:I64 { .x }; set .y=v:I64 { .x = v };
+  let ::twice(n:I64):P { P(n * 2) };
+}
+var p = P::twice(3)
+p.y = 4
+say(p.a(), p.b(), P::zero, p.hello(), P::kind)

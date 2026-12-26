@@ -1,0 +1,6 @@
+export struct Store { .n:[I64] }
+extend Store {
+  export get .rows:[I64] { .n }
+  set .rows=v:[I64] { .n = v }
+}
+export let store():Store { Store([1]) }

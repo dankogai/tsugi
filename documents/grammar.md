@@ -374,7 +374,7 @@ traitDecl   = "trait" upperName [ typeParams ]
               [ ":" traitRef { "+" traitRef } ] "{" { requirement } "}" ;
 requirement = ( "let" | "var" ) "." label [ typeParams ] params
               [ ":" type ] end
-            | "let" [ "::" ] label [ typeParams ] params [ ":" type ] end
+            | "let" "::" label [ typeParams ] params [ ":" type ] end
             | "let" "::" operatorName params [ ":" type ] end
             | "let" "::" [ typeParams ] params ":" type end
             | "get" ( "." | "::" ) label ":" type end
@@ -396,7 +396,7 @@ See [trait.md](trait.md).
 
 ```ebnf
 extendDecl  = "extend" extended [ ":" traitRef ]
-              "{" { [ "export" ] typeMember } "}" ;
+              "{" { [ "export" ] typeMember [ ";" ] } "}" ;
 memberDecl  = ( "let" | "var" ) extended memberRest
             | "get" extended getRest
             | "set" extended setRest ;
@@ -406,14 +406,14 @@ typeMember  = [ "async" ] ( "let" | "var" ) memberRest
             | "get" getRest
             | "set" setRest ;
 memberRest  = "." label [ typeParams ] params [ ":" type ] block
-            | [ "::" ] lowerName [ typeParams ] params [ ":" type ] block
+            | "::" lowerName [ typeParams ] params [ ":" type ] block
             | "::" operatorName params [ ":" type ] block
             | "::" [ typeParams ] params ":" type block
-            | [ "::" ] lowerName [ ":" type ] "=" expr end ;
-getRest     = ( "." | [ "::" ] ) label ":" type block
-            | [ "::" ] label block
+            | "::" lowerName [ ":" type ] "=" expr end ;
+getRest     = ( "." | "::" ) label ":" type block
+            | "::" label block
             | subscript ":" type block ;
-setRest     = ( "." | [ "::" ] ) label "=" lowerName ":" type block
+setRest     = ( "." | "::" ) label "=" lowerName ":" type block
             | subscript "=" lowerName ":" type block ;
 ```
 
@@ -421,7 +421,7 @@ setRest     = ( "." | [ "::" ] ) label "=" lowerName ":" type block
 | ----------------------------------- | ------------------------------------------ |
 | `let .name(...) { }`                | a function called on a value, which is `self` |
 | `var .name(...) { }`                | one that changes the value                 |
-| `let ::name(...) { }`               | a function of the type, `Type::name(...)`; `::` may be left out |
+| `let ::name(...) { }`               | a function of the type, `Type::name(...)` |
 | `let ::(...):Self { }`              | a [constructor](struct.md#constructors), `Type(label: value)` |
 | `let ::(infix ±)(a:Self, b:Self) { }` | the function of an operator              |
 | `let ::name = e`                    | a variable of the type, which a generic type has none of |
@@ -467,7 +467,8 @@ assignOp    = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "++=" | "&="
 - A function in a block takes no type parameters, and a `var` one no
   defaults or variadic parameter. A `let` one can call itself by its name.
 - Assignment is a statement, not an expression. What is assigned to is a
-  variable, an element, a field, `x^`, `x!` or `Type::name`.
+  variable, an element, a field, a member of a tuple, `x^`, `x!` or
+  `Type::name`.
   An element or a field may be one that is asked for, `x?.name = v`.
 - A statement that ends with `}`, as an `if` or a `for` does, may have
   another after it on the same line.

@@ -37,7 +37,7 @@ import {
   type UseName,
   wrongJS,
 } from "./ast.ts";
-import { rewriteAsync } from "./awaits.ts";
+import { rewriteAsync, waits } from "./awaits.ts";
 import { lex, NO_BLOCK_COMMENT } from "./lexer.ts";
 import { checkRegExp } from "./regexp.ts";
 import type { Fix, Tok, TokKind } from "./lexer.ts";
@@ -2164,6 +2164,8 @@ export function parse(
         globals,
         tparams.length > 0 || spare,
       );
+      // It ends in `}`, or at the end of its line.
+      accept(";");
       asyncTaken();
       if (trait !== undefined || spare) continue;
       for (let k = m; k < methods.length; k++) {
@@ -2667,18 +2669,23 @@ export function parse(
   // from the same source, and of `rest`. What finding them takes is worked
   // out once and before, `xs[f()] += 1` as `{ let %at = f(); xs[%at] =
   // xs[%at] + 1 }`; not an index that is written out, nor one that is a
-  // variable, unless something else here may change that.
+  // variable, unless something else here may change that. An index is `%to`
+  // where `rest` may change how many elements there are: the checker counts
+  // one below zero from the end as it was before.
   function once(to: Expr, from: Expr, rest: Expr, made: Expr): Expr {
     const pos = made.pos;
     const places = parts(to);
     const again = parts(from);
-    const still = calm(rest) && places.every(calm);
+    const same = calm(rest);
+    const still = same && places.every(calm);
     // What a place begins with is told from an index by its name.
     const begins = parts(rootOf(to)).length > 0;
     const stmts: Stmt[] = [];
     for (const [n, e] of places.entries()) {
-      if (constant(e) || e.k === "var" && still) continue;
-      const name = (begins && n === 0 ? "%on" : "%at") + temps++;
+      const fromEnd = !same && e.k === "unary";
+      if (constant(e) && !fromEnd || e.k === "var" && still) continue;
+      const kind = begins && n === 0 ? "%on" : same ? "%at" : "%to";
+      const name = kind + temps++;
       const { pos } = e;
       const init = { ...e };
       stmts.push({ k: "let", pos, name, init, mut: false, late: true });
@@ -2766,7 +2773,11 @@ export function parse(
             "only a variable, element or field can be assigned to",
           );
         }
-        e = assigned(e, to, expr());
+        const value = expr();
+        const put: Expr = { k: "assign", pos: to.pos, target: to, value };
+        // What finds the place is worked out before what is waited for.
+        const made = waits(to) || waits(value) ? once(to, to, value, put) : put;
+        e = instead(e, to, made);
       }
     }
     return e;

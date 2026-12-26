@@ -1,0 +1,24 @@
+// `await` in what is assigned to: it is found, then the value is awaited.
+async let soon(n:I64):I64 { await sleep(0.001); n }
+async let go() {
+  var xs = [1, 2, 3]
+  xs[await soon(1)] = 5
+  xs[await soon(0)] = await soon(4)
+  xs[-1] = { xs.push(0); 9 }() + await soon(1)
+  say(xs)
+  var k = 0
+  xs[k] = await { k = 1; soon(7) }()
+  say(xs, k)
+  var t = (1, 2)
+  t.0 = await soon(8)
+  var m = ['a': 1]
+  m['b'] = await soon(6)
+  var ps:[(I64, I64)?] = [(1, 2)]
+  ps[await soon(0)]?.1 = await soon(3)
+  say(t, m, ps)
+}
+await go()
+var g = [[1], [2]]
+g[await soon(1)][await soon(0)] = await soon(20)
+g[-1][-1] += await soon(1)
+say(g)

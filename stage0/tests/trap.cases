@@ -48,3 +48,6 @@ trap/main.tsugi line 89: slice out of range
 trap/main.tsugi line 90: slice out of range
 trap/main.tsugi line 91: slice out of range
 trap/main.tsugi line 94: slice out of range
+trap/main.tsugi line 99: index out of range
+trap/main.tsugi line 103: index out of range
+trap/main.tsugi line 108: index out of range

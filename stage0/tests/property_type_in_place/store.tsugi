@@ -1,0 +1,15 @@
+// `rows` is this file's alone, and changed through `Store::rows`.
+var rows:[I64] = []
+var held = ([0], 1)
+export struct Store { .shelves:[[I64]] }
+export extend Store {
+  get ::rows:[I64] { rows }
+  set ::rows=v:[I64] { rows = v }
+  get ::pair:[I64] { held.0 }
+  set ::pair=v:[I64] { held.0 = v }
+  get .first:[I64] { .shelves[0] }
+  set .first=v:[I64] { .shelves[0] = v }
+  get .last:[I64] { .shelves[-1] }
+  set .last=v:[I64] { .shelves[-1] = v }
+}
+export let count():I64 { rows.count }

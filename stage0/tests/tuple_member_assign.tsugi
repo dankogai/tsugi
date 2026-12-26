@@ -1,0 +1,50 @@
+// A member of a tuple is assigned to and changed as a field is.
+var t = (1, 'a', [1])
+t.0 = 5
+t.0 += 1
+t.1 ++= 'b'
+t.2.push(2)
+t.2[-1] *= 10
+let u = t
+(t.0, t.1) = (0, 'z')
+say(t, u)
+
+// By its name, or by its place.
+var p = (x: 1, y: 2)
+p.x = 3
+p.1 = 4
+say(p, p.y)
+
+// In what holds one.
+struct W { .at:(I64, I64) }
+var w = W((1, 2))
+w.at.0 = 4
+var ts = [(1, (2, 3)), (4, (5, 6))]
+ts[-1].1.0 = 7
+var m = ['k': (1, 2)]
+m['k']!.1 = 9
+var o:(I64, I64)? = (1, 2)
+o?.0 = 8
+let r = (1, 2)^
+r^.0 = 6
+say(w, ts, m, o, r^)
+
+// A `var` parameter, and a function that changes one.
+let twice(var n:I64) { n *= 2 }
+twice(var w.at.1)
+twice(var ts[0].0)
+let first(var t:(I64, I64)) { t.0 = 100 }
+first(var w.at)
+say(w, ts)
+
+// An optional member.
+var q:(I64?, I64) = (nil, 1)
+q.0 ??= 2
+q.0! += 1
+say(q)
+q.0 = nil
+say(q)
+
+// Of a member that is dropped or swapped.
+(p.x, p.y) = (p.y, p.x)
+say(p)

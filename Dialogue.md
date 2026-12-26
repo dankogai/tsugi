@@ -2839,3 +2839,17 @@ array, so that the next `push` copied it after all. "Fix it first", said Dan.
 Now what only names a field is that field, read or changed, and the test takes
 half a second. On the way there `get .p:[I64] { .p }`, a property made of
 itself, turned out to crash the compiler that had been about to be released.
+
+"Check what is left to do for 0.6.2", and Claude came back with five things.
+The first was about time. `xs[-1] += grow()` pushed to `xs` on its right side,
+and so the last element was not the last any more when the sum was put back: it
+went over the new one. "Fix them", said Dan, and looking closer showed that this
+was no matter of `-1`. In `g[k][0] = v` the `k` was read after `v`, too, and
+compiled code and `eval` did not even agree. So there is one rule now: first
+find the place, then work out what goes there. The members of a tuple can be
+assigned to now, as the fields of a struct always could, and an `extend` takes
+the `;` that a trait takes. The new tests found one more: a property that its
+module keeps to itself could be changed from outside, by the very shortcut that
+had made 0.6.1 fast. And asking the rule of a line that waits,
+`g[k].push(await f())`, showed the worst of them all, as old as `await`: it
+pushed to a copy, and the value was gone.

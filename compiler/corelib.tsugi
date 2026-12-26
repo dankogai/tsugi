@@ -6807,6 +6807,15 @@ let lazySlice<T>(walk:():Iterator<T>, from:I64, count:I64):Lazy<T> {
   })
 }
 
+// Where in an array of `n` elements `xs[i]` is, counted from the start: what
+// is changed there is found before the array may get another count. Where
+// there is no such element `xs[i]` still says so.
+let placeFrom(i:I64, n:I64):I64 {
+  if i >= 0 { return i }
+  let at = i + n
+  if at < 0 { Int64::min } else { at }
+}
+
 // `xs[r]` and `bs[r]`: the elements at the places in `r`.
 let arraySlice<T>(xs:[T], r:Range<I64>):[T] {
   let from = sliceStart(r)

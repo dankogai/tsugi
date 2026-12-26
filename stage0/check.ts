@@ -975,12 +975,15 @@ function taken(t: Type): string {
 // Where in `self` the value of the property or subscript `f` is kept, if
 // `f` is `get .p:T { .a.b }`, `get ([i:I64]):T { .a[i] }` or a `set` that
 // assigns to such a place what it is given: the name of each field, `^` for
-// what is linked to, and `[]` for the element that the subscript is given.
+// what is linked to, `[]` for the element that the subscript is given, and
+// `#0` for one at a place written out. Of a property of the type it begins
+// with `@` and the full name of a top-level variable: `{ store }`.
 function placeOf(f: FnDecl): string[] | undefined {
   const sets = f.short.endsWith("=");
   const sub = f.short.startsWith("[");
   if (!sub && !(sets || f.prop) || f.body.k !== "block") return undefined;
-  if (f.params[0]?.name !== "self") return undefined;
+  const own = f.params[0]?.name === "self";
+  if (!own && (sub || f.params.length !== (sets ? 1 : 0))) return undefined;
   const { stmts, tail } = f.body;
   let e = tail;
   if (stmts.length === 1 && e === undefined && stmts[0].k === "expr") {
@@ -998,12 +1001,27 @@ function placeOf(f: FnDecl): string[] | undefined {
     else if (e.k === "index" && e.i.k === "var") {
       if (!sub || e.i.name !== f.params[1].name) return undefined;
       path.push("[]");
+    } else if (e.k === "index" && e.i.k === "int") path.push("#" + e.i.text);
+    else if (e.k === "index" && e.i.k === "unary" && e.i.e.k === "int") {
+      if (e.i.op !== "-") return undefined;
+      path.push("#-" + e.i.e.text);
     } else return undefined;
     e = e.e;
   }
-  if (e?.name !== "self" || path.length === 0) return undefined;
+  if (e === undefined) return undefined;
+  if (!own) {
+    if (e.name === f.params[0]?.name) return undefined;
+    path.push("@" + qualify(f.mod.name, e.name));
+  } else if (e.name !== "self" || path.length === 0) return undefined;
   if (path.filter((s) => s === "[]").length !== (sub ? 1 : 0)) return undefined;
   return path.reverse();
+}
+
+// The index that the step `#0` or `#-1` of a place stands for.
+function indexOf(step: string, pos: Pos): Expr {
+  const text = step.replace(/^#-?/, "");
+  const e: Expr = { k: "int", pos, text, ty: INT };
+  return step[1] === "-" ? { k: "unary", pos, op: "-", e, ty: INT } : e;
 }
 
 function memberKind(short: string, prop = false): string {
@@ -3878,15 +3896,218 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // Works out what finding the place `p` takes in `stmts`, under names.
-  function fixed(p: Expr, stmts: Stmt[]) {
+  //
+  // `taken` has what is put in each variable that holds what a property
+  // gives, where that is not yet done: see `roundTrip`.
+  function fixed(p: Expr, stmts: Stmt[], taken?: Map<string, Expr>) {
     if (p.k === "field" && p.global === undefined) {
       if (p.follow) p.e = steady(p.e, stmts);
-      else fixed(p.e, stmts);
+      else fixed(p.e, stmts, taken);
     } else if (p.k === "index") {
-      fixed(p.e, stmts);
-      p.i = steady(p.i, stmts);
+      fixed(p.e, stmts, taken);
+      const { i } = p;
+      const at = i.k === "var" ? i.local : undefined;
+      const was = { ...i };
+      if (i.k === "int" || (at !== undefined && placed.has(at))) return;
+      if (opened(p.e.ty!).k === "adt") {
+        p.i = steady(i, stmts);
+        if (p.i.k === "var") wasAt.set(p.i.local ?? "", was);
+        return;
+      }
+      if (i.k === "unary" && i.e.k === "int") p.i = fromEnd(i, p.e, taken);
+      else {
+        // Most are not below zero, and are asked no more.
+        const { pos } = i;
+        const n = steady(i, stmts);
+        const less: Expr = { k: "int", pos, text: "0", ty: INT };
+        const cond: Expr = {
+          k: "binary",
+          pos,
+          op: "<",
+          l: n,
+          r: less,
+          ty: { k: "bool" },
+        };
+        const of = (tail: Expr): Expr => ({
+          k: "block",
+          pos,
+          stmts: [],
+          tail,
+          ty: INT,
+        });
+        const then = of(fromEnd({ ...n }, p.e, taken));
+        p.i = { k: "if", pos, cond, then, else: of({ ...n }), ty: INT };
+      }
+      p.i = held(p.i, stmts, false);
+      const { local } = p.i as Expr & { k: "var" };
+      placed.add(local!);
+      wasAt.set(local!, was);
     }
   }
+
+  // The indexes that the compiler has put in a variable and that are not
+  // below zero, but where there is no such element.
+  const placed = new Set<string>();
+
+  // The index `i` of `xs`, counted from the start if it is below zero.
+  function fromEnd(i: Expr, xs: Expr, taken?: Map<string, Expr>): Expr {
+    const { pos } = i;
+    // Another of `xs`, of what the property gives now.
+    const now = (e: Expr): Expr => {
+      const init = e.k === "var" ? taken?.get(e.local ?? "") : undefined;
+      if (init === undefined && e.k !== "field" && e.k !== "index") {
+        return again(e);
+      }
+      const made = { ...(init ?? e) };
+      if (made.k === "field" || made.k === "index") made.e = now(made.e);
+      if (made.k === "index") made.i = again(made.i);
+      if (made.k === "call") made.args = made.args.map(now);
+      typed.push(made);
+      return made;
+    };
+    const count: Expr = {
+      k: "call",
+      pos,
+      callee: { k: "var", pos, name: COUNT },
+      args: [now(xs)],
+      direct: "%len",
+      ty: INT,
+    };
+    return {
+      k: "call",
+      pos,
+      callee: { k: "var", pos, name: "placeFrom" },
+      args: [i, count],
+      direct: "core.placeFrom",
+      targs: [],
+      ty: INT,
+    };
+  }
+
+  // Whether working `e`, which has been checked, out surely changes nothing.
+  function harmless(e: Expr): boolean {
+    const all = (es: Expr[]) => es.every(harmless);
+    switch (e.k) {
+      case "int":
+      case "bool":
+      case "float":
+      case "str":
+      case "typename":
+      case "var":
+      case "callee":
+      case "lambda":
+        return true;
+      case "field":
+      case "unary":
+        return harmless(e.e);
+      case "index":
+        return all([e.e, e.i]);
+      case "binary":
+        return all([e.l, e.r]);
+      case "if":
+        return all([e.cond, e.then]) &&
+          (e.else === undefined || harmless(e.else));
+      case "block":
+        return e.stmts.length === 0 &&
+          (e.tail === undefined || harmless(e.tail));
+      case "ctor":
+        return all(e.args);
+      case "record":
+        return e.fields.every((f) => harmless(f.value));
+      case "array":
+        return all(e.elems);
+      case "call": {
+        const d = e.direct ?? "";
+        if (!all(e.args)) return false;
+        if (d === "%len" || d === "core.mapSure") return true;
+        const f = info.fns.get(d);
+        if (f === undefined || f.changes) return false;
+        // Core's own, which calls nothing of the program's; or a property
+        // that is a field.
+        return f.place !== undefined ||
+          (d.startsWith("core.") && f.tparams.length === 0 &&
+            f.params.every((t) => t.k !== "fn"));
+      }
+      default:
+        return false;
+    }
+  }
+
+  // Has the place that `e` changes, an assignment or a call, found before
+  // what may change something else in it: `xs[k].push(f())` is `{ let %v =
+  // k; xs[%v].push(f()) }`.
+  function settle(e: Expr, ty: Type) {
+    let place: Expr;
+    let rest: Expr[];
+    if (e.k === "assign") {
+      place = e.target;
+      rest = [e.value];
+    } else if (
+      e.k === "call" && e.direct !== undefined && e.args.length > 1 &&
+      (e.direct === "%push" || info.fns.get(e.direct)?.changes)
+    ) {
+      place = e.args[0];
+      rest = e.args.slice(1);
+    } else return;
+    if (place.k === "var" || rest.every(harmless)) return;
+    const stmts: Stmt[] = [];
+    fixed(place, stmts);
+    if (stmts.length === 0) return;
+    // `xs[k] ++= v` still begins with what is there.
+    if (e.k === "assign") {
+      let l = e.value;
+      while (true) {
+        if (l.k === "binary") l = l.l;
+        else if (l.k === "call" && l.direct === "core.Text::concat") {
+          l = l.args[0];
+        } else break;
+      }
+      alike(
+        l,
+        place,
+        new Set(stmts.map((s) => s.k === "let" ? s.local! : "")),
+      );
+    }
+    const made = { ...e };
+    replace(e, followed(stmts, made, ty, []));
+  }
+
+  // Gives `e` the indexes of `place`, which are variables of `made`, if it
+  // was the same place.
+  function alike(e: Expr, place: Expr, made: Set<string>) {
+    const pairs: [Expr & { k: "index" }, Expr][] = [];
+    let [a, b] = [e, place];
+    while (a.k === b.k) {
+      if (a.k === "var" && b.k === "var") {
+        if (a.local !== b.local || a.global !== b.global) return;
+        for (const [x, i] of pairs) x.i = again(i);
+        return;
+      }
+      if (a.k === "field" && b.k === "field") {
+        if (a.name !== b.name || a.follow || b.follow) return;
+        [a, b] = [a.e, b.e];
+      } else if (a.k === "index" && b.k === "index") {
+        const was = b.i.k === "var" ? wasAt.get(b.i.local ?? "") : undefined;
+        if (!sameIndex(a.i, was ?? b.i)) return;
+        if (b.i.k === "var" && made.has(b.i.local!)) pairs.push([a, b.i]);
+        [a, b] = [a.e, b.e];
+      } else return;
+    }
+  }
+
+  // Whether the two are one variable, or one number.
+  function sameIndex(a: Expr, b: Expr): boolean {
+    if (a.k === "int" && b.k === "int") return a.text === b.text;
+    if (a.k === "str" && b.k === "str") return a.value === b.value;
+    if (a.k === "unary" && b.k === "unary") {
+      return a.op === b.op && sameIndex(a.e, b.e);
+    }
+    return a.k === "var" && b.k === "var" && a.local === b.local &&
+      a.global === b.global && a.fn === undefined && b.fn === undefined;
+  }
+
+  // What each index was that `fixed` has put in a variable.
+  const wasAt = new Map<string, Expr>();
 
   // `init`, or a name for it in `stmts` if it may not stay the same.
   function steady(init: Expr, stmts: Stmt[]): Expr {
@@ -3939,11 +4160,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const back = info.fns.get(p.direct + "=")?.place;
     if (path === undefined || back === undefined) return false;
     if (path.join(" ") !== back.join(" ")) return false;
+    reach(info, mod, p.direct!, p.pos);
+    reach(info, mod, p.direct + "=", p.pos);
     const { pos, ty } = p;
     let e = p.args[0];
     for (const step of path) {
+      if (step[0] === "@") {
+        const full = step.slice(1);
+        const g = info.globals.get(full);
+        if (g === undefined || !g.ready) return false;
+        e = { k: "var", pos, name: full, global: full, ty: g.ty };
+        continue;
+      }
       e = step === "[]"
         ? { k: "index", pos, e, i: p.args[1] }
+        : step[0] === "#"
+        ? { k: "index", pos, e, i: indexOf(step, pos) }
         : step === "^"
         ? { k: "caret", pos, e }
         : { k: "field", pos, e, name: step, namePos: pos, ours: true };
@@ -3968,8 +4200,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const { name, pos: namePos } = p.callee as Expr & { k: "var" };
     const init = { ...p, args: [...p.args] };
     let target: Expr | undefined = undefined;
+    // Changes the place that `p` gives, if it gives one.
+    const inPlace = () => {
+      const which = p.direct!;
+      if (placing.includes(which) || !atPlace(p)) return false;
+      placing.push(which);
+      changed(p, how, false, instead);
+      placing.pop();
+      return true;
+    };
     if (p.args.length === 0) {
       if (!info.fns.has(p.direct + "=")) noSet(namePos, name, instead);
+      if (inPlace()) return;
     } else {
       const base = p.args[0];
       const sub = name.startsWith("[");
@@ -3983,13 +4225,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ? "whose elements cannot be assigned to"
           : "whose `" + name + "` cannot be assigned to",
       );
-      const which = p.direct!;
-      if (!placing.includes(which) && atPlace(p)) {
-        placing.push(which);
-        changed(p, how, false, instead);
-        placing.pop();
-        return;
-      }
+      if (inPlace()) return;
       fixed(base, find);
       if (sub) init.args[1] = steady(p.args[1], find);
       target = sub
@@ -4068,6 +4304,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const made = { ...e };
     const given = (x: Expr) =>
       x.k === "inout" || x.k === "lambda" ? x : steady(x, find);
+    const [to, ...rest] = made.k === "assign"
+      ? [made.target, made.value]
+      : made.k === "call" && made.direct !== undefined
+      ? made.args
+      : [];
+    if (to !== undefined && !rest.every(harmless)) {
+      const taken = new Map(
+        take.map((s) => {
+          const l = s as Stmt & { k: "let" };
+          return [l.local!, l.init];
+        }),
+      );
+      fixed(to, find, taken);
+    }
     if (made.k === "assign") made.value = given(made.value);
     else if (made.k === "call" && made.direct !== undefined) {
       made.args = made.args.map((x, n) => n === 0 ? x : given(x));
@@ -4768,7 +5018,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         } else if (p.k === "field") fix(p.e);
         else if (p.k === "index") {
           fix(p.e);
-          parts.set(p, hide(p.i, false, p.i.pos));
+          if (p.i.k === "var" && p.i.name.startsWith("%to")) {
+            parts.set(p, p.i.name);
+            return;
+          }
+          // Counted from the start before the call: see `once` of parser.ts.
+          const at = p.i.pos;
+          const name = (p.i.k === "int" ? "%v" : "%tov") + copies++;
+          const late = p.i.k !== "int";
+          stmts.push({ k: "let", pos: at, name, init: p.i, mut: false, late });
+          parts.set(p, name);
         }
       };
       fix(arg.e);
@@ -6328,6 +6587,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // The full name of the top-level variable that `e` names, if it is
   // written as one: `name` or `module.name`. Locals shadow both.
   function variable(e: Expr): string | undefined {
+    // What a property names: a file's own may be out of reach here.
+    if (e.k === "var" && e.global !== undefined) return e.global;
     let full: string | undefined = undefined;
     if (e.k === "var" && lookup(e.name) === undefined) {
       full = ownGlobal(e.name);
@@ -6943,6 +7204,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       if (why !== undefined) fail(e.pos, why);
     }
     if (trips.length > before) roundTrip(e, ty, trips.splice(before));
+    else settle(e, ty);
     e.ty = ty;
     typed.push(e);
     return ty;
@@ -9094,6 +9356,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             "index must be Int64 or a Range of it, found " + showType(at),
           );
         }
+        if (e.i.k === "var" && e.i.name.startsWith("%to")) {
+          // The first use of it counts it from the start.
+          const { name, local } = e.i;
+          if (!placed.has(local!)) {
+            placed.add(local!);
+            const init = begun.get(name)!;
+            const made = { ...init };
+            typed.push(made);
+            replace(init, fromEnd(made, e.e));
+          }
+        }
         return t.k === "array" ? t.elem : BYTE;
       }
       case "unary":
@@ -9658,7 +9931,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           } else if (s.k === "let" && s.late) {
             s.local = declare(s.name, fresh(), s.pos);
             late.set(s.name, s.init);
-            if (s.name.startsWith("%on")) begun.set(s.name, s.init);
+            if (!s.name.startsWith("%at")) begun.set(s.name, s.init);
           } else if (s.k === "let") {
             // A closure that is the value of a variable can call itself
             // by the variable's name, where that names nothing else: it
@@ -10471,6 +10744,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             replace(e, { k: "assign", pos: e.pos, target: target.e, value });
             return exprInner(e, undefined, true);
           }
+          if (base.k === "adt" && isTupleName(base.name)) {
+            const at = base.labels?.indexOf(target.name) ?? -1;
+            if (at >= 0) target.name = "_" + at;
+          }
           const stored = base.k === "adt" &&
             info.adts.get(base.name)?.fields?.some((f) =>
               f.name === target.name
@@ -10498,9 +10775,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               "`" + target.name + "` cannot be assigned to: it has no `set`",
             );
           }
-          if (base.k === "adt" && isTupleName(base.name)) {
-            fail(target.namePos, "a member of a tuple cannot be assigned to");
-          }
           if (base.k === "vec") {
             fail(target.namePos, "a lane of a vector cannot be assigned to");
           }
@@ -10509,7 +10783,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(target.namePos, "`" + target.name + "` cannot be assigned to");
           }
           kept(target);
-          changed(target.e, "whose fields cannot be assigned to");
+          changed(
+            target.e,
+            base.k === "adt" && isTupleName(base.name)
+              ? "whose members cannot be assigned to"
+              : "whose fields cannot be assigned to",
+          );
           expect(e.value, t, "assigned value");
         }
         return UNIT;
@@ -11087,15 +11366,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const { pos, ty } = p;
     const steps = [...path];
     let e = p.args[0];
-    e.ty = zonk(e.ty!, e.pos);
+    if (steps[0][0] === "@") {
+      const full = steps.shift()!.slice(1);
+      const g = info.globals.get(full);
+      if (g === undefined || !g.ready) return;
+      e = { k: "var", pos, name: full, global: full, ty: g.ty };
+    } else e.ty = zonk(e.ty!, e.pos);
     // More steps than this has only a property that is made of itself.
     for (let n = 0; steps.length > 0; n++) {
       const step = steps.shift()!;
       const t = opened(e.ty!);
       if (n > 99) return;
-      if (step === "[]") {
+      if (step === "[]" || step[0] === "#") {
         if (t.k !== "array") return;
-        e = { k: "index", pos, e, i: p.args[1], ty: t.elem };
+        const i = step === "[]" ? p.args[1] : indexOf(step, pos);
+        e = { k: "index", pos, e, i, ty: t.elem };
         continue;
       }
       if (t.k !== "adt") return;
@@ -11128,7 +11413,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       : e.k === "var" || e.k === "field"
       ? e.fn ?? e.global
       : undefined;
-    if (named !== undefined) reach(info, mod, named, e.pos);
+    // One that a property names is the property's to reach.
+    const ours = e.k === "var" && e.name === e.global;
+    if (named !== undefined && !ours) reach(info, mod, named, e.pos);
     if (
       (e.k === "call" || e.k === "var" || e.k === "field") &&
       e.targs !== undefined

@@ -81,8 +81,10 @@ let main() {
 - `[Byte]` is [`Bytes`](Bytes.md), with functions of its own besides these.
 - An index below 0 counts from the end, so `xs[-1]` is
   `xs[xs.count - 1]`, wherever `xs[i]` can stand: `xs[-1] = x`,
-  `xs[-1] += 1`, `xs[-1].name = "a"`. One before the first,
-  `xs[-xs.count - 1]`, traps as one past the last does.
+  `xs[-1] += 1`, `xs[-1].name = "a"`. It is counted before the value is worked
+  out: `xs[-1] = f()` changes the element that was the last before `f` was
+  called. One before the first, `xs[-xs.count - 1]`, traps as one past the last
+  does.
 - So does the end of a slice: `xs.sliced(1, -1)` and `xs[1 ..< -1]` are all but
   the first and the last, and `xs[2 ... -2]` is `xs[2...xs.count - 2]`. Its
   start does not, and `xs.sliced(-2, 3)` traps. See [Range](Range.md#a-slice).

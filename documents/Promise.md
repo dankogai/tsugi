@@ -84,6 +84,10 @@ there: in a branch, in a loop with `break` and `continue`, on the right of
 `&&`, `||` and `??`, in the arguments of a call. What is written before it
 is worked out before it, as everywhere.
 
+What a line changes is found before it waits: `xs[k].push(await f())` and
+`xs[k] = await f()` change the element that `k` said then, whatever `f` or
+others do to `k` meanwhile, and `xs[-1]` is the one that was last.
+
 ```typescript
 async let twice(n:I64):I64 {
   await sleep(0.001)
@@ -373,8 +377,8 @@ Not there yet:
 
 - A parameter declared `var` in an `async` function: the caller's variable
   is not there to change once the call has returned.
-- `await` in what is assigned to, `xs[await i] = v`: name what is awaited
-  first, with `let`. `xs[await i] += v` is taken.
+- `await` in one of several things assigned to, `(xs[await i], y) = t`: name
+  what is awaited first, with `let`. `xs[await i] = v` is taken.
 - `await` in the `if` of an arm of a `match`: name what is awaited before
   the `match`.
 - A choice `.name(x)` that an `if` or a `match` gives before an `await` in the

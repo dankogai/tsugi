@@ -1,1 +1,1 @@
-err_tuple_assign.tsugi:5:5: error: a member of a tuple cannot be assigned to
+err_tuple_assign.tsugi:5:3: error: `u` is a `let`, whose members cannot be assigned to: declare it with `var`

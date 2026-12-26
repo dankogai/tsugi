@@ -1,0 +1,1 @@
+err_property_in_place_hidden_set/main.tsugi:5:1: error: the `set` of `store.Store::rows` is not exported by its module

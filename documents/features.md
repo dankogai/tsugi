@@ -279,7 +279,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `let (q, r) = divmod(7, 2)` names the members, in a block or at the top
   of a file, and `(x, y) = (y, x)` swaps two variables. `(p, q)` is a
   pattern in `match` and `if let`, and `for (key, value) in pairs` names
-  the members of each element. Tuples of two to eight members are printed,
+  the members of each element. `t.0 = 5` changes a member of a `var`. Tuples of
+  two to eight members are printed,
   compared, ordered and used as keys of a map, member by member
 - structs: `struct Point { .x:I64, .y:I64 }` declares one, and the name
   of the type makes one: `Point(3, 4)`, the fields in the order declared,

@@ -1,0 +1,24 @@
+// A property of the type that names a top-level variable, and one that names
+// an element at a place written out, are changed and read where they are:
+// each of these would copy tens of thousands of elements every time.
+use { Store, count } from './store.tsugi'
+
+var s = Store([[0], [0]])
+let n = 40000
+for i in 0 ..< n {
+  Store::rows.push(i)
+  Store::rows[-1] += Store::rows[0]
+  Store::pair.push(i)
+  s.first.push(i)
+  s.last.push(s.first[-1])
+  s.last[0] += s.first.count
+}
+say(Store::rows.count, count(), Store::pair.count)
+say(s.first.count, s.last.count, s.last[0], s.shelves[1][n])
+
+// What was read stays as it was.
+let was = Store::rows
+let top = s.first
+Store::rows[1] = 77
+s.first[1] = 78
+say(was[1], Store::rows[1], top[1], s.first[1])

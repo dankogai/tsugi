@@ -409,17 +409,16 @@ export let dotCall(e:ast.Expr):(Bytes, [ast.Expr])? {
 // writes `a?.b`.
 let instead(e:ast.Expr, by:ast.Expr) {
   match e.node {
-    .varExpr(name: name) => { if name == '%maybe' { put(e, by.node) } }
-    .fieldExpr(e: inner) => instead(inner, by),
-    .caretExpr(e: inner) => instead(inner, by),
-    .indexExpr(e: inner) => instead(inner, by),
-    .callExpr(callee: callee) => instead(callee, by),
-    .assignExpr(target: target) => instead(target, by),
+    .varExpr(name: name) => {
+      if name == '%maybe' { put(e, copied(by).node) }
+      return
+    }
     .matchExpr(scrut: scrut, arms: arms) => {
-      if ast.chained(arms) { instead(scrut, by) }
+      if ast.chained(arms) { return instead(scrut, by) }
     }
     _ => {}
   }
+  for k in kids(e) { instead(k, by) }
 }
 
 // `a?.b`, where `b` is `body`: what `%maybe` is in it is `scrut`.
@@ -585,14 +584,17 @@ extend Rewriter {
     e
   }
 
-  // Whether `e` is a variable, or a field or an element of one: what a
-  // function is called on, or is assigned to, and so is left where it is.
+  // Whether `e` is a variable, or a field or an element of one, or of what is
+  // linked to: what a function is called on, or is given as `var`, and may
+  // change. So it is left where it is, but for what finds it: see `settled`.
   let .place(e:ast.Expr):Bool {
     match e.node {
       .varExpr => true,
+      .staticExpr => true,
+      .caretExpr => true,
       .fieldExpr(e: inner) => .place(inner),
-      .caretExpr(e: inner) => .place(inner),
-      .indexExpr(inner, i) => .place(inner) && .pure(i),
+      .indexExpr(e: inner) => .place(inner),
+      .inoutExpr(e: inner) => .place(inner),
       _ => false,
     }
   }
@@ -617,7 +619,8 @@ extend Rewriter {
       .typeNameExpr => true,
       .lambdaExpr => true,
       .calleeExpr => true,
-      .varExpr(name: name) => name.startsWith('%a') || name.startsWith('$') ||
+      .varExpr(name: name) => name.startsWith('%a') ||
+        name.startsWith('%to') || name.startsWith('$') ||
         ((._state^.lets[name] ?? false) &&
           !(._state^.vars[name] ?? false) && name != '%maybe'),
       // `.name(x)` is a choice of a union, which is known for one only
@@ -676,6 +679,7 @@ extend Rewriter {
       .plain(e)
       return .seqFrom(es, keep, last, i + 1, done)
     }
+    let kept = i < keep.count && keep[i]
     if waits(e) {
       return .later(e, Then {
         gen: { v in
@@ -683,7 +687,11 @@ extend Rewriter {
           put(e, got.node)
           if i < last && !isMade(got) {
             var before:[ast.Stmt] = []
-            .part(e, [], var before, true)
+            if kept && .place(e) {
+              .settled(e, var before, true)
+            } else {
+              .part(e, [], var before, true)
+            }
             return before ++ .seqFrom(es, keep, last, i + 1, done)
           }
           .seqFrom(es, keep, last, i + 1, done)
@@ -692,13 +700,15 @@ extend Rewriter {
         drop: false,
       })
     }
-    let kept = i < keep.count && keep[i]
-    if .pure(e) || (kept && .place(e)) {
+    var before:[ast.Stmt] = []
+    if kept && .place(e) {
+      .settled(e, var before)
+    } else if .pure(e) {
       .plain(e)
       return .seqFrom(es, keep, last, i + 1, done)
+    } else {
+      .part(e, [], var before, false)
     }
-    var before:[ast.Stmt] = []
-    .part(e, [], var before, false)
     before ++ .seqFrom(es, keep, last, i + 1, done)
   }
 
@@ -839,28 +849,53 @@ extend Rewriter {
     ]
   }
 
-  // The place `e`, with a name in `stmts` for each index in it that may not
-  // be the same later, and for `e` itself if it is no place.
-  let .settled(e:ast.Expr, var stmts:[ast.Stmt]) {
+  // The place `e`, with a name in `stmts` for each index in it and for each
+  // link on the way, and for `e` itself if it is no place. An index is named as
+  // `once` of parser.tsugi names it, so that the checker counts one below zero
+  // from the end as it is now. `ready` is as in `part`.
+  let .settled(e:ast.Expr, var stmts:[ast.Stmt], ready:Bool = false) {
     match e.node {
-      .fieldExpr(e: inner) => .settled(inner, var stmts),
-      .caretExpr(e: inner) => .settled(inner, var stmts),
+      .fieldExpr(e: inner) => .settled(inner, var stmts, ready),
+      .inoutExpr(e: inner) => .settled(inner, var stmts, ready),
+      .caretExpr(e: inner) => .kept(inner, var stmts, ready),
       .indexExpr(inner, i) => {
-        .settled(inner, var stmts)
-        .kept(i, var stmts)
+        .settled(inner, var stmts, ready)
+        .index(i, var stmts, ready)
       }
       .varExpr => {}
-      _ => .kept(e, var stmts),
+      .staticExpr => {}
+      _ => .kept(e, var stmts, ready),
     }
   }
 
-  let .kept(e:ast.Expr, var stmts:[ast.Stmt]) {
+  let .index(i:ast.Expr, var stmts:[ast.Stmt], ready:Bool) {
+    match i.node {
+      .intExpr => { return }
+      .strExpr => { return }
+      .varExpr(name: name) => { if name.startsWith('%to') { return } }
+      _ => {}
+    }
+    if dotted(i) { return .part(i, [], var stmts, ready) }
+    let n = .fresh()
+    let h = '%to' ++ n.sliced(1, n.count)
+    if !ready { .plain(i) }
+    stmts.push(ast.stmt(pos: i.pos, node: .letStmt(
+      name: h,
+      ann: nil,
+      init: ast.expr(pos: i.pos, node: i.node),
+      mut: false,
+      late: true,
+    )))
+    put(i, .varExpr(name: h))
+  }
+
+  let .kept(e:ast.Expr, var stmts:[ast.Stmt], ready:Bool) {
     if .pure(e) {
-      .plain(e)
+      if !ready { .plain(e) }
       return
     }
     let h = .fresh()
-    .plain(e)
+    if !ready { .plain(e) }
     stmts.push(bindTo(h, ast.expr(pos: e.pos, node: e.node)))
     put(e, .varExpr(name: h))
   }
@@ -905,11 +940,17 @@ extend Rewriter {
     let links = before ++ [Link { pos: pos, scrut: scrut, none: none }]
     let again = { inner.gen(.some(askedAgain(links, body))) }
     let last = { ():[ast.Stmt] in
-      instead(body, ast.expr(pos: pos, node: .fieldExpr(
-        e: copied(scrut),
-        name: '%some',
-        namePos: pos,
-      )))
+      // The value that each of them has, asked of the one around it.
+      var by:ast.Expr? = nil
+      for l in links {
+        let of = copied(l.scrut)
+        if let outer = by { instead(of, outer) }
+        by = ast.expr(
+          pos: l.pos,
+          node: .fieldExpr(e: of, name: '%some', namePos: l.pos),
+        )
+      }
+      if let value = by { instead(body, value) }
       .sub(body, lifted(body, [body, none], inner))
     }
     let asked = match body.node {

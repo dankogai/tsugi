@@ -1,0 +1,13 @@
+// As place_first, in what a World evaluates.
+var w = World()
+let show(src:Bytes) { say(src, ' => ', w.eval(Text(src))) }
+
+show('var g = [[1], [2]]')
+show('let grow(n:I64):I64 { g.push([n]); 10 }')
+show('g[-1].push(grow(7)); g')
+show('g[-1][0] += grow(8); g')
+show('let add(var xs:[I64], n:I64) { xs.push(n) }')
+show('add(var g[-1], grow(9)); g')
+show('var k = 0; g[k][0] = { k = 1; 11 }(); g[k]')
+show('var t = (1, [2]); t.0 = 5; t.1.push(3); t')
+show('g[-9] = [grow(1)]')

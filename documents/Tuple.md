@@ -43,7 +43,9 @@ let main() {
   and a value written with other names, or none, is a value of it. A
   member can be reached by a name where the type of the value was written
   with it, as the result of `divide` is.
-- A member cannot be assigned to: `t.0 = 1` is an error.
+- A member of a `var` can be assigned to and changed, as a field can:
+  `t.0 = 1`, `t.name += 1`, `t.1.push(2)`. A tuple is a value, so another that
+  was made from it stays as it was.
 - `()` is not a tuple but nothing, the value and its type, and `(x)` is just
   `x`.
 

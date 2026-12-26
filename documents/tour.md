@@ -745,8 +745,8 @@ let main() {
 ```
 
 A tuple is printed, compared with `==` and `<`, and can be the key of a
-map, whenever its members can. Its members cannot be assigned to: make
-another tuple.
+map, whenever its members can. The members of a `var` can be assigned to, as
+the fields of a struct can: `t.0 = 5`.
 
 A pattern in parentheses takes a tuple apart, in `match` and `if let`, and
 `for` names the members of each element the same way. So does a closure that

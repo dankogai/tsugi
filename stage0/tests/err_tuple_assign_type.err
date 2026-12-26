@@ -1,0 +1,1 @@
+err_tuple_assign_type.tsugi:3:7: error: assigned value must be Int64, found Bytes

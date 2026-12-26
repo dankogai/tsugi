@@ -1,0 +1,5 @@
+// Read by any file, and changed by its module alone.
+use { store } from './store.tsugi'
+var s = store()
+say(s.rows[0])
+s.rows.push(1)

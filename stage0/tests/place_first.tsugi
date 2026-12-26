@@ -1,0 +1,113 @@
+// The place that an assignment or a call changes is found first, and then
+// the value is worked out, whatever that does to the variables on the way.
+var g = [[1], [2]]
+let grow(n:I64):I64 { g.push([n]); 10 }
+let fresh() { g = [[1], [2]] }
+
+// The last element is the one that was last.
+g[-1] = [grow(7)]
+say(g)
+fresh()
+g[-1][0] += grow(7)
+say(g)
+fresh()
+g[-1].push(grow(7))
+say(g)
+fresh()
+g[-1] ++= [grow(7)]
+say(g)
+fresh()
+let last = -1
+g[last].push(grow(7))
+g[last][last] = grow(8)
+say(g)
+
+// So is one counted by hand.
+fresh()
+g[g.count - 1].push(grow(7))
+g[g.count - 1][0] = grow(8)
+say(g)
+
+// A `var` parameter is no other.
+let add(var xs:[I64], n:I64) { xs.push(n) }
+let both(var a:I64, var b:I64, n:I64) { a += n; b += n }
+fresh()
+add(var g[-1], grow(7))
+both(var g[-1][-1], var g[0][0], grow(8))
+say(g)
+
+// An index that is a variable is what it was.
+fresh()
+var k = 0
+g[k][0] = { k = 1; 11 }()
+g[k].push({ k = 0; 12 }())
+say(g, k)
+
+// Of an optional, of a map, and of what a link links to.
+var os:[I64?] = [1, nil]
+os[-1] ??= { os.push(3); 2 }()
+say(os)
+struct P { .x:I64, .ys:[I64] }
+var ps:[P?] = [P(1, [1]), P(2, [2])]
+k = 0
+ps[k]?.x = { k = 1; 9 }()
+ps[-1]?.ys[-1] = { ps.push(nil); 8 }()
+say(ps)
+var m = ['a': [1], 'b': [2]]
+var key = 'a'
+m[key]!.push({ key = 'b'; 5 }())
+m[key]![-1] = { m['b']!.push(9); 6 }()
+say(m)
+let one = P(1, [1, 2])^
+let other = P(2, [3, 4])^
+var r = one
+r^.x = { r = other; 9 }()
+r = one
+r^.ys[-1] = { r = other; 7 }()
+r = one
+r^.ys.push({ r = other; 6 }())
+say(one^, other^)
+
+// In `self`, and of a type that is a parameter.
+trait Grows { var .grow(n:I64) }
+extend P:Grows {
+  var .grow(n:I64) { .x += n }
+}
+extend P {
+  var .go() {
+    .ys[-1] = { .ys.push(0); 5 }()
+    .ys[-1] += { .ys.push(0); 6 }()
+  }
+}
+var p = P(0, [1, 2])
+p.go()
+say(p)
+let more<T:Grows>(var xs:[T], x:T) { xs[-1].grow({ xs.push(x); 5 }()) }
+var qs = [P(1, [])]
+more(var qs, P(9, []))
+say(qs)
+
+// What a property gives, where that is a field and where it is not.
+struct B { .xs:[I64], .on:Bool }
+extend B {
+  get .all:[I64] { .xs }
+  set .all=v:[I64] { .xs = v }
+  get .shown:[I64] { if .on { .xs } else { [] } }
+  set .shown=v:[I64] { .xs = v }
+}
+var b = B([1, 2], true)
+b.all[-1] = { b.xs.push(3); 7 }()
+say(b.xs)
+k = 0
+b.shown[k] += { k = 1; 10 }()
+say(b.xs)
+
+// Appending where a thing stands copies nothing, though a call is on the
+// right.
+let part(i:I64):[I64] { [i, i] }
+var long:[[I64]] = [[], []]
+for i in 0 ..< 40000 {
+  long[i % 2] ++= part(i)
+  long[-1] ++= part(i)
+}
+say(long[0].count, long[1].count)

@@ -1,0 +1,4 @@
+// A property that is a name for a field is its module's own all the same.
+use { store } from './store.tsugi'
+var s = store()
+s.rows.push(1)

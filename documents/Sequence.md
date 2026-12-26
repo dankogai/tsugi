@@ -58,7 +58,8 @@ let main() {
 | `s.iterator()`       | `Iterator<Element>` | a new walk over the elements             |
 
 - `map`, `filter` and `flatMap` always give an array, and `reduce`
-  whatever `start` is, never a map or a set.
+  whatever `start` is, never a map or a set. Its `f` may be an
+  [operator](Function.md#an-operator-as-a-function): `xs.reduce(0, +)`.
 - `reduce(into:)` is for what would be costly to make anew for each
   element, an array or a map: its `f` is given what has been made so far
   as a [`var` parameter](Function.md#var-parameters), changes it, and

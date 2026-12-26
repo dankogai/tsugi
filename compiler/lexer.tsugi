@@ -953,7 +953,8 @@ extend Lexer {
         while isDigit(.at(j)) { j += 1 }
         .push(.intLit, .src.sliced(.i, j), pos)
         .advance(j - .i)
-      } else if c == 47 && .opens() {
+      } else if c == 47 && .opens() && .at(.i + 1) != 41 {
+        // `/)` begins none: it is the operator, in `ns.reduce(720, /)`.
         .regexp(pos)
       } else if isDigit(c) {
         .number(pos)

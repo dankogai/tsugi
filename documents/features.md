@@ -98,7 +98,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   where a lane does not fit and `&+` wraps around, in one instruction
 - math functions of the floats: `x.sqrt()`, `x.abs()`, `x.ceil()`,
   `x.floor()`, `x.trunc()`, `x.round()`, `x.roundEven()`, `x.min(y)`,
-  `x.max(y)` and `x.copysign(y)`
+  `x.max(y)` and `x.copysign(y)`; and `max(a, b, c)`, `max(...xs)` and the same
+  of `min`, of anything `Comparable`
 - the functions of JavaScript's `Math`, as functions of `F64` and `F32`
   and at the top for either: `F64::sin(x)` or `sin(x)`, `cos`, `tan`,
   `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh`, `asinh`,
@@ -383,7 +384,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   in when no `break` leaves it;
   `break` and `continue`, which can name the loop they mean:
   `outer: for ... { ... break outer ... }`
-- `return` and `return value`, which leave the innermost function; for all of
+- `return` and `return value`, which leave the innermost function, and are
+  optional at its end: `{ return x * x }` is `{ x * x }`; for all of
   these see [flowcontrol.md](flowcontrol.md)
 - functions are values declared with `let`, as everything else is:
   `let add(a:I64, b:I64):I64 { a + b }`, which is
@@ -408,6 +410,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   nothing. A closure that is the last argument may follow the call,
   `array(5) { i in i * i }`, and alone needs no parentheses,
   `xs.each { say($0) }`.
+- an operator is a function where one is wanted: `xs.reduce(0, +)`,
+  `xs.sorted(by: >)`
+- names in any script, `let 値段 = 300`, `let π = F64::pi`, `let 🍣 = 1`, and
+  `_` for what is not wanted: see [names.md](names.md)
 - parameters are `let` by default; `var n:I64` makes one a variable of
   the function, which the caller does not see assigned to:
   `let gcd(var a:I64, var b:I64):I64 { ... }`

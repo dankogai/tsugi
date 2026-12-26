@@ -103,6 +103,37 @@ A regular expression matches graphemes as `Text` counts them, never part of one.
 ---
 
 <!-- layout: peeve -->
+# Peeve: Unicode, but only in quotes
+
+```perl title="Perl, without use utf8"
+my $値段 = 300;
+# Unrecognized character \x80
+```
+
+```python title="Python"
+値段 = 300  # fine
+🍣 = 300
+# SyntaxError: invalid character
+```
+
+```tsugi title="tsugi"
+let 値段 = ["寿司": 300]
+let 🍣 = 値段["寿司"]!
+let 円(額:I64):Text { `${額}円` }
+say(円(額: 🍣 * 2))
+```
+
+```text
+600円
+```
+
+A name is in any script, as text is: `値段`, `café`, `π` and `🍣`.
+
+<!-- notes: tsugi is named after a Japanese word, and its source is UTF-8, so why should only what is in quotation marks be? Letters are Swift's: those of every script, and emoji. A variable, a function, a parameter and its label, a field and a choice may all be so named. A type's name begins with a capital, as Δ does; in a script without capitals one goes before it, T犬. Perl reads such names after use utf8, and Python has read letters since version 3, but no emoji; nor does JavaScript. documents/names.md has the rest, and what _ is for. -->
+
+---
+
+<!-- layout: peeve -->
 # Peeve: sort puts 10 before 9
 
 ```js title="JavaScript"
@@ -331,7 +362,7 @@ say(speak())
 Pochi: woof
 ```
 
-A function is a value, so `let` names it as it names any other. A method keeps its value.
+A function is a value, so `let` names it as any other. `{ return x * x }` is fine too.
 
 <!-- notes: There is no fn. let add(a:I64, b:I64):I64 { a + b } is the short way to write let add:(I64, I64):I64 = { a, b in a + b }, and var instead of let means the name can be given another function later. A method is declared the same way, with the dot it is called with: let Dog.bark(). Taken without its parentheses, dog.bark is the function with the dog already in hand, where JavaScript's obj.method forgets obj unless bound by hand. -->
 

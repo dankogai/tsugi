@@ -403,8 +403,8 @@ let main() {
 
 ## `return`
 
-The value of a function is what its body ends in, so `return` is for leaving
-before that. Turning the odd cases away first keeps the rest unindented:
+`return e` leaves a function with the value `e`. Turning the odd cases away
+first keeps the rest unindented:
 
 ```typescript
 let initials(name:Text?):Text {
@@ -432,6 +432,53 @@ let main() {
 - In a closure, `return` leaves the closure, and not the function it is written
   in. To leave that from the midst of a sequence, use a `for`.
 - A function whose result is `()` leaves with `return` alone.
+
+### With `return` or without
+
+The value of a function is what its body ends in, so a `return` there may be
+left out. These pages do leave it out, but that is a matter of taste, and
+whoever likes to see where a function ends may write every one of them:
+
+```typescript
+let grade(score:I64):Text {
+  if score >= 80 { return "A" }
+  if score >= 60 { return "B" }
+  return "C"
+}
+
+let grade2(score:I64):Text {
+  if score >= 80 { "A" } else if score >= 60 { "B" } else { "C" }
+}
+
+let largest(xs:[I64]):I64? {
+  var best = xs.first ?? return nil
+  for x in xs { if x > best { best = x } }
+  return best
+}
+
+let main() {
+  let scores = [95, 70, 40]
+  say("0: ", scores.map(grade), " ", scores.map(grade2))
+  say("1: ", largest(scores), " ", largest([]))
+  say("2: ", scores.filter { score in return score >= 60 })
+}
+```
+
+```text
+0: ["A", "B", "C"] ["A", "B", "C"]
+1: some(95) nil
+2: [95, 70]
+```
+
+- `return` works the same in a function, in a `get`, in a function of a type
+  and in a closure.
+- It leaves the function, not the block that it is in. So where an `if` or a
+  `match` gives a value to a `let`, a branch ends in the value alone:
+  `let n = if ok { 1 } else { 2 }`.
+- An `if` without an `else` gives no value. `if ok { return 1 }` therefore
+  wants something after it, `return 2` or just `2`.
+- [return.tsugi](../examples/return.tsugi) writes a number of functions both
+  ways.
 
 ## What may fail
 

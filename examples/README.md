@@ -11,6 +11,7 @@ Whole programs in tsugi, each with what it prints beside it in `NAME.out`.
 | [bfc.tsugi](bfc.tsugi)       | a Brainf*ck compiler to WebAssembly: `bfc FILE` writes a WASI module as text, which `wasmtime` runs |
 | [vonNeumannInt.tsugi](vonNeumannInt.tsugi) | von Neumann's natural numbers, each the collection of those before it: as a set and as an array, with `recursive typealias` |
 | [memoized.tsugi](memoized.tsugi) | functions that remember what they have worked out: Fibonacci's numbers without `var` and with it, and the ways through a grid |
+| [return.tsugi](return.tsugi) | functions written twice, with `return` and without it: both are fine |
 
 ## Running one
 

@@ -30,7 +30,9 @@ let typeOf<T>(x:T):Text { T.name.toText() }
 - Parameters always have types. The result's type follows the parameters;
   without one the function returns nothing, which is the type `()`.
 - The value of the body's last expression is the result, or whatever a
-  `return` hands back earlier.
+  `return` hands back earlier. A `return` may stand at the end too:
+  `let add(a:I64, b:I64):I64 { return a + b }` is the same `add`. See
+  [flowcontrol.md](flowcontrol.md#with-return-or-without).
 - A program is the statements at the top of its file, run in order. A
   file with none starts at `let main() { ... }` instead.
 
@@ -198,6 +200,38 @@ let main() {
   whole call is put in parentheses.
 - What is called is a name, `f { }`, a function of a value or of a
   type, `xs.each { }`, `Box::of(3) { }`, or `$`.
+
+## An operator as a function
+
+An operator alone, where an argument goes, is the function of its two values:
+`+` is `{ $0 + $1 }`. So it is between other brackets and commas.
+
+```typescript
+let main() {
+  let xs = [3, 1, 2]
+  say("0: ", xs.reduce(0, +))
+  say("1: ", xs.sorted(by: >))
+  say("2: ", ["a", "b"].reduce("", ++))
+  let ops:[Text:(I64, I64):I64] = ["+": +, "-": -, "*": *]
+  say("3: ", ops["-"]!(5, 3))
+  let either:(Bool, Bool):Bool = (||)
+  say("4: ", either(false, true))
+}
+```
+
+```text
+0: 6
+1: [3, 2, 1]
+2: ab
+3: 2
+4: true
+```
+
+- It may be any operator between two values, one of
+  [your own](operators.md#your-own-operators) too, but `...` and `..<`.
+- Elsewhere it is in parentheses, `(||)` above. The types come from where it is
+  wanted, as those of `{ $0 || $1 }` do.
+- An operator before or after a value is written as a closure: `{ -$0 }`.
 
 ## `$0`, `$1`, and `$`
 

@@ -1,0 +1,1 @@
+err_if_closure.tsugi:2:23: error: this `{` begins the body: a call that ends in a closure goes in parentheses here, as in `(xs.map { ... })`

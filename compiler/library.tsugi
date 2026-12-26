@@ -2803,7 +2803,8 @@ extend Lexer {
         while isDigit(.at(j)) { j += 1 }
         .push(.intLit, .src.sliced(.i, j), pos)
         .advance(j - .i)
-      } else if c == 47 && .opens() {
+      } else if c == 47 && .opens() && .at(.i + 1) != 41 {
+        // `/)` begins none: it is the operator, in `ns.reduce(720, /)`.
         .regexp(pos)
       } else if isDigit(c) {
         .number(pos)
@@ -4861,6 +4862,9 @@ let foreign = [
     \'`.err(e) => ...`\',
   \'impl\': \'`extend Type:Trait { ... }` gives a type what a trait asks for\',
 ]
+let noWhere = \'there is no `where`: what a type parameter must be is said \' +\
++
+  \'where it is named, as in `<T:Comparable>`\'
 let noArrow = \'there is no `->`: what a function gives is written after \' ++
   \'`:`, `let name(x:T):R { ... }`\'
 let noDo = \'there is no `do { ... } while c`: it is written \' ++
@@ -4954,6 +4958,20 @@ let lowerFirst(name:Bytes):Bytes {
   let c = name[0].u8
   if c < 65 || c > 90 { return name }
   [(c + 32).byte] ++ name.sliced(1, name.count)
+}
+
+// `l op r`.
+let joined(pos:ast.Pos, op:Bytes, l:ast.Expr, r:ast.Expr):ast.Expr {
+  if op != \'??\' { return expression(pos, .binaryExpr(op: op, l: l, r: r)) }
+  // `a ?? b` is `a`\'s value if it has one, and otherwise `b`, which is only
+  // then worked out.
+  let name = \'%value\'
+  let bound = ast.pattern(pos: pos, node: .bindPat(name: name))
+  let v = expression(pos, .varExpr(name: name))
+  expression(pos, .matchExpr(scrut: l, arms: [
+    ast.Arm { pat: some(bound), body: v },
+    ast.Arm { pat: wild(pos), body: r },
+  ]))
 }
 
 // The standard `some` around a pattern.
@@ -5446,6 +5464,9 @@ extend Parser {
     let t = .tok()
     if t.kind == .op && t.text.startsWith(\'/*\') {
       ast.fail(t.pos, lexer.noBlockComment)
+    }
+    if t.text == \'where\' && .peek(1).kind == .upper {
+      ast.fail(t.pos, noWhere)
     }
     if lexer.has([\'and\', \'or\', \'catch\', \'where\'], t.text) { .foreign(t)\
  }
@@ -7584,7 +7605,7 @@ ion
     let ty = .typeExpr()
     a.value = .some(ast.Param { name: v.text, pos: v.pos, ty: ty })
     if let key = a.key {
-      if key.name == v.text {
+      if key.name == v.text && v.text != \'_\' {
         ast.fail(v.pos, \'parameter `\' ++ v.text ++ \'` is defined twice\')
       }
     }
@@ -7771,9 +7792,16 @@ ion
       value
     }
     .end()
+    // `_` names nothing, so there may be more than one.
+    var short = name
+    let full = ast.qualify(.modName, name)
+    if !inBody && name == \'_\' && .program.globals.some({ $0.name == full }) {
+      short = \'%_\' ++ .temps.toText().bytes
+      .temps += 1
+    }
     ast.globalDecl(
-      name: ast.qualify(.modName, name),
-      short: name,
+      name: ast.qualify(.modName, short),
+      short: short,
       mod: .mod,
       pos: pos,
       ann: ann,
@@ -8357,22 +8385,42 @@ prefix) {
         l = expression(t.pos, .unaryExpr(op: \'x...\', e: l))
         continue
       }
-      let r = .chain(.operand(), .some(g))
-      if text == \'??\' {
-        // `a ?? b` is `a`\'s value if it has one, and otherwise `b`, which
-        // is only then worked out.
-        let name = \'%value\'
-        let bound = ast.pattern(pos: t.pos, node: .bindPat(name: name))
-        let v = expression(t.pos, .varExpr(name: name))
-        l = expression(t.pos, .matchExpr(scrut: l, arms: [
-          ast.Arm { pat: some(bound), body: v },
-          ast.Arm { pat: wild(t.pos), body: r },
-        ]))
-        continue
-      }
-      l = expression(t.pos, .binaryExpr(op: text, l: l, r: r))
+      l = joined(t.pos, text, l, .chain(.operand(), .some(g)))
     }
     l
+  }
+
+  // An operator alone between brackets or commas, as the `+` of
+  // `xs.reduce(0, +)`: the closure `{ $0 + $1 }`. `...` alone is a range.
+  var .operatorAlone():ast.Expr? {
+    let t = .tok()
+    if t.kind != .op || .i == 0 { return nil }
+    let before = .peek(-1)
+    if before.kind != .op || !lexer.has([\'(\', \',\', \'[\', \':\'], before.te\
+xt) {
+      return nil
+    }
+    let text = .operator()
+    let end = if .shifted() { 2 } else { 1 }
+    let next = .peek(end)
+    if next.kind != .op || !lexer.has([\')\', \',\', \']\'], next.text) {
+      return nil
+    }
+    if !present(.table.infix[text]) || text == \'...\' || text == \'..<\' {
+      return nil
+    }
+    .i += end
+    let pos = t.pos
+    let l = expression(pos, .varExpr(name: \'$0\'))
+    let r = expression(pos, .varExpr(name: \'$1\'))
+    .some(expression(pos, .lambdaExpr(
+      params: [\'$0\', \'$1\'].map {
+        ast.LambdaParam(name: $0, pos: pos, ann: nil)
+      },
+      ret: nil,
+      body: branch(joined(pos, text, l, r)),
+      implicit: true,
+    )))
   }
 
   let .unordered(t:lexer.Tok, text:Bytes, group:Bytes) {
@@ -8442,6 +8490,7 @@ prefix) {
   }
 
   var .unary():ast.Expr {
+    if let alone = .operatorAlone() { return alone }
     if .isKw(\'try\') {
       let t = .next()
       return expression(t.pos, .tryExpr(e: .unary()))
@@ -8525,6 +8574,46 @@ prefix) {
     if blockLike(e) && !wrapped { e } else { .suffixed(e, false) }
   }
 
+  // Fails if the `{` that is next, which begins the body of a `for`, an `if`
+  // or the like, was meant for a closure: it has the parameters of one, and
+  // the body or more of the value comes after it.
+  let .noTrailing() {
+    let names = .closureHead(.i + 1) >= 0
+    var asks = names
+    var depth = 0
+    var j = .i
+    while true {
+      let t = .toks[j]
+      if t.kind == .eof { return }
+      if t.kind == .lower && t.text.count > 1 && t.text[0].u8 == 36 {
+        asks = true
+      }
+      if t.kind == .op {
+        if t.text == \'{\' {
+          depth += 1
+        } else if t.text == \'=>\' && depth == 1 {
+          return
+        } else if t.text == \'}\' {
+          depth -= 1
+          if depth == 0 { break }
+        }
+      }
+      j += 1
+    }
+    let next = .toks[j + 1]
+    // A comma may also end an arm of a `match` in a closure, whose `$0` is
+    // that one\'s.
+    let comma = next.text == \',\' && (names || (.closures.last ?? -2) == -2)
+    if !asks || next.kind != .op || next.pos.line != .toks[j].pos.line ||
+      !comma && !lexer.has([\'{\', \'.\', \'&&\', \'||\'], next.text) { return \
+}
+    ast.fail(
+      .tok().pos,
+      \'this `{` begins the body: a call that ends in a closure goes in \' ++
+        \'parentheses here, as in `(xs.map { ... })`\',
+    )
+  }
+
   // `e` and what follows it. After a `?.`, `chained`, that is all that is
   // asked of the value there may be, up to an operator declared to go after
   // a value.
@@ -8558,6 +8647,7 @@ prefix) {
         trailed = true
         continue
       }
+      if .isOp(\'{\') && .bare && !.newline() { .noTrailing() }
       let after = .tok()
       if after.kind == .op && after.fix == .postfix &&
         lexer.has(.table.postfix, after.text) {
@@ -14844,16 +14934,21 @@ let oneByte(e:ast.Expr):Bool {
   }
 }
 
+// What is said of `_` where a value is wanted.
+let nameless = \'`_` names nothing: a value that is used is given a name\'
+
+// Whether `e` is a literal whose type its place says.
+let literally(e:ast.Expr):Bool { numeral(e) || oneByte(e) || isText(e) }
+
 // Whether argument `i` of `es` is a number written out or a literal of
 // one byte whose type, `want[i]`, is still open, with an argument after it
 // that is no such literal and is of that same type.
 let waits(es:[ast.Expr], want:[ast.Type], i:I64):Bool {
-  let written = { (e:ast.Expr):Bool in numeral(e) || oneByte(e) || isText(e) }
-  if !written(es[i]) { return false }
+  if !literally(es[i]) { return false }
   match ast.opened(want[i]) {
     .metaTy(open) => {
       for j in i + 1 ..< es.count {
-        if written(es[j]) { continue }
+        if literally(es[j]) { continue }
         match ast.opened(want[j]) {
           .metaTy(m) => {
             if m.id == open.id { return true }
@@ -16945,7 +17040,7 @@ extend Checker {
     }
     if !unify(got, whole) {
       // Of `n * 1.5` it is the `n` that a float could be made of.
-      let a = prior[prior.count - 1]
+      let a = prior[0]
       // There is no range of floats.
       let other = what == \'end of the range\' ? \'\' : otherFloat(a, tb, t)
       ast.fail(
@@ -18240,6 +18335,7 @@ r\')
         if name == \'self\' && !.isLocal(\'self\') { .noSelf(base.pos) }
         if !.isLocal(name) && !.info.fns.has(ast.bare(.mod, name)) &&
           !.info.globals.has(.ownGlobal(name)) {
+          if name == \'_\' { ast.fail(base.pos, nameless) }
           ast.fail(
             base.pos,
             \'unknown variable or module `\' ++ name ++ \'`\' ++ .nearValue(nam\
@@ -20859,6 +20955,7 @@ ame),
   }
 
   var .varExpr(var e:ast.Expr, name:Bytes, hint:ast.Type?):ast.Type {
+    if name == \'_\' { ast.fail(e.pos, nameless) }
     if let b = .lookup(name) {
       .share(b)
       e.node = .varExpr(name: name, local: .some(b.local))
@@ -21537,7 +21634,7 @@ a
       spelled = \'push\'
       callee = variable(callee.pos, \'_pushAll\')
     }
-    let called = name ?? \'\'
+    var called = name ?? \'\'
     // core, and the eval library, may call the runtime by a bare name.
     let home = .mod.name ++ \'.\'
     if called.startsWith(home) && (.mod.name == \'core\' || .mod.library) &&
@@ -21676,6 +21773,12 @@ a
         spelled = \'joined\'
         skip = 1
       }
+      if (called == \'core.max\' || called == \'core.min\') &&
+        (args.count > 2 || ast.anySpread(args)) {
+        // `max(1, 2, 3)` and `max(...xs)`.
+        spelled = called.sliced(5, called.count)
+        called ++= \'Of\'
+      }
       let f = .info.fns[called] ?? ast.failAs(
         e.pos,
         \'unknown function `\' ++ shownName(called) ++ \'`\' ++
@@ -21690,6 +21793,9 @@ a
       .improve()
       let env = ast.bind(f.tparams, targs)
       let params = ast.substAll(f.params, env)
+      if called == \'core.maxOf\' || called == \'core.minOf\' {
+        .sharing(var args, targs[0])
+      }
       // A function of a type is shown as written: `split`, `Point::origin`.
       var shown = ast.bareName(called)
       if skip == 1 {
@@ -21741,7 +21847,11 @@ a
       if ofSequences(called, \'flatMap\') {
         .flattened(var e, callee, given, targs, ret)
       }
-      if called == \'core.max\' || called == \'core.min\' {
+      if ofSequences(called, \'zip\') {
+        .zipped(var e, callee, given, targs, ret)
+      }
+      if ast.has([\'core.max\', \'core.min\', \'core.maxOf\', \'core.minOf\'], \
+called) {
         let made = .ofOrder(called, targs[0])
         if made != called { .replaced(var e, callee, given, targs[0], made) }
       }
@@ -21843,12 +21953,52 @@ a
     .improve()
   }
 
+  // Has `e`, `xs.zip(ys)` with its argument checked, be core.tsugi\'s own for
+  // two arrays. It gives a `ret`.
+  var .zipped(
+    var e:ast.Expr,
+    callee:ast.Expr,
+    given:[ast.Expr],
+    targs:[ast.Type],
+    ret:ast.Type,
+  ) {
+    let both = given.every {
+      ast.kind(ast.opened(ast.sure($0.ty))) == \'array\'
+    }
+    if !both { return }
+    let name = \'core.zipArrays\'
+    let env = .replaced(var e, callee, given, targs[targs.count - 1], name)
+    unify(ast.subst(ast.sure(.info.fns[name]).ret, env), ret)
+    .improve()
+  }
+
+  // Has `elem`, what the arguments `es` of a variadic parameter are to be, be
+  // of the first of them that is no literal, if the first of all is one:
+  // `max(1, U8(3), 2)`.
+  var .sharing(var es:[ast.Expr], elem:ast.Type) {
+    if es.count == 0 || !literally(es[0]) { return }
+    let i = es.findIndex { !literally($0) } ?? return
+    match es[i].node {
+      .unaryExpr(op: \'spread\', e: var of) => {
+        let t = ast.opened(.infer(var of))
+        es[i].node = .unaryExpr(op: \'spread\', e: of)
+        if let has = .traitArgsOf(\'core.Sequence\', t) { unify(elem, has[0]) }
+      }
+      _ => { unify(elem, .infer(var es[i])) }
+    }
+  }
+
   // `core.max` or `core.min`, or of what is no float core.tsugi\'s own.
   let .ofOrder(name:Bytes, ty:ast.Type):Bytes {
     let t = ast.opened(ty)
     if ast.kind(t) == \'meta\' ||
       present(.traitArgsOf(\'core.FloatingPoint\', t)) { return name }
-    if name == \'core.max\' { \'core.greater\' } else { \'core.lesser\' }
+    match name {
+      \'core.max\' => \'core.greater\',
+      \'core.min\' => \'core.lesser\',
+      \'core.maxOf\' => \'core.greatest\',
+      _ => \'core.least\',
+    }
   }
 
   // Has `e`, a call whose arguments are checked, be of core.tsugi\'s `name`,
@@ -22030,7 +22180,7 @@ a
     var seen:[Bytes] = []
     for i in 0 ..< written.count {
       var p = written[i]
-      if ast.has(seen, p.name) {
+      if p.name != \'_\' && ast.has(seen, p.name) {
         ast.fail(p.pos, \'parameter `\' ++ p.name ++ \'` is defined twice\')
       }
       seen.push(p.name)
@@ -24933,6 +25083,7 @@ os),
           .wholes.push(ast.sure(.lookup(name)).local)
           return .unitTy
         }
+        if name == \'_\' { ast.fail(target.pos, nameless) }
         let b = .lookup(name) ?? ast.failAs(
           target.pos,
           \'unknown variable `\' ++ name ++ \'`\' ++ .nearValue(name),
@@ -25780,7 +25931,7 @@ but,
     let sig = .sig
     for i in 0 ..< f.params.count {
       var p = f.params[i]
-      if .scopes[0].vars.has(p.name) {
+      if p.name != \'_\' && .scopes[0].vars.has(p.name) {
         ast.fail(p.pos, \'parameter `\' ++ p.name ++ \'` is defined twice\')
       }
       // `self` is never assigned to, but in a function declared `var` what

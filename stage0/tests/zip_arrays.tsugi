@@ -1,0 +1,9 @@
+// `zip` of two arrays, and of an array and another sequence.
+let main() {
+  say([1, 2, 3].zip(['a', 'b']))
+  say([1].zip([2.5, 3.5]))
+  say([1, 2].zip(5 ..< 9), 'ab'.zip([1, 2]), 'ab'.zip('cde'))
+  let ys:[(U8, F32)] = [1, 2].zip([1.0, 2.0])
+  say(ys)
+  for (a, b) in [1, 2].zip([3, 4]) { say(a * b) }
+}

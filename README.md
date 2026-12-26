@@ -21,6 +21,18 @@ let fizzbuzz(n:I64):Text {
 for s in (1...15).map(fizzbuzz) { say(s) }
 ```
 
+The value of a function is what it ends in, so `return` can be left out. It
+does not have to be, and `fizzbuzz` may as well be written like this:
+
+```ts
+let fizzbuzz(n:I64):Text {
+  if n % 15 == 0 { return "fizzbuzz" }
+  if n % 3 == 0 { return "fizz" }
+  if n % 5 == 0 { return "buzz" }
+  return n.toText()
+}
+```
+
 Try it in the browser, with nothing to install:
 [tsugi-lang.github.io](https://tsugi-lang.github.io) has the tour and a
 notebook.
@@ -110,6 +122,8 @@ The [documents](documents/) folder has the full story:
   with the language, and [module](documents/module.md)
 - [flow control](documents/flowcontrol.md): `if`, `match`, `for`, `while` and
   what leaves them
+- [names](documents/names.md): what one is made of, in any script, and `_`,
+  which names nothing
 - [literals](documents/literals.md) and
   [operators](documents/operators.md): every one, by example
 - [top level](documents/Toplevel.md): `say`, `sequence` and the other

@@ -5038,16 +5038,21 @@ let oneByte(e:ast.Expr):Bool {
   }
 }
 
+// What is said of `_` where a value is wanted.
+let nameless = '`_` names nothing: a value that is used is given a name'
+
+// Whether `e` is a literal whose type its place says.
+let literally(e:ast.Expr):Bool { numeral(e) || oneByte(e) || isText(e) }
+
 // Whether argument `i` of `es` is a number written out or a literal of
 // one byte whose type, `want[i]`, is still open, with an argument after it
 // that is no such literal and is of that same type.
 let waits(es:[ast.Expr], want:[ast.Type], i:I64):Bool {
-  let written = { (e:ast.Expr):Bool in numeral(e) || oneByte(e) || isText(e) }
-  if !written(es[i]) { return false }
+  if !literally(es[i]) { return false }
   match ast.opened(want[i]) {
     .metaTy(open) => {
       for j in i + 1 ..< es.count {
-        if written(es[j]) { continue }
+        if literally(es[j]) { continue }
         match ast.opened(want[j]) {
           .metaTy(m) => {
             if m.id == open.id { return true }
@@ -7124,7 +7129,7 @@ extend Checker {
     }
     if !unify(got, whole) {
       // Of `n * 1.5` it is the `n` that a float could be made of.
-      let a = prior[prior.count - 1]
+      let a = prior[0]
       // There is no range of floats.
       let other = what == 'end of the range' ? '' : otherFloat(a, tb, t)
       ast.fail(
@@ -8415,6 +8420,7 @@ extend Checker {
         if name == 'self' && !.isLocal('self') { .noSelf(base.pos) }
         if !.isLocal(name) && !.info.fns.has(ast.bare(.mod, name)) &&
           !.info.globals.has(.ownGlobal(name)) {
+          if name == '_' { ast.fail(base.pos, nameless) }
           ast.fail(
             base.pos,
             'unknown variable or module `' ++ name ++ '`' ++ .nearValue(name),
@@ -11016,6 +11022,7 @@ extend Checker {
   }
 
   var .varExpr(var e:ast.Expr, name:Bytes, hint:ast.Type?):ast.Type {
+    if name == '_' { ast.fail(e.pos, nameless) }
     if let b = .lookup(name) {
       .share(b)
       e.node = .varExpr(name: name, local: .some(b.local))
@@ -11687,7 +11694,7 @@ extend Checker {
       spelled = 'push'
       callee = variable(callee.pos, '_pushAll')
     }
-    let called = name ?? ''
+    var called = name ?? ''
     // core, and the eval library, may call the runtime by a bare name.
     let home = .mod.name ++ '.'
     if called.startsWith(home) && (.mod.name == 'core' || .mod.library) &&
@@ -11825,6 +11832,12 @@ extend Checker {
         spelled = 'joined'
         skip = 1
       }
+      if (called == 'core.max' || called == 'core.min') &&
+        (args.count > 2 || ast.anySpread(args)) {
+        // `max(1, 2, 3)` and `max(...xs)`.
+        spelled = called.sliced(5, called.count)
+        called ++= 'Of'
+      }
       let f = .info.fns[called] ?? ast.failAs(
         e.pos,
         'unknown function `' ++ shownName(called) ++ '`' ++
@@ -11839,6 +11852,9 @@ extend Checker {
       .improve()
       let env = ast.bind(f.tparams, targs)
       let params = ast.substAll(f.params, env)
+      if called == 'core.maxOf' || called == 'core.minOf' {
+        .sharing(var args, targs[0])
+      }
       // A function of a type is shown as written: `split`, `Point::origin`.
       var shown = ast.bareName(called)
       if skip == 1 {
@@ -11889,7 +11905,10 @@ extend Checker {
       if ofSequences(called, 'flatMap') {
         .flattened(var e, callee, given, targs, ret)
       }
-      if called == 'core.max' || called == 'core.min' {
+      if ofSequences(called, 'zip') {
+        .zipped(var e, callee, given, targs, ret)
+      }
+      if ast.has(['core.max', 'core.min', 'core.maxOf', 'core.minOf'], called) {
         let made = .ofOrder(called, targs[0])
         if made != called { .replaced(var e, callee, given, targs[0], made) }
       }
@@ -11988,12 +12007,52 @@ extend Checker {
     .improve()
   }
 
+  // Has `e`, `xs.zip(ys)` with its argument checked, be core.tsugi's own for
+  // two arrays. It gives a `ret`.
+  var .zipped(
+    var e:ast.Expr,
+    callee:ast.Expr,
+    given:[ast.Expr],
+    targs:[ast.Type],
+    ret:ast.Type,
+  ) {
+    let both = given.every {
+      ast.kind(ast.opened(ast.sure($0.ty))) == 'array'
+    }
+    if !both { return }
+    let name = 'core.zipArrays'
+    let env = .replaced(var e, callee, given, targs[targs.count - 1], name)
+    unify(ast.subst(ast.sure(.info.fns[name]).ret, env), ret)
+    .improve()
+  }
+
+  // Has `elem`, what the arguments `es` of a variadic parameter are to be, be
+  // of the first of them that is no literal, if the first of all is one:
+  // `max(1, U8(3), 2)`.
+  var .sharing(var es:[ast.Expr], elem:ast.Type) {
+    if es.count == 0 || !literally(es[0]) { return }
+    let i = es.findIndex { !literally($0) } ?? return
+    match es[i].node {
+      .unaryExpr(op: 'spread', e: var of) => {
+        let t = ast.opened(.infer(var of))
+        es[i].node = .unaryExpr(op: 'spread', e: of)
+        if let has = .traitArgsOf('core.Sequence', t) { unify(elem, has[0]) }
+      }
+      _ => { unify(elem, .infer(var es[i])) }
+    }
+  }
+
   // `core.max` or `core.min`, or of what is no float core.tsugi's own.
   let .ofOrder(name:Bytes, ty:ast.Type):Bytes {
     let t = ast.opened(ty)
     if ast.kind(t) == 'meta' ||
       present(.traitArgsOf('core.FloatingPoint', t)) { return name }
-    if name == 'core.max' { 'core.greater' } else { 'core.lesser' }
+    match name {
+      'core.max' => 'core.greater',
+      'core.min' => 'core.lesser',
+      'core.maxOf' => 'core.greatest',
+      _ => 'core.least',
+    }
   }
 
   // Has `e`, a call whose arguments are checked, be of core.tsugi's `name`,
@@ -12175,7 +12234,7 @@ extend Checker {
     var seen:[Bytes] = []
     for i in 0 ..< written.count {
       var p = written[i]
-      if ast.has(seen, p.name) {
+      if p.name != '_' && ast.has(seen, p.name) {
         ast.fail(p.pos, 'parameter `' ++ p.name ++ '` is defined twice')
       }
       seen.push(p.name)
@@ -15059,6 +15118,7 @@ extend Checker {
           .wholes.push(ast.sure(.lookup(name)).local)
           return .unitTy
         }
+        if name == '_' { ast.fail(target.pos, nameless) }
         let b = .lookup(name) ?? ast.failAs(
           target.pos,
           'unknown variable `' ++ name ++ '`' ++ .nearValue(name),
@@ -15894,7 +15954,7 @@ extend Checker {
     let sig = .sig
     for i in 0 ..< f.params.count {
       var p = f.params[i]
-      if .scopes[0].vars.has(p.name) {
+      if p.name != '_' && .scopes[0].vars.has(p.name) {
         ast.fail(p.pos, 'parameter `' ++ p.name ++ '` is defined twice')
       }
       // `self` is never assigned to, but in a function declared `var` what

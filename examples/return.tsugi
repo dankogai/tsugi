@@ -1,0 +1,100 @@
+// With `return` and without it.
+//
+// The value of a function is what its body ends in, so `return` is never
+// needed at the end. It is welcome there all the same. Each function here is
+// written twice, and which way is the better one is for you to say.
+
+// ---- One line ----
+
+let square(x:I64):I64 { return x * x }
+
+let square2(x:I64):I64 { x * x }
+
+// ---- The odd cases first ----
+
+let isLeap(year:I64):Bool {
+  if year % 400 == 0 { return true }
+  if year % 100 == 0 { return false }
+  return year % 4 == 0
+}
+
+let isLeap2(year:I64):Bool {
+  year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+}
+
+// ---- After a loop ----
+
+let gcd(a:I64, b:I64):I64 {
+  var (x, y) = (a, b)
+  while y != 0 { (x, y) = (y, x % y) }
+  return x
+}
+
+let gcd2(a:I64, b:I64):I64 {
+  if b == 0 { a } else { gcd2(b, a % b) }
+}
+
+// ---- From within a loop ----
+
+// Where `x` is in `xs`, which is sorted. To leave a loop with a value takes
+// a `return`; without one there is no loop.
+let search(xs:[I64], x:I64):I64? {
+  var (low, high) = (0, xs.count)
+  while low < high {
+    let middle = (low + high) / 2
+    if xs[middle] == x { return middle }
+    if xs[middle] < x { low = middle + 1 } else { high = middle }
+  }
+  return nil
+}
+
+let search2(xs:[I64], x:I64):I64? {
+  let within(low:I64, high:I64):I64? {
+    let middle = (low + high) / 2
+    if low >= high { nil }
+    else if xs[middle] == x { middle }
+    else if xs[middle] < x { within(middle + 1, high) }
+    else { within(low, middle) }
+  }
+  within(0, xs.count)
+}
+
+// ---- By a `match` ----
+
+union Shape {
+  .circle(F64),
+  .box(F64, F64),
+}
+
+let area(shape:Shape):F64 {
+  match shape {
+    .circle(r) => return F64::pi * r * r,
+    .box(w, h) => return w * h,
+  }
+}
+
+let area2(shape:Shape):F64 {
+  match shape {
+    .circle(r) => F64::pi * r * r,
+    .box(w, h) => w * h,
+  }
+}
+
+let main() {
+  say(square(12), ' ', square2(12))
+
+  let years = [1900, 2000, 2026, 2028]
+  say(years.filter(isLeap), ' ', years.filter(isLeap2))
+
+  say(gcd(48, 18), ' ', gcd2(48, 18))
+
+  let primes = [2, 3, 5, 7, 11, 13]
+  say(search(primes, 11), ' ', search2(primes, 11))
+  say(search(primes, 12), ' ', search2(primes, 12))
+
+  let shapes = [Shape.circle(1.0), Shape.box(2.0, 3.0)]
+  say(shapes.map(area), ' ', shapes.map(area2))
+
+  // A closure takes one as well, and it leaves the closure alone.
+  say([1, 2, 3].map { n in return n * n }, ' ', [1, 2, 3].map { $0 * $0 })
+}

@@ -338,7 +338,8 @@ export function lex(src: string, file?: string): Tok[] {
     }
     const pos: Pos = { line, col, file };
     const last = toks[toks.length - 1];
-    if (c === "/" && opens(last)) {
+    // `/)` begins none: it is the operator, in `ns.reduce(720, /)`.
+    if (c === "/" && opens(last) && src[i + 1] !== ")") {
       if (src[i + 1] === "*") fail(pos, NO_BLOCK_COMMENT);
       // `/source/switches`: a RegExp. It ends at a `/` that is neither
       // escaped nor in a class, on the same line, and the letters right

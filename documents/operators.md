@@ -592,6 +592,12 @@ let main() {
   `<|` and `|>` in `AdditionPrecedence`; a type of one's own may give them
   functions.
 
+## An operator alone
+
+Where a function is wanted, an operator between two values may stand for
+itself: `xs.reduce(0, +)`, `xs.sorted(by: >)`. See
+[Function.md](Function.md#an-operator-as-a-function).
+
 ## Lines
 
 A line that stops in the middle of an expression, as after an operator or a dot,

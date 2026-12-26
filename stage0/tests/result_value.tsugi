@@ -1,0 +1,12 @@
+// `r.value` is the value of a `Result` as an optional.
+let parsed(s:Bytes):Result<I64, Bytes> {
+  if let n = I64::parse(s) { .ok(n) } else { .err('not a number: ' ++ s) }
+}
+
+let main() {
+  let rs = ['1', 'x', '3'].map(parsed)
+  say(rs.map { $0.value })
+  say(rs.flatMap { $0.value })
+  say(rs[0].value ?? 9, rs[1].value ?? 9)
+  if let n = rs[2].value, n > 2 { say(n) }
+}

@@ -6,7 +6,7 @@ use; the `.pptx` and `.pdf` beside it are made from it.
 
 | Source | Is |
 | --- | --- |
-| [pet-peeves.md](pet-peeves.md) | tsugi by the pet peeves of other languages that it fixes, 26 slides: [PDF](pet-peeves.pdf) |
+| [pet-peeves.md](pet-peeves.md) | tsugi by the pet peeves of other languages that it fixes, 27 slides: [PDF](pet-peeves.pdf) |
 
 ## Render
 

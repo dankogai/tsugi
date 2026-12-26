@@ -282,7 +282,9 @@ let main() {
   integer of one.
 - All are exact, `sqrt` being the nearest float to the true root, as
   IEEE 754 asks. They are the instructions WebAssembly has.
-- `min(x, y)` and `max(x, y)` are of anything `Comparable`. Of floats,
+- `min(x, y)` and `max(x, y)` are of anything `Comparable`, and of more than
+  two: `max(x, y, z)`, `max(...xs)`. That of no values traps, where
+  [`xs.max`](Sequence.md#in-order) is `nil`. Of floats,
   `min` and `max` give `nan` if either is `nan`, and take `-0.0` as less
   than `0.0`.
 - A negative literal needs parentheses, since `-2.5.abs()` is

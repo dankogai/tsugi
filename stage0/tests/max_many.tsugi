@@ -1,0 +1,18 @@
+// `max` and `min` of more than two values, and of those of a sequence.
+let largest<T:Comparable>(a:T, b:T, c:T):T { max(a, b, c) }
+
+let main() {
+  say(max(1, 2, 3), min(3, 1, 2), max(9, 8, 7, 6))
+  let xs = [4, 9, 2]
+  say(max(...xs), min(...xs), min(5, ...xs, 3), max(...(1 ... 5)))
+  say(max(1.5, 2.5, 0.5), ' ', min('b', 'a', 'c'), ' ', largest('a', 'c', 'b'))
+  // A number written out is of the type of the others.
+  say(max(1, U8(3), 2), max(1, ...[U8(9)]), ' ', min(1.0, F32(0.5), 2.0))
+  let y:U8 = min(1, 2, 3)
+  say(y)
+  // As of two, one that is no number has it all.
+  let nan = 0.0 / 0.0
+  say(max(1.0, nan, 2.0), ' ', min(2.0, 1.0, nan))
+  // Anything in an order has them.
+  say(max((1, 'a'), (1, 'b'), (0, 'c')))
+}

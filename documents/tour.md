@@ -76,6 +76,10 @@ output can be found from the `say` that wrote it: an example that has more
 than one `say` numbers them from 0, in the order they are written. A `say`
 in a loop writes its label each time round.
 
+A name may be in any script: `値段`, `café` and `π` are names, and so is `🍣`. A
+type's begins with a capital, and any other name does not. `_` stands where a name
+would and names nothing: `let _ = f()`. [names.md](names.md) has the rest.
+
 The basic types are `Int64`, `Float64`, `Bool` and `Text`. `I64` and `F64`
 are shorter names for the two number types. There is a `Float32` too, `F32`. Integers and floats never mix in
 one operation; [Integers.md](Integers.md) and
@@ -176,6 +180,41 @@ A declaration always has the types of its parameters. The return type may be
 left off if the function returns nothing. The value of a function is the
 value of its body's last expression, or whatever a `return` hands back
 earlier. A function that returns nothing throws that value away.
+
+That makes a `return` at the end optional, not wrong. This tour leaves it
+out, and your programs need not: the two functions of each pair here do the
+same.
+
+```typescript
+let cube(n:I64):I64 { n * n * n }
+let cube2(n:I64):I64 { return n * n * n }
+
+let isLeap(year:I64):Bool {
+  year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+}
+
+let isLeap2(year:I64):Bool {
+  if year % 400 == 0 { return true }
+  if year % 100 == 0 { return false }
+  return year % 4 == 0
+}
+
+let main() {
+  say("0: ", cube(3), " ", cube2(3))
+  say("1: ", isLeap(1900), " ", isLeap2(1900))
+  say("2: ", isLeap(2000), " ", isLeap2(2000))
+  say("3: ", [1, 2].map { $0 * 2 }, " ", [1, 2].map { return $0 * 2 })
+}
+```
+
+```text
+0: 27 27
+1: false false
+2: true true
+3: [2, 4] [2, 4]
+```
+
+[return.tsugi](../examples/return.tsugi) has more of such pairs.
 
 A parameter is a `let`: the body cannot assign to it, and works on a
 `var` of its own. One declared `var` is the caller's variable instead,
@@ -1302,7 +1341,8 @@ Functions can be passed, returned and stored. In
 `{ (x:T, y:U):R in ... }` the types are usually left out, because they come
 from where the function is used: `{ x in x + n }`. With no names at all, the
 parameters are `$0`, `$1` and so on. Such a function can use the `let`
-variables and parameters around it.
+variables and parameters around it. An operator is a function too where one is
+wanted: `xs.reduce(0, +)` is `xs.reduce(0, { $0 + $1 })`.
 
 ```typescript
 let twice(f:(I64):I64):(I64):I64 {

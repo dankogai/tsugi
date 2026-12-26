@@ -1,0 +1,1 @@
+err_max_many.tsugi:2:14: error: argument 2 of `max` must be Int64, found Float64; write `1.0`

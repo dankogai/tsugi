@@ -76,10 +76,10 @@ and `Float32` alike: `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`,
 `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `exp`, `expm1`, `log`,
 `log1p`, `log2`, `log10`, `pow`, `sqrt`, `cbrt`, `hypot`, `sign`, `ceil`,
 `floor`, `trunc`, `round`, `min`, `max`, and `abs`, which takes integers as
-well. So do `min` and `max`, and any other two of a `Comparable` type:
-`max(1, 2)`, `min("a", "b")`. `random()` is a Float64 from 0 up to but not 1,
-as JavaScript's is; `F32::random()` is a Float32, and [Random.md](Random.md)
-has the rest that is random.
+well. So do `min` and `max`, which are of any `Comparable` type, `min("a", "b")`,
+and of as many values as wanted: `max(1, 2, 3)`, `max(...xs)`. `random()` is a
+Float64 from 0 up to but not 1, as JavaScript's is; `F32::random()` is a
+Float32, and [Random.md](Random.md) has the rest that is random.
 [FloatingPoint.md](FloatingPoint.md#the-functions-of-math) says what each
 does.
 

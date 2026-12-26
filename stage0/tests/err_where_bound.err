@@ -1,0 +1,1 @@
+err_where_bound.tsugi:1:24: error: there is no `where`: what a type parameter must be is said where it is named, as in `<T:Comparable>`

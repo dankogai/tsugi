@@ -5,6 +5,40 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- An operator is a function where one is wanted: `xs.reduce(0, +)`,
+  `xs.sorted(by: >)`. See
+  [Function.md](documents/Function.md#an-operator-as-a-function).
+- `max` and `min` of more than two values, `max(1, 2, 3)`, and of those of a
+  sequence, `max(...xs)`.
+- `r.value` of a `Result<T, E>`, a `T?`: the value, or `nil` of an `.err(e)`. See
+  [Result.md](documents/Result.md#as-an-optional).
+- `_` may be the name of more than one parameter, `{ _, _ in 0 }`, and of more
+  than one variable at the top of a file.
+- [names.md](documents/names.md), a page on names in any script, and on `_`.
+- [return.tsugi](examples/return.tsugi), an example with each function written
+  with `return` and without it, and more of `return` in the documents, which
+  hardly showed that it may stand at the end of a function.
+- Errors that say what to do: of a closure after a call at the head of a `for`,
+  an `if`, a `while` or a `match`, which goes in parentheses,
+  `for x in (xs.sorted { $0 > $1 }) { ... }`; and of `where` after a function or
+  an extension, for which there is `<T:Comparable>`.
+
+### Changed
+
+- `_` cannot be read: `let _ = 3` and then `say(_)` was 3, and is an error.
+- `map`, `filter`, `reduce` and `toArray` of a range are 3 to 10 times as fast,
+  and `zip` of two arrays 4 times. `xs.sorted()` of an array is 15 percent
+  faster than it was, and of one of ten elements 3 times as fast.
+
+### Fixed
+
+- What an error advises of `[1, 2.5, 3]` is `write 1.0`, of the first number that
+  is no float, and not `write 3.0`.
+
 ## 0.6.6, 2026-12-27
 
 ### Added

@@ -494,6 +494,8 @@ let foreign = [
     '`.err(e) => ...`',
   'impl': '`extend Type:Trait { ... }` gives a type what a trait asks for',
 ]
+let noWhere = 'there is no `where`: what a type parameter must be is said ' ++
+  'where it is named, as in `<T:Comparable>`'
 let noArrow = 'there is no `->`: what a function gives is written after ' ++
   '`:`, `let name(x:T):R { ... }`'
 let noDo = 'there is no `do { ... } while c`: it is written ' ++
@@ -587,6 +589,20 @@ let lowerFirst(name:Bytes):Bytes {
   let c = name[0].u8
   if c < 65 || c > 90 { return name }
   [(c + 32).byte] ++ name.sliced(1, name.count)
+}
+
+// `l op r`.
+let joined(pos:ast.Pos, op:Bytes, l:ast.Expr, r:ast.Expr):ast.Expr {
+  if op != '??' { return expression(pos, .binaryExpr(op: op, l: l, r: r)) }
+  // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which is only
+  // then worked out.
+  let name = '%value'
+  let bound = ast.pattern(pos: pos, node: .bindPat(name: name))
+  let v = expression(pos, .varExpr(name: name))
+  expression(pos, .matchExpr(scrut: l, arms: [
+    ast.Arm { pat: some(bound), body: v },
+    ast.Arm { pat: wild(pos), body: r },
+  ]))
 }
 
 // The standard `some` around a pattern.
@@ -1076,6 +1092,9 @@ extend Parser {
     let t = .tok()
     if t.kind == .op && t.text.startsWith('/*') {
       ast.fail(t.pos, lexer.noBlockComment)
+    }
+    if t.text == 'where' && .peek(1).kind == .upper {
+      ast.fail(t.pos, noWhere)
     }
     if lexer.has(['and', 'or', 'catch', 'where'], t.text) { .foreign(t) }
     if t.kind == .op && t.text == '->' { ast.fail(t.pos, noArrow) }
@@ -3182,7 +3201,7 @@ extend Parser {
     let ty = .typeExpr()
     a.value = .some(ast.Param { name: v.text, pos: v.pos, ty: ty })
     if let key = a.key {
-      if key.name == v.text {
+      if key.name == v.text && v.text != '_' {
         ast.fail(v.pos, 'parameter `' ++ v.text ++ '` is defined twice')
       }
     }
@@ -3369,9 +3388,16 @@ extend Parser {
       value
     }
     .end()
+    // `_` names nothing, so there may be more than one.
+    var short = name
+    let full = ast.qualify(.modName, name)
+    if !inBody && name == '_' && .program.globals.some({ $0.name == full }) {
+      short = '%_' ++ .temps.toText().bytes
+      .temps += 1
+    }
     ast.globalDecl(
-      name: ast.qualify(.modName, name),
-      short: name,
+      name: ast.qualify(.modName, short),
+      short: short,
       mod: .mod,
       pos: pos,
       ann: ann,
@@ -3948,22 +3974,41 @@ extend Parser {
         l = expression(t.pos, .unaryExpr(op: 'x...', e: l))
         continue
       }
-      let r = .chain(.operand(), .some(g))
-      if text == '??' {
-        // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which
-        // is only then worked out.
-        let name = '%value'
-        let bound = ast.pattern(pos: t.pos, node: .bindPat(name: name))
-        let v = expression(t.pos, .varExpr(name: name))
-        l = expression(t.pos, .matchExpr(scrut: l, arms: [
-          ast.Arm { pat: some(bound), body: v },
-          ast.Arm { pat: wild(t.pos), body: r },
-        ]))
-        continue
-      }
-      l = expression(t.pos, .binaryExpr(op: text, l: l, r: r))
+      l = joined(t.pos, text, l, .chain(.operand(), .some(g)))
     }
     l
+  }
+
+  // An operator alone between brackets or commas, as the `+` of
+  // `xs.reduce(0, +)`: the closure `{ $0 + $1 }`. `...` alone is a range.
+  var .operatorAlone():ast.Expr? {
+    let t = .tok()
+    if t.kind != .op || .i == 0 { return nil }
+    let before = .peek(-1)
+    if before.kind != .op || !lexer.has(['(', ',', '[', ':'], before.text) {
+      return nil
+    }
+    let text = .operator()
+    let end = if .shifted() { 2 } else { 1 }
+    let next = .peek(end)
+    if next.kind != .op || !lexer.has([')', ',', ']'], next.text) {
+      return nil
+    }
+    if !present(.table.infix[text]) || text == '...' || text == '..<' {
+      return nil
+    }
+    .i += end
+    let pos = t.pos
+    let l = expression(pos, .varExpr(name: '$0'))
+    let r = expression(pos, .varExpr(name: '$1'))
+    .some(expression(pos, .lambdaExpr(
+      params: ['$0', '$1'].map {
+        ast.LambdaParam(name: $0, pos: pos, ann: nil)
+      },
+      ret: nil,
+      body: branch(joined(pos, text, l, r)),
+      implicit: true,
+    )))
   }
 
   let .unordered(t:lexer.Tok, text:Bytes, group:Bytes) {
@@ -4032,6 +4077,7 @@ extend Parser {
   }
 
   var .unary():ast.Expr {
+    if let alone = .operatorAlone() { return alone }
     if .isKw('try') {
       let t = .next()
       return expression(t.pos, .tryExpr(e: .unary()))
@@ -4114,6 +4160,45 @@ extend Parser {
     if blockLike(e) && !wrapped { e } else { .suffixed(e, false) }
   }
 
+  // Fails if the `{` that is next, which begins the body of a `for`, an `if`
+  // or the like, was meant for a closure: it has the parameters of one, and
+  // the body or more of the value comes after it.
+  let .noTrailing() {
+    let names = .closureHead(.i + 1) >= 0
+    var asks = names
+    var depth = 0
+    var j = .i
+    while true {
+      let t = .toks[j]
+      if t.kind == .eof { return }
+      if t.kind == .lower && t.text.count > 1 && t.text[0].u8 == 36 {
+        asks = true
+      }
+      if t.kind == .op {
+        if t.text == '{' {
+          depth += 1
+        } else if t.text == '=>' && depth == 1 {
+          return
+        } else if t.text == '}' {
+          depth -= 1
+          if depth == 0 { break }
+        }
+      }
+      j += 1
+    }
+    let next = .toks[j + 1]
+    // A comma may also end an arm of a `match` in a closure, whose `$0` is
+    // that one's.
+    let comma = next.text == ',' && (names || (.closures.last ?? -2) == -2)
+    if !asks || next.kind != .op || next.pos.line != .toks[j].pos.line ||
+      !comma && !lexer.has(['{', '.', '&&', '||'], next.text) { return }
+    ast.fail(
+      .tok().pos,
+      'this `{` begins the body: a call that ends in a closure goes in ' ++
+        'parentheses here, as in `(xs.map { ... })`',
+    )
+  }
+
   // `e` and what follows it. After a `?.`, `chained`, that is all that is
   // asked of the value there may be, up to an operator declared to go after
   // a value.
@@ -4147,6 +4232,7 @@ extend Parser {
         trailed = true
         continue
       }
+      if .isOp('{') && .bare && !.newline() { .noTrailing() }
       let after = .tok()
       if after.kind == .op && after.fix == .postfix &&
         lexer.has(.table.postfix, after.text) {

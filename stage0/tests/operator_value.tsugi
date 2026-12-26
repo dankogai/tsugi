@@ -1,0 +1,29 @@
+// An operator alone between brackets or commas is the closure of its two
+// values.
+infix operator <+>: AdditionPrecedence
+let I64::(infix <+>)(a:I64, b:I64):I64 { a * 10 + b }
+
+let area(xs:[F64], by:(F64, F64):F64):F64 { by(xs[0], xs[1]) }
+
+let main() {
+  let xs = [3, 1, 2]
+  say(xs.reduce(0, +), ' ', xs.reduce(1, *), ' ', xs.reduce(0, -))
+  say(xs.sorted(by: >), xs.sorted(by: <), xs.max(by: <))
+  var ys = xs
+  ys.sort(by: >)
+  say(ys)
+  say(xs.reduce(60, /), ' ', xs.reduce(1, <<), ' ', xs.reduce(1024, >>))
+  say(xs.reduce(0, |), xs.reduce(255, &), xs.reduce(0, ~))
+  say(['a', 'b'].reduce('', ++), ' ', [[1], [2]].reduce([], ++))
+  say([true, false].reduce(true, &&), ' ', [true, false].reduce(false, ||))
+  say([1, 2, 3].reduce(0, <+>))
+  let least:(I64?, I64):I64 = (??)
+  say(least(nil, 4), least(5, 4))
+  let add:(U8, U8):U8 = (+)
+  say(add(1, 2))
+  let named:[Bytes:(I64, I64):I64] = ['+': +, '-': -]
+  say(named['-']!(5, 3), named['+']!(5, 3))
+  say(area([2.0, 3.0], *), ' ', area(by: -, xs: [2.0, 3.0]))
+  // In a closure, whose `$0` is another.
+  say([[1, 2], [3]].map { $0.reduce(0, +) })
+}

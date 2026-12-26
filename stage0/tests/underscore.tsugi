@@ -1,0 +1,28 @@
+// `_` names nothing, so it may be written as often as a name is wanted.
+let _ = 1
+let _ = [2, 3]
+
+let last(_:I64, _:I64, x:I64):I64 { x }
+
+struct Row { .cells:[I64] }
+
+extend Row {
+  get ([_:I64]):I64 { .cells.count }
+}
+
+let main() {
+  let _ = 3
+  let _ = 'a'
+  let zero:(I64, I64):I64 = { _, _ in 0 }
+  say(zero(1, 2), last(1, 2, 3))
+  let third = { (_:I64, _:I64, x:I64) in x }
+  say(third(1, 2, 3))
+  say([(1, (2, 3))].map { ((_, (_, z))) in z })
+  let ((_, a), _) = ((1, 2), 3)
+  var b = 0
+  (b, _) = (4, 5)
+  say(a, b)
+  for _ in 0 ..< 2 { say('again') }
+  say(Row(cells: [7, 8])[0])
+  if let _ = [1].first { say('one') }
+}

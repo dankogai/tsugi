@@ -1605,6 +1605,8 @@ export const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
 
 // What takes a closure that says which of two goes first, with the name
 // `by` or without it.
+// What is said of `_` where a value is wanted.
+const NAMELESS = "`_` names nothing: a value that is used is given a name";
 const TAKES_ORDER = ["sorted", "sort", "min", "max"];
 
 // The functions renamed, in 0.4.0 where a method that makes another type
@@ -4910,13 +4912,29 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     improve();
   }
 
+  // Has `e`, `xs.zip(ys)` with its argument checked, be core.tsugi's own for
+  // two arrays. It gives a `ret`.
+  function zipped(e: Expr & { k: "call" }, targs: Type[], ret: Type) {
+    const both = e.args.every((a) => opened(expr(a)).k === "array");
+    if (!both) return;
+    const env = instead(e, targs[targs.length - 1], "core.zipArrays");
+    unify(subst(info.fns.get(e.direct!)!.ret, env), ret);
+    improve();
+  }
+
   // `core.max` or `core.min`, or of what is no float core.tsugi's own.
   function ofOrder(name: string, ty: Type): string {
     const t = opened(ty);
     if (t.k === "meta" || traitArgsOf("core.FloatingPoint", t) !== undefined) {
       return name;
     }
-    return name === "core.max" ? "core.greater" : "core.lesser";
+    const of: Record<string, string> = {
+      "core.max": "greater",
+      "core.min": "lesser",
+      "core.maxOf": "greatest",
+      "core.minOf": "least",
+    };
+    return "core." + of[name];
   }
 
   // Has `e`, a call whose arguments are checked, be of core.tsugi's `name`,
@@ -6932,7 +6950,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     if (!unify(got, whole)) {
       // Of `n * 1.5` it is the `n` that a float could be made of.
-      const a = prior[prior.length - 1];
+      const a = prior[0];
       // There is no range of floats.
       const other = what === "end of the range" ? "" : otherFloat(a, tb, t);
       fail(
@@ -7254,6 +7272,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return from === undefined ? what : "argument " + (from + n) + " of " + what;
   }
 
+  function written(e: Expr): boolean {
+    return numeral(e) || oneByte(e) || isText(e);
+  }
+
+  // Has `elem`, what the arguments `es` of a variadic parameter are to be, be
+  // of the first of them that is no literal, if the first of all is one:
+  // `max(1, U8(3), 2)`.
+  function sharing(es: Expr[], elem: Type) {
+    if (es.length === 0 || !written(es[0])) return;
+    const e = es.find((e) => !written(e));
+    if (e === undefined) return;
+    if (spreads(e)) {
+      const of = traitArgsOf(SEQUENCES, opened(expr(e.e)));
+      if (of !== undefined) unify(elem, of[0]);
+    } else unify(elem, expr(e));
+  }
+
   function args(
     pos: Pos,
     what: string,
@@ -7274,7 +7309,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // argument after it that is no such literal is of that same type, the
     // literal waits for it, as one beside an operator does:
     // `span(1, U8(5))`, `same('t', b)`.
-    const written = (e: Expr) => numeral(e) || oneByte(e) || isText(e);
     const waits = (i: number): boolean => {
       if (i < skip || vars?.[i] === true || !written(es[i])) return false;
       const open = opened(want[i]);
@@ -7543,6 +7577,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       !info.fns.has(bare(mod, base.name)) &&
       !info.globals.has(ownGlobal(base.name))
     ) {
+      if (base.name === "_") fail(base.pos, NAMELESS);
       fail(
         base.pos,
         "unknown variable or module `" + base.name + "`" +
@@ -8605,6 +8640,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "type":
         return fail(e.pos, NOT_VALUE);
       case "var": {
+        if (e.name === "_") fail(e.pos, NAMELESS);
         const b = lookup(e.name);
         if (b !== undefined) {
           share(b);
@@ -9274,6 +9310,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             spelled = "joined";
             skip = 1;
           }
+          if (
+            (name === "core.max" || name === "core.min") &&
+            (e.args.length > 2 || e.args.some(spreads))
+          ) {
+            // `max(1, 2, 3)` and `max(...xs)`.
+            spelled = name.slice(5);
+            name += "Of";
+          }
           const f = info.fns.get(name);
           if (f === undefined) {
             const shown = shownName(name);
@@ -9290,6 +9334,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const env = bind(f.tparams, targs);
           const params = f.params.map((t) => subst(t, env));
           // A function of a type is shown as written: `split`, `Point::origin`.
+          if (name === "core.maxOf" || name === "core.minOf") {
+            sharing(e.args, targs[0]);
+          }
           const at = name.indexOf("::");
           const shown = spelled !== undefined
             ? spelled
@@ -9344,7 +9391,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           e.targs = targs;
           const ret = subst(f.ret, env);
           if (ofSequences(name, "flatMap")) flattened(e, targs, ret);
-          if (name === "core.max" || name === "core.min") {
+          if (ofSequences(name, "zip")) zipped(e, targs, ret);
+          if (/^core\.(max|min)(Of)?$/.test(name)) {
             const made = ofOrder(name, targs[0]);
             if (made !== name) instead(e, targs[0], made);
           }
@@ -9465,7 +9513,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const seen: string[] = [];
         for (let i = 0; i < e.params.length; i++) {
           const p = e.params[i];
-          if (seen.includes(p.name)) {
+          if (p.name !== "_" && seen.includes(p.name)) {
             fail(p.pos, "parameter `" + p.name + "` is defined twice");
           }
           seen.push(p.name);
@@ -11613,6 +11661,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           chain.how ??= "whose value cannot be assigned to";
           chain.whole = true;
         } else if (target.k === "var") {
+          if (target.name === "_") fail(target.pos, NAMELESS);
           const b = lookup(target.name);
           if (b === undefined) {
             fail(
@@ -12348,7 +12397,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   for (let i = 0; i < f.params.length; i++) {
     const p = f.params[i];
-    if (scopes[0].vars.has(p.name)) {
+    if (p.name !== "_" && scopes[0].vars.has(p.name)) {
       fail(p.pos, "parameter `" + p.name + "` is defined twice");
     }
     // `self` is never assigned to, but in a function declared `var` what it

@@ -128,6 +128,32 @@ let main() {
 - `try` wants one `E` of a whole function: `try r.mapError(f)` gives an
   `r` that has another the one that is wanted.
 
+## As an optional
+
+`r.value` is the value as a [`T?`](Optional.md), `nil` of an `.err(e)`. It is for
+where the reason does not matter, and gives a `Result` what an optional has,
+`??`, `if let` and a `flatMap` that leaves out what is not there.
+
+```typescript
+let read(s:Text):Result<I64, Text> {
+  if let n = I64::parse(s) { .ok(n) } else { .err("not a number: " ++ s) }
+}
+
+let main() {
+  let rs = ["1", "x", "3"].map(read)
+  say("0: ", rs.flatMap { $0.value })
+  say("1: ", rs[1].value ?? 0)
+  if let n = rs[2].value, n > 2 { say("2: ", n) }
+}
+```
+
+```text
+0: [1, 3]
+1: 0
+2: 3
+```
+
+
 ## Nothing to return
 
 What may fail but has nothing to give back returns `Result<(), E>`, and

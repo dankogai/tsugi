@@ -116,6 +116,14 @@ let cases:[():Unit] = [
     var xs = [1, 2, 3]
     xs[zero(1) - 1...] = [9]
   },
+  {
+    let xs:[I64] = []
+    say(max(...xs))
+  },
+  {
+    let xs:[F64] = []
+    say(min(...xs))
+  },
 ]
 
 let main() {

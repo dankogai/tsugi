@@ -2959,3 +2959,32 @@ old message, because the branch ended in a Text, and the new one had been taught
 of numbers alone.
 
 "Release 0.6.6", said Dan, with the page and the six in it.
+
+What was left for 0.6.7 came to seven things, and Dan took six. The seventh was a
+list of habits from other languages that the compiler could be kinder about, and
+at its head stood two ways to write a closure. "`(x) => x + 1 and |x| x + 1` is
+absurd while we already have `{ x in x + 1 }`", said Dan. The bars are "the
+ugliest", and Matz has been told so. The arrow tempts a little, "but we are very,
+very consistent that `{}` means only block. That's the best thing Swift has
+done." So there is no word about either. Of the six the smallest to write is the
+most used: `xs.reduce(0, +)` has its `+` alone, and nobody misses a `sum()`.
+
+"I reckon `_` needs a little more documentation", Dan went on. Most learn it
+without any, "but it has a special role and it deserves to be explained." The
+page was half written when it met the compiler. `_` names nothing, it said, and
+after `let _ = 3` the compiler printed 3; it may be written as often as wanted,
+and `{ _, _ in 0 }` had a parameter that was defined twice. The page stayed as it
+was, and the compiler was changed.
+
+And there was something "taken too granted since we co-develop Tsugi. We can use
+Unicode identifiers, not just within quotation marks!" There was a test with a
+`let 次(...)` in it, and one line in the reference. It has a page now, [names.md](documents/names.md), which it shares with `_`, and a pet
+peeve of its own, in which a piece of sushi costs 300.
+
+One thing had been missing in plain sight. "Our code samples have so few
+`return`s, so few that users almost mistake Tsugi does not support it", said Dan.
+"Though I love `return`-free style other users may not. Show them they can use it
+if they want." The README had none at all. Now its `fizzbuzz` is there twice, the
+tour and flowcontrol.md have pairs of functions that do the same, and
+[return.tsugi](examples/return.tsugi) is a whole program of them. Nothing had to
+be built: `return` had worked everywhere all along, and nobody had said so.

@@ -339,7 +339,10 @@ function panel(slide, fence, x, y, w, h, opts = {}) {
     margin: 0,
     valign: titled && !opts.middle ? "top" : "middle",
     wrap: false,
-    lineSpacingMultiple: 1.04,
+    // lines in Japanese, or with an emoji, are of a taller font
+    ...(/[\u3000-\uffff]/.test(fence.code)
+      ? { lineSpacing: Math.round(size * LINE) }
+      : { lineSpacingMultiple: 1.04 }),
     isTextBox: true,
     objectName: `code ${fence.info.title || fence.lang}`,
   });

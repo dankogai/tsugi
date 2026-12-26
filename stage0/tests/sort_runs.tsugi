@@ -1,0 +1,21 @@
+// Sorting puts each eight elements in order and merges those: of any count
+// the order is right, and elements that are alike keep theirs.
+let main() {
+  var good = 0
+  for n in 0 ..< 70 {
+    let xs = array(n, { ($0 * 37 % 11, $0) })
+    let ys = xs.sorted { $0.0 < $1.0 }
+    var right = ys.count == n
+    for i in 1 ..< max(n, 1) {
+      let (a, i0) = ys[i - 1]
+      let (b, i1) = ys[i]
+      if a > b || a == b && i0 > i1 { right = false }
+    }
+    if right { good += 1 }
+  }
+  say(good)
+  let xs = array(20, { $0 * 7 % 20 })
+  say(xs.sorted())
+  say(xs.sorted(by: >))
+  say(xs.sorted() == (0 ..< 20).toArray(), ' ', xs[0 ..< 3])
+}

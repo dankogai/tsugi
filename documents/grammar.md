@@ -47,8 +47,8 @@ upperName  = name ;              (* beginning with A to Z, or with a letter
   anything else. The grammar needs no table of what has been declared.
 - `nameMark` is a combining mark, as U+0301 is, which may follow a letter
   but not begin a name.
-- `_` alone is a `lowerName`. In a pattern it matches anything and binds
-  nothing.
+- `_` alone is a `lowerName`. Where a name is declared or bound it names
+  nothing, and in a pattern it fits anything. It is no `expr`.
 
 These are keywords, and are not names:
 
@@ -516,7 +516,12 @@ suffix      = "(" commas(argument) ")"
             | closure ;
 argument    = [ label ":" ] [ "var" ] expr | spread ;
 spread      = "..." expr ;
+operator    = binaryOp ;
 ```
+
+- An `operator` may be an `expr` where it is alone between `(`, `[`, `,` or `:`
+  and `)`, `]` or `,`: `xs.reduce(0, +)`. It is the closure `{ $0 + $1 }`. `...`
+  and `..<` are not: `...` is the range with neither end.
 
 - A `?` after a type is an optional of it, as in `Int64?.name`. After a value,
   `.`, `[`, `(` or `^` comes right after it, and it asks that of the value an

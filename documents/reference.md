@@ -13,13 +13,17 @@ alone, rule by rule, [grammar.md](grammar.md).
 - Names are made of letters, digits and `_`, and do not start with a
   digit. Letters are Swift's: past ASCII, `café`, `次`, `Δ` and `𝑥` are
   names, and a combining mark may follow a letter. stage0 reads names of
-  ASCII only. Case matters, and how it begins decides what a name
-  can be:
+  ASCII only. Two names are the same if their code points are. Case matters,
+  and how it begins decides what a name can be:
 
   | Starts with                | Used for                                              |
   | -------------------------- | ----------------------------------------------------- |
   | an upper-case letter, of category `Lu` or `Lt` | types, type parameters, traits    |
   | any other letter or `_`    | variables, functions, parameters, fields, choices, modules |
+
+- `_` alone names nothing. It stands where a name is declared or bound, any
+  number of times, and cannot be read or assigned to. See
+  [names.md](names.md#_).
 
 - An operator is a run of the signs `/ = - + ! * % < > & | ~`, and of
   Swift's operator signs past ASCII, such as `±`, `×` and `→`. The
@@ -619,7 +623,8 @@ let name<T, U>(...) ...
 A function is a value, and `let` declares it as it declares any other.
 Parameters always have types. Without `:Type` the function returns nothing.
 The body holds statements, and its last expression is the function's
-result.
+result. `return e` may be written there as well, and anywhere before it:
+`{ return x * x }` is `{ x * x }`.
 
 A parameter cannot be assigned to unless it is declared `var name:Type`.
 Then the body may assign to it as to a local `var`, which changes nothing
@@ -1684,6 +1689,7 @@ are declared, however they are written.
 | `[a, b, c]`                            | an array                                                     |
 | `[k: v, k: v]` `[:]`                   | a map; see [Dictionaries](#dictionaries)                             |
 | `{ x, y in body }` `{ $0 + $1 }`       | a function value; see [Function values](#function-values)    |
+| `(+)` `f(xs, +)` `[<, >]`               | an operator between two values, alone between brackets or commas: `{ $0 + $1 }`. Not `...` or `..<` |
 | `$` `$(a, b)`                          | the function it is written in, and a call of it              |
 | `( expr )`                             | grouping                                                     |
 | `{ statements; expr }()`               | a function called on the spot: the value of `expr`           |
@@ -1979,7 +1985,8 @@ A function value is written in braces, a closure:
   other sees, for as long as either lives. A `var` declared in a loop is a
   new one each turn. A top-level variable is not copied, and can be read
   and assigned.
-- `return` in a closure leaves the closure.
+- `return` in a closure leaves the closure. It is as optional at the end as
+  in a declared function: `{ x in return x * 2 }` is `{ x in x * 2 }`.
 
 ## Generics
 
@@ -2169,6 +2176,7 @@ passes the failure of either to the caller.
 | ------------------- | -------------------- | -------------- | ----------------------------------------- |
 | `o.map(f)`          | `(T):U`              | `U?`           | `f` of the value, or `nil` if there is none |
 | `o.flatMap(f)`      | `(T):U?`             | `U?`           | the same, of an `f` that gives an optional |
+| `r.value`           | a property           | `T?`           | the value of an `.ok(x)`, and `nil` of an `.err(e)` |
 | `r.map(f)`          | `(T):U`              | `Result<U, E>` | `f` of the value in `.ok(...)`, or the `.err(e)` |
 | `r.flatMap(f)`      | `(T):Result<U, E>`   | `Result<U, E>` | `f` of the value, or the `.err(e)`        |
 | `r.mapError(f)`     | `(E):F`              | `Result<T, F>` | the `.ok(x)`, or `f` of the failure in `.err(...)` |
@@ -2653,6 +2661,7 @@ here knows about UTF-8 or about upper and lower case.
 | `x.min(y)` `x.max(y)` `x.copysign(y)` | as `x` | of two floats: the lesser, the greater, and `x` with the sign of `y` |
 | `F64::sin(x)` `F32::sin(x)` and so on | as `x` | the functions of JavaScript's `Math`: `sin` `cos` `tan` `asin` `acos` `atan` `atan2` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `exp` `expm1` `log` `log1p` `log2` `log10` `pow` `sqrt` `cbrt` `hypot` `abs` `sign` `ceil` `floor` `trunc` `round` `min` `max`, and `random()`; `min(x, y)` and `max(x, y)` are of anything `Comparable`; see [FloatingPoint.md](FloatingPoint.md#the-functions-of-math) |
 | `sin(x)` `pow(x, y)` and so on | as `x` | the same at the top, for either float type; `abs(x)` for any number |
+| `max(a, b, c...)` `min(a, b, c...)` | as `a` | the greatest and the least of two values or more of one `Comparable` type, or of what is spread, `max(...xs)`, which traps if that is none |
 | `x.sign`                | `Int64`        | 1 or -1 for the `Float64` `x`, and 0 for `nan`; no `()`     |
 | `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [FloatingPoint.md](FloatingPoint.md) |
 | `x.isZero` `x.isFinite` `x.isInfinite` `x.isNaN` `x.isSignalingNaN` `x.isNormal` `x.isSubnormal` `x.isCanonical` | `Bool` | what kind of number the float `x` is, as Swift's; no `()`; see [FloatingPoint.md](FloatingPoint.md#what-kind-of-number-xisnan) |

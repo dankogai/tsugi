@@ -3315,6 +3315,24 @@ let min<F:FloatingPoint>(x:F, y:F):F { x.min(y) }
 // the first, where neither comes before the other.
 let greater<T:Comparable>(x:T, y:T):T { if x < y { y } else { x } }
 let lesser<T:Comparable>(x:T, y:T):T { if y < x { y } else { x } }
+// And these are `max` and `min` of any other number of values, floats and
+// not: `max(1, 2, 3)` and `max(...xs)`. Of none there is no greatest.
+let maxOf<F:FloatingPoint>(xs:F...):F {
+  if xs.count == 0 { trap(\'`max` of no values\') }
+  var most = xs[0]
+  for x in xs { most = most.max(x) }
+  most
+}
+let minOf<F:FloatingPoint>(xs:F...):F {
+  if xs.count == 0 { trap(\'`min` of no values\') }
+  var least = xs[0]
+  for x in xs { least = least.min(x) }
+  least
+}
+let greatest<T:Comparable>(xs:T...):T {
+  xs.max ?? trap(\'`max` of no values\')
+}
+let least<T:Comparable>(xs:T...):T { xs.min ?? trap(\'`min` of no values\') }
 let pow<Z:ElementaryFunctions>(x:Z, y:Z):Z { Z::pow(x, y) }
 let round<F:FloatingPoint>(x:F):F { x.round() }
 let sign<F:FloatingPoint>(x:F):F { F::sign(x) }
@@ -5144,6 +5162,9 @@ extend Result<T:Textable, E:Textable>:Textable {
 // is left as it is. The `f` of `flatMap` and of `flatMapError` makes a
 // `Result` itself.
 extend Result<T, E> {
+  // The value, if there is one, without what went wrong.
+  get .value:T? { match self { .ok(x) => .some(x), .err(_) => nil } }
+
   let .map<U>(f:(T):U):Result<U, E> {
     match self { .ok(x) => .ok(f(x)), .err(e) => .err(e) }
   }
@@ -5806,14 +5827,29 @@ let reverseValues<T>(var xs:[T]) {
 }
 
 // Sorts `xs` in place, in the order that `by` says: `by(a, b)` is whether
-// `a` goes before `b`. It merges runs of sorted elements, two at a time,
-// so elements of which neither goes before the other keep their order.
+// `a` goes before `b`. It puts each eight elements in order one by one, and
+// then merges runs of sorted elements, two at a time. Elements of which
+// neither goes before the other keep their order.
 let sortValues<T>(var xs:[T], by:(T, T):Bool) {
   let n = xs.count
   if n < 2 { return }
   var from = xs
   var to = xs.sliced(0, n)
-  var width = 1
+  var width = 8
+  var start = 0
+  while start < n {
+    let end = if start + width < n { start + width } else { n }
+    for i in start + 1 ..< end {
+      let x = from[i]
+      var j = i
+      while j > start && by(x, from[j - 1]) {
+        from[j] = from[j - 1]
+        j -= 1
+      }
+      from[j] = x
+    }
+    start = end
+  }
   while width < n {
     var lo = 0
     while lo < n {
@@ -6223,6 +6259,14 @@ extend Array<T:Joinable> {
   let .joined(separator:T):T { separator.between(self) }
 }
 
+// `xs.zip(ys)` of two arrays, which needs no `Iterator`.
+let zipArrays<T, U>(xs:[T], ys:[U]):[(T, U)] {
+  let n = if xs.count < ys.count { xs.count } else { ys.count }
+  var out:[(T, U)] = []
+  for i in 0 ..< n { out.push((xs[i], ys[i])) }
+  out
+}
+
 // `xs.flatMap(f)` where `f` makes arrays, which are walked by counting too;
 // and where it makes optionals, of which those that are `nil` are left out.
 let flatMapArrays<T, U>(xs:[T], f:(T):[U]):[U] {
@@ -6499,8 +6543,14 @@ let sliceValues<T>(var xs:[T], from:I64, to:I64) {
 let fewer(n:I64, count:I64):Bool { n < 8 || n < count / 8 }
 
 extend Array<T:Comparable> {
-  // Sorts it in place, from the least up or as `by` says.
+  // Sorts it in place, from the least up or as `by` says; and the same as
+  // a new array.
   var .sort(by:(T, T):Bool = { $0 < $1 }) { sortValues(var self, by) }
+  let .sorted(by:(T, T):Bool = { $0 < $1 }):[T] {
+    var out = self
+    sortValues(var out, by)
+    out
+  }
 
   get .min:T? { .minBy { $0 < $1 } }
   get .max:T? { .maxBy { $0 < $1 } }
@@ -6825,6 +6875,48 @@ extend Range<I:Strideable>:Sequence<I> {
       }
       .some(x)
     })
+  }
+}
+
+// These, which every sequence has, are a range\'s own: it counts, which is
+// quicker than an `Iterator`.
+extend Range<I:Strideable> {
+  let .toArray():[I] {
+    let first = .lowerBound
+    var out:[I] = []
+    for i in 0 ..< .count { out.push(first.advanced(by: i)) }
+    out
+  }
+
+  let .map<U>(f:(I):U):[U] {
+    let first = .lowerBound
+    var out:[U] = []
+    for i in 0 ..< .count { out.push(f(first.advanced(by: i))) }
+    out
+  }
+
+  let .filter(keep:(I):Bool):[I] {
+    let first = .lowerBound
+    var out:[I] = []
+    for i in 0 ..< .count {
+      let x = first.advanced(by: i)
+      if keep(x) { out.push(x) }
+    }
+    out
+  }
+
+  let .reduce<A>(start:A, f:(A, I):A):A {
+    let first = .lowerBound
+    var acc = start
+    for i in 0 ..< .count { acc = f(acc, first.advanced(by: i)) }
+    acc
+  }
+
+  let .reduceInto<A>(start:A, f:(var A, I):()):A {
+    let first = .lowerBound
+    var acc = start
+    for i in 0 ..< .count { f(var acc, first.advanced(by: i)) }
+    acc
   }
 }
 

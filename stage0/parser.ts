@@ -214,6 +214,8 @@ const FOREIGN: Record<string, string> = {
     "`.err(e) => ...`",
   impl: "`extend Type:Trait { ... }` gives a type what a trait asks for",
 };
+const NO_WHERE = "there is no `where`: what a type parameter must be is " +
+  "said where it is named, as in `<T:Comparable>`";
 const NO_ARROW = "there is no `->`: what a function gives is written after " +
   "`:`, `let name(x:T):R { ... }`";
 const NO_DO = "there is no `do { ... } while c`: it is written " +
@@ -542,6 +544,9 @@ export function parse(
     const t = toks[i];
     if (t.k === "op" && t.text.startsWith("/*")) {
       fail(t.pos, NO_BLOCK_COMMENT);
+    }
+    if (t.text === "where" && toks[i + 1].k === "upper") {
+      fail(t.pos, NO_WHERE);
     }
     if (["and", "or", "catch", "where"].includes(t.text)) foreign(t);
     if (t.k === "op" && t.text === "->") fail(t.pos, NO_ARROW);
@@ -3377,24 +3382,50 @@ export function parse(
         l = { k: "unary", pos: t.pos, op: "x...", e: l };
         continue;
       }
-      const r = chain(operand(), g);
-      if (text === "??") {
-        // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which
-        // is only then worked out.
-        const v: Expr = { k: "var", pos: t.pos, name: "%value" };
-        l = {
-          k: "match",
-          pos: t.pos,
-          scrut: l,
-          arms: [
-            { pat: some({ k: "bind", pos: t.pos, name: "%value" }), body: v },
-            { pat: { k: "wild", pos: t.pos }, body: r },
-          ],
-        };
-        continue;
-      }
-      l = { k: "binary", pos: t.pos, op: text, l, r };
+      l = joined(t.pos, text, l, chain(operand(), g));
     }
+  }
+
+  // `l op r`.
+  function joined(pos: Pos, op: string, l: Expr, r: Expr): Expr {
+    if (op !== "??") return { k: "binary", pos, op, l, r };
+    // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which is
+    // only then worked out.
+    const v: Expr = { k: "var", pos, name: "%value" };
+    return {
+      k: "match",
+      pos,
+      scrut: l,
+      arms: [
+        { pat: some({ k: "bind", pos, name: "%value" }), body: v },
+        { pat: { k: "wild", pos }, body: r },
+      ],
+    };
+  }
+
+  // An operator alone between brackets or commas, as the `+` of
+  // `xs.reduce(0, +)`: the closure `{ $0 + $1 }`. `...` alone is a range.
+  function operatorAlone(): Expr | undefined {
+    const t = toks[i];
+    const before = toks[i - 1];
+    if (t.k !== "op" || before?.k !== "op") return undefined;
+    if (!["(", ",", "[", ":"].includes(before.text)) return undefined;
+    const text = operator();
+    const end = i + (shifted() ? 2 : 1);
+    const next = toks[end];
+    if (next.k !== "op" || ![")", ",", "]"].includes(next.text)) {
+      return undefined;
+    }
+    if (!table.infix.has(text) || text === "..." || text === "..<") {
+      return undefined;
+    }
+    i = end;
+    const pos = t.pos;
+    const params = ["$0", "$1"].map((name) => ({ name, pos }));
+    const [l, r] = params.map((p): Expr => ({ k: "var", ...p }));
+    const tail = joined(pos, text, l, r);
+    const body: Expr = { k: "block", pos, stmts: [], tail };
+    return { k: "lambda", pos, params, body, implicit: true };
   }
 
   function unordered(t: Tok, text: string, group: string): never {
@@ -3458,6 +3489,8 @@ export function parse(
   }
 
   function unary(): Expr {
+    const alone = operatorAlone();
+    if (alone !== undefined) return alone;
     if (at("kw", "try")) {
       const t = toks[i++];
       return { k: "try", pos: t.pos, e: unary() };
@@ -3582,6 +3615,41 @@ export function parse(
       toks[i - 1].k === "op" && toks[i - 1].text === ")";
   }
 
+  // Fails if the `{` that is next, which begins the body of a `for`, an `if`
+  // or the like, was meant for a closure: it has the parameters of one, and
+  // the body or more of the value comes after it.
+  function noTrailing() {
+    const names = closureHead(i + 1) >= 0;
+    let asks = names;
+    let depth = 0;
+    let j = i;
+    for (;; j++) {
+      const t = toks[j];
+      if (t.k === "eof") return;
+      if (t.k === "lower" && /^\$\d/.test(t.text)) asks = true;
+      if (t.k !== "op") continue;
+      if (t.text === "{") depth++;
+      else if (t.text === "=>" && depth === 1) return;
+      else if (t.text === "}" && --depth === 0) break;
+    }
+    const next = toks[j + 1];
+    // A comma may also end an arm of a `match` in a closure, whose `$0` is
+    // that one's.
+    const outer = closures.at(-1) ?? -2;
+    const goesOn = names || outer === -2
+      ? ["{", ".", "&&", "||", ","]
+      : ["{", ".", "&&", "||"];
+    if (
+      !asks || next.k !== "op" || next.pos.line !== toks[j].pos.line ||
+      !goesOn.includes(next.text)
+    ) return;
+    fail(
+      toks[i].pos,
+      "this `{` begins the body: a call that ends in a closure goes in " +
+        "parentheses here, as in `(xs.map { ... })`",
+    );
+  }
+
   // `e` and what follows it. After a `?.`, `chained`, that is all that is
   // asked of the value there may be, up to an operator declared to go after
   // a value.
@@ -3607,6 +3675,7 @@ export function parse(
         trailed = true;
         continue;
       }
+      if (at("op", "{") && bare && !newline()) noTrailing();
       const t = toks[i];
       if (
         t.k === "op" && t.fix === "postfix" && table.postfix.includes(t.text)
@@ -4446,7 +4515,17 @@ export function parse(
           for (const g of topTuple(kw)) {
             program.globals.push(access(g, exported && g.short[0] !== "%"));
           }
-        } else program.globals.push(access(letDecl(kw), exported));
+        } else {
+          const g = letDecl(kw);
+          // `_` names nothing, so there may be more than one.
+          if (
+            program.globals.some((o) => g.short === "_" && o.name === g.name)
+          ) {
+            g.short = "%_" + temps++;
+            g.name = qualify(modName, g.short);
+          }
+          program.globals.push(access(g, exported));
+        }
         inAsync = false;
       }
       asyncTaken();

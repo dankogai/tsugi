@@ -2935,3 +2935,5 @@ own places; it does now, and is 4 to 10 times as fast at it. A map can be made
 of pairs, `Dict(...pairs)`, with the three dots that a `Set` has. An array of
 4,000 tuples written out no longer keeps wasmtime thinking for four seconds. And
 `x++` is told that it is written `x += 1`.
+
+"Release 0.6.5", said Dan, as it stood. No program has to be changed for it.

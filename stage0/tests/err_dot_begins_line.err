@@ -1,0 +1,1 @@
+err_dot_begins_line.tsugi:4:5: error: cannot tell which type `.map` is of here: to go on with the line before, end that one with the dot; or write `Type.map`

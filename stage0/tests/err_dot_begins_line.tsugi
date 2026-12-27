@@ -1,0 +1,6 @@
+let main() {
+  let xs = [1, 2]
+  let ys = xs
+    .map { $0 + 1 }
+  say(ys)
+}

@@ -1,0 +1,20 @@
+number 1.5
+boolean true
+number NaN
+TypeError: JavaScript gave "3" where a Float64 was declared
+TypeError: JavaScript gave 3n where a Float64 was declared
+TypeError: JavaScript gave undefined where a Float64 was declared
+TypeError: JavaScript gave null where a Float64 was declared
+TypeError: JavaScript gave true where a Float64 was declared
+TypeError: JavaScript gave an object where a Float64 was declared
+number 3
+number 4.5
+number 3
+TypeError: JavaScript gave "3" where a Float32 was declared
+TypeError: JavaScript gave "1.5" where a Float32 was declared
+string 1.0a
+TypeError: JavaScript gave "1" where a Float64 was declared
+TypeError: JavaScript gave 2 where a Text was declared
+number 2
+number 8
+number 12

@@ -1,0 +1,52 @@
+// A value that `eval` gives is shown as `say` shows it: by the `toText` of its
+// type, if that has one of its own.
+let pieces = [
+  "Date(epoch: 0.0)",
+  "[1: Date(epoch: 0.0)]",
+  "Duration(90.0)",
+  "Complex(1.0, -2.0)",
+  "1 ... 3",
+  "0 ..< 3",
+  "/a+/i",
+  "JSON::parse(`[1, null, \"a\"]`)",
+  "struct Own { .x:I64 }\n" ++
+    "extend Own:Textable { let .toText():Text { `<${.x}>` } }",
+  "Own(1)",
+  "[Own(1), Own(2)]",
+  "(Own(1), \"a\", Option.some(Own(3)))",
+  "struct Plain { .own:Own, .n:I64 }",
+  "Plain(Own(4), 5)",
+  "struct Of<T> { .x:T }\n" ++
+    "extend Of<T:Textable>:Textable { let .toText():Text { `of ${.x}` } }",
+  "Of(Own(5))",
+  "Of({ 1 })",
+  "union Answer { .yes, .no(I64) }\n" ++
+    "extend Answer:Textable { let .toText():Text { \"an answer\" } }",
+  "[Answer.yes, .no(2)]",
+  "eval(\"Own(6)\")",
+  "struct Bad { .xs:[I64] }\n" ++
+    "extend Bad:Textable { let .toText():Text { Text(.xs[0]) } }",
+  "Bad([7])",
+  "Bad([])",
+  // A link, however it is made, and one that leads back to itself.
+  "Link(5)",
+  "let a = Link(5)",
+  "a^ += 1; a^",
+  "[a, 7^]",
+  "a == a",
+  "recursive struct Node { .n:I64, .next:Node^? = nil }",
+  "let ring = Node(1)^",
+  "ring^.next = ring",
+  "ring",
+]
+
+let main() {
+  for p in pieces { say(p, " => ", eval(p)) }
+  match eval("Own(1)") {
+    .ok(.record(of, fields, names, shown)) => {
+      say(of, " ", fields, " ", names, " ", shown)
+    }
+    v => say(v),
+  }
+  say(eval("Own(1)") == eval("Own(1)"), eval("Own(1)") == eval("Own(2)"))
+}

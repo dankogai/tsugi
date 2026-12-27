@@ -1,0 +1,1 @@
+err_call_types_written.tsugi:2:23: error: `<` and `>` do not chain: a call is given no types: `let x:T = f(y)` says what it is to give

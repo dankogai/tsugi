@@ -4,4 +4,4 @@
 ok(())
 ok(())
 ok(("次次", 2, "42", "4.5"))
-err("1:16: `n` is declared Text but initialized with Int64")
+err("1:16: `n` is declared Text but initialized with Int64; `Text(...)` makes a Text of it")

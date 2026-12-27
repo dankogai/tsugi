@@ -57,7 +57,8 @@ golden tests there. What is left before stage0 can go:
 - Trait values, where the extension is chosen at run time.
 - More of `Text`: a way of keeping where a grapheme is, so that `s[n]` need
   not walk.
-- A struct's pattern for what a link leads to.
+- A struct's pattern for what a link leads to, and patterns for arrays,
+  `[first, ...rest]`.
 - An `await` in the guard of an arm, `n if await f(n) => ...`.
 - A `BigInt` as the end of a range, `1n...9n`, as a value and in a pattern.
 - A parameter taken apart, `((a, b))`, in a function declared with its name.

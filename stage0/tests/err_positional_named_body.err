@@ -1,0 +1,1 @@
+err_positional_named_body.tsugi:1:20: error: only a closure names its parameters before an `in`: a parameter written `_` is `$0` here

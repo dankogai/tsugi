@@ -233,7 +233,7 @@ extend World {
       // One made after an `await` is made by the statement that waits.
       if g.late && !g.stmt { continue }
       let v = s^.machine.run(g)
-      if g.result { value = exported(s^.machine, v, ast.sure(g.ty)) }
+      if g.result { value = exported(s, v, ast.sure(g.ty)) }
     }
     // What the piece has put off runs before its value is given, as what
     // a program has put off runs before it ends.
@@ -247,7 +247,7 @@ extend World {
     for g in program.globals {
       if g.name == result {
         if let v = s^.machine.globals[result] {
-          value = exported(s^.machine, v, ast.sure(g.ty))
+          value = exported(s, v, ast.sure(g.ty))
         }
       }
     }
@@ -444,22 +444,36 @@ let forget<V>(var m:[Bytes:V], mark:I64) {
 // a map and a set are their own variants rather than the structs they are
 // made of, and a link what it links to. It is worked out without
 // recursion, as deep as the interpreter can make a value: what is inside a
-// value is exported first, and kept in `made` until the value is.
-let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
+// value is exported first, and kept in `made` until the value is. A link
+// that leads back to one it is in is given with nothing in it.
+let exported(s:WorldState^, v:Value, t:ast.Type):Value {
+  let m = s^.machine
   var made:[Value] = []
+  var links:[Value^] = []
   var todo = [exporting(m, v, t)]
   while todo.count > 0 {
     let top = todo.count - 1
     let x = todo[top]
+    if x.next == 0 {
+      if let link = x.link {
+        if links.some({ $0 == link }) {
+          todo.pop()
+          made.push(.record('core.Link', [], [], .some(textOf('Link(...)'))))
+          continue
+        }
+        links.push(link)
+      }
+    }
     if x.next < x.inside.count {
       todo[top].next += 1
       todo.push(exporting(m, x.inside[x.next], x.types[x.next]))
     } else {
+      if let _ = x.link { links.pop() }
       todo.pop()
       let from = made.count - x.inside.count
       let inside = made.sliced(from, made.count)
       while made.count > from { made.pop() }
-      made.push(exportOne(m, x.v, x.t, inside))
+      made.push(exportOne(m, x.v, x.t, inside, shownBy(s, x.v, x.t)))
     }
   }
   made[0]
@@ -474,6 +488,41 @@ struct Export {
   .inside:[Value] = [],
   .types:[ast.Type] = [],
   .next:I64 = 0,
+  // The `var` it links to, of a link.
+  .link:Value^? = nil,
+}
+
+// The types that `Value` itself writes as they are written.
+let writtenHere = [
+  'core.Any',
+  'core.BigInt',
+  'core.Dict',
+  'core.Grapheme',
+  'core.Option',
+  'core.Result',
+  'core.Set',
+  'core.Text',
+  'core.Value',
+]
+
+// What `v`, of type `t`, is written as, if that is by a `toText` that is
+// written for its type, which the machine then runs.
+let shownBy(s:WorldState^, v:Value, t:ast.Type):Text? {
+  let (name, args) = match t {
+    .adtTy(name, args, _) => (name, args),
+    _ => return nil,
+  }
+  if ast.has(writtenHere, name) || name.startsWith('core.Tuple') { return nil }
+  let info = s^.machine.info
+  let textable = 'core.Textable'
+  let impl = check.implOf(info, textable, name) ?? return nil
+  if impl.derived { return nil }
+  var asking:[Bytes] = []
+  if !check.implementsTrait(info, textable, t, var asking) { return nil }
+  let given = impl.tparams.map { args[ast.indexOf(impl.args, $0)] }
+  let by = impl.methods['toText'] ?? return nil
+  let text = s^.machine.called(by, given, [v])
+  .some(textOf(interp.bytesOf(interp.fieldsOf(text)[0])))
 }
 
 // `v`, of type `t`, to be exported, with what is inside it.
@@ -496,19 +545,22 @@ let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
         // A set is the keys of a map.
         for k in liveOf(interp.fieldsOf(v)[0]).0 { add(k, args[0]) }
       } else if name == 'core.Link' {
-        add(interp.cellOf(v)^, args[0])
+        let cell = interp.cellOf(v)
+        x.link = .some(cell)
+        add(cell^, args[0])
       } else if name == 'core.Any' {
         // An `Any` is handed back as what it holds, as `say` shows it.
         let (held, of) = interp.heldOf(interp.fieldsOf(v)[3])
         return exporting(m, held, of)
       } else if name == 'core.Value' {
         // A Value of the program is the Value it is: what it holds is
-        // Values too, but for the labels of a record's or a choice's.
+        // Values too, but for the labels of a record's or a choice's, and
+        // what it is shown as.
         match v {
           .choice(_, ctor, fields) => {
             let kind = valueName(ctor)
             let own = if kind == 'record' || kind == 'choice' {
-              fields.count - 1
+              fields.count - 2
             } else {
               fields.count
             }
@@ -561,7 +613,13 @@ let liveOf(map:Value):([Value], [Value]) {
 }
 
 // `v`, of type `t`, exported, `inside` what is inside it.
-let exportOne(m:interp.Machine, v:Value, t:ast.Type, inside:[Value]):Value {
+let exportOne(
+  m:interp.Machine,
+  v:Value,
+  t:ast.Type,
+  inside:[Value],
+  shown:Text?,
+):Value {
   match t {
     // Bytes are Bytes, however the machine holds them.
     .arrayTy(.byteTy) => .bytes(interp.bytesOf(v)),
@@ -585,11 +643,11 @@ let exportOne(m:interp.Machine, v:Value, t:ast.Type, inside:[Value]):Value {
               for f in adt.fields { names.push(f.name) }
             }
           }
-          .record(of, inside, names)
+          .record(of, inside, names, shown)
         }
         .choice(of, ctor, _) => {
           let names = if let c = m.info.ctors[ctor] { c.names } else { [] }
-          .choice(of, ctor, inside, names)
+          .choice(of, ctor, inside, names, shown)
         }
         _ => v,
       }
@@ -618,19 +676,25 @@ let decoded(v:Value, inside:[Value]):Value {
     return .map(inside.sliced(0, n), inside.sliced(n, inside.count))
   }
   if name == 'set' { return .set(inside) }
-  // The labels of a record's or a choice's fields are the last.
+  // The labels of a record's or a choice's fields are the last but one, and
+  // what it is shown as is the last.
   var names:[Bytes] = []
+  var shown:Text? = nil
   if name == 'record' || name == 'choice' {
-    for x in interp.arrayOf(fields[fields.count - 1]) {
+    for x in interp.arrayOf(fields[fields.count - 2]) {
       names.push(interp.bytesOf(x))
+    }
+    let text = interp.fieldsOf(fields[fields.count - 1])
+    if text.count > 0 {
+      shown = .some(textOf(interp.bytesOf(interp.fieldsOf(text[0])[0])))
     }
   }
   if name == 'record' {
-    return .record(interp.bytesOf(fields[0]), inside, names)
+    return .record(interp.bytesOf(fields[0]), inside, names, shown)
   }
   if name == 'choice' {
     let of = interp.bytesOf(fields[0])
-    return .choice(of, interp.bytesOf(fields[1]), inside, names)
+    return .choice(of, interp.bytesOf(fields[1]), inside, names, shown)
   }
   // A number, a Bool, Bytes and a function are held as they are.
   fields[0]

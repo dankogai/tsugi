@@ -1,0 +1,1 @@
+err_constructor_named_ways.tsugi:3:18: error: `D` has 1 field(s), found 2; `D` has `(y:m:)` too

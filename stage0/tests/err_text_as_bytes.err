@@ -1,0 +1,1 @@
+err_text_as_bytes.tsugi:2:41: error: argument 1 of `f` must be Bytes, found Text; `t.bytes` is its UTF-8

@@ -1,0 +1,2 @@
+let f<T>(x:T):T { x }
+let main() { say(f<I64>(3)) }

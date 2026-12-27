@@ -1,0 +1,1 @@
+err_uint8_of_byte.tsugi:1:26: error: `s` is declared Int64 but initialized with Byte; `.u8` is its number, a UInt8

@@ -1058,14 +1058,14 @@ let Point::(radius:F64, angle:F64):Self {
   Self(radius * F64::cos(angle), radius * F64::sin(angle))
 }
 
-let Point::(both:F64):Self { Self(both, both) }
+let Point::(_:F64):Self { Self($0, $0) }
 
 let Text::(stars:I64):Self { "*".repeated(stars) }
 
 let main() {
   say("0: ", Point(3.0, 4.0))                 // the one it comes with
   say("1: ", Point(radius: 2.0, angle: 0.0))
-  say("2: ", Point(both: 1.0))
+  say("2: ", Point(1.0))
   say("3: ", Text(stars: 5))                  // built-in types have them
 }
 ```
@@ -1078,8 +1078,10 @@ let main() {
 ```
 
 `Self` is the type the constructor is of. A type may have several, and a
-call says by the names of the parameters which one it means. In
-`extend Point { ... }` one is declared as `let ::(...):Self`.
+call says by the names of the parameters which one it means. One may have a
+parameter with no name, `_`, which is given by its place alone and which the
+body calls `$0`; any function may. In `extend Point { ... }` a constructor is
+declared as `let ::(...):Self`.
 
 The `::` matters, because `Point` is a type and not a function. `Point(...)`
 is always a constructor, but `Point` itself is not one, nor a value of any

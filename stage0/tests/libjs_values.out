@@ -23,7 +23,8 @@ undefined
 3,2,3
 18
 a!
-9,27,1
+9,27,9
+TypeError: JavaScript gave null where a Float64 was declared
 hello you 1
 hello Dan 2
 hello you 9

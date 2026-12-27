@@ -1,0 +1,1 @@
+let main() { let s:I64 = 'a'[0]; say(s) }

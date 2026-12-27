@@ -1074,6 +1074,8 @@ export recursive union Node {
     // What a property is kept in, put for it by the checker: its `set`
     // changes the field, whichever file this is.
     ours:Bool = false,
+    // Written `.name` where a line begins, under one that could go on.
+    below:Bool = false,
   ),
   // `Type::name`: something that belongs to a type rather than to one of
   // its values. The checker turns it into a `.varExpr`. `head` is the
@@ -1235,6 +1237,12 @@ export struct LambdaParam {
   // `default` is a hidden local.
   .variadic:Bool = false,
   .default:Bytes = '',
+  .place:Bytes = '',
+}
+
+export extend LambdaParam {
+  // What the body calls it.
+  get .inside:Bytes { if .place != '' { .place } else { .name } }
 }
 
 export struct Capture { .local:Bytes, .ty:Type }
@@ -1395,6 +1403,7 @@ export struct ImplDecl {
 // `variadic` for one declared `name: T...`: the last parameter, a `[T]` of
 // the arguments that follow the others. `mut` for one declared `var name`:
 // it can be assigned to in the body, which the caller does not see.
+// `place` is what the body calls one written `_`: `$0` if it is the first.
 export struct Param {
   .name:Bytes,
   .pos:Pos,
@@ -1405,6 +1414,12 @@ export struct Param {
   // For one declared `name:T = value`: the full name of the hidden
   // function that makes the value for a call that gives none.
   .default:Bytes = '',
+  .place:Bytes = '',
+}
+
+export extend Param {
+  // What the body calls it.
+  get .inside:Bytes { if .place != '' { .place } else { .name } }
 }
 
 export let variadic(ps:[Param]):Bool {
@@ -1497,6 +1512,9 @@ export struct FnCell {
   // captures: each is kept in a box, which the lambda shares (set by the
   // checker).
   .boxed:[Bytes:Bool],
+  // Whether a lambda in it captures `self`, which it is declared to change
+  // (set by the checker, for the interpreter).
+  .lendsSelf:Bool = false,
   // `exported`: declared `export`, by itself or by the `extend` it is in.
   // `local`: one a file declares without it, which is the file's own. A
   // function has neither if it is not for a file to say: one the compiler
@@ -1549,6 +1567,8 @@ export extend FnDecl {
   set .later=v:(():Expr)? { ._cell^.later = v }
   get .boxed:[Bytes:Bool] { ._cell^.boxed }
   set .boxed=v:[Bytes:Bool] { ._cell^.boxed = v }
+  get .lendsSelf:Bool { ._cell^.lendsSelf }
+  set .lendsSelf=v:Bool { ._cell^.lendsSelf = v }
   get .exported:Bool { ._cell^.exported }
   get .local:Bool { ._cell^.local }
   get .gives:Bytes { ._cell^.gives }

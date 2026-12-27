@@ -1,0 +1,1 @@
+err_match_comma.tsugi:1:33: error: expected `=>`, found `,`: the patterns of one arm have `|` between them

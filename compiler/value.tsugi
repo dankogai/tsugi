@@ -11,7 +11,8 @@
 // are full names: `Point`, `core.Option`, `core.Option.some`. `names` are
 // the labels of its fields, where they have them, as a World hands it
 // out; it is written with them, `Point(x: 1, y: 2)`, which `Point(1, 2)`
-// is short for.
+// is short for. `shown` is what it is written as instead, where its type
+// says so with a `toText` of its own, as a `Date` does.
 recursive union Value {
   .int(I64),
   .float(F64),
@@ -23,8 +24,19 @@ recursive union Value {
   .array([Value]),
   .map(keys:[Value], values:[Value]),
   .set([Value]),
-  .record(of:Bytes, fields:[Value], names:[Bytes] = []),
-  .choice(of:Bytes, name:Bytes, fields:[Value], names:[Bytes] = []),
+  .record(
+    of:Bytes,
+    fields:[Value],
+    names:[Bytes] = [],
+    shown:Text? = nil,
+  ),
+  .choice(
+    of:Bytes,
+    name:Bytes,
+    fields:[Value],
+    names:[Bytes] = [],
+    shown:Text? = nil,
+  ),
   .function(Function),
 }
 
@@ -118,13 +130,15 @@ let valueText(v:Value):Bytes {
       for x in xs { shown.push(valueKey(x) ++ ':') }
       '[' ++ shown.joined(separator: ', ') ++ ']'
     }
-    .record(of, fields, names) => {
+    .record(of, fields, names, shown) => {
+      if let s = shown { return s._bytes }
       if of == 'core.BigInt' { return bigValueText(fields) }
       if of == 'core.Grapheme' { return graphemeBytes(fields) }
       if of.startsWith('core.Tuple') { return '(' ++ valueTexts(fields) ++ ')' }
       valueName(of) ++ '(' ++ labelled(fields, names) ++ ')'
     }
-    .choice(_, name, fields, names) => {
+    .choice(_, name, fields, names, shown) => {
+      if let s = shown { return s._bytes }
       if fields.count == 0 { return valueName(name) }
       valueName(name) ++ '(' ++ labelled(fields, names) ++ ')'
     }

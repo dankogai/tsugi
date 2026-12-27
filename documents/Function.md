@@ -276,7 +276,8 @@ let main() {
 ```
 
 - `$0` belongs to the innermost closure, which must be one that names no
-  parameters; it cannot be used in a declared function.
+  parameters. In a declared function it is a parameter
+  [written `_`](#a-parameter-with-no-name), and nothing else.
 - `$` is the innermost closure, or else the declared function. In a
   function of a type, `$(...)` is called on the same `self`.
 - A function declared with `let name(...)` in a body can use its name as
@@ -508,7 +509,8 @@ let main() {
   `let` is not given, nor a literal or what a call returns.
 - An element, a field or a top-level `var` is worked on as a copy, which
   is put back when the call returns. Each index in it is worked out once,
-  before the call.
+  before the call. What reads the variable itself while the call runs may find
+  it as it was or as it is by then.
 - A function that needs to change a value of its own is given a `let`
   and makes a `var` of it: `var x = n`.
 - `let n:I64` may be written for a parameter, and means what `n:I64`
@@ -637,6 +639,54 @@ let main() {
 
 A closure that a `let` names takes them too, by the names it gives its
 parameters: see [below](#a-closure-with-a-name).
+
+### A parameter with no name
+
+A parameter of a declared function that is written `_` is given by its place
+and in no other way. The body calls it by its place as well: the first
+parameter is `$0`, the second `$1`.
+
+```typescript
+let scaled(_:F64, by:F64 = 2.0):F64 { $0 * by }
+let between(_:I64, _:I64, step:I64):[I64] {
+  ($0 ..< $1).stride(by: step).toArray()
+}
+
+struct Angle { .radians:F64 }
+extend Angle {
+  let ::(_:F64):Self { Self(radians: $0) }
+  let ::(degrees:F64):Self { Self(radians: degrees * F64::pi / 180.0) }
+  let ::(turns:F64):Self { Self(radians: turns * F64::pi * 2.0) }
+}
+
+let main() {
+  say("0: ", scaled(1.5), " ", scaled(1.5, by: 10.0))
+  say("1: ", between(0, 10, step: 4))
+  say("2: ", Angle(1.0) == Angle(degrees: 180.0 / F64::pi))
+  say("3: ", Angle(degrees: 180.0) == Angle(turns: 0.5))
+}
+```
+
+```text
+0: 3.0 15.0
+1: [0, 4, 8]
+2: true
+3: true
+```
+
+- It is for a value whose name would say nothing, and for
+  [constructors](struct.md#constructors), which are told apart by the names of
+  their parameters alone: one of them may have none.
+- The number counts every parameter, so of `f(x:I64, _:I64)` the second is `$1`.
+  One that has a name is called by it: `$0` there is an error that says `x`.
+- A closure inside the function has a `$0` of its own. To use the function's
+  there, give it a name first: `let x = $0`.
+- The body names no parameters, as that of any declared function:
+  `let f(_:I64):I64 { x in x }` is an error.
+- A function of a type, a subscript, a `set` and an operator may have them too:
+  `get ([_:I64]):Text { .rows[$0] }`. `self` is not counted.
+- `_` in a closure, `{ _, x in x }`, is a parameter that is not used, and has
+  no `$0`.
 
 ## Spreading a sequence
 

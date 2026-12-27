@@ -1,0 +1,3 @@
+trait T {
+  let .area():F64 { 3.0 }
+}

@@ -5,5 +5,5 @@
 ({"k":"text","more":["a",1]}, true)
 354
 ok(())
-ok(dict(["a": array([number(1.0), bool(true), text("x")])]))
-ok(dict([int(1): text("one"), text("k"): array([float(2.5)])]))
+ok({"a":[1,true,"x"]})
+ok([1:"one","k":[0x1.4p+1]])

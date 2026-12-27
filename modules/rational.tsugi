@@ -677,6 +677,7 @@ extend Rational<I:UnboundedInteger>:FloatingPoint {
   }
   // So that a Complex<BigRat> has exact products and quotients, and
   // functions to `precision` bits.
+  let ._wide():Bool { true }
   let ._complex(
     f:Bytes,
     z:Complex<Rational<I>>,

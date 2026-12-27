@@ -28,7 +28,14 @@ use check
 //
 // A box is the `var` that a link to it, a lambda that captures it and a
 // parameter declared `var` that is given it share. A link is its box.
-export union Held { .code(Fn), .box(Value^), .list(List^) }
+//
+// The box of `self` of a function declared `var .name`, once that has
+// ended, holds a `.lent` instead: a lambda that outlives the call goes on
+// changing what it was called on.
+export union Held { .code(Fn), .box(Value^), .list(List^), .lent(Lent^) }
+
+// What `self` came to, `value`, and the place it was put back at.
+export struct Lent { .value:Value, .from:Place }
 
 // A function as a value: a top-level function at its type arguments, or a
 // lambda with what it has captured. `named` is the local by which a lambda
@@ -64,6 +71,19 @@ export struct List {
 let boxOf(v:Value):Value {
   var held = v
   .function(.box(held^))
+}
+
+// Says that `v`, which the box `cell` holds, has been put back at `p`.
+let lentFrom(cell:Value^, v:Value, p:Place) {
+  cell^ = .function(.lent(Lent(v, p)^))
+}
+
+// What the box `cell` holds.
+let inBox(cell:Value^):Value {
+  match cell^ {
+    .function(.lent(l)) => l^.value,
+    v => v,
+  }
 }
 
 // The `var` that the box `box` is.
@@ -114,6 +134,7 @@ let sameHeld(a:Held, b:Held):Bool {
     .code(f) => match b { .code(g) => f === g, _ => false },
     .box(x) => match b { .box(y) => x == y, _ => false },
     .list(x) => match b { .list(y) => x == y, _ => false },
+    .lent(x) => match b { .lent(y) => x == y, _ => false },
   }
 }
 
@@ -295,10 +316,20 @@ extend Frame {
   // Whether the local `name` is kept in a box.
   let .inBox(name:Bytes):Bool { .boxed.count > 0 && .boxed.has(name) }
 
+  // The box of the local that `e` is, if it is kept in one.
+  let .linkIn(e:ast.Expr):(Value^)? {
+    match e.node {
+      .varExpr(local: .some(l), function: nil, global: nil) => {
+        if .inBox(l) { .some(cellOf(.held(l))) } else { nil }
+      }
+      _ => nil,
+    }
+  }
+
   // The value of the local `name`.
   let .value(name:Bytes):Value {
     let v = .held(name)
-    if .inBox(name) { cellOf(v)^ } else { v }
+    if .inBox(name) { inBox(cellOf(v)) } else { v }
   }
 
   // Sets the local `name`, which is there already, to `v`.
@@ -722,8 +753,9 @@ export struct Callee {
   .decl:ast.FnDecl? = nil,
   .evaluates:Bool = false,
   .impls:Impls^ = Impls^(),
-  // The locals of its parameters.
+  // The locals of its parameters, and those of its body kept in a box.
   .locals:[Bytes] = noNames,
+  .boxed:[Bytes:Bool] = noBoxed,
   // For a function of core's maps that the machine carries out itself
   // when it can: one of those below, or else 0.
   .native:I64 = 0,
@@ -1002,7 +1034,14 @@ export extend Machine {
           .float(floatFromBits(bits))
         })
       }
-      .putBack(p, f, local) => .store(p, f.value(local)),
+      .putBack(p, f, local) => {
+        let v = f.value(local)
+        .store(p, v)
+        if f.inBox(local) {
+          let cell = cellOf(f.held(local))
+          lentFrom(cell, v, p)
+        }
+      }
     }
   }
 
@@ -1103,13 +1142,13 @@ export extend Machine {
     if c.native > 0 && .carryOut(c.native, targs, args) { return }
     let decl = c.decl ?? bad('the body of ' ++ c.name)
     var frame = if c.sig.tparams.count == 0 {
-      Frame { params: c.locals, boxed: decl.boxed }
+      Frame { params: c.locals, boxed: c.boxed }
     } else {
       Frame {
         names: c.sig.tparams,
         args: targs,
         params: c.locals,
-        boxed: decl.boxed,
+        boxed: c.boxed,
       }
     }
     for i in 0 ..< decl.params.count {
@@ -1166,6 +1205,8 @@ export extend Machine {
       var locals:[Bytes] = []
       for p in decl.params { locals.push(p.local) }
       c.locals = locals
+      c.boxed = decl.boxed
+      if decl.lendsSelf { c.boxed[locals[0]] = true }
     }
     .callees[name] = c
     c
@@ -1738,7 +1779,8 @@ export extend Machine {
       }
       .assignExpr(target, value, moved) => {
         if !moved { owned(value, .vals[.vals.count - 1]) }
-        .assigned(f, target)
+        let given = if moved { f.linkIn(value) } else { nil }
+        .assigned(f, target, given)
       }
       _ => wrong('a node to go on with'),
     }
@@ -1939,6 +1981,11 @@ export extend Machine {
     }
     var fields:[Value] = []
     for d in info.fields { fields.push(made[d.name] ?? .unit) }
+    // `Link(x)` is `x^`.
+    if adt == 'core.Link' {
+      .give(boxOf(fields[0]))
+      return
+    }
     .give(.record(adt, fields))
   }
 
@@ -2358,24 +2405,28 @@ export extend Machine {
     }
   }
 
-  var .assigned(f:Frame, target:ast.Expr) {
+  // `given` is the box that a parameter declared `var` was, which is put
+  // back at `target`: a lambda may have kept it.
+  var .assigned(f:Frame, target:ast.Expr, given:(Value^)?) {
     match target.node {
       .varExpr(local: local, global: glob) => {
         let v = .vals.pop()
         if let g = glob {
           .globals[g] = v
+          if let cell = given { lentFrom(cell, v, Place(.global(g))) }
         } else {
           f.assign(local ?? bad('a local'), v)
         }
       }
       .fieldExpr(global: .some(g)) => { .globals[g] = .vals.pop() }
       _ => {
-        var parts:[ast.Expr] = []
-        .placeParts(target, f, var parts)
-        let given = .take(parts.count + 1)
+        var asked:[ast.Expr] = []
+        .placeParts(target, f, var asked)
+        let parts = .take(asked.count + 1)
         var next = 0
-        let p = .placeOf(target, f, given, var next)
-        .store(p, given[next])
+        let p = .placeOf(target, f, parts, var next)
+        .store(p, parts[next])
+        if let cell = given { lentFrom(cell, parts[next], p) }
       }
     }
     .give(nothing)
@@ -2572,7 +2623,7 @@ export extend Machine {
     match r {
       .local(f, name) => f.value(name),
       .global(name) => .globals[name] ?? bad('the variable ' ++ name),
-      .box(cell) => cell^,
+      .box(cell) => inBox(cell),
       .none(v) => v,
     }
   }
@@ -2669,9 +2720,48 @@ export extend Machine {
     match p.root {
       .local(f, name) => f.set(name, part),
       .global(name) => { .globals[name] = part }
-      .box(cell) => { cell^ = part }
+      .box(cell) => {
+        match cell^ {
+          .function(.lent(l)) => .passOn(l, part),
+          _ => { cell^ = part }
+        }
+      }
       .none(_) => {}
     }
+  }
+
+  // Makes `v` what the box that `l` is in holds, and what `self` was put
+  // back at, if that still holds it: what has been given another value is
+  // another's.
+  var .passOn(l:Lent^, v:Value) {
+    let old = l^.value
+    l^.value = v
+    if let now = .stillAt(l^.from) { if now === old { .put(l^.from, v) } }
+  }
+
+  // The value at `p`, or `nil` if there is no such place any more.
+  var .stillAt(p:Place):Value? {
+    var v = match p.root {
+      .global(name) => .globals[name] ?? return nil,
+      r => .rootValue(r),
+    }
+    for w in p.ways {
+      match w {
+        .element(n) => {
+          let xs = listIn(v)^.xs
+          if n < -xs.count || n >= xs.count { return nil }
+        }
+        .some(_) => {
+          match v {
+            .choice(_, _, fields) => { if fields.count == 0 { return nil } }
+            _ => return nil,
+          }
+        }
+        _ => {}
+      }
+      v = .toward(v, w)
+    }
+    .some(v)
   }
 
   // Whether `v`, of type `t`, fits the pattern `p`, whose names are then
@@ -2853,16 +2943,18 @@ let madeOwn(v:Value, inside:[Value]):Value {
       fields.push(listOf(inside.sliced(0, keys.count)))
       fields.push(listOf(inside.sliced(keys.count, inside.count)))
     }
-    .record(of, _, names) => {
+    .record(of, _, names, shown) => {
       fields.push(.bytes(of))
       fields.push(listOf(inside))
       fields.push(labelsOf(names))
+      fields.push(shownAs(shown))
     }
-    .choice(of, ctor, _, names) => {
+    .choice(of, ctor, _, names, shown) => {
       fields.push(.bytes(of))
       fields.push(.bytes(ctor))
       fields.push(listOf(inside))
       fields.push(labelsOf(names))
+      fields.push(shownAs(shown))
     }
     .array(_) => fields.push(listOf(inside)),
     .set(_) => fields.push(listOf(inside)),
@@ -2870,6 +2962,16 @@ let madeOwn(v:Value, inside:[Value]):Value {
     _ => fields.push(v),
   }
   .choice('core.Value', 'core.Value.' ++ name, fields)
+}
+
+// The text that a record or a choice shows as, if it has one, as the
+// program's own `Text?`.
+let shownAs(shown:Text?):Value {
+  if let s = shown {
+    .choice('core.Option', 'core.Option.some', [stringValue(s._bytes)])
+  } else {
+    nilValue
+  }
 }
 
 // The labels of a record's or a choice's fields, as a list of Bytes.

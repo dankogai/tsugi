@@ -1,0 +1,81 @@
+// A parameter written `_` is given by its place alone, and is `$0`, `$1`...
+// in the body, by that place.
+let f(_:I64):I64 { $0 * 2 }
+let g(_:I64, opt:I64):I64 { $0 + opt }
+let h(_:I64, _:I64, by:I64 = 10):I64 { ($0 - $1) * by }
+let i(x:I64, _:I64):I64 { x * 100 + $1 }
+let j(_:I64 = 3, y:I64 = 4):I64 { $0 * 10 + y }
+let count(_:I64...):I64 { $0.count }
+let bump(var _:I64) { $0 += 1 }
+// A closure in it has a `$0` of its own, and `$` is the function.
+let inside(_:I64):I64 { [1].map { $0 + 1 }[0] + $0 }
+let factorial(_:I64):I64 { if $0 < 2 { 1 } else { $0 * $($0 - 1) } }
+let id<T>(_:T):T { $0 }
+
+// Constructors that only their names tell apart, and one that has none.
+struct Angle { .rad:F64 }
+extend Angle {
+  let ::(_:Bytes):Self { Self(rad: F64($0)) }
+  let ::(deg:F64):Self { Self(rad: deg / 180.0) }
+  let ::(turns:F64):Self { Self(rad: turns * 2.0) }
+}
+
+// By how many have none.
+struct P { .x:F64, .y:F64 }
+extend P {
+  let ::(_:F64):Self { Self($0, $0) }
+  let ::(_:F64, scaled:F64):Self { Self($0 * scaled, $0) }
+  let ::(_:F64, _:F64, z:F64):Self { Self($0 * z, $1) }
+}
+
+// In place of the fields.
+struct Twice { .n:I64 }
+extend Twice { let ::(_:I64):Self { Self { n: $0 * 2 } } }
+
+union Shape { .circle(I64), .dot }
+extend Shape {
+  let ::(_:I64):Self { .circle($0) }
+  let ::(_:I64, by:I64):Self { .circle($0 * by) }
+}
+
+trait Read { let ::(_:Text):Self }
+struct Length { .n:I64 }
+extend Length: Read { let ::(_:Text):Self { Length(n: $0.count) } }
+let make<T:Read>(s:Text):T { T(s) }
+
+struct Row { .xs:[I64] }
+extend Row {
+  get ([_:I64]):I64 { .xs[$0] }
+  set ([_:I64])=_:I64 { .xs[$0] = $1 }
+  get .first:I64 { .xs[0] }
+  set .first=_:I64 { .xs[0] = $0 }
+  let ::(infix +)(_:Self, _:Self):Self { Row(xs: $0.xs ++ $1.xs) }
+  var .add(_:I64) { .xs.push($0) }
+  let .has(_:I64, or:I64):Bool { .xs.includes($0) || .xs.includes(or) }
+}
+
+async let slow(_:I64):I64 { let a = await wait($0); a + $0 }
+async let wait(n:I64):I64 { n }
+
+async let main() {
+  let s = Text(' ')
+  say(f(3), s, g(1, opt: 2), s, g(1, 2), s, h(5, 3), s, h(5, 3, by: 2))
+  say(i(1, 2), s, j(), s, j(1), s, j(y: 1), s, count(), s, count(5, 6))
+  say([1, 2].map(f), s, inside(5), s, factorial(5), s, id('a'), id(1))
+  var a = 1
+  bump(var a)
+  let by(_:I64, n:I64):I64 { $0 * n }
+  say(a, s, by(3, n: 4))
+  say(Angle('1.5'), Angle(deg: 90.0), Angle(turns: 1.0), Angle(rad: 3.0))
+  say(P(1.0), P(1.0, 2.0), P(2.0, scaled: 3.0), P(1.0, 2.0, z: 5.0))
+  say(Twice(1), Twice(n: 1), [1, 2].map { Twice($0) })
+  say(Shape(4), Shape(4, by: 2))
+  let l:Length = make(Text('abc'))
+  say(l)
+  var r = Row(xs: [1, 2, 3])
+  r[1] = 9
+  r.first = 7
+  r.add(4)
+  say(r, r[1], r + r, r.has(1, or: 4))
+  say(await slow(3))
+}

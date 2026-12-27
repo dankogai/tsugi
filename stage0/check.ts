@@ -740,7 +740,13 @@ function arranged(
       if (arg !== undefined) return arg;
       const d = f.defaults?.[n];
       if (d !== undefined) return made(d);
-      return fail(pos, "`" + shown + "` is given no `" + names[n] + "`");
+      return fail(
+        pos,
+        names[n] === "_"
+          ? "argument " + (n - skip + 1) + " of `" + shown + "` is missing: " +
+            "it is given with no name"
+          : "`" + shown + "` is given no `" + names[n] + "`",
+      );
     });
   }
   if (f.defaults !== undefined && args.length !== count) {
@@ -1159,6 +1165,13 @@ function makerFits(
     );
   }
   for (const [n, p] of m.params.entries()) {
+    if (p.name === "_" && n > 0 && m.params[n - 1].name !== "_") {
+      fail(
+        p.pos,
+        "what a constructor is given with no name goes before what has one: " +
+          "`_` comes before `" + m.params[n - 1].name + "`",
+      );
+    }
     if (p.variadic) {
       fail(
         p.pos,
@@ -1182,17 +1195,26 @@ function filled(adt: AdtInfo | undefined, names: string[]): boolean {
 }
 
 // What a call by names may give, and what it must.
-type Asks = { all: string[]; must: string[] };
+// of those written `_`, which are given with no name, `most` and `least`.
+type Asks = { all: string[]; must: string[]; most: number; least: number };
 
 function asksOf(f: FnSig, skip = 0): Asks {
   const all = f.names!.slice(skip);
-  return { all, must: all.filter((_, n) => !f.defaults?.[n + skip]) };
+  const must = all.filter((_, n) => !f.defaults?.[n + skip]);
+  const named = (n: string) => n !== "_";
+  return {
+    all: all.filter(named),
+    must: must.filter(named),
+    most: all.filter((n) => n === "_").length,
+    least: must.filter((n) => n === "_").length,
+  };
 }
 
 // Whether one call could be of both: it gives what each must have, and
 // nothing that either does not take.
 function meet(a: Asks, b: Asks): boolean {
-  return a.must.every((n) => b.all.includes(n)) &&
+  return a.least <= b.most && b.least <= a.most &&
+    a.must.every((n) => b.all.includes(n)) &&
     b.must.every((n) => a.all.includes(n));
 }
 
@@ -1227,8 +1249,46 @@ function makersApart(info: Info, fns: FnDecl[]) {
   for (const m of fns) {
     if (!m.maker) continue;
     const head = m.name.slice(0, m.name.lastIndexOf("::("));
-    const fields = info.adts.get(head)?.fields;
+    const adt = info.adts.get(head);
+    const fields = adt?.fields;
     const mine = asksOf(info.fns.get(m.name)!);
+    const type = shownName(head);
+    if (mine.most > 0 && mine.must.length === 0) {
+      // A call with no names, `T(x)`, is of this one alone.
+      const many = fields?.some((f) => f.variadic) === true;
+      const least = fields?.filter((f) =>
+        f.default === undefined && !f.variadic
+      ).length ?? 1;
+      const most = many ? Infinity : fields?.length ?? 0;
+      if (adt === undefined || adt.home === "core") {
+        fail(
+          m.pos,
+          "what `" + type + "(x)` makes is the library's to say: give `" +
+            m.short + "` a name",
+        );
+      }
+      if (
+        fields !== undefined && m.mod.name !== adt.home && mine.least <= most &&
+        least <= mine.most
+      ) {
+        fail(
+          m.pos,
+          "`" + m.short + "` takes the place of the fields of `" + type +
+            "`, which only the file that declares it may do",
+        );
+      }
+    }
+    const from = info.fns.get(head + "::from");
+    if (
+      from?.names !== undefined && !from.self && from.names.length > 0 &&
+      meet(mine, { ...asksOf(from, 1), most: 1, least: 1 })
+    ) {
+      fail(
+        m.pos,
+        "a call could be of `" + m.short + "` or of `from`: one of them is " +
+          "enough",
+      );
+    }
     const both = (other: string) =>
       fail(
         m.pos,
@@ -1249,6 +1309,7 @@ function makersApart(info: Info, fns: FnDecl[]) {
       ) continue;
       const rest = asksOf(from, 1);
       const theirs = {
+        ...rest,
         all: [label, ...rest.all],
         must: [label, ...rest.must],
       };
@@ -1259,9 +1320,11 @@ function makersApart(info: Info, fns: FnDecl[]) {
       all: fields.map((f) => f.name),
       must: fields.filter((f) => f.default === undefined && !f.variadic)
         .map((f) => f.name),
+      most: 0,
+      least: 0,
     };
     if (meet(mine, theirs)) {
-      both("the fields of `" + shownName(head) + "`");
+      both("the fields of `" + type + "`");
     }
   }
 }
@@ -6491,11 +6554,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return head === undefined ? [] : info.makers.get(head) ?? [];
   }
 
+  // The constructors of what `e` is to be, by the names they are given:
+  // `(hex:)`.
+  function makersNamed(e: Expr & { k: "ctor" }): string[] {
+    return makersOf(e).map((m) => m.slice(m.lastIndexOf("::") + 2));
+  }
+
   // The names that each call which makes what `e` is to be gives its values
   // by, `(hex:)`: those of its constructors, and for a type that is built in
   // those of its functions `from...` too, `Bytes::fromHex(hex:)`.
   function waysToMake(e: Expr & { k: "ctor" }): string[] {
-    const ways = makersOf(e).map((m) => m.slice(m.lastIndexOf("::") + 2));
+    const ways = makersNamed(e);
     const head = headMade(e);
     if (head === undefined || info.adts.has(head)) return ways;
     return [...ways, ...fromsOf(head)];
@@ -6585,17 +6654,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // The constructor that `e`, `T(x: 1, y: 2)`, calls: the one that takes
-  // every value given, by its name, and is given every one it must have. If
-  // there is none, the one that tells best what is wrong, if one does.
+  // every value given, by its name, or by its place if it has none, and is
+  // given every one it must have. If there is none, the one that tells best
+  // what is wrong, if one does.
   function makerOf(e: Expr & { k: "ctor" }): string | undefined {
-    const labels = e.labels ?? [];
-    if (labels.length !== e.args.length || labels.includes("")) return;
+    const given = e.labels ?? e.args.map(() => "");
+    const labels = given.filter((l) => l !== "");
+    const bare = given.length - labels.length;
+    if (given.length !== e.args.length || given.lastIndexOf("") >= bare) return;
     const all = makersOf(e);
     if (all.length === 0) return undefined;
     const head = headMade(e);
     const asks = all.map((name) => asksOf(info.fns.get(name)!));
     const fits = asks.findIndex((a) =>
-      labels.every((l) => a.all.includes(l)) &&
+      a.least <= bare && bare <= a.most && labels.every((l) =>
+        a.all.includes(l)
+      ) &&
       a.must.every((n) => labels.includes(n))
     );
     if (fits >= 0) return all[fits];
@@ -6605,8 +6679,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (field ? !adt!.instead : info.fns.has(head + "::" + fromOf(labels[0]))) {
       return undefined;
     }
-    const near = asks.findIndex((a) => labels.every((l) => a.all.includes(l)));
+    const near = asks.findIndex((a) =>
+      bare <= a.most && labels.every((l) => a.all.includes(l))
+    );
     if (near >= 0) return all[near];
+    if (bare > 0) return undefined;
     if (field) return adt!.instead;
     const first = asks.findIndex((a) => a.all.includes(labels[0]));
     return first < 0 ? undefined : all[first];
@@ -7179,6 +7256,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // one of it.
   function hinted(e: Expr, want: Type, got: Type): string {
     e = last(e);
+    if (e.k === "ctor" && e.std && e.name === "some") e = last(e.args[0]);
     const float = asFloat(e, want, got);
     if (float !== "") return float;
     const w = opened(want);
@@ -7192,6 +7270,26 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const t = stripped(w);
     const whole = isInteger(g) || isBig(g);
+    const name = e.k === "var" && /^[a-z]/.test(e.name) ? e.name : "...";
+    if (isNamed(t, STRING) && g.k !== "fn" && g.k !== "unit") {
+      if (e.k === "str") return "; in double quotes it is a Text";
+      return isBytes(g)
+        ? "; `Text::fromUTF8(" + name + ")` reads it as one"
+        : g.k === "adt" && ["core.Option", "core.Result"].includes(g.name)
+        ? ""
+        : "; `Text(" + name + ")` makes a Text of it";
+    }
+    if (isBytes(t) && isNamed(g, STRING)) {
+      return "; `" + (name === "..." ? "" : name) + ".bytes` is its UTF-8";
+    }
+    if (t.k === "byte" && isInteger(g)) {
+      const given = e.k === "int" ? e.text : name;
+      return "; `Byte(" + given + ")` makes a Byte of it";
+    }
+    if (g.k === "byte" && isInteger(t)) {
+      return "; `" + (name === "..." ? "" : name) + ".u8` is its number" +
+        (showType(t) === "UInt8" ? "" : ", a UInt8");
+    }
     if (e.k === "float" || !(whole || isFloat(g))) return "";
     if (!isInteger(t) && !isFloat(t) && !(isBig(t) && whole)) return "";
     const shown = showType(t);
@@ -8580,8 +8678,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       else if (lookup("self") === undefined) {
         fail(
           target.pos,
-          "cannot tell which type `." + name + "` is of here: write `Type." +
-            name + "`" +
+          "cannot tell which type `." + name + "` is of here: " +
+            (target.below
+              ? "to go on with the line before, end that one with the dot; " +
+                "or "
+              : "") +
+            "write `Type." + name + "`" +
             (name === "some"
               ? ", as in `Option.some`"
               : name === "ok" || name === "err"
@@ -9323,7 +9425,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             continue;
           }
           if (f.default === undefined) {
-            fail(e.pos, "missing field `" + f.name + "` of `" + e.name + "`");
+            fail(
+              e.pos,
+              "missing field `" + f.name + "` of `" + e.name + "`" +
+                (e.ways ?? ""),
+            );
           }
           e.fields.push({
             name: f.name,
@@ -9432,6 +9538,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           !(e.labels ?? []).some((l) => l !== "")
         ) {
           e.args.unshift(located(e.pos));
+        }
+        // They take any number of values, and none by a name.
+        const named = e.labels?.find((l) => l !== "" && l !== "x");
+        if (name !== undefined && WRITERS.includes(name) && named) {
+          const short = name.slice(5);
+          const plain = short === "say" ? "print" : "eprint";
+          fail(
+            e.pos,
+            "`" + short + "` has no parameter `" + named + "`: it writes " +
+              "what it is given, one after another" +
+              (named === "end" && (short === "say" || short === "warn")
+                ? "; `" + plain + "` ends no line"
+                : ""),
+          );
         }
         // `say(a, b, c)` writes the texts of its values one after
         // another: it is `say(_texts(_texts(a, b), c))` of core.tsugi,
@@ -9997,7 +10117,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(p.pos, "parameter `" + p.name + "` is defined twice");
           }
           seen.push(p.name);
-          p.local = declare(p.name, params[i], p.pos, p.mut);
+          p.local = declare(p.place ?? p.name, params[i], p.pos, p.mut);
           if (i === 0 && reducing !== undefined && reducing.pos === e.pos) {
             const b = scopes[scopes.length - 1].vars.get(p.name)!;
             b.start = reducing.text;
@@ -10062,8 +10182,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             );
           }
         }
-        if (e.labels?.[0] === "" && madeOf(e) === undefined) {
-          fail(e.pos, "name every field of `" + e.name + "` or none");
+        if (
+          e.labels?.[0] === "" &&
+          (e.labels[1] === "" || madeOf(e) === undefined)
+        ) {
+          fail(
+            e.pos,
+            "name every field of `" + e.name + "` or none" +
+              alsoFrom(e.name, makersNamed(e)),
+          );
         }
         const vec = e.mod === undefined ? vecNamed(e.name) : undefined;
         if (vec?.k === "vec") {
@@ -10549,7 +10676,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               return got;
             }
             if (e.labels !== undefined) {
-              fail(e.pos, "name every field of `" + e.name + "` or none");
+              fail(
+                e.pos,
+                "name every field of `" + e.name + "` or none" +
+                  alsoFrom(e.name, makersNamed(e)),
+              );
             }
           }
           const instead = info.adts.get(made)?.instead;
@@ -10569,13 +10700,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const labels = e.labels;
             const own = labels?.length ??
               (rest ? decl.length - 1 : decl.length);
+            // Its constructors are named where the fields do not fit.
+            const froms = [...makersNamed(e), ...fromsOf(made)];
+            const ways = alsoFrom(e.name, froms);
             if (e.args.length > own && !rest) {
               fail(
                 e.pos,
                 labels !== undefined
                   ? "name every field of `" + e.name + "` or none"
                   : "`" + e.name + "` has " + decl.length +
-                    " field(s), found " + e.args.length,
+                    " field(s), found " + e.args.length + ways,
               );
             }
             const fields = e.args.slice(0, own).map((a, n): FieldInit => ({
@@ -10592,8 +10726,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 value: { k: "array", pos, elems: tail, rest: true },
               });
             }
-            const froms = e.labels === undefined ? fromsOf(made) : [];
-            const ways = alsoFrom(e.name, froms);
             Object.assign(e, { k: "record", fields, ways });
             return exprInner(e, hint, drop);
           }
@@ -10628,7 +10760,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           if (typeWritten({ ...e, bare: true }) !== undefined) {
             // A union, which one of its choices makes.
-            const how = howMade(e, e.name);
+            const reads = ["core.JSON", "core.SION"].includes(head ?? "") &&
+              e.labels === undefined && e.args.length === 1 &&
+              isTextual(opened(expr(e.args[0])));
+            const how = reads
+              ? "`" + e.name + "::parse(...)` reads one"
+              : howMade(e, e.name);
             if (how !== undefined) {
               fail(e.pos, "`" + e.name + "` has no constructor: " + how);
             }
@@ -12007,7 +12144,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // `try e` is `match e { Ok(v) => v, Err(x) => return Err(x) }`, or
         // for a `T?` `match e { Some(v) => v, None => return None }`.
         const pos = e.pos;
-        if (atTop && rets.length === 1) {
+        if ((atTop || isGlobal) && rets.length === 1) {
           fail(pos, "`try` outside of a function");
         }
         const standardOf = (t: Type) =>
@@ -12112,7 +12249,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return exprInner(e, hint, drop);
       }
       case "return": {
-        if (atTop && rets.length === 1) {
+        if ((atTop || isGlobal) && rets.length === 1) {
           fail(e.pos, "`return` outside of a function");
         }
         const ret = rets[rets.length - 1];
@@ -12920,7 +13057,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // holds can be changed through it.
     p.local = i === 0 && f.self
       ? declare(p.name, sig.params[i], p.pos, false, p.mut ?? false)
-      : declare(p.name, sig.params[i], p.pos, p.mut);
+      : declare(p.place ?? p.name, sig.params[i], p.pos, p.mut);
     // A `var` parameter is the caller's variable, in its box.
     if (p.mut && !(i === 0 && f.self)) f.boxed!.add(p.local);
   }

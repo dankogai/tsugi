@@ -1897,6 +1897,12 @@ function why(e) {
   exports._error.value = 0;
   return new Error(new TextDecoder().decode(said), { cause: e });
 }
+//= number unfit
+// WebAssembly makes a number of what it is given where it takes one, 4 of
+// "4" and `NaN` of nothing: only a number is let through.
+function number(x, wanted) {
+  return typeof x === "number" ? x : unfit(x, wanted);
+}
 //= call why
 function call(f, ...given) {
   try {

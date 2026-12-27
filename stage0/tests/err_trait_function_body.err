@@ -1,0 +1,1 @@
+err_trait_function_body.tsugi:2:19: error: a trait only asks for it: what it does by itself goes in `extend T { ... }`

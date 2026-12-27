@@ -1,0 +1,1 @@
+err_byte_as_int.tsugi:1:28: error: operand of `==` must be Byte, found Int64; `Byte(65)` makes a Byte of it

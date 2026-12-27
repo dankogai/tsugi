@@ -192,8 +192,7 @@ other way round. A `U64` above `I64::max` is itself here, and a `Bool` is one.
   is U+FFFD.
 - What is given is held to its type: `greet(5)` is a `TypeError`, "JavaScript
   gave 5 where a Text was declared", and so are `256` for a `U8`, `42` for an
-  `I64` and `2n ** 64n` for a `U64`. An `F64` alone is whatever JavaScript makes
-  a number of what it is given.
+  `I64`, `2n ** 64n` for a `U64`, and `"2"` or `2n` for an `F64`.
 - What JavaScript has for the rest, an object or an Array, goes in as a
   `JSValue`.
 

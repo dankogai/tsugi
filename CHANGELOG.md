@@ -5,6 +5,46 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- A parameter with no name, `let f(_:T, opt:U):R { ... }`: it is given by its
+  place alone, and the body calls it `$0`. A
+  [constructor](documents/struct.md#constructors) may have one, so `Angle(x)`,
+  `Angle(degrees: x)` and `Angle(turns: x)` can be three. See
+  [Function.md](documents/Function.md#a-parameter-with-no-name).
+- `.record` and `.choice` of a `Value` have a `shown`, the text of one whose
+  type has a `toText` of its own.
+
+### Changed
+
+- `eval` shows a value as `say` does, by the `toText` of its type:
+  `ok(2026-01-01T00:00:00Z)`. It was `ok(Date(epoch: 1767225600.0))`, and so of
+  a `Duration`, a `Complex`, a `JSON`, a range, a RegExp and any type of a
+  program's.
+- A library for JavaScript takes a number where an `F64` or an `F32` is
+  declared, and nothing else: `twice("2")` is a `TypeError`. It was 4.
+- The product of two `Complex<F64>` takes half the time it did.
+- `examples/mandelbrot` is written with `Complex`.
+- More errors say what to write: Text where Bytes are wanted and the reverse,
+  a number where a Text is, `65` for a `Byte`; `say(x, end: "")`; a line that
+  begins with `.map`; fields with no comma between them; `f<I64>(3)`; a function
+  with a body in a `trait`; `"a", "b" =>` in a `match`; `JSON(text)`; and fields
+  that do not fit, where the type has constructors.
+
+### Fixed
+
+- `tsugi` reads and writes files two directories up and more, `../../x.tsugi`.
+  It could not when run by wasmtime.
+- `eval` lost what a closure changed of `self` in a function declared `var`:
+  `xs.map { .n += $0 }` left `n` as it was. And a closure that such a function
+  gives back goes on changing the variable, as it does in a program.
+- `eval` takes and gives a link: `Link(5)` was an error of the interpreter's
+  own, and so was any use of a variable that held one.
+- `let x = f() ?? return` at the top of a file, and `try` there, say that they
+  are outside of a function.
+
 ## 0.7.3, 2026-12-28
 
 ### Changed

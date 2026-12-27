@@ -339,6 +339,27 @@ if ! cmp -s "$work/out" input.out; then
 fi
 echo "ok   tsugi run"
 
+# What is several directories up is read by a program and by the compiler, and
+# written to, by the way up to it.
+mkdir -p "$work/up/a/b/c"
+echo 'export let two = 2' >"$work/up/two.tsugi"
+cat >"$work/up/a/b/c/x.tsugi" <<'END'
+use { two } from '../../../two.tsugi'
+let main() {
+  say(two, readFile('../../../two.tsugi').value!)
+  say(writeFile('../../../out.txt', 'a'))
+}
+END
+got=$(cd "$work/up/a/b/c" && "$root/bin/tsugi" run x.tsugi) || true
+(cd "$work/up/a/b/c" && "$root/bin/tsugi" build x.tsugi ../../../x.wasm) || true
+if [ "$got" != "2export let two = 2
+
+ok(())" ] || [ ! -s "$work/up/x.wasm" ] || [ ! -s "$work/up/out.txt" ]; then
+  echo "FAIL tsugi and directories above: $got" >&2
+  exit 1
+fi
+echo "ok   tsugi reaches the directories above"
+
 # It and bin/tsugi-js find what is beside them when run by a link, or by a
 # link to one, as from a directory of PATH.
 mkdir "$work/bin" "$work/links"

@@ -672,7 +672,19 @@ export function parse(
     within(() => {
       while (!at("op", close)) {
         items.push(item());
-        if (!accept(",")) break;
+        if (accept(",")) continue;
+        const next = toks[i];
+        if (
+          !at("op", close) && next.k !== "eof" &&
+          next.pos.line > toks[i - 1].pos.line
+        ) {
+          fail(
+            next.pos,
+            "expected `,` or `" + close + "`, found " + describe(next) +
+              ": a comma goes between two, on lines of their own too",
+          );
+        }
+        break;
       }
     });
     op(close);
@@ -1006,7 +1018,33 @@ export function parse(
       return { name: p.text, pos: p.pos, mut, ...paramRest(owner, p, mut, of) };
     });
     lastOnes(ps);
+    placed(ps);
     return ps;
+  }
+
+  // What is given to a parameter written `_` is known by its place alone:
+  // the body says `$0`, `$1` and so on.
+  function placed(ps: Param[]) {
+    for (const [n, p] of ps.entries()) if (p.name === "_") p.place = "$" + n;
+  }
+
+  // The body of a function that is declared, whose parameters are `ps`.
+  function bodyOf(ps: Param[]): Expr {
+    const outer = given;
+    given = ps;
+    if (at("op", "{") && closureHead(i + 1) >= 0) {
+      const none = ps.find((p) => p.place !== undefined);
+      fail(
+        toks[i + 1].pos,
+        "only a closure names its parameters before an `in`: " +
+          (none === undefined
+            ? "those of a function that is declared are named in its `()`"
+            : "a parameter written `_` is `" + none.place + "` here"),
+      );
+    }
+    const body = block();
+    given = outer;
+    return body;
   }
 
   // A variadic parameter is the last one, and so are those with a default.
@@ -1057,6 +1095,9 @@ export function parse(
   type Owner = { kind: "fn" | "method" | "static"; name: string };
   let owner: Owner | undefined = undefined;
   let closures: number[] = [];
+  // The parameters of the declared function whose body this is, and none in
+  // a closure that names its own.
+  let given: Param[] = [];
   // Where `async` was written, until the function it is for is read, and
   // whether what is being read is the body of such a function: only there
   // is there an `await`. `made` numbers the names awaits.ts makes, from 0
@@ -1130,7 +1171,7 @@ export function parse(
     closures = [];
     inAsync = isAsync;
     made.n = 0;
-    let body = block();
+    let body = bodyOf(kind === "method" ? ps.slice(1) : ps);
     owner = outer;
     closures = inside;
     inAsync = wasAsync;
@@ -1140,7 +1181,7 @@ export function parse(
         ps.length === 0 && ret === undefined;
       const given: TypeExpr = ret ??
         { k: "name", pos: name.pos, name: "Unit", args: [] };
-      const names = ps.map((p) => p.name);
+      const names = ps.map((p) => p.place ?? p.name);
       body = rewriteAsync(body, given, names, made, main);
       if (!main) ret = promised(given, name.pos);
     }
@@ -1182,11 +1223,11 @@ export function parse(
     const wasAsync = inAsync;
     inAsync = isAsync;
     closures.push(-2);
-    let body = block();
+    let body = bodyOf(ps);
     closures.pop();
     inAsync = wasAsync;
     if (isAsync) {
-      const names = [...ps.map((p) => p.name), ...selfName()];
+      const names = [...ps.map((p) => p.place ?? p.name), ...selfName()];
       body = rewriteAsync(body, ret, names, made, false);
       ret = promised(ret, pos);
     }
@@ -1197,6 +1238,7 @@ export function parse(
       mut: p.mut,
       default: p.default,
       variadic: p.variadic,
+      place: p.place,
     }));
     return { k: "lambda", pos, params: params_, ret, body, name };
   }
@@ -1340,7 +1382,10 @@ export function parse(
       once(apart.find((a) => a.name === p.name)?.to ?? p);
     }
     closures.push(-2);
+    const outer = given;
+    given = [];
     let body = block(pos);
+    given = outer;
     closures.pop();
     if (apart.length > 0) {
       const stmts: Stmt[] = [];
@@ -1462,7 +1507,7 @@ export function parse(
     op(":");
     const ret = typeExpr();
     const value: Param = { name: v.text, pos: v.pos, ty: ret };
-    if (key?.name === v.text) {
+    if (key?.name === v.text && v.text !== "_") {
       fail(v.pos, "parameter `" + v.text + "` is defined twice");
     }
     return { pos, name, typed, key, ret, value };
@@ -1489,6 +1534,8 @@ export function parse(
     const params: Param[] = typed ? [] : [selfParam(kw.pos, sets)];
     if (key !== undefined) params.push(key);
     if (sets) params.push(value);
+    const ps = typed ? params : params.slice(1);
+    placed(ps);
     const short = sets ? name + "=" : name;
     const f: FnDecl = {
       name: qualify(modName, short),
@@ -1497,7 +1544,7 @@ export function parse(
       pos,
       tparams: [],
       params,
-      body: block(),
+      body: bodyOf(ps),
     };
     if (!sets) f.ret = ret;
     if (!typed && !(sets && key !== undefined)) f.self = true;
@@ -1674,10 +1721,23 @@ export function parse(
     return toks[i++];
   }
 
+  // What the trait `name` asks for ends without a body.
+  function bodiless(name: string) {
+    if (at("op", "{")) {
+      fail(
+        toks[i].pos,
+        "a trait only asks for it: what it does by itself goes in `extend " +
+          name + " { ... }`",
+      );
+    }
+    end();
+  }
+
   // trait Name { let .method(x:Self, ...):Type; get .prop:Type; ... }
   function traitDecl(): TraitDecl {
     const pos = expect("kw", "trait", "`trait`").pos;
     const name = declared("a trait name").text;
+    const trait = name;
     const tparams = typeParams();
     // `: A & B`, the traits that every type of this one has too.
     const supers = accept(":") ? traitRefs() : [];
@@ -1694,7 +1754,7 @@ export function parse(
         const { pos, name, typed, key, ret, value } = accessorHead(kw, false);
         const sets = value !== undefined;
         if (typed && sets) fail(kw.pos, NO_TYPE_SET);
-        end();
+        bodiless(trait);
         const params: Param[] = typed ? [] : [selfParam(kw.pos, sets)];
         if (key !== undefined) params.push(key);
         if (sets) params.push(value);
@@ -1726,7 +1786,7 @@ export function parse(
         const first = operatorParams(o, fix, method, ps);
         if (first !== undefined) ps[0] = selfParam(first.pos);
         const ret = accept(":") ? typeExpr() : undefined;
-        end();
+        bodiless(trait);
         methods.push({
           name: name.text,
           pos: name.pos,
@@ -1747,7 +1807,7 @@ export function parse(
             "the promise may give them",
         );
         const ret = accept(":") ? typeExpr() : undefined;
-        end();
+        bodiless(trait);
         methods.push({
           name: "(" + ps.map((p) => p.name + ":").join("") + ")",
           pos,
@@ -1774,7 +1834,7 @@ export function parse(
         );
         if (dotted) ps.unshift(selfParam(m.pos, settable));
         const ret = accept(":") ? typeExpr() : undefined;
-        end();
+        bodiless(trait);
         methods.push({
           name: m.text,
           pos: m.pos,
@@ -1895,7 +1955,7 @@ export function parse(
     const bound: Stmt = {
       k: "let",
       pos: first.pos,
-      name: first.name,
+      name: first.place ?? first.name,
       init: self,
       mut: first.mut === true,
     };
@@ -3141,6 +3201,9 @@ export function parse(
       (toks[i].k !== "lower" && !wordAt(i)) || toks[i + 1].k !== "op" ||
       toks[i + 1].text !== ":"
     ) return undefined;
+    if (toks[i].text === "_") {
+      fail(toks[i].pos, "`_` names nothing: what has no name is written alone");
+    }
     i += 2;
     return toks[i - 2].text;
   }
@@ -3323,8 +3386,11 @@ export function parse(
       if (last === g && table.assoc.get(g) === "none") {
         fail(
           t.pos,
-          "`" + lastText + "` and `" + text + "` do not chain: put one in " +
-            "parentheses",
+          "`" + lastText + "` and `" + text + "` do not chain: " +
+            (lastText === "<" && text === ">" && toks[i + 1].text === "("
+              ? "a call is given no types: `let x:T = f(y)` says what it " +
+                "is to give"
+              : "put one in parentheses"),
         );
       }
       last = g;
@@ -3912,16 +3978,16 @@ export function parse(
       const boxed = caret();
       if (boxed) i++;
       // Values with no name may follow the named ones, for a variadic
-      // field, but never come before them; or the first alone has none, as
-      // in `BigFloat(x, precision: 64)`.
+      // field; or the first ones have none, as in
+      // `BigFloat(x, precision: 64)`.
       const labels: string[] = [];
       let bare = 0;
       const called = at("op", "(");
       const args = called
         ? list("(", ")", () => {
           const l = fieldLabel();
-          if (bare === 1 && l !== undefined && labels.length === 0) {
-            labels.push("");
+          if (l !== undefined && labels.length === 0) {
+            for (let n = 0; n < bare; n++) labels.push("");
           }
           if (
             l === undefined ? labels[0] === "" : bare > 0 && labels[0] !== ""
@@ -3971,9 +4037,21 @@ export function parse(
           namePos: pos,
         };
       }
-      // `$0` is the first parameter of a closure that names none.
+      // `$0` is the first parameter of a closure that names none, or of a
+      // function that is declared, if it is written `_` there.
       const top = closures.length - 1;
       if (top < 0 || closures[top] === -2) {
+        const p = given[Number(t.text.slice(1))];
+        if (p?.place === t.text) return { k: "var", pos, name: t.text };
+        if (given.some((p) => p.place !== undefined)) {
+          fail(
+            pos,
+            p !== undefined
+              ? "`" + t.text + "` has a name here: `" + p.name + "`"
+              : "there is no `" + t.text + "` here: the function takes " +
+                given.length + " argument(s)",
+          );
+        }
         fail(
           pos,
           "`" + t.text + "` is a parameter of a closure that names none: `{ " +
@@ -4002,6 +4080,12 @@ export function parse(
     // `.name` is `self.name`, or the choice `name` of the union that is
     // wanted here; the checker tells which.
     if (at("op", ".")) {
+      // Where a value could end before it, on the line above, it may be meant
+      // to go on with that.
+      const before = toks[i - 1];
+      const below = before !== undefined && before.pos.line < pos.line &&
+        (!["op", "kw"].includes(before.k) ||
+          [")", "]", "}"].includes(before.text));
       i++;
       const f = memberName("a name after `.`");
       return {
@@ -4011,6 +4095,7 @@ export function parse(
         name: f.text,
         namePos: f.pos,
         dot: true,
+        below,
       };
     }
     if (at("kw", "fn")) noFn();
@@ -4196,6 +4281,13 @@ export function parse(
       while (!at("op", "}")) {
         const pat = pattern();
         const guard = at("kw", "if") ? (i++, expr()) : undefined;
+        if (at("op", ",")) {
+          fail(
+            toks[i].pos,
+            "expected `=>`, found `,`: the patterns of one arm have `|` " +
+              "between them",
+          );
+        }
         op("=>");
         // After `=>` braces are a block, unless they name parameters.
         const body = at("op", "{") && closureHead(i + 1) < 0 ? block() : expr();

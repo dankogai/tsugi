@@ -142,7 +142,7 @@ let main() {
 | `for _ in xs`                  | each element, where only their number counts |
 | `let (a, _) = pair`            | the member that is not wanted, and so in `(a, _) = pair` and `for (_, b) in ps` |
 | `{ _, x in ... }`              | a parameter that the closure does not use    |
-| `let f(_:I64)`                 | the same of a function that is declared      |
+| `let f(_:I64)`                 | a parameter given by its place alone, which the body calls [`$0`](Function.md#a-parameter-with-no-name) |
 | `_ => ...`                     | anything: the arm for all that is left       |
 | `.some(_)`, `(0, _)`, `Point(0, _)` | anything, there                         |
 | `if let _ = x`                 | a value, if `x` has one                      |
@@ -166,6 +166,7 @@ let main() {
   `__`.
 - Between two digits a `_` is no name, but groups them: `1_000_000`.
 
-`$0` and `$1`, the parameters of a closure that names none, and `$`, the
-function it is written in, are the only names with a sign in them. They are
-given, never declared: see [Function.md](Function.md#0-1-and-).
+`$0` and `$1`, the parameters of a closure that names none and those of a
+function that are written `_`, and `$`, the function it is written in, are the
+only names with a sign in them. They are given, never declared: see
+[Function.md](Function.md#0-1-and-).

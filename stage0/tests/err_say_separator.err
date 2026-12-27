@@ -1,0 +1,1 @@
+err_say_separator.tsugi:1:14: error: `print` has no parameter `separator`: it writes what it is given, one after another

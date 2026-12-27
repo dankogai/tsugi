@@ -483,9 +483,11 @@ The name of the type makes a value of it. There is no `new`.
 - A type may have [constructors](struct.md#constructors) of its own,
   `let ::(arg:F64, abs:F64):Self { ... }`. `Name(abs: r, arg: t)`, where every
   value has a label, calls the one that takes all of them and lacks none, and
-  `Name()` one that needs nothing. One returns a `Self`, a `Self?` or a
-  `Result<Self, E>`. That one call could be of two of them, or of one and of
-  the fields or a function `from...`, is an error where they are declared.
+  `Name()` one that needs nothing. Values with no label, which come first, are for its
+  parameters [written `_`](Function.md#a-parameter-with-no-name), as many as it
+  has: `Name(x)` is `let ::(_:F64):Self`. One returns a `Self`, a `Self?` or a
+  `Result<Self, E>`. That one call could be of two of them, or of one and of the
+  fields or a function `from...`, is an error where they are declared.
 - A [trait may ask for one](struct.md#one-that-a-trait-asks-for),
   `let ::(n:I64):Self`, and `T(n: 3)` then makes a value of a type parameter
   that has the trait.
@@ -2583,7 +2585,8 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
   rest of it. `.` is the directory of every path that does not begin with
   `/`, so `--dir .` is enough for `notes.txt` and `sub/../notes.txt`;
   `../notes.txt` wants `--dir ..` and `/etc/hosts` wants `--dir /` or
-  `--dir /etc`. A path that belongs to none cannot be opened. Under stage0's
+  `--dir /etc`. A path that belongs to none cannot be opened. `tsugi run` opens
+  the current directory, each of those it is in, and `/`. Under stage0's
   own `run` every path means what it would to the shell.
 - A `FileError` is the reason a file could not be read or written:
 

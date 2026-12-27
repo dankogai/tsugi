@@ -1,0 +1,3 @@
+struct A { .n:I64, .m:I64, .o:I64 }
+extend A { let ::(_:I64):Self { A($0, $0, $0) } let ::(_:I64, b:I64):Self { A($0, b, 1) } }
+let main() { say(A(1, 2)) }

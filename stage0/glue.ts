@@ -138,6 +138,7 @@ function parts(): Part[] {
     "now",
     "count",
     "start",
+    "number",
   ]);
 }
 
@@ -341,6 +342,14 @@ export function glue(
   else if (stops) needed.push("call");
   if (places.includes("promise")) needed.push("count", "now");
   if (tops) needed.push("start");
+  if (
+    givenOut(program).some((f) =>
+      f.gives !== "value" &&
+      info.fns.get(f.name)!.params.some((t) =>
+        t.k === "float" || t.k === "float32"
+      )
+    )
+  ) needed.push("number");
   if (places.some((p) => how[p]?.includes("(memory"))) needed.push("memory");
 
   let uses = "";
@@ -382,12 +391,21 @@ export function glue(
     const easy = plain(f.short);
     const mine = "$" + (easy ? f.short : at);
     const given = sig.params.map((_, i) => "$" + i).join(", ");
-    // What is not given, or is `undefined`, has the default value.
-    const passed = f.params.flatMap((p, i) =>
-      p.default === undefined
-        ? ["$" + i]
-        : ["$" + i, "$" + i + " !== undefined"]
-    ).join(", ");
+    // What is not given, or is `undefined`, has the default value. A float
+    // is looked at here, and all else by the module.
+    const passed = f.params.flatMap((p, i) => {
+      const t = sig.params[i];
+      const x = "$" + i;
+      const it = t.k === "float" || t.k === "float32"
+        ? "number(" + x + ', "a ' + (t.k === "float" ? "Float64" : "Float32") +
+          '")'
+        : x;
+      return p.default === undefined ? [it] : [
+        it === x ? x : x + " === undefined ? 0 : " + it,
+        x +
+        " !== undefined",
+      ];
+    }).join(", ");
     const real = "exports" + (easy ? "." + f.short : '["' + f.short + '"]');
     const as = easy ? f.short : quoted(f.short);
     names.push(mine + " as " + as);
@@ -433,8 +451,8 @@ function typed(
   const given = sig.params.map((t, i) => {
     // A function that a variable holds may have no names to tell.
     const its = sig.names?.[i] ?? "p" + i;
-    const fits = plain(its) && !RESERVED.includes(its);
-    if (!fits) other.push("$" + i + " " + its);
+    const fits = plain(its) && !RESERVED.includes(its) && its !== "_";
+    if (!fits && its !== "_") other.push("$" + i + " " + its);
     return (fits ? its : "$" + i) +
       (f.params[i].default === undefined ? "" : "?") + ": " + typeScript(t);
   });

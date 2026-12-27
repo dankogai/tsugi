@@ -428,6 +428,7 @@ extend BigFloat:FloatingPoint {
   }
   // So that a Complex<BigFloat> has products that are exact, and quotients
   // and functions to `BigFloat::precision` bits.
+  let ._wide():Bool { true }
   let ._complex(
     f:Bytes,
     z:Complex<BigFloat>,

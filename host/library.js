@@ -14,7 +14,7 @@
 
 // @ts-check
 
-import { wait } from "./tsugi.js";
+import { unfit, wait } from "./tsugi.js";
 
 /** @typedef {import("./tsugi.js").Turn} Turn */
 
@@ -58,6 +58,16 @@ function why(e) {
   const said = new Uint8Array(exports.memory.buffer, 64, length).slice();
   exports._error.value = 0;
   return new Error(new TextDecoder().decode(said), { cause: e });
+}
+
+// WebAssembly makes a number of what it is given where it takes one, 4 of
+// "4" and `NaN` of nothing: only a number is let through.
+/**
+ * @param {unknown} x
+ * @param {string} wanted
+ */
+function number(x, wanted) {
+  return typeof x === "number" ? x : unfit(x, wanted);
 }
 
 /**

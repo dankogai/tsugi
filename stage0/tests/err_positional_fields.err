@@ -1,0 +1,1 @@
+err_positional_fields.tsugi:3:18: error: missing field `o` of `A`; `A` has `(_:)`, `(_:b:)` too

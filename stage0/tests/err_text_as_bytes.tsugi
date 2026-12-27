@@ -1,0 +1,2 @@
+let f(s:Bytes):I64 { s.count }
+let main() { let t = Text('abc'); say(f(t)) }

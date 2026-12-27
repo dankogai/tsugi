@@ -1,0 +1,22 @@
+Tally(n: 6, all: [1, 2, 3])
+in twice: 9
+10 11 Tally(n: 11, all: [1, 2, 3, 1, 1])
+12 13 13
+14 100
+in twice: 12
+13 Tally(n: 13, all: [4, 5, 1])
+8 some(Tally(n: 6, all: [6])) [Tally(n: 8, all: [7])]
+9 []
+14 15 15
+ok(())
+Tally(n: 6, all: [1, 2, 3])
+in twice: 9
+10 11 Tally(n: 11, all: [1, 2, 3, 1, 1])
+12 13 13
+14 100
+in twice: 12
+13 Tally(n: 13, all: [4, 5, 1])
+8 some(Tally(n: 6, all: [6])) [Tally(n: 8, all: [7])]
+9 []
+14 15 15
+ok(())

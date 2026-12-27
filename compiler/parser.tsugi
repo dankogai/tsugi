@@ -527,6 +527,7 @@ let lambdaParam(p:ast.Param):ast.LambdaParam {
     mut: p.mut,
     variadic: p.variadic,
     default: p.default,
+    place: p.place,
   }
 }
 
@@ -821,8 +822,18 @@ extend Accessor {
     if !.typed { ps.push(selfParam(pos, present(.value))) }
     if let key = .key { ps.push(key) }
     if let value = .value { ps.push(value) }
-    ps
+    placed(ps, if .typed { 0 } else { 1 })
   }
+}
+
+// What is given to a parameter written `_` is known by its place alone: the
+// body says `$0`, `$1` and so on. The first `skip` of `ps` are not counted.
+let placed(ps:[ast.Param], skip:I64 = 0):[ast.Param] {
+  var out = ps
+  for n in skip ..< ps.count {
+    if ps[n].name == '_' { out[n].place = '$' ++ (n - skip).toText().bytes }
+  }
+  out
 }
 
 // A `set` goes with a `get` of the same name in the same extension or
@@ -918,6 +929,9 @@ struct Parser {
   .owner:Bytes = '',
   .ownerName:Bytes = '',
   .closures:[I64] = [],
+  // The parameters of the declared function whose body this is, and none in a
+  // closure that names its own.
+  .placing:[ast.Param] = [],
   // The type parameters of the extension we are in.
   .extending:[ast.TypeParam] = [],
   // The type whose derived extensions are read next, and how many of
@@ -1316,7 +1330,17 @@ extend Parser {
     .quiet += 1
     while !.isOp(close) {
       items.push(item())
-      if !.accept(',') { break }
+      if .accept(',') { continue }
+      let next = .tok()
+      if !.isOp(close) && next.kind != .eof &&
+        next.pos.line > .peek(-1).pos.line {
+        ast.fail(
+          next.pos,
+          'expected `,` or `' ++ close ++ '`, found ' ++ .describe(next) ++
+            ': a comma goes between two, on lines of their own too',
+        )
+      }
+      break
     }
     .quiet -= 1
     .bare = outer
@@ -1645,7 +1669,28 @@ extend Parser {
     .quiet -= 1
     .op(')')
     lastOnes(ps)
-    ps
+    placed(ps)
+  }
+
+  // The body of a function that is declared, whose parameters are `ps`.
+  var .bodyOf(ps:[ast.Param]):ast.Expr {
+    let outer = .placing
+    .placing = ps
+    if .isOp('{') && .closureHead(.i + 1) >= 0 {
+      let none = ps.find { $0.place != '' }
+      ast.fail(
+        .peek(1).pos,
+        'only a closure names its parameters before an `in`: ' ++
+          (if let p = none {
+            'a parameter written `_` is `' ++ p.place ++ '` here'
+          } else {
+            'those of a function that is declared are named in its `()`'
+          }),
+      )
+    }
+    let body = .block()
+    .placing = outer
+    body
   }
 
   let .noFn() {
@@ -1690,6 +1735,7 @@ extend Parser {
       for p in ps { text ++= p.name ++ ':' }
       text ++= ')'
     }
+    let own = ps
     if kind == 'method' { ps = [selfParam(name.pos, changes)] ++ ps }
     var ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
     var how:AsyncBody? = nil
@@ -1699,7 +1745,7 @@ extend Parser {
         ps.count == 0 && !present(ret)
       let given = ret ?? ast.TypeExpr.namedType(pos: name.pos, name: 'Unit')
       var names:[Bytes] = []
-      for p in ps { names.push(p.name) }
+      for p in ps { names.push(p.inside) }
       how = .some(AsyncBody(given, names, main))
       if !main { ret = .some(promised(given, name.pos)) }
     }
@@ -1718,16 +1764,21 @@ extend Parser {
       let toks = .toks
       let start = .i
       .skipBlock()
-      decl.later = .some({ .bodyAt(toks, start, kind, text, how) })
+      decl.later = .some({ .bodyAt(toks, start, kind, text, own, how) })
     } else {
-      decl.body = .body(kind, text, how)
+      decl.body = .body(kind, text, own, how)
     }
     decl
   }
 
-  // The body of the function `name`, which is `kind`, at the `{` next.
-  // `how` for an `async` one.
-  var .body(kind:Bytes, name:Bytes, how:AsyncBody?):ast.Expr {
+  // The body of the function `name` of `ps`, which is `kind`, at the `{`
+  // next. `how` for an `async` one.
+  var .body(
+    kind:Bytes,
+    name:Bytes,
+    ps:[ast.Param],
+    how:AsyncBody?,
+  ):ast.Expr {
     let outer = .owner
     let outerName = .ownerName
     let inside = .closures
@@ -1738,7 +1789,7 @@ extend Parser {
     .closures = []
     .inAsync = present(how)
     .made = 0
-    var body = .block()
+    var body = .bodyOf(ps)
     .owner = outer
     .ownerName = outerName
     .closures = inside
@@ -1758,13 +1809,14 @@ extend Parser {
     start:I64,
     kind:Bytes,
     name:Bytes,
+    ps:[ast.Param],
     how:AsyncBody?,
   ):ast.Expr {
     let outerToks = .toks
     let outerAt = .i
     .toks = toks
     .i = start
-    let body = .body(kind, name, how)
+    let body = .body(kind, name, ps, how)
     .toks = outerToks
     .i = outerAt
     body
@@ -1848,7 +1900,8 @@ extend Parser {
     } else {
       Taker { only: 'only a function declared with `let`' }
     }
-    for p in .params(taker) { params.push(lambdaParam(p)) }
+    let ps = .params(taker)
+    for p in ps { params.push(lambdaParam(p)) }
     let isAsync = .asyncOn
     .asyncOn = false
     if isAsync {
@@ -1864,12 +1917,12 @@ extend Parser {
     let wasAsync = .inAsync
     .inAsync = isAsync
     .closures.push(-2)
-    var body = .block()
+    var body = .bodyOf(ps)
     .closures.pop()
     .inAsync = wasAsync
     if isAsync {
       var names:[Bytes] = []
-      for p in params { names.push(p.name) }
+      for p in ps { names.push(p.inside) }
       body = .rewritten(body, .some(ret), names ++ .selfName())
       ret = promised(ret, pos)
     }
@@ -2051,7 +2104,10 @@ extend Parser {
       }
     }
     .closures.push(-2)
+    let outer = .placing
+    .placing = []
     var body = .blockFrom(pos)
+    .placing = outer
     .closures.pop()
     if apart.count > 0 {
       var stmts:[ast.Stmt] = []
@@ -2164,7 +2220,7 @@ extend Parser {
       let me = expression(first.pos, .varExpr(name: 'self'))
       let bound = ast.stmt(
         first.pos,
-        .letStmt(name: first.name, ann: nil, init: me, mut: first.mut),
+        .letStmt(name: first.inside, ann: nil, init: me, mut: first.mut),
       )
       f.params = [selfParam(first.pos)] ++ f.params.sliced(1, f.params.count)
       f.takesSelf = true
@@ -2260,10 +2316,23 @@ extend Parser {
     .next()
   }
 
+  // What the trait `name` asks for ends without a body.
+  var .bodiless(name:Bytes) {
+    if .isOp('{') {
+      ast.fail(
+        .tok().pos,
+        'a trait only asks for it: what it does by itself goes in `extend ' ++
+          name ++ ' { ... }`',
+      )
+    }
+    .end()
+  }
+
   // trait Name { let .method(x:Self, ...):Type; get .prop:Type; ... }
   var .traitDecl():ast.TraitDecl {
     let pos = .kw('trait').pos
     let name = .declared('a trait name').text
+    let asker = name
     let tparams = .typeParams()
     // `: A & B`, the traits that every type of this one has too.
     let supers = if .accept(':') { .traitRefs() } else { [] }
@@ -2281,7 +2350,7 @@ extend Parser {
         let a = .accessorHead(kw, false)
         let sets = present(a.value)
         if a.typed && sets { ast.fail(kw.pos, noTypeSet) }
-        .end()
+        .bodiless(asker)
         methods.push(ast.MethodSig {
           name: a.short,
           pos: a.pos,
@@ -2311,7 +2380,7 @@ extend Parser {
           takesSelf = true
         }
         let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
-        .end()
+        .bodiless(asker)
         methods.push(ast.MethodSig {
           name: named.name.text,
           pos: named.name.pos,
@@ -2332,7 +2401,7 @@ extend Parser {
             'keeps the promise may give them',
         })
         let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
-        .end()
+        .bodiless(asker)
         var name = '('
         for p in ps { name ++= p.name ++ ':' }
         methods.push(ast.MethodSig {
@@ -2363,7 +2432,7 @@ extend Parser {
         })
         if dotted { ps = [selfParam(m.pos, settable)] ++ ps }
         let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
-        .end()
+        .bodiless(asker)
         methods.push(ast.MethodSig {
           name: m.text,
           pos: m.pos,
@@ -3266,15 +3335,16 @@ extend Parser {
   var .accessorDecl(kw:lexer.Tok, forTrait:Bool):ast.FnDecl {
     let a = .accessorHead(kw, forTrait)
     let short = a.short
+    let ps = a.params(kw.pos)
     ast.fnDecl(
       name: ast.qualify(.modName, short),
       short: short,
       mod: .mod,
       pos: a.pos,
       tparams: [],
-      params: a.params(kw.pos),
+      params: ps,
       ret: a.ret,
-      body: .block(),
+      body: .bodyOf(if a.typed { ps } else { ps[1...] }),
       takesSelf: a.takesSelf,
       prop: a.prop,
     )
@@ -3862,6 +3932,12 @@ extend Parser {
       .peek(1).text != ':' {
       return nil
     }
+    if .tok().text == '_' {
+      ast.fail(
+        .tok().pos,
+        '`_` names nothing: what has no name is written alone',
+      )
+    }
     .i += 2
     .some(.peek(-2).text)
   }
@@ -3947,8 +4023,13 @@ extend Parser {
       if last == g && (.table.assoc[g] ?? '') == 'none' {
         ast.fail(
           t.pos,
-          '`' ++ lastText ++ '` and `' ++ text ++ '` do not chain: put one ' ++
-            'in parentheses',
+          '`' ++ lastText ++ '` and `' ++ text ++ '` do not chain: ' ++
+            (if lastText == '<' && text == '>' && .peek(1).text == '(' {
+              'a call is given no types: `let x:T = f(y)` says what it is ' ++
+                'to give'
+            } else {
+              'put one in parentheses'
+            }),
         )
       }
       last = g
@@ -4475,16 +4556,32 @@ extend Parser {
     if t.kind == .lower && t.text[0].u8 == 36 {
       .i += 1
       if t.text == '$' { return .callee(pos) }
-      // `$0` is the first parameter of a closure that names none.
+      // `$0` is the first parameter of a closure that names none, or of a
+      // function that is declared, if it is written `_` there.
       let top = .closures.count - 1
+      let n = Int64::parse(t.text.sliced(1, t.text.count)) ?? 0
       if top < 0 || .closures[top] == -2 {
+        let ps = .placing
+        if n < ps.count && ps[n].place == t.text {
+          return expression(pos, .varExpr(name: t.text))
+        }
+        if ps.some({ $0.place != '' }) {
+          ast.fail(
+            pos,
+            if n < ps.count {
+              '`' ++ t.text ++ '` has a name here: `' ++ ps[n].name ++ '`'
+            } else {
+              'there is no `' ++ t.text ++ '` here: the function takes ' ++
+                ps.count.toText().bytes ++ ' argument(s)'
+            },
+          )
+        }
         ast.fail(
           pos,
           '`' ++ t.text ++ '` is a parameter of a closure that names none: ' ++
             '`{ ' ++ t.text ++ ' }`',
         )
       }
-      let n = Int64::parse(t.text.sliced(1, t.text.count)) ?? 0
       if n > .closures[top] { .closures[top] = n }
       return expression(pos, .varExpr(name: t.text))
     }
@@ -4506,6 +4603,11 @@ extend Parser {
     // `.name` is `self.name`, or the choice `name` of the union that is
     // wanted here; the checker tells which.
     if .isOp('.') {
+      // Where a value could end before it, on the line above, it may be meant
+      // to go on with that.
+      let below = .i > 0 && .peek(-1).pos.line < pos.line &&
+        (.peek(-1).kind != .op && .peek(-1).kind != .kw ||
+          lexer.has([')', ']', '}'], .peek(-1).text))
       .i += 1
       let f = .memberName('a name after `.`')
       return expression(pos, .fieldExpr(
@@ -4513,6 +4615,7 @@ extend Parser {
         name: f.text,
         namePos: f.pos,
         dot: true,
+        below: below,
       ))
     }
     if .isKw('fn') { .noFn() }
@@ -4626,6 +4729,13 @@ extend Parser {
           .i += 1
           guard = .some(.expr())
         }
+        if .isOp(',') {
+          ast.fail(
+            .tok().pos,
+            'expected `=>`, found `,`: the patterns of one arm have `|` ' ++
+              'between them',
+          )
+        }
         .op('=>')
         // After `=>` braces are a block, unless they name parameters.
         let body = if .isOp('{') && .closureHead(.i + 1) < 0 {
@@ -4693,8 +4803,7 @@ extend Parser {
     let boxed = .caretCall()
     if boxed { .i += 1 }
     // Values with no name may follow the named ones, for a variadic field,
-    // but never come before them; or the first alone has none, as in
-    // `BigFloat(x, precision: 64)`.
+    // or the first ones have none, as in `BigFloat(x, precision: 64)`.
     var labels:[Bytes] = []
     var bare:[Bool] = []
     let called = .isOp('(')
@@ -4702,7 +4811,7 @@ extend Parser {
       .list('(', ')', {
         let label = .fieldLabel()
         let named = if let _ = label { true } else { false }
-        if bare.count == 1 && named && labels.count == 0 { labels.push('') }
+        if named && labels.count == 0 { for _ in bare { labels.push('') } }
         let first = labels.count > 0 && labels[0] == ''
         if if named { bare.count > 0 && !first } else { first } {
           ast.fail(pos, 'name every field of `' ++ name ++ '` or none')

@@ -1,0 +1,53 @@
+// What a closure changes of the `self` of a function declared `var`, while
+// that runs and after it, is the same in a program and in `eval`.
+struct Tally { .n:I64 = 0, .all:[I64] = [] }
+extend Tally {
+  var .bump(by:I64):I64 { .n += by; .n }
+  var .bumper():(I64):I64 { .bump }
+  var .adder():(I64):I64 { { (x:I64) in .n += x; .all.push(x); .n } }
+  var .addAll(xs:[I64]) { let _ = xs.map { .n += $0; .all.push($0); $0 } }
+  var .twice() {
+    let more = { .n += 1 }
+    more()
+    .n += 1
+    more()
+    say("in twice: ", .n)
+  }
+}
+let keeping(var t:Tally):(I64):I64 { { (x:I64) in t.n += x; t.n } }
+
+var top = Tally()
+var some:Tally? = .some(Tally())
+var row = [Tally()]
+
+let go() {
+  var t = Tally()
+  t.addAll([1, 2, 3])
+  say(t)
+  t.twice()
+  let add = t.adder()
+  say(add(1), " ", add(1), " ", t)
+  let bump = t.bumper()
+  say(bump(1), " ", bump(1), " ", t.n)
+  t = Tally(100)
+  say(bump(1), " ", t.n)
+  top.addAll([4, 5])
+  top.twice()
+  let more = top.adder()
+  say(more(1), " ", top)
+  some!.addAll([6])
+  row[0].addAll([7])
+  let last = row[0].bumper()
+  say(last(1), " ", some, " ", row)
+  row = []
+  say(last(1), " ", row)
+  let kept = keeping(var top)
+  say(kept(1), " ", kept(1), " ", top.n)
+}
+
+let main() {
+  go()
+  let source = readFile('eval_kept_self.tsugi').value!
+  say(eval(Text::fromUTF8(source)!))
+  say(eval("go()"))
+}

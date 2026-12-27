@@ -79,12 +79,14 @@ one as its name does: `Self(.y, .x)`.
 A type is given another way to make one by a function of it that has no
 name: `let ::(...):Self` in an extension, or `let Point::(...):Point` at the
 top of a file. It is known by the names of its parameters, and a call says by
-them which one it means, in any order.
+them which one it means, in any order. One whose parameter is
+[written `_`](Function.md#a-parameter-with-no-name) is known by having none:
 
 ```typescript
 struct Point { .x:F64, .y:F64 }
 
 extend Point {
+  let ::(_:F64):Self { Self($0, $0) }
   let ::(arg:F64, abs:F64):Self {
     Self(abs * F64::cos(arg), abs * F64::sin(arg))
   }
@@ -98,6 +100,7 @@ let main() {
   say("1: ", Point(axis: "y"))
   say("2: ", Point(axis: "z"))
   say("3: ", Point(3.0, 4.0))
+  say("4: ", Point(5.0))
 }
 ```
 
@@ -106,6 +109,7 @@ let main() {
 1: some(Point(x: 0.0, y: 1.0))
 2: nil
 3: Point(x: 3.0, y: 4.0)
+4: Point(x: 5.0, y: 5.0)
 ```
 
 - It returns a `Self`, or a `Self?` or a `Result<Self, E>` where not
@@ -113,14 +117,22 @@ let main() {
 - A type may have several, as long as no call could be of two of them, or of
   one and of the fields or a function `from...`: that is an error where the
   second is declared. The types of what is given do not tell them apart, only
-  the names do.
+  the names do, and how many are given with none. So `::(_:F64)`,
+  `::(degrees:F64)` and `::(turns:F64)` are three, and `::(_:F64)` and
+  `::(_:Text)` are one too many.
+- What is given with no name comes first: `::(_:F64, scaled:F64)` is called
+  `Point(2.0, scaled: 3.0)`.
 - Its last parameters may have default values. None is variadic, since what
   is variadic is given without a name, and none is declared `var`.
 - [Unions and enums](union.md) may have them too, and so may the types of the
   library and those that are built in.
 - `export` is written before it as before any
   [function of a type](reference.md#modules).
-- To make one of a value with no name, `Point(x)`, there is still `::from`.
+- One with only `_`, called `Point(x)`, does what a function `::from` does, and
+  a type has one or the other. It is for the file that declares a struct to say
+  if it takes as many values as the struct's fields do, as `::(_:F64, _:F64)`
+  would here; and what the library's own types make of `T(x)` is not to be
+  changed.
 
 One whose parameters have the names of all the fields takes their place:
 `Even(4)` and `Even(n: 4)` both call it below, so it can look at what it is

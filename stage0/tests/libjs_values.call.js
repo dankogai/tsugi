@@ -15,7 +15,8 @@ export async function test(lib, say) {
   tell(() => [lib.add(1), lib.add(1, 1), lib.add(1, undefined)]);
   tell(() => lib.twice(2));
   say(await lib.later("a"));
-  tell(() => [lib.pow(3), lib.pow(3, 3), lib.pow(3, null)]);
+  tell(() => [lib.pow(3), lib.pow(3, 3), lib.pow(3, undefined)]);
+  tell(() => lib.pow(3, null));
   tell(() => lib.hello());
   tell(() => lib.hello("Dan"));
   tell(() => lib.hello(undefined, 9));

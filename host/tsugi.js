@@ -172,7 +172,7 @@ function described(x) {
  * @param {string} wanted
  * @returns {never}
  */
-function unfit(x, wanted) {
+export function unfit(x, wanted) {
   throw new TypeError(
     "JavaScript gave " + described(real(x)) + " where " + wanted +
       " was declared",

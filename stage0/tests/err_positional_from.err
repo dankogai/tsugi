@@ -1,0 +1,1 @@
+err_positional_from.tsugi:2:18: error: a call could be of `(_:)` or of `from`: one of them is enough

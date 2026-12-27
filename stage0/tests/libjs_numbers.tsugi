@@ -1,0 +1,5 @@
+// What JavaScript gives for a float is held to being a number.
+export let half(x:F64):F64 { x / 2.0 }
+export let single(x:F32, by:F32 = 2.0):F32 { x * by }
+export let shown(x:F64, s:Text):Text { x.toText() ++ s }
+export let twice(_:F64, by:F64 = 2.0):F64 { $0 * by }

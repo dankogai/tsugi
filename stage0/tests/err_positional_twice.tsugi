@@ -1,0 +1,2 @@
+struct A { .n:I64, .m:I64 }
+extend A { let ::(_:I64):Self { A($0, $0) } let ::(_:Bytes):Self { A(1, 2) } }

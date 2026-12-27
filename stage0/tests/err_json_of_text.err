@@ -1,0 +1,1 @@
+err_json_of_text.tsugi:1:18: error: `JSON` has no constructor: `JSON::parse(...)` reads one

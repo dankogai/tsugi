@@ -2,15 +2,13 @@
 //
 //   bin/tsugi build --lib --js examples/mandelbrot/mandelbrot.tsugi
 
-// How many steps a point of the plane takes to get away, `most` at the most.
-let steps(x:F64, y:F64, most:I64):I64 {
-  var a = 0.0
-  var b = 0.0
+// How many steps of `z = z * z + c` it takes `z` to get away from 0, `most`
+// at the most.
+let steps(c:Complex<F64>, most:I64):I64 {
+  var z = Complex<F64>::origin
   var n = 0
-  while n < most && a * a + b * b < 4.0 {
-    let next = a * a - b * b + x
-    b = 2.0 * a * b + y
-    a = next
+  while n < most && z.abs < 2.0 {
+    z = z * z + c
     n += 1
   }
   n
@@ -27,7 +25,7 @@ export let picture(width:I32, height:I32, x:F64, y:F64, size:F64):Bytes {
     let v = y + (F64(row) - F64(height) / 2.0) * size
     for column in 0 ..< I64(width) {
       let u = x + (F64(column) - F64(width) / 2.0) * size
-      let t = F64(steps(u, v, most)) / F64(most)
+      let t = F64(steps(Complex(u, v), most)) / F64(most)
       let s = 1.0 - t
       out.push(shade(9.0 * s * t * t * t))
       out.push(shade(15.0 * s * s * t * t))

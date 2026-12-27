@@ -1085,6 +1085,8 @@ export recursive union Node {
     // What a property is kept in, put for it by the checker: its `set`
     // changes the field, whichever file this is.
     ours:Bool = false,
+    // Written `.name` where a line begins, under one that could go on.
+    below:Bool = false,
   ),
   // `Type::name`: something that belongs to a type rather than to one of
   // its values. The checker turns it into a `.varExpr`. `head` is the
@@ -1246,6 +1248,12 @@ export struct LambdaParam {
   // `default` is a hidden local.
   .variadic:Bool = false,
   .default:Bytes = \'\',
+  .place:Bytes = \'\',
+}
+
+export extend LambdaParam {
+  // What the body calls it.
+  get .inside:Bytes { if .place != \'\' { .place } else { .name } }
 }
 
 export struct Capture { .local:Bytes, .ty:Type }
@@ -1406,6 +1414,7 @@ export struct ImplDecl {
 // `variadic` for one declared `name: T...`: the last parameter, a `[T]` of
 // the arguments that follow the others. `mut` for one declared `var name`:
 // it can be assigned to in the body, which the caller does not see.
+// `place` is what the body calls one written `_`: `$0` if it is the first.
 export struct Param {
   .name:Bytes,
   .pos:Pos,
@@ -1416,6 +1425,12 @@ export struct Param {
   // For one declared `name:T = value`: the full name of the hidden
   // function that makes the value for a call that gives none.
   .default:Bytes = \'\',
+  .place:Bytes = \'\',
+}
+
+export extend Param {
+  // What the body calls it.
+  get .inside:Bytes { if .place != \'\' { .place } else { .name } }
 }
 
 export let variadic(ps:[Param]):Bool {
@@ -1508,6 +1523,9 @@ export struct FnCell {
   // captures: each is kept in a box, which the lambda shares (set by the
   // checker).
   .boxed:[Bytes:Bool],
+  // Whether a lambda in it captures `self`, which it is declared to change
+  // (set by the checker, for the interpreter).
+  .lendsSelf:Bool = false,
   // `exported`: declared `export`, by itself or by the `extend` it is in.
   // `local`: one a file declares without it, which is the file\'s own. A
   // function has neither if it is not for a file to say: one the compiler
@@ -1560,6 +1578,8 @@ export extend FnDecl {
   set .later=v:(():Expr)? { ._cell^.later = v }
   get .boxed:[Bytes:Bool] { ._cell^.boxed }
   set .boxed=v:[Bytes:Bool] { ._cell^.boxed = v }
+  get .lendsSelf:Bool { ._cell^.lendsSelf }
+  set .lendsSelf=v:Bool { ._cell^.lendsSelf = v }
   get .exported:Bool { ._cell^.exported }
   get .local:Bool { ._cell^.local }
   get .gives:Bytes { ._cell^.gives }
@@ -4944,6 +4964,7 @@ let lambdaParam(p:ast.Param):ast.LambdaParam {
     mut: p.mut,
     variadic: p.variadic,
     default: p.default,
+    place: p.place,
   }
 }
 
@@ -5240,8 +5261,19 @@ extend Accessor {
     if !.typed { ps.push(selfParam(pos, present(.value))) }
     if let key = .key { ps.push(key) }
     if let value = .value { ps.push(value) }
-    ps
+    placed(ps, if .typed { 0 } else { 1 })
   }
+}
+
+// What is given to a parameter written `_` is known by its place alone: the
+// body says `$0`, `$1` and so on. The first `skip` of `ps` are not counted.
+let placed(ps:[ast.Param], skip:I64 = 0):[ast.Param] {
+  var out = ps
+  for n in skip ..< ps.count {
+    if ps[n].name == \'_\' { out[n].place = \'$\' ++ (n - skip).toText().bytes \
+}
+  }
+  out
 }
 
 // A `set` goes with a `get` of the same name in the same extension or
@@ -5337,6 +5369,9 @@ struct Parser {
   .owner:Bytes = \'\',
   .ownerName:Bytes = \'\',
   .closures:[I64] = [],
+  // The parameters of the declared function whose body this is, and none in a
+  // closure that names its own.
+  .placing:[ast.Param] = [],
   // The type parameters of the extension we are in.
   .extending:[ast.TypeParam] = [],
   // The type whose derived extensions are read next, and how many of
@@ -5738,7 +5773,17 @@ extend Parser {
     .quiet += 1
     while !.isOp(close) {
       items.push(item())
-      if !.accept(\',\') { break }
+      if .accept(\',\') { continue }
+      let next = .tok()
+      if !.isOp(close) && next.kind != .eof &&
+        next.pos.line > .peek(-1).pos.line {
+        ast.fail(
+          next.pos,
+          \'expected `,` or `\' ++ close ++ \'`, found \' ++ .describe(next) ++
+            \': a comma goes between two, on lines of their own too\',
+        )
+      }
+      break
     }
     .quiet -= 1
     .bare = outer
@@ -6072,7 +6117,28 @@ xt)
     .quiet -= 1
     .op(\')\')
     lastOnes(ps)
-    ps
+    placed(ps)
+  }
+
+  // The body of a function that is declared, whose parameters are `ps`.
+  var .bodyOf(ps:[ast.Param]):ast.Expr {
+    let outer = .placing
+    .placing = ps
+    if .isOp(\'{\') && .closureHead(.i + 1) >= 0 {
+      let none = ps.find { $0.place != \'\' }
+      ast.fail(
+        .peek(1).pos,
+        \'only a closure names its parameters before an `in`: \' ++
+          (if let p = none {
+            \'a parameter written `_` is `\' ++ p.place ++ \'` here\'
+          } else {
+            \'those of a function that is declared are named in its `()`\'
+          }),
+      )
+    }
+    let body = .block()
+    .placing = outer
+    body
   }
 
   let .noFn() {
@@ -6117,6 +6183,7 @@ xt)
       for p in ps { text ++= p.name ++ \':\' }
       text ++= \')\'
     }
+    let own = ps
     if kind == \'method\' { ps = [selfParam(name.pos, changes)] ++ ps }
     var ret = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
     var how:AsyncBody? = nil
@@ -6127,7 +6194,7 @@ xt)
         ps.count == 0 && !present(ret)
       let given = ret ?? ast.TypeExpr.namedType(pos: name.pos, name: \'Unit\')
       var names:[Bytes] = []
-      for p in ps { names.push(p.name) }
+      for p in ps { names.push(p.inside) }
       how = .some(AsyncBody(given, names, main))
       if !main { ret = .some(promised(given, name.pos)) }
     }
@@ -6146,16 +6213,21 @@ xt)
       let toks = .toks
       let start = .i
       .skipBlock()
-      decl.later = .some({ .bodyAt(toks, start, kind, text, how) })
+      decl.later = .some({ .bodyAt(toks, start, kind, text, own, how) })
     } else {
-      decl.body = .body(kind, text, how)
+      decl.body = .body(kind, text, own, how)
     }
     decl
   }
 
-  // The body of the function `name`, which is `kind`, at the `{` next.
-  // `how` for an `async` one.
-  var .body(kind:Bytes, name:Bytes, how:AsyncBody?):ast.Expr {
+  // The body of the function `name` of `ps`, which is `kind`, at the `{`
+  // next. `how` for an `async` one.
+  var .body(
+    kind:Bytes,
+    name:Bytes,
+    ps:[ast.Param],
+    how:AsyncBody?,
+  ):ast.Expr {
     let outer = .owner
     let outerName = .ownerName
     let inside = .closures
@@ -6166,7 +6238,7 @@ xt)
     .closures = []
     .inAsync = present(how)
     .made = 0
-    var body = .block()
+    var body = .bodyOf(ps)
     .owner = outer
     .ownerName = outerName
     .closures = inside
@@ -6186,13 +6258,14 @@ xt)
     start:I64,
     kind:Bytes,
     name:Bytes,
+    ps:[ast.Param],
     how:AsyncBody?,
   ):ast.Expr {
     let outerToks = .toks
     let outerAt = .i
     .toks = toks
     .i = start
-    let body = .body(kind, name, how)
+    let body = .body(kind, name, ps, how)
     .toks = outerToks
     .i = outerAt
     body
@@ -6278,7 +6351,8 @@ xt)
     } else {
       Taker { only: \'only a function declared with `let`\' }
     }
-    for p in .params(taker) { params.push(lambdaParam(p)) }
+    let ps = .params(taker)
+    for p in ps { params.push(lambdaParam(p)) }
     let isAsync = .asyncOn
     .asyncOn = false
     if isAsync {
@@ -6294,12 +6368,12 @@ xt)
     let wasAsync = .inAsync
     .inAsync = isAsync
     .closures.push(-2)
-    var body = .block()
+    var body = .bodyOf(ps)
     .closures.pop()
     .inAsync = wasAsync
     if isAsync {
       var names:[Bytes] = []
-      for p in params { names.push(p.name) }
+      for p in ps { names.push(p.inside) }
       body = .rewritten(body, .some(ret), names ++ .selfName())
       ret = promised(ret, pos)
     }
@@ -6482,7 +6556,10 @@ xt)
       }
     }
     .closures.push(-2)
+    let outer = .placing
+    .placing = []
     var body = .blockFrom(pos)
+    .placing = outer
     .closures.pop()
     if apart.count > 0 {
       var stmts:[ast.Stmt] = []
@@ -6599,7 +6676,7 @@ r `postfix\xc2\xb0`.
       let me = expression(first.pos, .varExpr(name: \'self\'))
       let bound = ast.stmt(
         first.pos,
-        .letStmt(name: first.name, ann: nil, init: me, mut: first.mut),
+        .letStmt(name: first.inside, ann: nil, init: me, mut: first.mut),
       )
       f.params = [selfParam(first.pos)] ++ f.params.sliced(1, f.params.count)
       f.takesSelf = true
@@ -6699,10 +6776,24 @@ of
     .next()
   }
 
+  // What the trait `name` asks for ends without a body.
+  var .bodiless(name:Bytes) {
+    if .isOp(\'{\') {
+      ast.fail(
+        .tok().pos,
+        \'a trait only asks for it: what it does by itself goes in `extend \' +\
++
+          name ++ \' { ... }`\',
+      )
+    }
+    .end()
+  }
+
   // trait Name { let .method(x:Self, ...):Type; get .prop:Type; ... }
   var .traitDecl():ast.TraitDecl {
     let pos = .kw(\'trait\').pos
     let name = .declared(\'a trait name\').text
+    let asker = name
     let tparams = .typeParams()
     // `: A & B`, the traits that every type of this one has too.
     let supers = if .accept(\':\') { .traitRefs() } else { [] }
@@ -6720,7 +6811,7 @@ of
         let a = .accessorHead(kw, false)
         let sets = present(a.value)
         if a.typed && sets { ast.fail(kw.pos, noTypeSet) }
-        .end()
+        .bodiless(asker)
         methods.push(ast.MethodSig {
           name: a.short,
           pos: a.pos,
@@ -6751,7 +6842,7 @@ ion
           takesSelf = true
         }
         let ret = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
-        .end()
+        .bodiless(asker)
         methods.push(ast.MethodSig {
           name: named.name.text,
           pos: named.name.pos,
@@ -6772,7 +6863,7 @@ ion
             \'keeps the promise may give them\',
         })
         let ret = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
-        .end()
+        .bodiless(asker)
         var name = \'(\'
         for p in ps { name ++= p.name ++ \':\' }
         methods.push(ast.MethodSig {
@@ -6803,7 +6894,7 @@ ion
         })
         if dotted { ps = [selfParam(m.pos, settable)] ++ ps }
         let ret = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
-        .end()
+        .bodiless(asker)
         methods.push(ast.MethodSig {
           name: m.text,
           pos: m.pos,
@@ -7717,15 +7808,16 @@ ion
   var .accessorDecl(kw:lexer.Tok, forTrait:Bool):ast.FnDecl {
     let a = .accessorHead(kw, forTrait)
     let short = a.short
+    let ps = a.params(kw.pos)
     ast.fnDecl(
       name: ast.qualify(.modName, short),
       short: short,
       mod: .mod,
       pos: a.pos,
       tparams: [],
-      params: a.params(kw.pos),
+      params: ps,
       ret: a.ret,
-      body: .block(),
+      body: .bodyOf(if a.typed { ps } else { ps[1...] }),
       takesSelf: a.takesSelf,
       prop: a.prop,
     )
@@ -8313,6 +8405,12 @@ ion
       .peek(1).text != \':\' {
       return nil
     }
+    if .tok().text == \'_\' {
+      ast.fail(
+        .tok().pos,
+        \'`_` names nothing: what has no name is written alone\',
+      )
+    }
     .i += 2
     .some(.peek(-2).text)
   }
@@ -8402,9 +8500,14 @@ prefix) {
       if last == g && (.table.assoc[g] ?? \'\') == \'none\' {
         ast.fail(
           t.pos,
-          \'`\' ++ lastText ++ \'` and `\' ++ text ++ \'` do not chain: put one\
- \' ++
-            \'in parentheses\',
+          \'`\' ++ lastText ++ \'` and `\' ++ text ++ \'` do not chain: \' ++
+            (if lastText == \'<\' && text == \'>\' && .peek(1).text == \'(\' {
+              \'a call is given no types: `let x:T = f(y)` says what it is \' +\
++
+                \'to give\'
+            } else {
+              \'put one in parentheses\'
+            }),
         )
       }
       last = g
@@ -8939,9 +9042,27 @@ ne
     if t.kind == .lower && t.text[0].u8 == 36 {
       .i += 1
       if t.text == \'$\' { return .callee(pos) }
-      // `$0` is the first parameter of a closure that names none.
+      // `$0` is the first parameter of a closure that names none, or of a
+      // function that is declared, if it is written `_` there.
       let top = .closures.count - 1
+      let n = Int64::parse(t.text.sliced(1, t.text.count)) ?? 0
       if top < 0 || .closures[top] == -2 {
+        let ps = .placing
+        if n < ps.count && ps[n].place == t.text {
+          return expression(pos, .varExpr(name: t.text))
+        }
+        if ps.some({ $0.place != \'\' }) {
+          ast.fail(
+            pos,
+            if n < ps.count {
+              \'`\' ++ t.text ++ \'` has a name here: `\' ++ ps[n].name ++ \'`\
+\'
+            } else {
+              \'there is no `\' ++ t.text ++ \'` here: the function takes \' ++
+                ps.count.toText().bytes ++ \' argument(s)\'
+            },
+          )
+        }
         ast.fail(
           pos,
           \'`\' ++ t.text ++ \'` is a parameter of a closure that names none: \
@@ -8949,7 +9070,6 @@ ne
             \'`{ \' ++ t.text ++ \' }`\',
         )
       }
-      let n = Int64::parse(t.text.sliced(1, t.text.count)) ?? 0
       if n > .closures[top] { .closures[top] = n }
       return expression(pos, .varExpr(name: t.text))
     }
@@ -8971,6 +9091,11 @@ ne
     // `.name` is `self.name`, or the choice `name` of the union that is
     // wanted here; the checker tells which.
     if .isOp(\'.\') {
+      // Where a value could end before it, on the line above, it may be meant
+      // to go on with that.
+      let below = .i > 0 && .peek(-1).pos.line < pos.line &&
+        (.peek(-1).kind != .op && .peek(-1).kind != .kw ||
+          lexer.has([\')\', \']\', \'}\'], .peek(-1).text))
       .i += 1
       let f = .memberName(\'a name after `.`\')
       return expression(pos, .fieldExpr(
@@ -8978,6 +9103,7 @@ ne
         name: f.text,
         namePos: f.pos,
         dot: true,
+        below: below,
       ))
     }
     if .isKw(\'fn\') { .noFn() }
@@ -9091,6 +9217,13 @@ ne
           .i += 1
           guard = .some(.expr())
         }
+        if .isOp(\',\') {
+          ast.fail(
+            .tok().pos,
+            \'expected `=>`, found `,`: the patterns of one arm have `|` \' ++
+              \'between them\',
+          )
+        }
         .op(\'=>\')
         // After `=>` braces are a block, unless they name parameters.
         let body = if .isOp(\'{\') && .closureHead(.i + 1) < 0 {
@@ -9158,8 +9291,7 @@ ne
     let boxed = .caretCall()
     if boxed { .i += 1 }
     // Values with no name may follow the named ones, for a variadic field,
-    // but never come before them; or the first alone has none, as in
-    // `BigFloat(x, precision: 64)`.
+    // or the first ones have none, as in `BigFloat(x, precision: 64)`.
     var labels:[Bytes] = []
     var bare:[Bool] = []
     let called = .isOp(\'(\')
@@ -9167,7 +9299,7 @@ ne
       .list(\'(\', \')\', {
         let label = .fieldLabel()
         let named = if let _ = label { true } else { false }
-        if bare.count == 1 && named && labels.count == 0 { labels.push(\'\') }
+        if named && labels.count == 0 { for _ in bare { labels.push(\'\') } }
         let first = labels.count > 0 && labels[0] == \'\'
         if if named { bare.count > 0 && !first } else { first } {
           ast.fail(pos, \'name every field of `\' ++ name ++ \'` or none\')
@@ -10065,6 +10197,8 @@ export struct ImplInfo {
   // `tparams`: `[T]` for `extend Array<T>:Sequence<T>`.
   .traitArgs:[ast.Type],
   .methods:[Bytes:Bytes] = [:],
+  // One that the compiler derived.
+  .derived:Bool = false,
 }
 
 // Whether the concrete type `given` implements `forTrait`, as the checker
@@ -13549,6 +13683,7 @@ let declareImpl(
       boundArgs: boundArgsOf(d.tparams, info, d.mod, tparams),
       args: tparams,
       traitArgs: traitArgs(ref, info, d.mod, tparams),
+      derived: d.derived != \'\',
     }
     info.impls[key] = made
     let none:[Bytes] = []
@@ -15248,7 +15383,12 @@ let arranged(
         } else {
           ast.fail(
             pos,
-            \'`\' ++ shown ++ \'` is given no `\' ++ names[n] ++ \'`\',
+            if names[n] == \'_\' {
+              \'argument \' ++ (n - skip + 1).toText().bytes ++ \' of `\' ++
+                shown ++ \'` is missing: it is given with no name\'
+            } else {
+              \'`\' ++ shown ++ \'` is given no `\' ++ names[n] ++ \'`\'
+            },
           )
         }
       }
@@ -15777,6 +15917,13 @@ let makerFits(
   }
   var n = 0
   for p in given {
+    if p.name == \'_\' && n > 0 && given[n - 1].name != \'_\' {
+      ast.fail(
+        p.pos,
+        \'what a constructor is given with no name goes before what has \' ++
+          \'one: `_` comes before `\' ++ given[n - 1].name ++ \'`\',
+      )
+    }
     if p.variadic {
       ast.fail(
         p.pos,
@@ -15808,16 +15955,27 @@ let filled(adt:AdtInfo?, names:[Bytes]):Bool {
   found == names.count
 }
 
-// What a call by names may give, and what it must.
-struct Asks { .all:[Bytes], .must:[Bytes] }
+// What a call by names may give, and what it must: and how many of those
+// written `_`, which are given with no name, `most` and `least`.
+struct Asks {
+  .all:[Bytes] = [],
+  .must:[Bytes] = [],
+  .most:I64 = 0,
+  .least:I64 = 0,
+}
 
 let asksOf(f:FnSig, skip:I64 = 0):Asks {
-  var asks = Asks([], [])
+  var asks = Asks()
   for n in skip ..< f.names.count {
-    asks.all.push(f.names[n])
-    if n >= f.defaults.count || f.defaults[n] == \'\' {
-      asks.must.push(f.names[n])
+    let name = f.names[n]
+    let must = n >= f.defaults.count || f.defaults[n] == \'\'
+    if name == \'_\' {
+      asks.most += 1
+      if must { asks.least += 1 }
+      continue
     }
+    asks.all.push(name)
+    if must { asks.must.push(name) }
   }
   asks
 }
@@ -15830,7 +15988,9 @@ let within(xs:[Bytes], ys:[Bytes]):Bool {
 
 // Whether one call could be of both: it gives what each must have, and
 // nothing that either does not take.
-let meet(a:Asks, b:Asks):Bool { within(a.must, b.all) && within(b.must, a.all) \
+let meet(a:Asks, b:Asks):Bool {
+  a.least <= b.most && b.least <= a.most && within(a.must, b.all) &&
+    within(b.must, a.all)
 }
 
 // `fromAbs`, for the label `abs`.
@@ -15920,6 +16080,48 @@ let makersApart(var info:Info, fns:[ast.FnDecl]) {
           \': give them other names\',
       )
     }
+    let adt = info.adts[head]
+    let owner = shownName(head)
+    if mine.most > 0 && mine.must.isEmpty {
+      // A call with no names, `T(x)`, is of this one alone.
+      let of = adt ?? AdtInfo(name: head, pos: m.pos, home: \'core\')
+      if of.home == \'core\' {
+        ast.fail(
+          m.pos,
+          \'what `\' ++ owner ++ \'(x)` makes is the library\\\'s to say: give \
+`\' ++
+            m.short ++ \'` a name\',
+        )
+      }
+      var least = 0
+      var many = false
+      for f in of.fields {
+        if f.variadic { many = true } else if !present(f.default) {
+          least += 1
+        }
+      }
+      if of.isStruct && m.mod.name != of.home && least <= mine.most &&
+        (many || mine.least <= of.fields.count) {
+        ast.fail(
+          m.pos,
+          \'`\' ++ m.short ++ \'` takes the place of the fields of `\' ++ owner\
+ ++
+            \'`, which only the file that declares it may do\',
+        )
+      }
+    }
+    if let from = info.fns[head ++ \'::from\'] {
+      var theirs = asksOf(from, 1)
+      theirs.most = 1
+      theirs.least = 1
+      if !from.takesSelf && from.names.count > 0 && meet(mine, theirs) {
+        ast.fail(
+          m.pos,
+          \'a call could be of `\' ++ m.short ++ \'` or of `from`: one of \' ++
+            \'them is enough\',
+        )
+      }
+    }
     for other in ast.sure(info.makers[head]) {
       if other == m.name { break }
       if meet(mine, asksOf(ast.sure(info.fns[other]))) {
@@ -15930,19 +16132,20 @@ let makersApart(var info:Info, fns:[ast.FnDecl]) {
       if hasField(info, head, label) { continue }
       let from = info.fns[head ++ \'::\' ++ fromOf(label)] ?? continue
       if from.takesSelf || from.names.count == 0 { continue }
-      let rest = asksOf(from, 1)
-      let theirs = Asks([label] ++ rest.all, [label] ++ rest.must)
+      var theirs = asksOf(from, 1)
+      theirs.all = [label] ++ theirs.all
+      theirs.must = [label] ++ theirs.must
       if meet(mine, theirs) { both(\'`\' ++ fromOf(label) ++ \'`\') }
     }
-    let adt = info.adts[head] ?? continue
-    if !adt.isStruct || adt.instead != \'\' { continue }
-    var theirs = Asks([], [])
-    for f in adt.fields {
+    let of = adt ?? continue
+    if !of.isStruct || of.instead != \'\' { continue }
+    var theirs = Asks()
+    for f in of.fields {
       theirs.all.push(f.name)
       if !present(f.default) && !f.variadic { theirs.must.push(f.name) }
     }
     if meet(mine, theirs) {
-      both(\'the fields of `\' ++ shownName(head) ++ \'`\')
+      both(\'the fields of `\' ++ owner ++ \'`\')
     }
   }
 }
@@ -16043,6 +16246,8 @@ struct Checker {
   .sig:FnSig,
   .mod:ast.Module,
   .rets:[ast.Type],
+  // Whether this is the initializer of a variable at the top of a file.
+  .atGlobal:Bool = false,
   // Beside each, the body of one that says no result, and could.
   .silent:[ast.Expr?] = [],
   .scopes:[Scope],
@@ -16489,7 +16694,7 @@ extend Checker {
   ) {
     var p = place
     match p.node {
-      .fieldExpr(inner, name, namePos, _, _, global, _, follow, _) => {
+      .fieldExpr(inner, name, namePos, _, _, global, _, follow, _, _) => {
         if present(global) { return }
         if !follow {
           .fixed(inner, var stmts, taken)
@@ -16591,8 +16796,18 @@ extend Checker {
       _ => { return .again(e) }
     }
     let node = match from.node {
-      .fieldExpr(on, name, namePos, function, targs, global, dot, link, ours) =\
->
+      .fieldExpr(
+        on,
+        name,
+        namePos,
+        function,
+        targs,
+        global,
+        dot,
+        link,
+        ours,
+        _,
+      ) =>
         ast.Node.fieldExpr(
           e: .now(on, taken),
           name: name,
@@ -17445,7 +17660,11 @@ extend Checker {
   // What a message says of `it`, a `got`, where a `want` is wanted: what makes
   // one of it.
   var .hinted(it:ast.Expr, want:ast.Type, got:ast.Type):Bytes {
-    let e = lastIn(it)
+    var e = lastIn(it)
+    if let .ctorExpr(name: \'some\', args: args, adt: \'core.Option\') = e.node\
+ {
+      e = lastIn(args[0])
+    }
     let float = .asFloat(e, want, got)
     if float != \'\' { return float }
     let w = ast.opened(want)
@@ -17465,6 +17684,41 @@ extend Checker {
     }
     let t = stripped(w)
     let whole = ast.isInteger(g) || isBig(g)
+    let given = match e.node {
+      .varExpr(name: name) => {
+        if name[0] >= Byte(97) && name[0] <= Byte(122) { name } else { \'...\' \
+}
+      }
+      _ => \'...\',
+    }
+    // What a function of `e` is called on.
+    let on = if given == \'...\' { \'\' } else { given }
+    let kind = ast.kind(g)
+    if isNamed(t, stringName) && kind != \'fn\' && kind != \'unit\' {
+      if let .strExpr = e.node { return \'; in double quotes it is a Text\' }
+      if isNamed(g, \'core.Option\') || isNamed(g, \'core.Result\') { return \'\
+\' }
+      return if ast.showType(g) == \'Bytes\' {
+        \'; `Text::fromUTF8(\' ++ given ++ \')` reads it as one\'
+      } else {
+        \'; `Text(\' ++ given ++ \')` makes a Text of it\'
+      }
+    }
+    if ast.showType(t) == \'Bytes\' && isNamed(g, stringName) {
+      if isText(e) { return \'; in single quotes it is a Bytes\' }
+      return \'; `\' ++ on ++ \'.bytes` is its UTF-8\'
+    }
+    if ast.kind(t) == \'byte\' && ast.isInteger(g) {
+      let n = match e.node {
+        .intExpr(text: text) => text,
+        _ => given,
+      }
+      return \'; `Byte(\' ++ n ++ \')` makes a Byte of it\'
+    }
+    if kind == \'byte\' && ast.isInteger(t) {
+      return \'; `\' ++ on ++ \'.u8` is its number\' ++
+        (ast.showType(t) == \'UInt8\' ? \'\' : \', a UInt8\')
+    }
     if written || !(whole || isFloat(g)) { return \'\' }
     if !ast.isInteger(t) && !isFloat(t) && !(isBig(t) && whole) { return \'\' }
     let shown = ast.showType(t)
@@ -17474,13 +17728,6 @@ extend Checker {
       if shown.startsWith(long) {
         short = brief ++ shown.sliced(long.count, shown.count)
       }
-    }
-    let given = match e.node {
-      .varExpr(name: name) => {
-        if name[0] >= Byte(97) && name[0] <= Byte(122) { name } else { \'...\' \
-}
-      }
-      _ => \'...\',
     }
     \'; `\' ++ short ++ \'(\' ++ given ++ \')` makes \' ++
       (shown.startsWith(\'I\') ? \'an \' : \'a \') ++ shown ++ \' of it\' ++
@@ -19606,7 +19853,13 @@ ame),
       _ => { return }
     }
     match target.node {
-      .fieldExpr(e: base, name: name, namePos: namePos, dot: dot) => {
+      .fieldExpr(
+        e: base,
+        name: name,
+        namePos: namePos,
+        dot: dot,
+        below: below,
+      ) => {
         var of:ast.Type? = nil
         if dot {
           if present(.choiceOf(hint, name)) {
@@ -19614,8 +19867,13 @@ ame),
           } else if !present(.lookup(\'self\')) {
             ast.fail(
               target.pos,
-              \'cannot tell which type `.\' ++ name ++
-                \'` is of here: write `Type.\' ++ name ++ \'`\' ++
+              \'cannot tell which type `.\' ++ name ++ \'` is of here: \' ++
+                (if below {
+                  \'to go on with the line before, end that one with the \' ++
+                    \'dot; or \'
+                } else {
+                  \'\'
+                }) ++ \'write `Type.\' ++ name ++ \'`\' ++
                 (if name == \'some\' {
                   \', as in `Option.some`\'
                 } else if name == \'ok\' || name == \'err\' {
@@ -20778,7 +21036,7 @@ ame),
       .tryExpr(var operand, to) =>
         .passUp(var e, var operand, to, hint, drop),
       .returnExpr(value) => {
-        if atTop && .rets.count == 1 {
+        if (atTop || .atGlobal) && .rets.count == 1 {
           ast.fail(e.pos, \'`return` outside of a function\')
         }
         let ret = .rets[.rets.count - 1]
@@ -21939,7 +22197,7 @@ a
       }
       let made = f.default ?? ast.failAs(
         e.pos,
-        \'missing field `\' ++ f.name ++ \'` of `\' ++ name ++ \'`\',
+        \'missing field `\' ++ f.name ++ \'` of `\' ++ name ++ \'`\' ++ ways,
       )
       fields.push(ast.FieldInit {
         name: f.name,
@@ -22083,6 +22341,25 @@ a
         name = .some(\'core.powBigInt\')
       } else if .integerPower(labels, given) {
         name = .some(\'core.powInteger\')
+      }
+    }
+    // They take any number of values, and none by a name.
+    if ast.has(writers, name ?? \'\') {
+      for l in labels {
+        if l == \'\' || l == \'x\' { continue }
+        let short = (name ?? \'\')[5...]
+        let plain = short == \'say\' ? \'print\' : \'eprint\'
+        ast.fail(
+          e.pos,
+          \'`\' ++ short ++ \'` has no parameter `\' ++ l ++ \'`: it writes \' \
+++
+            \'what it is given, one after another\' ++
+            (if l == \'end\' && (short == \'say\' || short == \'warn\') {
+              \'; `\' ++ plain ++ \'` ends no line\'
+            } else {
+              \'\'
+            }),
+        )
       }
     }
     // `say(a, b, c)` writes the texts of its values one after another:
@@ -22890,7 +23167,7 @@ called) {
         ast.fail(p.pos, \'parameter `\' ++ p.name ++ \'` is defined twice\')
       }
       seen.push(p.name)
-      p.local = .declare(p.name, params[i], p.pos, p.mut)
+      p.local = .declare(p.inside, params[i], p.pos, p.mut)
       if let .some((at, text)) = .reducing {
         if i == 0 && samePlace(at, e.pos) {
           let top = .scopes.count - 1
@@ -22920,6 +23197,9 @@ called) {
     var captures:[ast.Capture] = []
     for b in .capturing.pop().values() {
       captures.push(ast.Capture { local: b.local, ty: b.ty })
+      if .f.takesSelf && .f.params[0].mut && .f.params[0].local == b.local {
+        .f.lendsSelf = true
+      }
     }
     .selves.pop()
     e.node = .lambdaExpr(
@@ -22945,7 +23225,7 @@ called) {
     drop:Bool,
   ):ast.Type {
     let pos = e.pos
-    if atTop && .rets.count == 1 {
+    if (atTop || .atGlobal) && .rets.count == 1 {
       ast.fail(pos, \'`try` outside of a function\')
     }
     let t = ast.opened(.expr(var operand, nil, false))
@@ -23413,15 +23693,18 @@ called) {
     info.makers[head] ?? []
   }
 
+  // The constructors of what `name(...)` is to be, by the names they are
+  // given: `(hex:)`.
+  let .makersNamed(name:Bytes, q:Bytes?, pos:ast.Pos):[Bytes] {
+    .makersOf(name, q, pos).map { $0.sliced(makerAt($0), $0.count) }
+  }
+
   // The names that each call which makes what `name(...)` is to be gives its
   // values by, `(hex:)`: those of its constructors, and for a type that is
   // built in those of its functions `from...` too, `Bytes::fromHex(hex:)`.
   let .waysToMake(name:Bytes, q:Bytes?, pos:ast.Pos):[Bytes] {
     let info = .info
-    var ways:[Bytes] = []
-    for m in .makersOf(name, q, pos) {
-      ways.push(m.sliced(makerAt(m), m.count))
-    }
+    let ways = .makersNamed(name, q, pos)
     let head = .headMade(name, q, pos) ?? return ways
     if info.adts.has(head) { return ways }
     ways ++ .fromsOf(head)
@@ -23837,16 +24120,22 @@ called) {
   }
 
   // The constructor that `name(x: 1, y: 2)` calls: the one that takes every
-  // value given, by its name, and is given every one it must have. If there
-  // is none, the one that tells best what is wrong, if one does.
+  // value given, by its name, or by its place if it has none, and is given
+  // every one it must have. If there is none, the one that tells best what is
+  // wrong, if one does.
   let .makerOf(
     name:Bytes,
     q:Bytes?,
     given:[ast.Expr],
-    labels:[Bytes],
+    names:[Bytes],
     pos:ast.Pos,
   ):Bytes? {
-    if labels.count != given.count || ast.has(labels, \'\') { return nil }
+    let labels = names.filter { $0 != \'\' }
+    let bare = given.count - labels.count
+    if !names.isEmpty && names.count != given.count { return nil }
+    for n in 0 ..< names.count {
+      if names[n] == \'\' && n >= bare { return nil }
+    }
     let all = .makersOf(name, q, pos)
     if all.count == 0 { return nil }
     let head = .headMade(name, q, pos) ?? \'\'
@@ -23854,7 +24143,8 @@ called) {
     for m in all { asks.push(asksOf(ast.sure(.info.fns[m]))) }
     var n = 0
     for a in asks {
-      if within(labels, a.all) && within(a.must, labels) {
+      if a.least <= bare && bare <= a.most && within(labels, a.all) &&
+        within(a.must, labels) {
         return .some(all[n])
       }
       n += 1
@@ -23870,9 +24160,10 @@ called) {
     }
     n = 0
     for a in asks {
-      if within(labels, a.all) { return .some(all[n]) }
+      if bare <= a.most && within(labels, a.all) { return .some(all[n]) }
       n += 1
     }
+    if bare > 0 { return nil }
     if field { return .some(instead) }
     n = 0
     for a in asks {
@@ -23974,9 +24265,13 @@ called) {
     // Only a type that is made of one value takes one with no name before
     // others that have theirs: `BigFloat(x, precision: 64)`.
     if labels.count > 0 && labels[0] == \'\' {
-      if std || present(of) ||
+      if std || present(of) || labels.count > 1 && labels[1] == \'\' ||
         !present(.madeOf(e.pos, name, q, given, labels, written)) {
-        ast.fail(e.pos, \'name every field of `\' ++ name ++ \'` or none\')
+        ast.fail(
+          e.pos,
+          \'name every field of `\' ++ name ++ \'` or none\' ++
+            alsoFrom(name, .makersNamed(name, q, e.pos)),
+        )
       }
     }
     let bare = !present(q)
@@ -24493,7 +24788,11 @@ called) {
           _ => {}
         }
         if labels.count > 0 {
-          ast.fail(e.pos, \'name every field of `\' ++ name ++ \'` or none\')
+          ast.fail(
+            e.pos,
+            \'name every field of `\' ++ name ++ \'` or none\' ++
+              alsoFrom(name, .makersNamed(name, q, e.pos)),
+          )
         }
       }
       if let adt = .info.adts[named] {
@@ -24530,6 +24829,11 @@ called) {
           } else {
             count
           }
+          // Its constructors are named where the fields do not fit.
+          let ways = alsoFrom(
+            name,
+            .makersNamed(name, q, e.pos) ++ .fromsOf(named),
+          )
           if given.count > own && !rest {
             if labels.count > 0 {
               ast.fail(e.pos, \'name every field of `\' ++ name ++ \'` or none\
@@ -24538,7 +24842,7 @@ called) {
             ast.fail(
               e.pos,
               \'`\' ++ name ++ \'` has \' ++ count.toText().bytes ++
-                \' field(s), found \' ++ given.count.toText().bytes,
+                \' field(s), found \' ++ given.count.toText().bytes ++ ways,
             )
           }
           var fields:[ast.FieldInit] = []
@@ -24566,10 +24870,6 @@ called) {
               pos: tail[0].pos,
               value: value,
             })
-          }
-          var ways = \'\'
-          if labels.count == 0 {
-            ways = alsoFrom(name, .fromsOf(named))
           }
           e.node = .recordExpr(
             name: name,
@@ -24615,7 +24915,14 @@ called) {
         let head = .headMade(name, q, e.pos) ?? \'\'
         if .info.adts.has(head) && present(.typeWritten(alone)) {
           // A union, which one of its choices makes.
-          if let how = .howMade(name, q, e.pos, name) {
+          var how = .howMade(name, q, e.pos, name)
+          if (head == \'core.JSON\' || head == \'core.SION\') &&
+            labels.isEmpty && given.count == 1 {
+            if isTextual(ast.opened(.infer(var given[0]))) {
+              how = .some(\'`\' ++ name ++ \'::parse(...)` reads one\')
+            }
+          }
+          if let how = how {
             ast.fail(e.pos, \'`\' ++ name ++ \'` has no constructor: \' ++ how)
           }
         }
@@ -26658,6 +26965,7 @@ but,
   // The function\'s own parameters and body, and then everything that had
   // to wait for the types to be known.
   var .run(isGlobal:Bool) {
+    .atGlobal = isGlobal
     var f = .f
     let sig = .sig
     for i in 0 ..< f.params.count {
@@ -26670,7 +26978,7 @@ but,
       p.local = if i == 0 && f.takesSelf {
         .declare(p.name, sig.params[i], p.pos, false, .some(p.mut))
       } else {
-        .declare(p.name, sig.params[i], p.pos, p.mut)
+        .declare(p.inside, sig.params[i], p.pos, p.mut)
       }
       f.setLocal(i, p.local)
       // A `var` parameter is the caller\'s variable, in its box.
@@ -27139,7 +27447,14 @@ use check
 //
 // A box is the `var` that a link to it, a lambda that captures it and a
 // parameter declared `var` that is given it share. A link is its box.
-export union Held { .code(Fn), .box(Value^), .list(List^) }
+//
+// The box of `self` of a function declared `var .name`, once that has
+// ended, holds a `.lent` instead: a lambda that outlives the call goes on
+// changing what it was called on.
+export union Held { .code(Fn), .box(Value^), .list(List^), .lent(Lent^) }
+
+// What `self` came to, `value`, and the place it was put back at.
+export struct Lent { .value:Value, .from:Place }
 
 // A function as a value: a top-level function at its type arguments, or a
 // lambda with what it has captured. `named` is the local by which a lambda
@@ -27175,6 +27490,19 @@ export struct List {
 let boxOf(v:Value):Value {
   var held = v
   .function(.box(held^))
+}
+
+// Says that `v`, which the box `cell` holds, has been put back at `p`.
+let lentFrom(cell:Value^, v:Value, p:Place) {
+  cell^ = .function(.lent(Lent(v, p)^))
+}
+
+// What the box `cell` holds.
+let inBox(cell:Value^):Value {
+  match cell^ {
+    .function(.lent(l)) => l^.value,
+    v => v,
+  }
 }
 
 // The `var` that the box `box` is.
@@ -27225,6 +27553,7 @@ let sameHeld(a:Held, b:Held):Bool {
     .code(f) => match b { .code(g) => f === g, _ => false },
     .box(x) => match b { .box(y) => x == y, _ => false },
     .list(x) => match b { .list(y) => x == y, _ => false },
+    .lent(x) => match b { .lent(y) => x == y, _ => false },
   }
 }
 
@@ -27407,10 +27736,20 @@ extend Frame {
   // Whether the local `name` is kept in a box.
   let .inBox(name:Bytes):Bool { .boxed.count > 0 && .boxed.has(name) }
 
+  // The box of the local that `e` is, if it is kept in one.
+  let .linkIn(e:ast.Expr):(Value^)? {
+    match e.node {
+      .varExpr(local: .some(l), function: nil, global: nil) => {
+        if .inBox(l) { .some(cellOf(.held(l))) } else { nil }
+      }
+      _ => nil,
+    }
+  }
+
   // The value of the local `name`.
   let .value(name:Bytes):Value {
     let v = .held(name)
-    if .inBox(name) { cellOf(v)^ } else { v }
+    if .inBox(name) { inBox(cellOf(v)) } else { v }
   }
 
   // Sets the local `name`, which is there already, to `v`.
@@ -27837,8 +28176,9 @@ export struct Callee {
   .decl:ast.FnDecl? = nil,
   .evaluates:Bool = false,
   .impls:Impls^ = Impls^(),
-  // The locals of its parameters.
+  // The locals of its parameters, and those of its body kept in a box.
   .locals:[Bytes] = noNames,
+  .boxed:[Bytes:Bool] = noBoxed,
   // For a function of core\'s maps that the machine carries out itself
   // when it can: one of those below, or else 0.
   .native:I64 = 0,
@@ -28117,7 +28457,14 @@ export extend Machine {
           .float(floatFromBits(bits))
         })
       }
-      .putBack(p, f, local) => .store(p, f.value(local)),
+      .putBack(p, f, local) => {
+        let v = f.value(local)
+        .store(p, v)
+        if f.inBox(local) {
+          let cell = cellOf(f.held(local))
+          lentFrom(cell, v, p)
+        }
+      }
     }
   }
 
@@ -28218,13 +28565,13 @@ export extend Machine {
     if c.native > 0 && .carryOut(c.native, targs, args) { return }
     let decl = c.decl ?? bad(\'the body of \' ++ c.name)
     var frame = if c.sig.tparams.count == 0 {
-      Frame { params: c.locals, boxed: decl.boxed }
+      Frame { params: c.locals, boxed: c.boxed }
     } else {
       Frame {
         names: c.sig.tparams,
         args: targs,
         params: c.locals,
-        boxed: decl.boxed,
+        boxed: c.boxed,
       }
     }
     for i in 0 ..< decl.params.count {
@@ -28281,6 +28628,8 @@ export extend Machine {
       var locals:[Bytes] = []
       for p in decl.params { locals.push(p.local) }
       c.locals = locals
+      c.boxed = decl.boxed
+      if decl.lendsSelf { c.boxed[locals[0]] = true }
     }
     .callees[name] = c
     c
@@ -28853,7 +29202,8 @@ export extend Machine {
       }
       .assignExpr(target, value, moved) => {
         if !moved { owned(value, .vals[.vals.count - 1]) }
-        .assigned(f, target)
+        let given = if moved { f.linkIn(value) } else { nil }
+        .assigned(f, target, given)
       }
       _ => wrong(\'a node to go on with\'),
     }
@@ -29054,6 +29404,11 @@ export extend Machine {
     }
     var fields:[Value] = []
     for d in info.fields { fields.push(made[d.name] ?? .unit) }
+    // `Link(x)` is `x^`.
+    if adt == \'core.Link\' {
+      .give(boxOf(fields[0]))
+      return
+    }
     .give(.record(adt, fields))
   }
 
@@ -29475,24 +29830,28 @@ export extend Machine {
     }
   }
 
-  var .assigned(f:Frame, target:ast.Expr) {
+  // `given` is the box that a parameter declared `var` was, which is put
+  // back at `target`: a lambda may have kept it.
+  var .assigned(f:Frame, target:ast.Expr, given:(Value^)?) {
     match target.node {
       .varExpr(local: local, global: glob) => {
         let v = .vals.pop()
         if let g = glob {
           .globals[g] = v
+          if let cell = given { lentFrom(cell, v, Place(.global(g))) }
         } else {
           f.assign(local ?? bad(\'a local\'), v)
         }
       }
       .fieldExpr(global: .some(g)) => { .globals[g] = .vals.pop() }
       _ => {
-        var parts:[ast.Expr] = []
-        .placeParts(target, f, var parts)
-        let given = .take(parts.count + 1)
+        var asked:[ast.Expr] = []
+        .placeParts(target, f, var asked)
+        let parts = .take(asked.count + 1)
         var next = 0
-        let p = .placeOf(target, f, given, var next)
-        .store(p, given[next])
+        let p = .placeOf(target, f, parts, var next)
+        .store(p, parts[next])
+        if let cell = given { lentFrom(cell, parts[next], p) }
       }
     }
     .give(nothing)
@@ -29689,7 +30048,7 @@ export extend Machine {
     match r {
       .local(f, name) => f.value(name),
       .global(name) => .globals[name] ?? bad(\'the variable \' ++ name),
-      .box(cell) => cell^,
+      .box(cell) => inBox(cell),
       .none(v) => v,
     }
   }
@@ -29786,9 +30145,48 @@ export extend Machine {
     match p.root {
       .local(f, name) => f.set(name, part),
       .global(name) => { .globals[name] = part }
-      .box(cell) => { cell^ = part }
+      .box(cell) => {
+        match cell^ {
+          .function(.lent(l)) => .passOn(l, part),
+          _ => { cell^ = part }
+        }
+      }
       .none(_) => {}
     }
+  }
+
+  // Makes `v` what the box that `l` is in holds, and what `self` was put
+  // back at, if that still holds it: what has been given another value is
+  // another\'s.
+  var .passOn(l:Lent^, v:Value) {
+    let old = l^.value
+    l^.value = v
+    if let now = .stillAt(l^.from) { if now === old { .put(l^.from, v) } }
+  }
+
+  // The value at `p`, or `nil` if there is no such place any more.
+  var .stillAt(p:Place):Value? {
+    var v = match p.root {
+      .global(name) => .globals[name] ?? return nil,
+      r => .rootValue(r),
+    }
+    for w in p.ways {
+      match w {
+        .element(n) => {
+          let xs = listIn(v)^.xs
+          if n < -xs.count || n >= xs.count { return nil }
+        }
+        .some(_) => {
+          match v {
+            .choice(_, _, fields) => { if fields.count == 0 { return nil } }
+            _ => return nil,
+          }
+        }
+        _ => {}
+      }
+      v = .toward(v, w)
+    }
+    .some(v)
   }
 
   // Whether `v`, of type `t`, fits the pattern `p`, whose names are then
@@ -29970,16 +30368,18 @@ let madeOwn(v:Value, inside:[Value]):Value {
       fields.push(listOf(inside.sliced(0, keys.count)))
       fields.push(listOf(inside.sliced(keys.count, inside.count)))
     }
-    .record(of, _, names) => {
+    .record(of, _, names, shown) => {
       fields.push(.bytes(of))
       fields.push(listOf(inside))
       fields.push(labelsOf(names))
+      fields.push(shownAs(shown))
     }
-    .choice(of, ctor, _, names) => {
+    .choice(of, ctor, _, names, shown) => {
       fields.push(.bytes(of))
       fields.push(.bytes(ctor))
       fields.push(listOf(inside))
       fields.push(labelsOf(names))
+      fields.push(shownAs(shown))
     }
     .array(_) => fields.push(listOf(inside)),
     .set(_) => fields.push(listOf(inside)),
@@ -29987,6 +30387,16 @@ let madeOwn(v:Value, inside:[Value]):Value {
     _ => fields.push(v),
   }
   .choice(\'core.Value\', \'core.Value.\' ++ name, fields)
+}
+
+// The text that a record or a choice shows as, if it has one, as the
+// program\'s own `Text?`.
+let shownAs(shown:Text?):Value {
+  if let s = shown {
+    .choice(\'core.Option\', \'core.Option.some\', [stringValue(s._bytes)])
+  } else {
+    nilValue
+  }
 }
 
 // The labels of a record\'s or a choice\'s fields, as a list of Bytes.
@@ -30487,7 +30897,7 @@ extend World {
       // One made after an `await` is made by the statement that waits.
       if g.late && !g.stmt { continue }
       let v = s^.machine.run(g)
-      if g.result { value = exported(s^.machine, v, ast.sure(g.ty)) }
+      if g.result { value = exported(s, v, ast.sure(g.ty)) }
     }
     // What the piece has put off runs before its value is given, as what
     // a program has put off runs before it ends.
@@ -30501,7 +30911,7 @@ extend World {
     for g in program.globals {
       if g.name == result {
         if let v = s^.machine.globals[result] {
-          value = exported(s^.machine, v, ast.sure(g.ty))
+          value = exported(s, v, ast.sure(g.ty))
         }
       }
     }
@@ -30698,22 +31108,37 @@ let forget<V>(var m:[Bytes:V], mark:I64) {
 // a map and a set are their own variants rather than the structs they are
 // made of, and a link what it links to. It is worked out without
 // recursion, as deep as the interpreter can make a value: what is inside a
-// value is exported first, and kept in `made` until the value is.
-let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
+// value is exported first, and kept in `made` until the value is. A link
+// that leads back to one it is in is given with nothing in it.
+let exported(s:WorldState^, v:Value, t:ast.Type):Value {
+  let m = s^.machine
   var made:[Value] = []
+  var links:[Value^] = []
   var todo = [exporting(m, v, t)]
   while todo.count > 0 {
     let top = todo.count - 1
     let x = todo[top]
+    if x.next == 0 {
+      if let link = x.link {
+        if links.some({ $0 == link }) {
+          todo.pop()
+          made.push(.record(\'core.Link\', [], [], .some(textOf(\'Link(...)\'))\
+))
+          continue
+        }
+        links.push(link)
+      }
+    }
     if x.next < x.inside.count {
       todo[top].next += 1
       todo.push(exporting(m, x.inside[x.next], x.types[x.next]))
     } else {
+      if let _ = x.link { links.pop() }
       todo.pop()
       let from = made.count - x.inside.count
       let inside = made.sliced(from, made.count)
       while made.count > from { made.pop() }
-      made.push(exportOne(m, x.v, x.t, inside))
+      made.push(exportOne(m, x.v, x.t, inside, shownBy(s, x.v, x.t)))
     }
   }
   made[0]
@@ -30728,6 +31153,42 @@ struct Export {
   .inside:[Value] = [],
   .types:[ast.Type] = [],
   .next:I64 = 0,
+  // The `var` it links to, of a link.
+  .link:Value^? = nil,
+}
+
+// The types that `Value` itself writes as they are written.
+let writtenHere = [
+  \'core.Any\',
+  \'core.BigInt\',
+  \'core.Dict\',
+  \'core.Grapheme\',
+  \'core.Option\',
+  \'core.Result\',
+  \'core.Set\',
+  \'core.Text\',
+  \'core.Value\',
+]
+
+// What `v`, of type `t`, is written as, if that is by a `toText` that is
+// written for its type, which the machine then runs.
+let shownBy(s:WorldState^, v:Value, t:ast.Type):Text? {
+  let (name, args) = match t {
+    .adtTy(name, args, _) => (name, args),
+    _ => return nil,
+  }
+  if ast.has(writtenHere, name) || name.startsWith(\'core.Tuple\') { return nil\
+ }
+  let info = s^.machine.info
+  let textable = \'core.Textable\'
+  let impl = check.implOf(info, textable, name) ?? return nil
+  if impl.derived { return nil }
+  var asking:[Bytes] = []
+  if !check.implementsTrait(info, textable, t, var asking) { return nil }
+  let given = impl.tparams.map { args[ast.indexOf(impl.args, $0)] }
+  let by = impl.methods[\'toText\'] ?? return nil
+  let text = s^.machine.called(by, given, [v])
+  .some(textOf(interp.bytesOf(interp.fieldsOf(text)[0])))
 }
 
 // `v`, of type `t`, to be exported, with what is inside it.
@@ -30750,19 +31211,22 @@ let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
         // A set is the keys of a map.
         for k in liveOf(interp.fieldsOf(v)[0]).0 { add(k, args[0]) }
       } else if name == \'core.Link\' {
-        add(interp.cellOf(v)^, args[0])
+        let cell = interp.cellOf(v)
+        x.link = .some(cell)
+        add(cell^, args[0])
       } else if name == \'core.Any\' {
         // An `Any` is handed back as what it holds, as `say` shows it.
         let (held, of) = interp.heldOf(interp.fieldsOf(v)[3])
         return exporting(m, held, of)
       } else if name == \'core.Value\' {
         // A Value of the program is the Value it is: what it holds is
-        // Values too, but for the labels of a record\'s or a choice\'s.
+        // Values too, but for the labels of a record\'s or a choice\'s, and
+        // what it is shown as.
         match v {
           .choice(_, ctor, fields) => {
             let kind = valueName(ctor)
             let own = if kind == \'record\' || kind == \'choice\' {
-              fields.count - 1
+              fields.count - 2
             } else {
               fields.count
             }
@@ -30815,7 +31279,13 @@ let liveOf(map:Value):([Value], [Value]) {
 }
 
 // `v`, of type `t`, exported, `inside` what is inside it.
-let exportOne(m:interp.Machine, v:Value, t:ast.Type, inside:[Value]):Value {
+let exportOne(
+  m:interp.Machine,
+  v:Value,
+  t:ast.Type,
+  inside:[Value],
+  shown:Text?,
+):Value {
   match t {
     // Bytes are Bytes, however the machine holds them.
     .arrayTy(.byteTy) => .bytes(interp.bytesOf(v)),
@@ -30839,11 +31309,11 @@ let exportOne(m:interp.Machine, v:Value, t:ast.Type, inside:[Value]):Value {
               for f in adt.fields { names.push(f.name) }
             }
           }
-          .record(of, inside, names)
+          .record(of, inside, names, shown)
         }
         .choice(of, ctor, _) => {
           let names = if let c = m.info.ctors[ctor] { c.names } else { [] }
-          .choice(of, ctor, inside, names)
+          .choice(of, ctor, inside, names, shown)
         }
         _ => v,
       }
@@ -30872,19 +31342,25 @@ let decoded(v:Value, inside:[Value]):Value {
     return .map(inside.sliced(0, n), inside.sliced(n, inside.count))
   }
   if name == \'set\' { return .set(inside) }
-  // The labels of a record\'s or a choice\'s fields are the last.
+  // The labels of a record\'s or a choice\'s fields are the last but one, and
+  // what it is shown as is the last.
   var names:[Bytes] = []
+  var shown:Text? = nil
   if name == \'record\' || name == \'choice\' {
-    for x in interp.arrayOf(fields[fields.count - 1]) {
+    for x in interp.arrayOf(fields[fields.count - 2]) {
       names.push(interp.bytesOf(x))
+    }
+    let text = interp.fieldsOf(fields[fields.count - 1])
+    if text.count > 0 {
+      shown = .some(textOf(interp.bytesOf(interp.fieldsOf(text[0])[0])))
     }
   }
   if name == \'record\' {
-    return .record(interp.bytesOf(fields[0]), inside, names)
+    return .record(interp.bytesOf(fields[0]), inside, names, shown)
   }
   if name == \'choice\' {
     let of = interp.bytesOf(fields[0])
-    return .choice(of, interp.bytesOf(fields[1]), inside, names)
+    return .choice(of, interp.bytesOf(fields[1]), inside, names, shown)
   }
   // A number, a Bool, Bytes and a function are held as they are.
   fields[0]
@@ -30911,7 +31387,8 @@ let valueSource = '''\
 // are full names: `Point`, `core.Option`, `core.Option.some`. `names` are
 // the labels of its fields, where they have them, as a World hands it
 // out; it is written with them, `Point(x: 1, y: 2)`, which `Point(1, 2)`
-// is short for.
+// is short for. `shown` is what it is written as instead, where its type
+// says so with a `toText` of its own, as a `Date` does.
 recursive union Value {
   .int(I64),
   .float(F64),
@@ -30923,8 +31400,19 @@ recursive union Value {
   .array([Value]),
   .map(keys:[Value], values:[Value]),
   .set([Value]),
-  .record(of:Bytes, fields:[Value], names:[Bytes] = []),
-  .choice(of:Bytes, name:Bytes, fields:[Value], names:[Bytes] = []),
+  .record(
+    of:Bytes,
+    fields:[Value],
+    names:[Bytes] = [],
+    shown:Text? = nil,
+  ),
+  .choice(
+    of:Bytes,
+    name:Bytes,
+    fields:[Value],
+    names:[Bytes] = [],
+    shown:Text? = nil,
+  ),
   .function(Function),
 }
 
@@ -31018,14 +31506,16 @@ let valueText(v:Value):Bytes {
       for x in xs { shown.push(valueKey(x) ++ \':\') }
       \'[\' ++ shown.joined(separator: \', \') ++ \']\'
     }
-    .record(of, fields, names) => {
+    .record(of, fields, names, shown) => {
+      if let s = shown { return s._bytes }
       if of == \'core.BigInt\' { return bigValueText(fields) }
       if of == \'core.Grapheme\' { return graphemeBytes(fields) }
       if of.startsWith(\'core.Tuple\') { return \'(\' ++ valueTexts(fields) ++ \
 \')\' }
       valueName(of) ++ \'(\' ++ labelled(fields, names) ++ \')\'
     }
-    .choice(_, name, fields, names) => {
+    .choice(_, name, fields, names, shown) => {
+      if let s = shown { return s._bytes }
       if fields.count == 0 { return valueName(name) }
       valueName(name) ++ \'(\' ++ labelled(fields, names) ++ \')\'
     }

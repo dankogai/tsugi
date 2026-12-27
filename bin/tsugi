@@ -106,9 +106,22 @@ needs_wasmtime() {
   esac
 }
 
+# The directories that the compiler and a program see: this one, each of
+# those it is in, by the way up to it, and `/`. A path is looked up in the one
+# whose name it begins with, and cannot leave it: `../../x` asks for `../..`.
+# One that may not be read is left out, as wasmtime would not start.
+dirs="--dir . --dir /"
+up=..
+above=$(pwd -P)
+while [ "${above:-/}" != / ]; do
+  if [ -r "$up" ] && [ -x "$up" ]; then dirs="$dirs --dir $up"; fi
+  above=${above%/*}
+  up=$up/..
+done
+
 compile() {
   # shellcheck disable=SC2086
-  wasmtime run $options --dir . --dir .. --dir / "$compiler" "$@"
+  wasmtime run $options $dirs "$compiler" "$@"
 }
 
 # Fetches what the program of the file $1 uses by URL and has not got, and
@@ -231,7 +244,7 @@ esac
 if [ "$1" != run ]; then
   needs_wasmtime
   # shellcheck disable=SC2086
-  exec wasmtime run $options --dir . --dir .. --dir / "$compiler" "$@"
+  exec wasmtime run $options $dirs "$compiler" "$@"
 fi
 shift
 if [ "${1:-}" = --lib ]; then
@@ -269,8 +282,9 @@ fetching "$file" "$work/errors" build "$file" "$work/program.wasm" || exit $?
 # wasmtime stopped it, and what it does that for is calls that nest deeper
 # than its stack; its list of them says nothing of the program, and is cut.
 status=0
+# shellcheck disable=SC2086
 wasmtime run -O gc-heap-initial-size=1073741824 -D max-backtrace=1 \
-  -S inherit-env --dir . --dir .. --dir / "$work/program.wasm" "$@" ||
+  -S inherit-env $dirs "$work/program.wasm" "$@" ||
   status=$?
 if [ "$status" -eq 134 ]; then
   echo "tsugi: $file: calls nest too deeply: does a function call itself" \

@@ -729,6 +729,8 @@ export type Expr =
       namePos: Pos;
       // Written `.name`, with nothing before the dot.
       dot?: boolean;
+      // And that where a line begins, under one that could go on.
+      below?: boolean;
       // `r^`: the one field of a Link, which can always be changed.
       follow?: boolean;
       // What a property is kept in, put for it by the checker: its `set`
@@ -804,6 +806,7 @@ export type LambdaParam = {
   // `default` is a hidden local.
   default?: string;
   variadic?: boolean;
+  place?: string;
 };
 export type Capture = { local: string; ty: Type };
 
@@ -933,6 +936,7 @@ export type ImplDecl = {
 // it can be assigned to in the body, which the caller does not see.
 // `default` for one declared `name:T = value`: the full name of the hidden
 // function that makes the value for a call that gives none.
+// `place` is what the body calls one written `_`: `$0` if it is the first.
 export type Param = {
   name: string;
   pos: Pos;
@@ -941,6 +945,7 @@ export type Param = {
   local?: string;
   variadic?: boolean;
   mut?: boolean;
+  place?: string;
 };
 // `exported`: declared `export`, by itself or by the `extend` it is in.
 // `local`: one a file declares without it, which is the file's own. A

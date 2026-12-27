@@ -3096,3 +3096,21 @@ mended, one of them found a mistake that Claude had just made in the compiler.
 
 "Release 0.7.3", said Dan. It fetches a module whose URL is in double quotes,
 and its messages say what to write, and not only what is wrong.
+
+Nine things were left for 0.7.4. "Fix all nine", said Dan, and asked for one
+more: "Add `fn(_:T):R { body }` form of function declaration which means the
+argument is accessible only positionally." The reason was a hole that the
+constructors had: "some functions especially constructors need `fn(_:T)`,
+`fn(formA:T)`, and `fn(formB:T)` can't tell the difference from the type
+signatures alone." So a parameter written `_` is given by its place and is `$0`
+in the body, and one constructor of a type may do without a name.
+
+Four of the nine were of `eval`. One had looked small, a closure that a function
+gives back and that no longer changed its variable; behind it was a larger one,
+that a closure in a function declared `var` lost what it changed of `self` even
+while the function ran.
+
+Dan also asked: "Why not use `Complex` in `examples/mandelbrot`?" There was a
+reason, though nobody had written it down: it was ten times slower. Most of that
+was in `Complex` itself, whose product made five values to give back one. Now it
+makes one, and the example says `z = z * z + c`.

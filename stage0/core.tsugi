@@ -689,10 +689,13 @@ trait FloatingPoint: Numeric & ElementaryFunctions & Textable {
   get .hex:Text
   // What the function or operator of a complex number named `f`, 'sin' or
   // 'times', gives of `z` and `w`, of a type that Float64 is too narrow for,
-  // and else nil. Every Numeric has the one below, so a type need not say.
+  // and else nil; `_wide` is whether it is such a type. Every Numeric has the
+  // ones below, so a type need not say.
   let ._complex(f:Bytes, z:Complex<Self>, w:Complex<Self>):Complex<Self>?
+  let ._wide():Bool
 }
 extend Numeric {
+  let ._wide():Bool { false }
   let ._complex(f:Bytes, z:Complex<Self>, w:Complex<Self>):Complex<Self>? {
     nil
   }
@@ -3551,7 +3554,19 @@ extend Complex<F:FloatingPoint>:Arithmetic {
     Complex(real: .real - w.real, imag: .imag - w.imag)
   }
   let .times(w:Complex<F>):Complex<F> {
-    .real._complex('times', self, w) ?? ::fromF64(complexTimes(.f64, w.f64))
+    if .real._wide() {
+      if let own = .real._complex('times', self, w) { return own }
+    }
+    let a = .real.f64
+    let b = .imag.f64
+    let c = w.real.f64
+    let d = w.imag.f64
+    let x = a * c - b * d
+    let y = a * d + b * c
+    if x == x || y == y {
+      return Complex(real: F::fromF64(x), imag: F::fromF64(y))
+    }
+    ::fromF64(complexTimes(.f64, w.f64))
   }
   let .div(w:Complex<F>):Complex<F> {
     .real._complex('div', self, w) ?? ::fromF64(complexDiv(.f64, w.f64))

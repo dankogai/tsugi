@@ -1,0 +1,1 @@
+err_positional_order.tsugi:2:26: error: what a constructor is given with no name goes before what has one: `_` comes before `x`

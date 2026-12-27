@@ -1,0 +1,1 @@
+err_say_end.tsugi:1:14: error: `say` has no parameter `end`: it writes what it is given, one after another; `print` ends no line

@@ -224,6 +224,12 @@ let address(name:Bytes):Bytes {
   out
 }
 
+// What the type `t` is called, if it is of floats.
+let floating(t:ast.Type):Bytes {
+  let name = ast.showType(t)
+  if name == 'Float64' || name == 'Float32' { name } else { '' }
+}
+
 // The type of a function in the `.d.ts` file. A parameter whose name may be
 // none there is told of in a comment.
 let typed(f:ast.FnDecl, sig:check.FnSig, name:Bytes, direct:Bool):Bytes {
@@ -237,8 +243,10 @@ let typed(f:ast.FnDecl, sig:check.FnSig, name:Bytes, direct:Bool):Bytes {
     } else {
       'p' ++ i.toText().bytes
     }
-    let fits = plain(its) && !reserved.includes(its)
-    if !fits { above ++= '/** @param ' ++ mine ++ ' ' ++ its ++ ' */\n' }
+    let fits = plain(its) && !reserved.includes(its) && its != '_'
+    if !fits && its != '_' {
+      above ++= '/** @param ' ++ mine ++ ' ' ++ its ++ ' */\n'
+    }
     given.push((if fits { its } else { mine }) ++
       (if f.params[i].default == '' { ': ' } else { '?: ' }) ++
       typeScript(sig.params[i]))
@@ -295,6 +303,12 @@ export let glue(
   }
   if places.includes('promise') { from ++= ['count', 'now'] }
   if tops { from.push('start') }
+  for f in program.givenOut() {
+    let sig = ast.sure(info.fns[f.name])
+    if f.gives != 'value' && sig.params.some({ floating($0) != '' }) {
+      from.push('number')
+    }
+  }
   var uses = ''
   var imports = ''
   var n = 0
@@ -360,19 +374,31 @@ export let glue(
       continue
     }
     var given:[Bytes] = []
-    // What is not given, or is `undefined`, has the default value.
+    // What is not given, or is `undefined`, has the default value. A float is
+    // looked at here, and all else by the module.
     var passed:[Bytes] = []
+    var looks = false
     for i in 0 ..< sig.params.count {
       let its = '$' ++ i.toText().bytes
+      let float = floating(sig.params[i])
+      let left = f.params[i].default != ''
       given.push(its)
-      passed.push(its)
-      if f.params[i].default != '' { passed.push(its ++ ' !== undefined') }
+      if float == '' {
+        passed.push(its)
+      } else {
+        looks = true
+        passed.push(
+          (if left { its ++ ' === undefined ? 0 : ' } else { '' }) ++
+            'number(' ++ its ++ ', "a ' ++ float ++ '")',
+        )
+      }
+      if left { passed.push(its ++ ' !== undefined') }
     }
     let later = match sig.ret {
       .adtTy(name, _, _) => name == 'core.Promise',
       _ => false,
     }
-    if !stops && given.count == passed.count {
+    if !stops && !looks && given.count == passed.count {
       js ++= real ++ ';\n'
     } else {
       // As a property it has its name, which a list of calls shows.

@@ -1,0 +1,1 @@
+err_positional_in_closure.tsugi:1:39: error: `$0` is a parameter of a closure that names none: `{ $0 }`

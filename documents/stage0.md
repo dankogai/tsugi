@@ -495,10 +495,13 @@ A constructor, `let ::(x:T, y:U):Self`, is such a function named by its
 parameters, `Type::(x:y:)`, or `$Type::x:y:` in wasm's text. `info.makers` lists
 those of each type, `makersApart` stops where a call could be of two, and
 `makerOf` picks one by the labels of `Type(x: a, y: b)`, which becomes a call of
-it. `AdtInfo.instead` is the one that takes the place of a struct's fields.
-One that a trait asks for is `Trait::(x:y:)`, and `makersOf` finds it by the
-bounds of a type parameter. Where the fields of a struct keep the promise, the
-checker writes a hidden function that fills them, `Type%Trait::(x:y:)`.
+it. A parameter written `_` keeps that name, and its `place`, `$0`, is what the
+body knows it by; `makerOf` counts the values given with no name against how
+many of those there are. `AdtInfo.instead` is the one that takes the place of a
+struct's fields. One that a trait asks for is `Trait::(x:y:)`, and `makersOf`
+finds it by the bounds of a type parameter. Where the fields of a struct keep
+the promise, the checker writes a hidden function that fills them,
+`Type%Trait::(x:y:)`.
 
 A property, `get .name:Type { body }`, is a function of `self` marked as one,
 and reading `value.name` is rewritten into a call of it. Its `set` is a second

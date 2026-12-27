@@ -244,15 +244,73 @@ function typeScript(t: Type): string {
     : "number";
 }
 
+// The directories of the path `path`, without those that `..` takes back.
+function directories(path: string): string[] {
+  const out: string[] = [];
+  for (const name of path.split("/")) {
+    if (name === "" || name === ".") continue;
+    if (name === ".." && out.length > 0 && out[out.length - 1] !== "..") {
+      out.pop();
+    } else {
+      out.push(name);
+    }
+  }
+  return out;
+}
+
+// The way from the directory of the file `out` to that of the file `file`,
+// as a part of a URL: `../src/`, or nothing if they are one. `here` is the
+// directory that both are from, for where the way goes through it; without
+// it there is none then.
+export function way(
+  file: string,
+  out: string,
+  here: string,
+): string | undefined {
+  const parent = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+  const between = (from: string[], to: string[]) => {
+    let same = 0;
+    while (same < from.length && same < to.length && from[same] === to[same]) {
+      same++;
+    }
+    return { up: from.slice(same), down: to.slice(same) };
+  };
+  let { up, down } = between(
+    directories(parent(out)),
+    directories(parent(file)),
+  );
+  if (file.startsWith("/") !== out.startsWith("/") || up.includes("..")) {
+    if (here === "") return undefined;
+    const whole = (path: string) =>
+      directories(
+        path.startsWith("/") ? parent(path) : here + "/" +
+          parent(path),
+      );
+    ({ up, down } = between(whole(out), whole(file)));
+  }
+  return up.map(() => "../").join("") +
+    down.map((name) => (name === ".." ? name : address(name)) + "/").join("");
+}
+
+// The JavaScript module `place`, a path from the source file, as a path from
+// where `from`, a `way`, begins.
+function reachedBy(from: string, place: string): string {
+  if (from === "") return place;
+  const path = directories(from + place).join("/");
+  return path.startsWith("../") ? path : "./" + path;
+}
+
 // What is written beside the module `wat` of a library of `program`: `file`
 // is the name of the source file and `stem` that of the module without its
-// `.wasm`, both without the directories they are in.
+// `.wasm`, both without the directories they are in, and `from` the `way` from
+// the one to the other.
 export function glue(
   program: Program,
   info: Info,
   wat: string,
   file: string,
   stem: string,
+  from: string,
 ): { js: string; types: string } {
   const head = MADE + file + ".\n";
   const asked: string[] = [];
@@ -278,12 +336,12 @@ export function glue(
       "fetch(url, how))",
     wasi_snapshot_preview1: "wasi",
   };
-  const from = [...asked, "open"];
-  if (waits) from.push("enter", "now");
-  else if (stops) from.push("call");
-  if (places.includes("promise")) from.push("count", "now");
-  if (tops) from.push("start");
-  if (places.some((p) => how[p]?.includes("(memory"))) from.push("memory");
+  const needed = [...asked, "open"];
+  if (waits) needed.push("enter", "now");
+  else if (stops) needed.push("call");
+  if (places.includes("promise")) needed.push("count", "now");
+  if (tops) needed.push("start");
+  if (places.some((p) => how[p]?.includes("(memory"))) needed.push("memory");
 
   let uses = "";
   let imports = "";
@@ -292,7 +350,8 @@ export function glue(
     if (Object.hasOwn(how, place)) {
       imports += "  " + place + ": " + how[place] + ",\n";
     } else {
-      uses += "import * as $m" + n + ' from "' + place + '";\n';
+      uses += "import * as $m" + n + ' from "' + reachedBy(from, place) +
+        '";\n';
       imports += '  "' + place + '": $m' + n + ",\n";
       n++;
     }
@@ -300,7 +359,7 @@ export function glue(
   let js = head + "// It opens " + stem + ".wasm, beside it, and gives out " +
     "its functions.\n" + '// @ts-self-types="./' + address(stem + ".d.ts") +
     '"\n' + (uses === "" ? "" : "\n" + uses);
-  for (const part of reached(parts(), from)) {
+  for (const part of reached(parts(), needed)) {
     // A blank line above what is at the left edge, but for a brace.
     js += (/^\w/.test(part.name) && !/[%.{)]/.test(part.name) ? "\n" : "") +
       part.text + "\n";
@@ -346,13 +405,14 @@ export function glue(
       continue;
     }
     const later = sig.ret.k === "adt" && sig.ret.name === "core.Promise";
+    // As a property it has its name, which a list of calls shows.
     js += "const " + mine + " = " +
       (!stops && given === passed
         ? real
-        : (later ? "async " : "") + "(" + given + ") => " +
+        : "{ " + as + ": " + (later ? "async " : "") + "(" + given + ") => " +
           (!stops ? real + "(" : (waits ? "enter(begin(), " : "call(") + real +
             (passed === "" ? "" : ", ")) +
-          passed + ")") +
+          passed + ") }" + (easy ? "." + as : "[" + as + "]")) +
       ";\n";
     types += typed(f, sig, name, direct) + also;
   }

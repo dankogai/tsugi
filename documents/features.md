@@ -327,6 +327,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   it. Numbers, `Bool`, `Text`, `Bytes` and `BigInt` cross; a `JSValue`
   is any value of JavaScript's, to hold and hand back; and a function
   that gives a Promise is declared to give a `Promise<T>`, to `await`
+- [libraries for JavaScript](library.md): `tsugi build --lib` makes of a file a
+  WebAssembly module whose exported functions JavaScript calls, on numbers and
+  `Bool`s. With `--js` too it writes a `.js` file to `import` and a `.d.ts` file
+  with the types: `Text`, `Bytes`, `BigInt`, a `Promise` and any `JSValue` cross
+  as well, exported values and default values are there, and a mistake is an
+  `Error` that says what and where
 - JavaScript [evaluated](JavaScript.md#evaluating-javascript) in such a
   program: `js.eval("let n = 1")` of a `JSWorld`, which keeps what each
   piece declares, and `JSValue::eval("6 * 7")` for a piece alone. Either is
@@ -434,7 +440,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   type may promise, `extend Point:Textable { ... }` keeps the promise, and
   `let f<T:Textable & Zero>(x:T)` requires it of a type parameter, which
   can then use `x.toText()` and `T::zero()`. An extension for a generic type
-  covers all its arguments, `extend List<T:Textable>:Textable`. Which
+  covers all its arguments, `extend List<T:Textable>:Textable`, and one
+  extension may keep the promises of several traits,
+  `extend Square: Shape & Named { ... }`. Which
   extension runs is chosen at compile time. An extension leaves out what
   the type already has, a function or a field: `extend Int64:Plus {}`.
   A trait may refine others,

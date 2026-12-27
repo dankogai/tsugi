@@ -1,0 +1,5 @@
+// The path of a module in double quotes is the path that it is in single ones.
+use { CSV } from "./modules/csv.tsugi"
+use csv from "./modules/csv.tsugi"
+say("0: ", CSV::parse("a,b"))
+say("1: ", csv.CSV::parse("c"))

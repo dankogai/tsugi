@@ -8,6 +8,7 @@ import { check } from "./check.ts";
 import { compileLibrary, errno, formatError, load, run } from "./compile.ts";
 import { dump, dumpInfo } from "./dump.ts";
 import { emit } from "./emit.ts";
+import { way } from "./glue.ts";
 import { lex, type TokKind } from "./lexer.ts";
 import { parse } from "./parser.ts";
 
@@ -210,7 +211,8 @@ export function agreeLib(wasm: Uint8Array, file: string) {
 // And of what both write of it with `--lib --js`: the module, the JavaScript
 // beside it and the types.
 export function agreeBoth(wasm: Uint8Array, file: string) {
-  const want = made(file, () => compileLibrary(file, read, "out"));
+  const from = way(file, "out", "");
+  const want = made(file, () => compileLibrary(file, read, "out", {}, from));
   const got = tsugi(wasm, ["build", "--lib", "--js", file, "out.wasm"]);
   const name = file + ", built with --lib --js";
   if (!("value" in want)) {

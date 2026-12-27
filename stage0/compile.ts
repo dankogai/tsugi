@@ -385,18 +385,20 @@ export function compileToWasm(
 
 // A library for JavaScript, built with both `--lib` and `--js`: the module,
 // the JavaScript that opens it and the types of what that gives out. `stem`
-// is the name of the module's file without its `.wasm`.
+// is the name of the module's file without its `.wasm`, and `from` the way
+// from where that is to where the source file is.
 export function compileLibrary(
   path: string,
   read: Read,
   stem: string,
   options: Options = {},
+  from = "",
 ): { wasm: Uint8Array; js: string; types: string } {
   const program = load(path, read, { ...options, js: true, lib: true });
   const info = check(program);
   const wat = emit(program, info);
   const file = path.slice(path.lastIndexOf("/") + 1);
-  return { wasm: assemble(wat), ...glue(program, info, wat, file, stem) };
+  return { wasm: assemble(wat), ...glue(program, info, wat, file, stem, from) };
 }
 
 // `file` is used for the few errors that belong to no particular place.

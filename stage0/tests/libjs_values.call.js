@@ -2,6 +2,7 @@ export async function test(lib, say) {
   for (const [name, x] of Object.entries(lib)) {
     say(name + " " + (typeof x === "function" ? "function" : String(x)));
   }
+  say([lib.add, lib.later, lib.hello].map((f) => f.name).join(" "));
   say(await lib.void);
   say(await lib.coming);
   const tell = (f) => {

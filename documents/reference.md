@@ -2977,7 +2977,8 @@ is ends it in the host's own words.
 | `x[i]`, `x[i] = v`            | not `-x.count <= i < x.count`: an `i` below zero counts from the end |
 | `x.sliced(a, b)`, `x[a ..< b]`, `x[a ..< b] = ys` | not `0 <= a <= b <= x.count`, with `x.count` added to a `b` below zero |
 | `xs.splice(i, n, ys...)`      | not `0 <= i <= i + n <= xs.count`                      |
-| `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
+| `array(n, f)`                 | `n` is negative or [too large](#how-large-an-array-is) |
+| `xs.push(x)`, `xs ++ ys`, `xs ++= ys` | there would be [too many](#how-large-an-array-is) |
 | `xs.pop()`                     | `xs` is empty                                          |
 | `x!`                          | `x` is `nil`                                           |
 | `a + b`, `a - b`, `a * b`, `-a`, `x.abs()` on integers | the result does not fit the type |
@@ -2993,6 +2994,16 @@ is ends it in the host's own words.
 at the size of its type, as `&/` does for the least signed value by -1.
 Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
 
+### How large an array is
+
+An array has at most 2^31 - 1 elements, and fewer where they are large: they
+take less than 4 GiB together, and less than 1 GiB in a program built with
+`--js` or a library, since a JavaScript engine has no larger array. An `I64`, an
+`F64` or what is not a number takes 8 bytes, an `I32` or an `F32` 4, an `I16` 2,
+and an `I8`, a `Byte` or a `Bool` 1. So it is some 536 million `I64`s, or 134
+million in a JavaScript engine. One that is to have more traps: `cannot make an
+array of that size`. The memory may well end before that.
+
 ## Modules
 
 [module.md](module.md) has these by example.
@@ -3006,7 +3017,8 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
   as an `import` of JavaScript is: it begins with `./` or `../`, or is
   [a URL](#modules-by-url), names
   the file whole, with its `.tsugi`, and has letters, digits, `_`, `-`,
-  `.` and `/` alone. So `use name` is `use name from './name.tsugi'`.
+  `.` and `/` alone. It may stand in double quotes as well, `"./shapes.tsugi"`.
+  So `use name` is `use name from './name.tsugi'`.
   `import` is the same as `use`, with `from` or without.
 - A module is its file. Two paths to one file are one module, whatever
   each file that uses it calls it, and its variables are made once. Two

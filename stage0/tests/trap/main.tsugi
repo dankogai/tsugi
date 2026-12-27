@@ -124,6 +124,7 @@ let cases:[():Unit] = [
     let xs:[F64] = []
     say(min(...xs))
   },
+  { say(array(zero(1) + 1_000_000_000, { $0 }).count) },
 ]
 
 let main() {

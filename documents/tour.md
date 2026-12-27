@@ -1232,6 +1232,38 @@ An extension's function has the trait's parameters and result exactly,
 `...` included: where the trait writes `xs:I64...`, so does the
 extension, and `xs:[I64]` there is an error.
 
+A bound may ask for several traits, joined with `&`, and so may one `extend`
+keep the promises of several:
+
+```typescript
+struct Square { .side:F64 }
+
+trait Named {
+  let .name():Text
+}
+
+trait Shape {
+  let .area():F64
+}
+
+extend Square:Named & Shape {
+  let .name():Text { "square" }
+  let .area():F64 { .side * .side }
+}
+
+let told<T:Named & Shape>(x:T):Text {
+  `a ${x.name()} of ${x.area()}`
+}
+
+let main() {
+  say("0: ", told(Square(3.0)))
+}
+```
+
+```text
+0: a square of 9.0
+```
+
 ### The standard traits
 
 Three familiar things are written in terms of three traits that come with
@@ -2067,6 +2099,34 @@ The standard library needs no `use`. Its names can be used bare, but a
 file may declare its own `say` or `log`, and `STD::say` and `STD::log`
 still reach the standard ones. [module.md](module.md) has all of `use`
 and `export`.
+
+### A library for JavaScript
+
+It goes the other way too: JavaScript can use a file of tsugi. What the file
+exports is what it gets:
+
+```ts
+export let pi = 3.14
+
+export let area(w:F64, h:F64 = 1.0):F64 { w * h }
+
+export let greet(name:Text):Text { `Hello, ${name}!` }
+```
+
+`tsugi build --lib --js shapes.tsugi` writes `shapes.wasm` and, beside it,
+`shapes.js`, which a page, Deno, Node and Bun import as any other module, and
+`shapes.d.ts` with its types for TypeScript:
+
+```js
+import { area, greet, pi } from "./shapes.js";
+
+area(2); // 2
+greet("次"); // "Hello, 次!"
+```
+
+Numbers, `Bool`, `Text`, `Bytes` and `BigInt` cross both ways, an `async`
+function gives a Promise, and a mistake is an `Error` that says what was wrong
+and where. [library.md](library.md) has the rest.
 
 ## Where next
 

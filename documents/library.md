@@ -280,7 +280,9 @@ try {
 - There are no files, no arguments and no standard input: `readFile` gives an
   `.err`, and `args()` is empty. Give a function the `Bytes` instead.
 - It may use [JavaScript modules](JavaScript.md), which `shapes.js` then imports
-  by their paths from where it is.
+  from where they are, also if it was built into another directory: built as
+  `out/shapes.js`, it imports `../clock.js` where `shapes.tsugi` uses
+  `./clock.js`.
 
 [`examples/mandelbrot`](../examples/README.md) is a library with a page that
 calls it.

@@ -22,7 +22,7 @@ import {
   prettyWat,
   runAsync,
 } from "./compile.ts";
-import { MADE } from "./glue.ts";
+import { MADE, way } from "./glue.ts";
 import { shellHost } from "../host/deno.js";
 
 const USAGE =
@@ -104,6 +104,7 @@ async function main(given: string[]): Promise<number> {
         read,
         stem.slice(stem.lastIndexOf("/") + 1),
         options,
+        way(file, stem, Deno.cwd()),
       );
       // A file that someone wrote is left as it is.
       for (const beside of [stem + ".js", stem + ".d.ts"]) {

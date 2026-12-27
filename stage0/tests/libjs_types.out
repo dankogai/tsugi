@@ -40,6 +40,7 @@ TypeError: JavaScript gave 18446744073709551616n where a UInt64 was declared
 TypeError: JavaScript gave 5 where a Text was declared
 TypeError: JavaScript gave undefined where a Text was declared
 TypeError: JavaScript gave null where a Text was declared
+TypeError: JavaScript gave an array where a Bytes was declared
 TypeError: JavaScript gave an object where a Bytes was declared
 TypeError: JavaScript gave 5 where a BigInt was declared
 TypeError: JavaScript gave 1 where a Bool was declared

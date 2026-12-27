@@ -1124,6 +1124,22 @@ export function emit(program: Program, info: Info): string {
       ") (unreachable)))))";
   }
 
+  // How many elements an array of `elem` may have. The array of the engine
+  // that they are in has to be smaller than 4 GiB under wasmtime, and than 1
+  // in a JavaScript engine: one larger would stop the program there, with
+  // nothing said of where.
+  function most(elem: Type): number {
+    const kept = storeType(elem);
+    const bits = kept === "v128" ? 128 : Number(/^[if](\d+)$/.exec(kept)?.[1]);
+    const room = program.js === true || program.lib === true
+      ? 2 ** 30
+      : 2 ** 32;
+    return Math.min(
+      2 ** 31 - 1,
+      Math.floor((room - 1024) / ((bits || 64) / 8)),
+    );
+  }
+
   function helper(t: Type, op: string): string {
     t = opened(t);
     const h = heapType(t);
@@ -1175,6 +1191,14 @@ export function emit(program: Program, info: Info): string {
     const inside = (n: string) =>
       placed("$i", "(i64.extend_i32_u " + n + ")", "(local.get $at)");
     const given = " (param $at i32)";
+    // Stops where there are to be more than an array can have.
+    const atMost = (n: string, type = "i32") =>
+      "(if (" + type + ".gt_u " + n + " (" + type + ".const " + most(elemOf) +
+      "))" + trap("cannot make an array of that size");
+    // Two Bytes joined need no such check under wasmtime, whose memory ends
+    // before them, and says so. What joins them is in nearly every program,
+    // and stays small without.
+    const roomy = isBytes(t) && program.js !== true && program.lib !== true;
     if (op === "sure") {
       // Only an optional: the `.some` that it has to be.
       const some = "(ref " + h + ".some)";
@@ -1249,13 +1273,12 @@ export function emit(program: Program, info: Info): string {
       const b = "(local.get $b)";
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $b " + ref +
-          ") (result " + ref + ")",
+          ")" + given + " (result " + ref + ")",
         "(local $r (ref null " + d + ")) (local $n i32) (local $m i32)" +
           (cow(elemOf) ? " (local $i i32)" : ""),
         "(local.set $n " + size(a) + ")",
         "(local.set $m " + size(b) + ")",
-        "(if (i32.lt_u (i32.add (local.get $n) (local.get $m)) (local.get $n))" +
-          " (then (unreachable)))",
+        ...(roomy ? [] : [atMost("(i32.add (local.get $n) (local.get $m))")]),
         // Always a new array, never an operand: arrays can be assigned to.
         "(if (i32.eqz (i32.add (local.get $n) (local.get $m)))" +
           " (then (return " + empty + ")))",
@@ -1282,18 +1305,19 @@ export function emit(program: Program, info: Info): string {
       const m = "(local.get $m)";
       const all = "(local.get $size)";
       lines.push(
-        "(func " + name + " (param $a " + ref + ") (param $b " + ref + ")",
+        "(func " + name + " (param $a " + ref + ") (param $b " + ref + ")" +
+          given,
         "(local $r (ref null " + d + ")) (local $n i32) (local $m i32)" +
           " (local $size i32)" + (cow(elemOf) ? " (local $i i32)" : ""),
         "(local.set $m " + size(b) + ")",
         "(if (i32.eqz " + m + ") (then (return)))",
         "(local.set $n " + size(a) + ")",
         "(local.set $size (i32.add " + n + " " + m + "))",
-        "(if (i32.lt_u " + all + " " + n + ") (then (unreachable)))",
+        ...(roomy ? [] : [atMost(all)]),
         "(if (i32.gt_u " + all + " (array.len " + data(a) + ")) (then",
         "  (local.set $r (array.new " + d + " " + at(b, "(i32.const 0)") +
           " (select (i32.shl " + all + " (i32.const 1)) " + all +
-          " (i32.lt_u " + all + " (i32.const 0x40000000)))))",
+          " (i32.lt_u " + all + " (i32.const " + (most(elemOf) >>> 1) + ")))))",
         "  (array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
           data(a) + " (i32.const 0) " + n + ")",
         "  (array.copy " + d + " " + d + " (local.get $r) " + n + " " +
@@ -1331,8 +1355,7 @@ export function emit(program: Program, info: Info): string {
       lines.push(
         "(func " + name + " (param $n i64) (param $v " + stored +
           ")" + given + " (result " + ref + ")",
-        "(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))" +
-          trap("cannot make an array of that size"),
+        atMost("(local.get $n)", "i64"),
         whole(
           "(array.new " + d + " " + keep("(local.get $v)") +
             " (i32.wrap_i64 (local.get $n)))",
@@ -1350,8 +1373,7 @@ export function emit(program: Program, info: Info): string {
         "(func " + name + " (param $n i64) (param $f (ref " + f +
           "))" + given + " (result " + ref + ")",
         "(local $r (ref null " + d + ")) (local $i i32)",
-        "(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))" +
-          trap("cannot make an array of that size"),
+        atMost("(local.get $n)", "i64"),
         "(if (i64.eqz (local.get $n)) (then (return " + empty + ")))",
         "(local.set $r (array.new " + d + " " + keep(call("(i64.const 0)")) +
           " (i32.wrap_i64 (local.get $n))))",
@@ -1367,15 +1389,17 @@ export function emit(program: Program, info: Info): string {
     } else if (op === "push") {
       // Room is made by doubling, filled with the new element until used.
       lines.push(
-        "(func " + name + " (param $a " + ref + ") (param $v " + stored + ")",
+        "(func " + name + " (param $a " + ref + ") (param $v " + stored + ")" +
+          given,
         "(local $n i32) (local $r (ref null " + d + "))",
         "(local.set $n " + size(a) + ")",
         "(if (i32.eq (local.get $n) (array.len " + data(a) + ")) (then",
-        "  (if (i32.ge_u (local.get $n) (i32.const 0x40000000))" +
-          " (then (unreachable)))",
+        "  " + atMost("(i32.add (local.get $n) (i32.const 1))"),
         "  (local.set $r (array.new " + d + " " + keep("(local.get $v)") +
           " (select" +
-          " (i32.const 4) (i32.shl (local.get $n) (i32.const 1))" +
+          " (i32.const 4) (select (i32.shl (local.get $n) (i32.const 1))" +
+          " (i32.const " + most(elemOf) + ") (i32.lt_u (local.get $n)" +
+          " (i32.const " + (most(elemOf) >>> 1) + ")))" +
           " (i32.lt_u (local.get $n) (i32.const 2)))))",
         "  (array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
           data(a) + " (i32.const 0) (local.get $n))",
@@ -2555,8 +2579,8 @@ export function emit(program: Program, info: Info): string {
       }
       if (["%push", "%pop", "%shift"].includes(e.direct)) {
         const code = "(call " +
-          helper(typeOf(e.args[0]), e.direct.slice(1)) + args +
-          (e.direct === "%push" ? "" : at(e.pos)) + ")";
+          helper(typeOf(e.args[0]), e.direct.slice(1)) + args + at(e.pos) +
+          ")";
         return e.direct !== "%push" && ty.k === "unit"
           ? "(drop " + code + ")"
           : code;
@@ -2674,7 +2698,8 @@ export function emit(program: Program, info: Info): string {
       r: string,
     ): string {
       if (e.op === "++") {
-        return "(call " + helper(ty, "concat") + " " + l + " " + r + ")";
+        return "(call " + helper(ty, "concat") + " " + l + " " + r +
+          at(e.pos) + ")";
       }
       const lt = typeOf(e.l);
       if (e.op === "===" || e.op === "!==") {
@@ -3424,7 +3449,7 @@ export function emit(program: Program, info: Info): string {
         };
       if (quiet(r)) {
         return "(call " + append + " " + mutable(held(place)) + " " +
-          expr(held(r)) + ")";
+          expr(held(r)) + at(value.pos) + ")";
       }
       const b = temp(t);
       const x = temp(t);
@@ -3432,7 +3457,7 @@ export function emit(program: Program, info: Info): string {
         ? fnRef("core.Text::concat", [], value.pos)
         : helper(t, "concat");
       const joined = "(call " + concat + " " + get(b, t) + " " + get(x, t) +
-        ")";
+        (text ? noted(concat, value.pos) : at(value.pos)) + ")";
       // Else what is there now is let go.
       let put: string;
       if (g !== undefined) {
@@ -3466,7 +3491,8 @@ export function emit(program: Program, info: Info): string {
         mark(b, t, "add", 65536) + " (local.set " + x + " " + expr(r) +
         ")" + mark(b, t, "sub", 65536) + " (if (ref.eq " + get(b, t) + " " +
         expr(place) + ") (then (call " + append + " " +
-        mutable(held(place)) + " " + more + ")) (else " + put + ")))";
+        mutable(held(place)) + " " + more + at(value.pos) + ")) (else " +
+        put + ")))";
     }
 
     // A sequence of instructions for `e`, for places that allow a sequence.

@@ -3071,3 +3071,14 @@ quotients of 2000 bits were too few to time; both were put right. Built with
 "Release 0.7.1", said Dan, on the day of 0.7.0. It is mostly about the libraries
 that 0.7.0 brought: what they give out, what they take, and what they say when
 it goes wrong.
+
+Six things were left for 0.7.2, found by trying some fifty small programs. "Fix
+all six", said Dan. `tsugi run` had one explanation for every program that
+wasmtime stops with the status 134, calls that nest too deeply, and an array of
+a thousand million numbers got it as well. Claude let the program look before it
+makes an array, so that it says itself what is wrong and at which line, in a
+JavaScript engine too, whose limit is a quarter of wasmtime's. Text in a program
+for wasmtime goes without the look: joining Texts is in nearly every program,
+`say("hello")` had grown by more than half, and there the memory ends first. A
+library built into another directory finds its JavaScript modules, a path may
+stand in double quotes, and the tour tells of libraries.

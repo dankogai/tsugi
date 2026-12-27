@@ -363,4 +363,5 @@ about `...xs`.
 | `xs.pop()`       | `xs` is empty                               |
 | `xs.sliced(a, b)`, `xs[a ..< b]`, `xs[a ..< b] = ys` | not `0 <= a <= b <= xs.count`, with `xs.count` added to a `b` below 0 |
 | `xs.splice(i, n, ys...)` | not `0 <= i <= i + n <= xs.count` |
-| `array(n, f)`    | `n` is negative or larger than 2³¹ - 1      |
+| `array(n, f)`    | `n` is negative or [too large](reference.md#how-large-an-array-is) |
+| `xs.push(x)`, `xs ++ ys`, `xs ++= ys` | there would be [too many](reference.md#how-large-an-array-is) |

@@ -162,6 +162,7 @@ function described(x) {
   if (typeof x === "string") return JSON.stringify(x);
   if (typeof x === "bigint") return x + "n";
   if (typeof x === "function") return "a function";
+  if (Array.isArray(x)) return "an array";
   if (typeof x === "object") return "an object";
   return String(x);
 }

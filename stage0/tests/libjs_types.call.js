@@ -52,6 +52,7 @@ export async function test(lib, say) {
   tell(() => lib.greet());
   tell(() => lib.greet(null));
   tell(() => lib.turned([1, 2]));
+  tell(() => lib.turned({ length: 2 }));
   tell(() => lib.square(5));
   tell(() => lib.not(1));
   tell(() => lib.over());

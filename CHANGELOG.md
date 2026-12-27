@@ -5,6 +5,32 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- The path of a module may stand in double quotes: `use shapes from
+  "./geometry.tsugi"`.
+- The [tour](documents/tour.md) tells of libraries for JavaScript, and of one
+  `extend` for several traits.
+
+### Changed
+
+- In a program built with `--js`, and in a library, an array of more than a
+  gigabyte traps, `cannot make an array of that size`, with the line. The
+  JavaScript engine has none as large, and said so in words of its own.
+- An array given to a library where it takes a `Bytes` is called one:
+  "JavaScript gave an array where a Bytes was declared".
+- A function that a library gives to JavaScript has its own name there, `area`
+  and not `$area`, which is what a list of calls shows.
+
+### Fixed
+
+- `tsugi run` said that `calls nest too deeply` of an array too large to make:
+  `array(1000000000) { $0 }`. It says now that it cannot make one of that size.
+- A library that uses a JavaScript module and is built into another directory
+  finds it: `out/shapes.js` imports `../clock.js`, and no longer `./clock.js`.
+
 ## 0.7.1, 2026-12-27
 
 ### Added

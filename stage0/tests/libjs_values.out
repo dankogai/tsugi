@@ -17,6 +17,7 @@ twice function
 void [object Promise]
 waited 2
 yes true
+add later hello
 undefined
 3
 3,2,3

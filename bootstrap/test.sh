@@ -439,6 +439,25 @@ if [ "$got" != "$want e.js" ]; then
   echo "FAIL tsugi build --lib --js: it wrote $got" >&2
   exit 1
 fi
+# A library in another directory than its source finds the JavaScript module
+# that it uses, from wherever it is built.
+finds() {
+  says "0 " "$root/bin/tsugi" build --lib --js "$1" "$2"
+  if ! grep -q "^import .* from \"$3\";" "$2"; then
+    echo "FAIL $2, made of $1, does not import $3" >&2
+    grep "^import " "$2" >&2 || true
+    exit 1
+  fi
+}
+mkdir "named/of js"
+cp libjs_use.tsugi libjs_use_from.js "named/of js"
+finds libjs_use.tsugi named/f.js ../libjs_use_from.js
+finds "$PWD/libjs_use.tsugi" named/f.js ../libjs_use_from.js
+finds "named/of js/libjs_use.tsugi" g.js ./named/of%20js/libjs_use_from.js
+cd named
+finds "of js/libjs_use.tsugi" ../g.js ./named/of%20js/libjs_use_from.js
+finds ../libjs_use.tsugi h.js ../libjs_use_from.js
+cd ..
 # Without wasmtime, and with one that is too old.
 mkdir "$work/without" "$work/old"
 for tool in sh dirname readlink; do

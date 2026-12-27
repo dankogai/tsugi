@@ -76,7 +76,8 @@ let baseName(path:Bytes):Bytes {
   path.sliced(i, path.count)
 }
 
-let build(file:Bytes, target:Bytes, js:Bool, lib:Bool) {
+// `here` is the directory that paths are from, if it is known.
+let build(file:Bytes, target:Bytes, here:Bytes, js:Bool, lib:Bool) {
   var program = compile.load(file, js, lib)
   let info = check.check(var program)
   let wat = emit.emit(program, info)
@@ -101,7 +102,8 @@ let build(file:Bytes, target:Bytes, js:Bool, lib:Bool) {
     }
   }
   let names = (baseName(file), baseName(stem))
-  let (script, types) = glue.glue(program, info, wat, names.0, names.1)
+  let way = glue.way(file, stem, here) ?? ''
+  let (script, types) = glue.glue(program, info, wat, names.0, names.1, way)
   write(stem ++ '.wasm', assemble.assemble(wat))
   write(stem ++ '.js', script)
   write(stem ++ '.d.ts', types)
@@ -121,8 +123,9 @@ let main() {
     if argv[1] == '--js' { js = true } else { lib = true }
     argv = [argv[0]] ++ argv.sliced(2, argv.count)
   }
-  if argv.count == 3 && argv[0] == 'build' {
-    build(argv[1], argv[2], js, lib)
+  // `bin/tsugi` says after OUT where it was run, which WASI does not tell.
+  if (argv.count == 3 || argv.count == 4) && argv[0] == 'build' {
+    build(argv[1], argv[2], if argv.count == 4 { argv[3] } else { '' }, js, lib)
     return
   }
   if argv.count != 2 { usage() }
@@ -133,7 +136,7 @@ let main() {
     } else {
       file
     }
-    build(file, stem ++ '.wasm', js, lib)
+    build(file, stem ++ '.wasm', '', js, lib)
     return
   }
   if argv[0] == 'needs' {

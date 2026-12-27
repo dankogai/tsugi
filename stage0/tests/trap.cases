@@ -55,3 +55,4 @@ trap/main.tsugi line 113: slice out of range
 trap/main.tsugi line 117: slice out of range
 trap/main.tsugi line 121: `max` of no values
 trap/main.tsugi line 125: `min` of no values
+trap/main.tsugi line 127: cannot make an array of that size

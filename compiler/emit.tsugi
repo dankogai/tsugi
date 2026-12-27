@@ -898,6 +898,8 @@ struct Emitter {
   .raises:Bool = false,
   // Whether anything calls the BigInt of a JavaScript engine.
   .js:Bool = false,
+  // Whether it is for a JavaScript engine: see `most`.
+  .smallArrays:Bool = false,
   // The variables that hold the BigInts of the host's that are written
   // out, each made once.
   .constants:[Bytes] = [],
@@ -1552,6 +1554,33 @@ extend Emitter {
     name
   }
 
+  // Stops where there are to be more, `n` of them, an integer of `bits`, than
+  // an array of `elem` can have.
+  var .atMost(elem:ast.Type, n:Bytes, bits:Bytes):Bytes {
+    '(if (i' ++ bits ++ '.gt_u ' ++ n ++ ' (i' ++ bits ++ '.const ' ++
+      .most(elem).toText().bytes ++ '))' ++
+      .trap('cannot make an array of that size')
+  }
+
+  // How many elements an array of `elem` may have. The array of the engine
+  // that they are in has to be smaller than 4 GiB under wasmtime, and than 1
+  // in a JavaScript engine: one larger would stop the program there, with
+  // nothing said of where.
+  var .most(elem:ast.Type):I64 {
+    let store = packStore(elem)
+    let kept = if store == '' { .valType(elem) } else { store }
+    let width = match kept {
+      'i8' => 1,
+      'i16' => 2,
+      'i32' => 4,
+      'f32' => 4,
+      'v128' => 16,
+      _ => 8,
+    }
+    let room = if .smallArrays { 1 << 30 } else { 1 << 32 }
+    min((1 << 31) - 1, (room - 1024) / width)
+  }
+
   // What an operation written out below does where it cannot be done.
   var .trap(why:Bytes):Bytes {
     ' (then (call $%rt.trap (i32.const ' ++ .texts.of(why).toText().bytes ++
@@ -1598,6 +1627,10 @@ extend Emitter {
     let holds = isArray && .cow(of)
     var lines:[Bytes] = []
     let at = ' (param $at i32)'
+    // Two Bytes joined need no check of how many there are under wasmtime,
+    // whose memory ends before them, and says so. What joins them is in
+    // nearly every program, and stays small without.
+    let roomy = ast.isBytes(t) && !.smallArrays
     if op == 'sure' {
       // Only an optional: the `.some` that it has to be.
       let some = '(ref ' ++ h ++ '.some)'
@@ -1669,16 +1702,16 @@ extend Emitter {
       lines.push(s.whole('(ref.as_non_null (local.get $r))') ++ ')')
     } else if op == 'concat' {
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (param $b ' ++
-        ref ++ ') (result ' ++ ref ++ ')')
+        ref ++ ')' ++ at ++ ' (result ' ++ ref ++ ')')
       lines.push('(local $r (ref null ' ++ d ++
         ')) (local $n i32) (local $m i32)' ++
         (if holds { ' (local $i i32)' } else { '' }))
       lines.push('(local.set $n ' ++ s.size(a) ++ ')')
       lines.push('(local.set $m ' ++ s.size(b) ++ ')')
-      lines.push(
-        '(if (i32.lt_u (i32.add (local.get $n) (local.get $m))' ++
-          ' (local.get $n)) (then (unreachable)))',
-      )
+      if !roomy {
+        let all = '(i32.add (local.get $n) (local.get $m))'
+        lines.push(.atMost(of, all, '32'))
+      }
       // Always a new array, never an operand: arrays can be assigned to.
       lines.push('(if (i32.eqz (i32.add (local.get $n) (local.get $m)))' ++
         ' (then (return ' ++ empty ++ ')))')
@@ -1705,7 +1738,7 @@ extend Emitter {
       let m = '(local.get $m)'
       let all = '(local.get $size)'
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (param $b ' ++
-        ref ++ ')')
+        ref ++ ')' ++ at)
       lines.push('(local $r (ref null ' ++ d ++
         ')) (local $n i32) (local $m i32) (local $size i32)' ++
         (if holds { ' (local $i i32)' } else { '' }))
@@ -1713,14 +1746,13 @@ extend Emitter {
       lines.push('(if (i32.eqz ' ++ m ++ ') (then (return)))')
       lines.push('(local.set $n ' ++ s.size(a) ++ ')')
       lines.push('(local.set $size (i32.add ' ++ n ++ ' ' ++ m ++ '))')
-      lines.push('(if (i32.lt_u ' ++ all ++ ' ' ++ n ++
-        ') (then (unreachable)))')
+      if !roomy { lines.push(.atMost(of, all, '32')) }
       lines.push('(if (i32.gt_u ' ++ all ++ ' (array.len ' ++ s.data(a) ++
         ')) (then')
       lines.push('  (local.set $r (array.new ' ++ d ++ ' ' ++
         s.at(b, '(i32.const 0)') ++ ' (select (i32.shl ' ++ all ++
         ' (i32.const 1)) ' ++ all ++ ' (i32.lt_u ' ++ all ++
-        ' (i32.const 0x40000000)))))')
+        ' (i32.const ' ++ (.most(of) / 2).toText().bytes ++ ')))))')
       lines.push('  (array.copy ' ++ d ++ ' ' ++ d ++
         ' (local.get $r) (i32.const 0) ' ++ s.data(a) ++
         ' (i32.const 0) ' ++ n ++ ')')
@@ -1761,8 +1793,7 @@ extend Emitter {
       // array(n, f) where f gives the same number or Bool every time.
       lines.push('(func ' ++ name ++ ' (param $n i64) (param $v ' ++ stored ++
         ')' ++ at ++ ' (result ' ++ ref ++ ')')
-      lines.push('(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))' ++
-        .trap('cannot make an array of that size'))
+      lines.push(.atMost(of, '(local.get $n)', '64'))
       lines.push(s.whole('(array.new ' ++ d ++ ' ' ++
         s.keep('(local.get $v)') ++ ' (i32.wrap_i64 (local.get $n)))') ++ ')')
     } else if op == 'make' {
@@ -1778,8 +1809,7 @@ extend Emitter {
       lines.push('(func ' ++ name ++ ' (param $n i64) (param $f (ref ' ++ f ++
         '))' ++ at ++ ' (result ' ++ ref ++ ')')
       lines.push('(local $r (ref null ' ++ d ++ ')) (local $i i32)')
-      lines.push('(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))' ++
-        .trap('cannot make an array of that size'))
+      lines.push(.atMost(of, '(local.get $n)', '64'))
       lines.push('(if (i64.eqz (local.get $n)) (then (return ' ++ empty ++
         ')))')
       lines.push('(local.set $r (array.new ' ++ d ++ ' ' ++ s.keep(first) ++
@@ -1798,16 +1828,19 @@ extend Emitter {
     } else if op == 'push' {
       // Room is made by doubling, filled with the new element until used.
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (param $v ' ++
-        stored ++ ')')
+        stored ++ ')' ++ at)
       lines.push('(local $n i32) (local $r (ref null ' ++ d ++ '))')
       lines.push('(local.set $n ' ++ s.size(a) ++ ')')
       lines.push('(if (i32.eq (local.get $n) (array.len ' ++ s.data(a) ++
         ')) (then')
-      lines.push('  (if (i32.ge_u (local.get $n) (i32.const 0x40000000))' ++
-        ' (then (unreachable)))')
+      lines.push('  ' ++
+        .atMost(of, '(i32.add (local.get $n) (i32.const 1))', '32'))
+      let most = .most(of)
       lines.push('  (local.set $r (array.new ' ++ d ++ ' ' ++
         s.keep('(local.get $v)') ++ ' (select' ++
-        ' (i32.const 4) (i32.shl (local.get $n) (i32.const 1))' ++
+        ' (i32.const 4) (select (i32.shl (local.get $n) (i32.const 1))' ++
+        ' (i32.const ' ++ most.toText().bytes ++ ') (i32.lt_u (local.get $n)' ++
+        ' (i32.const ' ++ (most / 2).toText().bytes ++ ')))' ++
         ' (i32.lt_u (local.get $n) (i32.const 2)))))')
       lines.push('  (array.copy ' ++ d ++ ' ' ++ d ++
         ' (local.get $r) (i32.const 0) ' ++ s.data(a) ++
@@ -3484,9 +3517,8 @@ extend Code {
     }
     if d == '%push' || d == '%pop' || d == '%shift' || d == '%sliced' {
       let op = d.sliced(1, d.count)
-      let where = if d == '%push' { '' } else { .at(e.pos) }
       let code = '(call ' ++ .em^.helper(.typeOf(args[0]), op) ++ given ++
-        where ++ ')'
+        .at(e.pos) ++ ')'
       // What `pop` hands back of an array of `()` is the 0 kept there.
       if (d == '%pop' || d == '%shift') && ast.isUnit(ty) {
         return '(drop ' ++ code ++ ')'
@@ -3811,7 +3843,7 @@ extend Code {
   ):Bytes {
     if op == '++' {
       return '(call ' ++ .em^.helper(ty, 'concat') ++ ' ' ++ l ++ ' ' ++ r ++
-        ')'
+        .at(e.pos) ++ ')'
     }
     let lt = .typeOf(left)
     let k = ast.kind(lt)
@@ -4232,7 +4264,7 @@ extend Code {
     let changed = text ? bytesHeld(place) : place
     if ast.stillFrom([right], 0) {
       return .some('(call ' ++ append ++ ' ' ++ .mutable(changed) ++ ' ' ++
-        .expr(text ? bytesHeld(right) : right) ++ ')')
+        .expr(text ? bytesHeld(right) : right) ++ .at(value.pos) ++ ')')
     }
     let b = .temp(t)
     let x = .temp(t)
@@ -4242,7 +4274,8 @@ extend Code {
       .em^.helper(t, 'concat')
     }
     let joined = '(call ' ++ concat ++ ' ' ++ localGet(b, t) ++ ' ' ++
-      localGet(x, t) ++ ')'
+      localGet(x, t) ++
+      (text ? .noted(concat, value.pos) : .at(value.pos)) ++ ')'
     // Else what is there now is let go.
     let put = if let g = global {
       '(global.set $' ++ g ++ ' ' ++ joined ++ ')'
@@ -4279,7 +4312,8 @@ extend Code {
       .mark(b, t, 'sub', '65536')
     code ++= ' (if (ref.eq ' ++ localGet(b, t) ++ ' ' ++ .expr(place) ++
       ') (then (call ' ++ append ++ ' '
-    code ++= .mutable(changed) ++ ' ' ++ more ++ ')) (else ' ++ put
+    code ++= .mutable(changed) ++ ' ' ++ more ++ .at(value.pos) ++
+      ')) (else ' ++ put
     .some(code ++ ')))')
   }
 
@@ -4614,7 +4648,7 @@ extend Emitter {
 
 // The WAT of the whole program, without the newline it ends with.
 export let emit(program:ast.Program, info:check.Info):Bytes {
-  var em = Emitter { info: info }
+  var em = Emitter { info: info, smallArrays: program.js || program.lib }
   // Of two functions of one name, which the checker does not allow, the
   // first would be the one.
   for f in program.fns {

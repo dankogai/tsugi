@@ -1,0 +1,4 @@
+// A JavaScript engine has no array of a gigabyte, 134217600 `I64`s or so, and
+// the library says so before the engine does.
+export let bytes(n:F64):F64 { F64(array(I64(n), { true }).count) }
+export let numbers(n:F64):F64 { F64(array(I64(n), { $0 }).count) }

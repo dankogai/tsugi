@@ -215,6 +215,15 @@ build | wat | check)
   needs_wasmtime
   errors=$(mktemp) || exit 1
   trap 'rm -f "$errors"' EXIT
+  # Where this is run, for the way from OUT to the file: WASI does not tell.
+  # By the name that the two have it by, if it has another by a link.
+  if [ $# -eq "$most" ] && [ "$1" = build ]; then
+    for path in "$@"; do :; done
+    at=$(pwd -P)
+    case "$file" in "$PWD"/*) at=$PWD ;; esac
+    case "$path" in "$PWD"/*) at=$PWD ;; esac
+    set -- "$@" "$at"
+  fi
   fetching "$file" "$errors" "$@"
   exit $?
   ;;

@@ -143,6 +143,70 @@ let imported(line:Bytes):(Bytes, Bytes) {
   (found[0], found[1])
 }
 
+// The directories of the path `path`, without those that `..` takes back.
+let directories(path:Bytes):[Bytes] {
+  var out:[Bytes] = []
+  for name in path.splitted('/') {
+    if name == '' || name == '.' { continue }
+    if name == '..' && !out.isEmpty && out[out.count - 1] != '..' {
+      out.pop()
+    } else {
+      out.push(name)
+    }
+  }
+  out
+}
+
+// The path `path` without what is after its last `/`.
+let parent(path:Bytes):Bytes {
+  var end = path.count
+  while end > 0 && path[end - 1].u8 != 47 { end -= 1 }
+  path.sliced(0, end)
+}
+
+// How many directories to go up from `from`, if each has a name, and which
+// to go down then, to be in `to`.
+let between(from:[Bytes], to:[Bytes]):(I64?, [Bytes]) {
+  var same = 0
+  while same < from.count && same < to.count && from[same] == to[same] {
+    same += 1
+  }
+  let up = from.sliced(same, from.count)
+  let down = to.sliced(same, to.count)
+  (if up.includes('..') { nil } else { up.count }, down)
+}
+
+// The way from the directory of the file `out` to that of the file `file`,
+// as a part of a URL: `../src/`, or nothing if they are one. `here` is the
+// directory that both are from, for where the way goes through it; without
+// it there is none then.
+export let way(file:Bytes, out:Bytes, here:Bytes):Bytes? {
+  let whole = { (path:Bytes) in
+    (if path.startsWith('/') { '' } else { here ++ '/' }) ++ parent(path)
+  }
+  var (up, down) = between(directories(parent(out)), directories(parent(file)))
+  if file.startsWith('/') != out.startsWith('/') || up == nil {
+    if here == '' { return nil }
+    let (far, near) = between(directories(whole(out)), directories(whole(file)))
+    up = far
+    down = near
+  }
+  var path = ''
+  for _ in 0 ..< (up ?? 0) { path ++= '../' }
+  for name in down {
+    path ++= (if name == '..' { name } else { address(name) }) ++ '/'
+  }
+  path
+}
+
+// The JavaScript module `place`, a path from the source file, as a path from
+// where `from`, a `way`, begins.
+let reachedBy(from:Bytes, place:Bytes):Bytes {
+  if from == '' { return place }
+  let path = directories(from ++ place).joined(separator: '/')
+  if path.startsWith('../') { path } else { './' ++ path }
+}
+
 // `name`, a file's, as a part of a URL.
 let address(name:Bytes):Bytes {
   let digits = '0123456789ABCDEF'
@@ -187,13 +251,14 @@ let typed(f:ast.FnDecl, sig:check.FnSig, name:Bytes, direct:Bool):Bytes {
 // What is written beside the module `wat` of a library of `program`, the
 // JavaScript and the types: `file` is the name of the source file and
 // `stem` that of the module without its `.wasm`, both without the
-// directories they are in.
+// directories they are in, and `way` the `way` from the one to the other.
 export let glue(
   program:ast.Program,
   info:check.Info,
   wat:Bytes,
   file:Bytes,
   stem:Bytes,
+  way:Bytes,
 ):(Bytes, Bytes) {
   let head = made ++ file ++ '.\n'
   var asked:[Bytes] = []
@@ -240,7 +305,8 @@ export let glue(
       if place != 'wasi_snapshot_preview1' { from.push('memory') }
     } else {
       let mine = '$m' ++ n.toText().bytes
-      uses ++= 'import * as ' ++ mine ++ ' from "' ++ place ++ '";\n'
+      uses ++= 'import * as ' ++ mine ++ ' from "' ++
+        reachedBy(way, place) ++ '";\n'
       imports ++= '  "' ++ place ++ '": ' ++ mine ++ ',\n'
       n += 1
     }
@@ -309,12 +375,14 @@ export let glue(
     if !stops && given.count == passed.count {
       js ++= real ++ ';\n'
     } else {
-      js ++= (if later { 'async ' } else { '' }) ++ '(' ++
+      // As a property it has its name, which a list of calls shows.
+      js ++= '{ ' ++ as_ ++ (if later { ': async (' } else { ': (' }) ++
         given.joined(separator: ', ') ++ ') => ' ++ (if stops {
         enters ++ ([real] ++ passed).joined(separator: ', ')
       } else {
         real ++ '(' ++ passed.joined(separator: ', ')
-      }) ++ ');\n'
+      }) ++ ') }' ++ (if easy { '.' ++ as_ } else { '[' ++ as_ ++ ']' }) ++
+        ';\n'
     }
     types ++= typed(f, sig, name, direct) ++ also
   }

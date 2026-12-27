@@ -2529,7 +2529,10 @@ extend Parser {
     }
     .i += 1
     let p = .tok()
-    if p.kind != .strLit { ast.fail(p.pos, wanted ++ describe(p)) }
+    // In single quotes or in double ones: it is a path either way.
+    if p.kind != .strLit && p.kind != .textLit {
+      ast.fail(p.pos, wanted ++ describe(p))
+    }
     .i += 1
     if ast.isJS(p.text) {
       .useJS(names, p)
@@ -5124,7 +5127,8 @@ extend Parser {
         if .tok().kind == .lower && .tok().text == 'from' && !.newline() {
           .i += 1
           let p = .tok()
-          if p.kind != .strLit || .newline() {
+          let quoted = p.kind == .strLit || p.kind == .textLit
+          if !quoted || .newline() {
             ast.fail(
               p.pos,
               'expected the path of a module, as in `\'./' ++ m.text ++

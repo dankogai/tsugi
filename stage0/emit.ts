@@ -3776,8 +3776,35 @@ export function emit(program: Program, info: Info): string {
   const runsMain = info.fns.has("main") && !program.lib &&
     !program.globals.some((g) => g.stmt);
   if (runsMain) fnRef("main", [], { line: 1, col: 1 });
+  // What a library built with `--js` gives JavaScript for `code`, a `t`: the
+  // type it is to WebAssembly, and how it is made.
+  const gives = (t: Type, code: string, pos: Pos): [string, string] => {
+    const name = typeHead(t)!.replace("core.", "");
+    if (name === "JSValue") {
+      return [" (result (ref null extern))", "(call $%rt.jsOut " + code + ")"];
+    }
+    if (name !== "Promise") {
+      const by = fnRef("core.jsFrom" + name, [], pos);
+      return [" (result (ref extern))", "(call " + by + " " + code + ")"];
+    }
+    const of = t.k === "adt" ? t.args[0] : t;
+    const made = of.k === "unit"
+      ? "(call " + fnRef("core.jsDone", [], pos) + " " + code + ")"
+      : "(call " + fnRef("core.jsPromised", [of], pos) + " " + code + " " +
+        fnValue(
+          "core.jsFrom" + typeHead(of)!.replace("core.", ""),
+          [],
+          pos,
+        ) + ")";
+    return [" (result (ref extern))", made];
+  };
+  // Whether a `t` is to JavaScript what it is to WebAssembly.
+  const direct = (t: Type) =>
+    t.k === "float" || t.k === "float32" || t.k === "int";
   // A library's functions, as JavaScript calls them: an integer of less than
-  // 64 bits is a number there, and has to be one of its type.
+  // 64 bits is a number there, and has to be one of its type. In a library
+  // built with `--js` the rest are values of the host's, as they are to the
+  // functions of a JavaScript module.
   const given = givenOut(program).map((f) => {
     const sig = info.fns.get(f.name)!;
     let head = '(func (export "' + f.name + '")';
@@ -3785,8 +3812,15 @@ export function emit(program: Program, info: Info): string {
     for (const [i, t] of sig.params.entries()) {
       const x = "(local.get $" + i + ")";
       const small = t.k === "sized" && t.bits < 64;
-      head += " (param $" + i + " " + (small ? "f64" : valType(t)) + ")";
-      if (small) {
+      const value = program.js === true && !direct(t) && t.k !== "sized";
+      head += " (param $" + i + " " +
+        (value ? "(ref null extern)" : small ? "f64" : valType(t)) + ")";
+      if (value) {
+        js = true;
+        const name = typeHead(t)!.replace("core.", "");
+        call += " (call " + fnRef("core.jsTo" + name, [], f.pos) +
+          " (call $%rt.jsValue " + x + "))";
+      } else if (small) {
         const [low, high] = intRange(t);
         const why = "`" + f.params[i].name + "` takes a whole number from " +
           low + " to " + high;
@@ -3801,6 +3835,11 @@ export function emit(program: Program, info: Info): string {
     call += ")";
     if (sig.ret.k === "sized" && sig.ret.bits < 64) {
       return "\n  " + head + " (result f64) (f64.convert_i64_s " + call + "))";
+    }
+    if (program.js === true && sig.ret.k !== "unit" && !direct(sig.ret)) {
+      js = true;
+      const [type, made] = gives(sig.ret, call, f.pos);
+      return "\n  " + head + type + " " + made + ")";
     }
     return "\n  " + head + result(sig.ret) + " " + call + ")";
   }).join("");
@@ -3927,7 +3966,7 @@ export function emit(program: Program, info: Info): string {
   // A program is run by a host, which writes into its memory. A library
   // that asks nothing of one has a memory if it writes there itself, and
   // is ready as soon as it is made; else the host is there before it begins.
-  const hosted = js || found.any("$%wasi.");
+  const hosted = found.of(before).some((f) => f.startsWith("  (import "));
   const remembers = hosted || !program.lib ||
     found.of(runtime).some((form) => /\.(?:load|store)/.test(form));
   const parts = [...found.of(before), ...elem, ...found.of(after)]

@@ -4572,6 +4572,53 @@ let narrow(t:ast.Type):Bool {
   }
 }
 
+let sized(t:ast.Type):Bool {
+  match t {
+    .sizedTy(_, _) => true,
+    _ => false,
+  }
+}
+
+// Whether a `t` is to JavaScript what it is to WebAssembly.
+let direct(t:ast.Type):Bool {
+  match t {
+    .floatTy => true,
+    .float32Ty => true,
+    .intTy => true,
+    _ => false,
+  }
+}
+
+extend Emitter {
+  // What a library built with `--js` gives JavaScript for `code`, a `t`: the
+  // type it is to WebAssembly, and how it is made.
+  var .gives(t:ast.Type, code:Bytes, pos:ast.Pos):Bytes {
+    let name = jsHead(t)
+    if name == 'JSValue' {
+      return ' (result (ref null extern)) (call $%rt.jsOut ' ++ code ++ ')'
+    }
+    if name != 'Promise' {
+      let by = .fnRef('core.jsFrom' ++ name, [], pos)
+      return ' (result (ref extern)) (call ' ++ by ++ ' ' ++ code ++ ')'
+    }
+    let of = match t {
+      .adtTy(_, args, _) => args[0],
+      _ => t,
+    }
+    let nothing = match of {
+      .unitTy => true,
+      _ => false,
+    }
+    if nothing {
+      let by = .fnRef('core.jsDone', [], pos)
+      return ' (result (ref extern)) (call ' ++ by ++ ' ' ++ code ++ ')'
+    }
+    let by = .fnRef('core.jsPromised', [of], pos)
+    let make = .fnValue('core.jsFrom' ++ jsHead(of), [], pos)
+    ' (result (ref extern)) (call ' ++ by ++ ' ' ++ code ++ ' ' ++ make ++ ')'
+  }
+}
+
 // The WAT of the whole program, without the newline it ends with.
 export let emit(program:ast.Program, info:check.Info):Bytes {
   var em = Emitter { info: info }
@@ -4636,7 +4683,9 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
     em.fnRef('main', none, ast.Pos { line: 1, col: 1, file: '' })
   }
   // A library's functions, as JavaScript calls them: an integer of less than
-  // 64 bits is a number there, and has to be one of its type.
+  // 64 bits is a number there, and has to be one of its type. In a library
+  // built with `--js` the rest are values of the host's, as they are to the
+  // functions of a JavaScript module.
   var given = ''
   for f in program.givenOut() {
     let sig = ast.sure(info.fns[f.name])
@@ -4646,9 +4695,20 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
       let t = sig.params[i]
       let local = '$' ++ i.toText().bytes
       let x = '(local.get ' ++ local ++ ')'
-      head ++= ' (param ' ++ local ++ ' ' ++
-        (if narrow(t) { 'f64' } else { em.valType(t) }) ++ ')'
-      if narrow(t) {
+      let value = program.js && !direct(t) && !sized(t)
+      head ++= ' (param ' ++ local ++ ' ' ++ (if value {
+        '(ref null extern)'
+      } else if narrow(t) {
+        'f64'
+      } else {
+        em.valType(t)
+      }) ++ ')'
+      if value {
+        em.js = true
+        call ++= ' (call ' ++
+          em.fnRef('core.jsTo' ++ jsHead(t), none, f.pos) ++
+          ' (call $%rt.jsValue ' ++ x ++ '))'
+      } else if narrow(t) {
         let range = intRange(t)
         let low = range.0.toText().bytes
         let high = range.1.toText().bytes
@@ -4665,8 +4725,15 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
       }
     }
     call ++= ')'
+    let nothing = match sig.ret {
+      .unitTy => true,
+      _ => false,
+    }
     given ++= '\n  ' ++ head ++ (if narrow(sig.ret) {
       ' (result f64) (f64.convert_i64_s ' ++ call ++ '))'
+    } else if program.js && !nothing && !direct(sig.ret) {
+      em.js = true
+      em.gives(sig.ret, call, f.pos) ++ ')'
     } else {
       em.result(sig.ret) ++ ' ' ++ call ++ ')'
     })
@@ -4808,7 +4875,7 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
   // A program is run by a host, which writes into its memory. A library
   // that asks nothing of one has a memory if it writes there itself, and
   // is ready as soon as it is made; else the host is there before it begins.
-  let hosted = em.js || found.any('$%wasi.')
+  let hosted = found.of(before).some { $0.startsWith('  (import ') }
   let writes = found.of(prelude).some { remembers($0) }
   if program.lib && !hosted && !writes {
     parts = parts.filter { !$0.startsWith('  (memory ') }

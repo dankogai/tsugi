@@ -1605,6 +1605,10 @@ function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
     jsSettled: { params: [P], ret: V },
     jsWait: { params: [V], ret: P },
     jsReached: { params: [P], ret: BOOL },
+    // And of a library, whose functions JavaScript calls.
+    jsUnsigned: { params: [INT], ret: V },
+    jsFill: { params: [P, V], ret: UNIT },
+    jsGiven: { params: [P], ret: V },
   };
   for (const op of ["Add", "Sub", "Mul", "Div", "Rem", "And", "Or", "Xor"]) {
     out["js" + op] = { params: [J, J], ret: J };
@@ -2353,8 +2357,9 @@ function crosses(t: Type): boolean {
 const GIVEN = ["memory", "asyncCall", "_error", "_initialize", "_start"];
 
 // A function that a library gives JavaScript takes numbers and `Bool`s, and
-// gives one or nothing.
-function giving(f: FnDecl, sig: FnSig) {
+// gives one or nothing. In one built with `--js`, which has a JavaScript
+// file beside it, whatever crosses to a JavaScript module does here too.
+function giving(f: FnDecl, sig: FnSig, js: boolean) {
   const its = "an exported function of a library ";
   if (GIVEN.includes(f.name)) {
     fail(f.pos, its + "is not called `" + f.name + "`: the module has its own");
@@ -2362,18 +2367,37 @@ function giving(f: FnDecl, sig: FnSig) {
   if (f.tparams.length > 0) {
     fail(f.pos, its + "has no type parameters");
   }
-  const plain = (t: Type) => crosses(t) && t.k !== "adt" && !isBytes(t);
+  const plain = (t: Type) =>
+    crosses(t) && (js || (t.k !== "adt" && !isBytes(t)));
+  const what = js
+    ? "a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt` or a `JSValue`"
+    : "a number or a `Bool`";
+  const ret = sig.ret;
+  const given = ret.k === "adt" && ret.name === "core.Promise"
+    ? ret.args[0]
+    : ret;
+  // What `--js` would let through is told so.
+  const more = (may: boolean) => !js && may ? "; with `--js` it may" : "";
   for (const [i, t] of sig.params.entries()) {
     const p = f.params[i];
     if (p.variadic) fail(p.pos, its + "has no variadic parameter");
     if (p.mut) fail(p.pos, its + "has no `var` parameter");
     if (plain(t)) continue;
-    fail(p.ty.pos, its + "takes a number or a `Bool`, not " + showType(t));
+    fail(
+      p.ty.pos,
+      its + "takes " + what + ", not " + showType(t) +
+        more(crosses(t)),
+    );
   }
-  if (sig.ret.k === "unit" || plain(sig.ret)) return;
+  if (ret.k === "unit" || plain(ret)) return;
+  if (js && (given.k === "unit" || plain(given))) return;
   fail(
     f.ret?.pos ?? f.pos,
-    its + "gives a number, a `Bool` or nothing, not " + showType(sig.ret),
+    its + "gives " +
+      (js
+        ? what + ", a `Promise` of one or of nothing, or nothing"
+        : "a number, a `Bool` or nothing") +
+      ", not " + showType(ret) + more(given.k === "unit" || crosses(given)),
   );
 }
 
@@ -2791,7 +2815,9 @@ export function check(program: Program): Info {
       names: f.params.map((p) => p.name),
     });
     if (f.js !== undefined) crossing(f, info.fns.get(f.name)!);
-    if (given.has(f)) giving(f, info.fns.get(f.name)!);
+    if (given.has(f)) {
+      giving(f, info.fns.get(f.name)!, program.js === true);
+    }
     selfType = undefined;
   }
   // Impls. Each method is an ordinary function under a name of its own,

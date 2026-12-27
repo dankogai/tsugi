@@ -1,0 +1,4 @@
+// Names in other scripts, and strings written as strings.
+export let 挨拶(名前:Text):Text { `${名前}さん、こんにちは` }
+export let 🍣(🍺:F64):F64 { 🍺 * 2.0 }
+export let new(class:Text, ok:Bool):Text { ok ? class : "いいえ" }

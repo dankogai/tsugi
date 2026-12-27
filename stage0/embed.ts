@@ -1,7 +1,8 @@
 // Writes the three files of ../compiler that hold text the compiler carries
 // inside itself, as tsugi literals, line for line:
 //
-//   runtime.tsugi  the runtime prelude, the WAT of runtime.ts
+//   runtime.tsugi  the runtime prelude, the WAT of runtime.ts, and the
+//                  JavaScript of glue.ts, from ../host
 //   corelib.tsugi  the sources of core.tsugi, bigint.tsugi,
 //                  bigint_js.tsugi, promise.tsugi, promise_js.tsugi and
 //                  value_js.tsugi, and of ../compiler/core, the more of
@@ -11,6 +12,7 @@
 // Run it with `deno task embed` after changing runtime.ts, one of those
 // files or a file of the eval library.
 
+import { glueText } from "./glue.ts";
 import {
   RUNTIME_FUNCS,
   RUNTIME_JS_FUNCS,
@@ -69,7 +71,9 @@ export function runtimeTsugi(): string {
     "\n" + lines("runFuncs", RUNTIME_RUN_FUNCS) + "\n" +
     lines("libFuncs", RUNTIME_LIB_FUNCS) + "\n" +
     lines("jsImports", RUNTIME_JS_IMPORTS) + "\n" +
-    lines("jsFuncs", RUNTIME_JS_FUNCS);
+    lines("jsFuncs", RUNTIME_JS_FUNCS) + "\n" +
+    "// The parts of the JavaScript beside a library: see stage0/glue.ts.\n" +
+    lines("glue", glueText());
 }
 
 export function corelibTsugi(): string {

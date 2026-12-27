@@ -15,7 +15,9 @@
 #      with `js`, which use the functions of JavaScript modules and are
 #      built no other way;
 #      and there the tests whose names begin with `lib`, which are built
-#      with `--lib`, are called by the JavaScript beside each;
+#      with `--lib`, are called by the JavaScript beside each, and those
+#      that begin with `libjs`, built with `--js` too, by way of the file
+#      that is made beside the module;
 #   5. a program reads files by paths that begin with `..` and with `/`;
 #   6. each of the mistakes that stop a program says why and where;
 #      `bin/tsugi run` builds a program and runs it, with the environment,
@@ -254,10 +256,18 @@ for engine in deno node bun; do
     if ! mine "$at"; then continue; fi
     name=${source%.tsugi}
     status=0
-    tsugi build --lib "$source" "$name.wasm" 2>"$work/err" || status=$?
+    case $source in libjs*) flags="--lib --js" ;; *) flags=--lib ;; esac
+    if [ -f "$name.d.ts" ]; then mv "$name.d.ts" "$name.types"; fi
+    # shellcheck disable=SC2086
+    tsugi build $flags "$source" "$name.wasm" 2>"$work/err" || status=$?
     if [ -f "$name.err" ]; then
       if [ "$status" -eq 1 ] && cmp -s "$work/err" "$name.err"; then continue; fi
-      echo "FAIL $source: built with --lib, the error differs" >&2
+      echo "FAIL $source: built with $flags, the error differs" >&2
+      exit 1
+    fi
+    if [ -f "$name.types" ] && ! cmp -s "$name.d.ts" "$name.types"; then
+      echo "FAIL $source: the types beside it differ" >&2
+      diff "$name.types" "$name.d.ts" | head -20 >&2 || true
       exit 1
     fi
     # shellcheck disable=SC2086
@@ -411,6 +421,8 @@ says "2 usage: tsugi check [--js] [--lib] FILE.tsugi" \
 says "0 " "$root/bin/tsugi" check input.tsugi
 says "0 " "$root/bin/tsugi" check --js js_use.tsugi
 says "0 " "$root/bin/tsugi" check --lib lib_numbers.tsugi
+says "0 " "$root/bin/tsugi" check --lib --js \
+  "$root/examples/mandelbrot/mandelbrot.tsugi"
 says "1 $(cat err_method_none.err)" "$root/bin/tsugi" check err_method_none.tsugi
 # Without wasmtime, and with one that is too old.
 mkdir "$work/without" "$work/old"

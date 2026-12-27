@@ -59,11 +59,6 @@ export class Reached {
     return this.found.has(name);
   }
 
-  // Whether a name that begins so is reached.
-  any(prefix: string): boolean {
-    return [...this.found].some((name) => name.startsWith(prefix));
-  }
-
   // Those of `some` that are reached or have no name.
   of(some: string[]): string[] {
     return some.filter((form) => {

@@ -1,5 +1,6 @@
 // Calls a library as the test beside it does: for test.sh, which gives the
-// path of both without `.wasm` and `.js`, in Deno, Node and Bun.
+// path of both without `.wasm` and `.js`, in Deno, Node and Bun. One that is
+// built with `--js` too is the JavaScript file made beside it.
 import { readFileSync } from "node:fs";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -9,9 +10,11 @@ const path = process.argv[2];
 let said = "";
 const write = (bytes) => said += new TextDecoder().decode(bytes);
 const wasm = new Uint8Array(readFileSync(path + ".wasm"));
-const { test } = await import(pathToFileURL(path + ".js").href);
+const load = (end) => import(pathToFileURL(path + end).href);
+const both = /[\\/]libjs[^\\/]*$/.test(path);
+const { test } = await load(both ? ".call.js" : ".js");
 await test(
-  await library(wasm, memoryHost({ write })),
+  both ? await load(".js") : await library(wasm, memoryHost({ write })),
   (line) => said += line + "\n",
   wasm,
 );

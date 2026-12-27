@@ -14,9 +14,13 @@ host.
 | [node.js](node.js)           | the same on Node, and on Bun             |
 | [index.html](index.html)     | a page that builds a program and runs it |
 | [package.json](package.json) | what tells Node these files are modules  |
+| [library.js](library.js)     | what the file beside a library is made of |
 
 `tsugi.js` is plain JavaScript that asks nothing of where it runs;
-`deno.js` and `node.js` are command lines too.
+`deno.js` and `node.js` are command lines too. `library.js` is not run: the
+file that [`tsugi build --lib --js`](../documents/library.md) writes is cut out
+of it and of `tsugi.js`, and needs neither. After a change to one of the two,
+`deno task embed` in `stage0` puts it in the compiler.
 
 ## From the shell
 
@@ -98,6 +102,8 @@ const status = run(wasm, memoryHost({
   its functions by their names, ready to be called. A trap in one is an
   `Error` that says what was wrong, and the library can be called again.
   `host` is for a library that prints or reads: without it, one in memory.
+  One built with `--js` too is not for this, and is a `LoadError`: import the
+  `.js` file beside it.
 - `build(compiler, file, host, js)` gives the module the compiler makes
   of a source file, or undefined if it does not compile, with the reason
   sent to `host.error`. `buildAsync` is the same for a page.

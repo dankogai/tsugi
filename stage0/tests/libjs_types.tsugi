@@ -1,0 +1,24 @@
+// Each type that crosses to JavaScript and back.
+export let greet(name:Text):Text { Text('hello, ') ++ name }
+export let count(name:Text):I32 { I32(name.count) }
+export let turned(xs:Bytes):Bytes { xs.reversed() }
+export let square(x:BigInt):BigInt { x * x }
+export let not(b:Bool):Bool { !b }
+export let half(x:F64):F64 { x / 2.0 }
+export let single(x:F32):F32 { x / 2.0 }
+export let more(n:I64):I64 { n + 1 }
+export let most():U64 { U64::max }
+export let same(n:U64):U64 { n }
+export let next(n:U8):U8 { n + 1 }
+export let least():I32 { I32::min }
+export let any(x:JSValue):JSValue { x }
+export let kind(x:JSValue):Text { x.kind }
+export let at(i:I32):Text { [Text('a'), Text('b')][I64(i)] }
+// What is said in the console.
+export let hi(name:Text) { say(name) }
+export let part(name:Text) { eprint(name) }
+export let over() { exit(3) }
+// Words of JavaScript's, a letter and names of the file's own.
+export let delete(class:F64):F64 { class }
+export let exports(memory:F64):F64 { memory }
+export let call(x:F64, y:F64):F64 { x - y }

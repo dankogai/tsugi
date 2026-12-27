@@ -18,7 +18,8 @@
 // engine, whose BigInt is then the program's: `tsugi build --js FILE.tsugi`.
 // What is built so runs only where the host has that, as bin/tsugi-js
 // does, and not under a WASI runtime alone. With `--lib` it is a library,
-// whose exported functions JavaScript calls.
+// whose exported functions JavaScript calls; with both, a JavaScript file
+// and one of types are written beside it.
 
 use assemble
 use ast
@@ -26,6 +27,7 @@ use check
 use compile
 use dump
 use emit
+use glue
 use lexer
 use parser
 
@@ -56,14 +58,51 @@ let usage() {
   exit(2)
 }
 
+let cannotWrite(target:Bytes, why:Bytes) {
+  eprint(ast.shown(target ++ ': cannot write: ' ++ why), '\n')
+  exit(1)
+}
+
+let write(target:Bytes, data:Bytes) {
+  if let .err(why) = writeFile(target, data) {
+    cannotWrite(target, why.toText().bytes)
+  }
+}
+
+// A file's name without the directories it is in.
+let baseName(path:Bytes):Bytes {
+  var i = path.count
+  while i > 0 && path[i - 1].u8 != 47 { i -= 1 }
+  path.sliced(i, path.count)
+}
+
 let build(file:Bytes, target:Bytes, js:Bool, lib:Bool) {
   var program = compile.load(file, js, lib)
   let info = check.check(var program)
   let wat = emit.emit(program, info)
-  if let .err(why) = writeFile(target, assemble.assemble(wat)) {
-    eprint(ast.shown(target ++ ': cannot write: ' ++ why.toText().bytes), '\n')
-    exit(1)
+  if !js || !lib {
+    write(target, assemble.assemble(wat))
+    return
   }
+  let stem = if target.endsWith('.wasm') {
+    target.sliced(0, target.count - 5)
+  } else {
+    target
+  }
+  // A file that someone wrote is left as it is.
+  for beside in [stem ++ '.js', stem ++ '.d.ts'] {
+    match readFile(beside) {
+      .ok(there) => if !there.startsWith(glue.made) {
+        cannotWrite(beside, 'it is there, and was not made by this')
+      },
+      .err(_) => {}
+    }
+  }
+  let names = (baseName(file), baseName(stem))
+  let (script, types) = glue.glue(program, info, wat, names.0, names.1)
+  write(target, assemble.assemble(wat))
+  write(stem ++ '.js', script)
+  write(stem ++ '.d.ts', types)
 }
 
 let main() {

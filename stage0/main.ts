@@ -8,18 +8,21 @@
 //
 // With `--js` after the command the program is built for a JavaScript
 // engine, whose BigInt is then the program's: `tsugi0 build --js FILE.tsugi`.
-// With `--lib` it is a library, whose exported functions JavaScript calls.
+// With `--lib` it is a library, whose exported functions JavaScript calls;
+// with both, a JavaScript file and one of types are written beside it.
 // What is built with `--js` runs only where the host has that, as `tsugi0 run` and
 // ../host do, and not under a WASI runtime alone.
 
 import { CompileError } from "./ast.ts";
 import {
+  compileLibrary,
   compileToWasm,
   compileToWat,
   formatError,
   prettyWat,
   runAsync,
 } from "./compile.ts";
+import { MADE } from "./glue.ts";
 import { shellHost } from "../host/deno.js";
 
 const USAGE =
@@ -90,7 +93,29 @@ async function main(given: string[]): Promise<number> {
       );
     } else if (command === "build") {
       const target = out ?? file.replace(/(\.tsugi)?$/, ".wasm");
-      Deno.writeFileSync(target, compileToWasm(file, read, options));
+      if (!options.js || !options.lib) {
+        Deno.writeFileSync(target, compileToWasm(file, read, options));
+        return 0;
+      }
+      const stem = target.replace(/\.wasm$/, "");
+      const made = compileLibrary(
+        file,
+        read,
+        stem.slice(stem.lastIndexOf("/") + 1),
+        options,
+      );
+      // A file that someone wrote is left as it is.
+      for (const beside of [stem + ".js", stem + ".d.ts"]) {
+        const there = read(beside);
+        if (there === undefined || there.startsWith(MADE)) continue;
+        console.error(
+          beside + ": cannot write: it is there, and was not made by this",
+        );
+        return 1;
+      }
+      Deno.writeFileSync(target, made.wasm);
+      Deno.writeTextFileSync(stem + ".js", made.js);
+      Deno.writeTextFileSync(stem + ".d.ts", made.types);
     } else {
       return await runAsync(
         compileToWasm(file, read, options),

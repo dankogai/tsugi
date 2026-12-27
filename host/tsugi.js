@@ -364,8 +364,16 @@ export function jsValue(memory, about = {}) {
 // time has come. `count(n)` says that `n` more calls are sure to come, or
 // with less than 0 that as many have been made: the program is done when
 // there are none left. `memory` gives the program's memory, which text
-// crosses through. `fail(e)` ends the program with what a Promise of a
-// JavaScript module's was rejected with.
+// crosses through. `turn()` is what is running, which is asked when a
+// function is put off: its `call` takes the number back, and its `fail(e)`
+// ends it with what a Promise of a JavaScript module's was rejected with.
+// A program has one, and a library one for each call of it: library.js.
+/**
+ * @typedef {{
+ *   call: (id: bigint) => void,
+ *   fail: (e: unknown) => void,
+ * }} Turn
+ */
 /**
  * @typedef {{
  *   promise: Promise<void>,
@@ -380,12 +388,11 @@ export function jsValue(memory, about = {}) {
  */
 /**
  * @param {() => WebAssembly.Memory} memory
- * @param {(id: bigint) => void} call
+ * @param {() => Turn} turn
  * @param {(n: number) => void} count
- * @param {(e: unknown) => void} fail
  * @param {typeof fetch} ask
  */
-function jsPromise(memory, call, count, fail, ask) {
+export function jsPromise(memory, turn, count, ask) {
   /** @type {Uint8Array} */
   const none = new Uint8Array(0);
   /** @returns {Waited} */
@@ -414,8 +421,8 @@ function jsPromise(memory, call, count, fail, ask) {
     p.waiting = 0;
     p.resolve();
   };
-  const back = (/** @type {bigint} */ id) => {
-    call(id);
+  const back = (/** @type {Turn} */ whose, /** @type {bigint} */ id) => {
+    whose.call(id);
     count(-1);
   };
   // The parts of a URL, for `fetch`, and what `fetchText` hands over.
@@ -441,17 +448,20 @@ function jsPromise(memory, call, count, fail, ask) {
     make,
     resolve: settle,
     then: (/** @type {Waited} */ p, /** @type {bigint} */ id) => {
+      const whose = turn();
       if (p.settled) count(1);
       else p.waiting++;
-      p.promise.then(() => back(id));
+      p.promise.then(() => back(whose, id));
     },
     later: (id) => {
+      const whose = turn();
       count(1);
-      queueMicrotask(() => back(id));
+      queueMicrotask(() => back(whose, id));
     },
     after: (seconds, id) => {
+      const whose = turn();
       count(1);
-      setTimeout(() => back(id), seconds * 1000);
+      setTimeout(() => back(whose, id), seconds * 1000);
     },
     fetchPart: (at, n) => {
       parts.push(new Uint8Array(memory().buffer, at, n).slice());
@@ -499,12 +509,13 @@ function jsPromise(memory, call, count, fail, ask) {
     // to at once.
     adopt: (x) => {
       const p = make();
+      const whose = turn();
       count(1);
       Promise.resolve(real(x)).then((value) => {
         p.value = value;
         settle(p);
         count(-1);
-      }, fail);
+      }, (e) => whose.fail(e));
       return p;
     },
     value: (/** @type {Waited} */ p) => held(p.value),
@@ -525,6 +536,23 @@ function jsPromise(memory, call, count, fail, ask) {
       return p;
     },
     reached: (/** @type {Waited} */ p) => p.status < 0 ? 0 : 1,
+    // What a function of a library's gives where it gives a Promise: the
+    // engine's own, of the value that `fill` puts in `p`. What stops the
+    // function on the way there is what it is rejected with.
+    give: (/** @type {Waited} */ p) =>
+      new Promise((done, fail) => {
+        const whose = turn();
+        const before = whose.fail;
+        whose.fail = fail;
+        p.promise.then(() => {
+          whose.fail = before;
+          done(p.value);
+        });
+      }),
+    fill: (/** @type {Waited} */ p, x) => {
+      p.value = real(x);
+      settle(p);
+    },
   };
   return made;
 }
@@ -533,7 +561,7 @@ function jsPromise(memory, call, count, fail, ask) {
 // sleep, which a page's own thread may not, and looking at the clock
 // until then where it may not.
 /** @param {number} ms */
-function wait(ms) {
+export function wait(ms) {
   if (!(ms > 0)) return;
   try {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -611,28 +639,33 @@ function prepare(host) {
     host.error(encoder.encode("calls nest too deeply\n"));
     return 134;
   };
-  const promise = jsPromise(() => memory, (id) => {
-    if (over) return;
-    try {
-      enter(id);
-    } catch (e) {
-      if (exiting.length > 0 && e === exiting[0]) {
-        over = true;
-        status = exiting[0].status;
-        return;
+  /** @type {Turn} */
+  const turn = {
+    call: (id) => {
+      if (over) return;
+      try {
+        enter(id);
+      } catch (e) {
+        if (exiting.length > 0 && e === exiting[0]) {
+          over = true;
+          status = exiting[0].status;
+          return;
+        }
+        if (tooDeep(e)) {
+          over = true;
+          status = sayTooDeep();
+          return;
+        }
+        failed(e);
       }
-      if (tooDeep(e)) {
-        over = true;
-        status = sayTooDeep();
-        return;
-      }
-      failed(e);
-    }
-  }, (n) => {
+    },
+    fail: (e) => {
+      if (!over) failed(e);
+    },
+  };
+  const promise = jsPromise(() => memory, () => turn, (n) => {
     pending += n;
     settled();
-  }, (e) => {
-    if (!over) failed(e);
   }, host.fetch ?? ((url, how) => fetch(url, how)));
   const value = jsValue(() => memory, host.about);
   /** @type {Record<string, (...given: any[]) => number>} */
@@ -919,7 +952,8 @@ export function run(wasm, host) {
  * says of it, and the engine's own error is its `cause`. `host` is the
  * world the library sees, if it prints or reads: one in memory if none is
  * given. A library that imports nothing can do without this: what
- * `WebAssembly.instantiate` gives is ready.
+ * `WebAssembly.instantiate` gives is ready. One built with `--js` too has
+ * a JavaScript file of its own that does all this.
  * @param {Uint8Array | WebAssembly.Module} wasm
  * @param {Host} [host]
  */
@@ -928,8 +962,13 @@ export async function library(wasm, host = memoryHost()) {
   const module = wasm instanceof WebAssembly.Module
     ? wasm
     : await WebAssembly.compile(/** @type {BufferSource} */ (wasm));
-  const imports = await withModules(module, made.imports, host.load);
-  return made.open(await WebAssembly.instantiate(module, imports));
+  for (const { module: from } of WebAssembly.Module.imports(module)) {
+    if (from === "wasi_snapshot_preview1") continue;
+    throw new LoadError(
+      "a library built with `--js` is used by the `.js` file beside it",
+    );
+  }
+  return made.open(await WebAssembly.instantiate(module, made.imports));
 }
 
 // Why a program did not start: a JavaScript module it uses is not there,

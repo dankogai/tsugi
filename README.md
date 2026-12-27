@@ -48,6 +48,7 @@ bin/tsugi run hello.tsugi         # build it and run it
 bin/tsugi build hello.tsugi       # or write hello.wasm
 wasmtime run --dir . hello.wasm   # and run that
 bin/tsugi build --lib lib.tsugi   # write a library that JavaScript calls
+bin/tsugi build --lib --js lib.tsugi   # and the lib.js to import it by
 bin/tsugi check hello.tsugi       # only say what is wrong with it
 sh bootstrap/test.sh              # build the compiler with itself and test it
 bin/tsugi help                    # every command
@@ -181,7 +182,7 @@ lists](modules/linkedlist.md).
 | [examples](examples/)    | whole programs                                         |
 | [modules](modules/README.md) | modules to `use`: `CSV`, `SemanticVersion`, `Rational`, `BigFloat` and primes |
 | [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own, vectors against numbers one at a time, and general tasks against C, Swift, Go, Rust, JavaScript, Python, Ruby and Perl |
-| `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu, on eight machines, for each push and pull request that changes `bootstrap/tsugi.wasm`, `bootstrap/test.sh`, `bin/tsugi` or `modules/`, and `stage0.yml` stage0's tests, on eight machines, for each that changes `stage0/` or `compiler/core/`; `documents.yml` runs `documents/check.mjs` for each that changes a page or what builds its examples; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
+| `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu, on eight machines, for each push and pull request that changes `bootstrap/tsugi.wasm`, `bootstrap/test.sh`, `bin/tsugi` or `modules/`, and `stage0.yml` stage0's tests, on eight machines, for each that changes `stage0/`, `compiler/core/` or the JavaScript in `host/`; `documents.yml` runs `documents/check.mjs` for each that changes a page or what builds its examples; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
 
 ## Past and future
 

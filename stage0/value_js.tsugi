@@ -124,6 +124,20 @@ extend JSWorld {
 // A Float64 goes as it is, a number, an Int64 as a BigInt and a BigInt
 // as the BigInt it is.
 let jsFromText(x:Text):JSValue { jsString(x._bytes) }
+let jsFromBytes(x:Bytes):JSValue { jsBytes(x) }
+let jsFromBool(x:Bool):JSValue { jsBool(x) }
+let jsFromBigInt(x:BigInt):JSValue { jsOfBig(x) }
+let jsFromJSValue(x:JSValue):JSValue { x }
+let jsFromFloat64(x:F64):JSValue { jsNumber(x) }
+let jsFromFloat32(x:F32):JSValue { jsNumber(F64(x)) }
+let jsFromInt64(x:I64):JSValue { jsOfBig(BigInt(x)) }
+let jsFromUInt64(x:U64):JSValue { jsUnsigned(x.i64) }
+let jsFromInt32(x:I32):JSValue { jsNumber(F64(x)) }
+let jsFromInt16(x:I16):JSValue { jsNumber(F64(x)) }
+let jsFromInt8(x:I8):JSValue { jsNumber(F64(x)) }
+let jsFromUInt32(x:U32):JSValue { jsNumber(F64(x)) }
+let jsFromUInt16(x:U16):JSValue { jsNumber(F64(x)) }
+let jsFromUInt8(x:U8):JSValue { jsNumber(F64(x)) }
 
 // And what comes back: the value, if it is what the type says, a number
 // for a Float64 or an integer of 32 bits or fewer, a BigInt for an Int64,
@@ -158,4 +172,18 @@ let jsAwait<T>(given:JSValue, take:(JSValue):T):Promise<T> {
     p.resolve(take(jsSettled(waited)))
   })
   p
+}
+
+// The other way round, for a library: the engine's Promise of what `p`
+// comes to, as `make` has JavaScript see it, and of nothing. That is what
+// a function that gives a `Promise<T>` gives JavaScript.
+let jsPromised<T>(p:Promise<T>, make:(T):JSValue):JSValue {
+  let out = jsPromise()
+  p.await { jsFill(out, make($0)) }
+  jsGiven(out)
+}
+let jsDone(p:Promise<()>):JSValue {
+  let out = jsPromise()
+  p.await { _ in jsResolve(out) }
+  jsGiven(out)
 }

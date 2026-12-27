@@ -3248,7 +3248,8 @@ bin/tsugi --version                        # tsugi 0.6.8 (118e367)
 
 `run`, `build`, `check` and `wat` take `--js` before the file, for a
 [JavaScript engine](JavaScript.md). `build`, `check` and `wat` take `--lib`, for
-a [library](library.md) whose exported functions JavaScript calls. `check`
+a [library](library.md) whose exported functions JavaScript calls, and with
+both `build` writes a `.js` and a `.d.ts` file beside the module. `check`
 prints nothing of a program that would compile, and its status is 0; it is 1 of
 one that would not.
 

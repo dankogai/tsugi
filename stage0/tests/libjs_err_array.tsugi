@@ -1,0 +1,1 @@
+export let f(xs:[F64]):F64 { xs[0] }

@@ -1,0 +1,296 @@
+// The JavaScript file that `build --lib --js` writes beside a library, and
+// the `.d.ts` file that says its types.
+//
+// The first is made of parts of host/library.js and host/tsugi.js, each with
+// the names of the others it needs, and of a few lines of the library's own.
+// stage0/glue.ts takes those files apart, and `runtime.glue` has what it
+// makes: before each part a line with its name and what it needs.
+
+use ast
+use check
+use runtime
+
+struct Part { .name:Bytes, .needs:[Bytes], .text:Bytes }
+
+// The lines of `text`, without the one after the last newline if it is
+// empty.
+let lines(text:Bytes):[Bytes] {
+  var out:[Bytes] = []
+  var i = 0
+  while i < text.count {
+    var end = i
+    while end < text.count && text[end].u8 != 10 { end += 1 }
+    out.push(text.sliced(i, end))
+    i = end + 1
+  }
+  out
+}
+
+let words(line:Bytes):[Bytes] {
+  var out:[Bytes] = []
+  var from = 0
+  for i in 0 ... line.count {
+    if i < line.count && line[i].u8 != 32 { continue }
+    if i > from { out.push(line.sliced(from, i)) }
+    from = i + 1
+  }
+  out
+}
+
+let allParts():[Part] {
+  var out:[Part] = []
+  for line in lines(runtime.glue) {
+    if line.startsWith('//= ') {
+      var names = words(line.sliced(4, line.count))
+      let name = names.shift()
+      out.push(Part { name: name, needs: names, text: '' })
+    } else {
+      let last = out.count - 1
+      out[last].text ++= line ++ '\n'
+    }
+  }
+  out
+}
+
+// Those of `all` that the parts named `from` need, and they.
+let reached(all:[Part], from:[Bytes]):[Part] {
+  var by:[Bytes:Part] = [:]
+  for part in all { by[part.name] = part }
+  var found:[Bytes:Bool] = [:]
+  var ahead = from
+  while !ahead.isEmpty {
+    let name = ahead.pop()
+    if found.has(name) { continue }
+    if let part = by[name] {
+      found[name] = true
+      ahead ++= part.needs
+    }
+  }
+  all.filter { found.has($0.name) }
+}
+
+// How a file that this makes begins.
+export let made = '// Made by `tsugi build --lib --js` of '
+
+// The words that JavaScript keeps for itself.
+let reserved = [
+  'arguments', 'await', 'break', 'case', 'catch', 'class', 'const',
+  'continue', 'debugger', 'default', 'delete', 'do', 'else', 'enum', 'eval',
+  'export', 'extends', 'false', 'finally', 'for', 'function', 'if',
+  'implements', 'import', 'in', 'instanceof', 'interface', 'let', 'new',
+  'null', 'package', 'private', 'protected', 'public', 'return', 'static',
+  'super', 'switch', 'this', 'throw', 'true', 'try', 'typeof', 'undefined',
+  'var', 'void', 'while', 'with', 'yield',
+]
+
+// Whether `b` is a letter of ASCII, a digit or `_`.
+let wordy(b:Byte):Bool {
+  let c = b.u8
+  c >= 97 && c <= 122 || c >= 65 && c <= 90 || c >= 48 && c <= 57 || c == 95
+}
+
+let plain(name:Bytes):Bool { name.every { wordy($0) } }
+
+// What TypeScript calls the type `t`, which crosses.
+let typeScript(t:ast.Type):Bytes {
+  match t {
+    .adtTy(name, args, _) => if name == 'core.Promise' {
+      'Promise<' ++ typeScript(args[0]) ++ '>'
+    } else if name == 'core.Text' {
+      'string'
+    } else if name == 'core.BigInt' {
+      'bigint'
+    } else {
+      'unknown'
+    },
+    .arrayTy => 'Uint8Array',
+    .unitTy => 'void',
+    .boolTy => 'boolean',
+    .intTy => 'bigint',
+    .sizedTy(bits, _) => if bits == 64 { 'bigint' } else { 'number' },
+    _ => 'number',
+  }
+}
+
+// How what a module imports from one place is made, or '' if the place is a
+// JavaScript module.
+let how(place:Bytes):Bytes {
+  match place {
+    'bigint' => 'jsBigInt(memory)',
+    'value' => 'jsValue(memory)',
+    'promise' =>
+      'jsPromise(memory, () => now, count, (url, how) => fetch(url, how))',
+    'wasi_snapshot_preview1' => 'wasi',
+    _ => '',
+  }
+}
+
+// The two names of an import, `(import "place" "name"`, as they are written
+// there.
+let imported(line:Bytes):(Bytes, Bytes) {
+  var found:[Bytes] = []
+  var i = 10
+  while found.count < 2 {
+    i += 1
+    let from = i
+    while line[i].u8 != 34 {
+      if line[i].u8 == 92 { i += 1 }
+      i += 1
+    }
+    found.push(line.sliced(from, i))
+    i += 2
+  }
+  (found[0], found[1])
+}
+
+// `name`, a file's, as a part of a URL.
+let address(name:Bytes):Bytes {
+  let digits = '0123456789ABCDEF'
+  var out = ''
+  for b in name {
+    let c = I64(b.u8)
+    if wordy(b) || c == 45 || c == 46 || c == 126 {
+      out.push(b)
+    } else {
+      out ++= '%'
+      out.push(digits[c / 16])
+      out.push(digits[c % 16])
+    }
+  }
+  out
+}
+
+// The type of a function in the `.d.ts` file. A parameter whose name may be
+// none there is told of in a comment.
+let typed(f:ast.FnDecl, sig:check.FnSig, name:Bytes, direct:Bool):Bytes {
+  var above = ''
+  var given:[Bytes] = []
+  for i in 0 ..< sig.params.count {
+    let its = f.params[i].name
+    let mine = '$' ++ i.toText().bytes
+    let fits = plain(its) && !reserved.includes(its)
+    if !fits { above ++= '/** @param ' ++ mine ++ ' ' ++ its ++ ' */\n' }
+    given.push((if fits { its } else { mine }) ++ ': ' ++
+      typeScript(sig.params[i]))
+  }
+  above ++ (if direct { 'export' } else { 'declare' }) ++ ' function ' ++
+    name ++ '(' ++ given.joined(separator: ', ') ++ '): ' ++
+    typeScript(sig.ret) ++ ';\n'
+}
+
+// What is written beside the module `wat` of a library of `program`, the
+// JavaScript and the types: `file` is the name of the source file and
+// `stem` that of the module without its `.wasm`, both without the
+// directories they are in.
+export let glue(
+  program:ast.Program,
+  info:check.Info,
+  wat:Bytes,
+  file:Bytes,
+  stem:Bytes,
+):(Bytes, Bytes) {
+  let head = made ++ file ++ '.\n'
+  var asked:[Bytes] = []
+  var places:[Bytes] = []
+  // Whether a function can be stopped, by a mistake or by what it calls;
+  // whether one puts a function off, and the top of a file does.
+  var stops = false
+  var waits = false
+  var top = false
+  var begins = false
+  for line in lines(wat) {
+    if line.startsWith('  (import "') {
+      let (place, name) = imported(line)
+      asked.push(place ++ '.' ++ name)
+      if !places.includes(place) { places.push(place) }
+      stops = true
+    } else if line.startsWith('  (global $%rt.error (export "_error")') {
+      stops = true
+    } else if line.startsWith('  (func (export "asyncCall")') {
+      waits = true
+    } else if line.startsWith('  (func (export "_initialize")') {
+      begins = true
+    } else if line.startsWith('  (global $core.asyncTopBusy ') {
+      top = true
+    }
+  }
+  let tops = waits && top
+
+  var from = asked ++ ['open']
+  if waits {
+    from ++= ['enter', 'now']
+  } else if stops {
+    from.push('call')
+  }
+  if places.includes('promise') { from ++= ['count', 'now'] }
+  if tops { from.push('start') }
+  var uses = ''
+  var imports = ''
+  var n = 0
+  for place in places {
+    let its = how(place)
+    if its != '' {
+      imports ++= '  ' ++ place ++ ': ' ++ its ++ ',\n'
+      if place != 'wasi_snapshot_preview1' { from.push('memory') }
+    } else {
+      let mine = '$m' ++ n.toText().bytes
+      uses ++= 'import * as ' ++ mine ++ ' from "' ++ place ++ '";\n'
+      imports ++= '  "' ++ place ++ '": ' ++ mine ++ ',\n'
+      n += 1
+    }
+  }
+  var js = head ++ '// It opens ' ++ stem ++
+    '.wasm, beside it, and gives out its functions.\n' ++
+    '// @ts-self-types="./' ++ address(stem ++ '.d.ts') ++ '"\n'
+  if uses != '' { js ++= '\n' ++ uses }
+  for part in reached(allParts(), from) {
+    // A blank line above what is at the left edge, but for a brace.
+    if part.name.every({ wordy($0) || $0.u8 == 40 }) { js ++= '\n' }
+    js ++= part.text
+  }
+  js ++= '\nawait open(new URL("./' ++ address(stem ++ '.wasm') ++
+    '", import.meta.url), {' ++ (if imports == '' { '' } else { '\n' }) ++
+    imports ++ '});\n'
+  if tops {
+    js ++= 'await start();\n'
+  } else if begins && waits {
+    js ++= 'enter(begin(), exports._initialize);\n'
+  } else if begins {
+    js ++= 'call(exports._initialize);\n'
+  }
+  js ++= '\n'
+
+  var types = head ++ '// The types of what ' ++ stem ++ '.js gives out.\n\n'
+  var names = ''
+  var at = 0
+  for f in program.givenOut() {
+    let sig = ast.sure(info.fns[f.name])
+    let easy = plain(f.name)
+    let mine = '$' ++ (if easy { f.name } else { at.toText().bytes })
+    var given:[Bytes] = []
+    for i in 0 ..< sig.params.count { given.push('$' ++ i.toText().bytes) }
+    let real = 'exports' ++
+      (if easy { '.' ++ f.name } else { '["' ++ f.name ++ '"]' })
+    let later = match sig.ret {
+      .adtTy(name, _, _) => name == 'core.Promise',
+      _ => false,
+    }
+    js ++= 'const ' ++ mine ++ ' = '
+    if stops {
+      js ++= (if later { 'async ' } else { '' }) ++ '(' ++
+        given.joined(separator: ', ') ++ ') => ' ++
+        (if waits { 'enter(begin(), ' } else { 'call(' }) ++
+        ([real] ++ given).joined(separator: ', ') ++ ');\n'
+    } else {
+      js ++= real ++ ';\n'
+    }
+    let as_ = if easy { f.name } else { '"' ++ f.name ++ '"' }
+    names ++= '  ' ++ mine ++ ' as ' ++ as_ ++ ',\n'
+    let direct = easy && !reserved.includes(f.name)
+    types ++= typed(f, sig, if direct { f.name } else { mine }, direct)
+    if !direct { types ++= 'export { ' ++ mine ++ ' as ' ++ as_ ++ ' };\n' }
+    at += 1
+  }
+  js ++= '\nexport {\n' ++ names ++ '};\n'
+  (js, types)
+}

@@ -1,0 +1,25 @@
+string ABC
+object 1,2,1,2
+number 1.5
+number 1.5
+boolean true
+bigint -5
+bigint 18446744073709551615
+number -6
+number -7
+number -8
+number 4294967295
+number 9
+number 255
+bigint 10
+object null
+undefined undefined
+number 1.5
+true 4
+fulfilled 10
+rejected libjs_async.tsugi line 23: index out of range
+fulfilled 20
+rejected libjs_async.tsugi line 23: index out of range
+Error: libjs_async.tsugi line 27: index out of range
+TypeError: JavaScript gave 5 where a Text was declared
+number 10

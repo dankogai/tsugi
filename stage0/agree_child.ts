@@ -1,10 +1,10 @@
 // Checks files one after another, in a process of its own: see
 // compiler_test.ts. On its standard input are the size of the compiler in
-// four bytes, the compiler, and then a line for each file, with ` --js` or
-// ` --lib` after it if that is how to build it. It answers each with a line: what is wrong,
-// as JSON writes it, or `""`.
+// four bytes, the compiler, and then a line for each file, with ` --js`,
+// ` --lib` or ` --lib --js` after it if that is how to build it. It answers
+// each with a line: what is wrong, as JSON writes it, or `""`.
 
-import { agree, agreeJs, agreeLib } from "./agree.ts";
+import { agree, agreeBoth, agreeJs, agreeLib } from "./agree.ts";
 
 const input = Deno.stdin.readable.getReader();
 let have = new Uint8Array(0);
@@ -39,10 +39,11 @@ while (true) {
     break;
   }
   const line = new TextDecoder().decode((await take(end + 1)).slice(0, end));
-  const file = line.replace(/ --(js|lib)$/, "");
+  const file = line.replace(/( --(js|lib))+$/, "");
   let said = "";
   try {
     if (file === line) agree(wasm, file);
+    else if (line.endsWith(" --lib --js")) agreeBoth(wasm, file);
     else if (line.endsWith(" --js")) agreeJs(wasm, file);
     else agreeLib(wasm, file);
   } catch (e) {

@@ -1083,6 +1083,10 @@ export const RUNTIME_JS_IMPORTS = "\n" +
     (func $%rt.jsWait (param (ref extern)) (result (ref extern))))
   (import "promise" "reached"
     (func $%rt.jsReached (param (ref extern)) (result i32)))
+  (import "promise" "give"
+    (func $%rt.jsGiven (param (ref extern)) (result (ref extern))))
+  (import "promise" "fill"
+    (func $%rt.jsFill (param (ref extern) (ref extern))))
   (import "value" "about" (func $%rt.jsAbout (param i64) (result (ref extern))))
   (import "value" "part" (func $%jv.part (param i32 i32)))
   (import "value" "string" (func $%jv.string (result (ref extern))))

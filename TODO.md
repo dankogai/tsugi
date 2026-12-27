@@ -122,34 +122,11 @@ golden tests there. What is left before stage0 can go:
 
 ## A library for JavaScript
 
-The rest of the plan for 0.7.0. `tsugi build --lib` makes
-[a library](documents/library.md) of functions of numbers and `Bool`s, an
-ordinary module with nothing of ours beside it. With `--js` it is to have more:
-
-```bash
-tsugi build --lib --js shapes.tsugi    # shapes.wasm and shapes.js
-```
-
-```js
-import { area, greet } from "./shapes.js";
-greet("Dan");
-```
-
-1. `shapes.js`, a module that a page, Deno, Node and Bun import as it is. It
-   loads the wasm, converts what crosses, and throws an `Error` with the message
-   of a trap. It holds only as much of [`host/tsugi.js`](host/tsugi.js) as the
-   library asks for.
-2. `Text`, `Bytes`, `BigInt`, `JSValue` and, from an `async` function,
-   `Promise<T>`: what crosses to
-   [a JavaScript module](documents/JavaScript.md#what-crosses), by the same
-   table, the other way round.
-3. A `.d.ts` file with the types, for TypeScript.
-4. An example with a page that uses one.
-
-Not in the first version: arrays, structs, optionals and closures.
-
-**To be decided:** whether `export let pi = 3.14`, a value, is given out. Not at
-first.
+- More that crosses from and to [a library](documents/library.md): an array, a
+  struct, an Optional, a closure and a `Result`.
+- `export let pi = 3.14`, a value, which is not given out: whether it should
+  be is to be decided.
+- Default values, which JavaScript does not see.
 
 ## Sys
 

@@ -1,1 +1,1 @@
-lib_err_async.tsugi:1:18: error: an exported function of a library gives a number, a `Bool` or nothing, not Promise<Int64>
+lib_err_async.tsugi:1:18: error: an exported function of a library gives a number, a `Bool` or nothing, not Promise<Int64>; with `--js` it may

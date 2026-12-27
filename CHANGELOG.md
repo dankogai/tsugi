@@ -13,6 +13,11 @@ that a program has to be changed too; this file will say how.
   those that the main file declares with `export let`, JavaScript calls. They
   take and give numbers and `Bool`s so far. See
   [library.md](documents/library.md).
+- `tsugi build --lib --js` writes `shapes.js` beside `shapes.wasm`, which a page,
+  Deno, Node and Bun import as it is, and `shapes.d.ts` with its types. A
+  `Text`, a `Bytes`, a `BigInt`, a `JSValue` and a `Promise` cross too, a
+  mistake is an `Error` with its message, and the library may use JavaScript
+  modules. `examples/mandelbrot` is one with a page.
 - `library` of the host, `host/tsugi.js`, makes one ready that prints, and tells
   what stops a function as an `Error`.
 

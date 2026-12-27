@@ -65,7 +65,7 @@ And six pages cut across the types:
 | [operators.md](operators.md) | every operator, its binding and its meaning    |
 | [Toplevel.md](Toplevel.md)   | the functions and values known by bare name    |
 | [JavaScript.md](JavaScript.md) | the functions of JavaScript modules, `JSValue`, and JavaScript evaluated in a `JSWorld` |
-| [library.md](library.md)     | `--lib`: a library whose functions JavaScript calls |
+| [library.md](library.md)     | `--lib` and `--lib --js`: a library whose functions JavaScript calls |
 
 The modules in [`../modules`](../modules) are no part of the standard library.
 Each has a page beside it:

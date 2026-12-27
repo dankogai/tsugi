@@ -1056,6 +1056,10 @@ lt (ref extern))))
     (func $%rt.jsWait (param (ref extern)) (result (ref extern))))
   (import "promise" "reached"
     (func $%rt.jsReached (param (ref extern)) (result i32)))
+  (import "promise" "give"
+    (func $%rt.jsGiven (param (ref extern)) (result (ref extern))))
+  (import "promise" "fill"
+    (func $%rt.jsFill (param (ref extern) (ref extern))))
   (import "value" "about" (func $%rt.jsAbout (param i64) (result (ref extern)))\
 )
   (import "value" "part" (func $%jv.part (param i32 i32)))
@@ -1306,3 +1310,776 @@ export let jsFuncs = '''\
   ;; A BigInt is a value of the engine\'s already.
   (func $%rt.jsOfBig (param $x (ref extern)) (result (ref extern))
     (local.get $x))'''
+
+// The parts of the JavaScript beside a library: see stage0/glue.ts.
+export let glue = '''\
+//= bigint( bigint{ bigint) memory
+// The BigInt of this engine, for a program built to use it: what the
+// module `bigint` of its imports is. `memory` gives the program\'s memory,
+// which text crosses through.
+function jsBigInt(memory) {
+//= bigint%digits bigint( bigint{ bigint)
+  // The digits `text` made, for `textCopy`, and what `parsePart` gathers.
+  let digits = "";
+//= bigint%parsing bigint( bigint{ bigint)
+  let parsing = "";
+//= bigint%bytes bigint( bigint{ bigint) memory
+  const bytes = (at, n) =>
+    new Uint8Array(memory().buffer, at, n);
+//= bigint{ bigint( bigint)
+  // Every one takes and gives numbers: BigInts, and for a place in the
+  // memory, a size, a radix or a yes or no, plain ones.
+  const made = {
+//= bigint.fromI64 bigint( bigint{ bigint)
+    fromI64: (n) => n,
+//= bigint.toI64 bigint( bigint{ bigint)
+    toI64: (x) => BigInt.asIntN(64, x),
+//= bigint.toF64 bigint( bigint{ bigint)
+    toF64: (x) => Number(x),
+//= bigint.add bigint( bigint{ bigint)
+    add: (x, y) => x + y,
+//= bigint.sub bigint( bigint{ bigint)
+    sub: (x, y) => x - y,
+//= bigint.mul bigint( bigint{ bigint)
+    mul: (x, y) => x * y,
+//= bigint.div bigint( bigint{ bigint)
+    // Null for a division by zero, which the module makes a trap of.
+    div: (x, y) => y === 0n ? null : x / y,
+//= bigint.rem bigint( bigint{ bigint)
+    rem: (x, y) => y === 0n ? null : x % y,
+//= bigint.neg bigint( bigint{ bigint)
+    neg: (x) => -x,
+//= bigint.abs bigint( bigint{ bigint)
+    abs: (x) => x < 0n ? -x : x,
+//= bigint.equals bigint( bigint{ bigint)
+    equals: (x, y) => x === y ? 1 : 0,
+//= bigint.less bigint( bigint{ bigint)
+    less: (x, y) => x < y ? 1 : 0,
+//= bigint.sign bigint( bigint{ bigint)
+    sign: (x) => x < 0n ? -1n : x > 0n ? 1n : 0n,
+//= bigint.and bigint( bigint{ bigint)
+    and: (x, y) => x & y,
+//= bigint.or bigint( bigint{ bigint)
+    or: (x, y) => x | y,
+//= bigint.xor bigint( bigint{ bigint)
+    xor: (x, y) => x ^ y,
+//= bigint.not bigint( bigint{ bigint)
+    not: (x) => ~x,
+//= bigint.shiftLeft bigint( bigint{ bigint)
+    shiftLeft: (x, n) => x << n,
+//= bigint.shiftRight bigint( bigint{ bigint)
+    shiftRight: (x, n) => x >> n,
+//= bigint.pow bigint( bigint{ bigint)
+    pow: (x, n) => x ** n,
+//= bigint.powModulo bigint( bigint{ bigint)
+    // By squaring, a bit of the exponent at a time.
+    powModulo: (x, e, p) => {
+      let out = 1n % p;
+      const bits = e.toString(2);
+      for (let i = 0; i < bits.length; i++) {
+        out = out * out % p;
+        if (bits[i] === "1") out = out * x % p;
+      }
+      return out;
+    },
+//= bigint.bits bigint( bigint{ bigint)
+    bits: (x) => {
+      if (x === 0n) return 0n;
+      const hex = (x < 0n ? -x : x).toString(16);
+      return BigInt(hex.length * 4 - Math.clz32(parseInt(hex[0], 16)) + 28);
+    },
+//= bigint.hash bigint( bigint{ bigint)
+    // What tsugi\'s own BigInt hashes to: its sign, then its 32-bit limbs
+    // from the least.
+    hash: (x) => {
+      let h = x < 0n ? 1n : 0n;
+      const hex = (x < 0n ? -x : x).toString(16);
+      for (let end = x === 0n ? 0 : hex.length; end > 0; end -= 8) {
+        const limb = BigInt(parseInt(hex.slice(Math.max(0, end - 8), end), 16))\
+;
+        h = BigInt.asIntN(64, h * 1000003n + limb);
+      }
+      return h;
+    },
+//= bigint.text bigint( bigint{ bigint) bigint%digits
+    text: (x, radix) => {
+      digits = x.toString(radix);
+      return digits.length;
+    },
+//= bigint.textCopy bigint( bigint{ bigint) bigint%bytes bigint%digits
+    textCopy: (from, at, n) => {
+      const into = bytes(at, n);
+      for (let i = 0; i < n; i++) into[i] = digits.charCodeAt(from + i);
+    },
+//= bigint.parsePart bigint( bigint{ bigint) bigint%parsing
+    parsePart: (at, n) => {
+      parsing += String.fromCharCode(...bytes(at, n));
+    },
+//= bigint.parseEnd bigint( bigint{ bigint) bigint%parsing
+    parseEnd: () => {
+      const text = parsing;
+      parsing = "";
+      return BigInt(text);
+    },
+//= bigint) bigint( bigint{
+  };
+  return made;
+}
+//= NULL
+// What stands for JavaScript\'s null in a program: to WebAssembly null is
+// no value of the host\'s, so a `JSValue` that is null is this, and is
+// made null again on its way out.
+const NULL = Symbol("null");
+//= held NULL
+const held = (x) => x === null ? NULL : x;
+//= real NULL
+const real = (x) => x === NULL ? null : x;
+//= described
+// What a value is, for saying that it is not what was declared.
+function described(x) {
+  if (x === null) return "null";
+  if (typeof x === "string") return JSON.stringify(x);
+  if (typeof x === "bigint") return x + "n";
+  if (typeof x === "function") return "a function";
+  if (typeof x === "object") return "an object";
+  return String(x);
+}
+//= unfit described real
+function unfit(x, wanted) {
+  throw new TypeError(
+    "JavaScript gave " + described(real(x)) + " where " + wanted +
+      " was declared",
+  );
+}
+//= shown described
+// What a value is as text: what `String` makes of it, or what kind of
+// thing it is where that throws, as of `Object.create(null)`.
+function shown(x) {
+  try {
+    return String(x);
+  } catch {
+    return described(x);
+  }
+}
+//= FIRST
+// How a `JSWorld` keeps what its pieces declare, `let` and `const` too:
+// each piece is evaluated in the scope of the one before it, and leaves a
+// function that evaluates the next in its own. The first is made by an
+// `eval` of the global scope, so that a piece sees no name of this file.
+const FIRST = "(function(){return eval(arguments[0])})";
+//= NEXT
+const NEXT = "arguments[1](function(){return eval(arguments[0])});void 0;";
+//= DECLARES
+// What a piece that declares something has in it: one of these words, an
+// `eval` that may do it, or a `\\` that may spell one of them. A piece with
+// none is evaluated in the scope that is there, and leaves no other: an
+// engine looks a name up through all of them.
+const DECLARES = /\\b(?:var|let|const|using|function|class|eval)\\b|\\\\/;
+//= ABOUT
+// What `about` gives, by the number core asks with.
+const ABOUT = ([
+  "platform",
+  "arch",
+  "host",
+  "pid",
+  "cwd",
+  "cpus",
+]);
+//= value( value{ value) memory
+// The values of this engine, for a program that uses the functions of a
+// JavaScript module: what the module `value` of its imports is. `memory`
+// gives the program\'s memory, which text and bytes cross through, and
+// `about` what the host says of where the program runs.
+function jsValue(memory, about = {}) {
+//= value%parts value( value{ value)
+  // What `part` gathers, and the bytes that `copy` hands over.
+  let parts = [];
+//= value%handing value( value{ value)
+  let handing = new Uint8Array(0);
+//= value%gathered value( value{ value) value%parts
+  const gathered = () => {
+    const all = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+    let at = 0;
+    for (const part of parts) {
+      all.set(part, at);
+      at += part.length;
+    }
+    parts = [];
+    return all;
+  };
+//= value%hand value( value{ value) value%handing
+  const hand = (bytes) => {
+    handing = bytes;
+    return bytes.length;
+  };
+//= value%encoder value( value{ value)
+  const encoder = new TextEncoder();
+//= value%outcome value( value{ value)
+  // What `evaluate` or `call` came to, or what it threw, as text; and the
+  // values that the next `call` is given.
+  let outcome;
+//= value%given value( value{ value)
+  let given = [];
+//= value%attempt value( value{ value) value%outcome shown
+  const attempt = (work) => {
+    try {
+      outcome = work();
+      return 1;
+    } catch (e) {
+      outcome = shown(e);
+      return 0;
+    }
+  };
+//= value{ value( value)
+  const made = {
+//= value.part value( value{ value) value%parts memory
+    part: (at, n) => {
+      parts.push(new Uint8Array(memory().buffer, at, n).slice());
+    },
+//= value.string value( value{ value) value%gathered
+    // A byte order mark is a code point like any other.
+    string: () =>
+      new TextDecoder("utf-8", { ignoreBOM: true }).decode(gathered()),
+//= value.bytes value( value{ value) value%gathered
+    bytes: gathered,
+//= value.text value( value{ value) value%hand value%encoder unfit
+    text: (x) =>
+      typeof x === "string" ? hand(encoder.encode(x)) : unfit(x, "a Text"),
+//= value.data value( value{ value) value%hand unfit
+    data: (x) =>
+      x instanceof Uint8Array ? hand(x.slice()) : unfit(x, "a Bytes"),
+//= value.show value( value{ value) value%hand value%encoder shown real
+    show: (x) => hand(encoder.encode(shown(real(x)))),
+//= value.kind value( value{ value) value%hand value%encoder NULL
+    kind: (x) => hand(encoder.encode(x === NULL ? "null" : typeof x)),
+//= value.copy value( value{ value) memory value%handing
+    copy: (from, at, n) => {
+      new Uint8Array(memory().buffer, at, n).set(
+        handing.subarray(from, from + n),
+      );
+    },
+//= value.null value( value{ value) NULL
+    null: () => NULL,
+//= value.about value( value{ value) ABOUT NULL
+    // One thing the host says of where the program runs: a string, or a
+    // number as a BigInt; or null where it says nothing.
+    about: (which) => {
+      const x = about[ABOUT[Number(which)]];
+      return typeof x === "number" ? BigInt(x) : x ?? NULL;
+    },
+//= value.out value( value{ value) real
+    out: real,
+//= value.bool value( value{ value)
+    bool: (b) => b !== 0,
+//= value.truth value( value{ value) unfit
+    truth: (x) => typeof x === "boolean" ? (x ? 1 : 0) : unfit(x, "a Bool"),
+//= value.float value( value{ value) unfit
+    float: (x) => typeof x === "number" ? x : unfit(x, "a Float64"),
+//= value.int value( value{ value) unfit
+    int: (x) =>
+      typeof x === "bigint" ? BigInt.asIntN(64, x) : unfit(x, "an Int64"),
+//= value.whole value( value{ value) unfit
+    whole: (x, low, high) =>
+      typeof x === "number" && Number.isInteger(x) && x >= low && x <= high
+        ? BigInt(x)
+        : unfit(x, "an integer from " + low + " to " + high),
+//= value.big value( value{ value) unfit
+    big: (x) => typeof x === "bigint" ? x : unfit(x, "a BigInt"),
+//= value.unsigned value( value{ value)
+    unsigned: (n) => BigInt.asUintN(64, n),
+//= value.same value( value{ value)
+    same: (x, y) => Object.is(x, y) ? 1 : 0,
+//= value.number value( value{ value)
+    number: (x) => x,
+//= value.isBytes value( value{ value)
+    isBytes: (x) => x instanceof Uint8Array ? 1 : 0,
+//= value.world value( value{ value)
+    // What a `JSWorld` is: the scope its last piece left, if any has run.
+    world: () => ({ scope: undefined }),
+//= value.evaluate value( value{ value) value%attempt FIRST DECLARES NEXT
+    // A piece that throws leaves no scope: what it declared is gone.
+    evaluate: (world, source) =>
+      attempt(() => {
+        const scope = world.scope ?? (0, eval)(FIRST);
+        if (!DECLARES.test(source)) {
+          const value = scope(source);
+          world.scope = scope;
+          return value;
+        }
+        let left = scope;
+        const value = scope(NEXT + source, (next) => {
+          left = next;
+        });
+        world.scope = left;
+        return value;
+      }),
+//= value.give value( value{ value) value%given real
+    give: (x) => {
+      given.push(real(x));
+    },
+//= value.call value( value{ value) value%given value%attempt described real
+    call: (f) => {
+      const all = given;
+      given = [];
+      return attempt(() => {
+        if (typeof f !== "function") {
+          throw new TypeError(described(real(f)) + " is not a function");
+        }
+        return f(...all);
+      });
+    },
+//= value.outcome value( value{ value) value%outcome held
+    outcome: () => {
+      const x = outcome;
+      outcome = undefined;
+      return held(x);
+    },
+//= value) value( value{
+  };
+  return made;
+}
+//= promise( promise{ promise) memory count
+// What a program built with `--js` waits with: the module `promise` of its
+// imports. A Promise of the program\'s holds one of these, a Promise of the
+// engine\'s and what resolves it. A function of the program\'s that waits
+// goes by a number, which `call` takes back into the program when its
+// time has come. `count(n)` says that `n` more calls are sure to come, or
+// with less than 0 that as many have been made: the program is done when
+// there are none left. `memory` gives the program\'s memory, which text
+// crosses through. `turn()` is what is running, which is asked when a
+// function is put off: its `call` takes the number back, and its `fail(e)`
+// ends it with what a Promise of a JavaScript module\'s was rejected with.
+// A program has one, and a library one for each call of it: library.js.
+function jsPromise(memory, turn, count, ask) {
+//= promise%none promise( promise{ promise)
+  const none = new Uint8Array(0);
+//= promise%make promise( promise{ promise) promise%none
+  const make = () => {
+    let resolve = () => {};
+    const promise = new Promise((done) => {
+      resolve = () => done();
+    });
+    return {
+      promise,
+      resolve,
+      settled: false,
+      waiting: 0,
+      status: 0,
+      body: none,
+      error: none,
+      value: undefined,
+    };
+  };
+//= promise%settle promise( promise{ promise) count
+  // What waits for it is now sure to be called.
+  const settle = (p) => {
+    if (p.settled) return;
+    p.settled = true;
+    count(p.waiting);
+    p.waiting = 0;
+    p.resolve();
+  };
+//= promise%back promise( promise{ promise) count
+  const back = (whose, id) => {
+    whose.call(id);
+    count(-1);
+  };
+//= promise%parts promise( promise{ promise)
+  // The parts of a URL, for `fetch`, and what `fetchText` hands over.
+  let parts = [];
+//= promise%handing promise( promise{ promise) promise%none
+  let handing = none;
+//= promise%sent promise( promise{ promise) promise%parts
+  const sent = () => {
+    const all = new Uint8Array(parts.flatMap((part) => [...part]));
+    parts = [];
+    return all;
+  };
+//= promise%bytewise promise( promise{ promise)
+  // A method, and a header\'s name and value, are sent as the bytes they
+  // are: a UTF-16 unit for each.
+  const bytewise = (bytes) =>
+    Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+//= promise%asking promise( promise{ promise)
+  // What `fetchSet` has for the next `fetch`, and the name of the header
+  // whose value comes next.
+  let asking = {};
+//= promise%header promise( promise{ promise)
+  let header = "";
+//= promise{ promise( promise)
+  const made = {
+//= promise.make promise( promise{ promise) promise%make
+    make,
+//= promise.resolve promise( promise{ promise) promise%settle
+    resolve: settle,
+//= promise.then promise( promise{ promise) count promise%back
+    then: (p, id) => {
+      const whose = turn();
+      if (p.settled) count(1);
+      else p.waiting++;
+      p.promise.then(() => back(whose, id));
+    },
+//= promise.later promise( promise{ promise) count promise%back
+    later: (id) => {
+      const whose = turn();
+      count(1);
+      queueMicrotask(() => back(whose, id));
+    },
+//= promise.after promise( promise{ promise) count promise%back
+    after: (seconds, id) => {
+      const whose = turn();
+      count(1);
+      setTimeout(() => back(whose, id), seconds * 1000);
+    },
+//= promise.fetchPart promise( promise{ promise) promise%parts memory
+    fetchPart: (at, n) => {
+      parts.push(new Uint8Array(memory().buffer, at, n).slice());
+    },
+//= promise.fetchSet promise( promise{ promise) promise%sent promise%asking pro\
+mise%bytewise promise%header
+    fetchSet: (kind) => {
+      const given = sent();
+      if (kind === 1) asking.method = bytewise(given);
+      else if (kind === 2) header = bytewise(given);
+      else if (kind === 3) {
+        (asking.headers ??= []).push([header, bytewise(given)]);
+      } else asking.body = given;
+    },
+//= promise.fetch promise( promise{ promise) promise%sent promise%asking promis\
+e%make count promise%settle
+    fetch: () => {
+      const url = new TextDecoder().decode(sent());
+      const how = asking;
+      asking = {};
+      const p = make();
+      count(1);
+      // What cannot be asked at all is a Promise that is rejected, in
+      // every engine, as what is not answered is.
+      Promise.resolve().then(() => ask(url, how)).then(async (answer) => {
+        p.body = new Uint8Array(await answer.arrayBuffer());
+        p.status = answer.status;
+      }).catch((e) => {
+        p.status = -1;
+        p.error = new TextEncoder().encode(String(e?.message ?? e));
+      }).then(() => {
+        settle(p);
+        count(-1);
+      });
+      return p;
+    },
+//= promise.fetchStatus promise( promise{ promise)
+    fetchStatus: (p) => BigInt(p.status),
+//= promise.fetchText promise( promise{ promise) promise%handing
+    fetchText: (p, which) => {
+      handing = which === 0 ? p.body : p.error;
+      return handing.length;
+    },
+//= promise.fetchCopy promise( promise{ promise) memory promise%handing
+    fetchCopy: (from, at, n) => {
+      new Uint8Array(memory().buffer, at, n).set(
+        handing.subarray(from, from + n),
+      );
+    },
+//= promise.adopt promise( promise{ promise) promise%make count real promise%se\
+ttle
+    // What a function of a JavaScript module gave, where a Promise was
+    // declared: one of the engine\'s, or a value, which is what it comes
+    // to at once.
+    adopt: (x) => {
+      const p = make();
+      const whose = turn();
+      count(1);
+      Promise.resolve(real(x)).then((value) => {
+        p.value = value;
+        settle(p);
+        count(-1);
+      }, (e) => whose.fail(e));
+      return p;
+    },
+//= promise.value promise( promise{ promise) held
+    value: (p) => held(p.value),
+//= promise.wait promise( promise{ promise) promise%make count real shown promi\
+se%settle
+    // The same for a program that asks what became of it: one that is
+    // rejected comes to that, as text, and `reached` says which it was.
+    wait: (x) => {
+      const p = make();
+      count(1);
+      Promise.resolve(real(x)).then((value) => {
+        p.value = value;
+      }, (e) => {
+        p.status = -1;
+        p.value = shown(e);
+      }).then(() => {
+        settle(p);
+        count(-1);
+      });
+      return p;
+    },
+//= promise.reached promise( promise{ promise)
+    reached: (p) => p.status < 0 ? 0 : 1,
+//= promise.give promise( promise{ promise)
+    // What a function of a library\'s gives where it gives a Promise: the
+    // engine\'s own, of the value that `fill` puts in `p`. What stops the
+    // function on the way there is what it is rejected with.
+    give: (p) =>
+      new Promise((done, fail) => {
+        const whose = turn();
+        const before = whose.fail;
+        whose.fail = fail;
+        p.promise.then(() => {
+          whose.fail = before;
+          done(p.value);
+        });
+      }),
+//= promise.fill promise( promise{ promise) real promise%settle
+    fill: (p, x) => {
+      p.value = real(x);
+      settle(p);
+    },
+//= promise) promise( promise{
+  };
+  return made;
+}
+//= wait
+// Keeps the engine waiting for `ms` milliseconds: asleep where it may
+// sleep, which a page\'s own thread may not, and looking at the clock
+// until then where it may not.
+function wait(ms) {
+  if (!(ms > 0)) return;
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch (_) {
+    const until = performance.now() + ms;
+    while (performance.now() < until);
+  }
+}
+//= exports
+// What the module gives out.
+let exports = {};
+//= memory exports
+const memory = () => exports.memory;
+//= load
+// The module beside this file: Node reads a file by other means than
+// `fetch`, which a page and the others have for it.
+async function load(url) {
+  if (url.protocol === "file:") {
+    const { readFile } = await import("node:fs/promises");
+    return new Uint8Array(await readFile(url));
+  }
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(url + ": " + answer.status);
+  return await answer.arrayBuffer();
+}
+//= open load exports
+async function open(url, imports) {
+  const { instance } = await WebAssembly.instantiate(await load(url), imports);
+  exports = instance.exports;
+}
+//= why exports
+// What JavaScript is told of `e`, which stopped a function: what tsugi says
+// of a mistake is in the memory from 64 on, `_error` bytes of it.
+function why(e) {
+  const length = exports._error?.value ?? 0;
+  if (length === 0) return e;
+  const said = new Uint8Array(exports.memory.buffer, 64, length).slice();
+  exports._error.value = 0;
+  return new Error(new TextDecoder().decode(said), { cause: e });
+}
+//= call why
+function call(f, ...given) {
+  try {
+    return f(...given);
+  } catch (e) {
+    throw why(e);
+  }
+}
+//= begin enter exports
+// The same in a library that puts functions off, `asyncCall`. What a call
+// puts off is a part of it, and what goes wrong there is what the Promise
+// that the call gave is rejected with; or if it gave none, an error of the
+// engine\'s that nobody caught.
+function begin() {
+  const mine = {
+    call: (id) => {
+      try {
+        enter(mine, exports.asyncCall, id);
+      } catch (e) {
+        mine.fail(e);
+      }
+    },
+    fail: (e) => {
+      throw e;
+    },
+  };
+  return mine;
+}
+//= now begin
+let now = begin();
+//= enter now why
+function enter(mine, f, ...given) {
+  const before = now;
+  now = mine;
+  try {
+    return f(...given);
+  } catch (e) {
+    throw why(e);
+  } finally {
+    now = before;
+  }
+}
+//= pending
+// How many calls are sure to come, and who waits for there to be none.
+let pending = 0;
+//= idle
+let idle = () => {};
+//= count pending idle
+function count(n) {
+  pending += n;
+  if (pending === 0) idle();
+}
+//= start begin idle enter exports pending
+// Sets the variables at the top of the files, and waits for what they wait
+// for.
+function start() {
+  return new Promise((done, fail) => {
+    const mine = begin();
+    mine.fail = fail;
+    idle = done;
+    enter(mine, exports._initialize);
+    if (pending === 0) done();
+  });
+}
+//= printed
+// What the library prints goes to the console, a line at a time: what does
+// not end in one is a line too, once what is running has ended.
+const printed = [1, 2].map(() => ({ text: "", decoder: new TextDecoder() }));
+//= print printed
+function print(fd, bytes) {
+  const to = printed[fd - 1];
+  const say = (line) =>
+    fd === 1 ? console.log(line) : console.error(line);
+  const lines = (to.text + to.decoder.decode(bytes, { stream: true }))
+    .split("\\n");
+  const rest = lines.pop() ?? "";
+  if (lines.length > 0) say(lines.join("\\n"));
+  if (to.text === "" && rest !== "") {
+    queueMicrotask(() => {
+      if (to.text !== "") say(to.text);
+      to.text = "";
+    });
+  }
+  to.text = rest;
+}
+//= wasi_snapshot_preview1( wasi_snapshot_preview1)
+// The world of a library is what JavaScript hands it: there is no file, no
+// standard input and no command line. 8, 44 and 2 are WASI\'s numbers for
+// what is not open, not there and not allowed.
+const wasi = {
+//= wasi_snapshot_preview1.fd_write wasi_snapshot_preview1( wasi_snapshot_previ\
+ew1) exports print
+  fd_write: (fd, iovs, n, written) => {
+    if (fd !== 1 && fd !== 2) return 8;
+    const view = new DataView(exports.memory.buffer);
+    let total = 0;
+    for (let i = 0; i < n; i++) {
+      const at = view.getUint32(iovs + i * 8, true);
+      const length = view.getUint32(iovs + i * 8 + 4, true);
+      print(fd, new Uint8Array(exports.memory.buffer, at, length).slice());
+      total += length;
+    }
+    view.setUint32(written, total, true);
+    return 0;
+  },
+//= wasi_snapshot_preview1.fd_read wasi_snapshot_preview1( wasi_snapshot_previe\
+w1) exports
+  fd_read: (fd, _iovs, _n, read) => {
+    if (fd !== 0) return 8;
+    new DataView(exports.memory.buffer).setUint32(read, 0, true);
+    return 0;
+  },
+//= wasi_snapshot_preview1.fd_close wasi_snapshot_preview1( wasi_snapshot_previ\
+ew1)
+  fd_close: () => 8,
+//= wasi_snapshot_preview1.fd_fdstat_get wasi_snapshot_preview1( wasi_snapshot_\
+preview1) exports
+  fd_fdstat_get: (fd, into) => {
+    if (fd < 0 || fd > 2) return 8;
+    new Uint8Array(exports.memory.buffer, into, 24).fill(0);
+    return 0;
+  },
+//= wasi_snapshot_preview1.fd_prestat_get wasi_snapshot_preview1( wasi_snapshot\
+_preview1)
+  fd_prestat_get: () => 8,
+//= wasi_snapshot_preview1.fd_prestat_dir_name wasi_snapshot_preview1( wasi_sna\
+pshot_preview1)
+  fd_prestat_dir_name: () => 8,
+//= wasi_snapshot_preview1.path_open wasi_snapshot_preview1( wasi_snapshot_prev\
+iew1)
+  path_open: (_dir, _flags, _path, _length, how) => (how & 1) === 0 ? 44 : 2,
+//= wasi_snapshot_preview1.path_create_directory wasi_snapshot_preview1( wasi_s\
+napshot_preview1)
+  path_create_directory: () => 2,
+//= wasi_snapshot_preview1.proc_exit wasi_snapshot_preview1( wasi_snapshot_prev\
+iew1)
+  proc_exit: (status) => {
+    throw new Error("the library ended with the status " + status);
+  },
+//= wasi_snapshot_preview1.args_sizes_get wasi_snapshot_preview1( wasi_snapshot\
+_preview1) exports
+  args_sizes_get: (n, size) => {
+    const view = new DataView(exports.memory.buffer);
+    view.setUint32(n, 0, true);
+    view.setUint32(size, 0, true);
+    return 0;
+  },
+//= wasi_snapshot_preview1.args_get wasi_snapshot_preview1( wasi_snapshot_previ\
+ew1)
+  args_get: () => 0,
+//= wasi_snapshot_preview1.environ_sizes_get wasi_snapshot_preview1( wasi_snaps\
+hot_preview1) exports
+  environ_sizes_get: (n, size) => {
+    const view = new DataView(exports.memory.buffer);
+    view.setUint32(n, 0, true);
+    view.setUint32(size, 0, true);
+    return 0;
+  },
+//= wasi_snapshot_preview1.environ_get wasi_snapshot_preview1( wasi_snapshot_pr\
+eview1)
+  environ_get: () => 0,
+//= wasi_snapshot_preview1.random_get wasi_snapshot_preview1( wasi_snapshot_pre\
+view1) exports
+  random_get: (into, length) => {
+    crypto.getRandomValues(
+      new Uint8Array(exports.memory.buffer, into, length),
+    );
+    return 0;
+  },
+//= wasi_snapshot_preview1.clock_time_get wasi_snapshot_preview1( wasi_snapshot\
+_preview1) exports
+  // Clock 0 tells the time of day, and every other goes forward, both in
+  // nanoseconds.
+  clock_time_get: (id, _precision, into) => {
+    new DataView(exports.memory.buffer).setBigUint64(
+      into,
+      id === 0
+        ? BigInt(Date.now()) * 1000000n
+        : BigInt(Math.round(performance.now() * 1e6)),
+      true,
+    );
+    return 0;
+  },
+//= wasi_snapshot_preview1.poll_oneoff wasi_snapshot_preview1( wasi_snapshot_pr\
+eview1) exports wait
+  // One subscription, to a clock: its time is waited for.
+  poll_oneoff: (subscriptions, events, _n, happened) => {
+    const view = new DataView(exports.memory.buffer);
+    wait(Number(view.getBigUint64(subscriptions + 24, true)) / 1e6);
+    view.setBigUint64(events, view.getBigUint64(subscriptions, true), true);
+    view.setBigUint64(events + 8, 0n, true);
+    view.setUint32(happened, 1, true);
+    return 0;
+  },
+//= wasi_snapshot_preview1) wasi_snapshot_preview1(
+};
+'''

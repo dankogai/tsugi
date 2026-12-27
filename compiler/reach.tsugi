@@ -100,11 +100,6 @@ export let reached(all:[Bytes], from:Bytes, also:[Bytes:Bytes]):Reached {
 export extend Reached {
   let .has(name:Bytes):Bool { .found.has(name) }
 
-  // Whether a name that begins so is reached.
-  let .any(prefix:Bytes):Bool {
-    .found.keys().some { $0.startsWith(prefix) }
-  }
-
   // Those of `some` that are reached or have no name.
   let .of(some:[Bytes]):[Bytes] {
     some.filter {

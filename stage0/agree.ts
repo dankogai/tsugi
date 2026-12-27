@@ -5,7 +5,7 @@
 import { CompileError, type Program } from "./ast.ts";
 import { assemble } from "./assemble.ts";
 import { check } from "./check.ts";
-import { errno, formatError, load, run } from "./compile.ts";
+import { compileLibrary, errno, formatError, load, run } from "./compile.ts";
 import { dump, dumpInfo } from "./dump.ts";
 import { emit } from "./emit.ts";
 import { lex, type TokKind } from "./lexer.ts";
@@ -59,6 +59,7 @@ type Result = {
   err: string;
   status: number;
   file?: Uint8Array;
+  files: Map<string, Uint8Array>;
 };
 
 // Runs the compiled compiler with `args`, reading files from the repository.
@@ -66,12 +67,14 @@ export function tsugi(wasm: Uint8Array, args: string[]): Result {
   const out: Uint8Array[] = [];
   const err: Uint8Array[] = [];
   let file: Uint8Array | undefined = undefined;
+  const files = new Map<string, Uint8Array>();
   const status = run(wasm, {
     write: (bytes) => out.push(bytes.slice()),
     error: (bytes) => err.push(bytes.slice()),
     // Nothing is written to disk: the file is kept here.
-    writeFile: (_path, data) => {
+    writeFile: (path, data) => {
       file = data.slice();
+      files.set(path, file);
       return 0;
     },
     makeDirectory: () => 0,
@@ -87,7 +90,7 @@ export function tsugi(wasm: Uint8Array, args: string[]): Result {
   });
   const text = (chunks: Uint8Array[]) =>
     chunks.map((c) => new TextDecoder().decode(c)).join("");
-  return { out: text(out), err: text(err), status, file };
+  return { out: text(out), err: text(err), status, file, files };
 }
 
 // What stage0 makes of something, or the error it stops with.
@@ -202,4 +205,40 @@ export function agreeLib(wasm: Uint8Array, file: string) {
     return assemble(emit(program, check(program)));
   });
   builds(wasm, file, "--lib", want);
+}
+
+// And of what both write of it with `--lib --js`: the module, the JavaScript
+// beside it and the types.
+export function agreeBoth(wasm: Uint8Array, file: string) {
+  const want = made(file, () => compileLibrary(file, read, "out"));
+  const got = tsugi(wasm, ["build", "--lib", "--js", file, "out.wasm"]);
+  const name = file + ", built with --lib --js";
+  if (!("value" in want)) {
+    if (got.err === want.error && got.status === 1 && got.files.size === 0) {
+      return;
+    }
+    throw new Error(
+      name + ": stage0 says `" + want.error + "`, tsugi `" +
+        got.err + "`, with status " + got.status,
+    );
+  }
+  const { js, types } = want.value;
+  const text = new TextEncoder();
+  const all = {
+    "out.wasm": want.value.wasm,
+    "out.js": text.encode(js),
+    "out.d.ts": text.encode(types),
+  };
+  for (const [path, bytes] of Object.entries(all)) {
+    const its = got.files.get(path);
+    if (
+      its === undefined || its.length !== bytes.length ||
+      its.some((b, i) => b !== bytes[i])
+    ) {
+      throw new Error(
+        name + ": " + path + " differs, or is not written: `" +
+          got.err + "`",
+      );
+    }
+  }
 }

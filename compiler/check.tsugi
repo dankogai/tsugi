@@ -1298,6 +1298,10 @@ export let intrinsics:[Bytes:Intrinsic] = [
   'jsSettled': Intrinsic { params: [jsPromise], ret: jsValue },
   'jsWait': Intrinsic { params: [jsValue], ret: jsPromise },
   'jsReached': Intrinsic { params: [jsPromise], ret: .boolTy },
+  // And of a library, whose functions JavaScript calls.
+  'jsUnsigned': Intrinsic { params: [.intTy], ret: jsValue },
+  'jsFill': Intrinsic { params: [jsPromise, jsValue], ret: .unitTy },
+  'jsGiven': Intrinsic { params: [jsPromise], ret: jsValue },
   // And what the host says of where the program runs, for `Sys`.
   'jsAbout': Intrinsic { params: [.intTy], ret: jsValue },
 ]
@@ -2318,8 +2322,9 @@ let plain(t:ast.Type):Bool {
 }
 
 // A function that a library gives JavaScript takes numbers and `Bool`s, and
-// gives one or nothing.
-let giving(f:ast.FnDecl, sig:FnSig) {
+// gives one or nothing. In one built with `--js`, which has a JavaScript
+// file beside it, whatever crosses to a JavaScript module does here too.
+let giving(f:ast.FnDecl, sig:FnSig, js:Bool) {
   let its = 'an exported function of a library '
   if reserved.includes(f.name) {
     ast.fail(
@@ -2328,26 +2333,46 @@ let giving(f:ast.FnDecl, sig:FnSig) {
     )
   }
   if f.tparams.count > 0 { ast.fail(f.pos, its ++ 'has no type parameters') }
+  let what = if js {
+    'a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt` or a `JSValue`'
+  } else {
+    'a number or a `Bool`'
+  }
+  // What `--js` would let through is told so.
+  let more = { (may:Bool) in if !js && may { '; with `--js` it may' } else { '' } }
   for i in 0 ..< sig.params.count {
     let p = f.params[i]
     if p.variadic { ast.fail(p.pos, its ++ 'has no variadic parameter') }
     if p.mut { ast.fail(p.pos, its ++ 'has no `var` parameter') }
-    if plain(sig.params[i]) { continue }
+    let t = sig.params[i]
+    if plain(t) || js && crosses(t) { continue }
     ast.fail(
       typePos(p.ty),
-      its ++ 'takes a number or a `Bool`, not ' ++
-        ast.showType(sig.params[i]),
+      its ++ 'takes ' ++ what ++ ', not ' ++ ast.showType(t) ++
+        more(crosses(t)),
     )
   }
-  let nothing = match sig.ret {
-    .unitTy => true,
-    _ => false,
+  let given = match sig.ret {
+    .adtTy(name, args, _) =>
+      if name == 'core.Promise' { args[0] } else { sig.ret },
+    _ => sig.ret,
   }
-  if nothing || plain(sig.ret) { return }
+  let nothing = { (t:ast.Type) in
+    match t {
+      .unitTy => true,
+      _ => false,
+    }
+  }
+  if nothing(sig.ret) || plain(sig.ret) { return }
+  let may = nothing(given) || crosses(given)
+  if js && may { return }
   ast.fail(
     if let r = f.ret { typePos(r) } else { f.pos },
-    its ++ 'gives a number, a `Bool` or nothing, not ' ++
-      ast.showType(sig.ret),
+    its ++ 'gives ' ++ (if js {
+      what ++ ', a `Promise` of one or of nothing, or nothing'
+    } else {
+      'a number, a `Bool` or nothing'
+    }) ++ ', not ' ++ ast.showType(sig.ret) ++ more(may),
   )
 }
 
@@ -2491,7 +2516,7 @@ export let checkMore(
       if let sig = info.fns[f.name] { crossing(f, sig) }
     }
     if given.includes(f.name) {
-      if let sig = info.fns[f.name] { giving(f, sig) }
+      if let sig = info.fns[f.name] { giving(f, sig, program.js) }
     }
     selfType = nil
   }

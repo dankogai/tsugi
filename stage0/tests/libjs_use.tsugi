@@ -1,0 +1,11 @@
+// A library that uses a JavaScript module, and waits at its top.
+use { shout(x:Text):Text, slow(x:F64):Promise<F64> } from './libjs_use_from.js'
+
+let base = await slow(20.0)
+await sleep(0.001)
+var said = shout(Text('ready'))
+
+export let loud(x:Text):Text { shout(x) }
+export let ready():Text { said }
+export let sum(x:F64):F64 { x + base }
+export async let less(x:F64):F64 { await slow(x) - 1.0 }

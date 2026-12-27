@@ -2,17 +2,17 @@
 # golden tests. The tests are some twenty minutes of one machine's work, so
 # eight machines share them, each taking every eighth: see stage0/shard.ts.
 # It runs on Ubuntu for each push to main and each pull request that
-# changes a file in stage0/, or in compiler/core/, which is embedded with
-# core.tsugi, and when asked, from the Actions tab or by
-# `gh workflow run stage0.yml`, on Ubuntu unless asked for macOS or both.
+# changes a file in stage0/, or in compiler/core/ or a .js file of host/,
+# which are embedded with core.tsugi, and when asked, from the Actions tab or
+# by `gh workflow run stage0.yml`, on Ubuntu unless asked for macOS or both.
 name: stage0
 
 on:
   push:
     branches: [main]
-    paths: [stage0/**, compiler/core/**]
+    paths: [stage0/**, compiler/core/**, host/*.js]
   pull_request:
-    paths: [stage0/**, compiler/core/**]
+    paths: [stage0/**, compiler/core/**, host/*.js]
   workflow_dispatch:
     inputs:
       os:

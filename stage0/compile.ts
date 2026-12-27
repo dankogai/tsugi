@@ -14,6 +14,7 @@ import { sha256 } from "./sha256.ts";
 import { gatherTop } from "./awaits.ts";
 import { check } from "./check.ts";
 import { emit } from "./emit.ts";
+import { glue } from "./glue.ts";
 import { lex, type Tok } from "./lexer.ts";
 import { declarations, type Operators, parse } from "./parser.ts";
 
@@ -380,6 +381,22 @@ export function compileToWasm(
   options: Options = {},
 ): Uint8Array {
   return assemble(compileToWat(path, read, options));
+}
+
+// A library for JavaScript, built with both `--lib` and `--js`: the module,
+// the JavaScript that opens it and the types of what that gives out. `stem`
+// is the name of the module's file without its `.wasm`.
+export function compileLibrary(
+  path: string,
+  read: Read,
+  stem: string,
+  options: Options = {},
+): { wasm: Uint8Array; js: string; types: string } {
+  const program = load(path, read, { ...options, js: true, lib: true });
+  const info = check(program);
+  const wat = emit(program, info);
+  const file = path.slice(path.lastIndexOf("/") + 1);
+  return { wasm: assemble(wat), ...glue(program, info, wat, file, stem) };
 }
 
 // `file` is used for the few errors that belong to no particular place.

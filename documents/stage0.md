@@ -112,6 +112,7 @@ Some things differ by necessity:
   with `bigint.tsugi`, `bigint_js.tsugi` and the other files of core as
   more, and those of `compiler/core`, which only that compiler has:
   [`Sys`](Sys.md) and `typenameOf`.
+  The JavaScript for a library is in `runtime.tsugi` too.
   It writes `library.tsugi` as well, the sources of the
   [eval library](#the-eval-library), a literal each. A test checks that
   the three files are what `embed.ts` would write now.
@@ -829,6 +830,18 @@ A [library](library.md) is not run and has no standard error of its own, so
 message at offset 64 and its length in `_error`. The functions given out are
 made by the emitter around those of the program: an integer of less than 64 bits
 goes in and out as an `f64`, which `$%rt.given` holds to its type.
+
+With `--js` those functions take and give what
+[crosses](library.md#what-crosses-with---js) as an `externref`, and call
+`jsTo...` and `jsFrom...` of `value_js.tsugi` on it, so the conversions are in
+the module and what JavaScript there is has none. That JavaScript is written by
+**`glue.ts`**, and `glue.tsugi` in the compiler: `embed.ts` cuts
+[`host/tsugi.js` and `host/library.js`](../host/README.md) into their
+declarations, each with the names of those it needs, and the compiler writes the
+ones that the module's imports lead to, and after them the lines that open the
+module and give out its functions. Each call of a function has a turn of its
+own, which what it puts off belongs to: a trap in that rejects the Promise the
+call gave, and no other.
 
 To open a file, the runtime asks the host for the directories it has
 opened, descriptors 3 and up, with `fd_prestat_get` and

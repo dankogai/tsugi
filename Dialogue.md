@@ -3027,3 +3027,12 @@ imports nothing.
 associated with logical OR than logical AND", and `trait Shape: Named + Textable`
 should be `trait Shape: Named & Textable`. So it is, wherever traits are joined:
 a type has to be both. An old `+` is an error that says to write `&`.
+
+"Start on `--lib --js`", said Dan. It writes two files more: `shapes.js`, which
+JavaScript imports as if there were no wasm, and `shapes.d.ts`, its types. What
+converts a `Text` or a `BigInt` is in the module, so the JavaScript is short: for
+one function on floats it is a few lines, which open the file, and what it holds
+beyond that is cut out of the host, only as much as the library asks for. An
+`async let` gives a Promise, and one that goes wrong rejects its own and leaves
+the library as it was. The example is the Mandelbrot set: tsugi works out the
+pixels, and a page of sixty lines shows them.

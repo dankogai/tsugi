@@ -1,0 +1,1 @@
+libjs_err_array.tsugi:1:17: error: an exported function of a library takes a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt` or a `JSValue`, not [Float64]

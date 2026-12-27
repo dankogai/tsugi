@@ -1,0 +1,1 @@
+libjs_err_promise.tsugi:1:18: error: an exported function of a library gives a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt` or a `JSValue`, a `Promise` of one or of nothing, or nothing, not Promise<Float64?>

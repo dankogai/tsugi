@@ -1,0 +1,43 @@
+any at call count delete exports greet half hi kind least more most next not over part same single square turned
+string hello, Dan
+string hello, 
+number 11
+number 65533
+number 50007
+number 3
+object 3,2,1
+number 40000
+boolean true
+bigint 152415787532388367501905199875019052100
+boolean true
+number 1.5
+number 1.5
+bigint 2
+bigint 18446744073709551615
+bigint 9223372036854775808
+number 42
+number -2147483648
+object null
+undefined undefined
+boolean true
+string null
+string b
+number 5
+number 6
+number -1
+Error: libjs_types.tsugi line 16: index out of range
+Error: libjs_types.tsugi line 12: integer overflow
+Error: libjs_types.tsugi line 12: `n` takes a whole number from 0 to 255
+TypeError: JavaScript gave 5 where a Text was declared
+TypeError: JavaScript gave undefined where a Text was declared
+TypeError: JavaScript gave null where a Text was declared
+TypeError: JavaScript gave an object where a Bytes was declared
+TypeError: JavaScript gave 5 where a BigInt was declared
+TypeError: JavaScript gave 1 where a Bool was declared
+Error: the library ended with the status 3
+string a
+log "one\ntwo"
+error "ab"
+log "three"
+error "c"
+error "d"

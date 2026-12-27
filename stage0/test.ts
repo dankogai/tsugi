@@ -10,7 +10,8 @@
 // back; a path with `forbidden` in it cannot be written.
 //
 // The programs of ../examples are tested the same way, each against the
-// NAME.out beside it.
+// NAME.out beside it. The library there, mandelbrot, is no program, and
+// compiler_test.ts builds it.
 //
 // A test whose name begins with `bigint`, `async` or `promise` is run
 // twice: with tsugi's own BigInt and Promise, and built for a JavaScript
@@ -23,6 +24,9 @@
 // A test whose name begins with `lib` is a library, built with `--lib`. The
 // JavaScript module beside it calls what the library gives out: its
 // `test(lib, say)` is given that and how to print a line of tests/NAME.out.
+// One that begins with `libjs` is built with `--js` too, and what is called,
+// by tests/NAME.call.js, is the JavaScript file that is made beside it,
+// whose types are to be tests/NAME.d.ts.
 //
 // With TSUGI_SHARD=K/N this run is one of N that share the tests: see
 // shard.ts.
@@ -33,6 +37,7 @@
 
 import { CompileError } from "./ast.ts";
 import {
+  compileLibrary,
   compileToWasm,
   errno,
   formatError,
@@ -97,6 +102,26 @@ Deno.test({ name: "trap: what stops a program", ignore: !lead }, () => {
   equal(said, read("trap.cases")!);
 });
 
+// The file `js` beside the library `wasm`, as a module that is nowhere: the
+// tests write no files, so the address has all of it, and it that of the
+// module. Another module that it uses is where the tests are.
+function opened(js: string, base: string, wasm: Uint8Array): string {
+  const data = (type: string, bytes: Uint8Array) => {
+    let text = "";
+    for (const b of bytes) text += String.fromCharCode(b);
+    return "data:" + type + ";base64," + btoa(text);
+  };
+  const place = 'new URL("./' + base + '.wasm", import.meta.url)';
+  if (!js.includes(place)) throw new Error("it does not open " + base);
+  const whole = js
+    .replace(place, 'new URL("' + data("application/wasm", wasm) + '")')
+    .replace(
+      /^(import .* from )"(.*)";$/gm,
+      (_, head, path) => head + '"' + new URL(path, dir).href + '";',
+    );
+  return data("text/javascript", new TextEncoder().encode(whole));
+}
+
 function equal(actual: string, expected: string) {
   if (actual !== expected) {
     throw new Error(
@@ -112,7 +137,8 @@ function programs(of: URL): string[] {
     .sort();
 }
 const all = programs(tests).map((name) => ({ name, from: tests })).concat(
-  programs(examples).map((name) => ({ name, from: examples })),
+  programs(examples).filter((name) => !name.startsWith("mandelbrot/"))
+    .map((name) => ({ name, from: examples })),
 );
 
 const runs = all.flatMap((t) =>
@@ -140,8 +166,11 @@ for (const { name, from, js } of runs.filter((_, at) => mine(at))) {
       );
     }
     let wasm: Uint8Array;
+    const both = lib && name.startsWith("libjs");
+    let beside = { js: "", types: "" };
     try {
-      wasm = compileToWasm(name, read, { js, lib });
+      if (both) ({ wasm, ...beside } = compileLibrary(name, read, base));
+      else wasm = compileToWasm(name, read, { js, lib });
     } catch (e) {
       if (!(e instanceof CompileError) || err === undefined) throw e;
       equal(formatError(name, e) + "\n", err);
@@ -149,6 +178,17 @@ for (const { name, from, js } of runs.filter((_, at) => mine(at))) {
     }
     if (out === undefined) {
       throw new Error("compiled, but an error was expected");
+    }
+    if (both) {
+      let said = "";
+      equal(beside.types, read(base + ".d.ts") ?? "");
+      const { test } = await import(new URL(base + ".call.js", dir).href);
+      await test(
+        await import(opened(beside.js, base, wasm)),
+        (line: unknown) => said += line + "\n",
+      );
+      equal(said, out);
+      return;
     }
     if (lib) {
       let said = "";

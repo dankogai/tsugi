@@ -52,6 +52,11 @@ const forJs = files.filter((f) =>
 
 // And the tests of libraries, which are built with `--lib` too.
 const libs = files.filter((f) => /^stage0\/tests\/lib[^/]*\.tsugi$/.test(f));
+// Those of libraries with a JavaScript file beside them, with both.
+const beside = [
+  ...libs.filter((f) => f.includes("/libjs")),
+  "examples/mandelbrot/mandelbrot.tsugi",
+];
 
 // Has a process of its own check the files that `next` gives, one after
 // another, until there are no more or one differs. They are processes and
@@ -103,6 +108,7 @@ const all = [
   ...files,
   ...forJs.map((file) => file + " --js"),
   ...libs.map((file) => file + " --lib"),
+  ...beside.map((file) => file + " --lib --js"),
 ];
 const jobs = all.filter((_, at) => mine(at));
 const plain = jobs.filter((job) => job.endsWith(".tsugi")).length;
@@ -111,7 +117,7 @@ Deno.test(
     (jobs.length - plain) + " built with --js or --lib" + part,
   async () => {
     if (forJs.length < 2) throw new Error("no programs with a BigInt");
-    if (libs.length < 2) throw new Error("no libraries");
+    if (beside.length < 2) throw new Error("no libraries");
     const wasm = compiler();
     let at = 0;
     let wrong: unknown = undefined;

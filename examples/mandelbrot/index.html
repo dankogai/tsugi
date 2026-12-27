@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>The Mandelbrot set, in tsugi</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font: 16px/1.5 system-ui, sans-serif;
+      }
+      body {
+        max-width: 640px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        cursor: zoom-in;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>The Mandelbrot set</h1>
+    <canvas width="640" height="400"></canvas>
+    <p id="caption"></p>
+    <p>
+      A click goes in, and one with Shift held comes out.
+      <a href="mandelbrot.tsugi">mandelbrot.tsugi</a> works out the pixels.
+    </p>
+    <script type="module">
+      import { caption, picture } from "./mandelbrot.js";
+
+      const canvas = document.querySelector("canvas");
+      const { width, height } = canvas;
+      let [x, y, size] = [-0.6, 0, 0.005];
+
+      function draw() {
+        const pixels = new Uint8ClampedArray(picture(width, height, x, y, size));
+        const image = new ImageData(pixels, width, height);
+        canvas.getContext("2d").putImageData(image, 0, 0);
+        document.querySelector("#caption").textContent = caption(x, y, size);
+      }
+
+      canvas.addEventListener("click", (e) => {
+        const box = canvas.getBoundingClientRect();
+        const pixel = size * width / box.width;
+        x += (e.clientX - box.left - box.width / 2) * pixel;
+        y += (e.clientY - box.top - box.height / 2) * pixel;
+        size *= e.shiftKey ? 2 : 0.5;
+        draw();
+      });
+      draw();
+    </script>
+  </body>
+</html>

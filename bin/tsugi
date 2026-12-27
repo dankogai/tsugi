@@ -76,6 +76,9 @@ functions JavaScript calls:
 
   tsugi build --lib FILE.tsugi
 
+With both, FILE.js and FILE.d.ts are written too: a module for JavaScript to
+import, and its types.
+
 The language by example: https://tsugi-lang.github.io
 END
 }

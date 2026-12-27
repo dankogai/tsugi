@@ -24,6 +24,26 @@ is no JavaScript of tsugi's in between, and nothing to import: the module has
 what its functions lead to and no more, and one of a single function like
 `area` is some 55 bytes.
 
+Such a module takes numbers and `Bool`s. With `--js` more crosses, `Text` for
+one, and a JavaScript file is written that opens the module:
+
+```ts
+// greet.tsugi
+export let greet(name:Text):Text { `hello, ${name}` }
+```
+
+```bash
+bin/tsugi build --lib --js greet.tsugi # greet.wasm, greet.js and greet.d.ts
+```
+
+```js
+import { greet } from "./greet.js";
+greet("Dan"); // "hello, Dan"
+```
+
+The first half of this page is of both. What only `--js` has is
+[further down](#with---js).
+
 ## What is given out
 
 - Each function that the main file declares with `export let`, by its name,
@@ -48,6 +68,8 @@ export let count():I32 {
 
 ## What crosses
 
+Without `--js`:
+
 | tsugi                          | JavaScript                                 |
 | ------------------------------ | ------------------------------------------ |
 | `F64`, `F32`                   | a number                                   |
@@ -58,8 +80,9 @@ export let count():I32 {
 | `()`, given back               | `undefined`                                |
 
 Anything else is an error where the function is declared, and is not left out in
-silence: a `Text`, an array, a struct, an Optional, a closure, a `Promise`; type
-parameters; and a variadic or a `var` parameter.
+silence: an array, a struct, an Optional, a closure; type parameters; and a
+variadic or a `var` parameter. So are a `Text`, a `Bytes`, a `BigInt`, a
+`JSValue` and a `Promise`, which [cross with `--js`](#what-crosses-with---js).
 
 - An `I64` is `42n` and not `42`. Where the numbers are small, `I32` is easier
   on JavaScript.
@@ -106,7 +129,108 @@ const write = (bytes) => console.log(new TextDecoder().decode(bytes));
 const { area } = await library(wasm, memoryHost({ write }));
 ```
 
-It takes a library that prints nothing as well.
+It takes a library that prints nothing as well. With `--js` none of this is
+needed.
+
+## With `--js`
+
+`tsugi build --lib --js shapes.tsugi` writes three files, which stay together:
+
+| File          | Is                                                       |
+| ------------- | -------------------------------------------------------- |
+| `shapes.wasm` | the module                                               |
+| `shapes.js`   | what JavaScript imports: it opens `shapes.wasm` beside it |
+| `shapes.d.ts` | the types of its functions, for TypeScript and editors   |
+
+- A page, Deno, Node and Bun import `shapes.js` as it is, with nothing of
+  tsugi's installed. Deno has to be allowed to read or to fetch the module. Node
+  takes a `.js` file as a module where `package.json` has `"type": "module"`.
+- `import` waits until the module is open and the top of the files has run, also
+  when that `await`s. If it goes wrong, the `import` is rejected.
+- `shapes.js` has only what the library asks for: under a kilobyte for `area`
+  alone, and three or four with `Text`s.
+- Each function is given out by its name, `delete` and `名前` as well:
+  `import { delete as remove } from "./shapes.js"`.
+- A `shapes.js` or `shapes.d.ts` that is there already and was not made by tsugi
+  is left alone, and the build is an error.
+
+### What crosses with `--js`
+
+| tsugi                          | JavaScript                   | In `shapes.d.ts` |
+| ------------------------------ | ---------------------------- | ---------------- |
+| `F64`, `F32`                   | a number                     | `number`         |
+| `I8` to `I32`, `U8` to `U32`   | a number, a whole one        | `number`         |
+| `I64`, `U64`                   | a BigInt                     | `bigint`         |
+| `BigInt`                       | a BigInt                     | `bigint`         |
+| `Bool`                         | `true` or `false`            | `boolean`        |
+| `Text`                         | a string                     | `string`         |
+| `Bytes`                        | a `Uint8Array`               | `Uint8Array`     |
+| [`JSValue`](JavaScript.md#jsvalue) | any value                | `unknown`        |
+| `()`, given back               | `undefined`                  | `void`           |
+| `Promise<T>`, given back       | a Promise of any of these    | `Promise<...>`   |
+
+It is what crosses [to a JavaScript module](JavaScript.md#what-crosses), the
+other way round. A `U64` above `I64::max` is itself here, and a `Bool` is one.
+
+- A `Text` and a `Bytes` are copied each way, and a lone surrogate in a string
+  is U+FFFD.
+- What is given is held to its type: `greet(5)` is a `TypeError`, "JavaScript
+  gave 5 where a Text was declared". An `F64` alone is whatever JavaScript makes
+  a number of what it is given.
+- What JavaScript has for the rest, an object or an Array, goes in as a
+  `JSValue`.
+
+### Waiting
+
+An `async` function gives a Promise, and so does any that gives a `Promise<T>`:
+
+```ts
+export async let slowly(name:Text):Text {
+  await sleep(0.5)
+  name.uppercased()
+}
+```
+
+```js
+await slowly("dan"); // "DAN"
+```
+
+Several may be under way at once. One that goes wrong, at once or after an
+`await`, rejects the Promise that it gave, and the others go on.
+
+### Mistakes with `--js`
+
+What stops a function is an `Error` whose message says what and where, and the
+library can be called again:
+
+```js
+try {
+  prime(9);
+} catch (e) {
+  e.message; // primes.tsugi line 2: index out of range
+}
+```
+
+- A `TypeError` is JavaScript's own, of an argument that is not of its type.
+- Calls nested too deeply are the engine's `RangeError`.
+- What a JavaScript module that the library uses throws comes out as it was
+  thrown.
+- `exit(3)` ends the call and not the page: `the library ended with the status
+  3`.
+
+### What it sees of the world
+
+- `say` writes to `console.log` and `eprint` to `console.error`, a line at a
+  time.
+- The time, `Random`, `sleep` and
+  [`fetch`](Promise.md#in-a-javascript-engine---js-and-fetch) are the engine's.
+- There are no files, no arguments and no standard input: `readFile` gives an
+  `.err`, and `args()` is empty. Give a function the `Bytes` instead.
+- It may use [JavaScript modules](JavaScript.md), which `shapes.js` then imports
+  by their paths from where it is.
+
+[`examples/mandelbrot`](../examples/README.md) is a library with a page that
+calls it.
 
 ## The engine
 

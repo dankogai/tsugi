@@ -1,0 +1,2 @@
+// One that asks nothing of JavaScript.
+export let area(w:F64, h:F64):F64 { w * h }

@@ -42,6 +42,9 @@ each name followed by its parameters and what it gives, as a function is
 declared. The examples here are not run when the documents are checked,
 since they need a JavaScript engine and a file of JavaScript.
 
+The other way round, functions of tsugi's that JavaScript calls, is a
+[library](library.md).
+
 ## Using a function
 
 - `use { name(param:Type, ...):Type } from './file.js'` makes the function

@@ -3067,3 +3067,7 @@ stopped working, since a `BigInt` as text now ends in `n`, and its products and
 quotients of 2000 bits were too few to time; both were put right. Built with
 `--js`, tsugi is faster than Python and Ruby at all of the work. With its own
 `BigInt`, in V8, it is slower than they are at most of it.
+
+"Release 0.7.1", said Dan, on the day of 0.7.0. It is mostly about the libraries
+that 0.7.0 brought: what they give out, what they take, and what they say when
+it goes wrong.

@@ -3082,3 +3082,6 @@ for wasmtime goes without the look: joining Texts is in nearly every program,
 `say("hello")` had grown by more than half, and there the memory ends first. A
 library built into another directory finds its JavaScript modules, a path may
 stand in double quotes, and the tour tells of libraries.
+
+"Release 0.7.2", said Dan. It mends what 0.7.1 got wrong or said badly, and it
+is the first whose tour tells of libraries for JavaScript.

@@ -2105,6 +2105,8 @@ and `export`.
 It goes the other way too: JavaScript can use a file of tsugi. What the file
 exports is what it gets:
 
+`shapes.tsugi`:
+
 ```ts
 export let pi = 3.14
 

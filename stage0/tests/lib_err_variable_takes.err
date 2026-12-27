@@ -1,0 +1,1 @@
+lib_err_variable_takes.tsugi:1:8: error: an exported function of a library takes a number or a `Bool`, not [Float64]

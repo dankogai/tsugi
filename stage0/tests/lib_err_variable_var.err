@@ -1,0 +1,1 @@
+lib_err_variable_var.tsugi:2:8: error: an exported variable of a library is declared with `let`: JavaScript would not see a `var` change

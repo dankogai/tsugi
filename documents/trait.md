@@ -36,6 +36,38 @@ let main() {
 1: a point at 3,4
 ```
 
+One `extend` may give a type several traits, joined with `&`, and then holds
+what each of them asks for, in any order:
+
+```typescript
+trait Shape {
+  let .area():F64
+}
+
+trait Named {
+  let .name():Text
+}
+
+struct Square { .side:F64 }
+
+extend Square: Shape & Named {
+  let .area():F64 { .side * .side }
+  let .name():Text { "square" }
+}
+
+let told<T:Shape & Named>(x:T):Text { `${x.name()} of ${x.area()}` }
+
+say("0: ", told(Square(3.0)))
+```
+
+```text
+0: square of 9.0
+```
+
+- It is as an `extend` for each of them would be: every trait has to be given
+  all that it asks for, and a function that none of them asks for is an error.
+- What two of them ask for alike is written once.
+
 ## What a trait can ask for
 
 | Written in the trait        | Asks the type for                            |
@@ -411,7 +443,8 @@ let main() {
 ```
 
 - A type that implements `Shape` must implement `Named` and `Textable`
-  too, each in an `extend` of its own; it is an error if one is missing.
+  too, or it is an error. That may be in an `extend` for each, as here, or in
+  one for all three: `extend Square: Named & Textable & Shape { ... }`.
 - `S:Shape` is as `S:Shape & Named & Textable`, so `describe` may call
   `name` and `toText`, and pass `s` to `named`.
 - A trait refines what the traits it names refine, too. It cannot refine

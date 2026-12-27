@@ -914,6 +914,9 @@ export type ImplDecl = {
   pos: Pos;
   tparams: TypeParam[];
   trait?: TraitRef;
+  // The others, of `extend Type: A & B { .. }`: the checker sees which of
+  // them each function is for.
+  also?: TraitRef[];
   target: TypeExpr;
   methods: FnDecl[];
   globals: GlobalDecl[];
@@ -963,6 +966,10 @@ export type FnDecl = {
   // as the program knows it, by its path from the main file, and `name`
   // what it calls the function. There is no body.
   js?: { module: string; name: string; pos: Pos };
+  // What gives JavaScript a library's `export let name = value`, by its
+  // `short`: the value, or if that is a function, what it gives when it is
+  // called (made by the checker).
+  gives?: "value" | "call";
   // The first parameter is `self`.
   self?: boolean;
   // `get .name:T { ... }`: a property, read as `value.name`.
@@ -1047,8 +1054,9 @@ export type Program = {
   imports: Import[];
 };
 
-// The functions that a library gives out: those its main file exports, but
-// for those of a type.
+// The functions that a library gives out by their `short` names: those its
+// main file exports, but for those of a type; and once it is checked, one
+// for each variable that it exports.
 export function givenOut(program: Program): FnDecl[] {
   if (program.lib !== true) return [];
   return program.fns.filter((f) =>

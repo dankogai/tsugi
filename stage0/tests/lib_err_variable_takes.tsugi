@@ -1,0 +1,1 @@
+export let first = { (xs:[F64]):F64 in xs[0] }

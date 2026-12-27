@@ -84,10 +84,12 @@ let build(file:Bytes, target:Bytes, js:Bool, lib:Bool) {
     write(target, assemble.assemble(wat))
     return
   }
-  let stem = if target.endsWith('.wasm') {
-    target.sliced(0, target.count - 5)
-  } else {
-    target
+  // The three have one name, whichever of them is named.
+  var stem = target
+  for end in ['.wasm', '.js', '.d.ts'] {
+    if target.endsWith(end) {
+      stem = target.sliced(0, target.count - end.count)
+    }
   }
   // A file that someone wrote is left as it is.
   for beside in [stem ++ '.js', stem ++ '.d.ts'] {
@@ -100,7 +102,7 @@ let build(file:Bytes, target:Bytes, js:Bool, lib:Bool) {
   }
   let names = (baseName(file), baseName(stem))
   let (script, types) = glue.glue(program, info, wat, names.0, names.1)
-  write(target, assemble.assemble(wat))
+  write(stem ++ '.wasm', assemble.assemble(wat))
   write(stem ++ '.js', script)
   write(stem ++ '.d.ts', types)
 }

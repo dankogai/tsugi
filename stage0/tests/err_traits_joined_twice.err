@@ -1,0 +1,1 @@
+err_traits_joined_twice.tsugi:5:1: error: `Shape` is already implemented for `Square`

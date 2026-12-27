@@ -1,0 +1,1 @@
+libjs_err_variable_then.tsugi:1:8: error: an exported variable of a library is not called `then`: JavaScript takes what has one for a Promise

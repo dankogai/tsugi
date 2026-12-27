@@ -1,0 +1,6 @@
+// The top of the file runs when the library is opened, though this one asks
+// nothing of JavaScript, and what it comes to is there for its functions.
+let primes = [2, 3, 5]
+let at = primes[1] - 1
+export let prime():F64 { F64(primes[at]) }
+export let ask(n:F64):F64 { F64(primes[I64(n)]) }

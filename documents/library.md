@@ -48,11 +48,18 @@ The first half of this page is of both. What only `--js` has is
 
 - Each function that the main file declares with `export let`, by its name,
   which may be in [any script](names.md).
-- Not a type, nor the functions of one, nor a variable, which other files of
-  tsugi can still use of it; and nothing that another file exports.
-- A library has at least one function to give out, or it is an error.
+- A function that a variable holds, `export let half = { (x:F64):F64 in x / 2.0
+  }`, just as one that is declared. With `--js` a variable that holds something
+  else is given out too, as [its value](#values).
+- Not a type, nor the functions of one, which other files of tsugi can still use
+  of it; and nothing that another file exports.
+- A `var` is an error, as JavaScript would not see it change: export a function
+  that gives what it holds.
+- A library has at least one of them to give out, or it is an error.
 - `memory`, `_error`, `_initialize`, `_start` and `asyncCall` are names of the
-  module's own, and no function of a library's is called so.
+  module's own, and nothing of a library's is called so. Nor is it called
+  `then`: JavaScript takes whatever has one for a Promise, and `import()` would
+  wait for it without end.
 
 `main` is not run. The variables and the statements at the top of the files are,
 once, before the first call. A variable keeps its value from one call to the
@@ -91,8 +98,10 @@ variadic or a `var` parameter. So are a `Text`, a `Bytes`, a `BigInt`, a
 - A number that is not of its type, `256` or `1.5` where a `U8` is taken, or
   nothing at all, is a mistake like those below. An `F64` that is not given is
   `NaN`.
-- JavaScript gives every argument, in order: it does not see
-  [default values](Function.md).
+- Of a BigInt too large for 64 bits WebAssembly takes the lowest 64, before the
+  library sees it: `2n ** 64n` is 0. With `--js` it is a mistake.
+- JavaScript gives every argument, in order: [default values](Function.md) are
+  only [for `--js`](#default-values).
 
 ## Mistakes
 
@@ -110,6 +119,9 @@ try {
   new TextDecoder().decode(said); // primes.tsugi line 2: index out of range
 }
 ```
+
+What goes wrong at the top of a file, before there is a library to ask, is the
+`RuntimeError` alone; with `--js` its message is told as well.
 
 A library that cannot go wrong so has no `_error`, and one that writes nothing
 in it has no `memory`.
@@ -146,13 +158,17 @@ needed.
   tsugi's installed. Deno has to be allowed to read or to fetch the module. Node
   takes a `.js` file as a module where `package.json` has `"type": "module"`.
 - `import` waits until the module is open and the top of the files has run, also
-  when that `await`s. If it goes wrong, the `import` is rejected.
+  when that `await`s. If it goes wrong, the `import` is rejected with an `Error`
+  that says [what and where](#mistakes-with---js).
 - `shapes.js` has only what the library asks for: under a kilobyte for `area`
   alone, and three or four with `Text`s.
 - Each function is given out by its name, `delete` and `名前` as well:
   `import { delete as remove } from "./shapes.js"`.
 - A `shapes.js` or `shapes.d.ts` that is there already and was not made by tsugi
   is left alone, and the build is an error.
+- A name after the file is that of all three, with an ending or without: `tsugi
+  build --lib --js shapes.tsugi out/area.js` writes `out/area.wasm`,
+  `out/area.js` and `out/area.d.ts`.
 
 ### What crosses with `--js`
 
@@ -175,10 +191,47 @@ other way round. A `U64` above `I64::max` is itself here, and a `Bool` is one.
 - A `Text` and a `Bytes` are copied each way, and a lone surrogate in a string
   is U+FFFD.
 - What is given is held to its type: `greet(5)` is a `TypeError`, "JavaScript
-  gave 5 where a Text was declared". An `F64` alone is whatever JavaScript makes
+  gave 5 where a Text was declared", and so are `256` for a `U8`, `42` for an
+  `I64` and `2n ** 64n` for a `U64`. An `F64` alone is whatever JavaScript makes
   a number of what it is given.
 - What JavaScript has for the rest, an object or an Array, goes in as a
   `JSValue`.
+
+### Default values
+
+A parameter with a default value may be left out, or be `undefined`, as in
+JavaScript, and `shapes.d.ts` says so:
+
+```ts
+export let pow(x:F64, by:F64 = 2.0):F64 { x ** by }
+```
+
+```js
+pow(3); // 9
+pow(3, 3); // 27
+pow(3, undefined); // 9
+```
+
+```ts
+export function pow(x: number, by?: number): number;
+```
+
+### Values
+
+`export let` of a value gives out that value, of any of the types above:
+
+```ts
+export let pi = 3.14
+export let name = "shapes"
+```
+
+```js
+import { name, pi } from "./shapes.js";
+pi; // 3.14
+```
+
+It is worked out once, when the library is opened. A `Promise` is one there too,
+and what the top of the file `await`s for has come by then.
 
 ### Waiting
 

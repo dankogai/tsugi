@@ -166,11 +166,17 @@ let typed(f:ast.FnDecl, sig:check.FnSig, name:Bytes, direct:Bool):Bytes {
   var above = ''
   var given:[Bytes] = []
   for i in 0 ..< sig.params.count {
-    let its = f.params[i].name
     let mine = '$' ++ i.toText().bytes
+    // A function that a variable holds may have no names to tell.
+    let its = if i < sig.names.count {
+      sig.names[i]
+    } else {
+      'p' ++ i.toText().bytes
+    }
     let fits = plain(its) && !reserved.includes(its)
     if !fits { above ++= '/** @param ' ++ mine ++ ' ' ++ its ++ ' */\n' }
-    given.push((if fits { its } else { mine }) ++ ': ' ++
+    given.push((if fits { its } else { mine }) ++
+      (if f.params[i].default == '' { ': ' } else { '?: ' }) ++
       typeScript(sig.params[i]))
   }
   above ++ (if direct { 'export' } else { 'declare' }) ++ ' function ' ++
@@ -265,31 +271,52 @@ export let glue(
   var at = 0
   for f in program.givenOut() {
     let sig = ast.sure(info.fns[f.name])
-    let easy = plain(f.name)
-    let mine = '$' ++ (if easy { f.name } else { at.toText().bytes })
-    var given:[Bytes] = []
-    for i in 0 ..< sig.params.count { given.push('$' ++ i.toText().bytes) }
+    let easy = plain(f.short)
+    let mine = '$' ++ (if easy { f.short } else { at.toText().bytes })
+    at += 1
     let real = 'exports' ++
-      (if easy { '.' ++ f.name } else { '["' ++ f.name ++ '"]' })
+      (if easy { '.' ++ f.short } else { '["' ++ f.short ++ '"]' })
+    let as_ = if easy { f.short } else { '"' ++ f.short ++ '"' }
+    names ++= '  ' ++ mine ++ ' as ' ++ as_ ++ ',\n'
+    let direct = easy && !reserved.includes(f.short)
+    let name = if direct { f.short } else { mine }
+    let also = if direct {
+      ''
+    } else {
+      'export { ' ++ mine ++ ' as ' ++ as_ ++ ' };\n'
+    }
+    let enters = if waits { 'enter(begin(), ' } else { 'call(' }
+    js ++= 'const ' ++ mine ++ ' = '
+    if f.gives == 'value' {
+      js ++= (if stops { enters ++ real } else { real ++ '(' }) ++ ');\n'
+      types ++= (if direct { 'export' } else { 'declare' }) ++ ' const ' ++
+        name ++ ': ' ++ typeScript(sig.ret) ++ ';\n' ++ also
+      continue
+    }
+    var given:[Bytes] = []
+    // What is not given, or is `undefined`, has the default value.
+    var passed:[Bytes] = []
+    for i in 0 ..< sig.params.count {
+      let its = '$' ++ i.toText().bytes
+      given.push(its)
+      passed.push(its)
+      if f.params[i].default != '' { passed.push(its ++ ' !== undefined') }
+    }
     let later = match sig.ret {
       .adtTy(name, _, _) => name == 'core.Promise',
       _ => false,
     }
-    js ++= 'const ' ++ mine ++ ' = '
-    if stops {
-      js ++= (if later { 'async ' } else { '' }) ++ '(' ++
-        given.joined(separator: ', ') ++ ') => ' ++
-        (if waits { 'enter(begin(), ' } else { 'call(' }) ++
-        ([real] ++ given).joined(separator: ', ') ++ ');\n'
-    } else {
+    if !stops && given.count == passed.count {
       js ++= real ++ ';\n'
+    } else {
+      js ++= (if later { 'async ' } else { '' }) ++ '(' ++
+        given.joined(separator: ', ') ++ ') => ' ++ (if stops {
+        enters ++ ([real] ++ passed).joined(separator: ', ')
+      } else {
+        real ++ '(' ++ passed.joined(separator: ', ')
+      }) ++ ');\n'
     }
-    let as_ = if easy { f.name } else { '"' ++ f.name ++ '"' }
-    names ++= '  ' ++ mine ++ ' as ' ++ as_ ++ ',\n'
-    let direct = easy && !reserved.includes(f.name)
-    types ++= typed(f, sig, if direct { f.name } else { mine }, direct)
-    if !direct { types ++= 'export { ' ++ mine ++ ' as ' ++ as_ ++ ' };\n' }
-    at += 1
+    types ++= typed(f, sig, name, direct) ++ also
   }
   js ++= '\nexport {\n' ++ names ++ '};\n'
   (js, types)

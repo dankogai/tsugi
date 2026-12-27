@@ -1,0 +1,1 @@
+err_traits_joined_lacks.tsugi:8:1: error: this extension lacks `name`, which `Named` asks for

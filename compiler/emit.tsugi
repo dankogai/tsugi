@@ -1154,7 +1154,8 @@ extend Emitter {
   // has it, and gives what comes back as tsugi does. A Float64 and an
   // Int64 cross as they are, a number and a BigInt; an integer of fewer
   // bits is a number too; and the rest are values of the host's, which
-  // value_js.tsugi and the runtime make and take.
+  // value_js.tsugi and the runtime make and take. So is an Int64 that comes
+  // back: WebAssembly would drop what is over 64 bits.
   var .jsFunction(
     wasmName:Bytes,
     decl:ast.FnDecl,
@@ -1214,8 +1215,7 @@ extend Emitter {
     }
     if !nothing {
       let name = jsHead(sig.ret)
-      if name == 'Float64' || name == 'Float32' || name == 'Int64' ||
-        name == 'UInt64' {
+      if name == 'Float64' || name == 'Float32' {
         wire = ' (result ' ++ .valType(sig.ret) ++ ')'
       } else {
         wire = ' (result (ref null extern))'
@@ -4572,13 +4572,6 @@ let narrow(t:ast.Type):Bool {
   }
 }
 
-let sized(t:ast.Type):Bool {
-  match t {
-    .sizedTy(_, _) => true,
-    _ => false,
-  }
-}
-
 // Whether a `t` is to JavaScript what it is to WebAssembly.
 let direct(t:ast.Type):Bool {
   match t {
@@ -4684,18 +4677,20 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
   }
   // A library's functions, as JavaScript calls them: an integer of less than
   // 64 bits is a number there, and has to be one of its type. In a library
-  // built with `--js` the rest are values of the host's, as they are to the
-  // functions of a JavaScript module.
+  // built with `--js` all but a float is a value of the host's, as what comes
+  // back from a JavaScript module is, and a parameter with a default value is
+  // followed by whether it was given: `glue` says so.
   var given = ''
   for f in program.givenOut() {
     let sig = ast.sure(info.fns[f.name])
-    var head = '(func (export "' ++ f.name ++ '")'
+    var head = '(func (export "' ++ f.short ++ '")'
     var call = '(call ' ++ em.fnRef(f.name, none, f.pos)
     for i in 0 ..< sig.params.count {
       let t = sig.params[i]
       let local = '$' ++ i.toText().bytes
       let x = '(local.get ' ++ local ++ ')'
-      let value = program.js && !direct(t) && !sized(t)
+      let value = program.js &&
+        !['float', 'float32'].includes(ast.kind(t))
       head ++= ' (param ' ++ local ++ ' ' ++ (if value {
         '(ref null extern)'
       } else if narrow(t) {
@@ -4703,26 +4698,37 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
       } else {
         em.valType(t)
       }) ++ ')'
+      var arg = x
       if value {
         em.js = true
-        call ++= ' (call ' ++
-          em.fnRef('core.jsTo' ++ jsHead(t), none, f.pos) ++
+        arg = '(call ' ++ em.fnRef('core.jsTo' ++ jsHead(t), none, f.pos) ++
           ' (call $%rt.jsValue ' ++ x ++ '))'
       } else if narrow(t) {
         let range = intRange(t)
         let low = range.0.toText().bytes
         let high = range.1.toText().bytes
-        let why = em.texts.of('`' ++ f.params[i].name ++
-          '` takes a whole number from ' ++ low ++ ' to ' ++ high)
+        let its = if i < sig.names.count {
+          sig.names[i]
+        } else {
+          'p' ++ i.toText().bytes
+        }
+        let why = em.texts.of('`' ++ its ++ '` takes a whole number from ' ++
+          low ++ ' to ' ++ high)
         let place = f.pos.line * 1024 + em.files.of(f.pos.file)
-        call ++= ' (call $%rt.given ' ++ x ++ ' (f64.const ' ++ low ++
+        arg = '(call $%rt.given ' ++ x ++ ' (f64.const ' ++ low ++
           ') (f64.const ' ++ high ++ ') (i32.const ' ++ why.toText().bytes ++
           ') (i32.const ' ++ place.toText().bytes ++ '))'
       } else if ast.kind(t) == 'bool' {
-        call ++= ' (i32.ne ' ++ x ++ ' (i32.const 0))'
-      } else {
-        call ++= ' ' ++ x
+        arg = '(i32.ne ' ++ x ++ ' (i32.const 0))'
       }
+      let other = f.params[i].default
+      if program.js && other != '' {
+        head ++= ' (param ' ++ local ++ '? i32)'
+        arg = '(if (result ' ++ em.valType(t) ++ ') (local.get ' ++ local ++
+          '?) (then ' ++ arg ++ ') (else (call ' ++
+          em.fnRef(other, none, f.pos) ++ ')))'
+      }
+      call ++= ' ' ++ arg
     }
     call ++= ')'
     let nothing = match sig.ret {
@@ -4880,9 +4886,13 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
   if program.lib && !hosted && !writes {
     parts = parts.filter { !$0.startsWith('  (memory ') }
   }
+  // A mistake at the top of a file is told of by who opens the library, and
+  // the JavaScript file of one built with `--js` does that. It has nothing to
+  // ask of a module that stops while it is being made.
+  let told = program.js && start ++ ends != '' && found.has('$%rt.error')
   let opening = if !program.lib {
     '\n  (func (export "_start")' ++ start ++ ends ++ ')'
-  } else if hosted {
+  } else if hosted || told {
     '\n  (func (export "_initialize")' ++ start ++ ends ++ ')'
   } else if start ++ ends == '' {
     ''

@@ -1,0 +1,11 @@
+trait Shape {
+  let .area():F64
+}
+trait Named {
+  let .name():Text
+}
+struct Square { .side:F64 }
+extend Square: Shape & Named {
+  let .area():F64 { .side * .side }
+}
+let main() {}

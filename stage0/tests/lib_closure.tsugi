@@ -1,0 +1,5 @@
+// A function that a variable holds is given out as one that is declared is.
+export let hypot = { (x:F64, y:F64):F64 in (x * x + y * y) ** 0.5 }
+let twice(f:(I32):I32):(I32):I32 { { f(f($0)) } }
+export let more = twice({ $0 + 1 })
+export let same:(U8):U8 = { x in x }

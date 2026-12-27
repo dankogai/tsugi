@@ -421,6 +421,7 @@ export function dump(program: Program): string {
     line(0, "extend " + at(i.pos));
     typeParams(i.tparams, 1);
     if (i.trait !== undefined) traitRef(i.trait, 1, "trait: ");
+    for (const r of i.also ?? []) traitRef(r, 1, "trait: ");
     type(i.target, 1, "target: ");
     for (const m of i.methods) fn(m, 1);
     for (const g of i.globals) line(1, "global " + g.name);

@@ -424,6 +424,21 @@ says "0 " "$root/bin/tsugi" check --lib lib_numbers.tsugi
 says "0 " "$root/bin/tsugi" check --lib --js \
   "$root/examples/mandelbrot/mandelbrot.tsugi"
 says "1 $(cat err_method_none.err)" "$root/bin/tsugi" check err_method_none.tsugi
+# The files of a library have one name, whichever of them it is given by, and
+# one that someone wrote stays.
+mkdir named
+for out in a.wasm b.js c.d.ts d; do
+  says "0 " "$root/bin/tsugi" build --lib --js libjs_plain.tsugi "named/$out"
+done
+echo "export {};" >named/e.js
+says "1 named/e.js: cannot write: it is there, and was not made by this" \
+  "$root/bin/tsugi" build --lib --js libjs_plain.tsugi named/e.js
+got=$(echo $(ls named))
+want="a.d.ts a.js a.wasm b.d.ts b.js b.wasm c.d.ts c.js c.wasm d.d.ts d.js d.wasm"
+if [ "$got" != "$want e.js" ]; then
+  echo "FAIL tsugi build --lib --js: it wrote $got" >&2
+  exit 1
+fi
 # Without wasmtime, and with one that is too old.
 mkdir "$work/without" "$work/old"
 for tool in sh dirname readlink; do

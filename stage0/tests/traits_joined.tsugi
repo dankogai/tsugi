@@ -1,0 +1,71 @@
+// One `extend` for several traits, joined with `&`: each takes the functions
+// it asks for, in any order.
+trait Shape {
+  let .area():F64
+}
+trait Named {
+  let .name():Text
+}
+trait Both: Shape & Named {}
+
+struct Square { .side:F64 }
+extend Square: Both & Named & Shape {
+  let .name():Text { Text('square') }
+  let .area():F64 { .side * .side }
+}
+let told<T:Both>(x:T):Text { x.name() ++ Text(' ') ++ x.area().toText() }
+
+struct Version { .major:I64, .minor:I64 }
+extend Version: Equatable & Comparable & Hashable & Textable {
+  let .toText():Text { .major.toText() ++ Text('.') ++ .minor.toText() }
+  let .less(b:Version):Bool {
+    .major < b.major || (.major == b.major && .minor < b.minor)
+  }
+  let .equals(b:Version):Bool { .major == b.major && .minor == b.minor }
+  get .hashValue:I64 { .major * 1000 + .minor }
+}
+
+// What two of them ask for is there for both.
+trait Left {
+  let .turned():I64
+  let .both():I64
+}
+trait Right {
+  let .both():I64
+}
+struct Way { .n:I64 }
+extend Way: Left & Right {
+  let .turned():I64 { -.n }
+  let .both():I64 { .n * 2 }
+}
+let left<T:Left>(x:T):I64 { x.turned() + x.both() }
+let right<T:Right>(x:T):I64 { x.both() }
+
+// With a parameter, a subscript, and a `set` of what is only read.
+trait Grid<E> {
+  get ([i:I64]):E
+}
+trait Sized {
+  get .size:I64
+}
+struct Row<T> { .xs:[T] }
+extend Row<T>: Sized & Grid<T> {
+  get ([i:I64]):T { .xs[i] }
+  set ([i:I64])=v:T { .xs[i] = v }
+  get .size:I64 { .xs.count }
+  set .size=n:I64 { .xs = .xs.sliced(0, n) }
+}
+let last<G:Grid<I64> & Sized>(g:G):I64 { g[g.size - 1] }
+
+let main() {
+  say(told(Square(2.0)))
+  let a = Version(1, 2)
+  let b = Version(1, 10)
+  say(a, Text(' '), a < b, Text(' '), a == b, Text(' '), [b, a].sorted())
+  say([a: 1, b: 2][Version(1, 10)])
+  say(left(Way(5)), Text(' '), right(Way(5)))
+  var row = Row(xs: [1, 2, 3])
+  row[1] = 7
+  row.size = 2
+  say(last(row))
+}

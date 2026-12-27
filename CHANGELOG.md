@@ -5,6 +5,41 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- One `extend` for several traits: `extend Square: Shape & Named { ... }` holds
+  what each of them asks for.
+- A library built with `--lib --js` has default values: `pow(3)` of
+  `pow(x:F64, by:F64 = 2.0)` is 9, and the `.d.ts` file says `by?: number`.
+- A library gives out what `export let` of a variable holds: a function, `export
+  let add = { (x:F64, y:F64):F64 in x + y }`, and with `--js` a value, `export
+  let pi = 3.14`. They were left out in silence.
+
+### Changed
+
+- In a library an exported variable that JavaScript can't have is an error, as
+  such a function was: an array, a `var`, and without `--js` a value.
+- A number that is no whole one of its type is a `TypeError` in a library built
+  with `--js`, "JavaScript gave 256 where an integer from 0 to 255 was
+  declared". It was an `Error`.
+- `tsugi build --lib --js shapes.tsugi shapes.js` takes the name for that of all
+  three files. It wrote the module into `shapes.js`.
+
+### Fixed
+
+- A BigInt that doesn't fit an `I64` or a `U64` is a `TypeError` with `--js`,
+  given to a library or by a JavaScript module. It was cut to 64 bits in
+  silence: `2n ** 64n` came in as 0.
+- `Date::now()` had digits that the clock never gave, `47.1030002Z`, in a
+  JavaScript engine.
+- A library with an exported `then` is an error. `import()` of it never ended.
+- What goes wrong at the top of a library's file, as `[1, 2][5]` does, rejects
+  the `import` with what tsugi says of it, with `--js`. It could be "unreachable"
+  and no more.
+- A library with a `BigInt` literal of more than 64 bits did not open.
+
 ## 0.7.0, 2026-12-27
 
 ### Added

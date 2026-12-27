@@ -27,7 +27,16 @@ number 6
 number -1
 Error: libjs_types.tsugi line 16: index out of range
 Error: libjs_types.tsugi line 12: integer overflow
-Error: libjs_types.tsugi line 12: `n` takes a whole number from 0 to 255
+TypeError: JavaScript gave 256 where an integer from 0 to 255 was declared
+TypeError: JavaScript gave 1.5 where an integer from 0 to 255 was declared
+TypeError: JavaScript gave "1" where an integer from 0 to 255 was declared
+TypeError: JavaScript gave undefined where an integer from 0 to 255 was declared
+TypeError: JavaScript gave 9223372036854775808n where an Int64 was declared
+bigint -9223372036854775807
+TypeError: JavaScript gave 18446744073709551616n where an Int64 was declared
+TypeError: JavaScript gave 1 where an Int64 was declared
+TypeError: JavaScript gave -1n where a UInt64 was declared
+TypeError: JavaScript gave 18446744073709551616n where a UInt64 was declared
 TypeError: JavaScript gave 5 where a Text was declared
 TypeError: JavaScript gave undefined where a Text was declared
 TypeError: JavaScript gave null where a Text was declared

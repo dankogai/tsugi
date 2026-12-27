@@ -1,0 +1,46 @@
+// What a library gives out that is not declared as a function: values, and
+// functions that variables hold. And parameters with default values.
+export let pi = 3.14
+export let name = Text('tsugi')
+export let most:U64 = U64::max
+export let small:I8 = -5
+export let yes = true
+export let digits = 123456789012345678901234567890n
+export let bytes = 'abc'
+export let (first, second) = (1, 2.5)
+export let class = 7
+export let void:Promise<()> = async { await sleep(0.001) }()
+
+async let wait(x:F64):F64 {
+  await sleep(0.001)
+  x + 1.0
+}
+export let waited = await wait(1.0)
+export let coming = wait(waited)
+
+export let add = { (x:F64, y:F64 = 2.0):F64 in x + y }
+let twiced(f:(F64):F64):(F64):F64 { { f(f($0)) } }
+export let twice = twiced({ $0 * 3.0 })
+export let later = async { (x:Text):Text in x ++ Text('!') }
+
+export let pow(x:F64, by:F64 = 2.0):F64 { x ** by }
+var calls = 0
+let called():I32 {
+  calls += 1
+  I32(calls)
+}
+export let hello(to:Text = Text('you'), n:I32 = called()):Text {
+  Text('hello ') ++ to ++ Text(' ') ++ n.toText()
+}
+export let all(
+  a:I64 = 1,
+  b:U64 = 2,
+  c:Bool = true,
+  d:Bytes = 'xyz',
+  e:BigInt = 5n,
+  f:F32 = 0.5,
+):Text {
+  Text('') ++ a.toText() ++ Text(' ') ++ b.toText() ++ Text(' ') ++
+    c.toText() ++ Text(' ') ++ d.count.toText() ++ Text(' ') ++
+    e.toText() ++ Text(' ') ++ f.toText()
+}

@@ -1079,6 +1079,8 @@ lt (ref extern))))
   (import "value" "float"
     (func $%rt.jsFloat (param (ref extern)) (result f64)))
   (import "value" "int" (func $%rt.jsInt (param (ref extern)) (result i64)))
+  (import "value" "natural"
+    (func $%rt.jsNatural (param (ref extern)) (result i64)))
   (import "value" "whole"
     (func $%rt.jsWhole (param (ref extern) i64 i64) (result i64)))
   (import "value" "big"
@@ -1411,7 +1413,7 @@ function jsBigInt(memory) {
       const into = bytes(at, n);
       for (let i = 0; i < n; i++) into[i] = digits.charCodeAt(from + i);
     },
-//= bigint.parsePart bigint( bigint{ bigint) bigint%parsing
+//= bigint.parsePart bigint( bigint{ bigint) bigint%parsing bigint%bytes
     parsePart: (at, n) => {
       parsing += String.fromCharCode(...bytes(at, n));
     },
@@ -1577,7 +1579,15 @@ function jsValue(memory, about = {}) {
     float: (x) => typeof x === "number" ? x : unfit(x, "a Float64"),
 //= value.int value( value{ value) unfit
     int: (x) =>
-      typeof x === "bigint" ? BigInt.asIntN(64, x) : unfit(x, "an Int64"),
+      typeof x === "bigint" && BigInt.asIntN(64, x) === x
+        ? x
+        : unfit(x, "an Int64"),
+//= value.natural value( value{ value) unfit
+    // WebAssembly has the bits of it, whatever the sign.
+    natural: (x) =>
+      typeof x === "bigint" && BigInt.asUintN(64, x) === x
+        ? x
+        : unfit(x, "a UInt64"),
 //= value.whole value( value{ value) unfit
     whole: (x, low, high) =>
       typeof x === "number" && Number.isInteger(x) && x >= low && x <= high

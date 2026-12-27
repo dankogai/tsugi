@@ -1,0 +1,1 @@
+libjs_err_variable.tsugi:1:8: error: an exported variable of a library holds a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt`, a `JSValue`, a `Promise` of one or of nothing, or a function, not [Int64]

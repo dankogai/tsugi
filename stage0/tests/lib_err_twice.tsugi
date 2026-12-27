@@ -1,0 +1,2 @@
+let all(f:(F64):F64):F64 { f(1.0) }
+export let all():F64 { 1.0 }

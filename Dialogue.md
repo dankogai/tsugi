@@ -3039,3 +3039,21 @@ pixels, and a page of sixty lines shows them.
 
 "Release 0.7.0", said Dan. The question that led to it, whether tsugi could make
 "an ordinary" wasm, was asked while the suites of 0.6.8 ran.
+
+What was left for 0.7.1 was seven things, most of them in the libraries that
+0.7.0 had brought the same day. "Fix all seven", said Dan. A BigInt too large
+for an `I64` came in as another number, since WebAssembly takes the lowest 64
+bits and says nothing; now it is a `TypeError`, as a `Text` that is a number is.
+An `export let pi = 3.14` had been left out without a word, though Dan had said
+"Make it an error" of functions that JavaScript can't call: a value is given out
+now, a function in a variable as well, and what can't be is an error. Default
+values work from JavaScript, and `&`, which joins traits since 0.7.0, joins them
+in an `extend` too. An eighth turned up in a library made to test the seven. The
+tool that cuts out of the host what a library needs took the name in
+`...bytes(at, n)` for a field, after a dot, and left `bytes` behind.
+
+One thing more had come up: a library that goes wrong while it is being opened
+said "unreachable" and nothing else. "Fix the message first", said Dan. Such a
+module was stopped before it was made, with its message inside and nobody to ask
+for it. The JavaScript file runs the top of the files itself now, once the module
+is there.

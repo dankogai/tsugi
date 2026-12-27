@@ -1,0 +1,35 @@
+add function
+all function
+bytes 97,98,99
+class 7
+coming [object Promise]
+digits 123456789012345678901234567890
+first 1
+hello function
+later function
+most 18446744073709551615
+name tsugi
+pi 3.14
+pow function
+second 2.5
+small -5
+twice function
+void [object Promise]
+waited 2
+yes true
+undefined
+3
+3,2,3
+18
+a!
+9,27,1
+hello you 1
+hello Dan 2
+hello you 9
+hello you 3
+TypeError: JavaScript gave null where a Text was declared
+TypeError: JavaScript gave 2147483648 where an integer from -2147483648 to 2147483647 was declared
+1 2 true 3 5n 0.5
+7 8 false 1 9n 1.5
+1 2 true 3 1n 0.5
+TypeError: JavaScript gave 7 where an Int64 was declared

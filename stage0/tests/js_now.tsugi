@@ -1,0 +1,10 @@
+// The time of day is in whole milliseconds, and has no digits after them.
+async let main() {
+  var odd = 0
+  for _ in 0 ..< 40 {
+    let t = Date::now().epoch
+    if t != round(t * 1000.0) / 1000.0 { odd += 1 }
+    await sleep(0.001)
+  }
+  say(odd)
+}

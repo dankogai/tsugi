@@ -1,0 +1,1 @@
+lib_err_then.tsugi:1:12: error: an exported function of a library is not called `then`: JavaScript takes what has one for a Promise

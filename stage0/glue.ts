@@ -8,7 +8,7 @@
 
 import type { FnDecl, Program, Type } from "./ast.ts";
 import { givenOut } from "./ast.ts";
-import type { Info } from "./check.ts";
+import type { FnSig, Info } from "./check.ts";
 
 type Part = { name: string; needs: string[]; text: string };
 
@@ -114,9 +114,12 @@ function parts(): Part[] {
         if (names.has(place + around)) needs.add(place + around);
       }
     }
-    // A name after a dot is a field, and one before a colon a label.
+    // A name after a dot is a field, but not after `...`, and one before a
+    // colon a label.
     const code = part.text.replace(/^ *\/\/.*$|"(?:[^"\\\n]|\\.)*"/gm, "");
-    for (const [word] of code.matchAll(/(?<![.\w$])[\w$]+\b(?!:)/g)) {
+    for (
+      const [word] of code.matchAll(/(?<![\w$]|(?<!\.\.)\.)[\w$]+\b(?!:)/g)
+    ) {
       const own = place + "%" + word;
       if (names.has(own)) needs.add(own);
       else if (names.has(word)) needs.add(word);
@@ -317,21 +320,41 @@ export function glue(
   const names: string[] = [];
   for (const [at, f] of givenOut(program).entries()) {
     const sig = info.fns.get(f.name)!;
-    const easy = plain(f.name);
-    const mine = "$" + (easy ? f.name : at);
+    const easy = plain(f.short);
+    const mine = "$" + (easy ? f.short : at);
     const given = sig.params.map((_, i) => "$" + i).join(", ");
-    const real = "exports" + (easy ? "." + f.name : '["' + f.name + '"]');
-    const all = real + (given === "" ? "" : ", " + given);
+    // What is not given, or is `undefined`, has the default value.
+    const passed = f.params.flatMap((p, i) =>
+      p.default === undefined
+        ? ["$" + i]
+        : ["$" + i, "$" + i + " !== undefined"]
+    ).join(", ");
+    const real = "exports" + (easy ? "." + f.short : '["' + f.short + '"]');
+    const as = easy ? f.short : quoted(f.short);
+    names.push(mine + " as " + as);
+    const direct = easy && !RESERVED.includes(f.short);
+    const name = direct ? f.short : mine;
+    const also = direct ? "" : "export { " + mine + " as " + as + " };\n";
+    if (f.gives === "value") {
+      js += "const " + mine + " = " +
+        (!stops
+          ? real + "()"
+          : (waits ? "enter(begin(), " : "call(") + real + ")") +
+        ";\n";
+      types += (direct ? "export" : "declare") + " const " + name + ": " +
+        typeScript(sig.ret) + ";\n" + also;
+      continue;
+    }
     const later = sig.ret.k === "adt" && sig.ret.name === "core.Promise";
     js += "const " + mine + " = " +
-      (!stops ? real : (later ? "async " : "") + "(" + given + ") => " +
-        (waits ? "enter(begin(), " : "call(") + all + ")") +
+      (!stops && given === passed
+        ? real
+        : (later ? "async " : "") + "(" + given + ") => " +
+          (!stops ? real + "(" : (waits ? "enter(begin(), " : "call(") + real +
+            (passed === "" ? "" : ", ")) +
+          passed + ")") +
       ";\n";
-    const as = easy ? f.name : quoted(f.name);
-    names.push(mine + " as " + as);
-    const direct = easy && !RESERVED.includes(f.name);
-    types += typed(f, sig.params, sig.ret, direct ? f.name : mine, direct) +
-      (direct ? "" : "export { " + mine + " as " + as + " };\n");
+    types += typed(f, sig, name, direct) + also;
   }
   js += "\nexport {\n" + names.map((name) => "  " + name + ",\n").join("") +
     "};\n";
@@ -342,21 +365,22 @@ export function glue(
 // none there is told of in a comment.
 function typed(
   f: FnDecl,
-  params: Type[],
-  ret: Type,
+  sig: FnSig,
   name: string,
   direct: boolean,
 ): string {
   const other: string[] = [];
-  const given = params.map((t, i) => {
-    const its = f.params[i].name;
+  const given = sig.params.map((t, i) => {
+    // A function that a variable holds may have no names to tell.
+    const its = sig.names?.[i] ?? "p" + i;
     const fits = plain(its) && !RESERVED.includes(its);
     if (!fits) other.push("$" + i + " " + its);
-    return (fits ? its : "$" + i) + ": " + typeScript(t);
+    return (fits ? its : "$" + i) +
+      (f.params[i].default === undefined ? "" : "?") + ": " + typeScript(t);
   });
   return other.map((o) => "/** @param " + o + " */\n").join("") +
     (direct ? "export" : "declare") + " function " + name + "(" +
-    given.join(", ") + "): " + typeScript(ret) + ";\n";
+    given.join(", ") + "): " + typeScript(sig.ret) + ";\n";
 }
 
 // `name`, a file's, as a part of a URL.

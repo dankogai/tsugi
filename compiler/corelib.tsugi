@@ -22951,7 +22951,7 @@ let dateParse(s:Bytes):Date? {
 
 extend Date {
   // The moment it is, by the clock of the machine.
-  let ::now():Date { Date(F64(clockTime()) / 1e9) }
+  let ::now():Date { Date(F64(clockTime() / 1000) / 1e6) }
 
   // `Date(year: 2026, month: 12, day: 11, hour: 9)`: that moment of the
   // calendar, in UTC. What is past its range is carried: month 13 is the
@@ -29745,11 +29745,12 @@ let jsFromUInt8(x:U8):JSValue { jsNumber(F64(x)) }
 
 // And what comes back: the value, if it is what the type says, a number
 // for a Float64 or an integer of 32 bits or fewer, a BigInt for an Int64,
-// a UInt64 or a BigInt. The host throws a TypeError if it is not.
+// a UInt64 or a BigInt. The host throws a TypeError if it is not, or is
+// out of the range of the type.
 let jsToFloat64(v:JSValue):F64 { jsFloat(v) }
 let jsToFloat32(v:JSValue):F32 { F32(jsFloat(v)) }
 let jsToInt64(v:JSValue):I64 { jsInt(v) }
-let jsToUInt64(v:JSValue):U64 { U64::fromI64(jsInt(v)) }
+let jsToUInt64(v:JSValue):U64 { U64::fromI64(jsNatural(v)) }
 let jsToInt32(v:JSValue):I32 {
   I32::fromI64(jsWhole(v, -2147483648, 2147483647))
 }

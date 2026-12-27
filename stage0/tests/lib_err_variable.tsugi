@@ -1,0 +1,2 @@
+export let half = { (x:F64):F64 in x / 2.0 }
+export let pi = 3.14

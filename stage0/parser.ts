@@ -2165,7 +2165,7 @@ export function parse(
     );
   }
 
-  // extend Type<T: Bound>: Trait { let .method(...) { ... } ... }
+  // extend Type<T: Bound>: Trait & Other { let .method(...) { ... } ... }
   // `exported`: where `export` is before it, which every function in it
   // then has; one of them may have its own instead.
   function implDecl(exported?: Pos): ImplDecl {
@@ -2174,7 +2174,7 @@ export function parse(
     const spare = sparing;
     sparing = false;
     const { tparams, target } = extended();
-    const trait = accept(":") ? traitRef() : undefined;
+    const [trait, ...also] = accept(":") ? traitRefs() : [];
     if (trait !== undefined && exported !== undefined) noExport(exported);
     const methods: FnDecl[] = [];
     const globals: GlobalDecl[] = [];
@@ -2214,6 +2214,7 @@ export function parse(
       pos,
       tparams,
       trait,
+      also: also.length > 0 ? also : undefined,
       target,
       methods,
       globals,

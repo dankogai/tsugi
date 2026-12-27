@@ -580,7 +580,8 @@ export function emit(program: Program, info: Info): string {
   // has it, and gives what comes back as tsugi does. A Float64 and an
   // Int64 cross as they are, a number and a BigInt; an integer of fewer
   // bits is a number too; and the rest are values of the host's, which
-  // value_js.tsugi and the runtime make and take.
+  // value_js.tsugi and the runtime make and take. So is an Int64 that comes
+  // back: WebAssembly would drop what is over 64 bits.
   function jsFunction(wasmName: string, decl: FnDecl, sig: FnSig) {
     js = true;
     const pos = decl.pos;
@@ -621,7 +622,7 @@ export function emit(program: Program, info: Info): string {
     let body = call;
     if (ret.k !== "unit") {
       const name = head(ret);
-      if (["Float64", "Float32", "Int64", "UInt64"].includes(name)) {
+      if (["Float64", "Float32"].includes(name)) {
         wire = " (result " + valType(ret) + ")";
       } else {
         wire = " (result (ref null extern))";
@@ -3803,34 +3804,46 @@ export function emit(program: Program, info: Info): string {
     t.k === "float" || t.k === "float32" || t.k === "int";
   // A library's functions, as JavaScript calls them: an integer of less than
   // 64 bits is a number there, and has to be one of its type. In a library
-  // built with `--js` the rest are values of the host's, as they are to the
-  // functions of a JavaScript module.
+  // built with `--js` all but a float is a value of the host's, as what comes
+  // back from a JavaScript module is, and a parameter with a default value is
+  // followed by whether it was given: glue.ts says so.
   const given = givenOut(program).map((f) => {
     const sig = info.fns.get(f.name)!;
-    let head = '(func (export "' + f.name + '")';
+    let head = '(func (export "' + f.short + '")';
     let call = "(call " + fnRef(f.name, [], f.pos);
     for (const [i, t] of sig.params.entries()) {
       const x = "(local.get $" + i + ")";
       const small = t.k === "sized" && t.bits < 64;
-      const value = program.js === true && !direct(t) && t.k !== "sized";
+      const value = program.js === true && t.k !== "float" &&
+        t.k !== "float32";
       head += " (param $" + i + " " +
         (value ? "(ref null extern)" : small ? "f64" : valType(t)) + ")";
+      let arg: string;
       if (value) {
         js = true;
         const name = typeHead(t)!.replace("core.", "");
-        call += " (call " + fnRef("core.jsTo" + name, [], f.pos) +
+        arg = "(call " + fnRef("core.jsTo" + name, [], f.pos) +
           " (call $%rt.jsValue " + x + "))";
       } else if (small) {
         const [low, high] = intRange(t);
-        const why = "`" + f.params[i].name + "` takes a whole number from " +
+        const why = "`" + (sig.names?.[i] ?? "p" + i) +
+          "` takes a whole number from " +
           low + " to " + high;
         const file = placeIn(files, f.pos.file!);
-        call += " (call $%rt.given " + x + " (f64.const " + low +
+        arg = "(call $%rt.given " + x + " (f64.const " + low +
           ") (f64.const " + high + ") (i32.const " + text(why) +
           ") (i32.const " + (f.pos.line * 1024 + file) + "))";
       } else {
-        call += t.k === "bool" ? " (i32.ne " + x + " (i32.const 0))" : " " + x;
+        arg = t.k === "bool" ? "(i32.ne " + x + " (i32.const 0))" : x;
       }
+      const other = f.params[i].default;
+      if (program.js === true && other !== undefined) {
+        head += " (param $" + i + "? i32)";
+        arg = "(if (result " + valType(t) + ") (local.get $" + i +
+          "?) (then " + arg + ") (else (call " + fnRef(other, [], f.pos) +
+          ")))";
+      }
+      call += " " + arg;
     }
     call += ")";
     if (sig.ret.k === "sized" && sig.ret.bits < 64) {
@@ -3971,9 +3984,14 @@ export function emit(program: Program, info: Info): string {
     found.of(runtime).some((form) => /\.(?:load|store)/.test(form));
   const parts = [...found.of(before), ...elem, ...found.of(after)]
     .filter((form) => remembers || !form.startsWith("  (memory "));
+  // A mistake at the top of a file is told of by who opens the library, and
+  // the JavaScript file of one built with `--js` does that. It has nothing to
+  // ask of a module that stops while it is being made.
+  const told = program.js === true && start + ends !== "" &&
+    found.has("$%rt.error");
   const first = !program.lib
     ? '\n  (func (export "_start")' + start + ends + ")"
-    : hosted
+    : hosted || told
     ? '\n  (func (export "_initialize")' + start + ends + ")"
     : start + ends === ""
     ? ""

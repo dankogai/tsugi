@@ -1588,6 +1588,7 @@ function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
     jsTruth: { params: [V], ret: BOOL },
     jsFloat: { params: [V], ret: FLOAT },
     jsInt: { params: [V], ret: INT },
+    jsNatural: { params: [V], ret: INT },
     jsWhole: { params: [V, INT, INT], ret: INT },
     jsBig: { params: [V], ret: J },
     jsSame: { params: [V, V], ret: BOOL },
@@ -2356,14 +2357,106 @@ function crosses(t: Type): boolean {
 // other names.
 const GIVEN = ["memory", "asyncCall", "_error", "_initialize", "_start"];
 
+// Fails if what a library gives out as `name`, a function or a variable as
+// `its` says, cannot be called so.
+function nameGiven(pos: Pos, its: string, name: string) {
+  if (GIVEN.includes(name)) {
+    fail(pos, its + "is not called `" + name + "`: the module has its own");
+  }
+  // `import()` of a module that has a `then` calls it, and waits for good.
+  if (name === "then") {
+    fail(
+      pos,
+      its + "is not called `then`: JavaScript takes what has one for a Promise",
+    );
+  }
+}
+
+// What `f` makes of each of `xs` in turn, one when the last is done with.
+function* allOf<A, B>(xs: A[], f: (x: A) => B[]): Generator<B> {
+  for (const x of xs) yield* f(x);
+}
+
+// What a library gives JavaScript for the variable `g`, which it exports: a
+// function that calls the one it holds, or in one built with `--js`, one
+// that gives its value.
+function givingValue(g: GlobalDecl, info: Info, js: boolean): FnDecl {
+  const its = "an exported variable of a library ";
+  nameGiven(g.pos, its, g.short);
+  if (g.mut) {
+    fail(
+      g.pos,
+      its + "is declared with `let`: JavaScript would not see a `var` change",
+    );
+  }
+  const pos = g.pos;
+  const ty = g.ty!;
+  const held: Expr = { k: "var", pos, name: g.short };
+  const made = (params: Param[], tail: Expr, sig: Partial<FnSig>) => {
+    const name = g.name + "%given";
+    info.fns.set(name, {
+      tparams: [],
+      bounds: [],
+      params: [],
+      ret: ty,
+      ...sig,
+    });
+    const f: FnDecl = {
+      name,
+      short: g.short,
+      mod: g.mod,
+      exported: true,
+      pos,
+      tparams: [],
+      params,
+      body: { k: "block", pos, stmts: [], tail },
+      gives: ty.k === "fn" ? "call" : "value",
+    };
+    return f;
+  };
+  if (ty.k === "fn") {
+    const takes = info.globals.get(g.name)!.takes;
+    const last = ty.params.length - 1;
+    // The checker goes by the signature, not by the types written here.
+    const params = ty.params.map((_, i): Param => ({
+      name: "%p" + i,
+      pos,
+      ty: { k: "name", pos, name: "Self", args: [] },
+      default: takes?.defaults?.[i],
+      variadic: i === last && takes?.variadic === true,
+      mut: ty.vars?.[i] === true,
+    }));
+    const args = params.map((p): Expr => ({ k: "var", pos, name: p.name }));
+    const f = made(params, { k: "call", pos, callee: held, args }, {
+      params: ty.params,
+      ret: ty.ret,
+      names: takes?.names,
+    });
+    giving(f, info.fns.get(f.name)!, js);
+    return f;
+  }
+  const of = ty.k === "adt" && ty.name === "core.Promise" ? ty.args[0] : ty;
+  const may = crosses(of) || (of !== ty && of.k === "unit");
+  if (!js || !may) {
+    fail(
+      pos,
+      its + "holds " +
+        (js
+          ? "a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt`, a " +
+            "`JSValue`, a `Promise` of one or of nothing, or a function"
+          : "a function") +
+        ", not " + showType(ty) + (!js && may ? "; with `--js` it may" : ""),
+    );
+  }
+  return made([], held, {});
+}
+
 // A function that a library gives JavaScript takes numbers and `Bool`s, and
 // gives one or nothing. In one built with `--js`, which has a JavaScript
 // file beside it, whatever crosses to a JavaScript module does here too.
 function giving(f: FnDecl, sig: FnSig, js: boolean) {
   const its = "an exported function of a library ";
-  if (GIVEN.includes(f.name)) {
-    fail(f.pos, its + "is not called `" + f.name + "`: the module has its own");
-  }
+  nameGiven(f.pos, its, f.short);
   if (f.tparams.length > 0) {
     fail(f.pos, its + "has no type parameters");
   }
@@ -2456,7 +2549,10 @@ export function check(program: Program): Info {
     );
   }
   const given = new Set(givenOut(program));
-  if (program.lib && given.size === 0) {
+  const out = (g: GlobalDecl) =>
+    program.lib === true && g.exported === true && !g.member &&
+    g.mod.name === "";
+  if (program.lib && given.size === 0 && !program.globals.some(out)) {
     fail(
       { line: 1, col: 1 },
       "a library exports a function, with `export let`: this one has none",
@@ -2994,7 +3090,63 @@ export function check(program: Program): Info {
     target: Type;
   }[] = [];
   let kept: Set<ImplDecl> | undefined = undefined;
-  for (const d of impls) {
+  // `extend Type: A & B { ... }` is an extension for each of the traits, with
+  // what that asks for. A function that several ask for is the first one's:
+  // the others find it as one that the type has.
+  const apart = (d: ImplDecl): ImplDecl[] => {
+    if (d.also === undefined) return [d];
+    const all = [d.trait!, ...d.also].map((trait, n): ImplDecl => ({
+      ...d,
+      trait,
+      also: undefined,
+      methods: [],
+      globals: n === 0 ? d.globals : [],
+    }));
+    const names = all.map((one) => traitName(info, d.mod, one.trait!));
+    for (const m of d.methods) {
+      const asks = (t: string, name: string) =>
+        info.fns.has(t + "::" + name) ||
+        info.traits.get(t)!.defaults.has(name);
+      let n = names.findIndex((t) => asks(t, m.short));
+      if (n < 0 && m.short.endsWith("=")) {
+        n = names.findIndex((t) => asks(t, m.short.slice(0, -1)));
+      }
+      if (n < 0 && m.short.startsWith("[")) {
+        n = names.findIndex((t) =>
+          info.traits.get(t)!.methods.some((name) => name.startsWith("["))
+        );
+      }
+      if (n < 0) {
+        const shown = all.map((one) => "`" + one.trait!.name + "`");
+        const last = shown.pop()!;
+        fail(
+          m.pos,
+          (shown.length === 1 ? "neither " : "none of ") + shown.join(", ") +
+            (shown.length === 1 ? " nor " : " and ") + last + " has a " +
+            (m.maker ? "constructor" : "function") + " `" + m.short + "`" +
+            unasked(names, m.short),
+        );
+      }
+      all[n].methods.push(m);
+    }
+    return all;
+  };
+  // What to say of a function `m` that none of `traits` has: that it is
+  // called something else, or that one they refine has it.
+  const unasked = (traits: string[], m: string): string => {
+    const other = renamed(
+      m,
+      (n) => traits.some((t) => info.fns.has(t + "::" + n)),
+    );
+    if (other !== "") return other;
+    const from = traits.flatMap((t) => refined(info, t))
+      .find((t) => info.fns.has(t + "::" + m));
+    if (from === undefined) return "";
+    const short = info.traits.get(from)!.short;
+    return "; it is `" + short + "`'s: extend the type with `" + short +
+      " & " + traits.map((t) => info.traits.get(t)!.short).join(" & ") + "`";
+  };
+  for (const d of allOf(impls, apart)) {
     if (extended(d) !== undefined) continue;
     if (d.derived !== undefined) {
       kept ??= derivable(info, impls.filter((x) => x.derived !== undefined));
@@ -3115,7 +3267,7 @@ export function check(program: Program): Info {
             m.pos,
             "`" + d.trait.name + "` has no " +
               (m.maker ? "constructor" : "function") + " `" + m.short + "`" +
-              renamed(m.short, (n) => info.fns.has(trait + "::" + n)),
+              unasked([trait!], m.short),
           );
         }
       }
@@ -3893,6 +4045,9 @@ export function check(program: Program): Info {
       }
       g.ty = global.ty;
       if (g.exported) exportable(info, g.short, g.pos, [g.ty]);
+      if (out(g)) {
+        program.fns.push(givingValue(g, info, program.js === true));
+      }
       continue;
     }
     info.fns.set(init.name, sig);
@@ -3929,6 +4084,7 @@ export function check(program: Program): Info {
     sig.ret = global.ty;
     g.ty = global.ty;
     if (g.exported) exportable(info, g.short, g.pos, [g.ty]);
+    if (out(g)) program.fns.push(givingValue(g, info, program.js === true));
     global.ready = true;
     inits.push(init);
   }

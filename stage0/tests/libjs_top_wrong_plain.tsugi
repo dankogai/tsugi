@@ -1,0 +1,4 @@
+// The same where the library asks nothing of JavaScript.
+let primes = [2, 3, 5]
+let at = primes[3]
+export let prime():F64 { F64(at) }

@@ -2659,7 +2659,7 @@ extend Parser {
     (tparams: tparams, target: target)
   }
 
-  // extend Type<T: Bound>: Trait { let .method(...) { ... } ... }
+  // extend Type<T: Bound>: Trait & Other { let .method(...) { ... } ... }
   // `exported`: where `export` is before it, which every function in it
   // then has; one of them may have its own instead.
   var .implDecl(exported:ast.Pos? = nil):ast.ImplDecl {
@@ -2670,7 +2670,8 @@ extend Parser {
     let pos = .kw('extend').pos
     let of = .extended()
     let named = .accept(':')
-    let forTrait = if named { Option.some(.traitRef()) } else { nil }
+    var traits:[ast.TraitRef] = if named { .traitRefs() } else { [] }
+    let forTrait = if named { Option.some(traits.shift()) } else { nil }
     if named { noExport(exported) }
     var methods:[ast.FnDecl] = []
     var globals:[ast.GlobalDecl] = []
@@ -2707,6 +2708,7 @@ extend Parser {
       target: of.target,
       methods: methods,
       globals: globals,
+      also: traits,
       derived: derived,
       spare: spare,
     }

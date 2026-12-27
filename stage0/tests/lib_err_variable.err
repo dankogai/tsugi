@@ -1,0 +1,1 @@
+lib_err_variable.tsugi:2:8: error: an exported variable of a library holds a function, not Float64; with `--js` it may

@@ -39,6 +39,15 @@ export async function test(lib, say) {
   tell(() => lib.at(2));
   tell(() => lib.next(255));
   tell(() => lib.next(256));
+  tell(() => lib.next(1.5));
+  tell(() => lib.next("1"));
+  tell(() => lib.next());
+  tell(() => lib.more(2n ** 63n));
+  tell(() => lib.more(-(2n ** 63n)));
+  tell(() => lib.more(2n ** 64n));
+  tell(() => lib.more(1));
+  tell(() => lib.same(-1n));
+  tell(() => lib.same(2n ** 64n));
   tell(() => lib.greet(5));
   tell(() => lib.greet());
   tell(() => lib.greet(null));

@@ -1,0 +1,1 @@
+err_traits_joined_three.tsugi:6:8: error: none of `Shape`, `Equatable` and `Textable` has a function `size`

@@ -78,7 +78,7 @@ A parameter is one of these, and so is what a function gives.
 | tsugi                              | JavaScript                         |
 | ---------------------------------- | ---------------------------------- |
 | `Float64`, `Float32`               | a number                           |
-| `Int64`, `UInt64`                  | a BigInt, as WebAssembly has it    |
+| `Int64`, `UInt64`                  | a BigInt                           |
 | `Int8` to `Int32`, `UInt8` to `UInt32` | a number, which is a whole one |
 | `BigInt`                           | a BigInt                           |
 | `Bool`                             | `true` or `false`                  |
@@ -96,11 +96,11 @@ Optional, a tuple, a struct, nor a function.
 - A `Text` and a `Bytes` are copied each way. A string of JavaScript's is
   UTF-16 and a `Text` is UTF-8, of the same code points; a lone surrogate
   comes back as U+FFFD.
-- What comes back is held to its type. A number where a `Text` was
-  declared, a fraction or a number out of range where an `Int32` was, a
-  number where an `Int64` was: each is a `TypeError` of the engine's,
-  which ends the program. A `Float64` alone is whatever JavaScript makes a
-  number of what it was given.
+- What comes back is held to its type. A number where a `Text` was declared, a
+  fraction or a number out of range where an `Int32` was, a number or a BigInt
+  out of range, `2n ** 64n`, where an `Int64` was: each is a `TypeError`, which
+  ends the program. A `Float64` alone is whatever JavaScript makes a number of
+  what it was given.
 
 ## `JSValue`
 

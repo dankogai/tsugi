@@ -1,0 +1,4 @@
+// What goes wrong at the top of the file is what the `import` is rejected with.
+let primes = [2, 3, 5]
+let at = primes[3]
+export let prime():I64 { at }

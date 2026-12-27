@@ -1107,6 +1107,7 @@ well; a trait asks for one of each type between the brackets.
 ```ts
 extend Type:Trait { let .name(...) ... { body } ... }
 extend Type<T:Bound>:Trait { ... }
+extend Type: Trait & Other { ... }
 ```
 
 An extension that names a trait gives the type the trait's functions and
@@ -1157,8 +1158,10 @@ to with `var`, and only in a file that can see the extension.
   named as it likes, each asking for no trait that the trait's in its
   place does not; what the type already has counts by the same rule. A
   property, a subscript and the function of an operator have none.
-- One `extend` names at most one trait, and holds no variables when it
-  names one.
+- One `extend` may name several traits, `extend Type: A & B { ... }`, which is
+  one for each: a function in it is for the first of them that asks for it,
+  and the others find it as one that the type has. It holds no variables when it
+  names a trait.
 
 ```ts
 trait Name<A, B> { ... }

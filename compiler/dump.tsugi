@@ -463,6 +463,7 @@ export let program(p:ast.Program) {
     line(0, 'extend ' ++ at(i.pos))
     typeParams(i.tparams, 1)
     if let t = i.forTrait { traitRef(t, 1, 'trait: ') }
+    for t in i.also { traitRef(t, 1, 'trait: ') }
     typeExpr(i.target, 1, 'target: ')
     for m in i.methods { fnDecl(m, 1) }
     for g in i.globals { line(1, 'global ' ++ g.name) }

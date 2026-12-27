@@ -306,7 +306,14 @@ export function jsValue(memory, about = {}) {
     truth: (x) => typeof x === "boolean" ? (x ? 1 : 0) : unfit(x, "a Bool"),
     float: (x) => typeof x === "number" ? x : unfit(x, "a Float64"),
     int: (x) =>
-      typeof x === "bigint" ? BigInt.asIntN(64, x) : unfit(x, "an Int64"),
+      typeof x === "bigint" && BigInt.asIntN(64, x) === x
+        ? x
+        : unfit(x, "an Int64"),
+    // WebAssembly has the bits of it, whatever the sign.
+    natural: (x) =>
+      typeof x === "bigint" && BigInt.asUintN(64, x) === x
+        ? x
+        : unfit(x, "a UInt64"),
     whole: (x, low, high) =>
       typeof x === "number" && Number.isInteger(x) && x >= low && x <= high
         ? BigInt(x)

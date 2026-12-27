@@ -22914,7 +22914,7 @@ let dateParse(s:Bytes):Date? {
 
 extend Date {
   // The moment it is, by the clock of the machine.
-  let ::now():Date { Date(F64(clockTime()) / 1e9) }
+  let ::now():Date { Date(F64(clockTime() / 1000) / 1e6) }
 
   // `Date(year: 2026, month: 12, day: 11, hour: 9)`: that moment of the
   // calendar, in UTC. What is past its range is carried: month 13 is the

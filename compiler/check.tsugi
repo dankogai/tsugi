@@ -1281,6 +1281,7 @@ export let intrinsics:[Bytes:Intrinsic] = [
   'jsTruth': Intrinsic { params: [jsValue], ret: .boolTy },
   'jsFloat': Intrinsic { params: [jsValue], ret: .floatTy },
   'jsInt': Intrinsic { params: [jsValue], ret: .intTy },
+  'jsNatural': Intrinsic { params: [jsValue], ret: .intTy },
   'jsWhole': Intrinsic { params: [jsValue, .intTy, .intTy], ret: .intTy },
   'jsBig': Intrinsic { params: [jsValue], ret: jsBig },
   'jsSame': Intrinsic { params: [jsValue, jsValue], ret: .boolTy },
@@ -2051,6 +2052,72 @@ let refinedArgs(
   []
 }
 
+// `extend Type: A & B { ... }` is an extension for each of the traits, with
+// what that asks for. A function that several ask for is the first one's: the
+// others find it as one that the type has.
+let apart(info:Info, d:ast.ImplDecl):[ast.ImplDecl] {
+  if d.also.isEmpty { return [d] }
+  let refs = [ast.sure(d.forTrait)] ++ d.also
+  let names = refs.map { traitName(info, d.mod, $0) }
+  var all:[ast.ImplDecl] = []
+  for (n, ref) in refs.enumerated() {
+    var one = d
+    one.forTrait = .some(ref)
+    one.also = []
+    one.methods = []
+    if n > 0 { one.globals = [] }
+    all.push(one)
+  }
+  let asks = { (t:Bytes, name:Bytes) in
+    info.fns.has(t ++ '::' ++ name) ||
+      ast.sure(info.traits[t]).defaults.has(name)
+  }
+  for m in d.methods {
+    var n = names.findIndex { asks($0, m.short) }
+    if !present(n) && m.short.endsWith('=') {
+      let read = m.short.sliced(0, m.short.count - 1)
+      n = names.findIndex { asks($0, read) }
+    }
+    if !present(n) && m.short.startsWith('[') {
+      n = names.findIndex {
+        ast.sure(info.traits[$0]).methods.some { $0.startsWith('[') }
+      }
+    }
+    if let k = n {
+      all[k].methods.push(m)
+      continue
+    }
+    var shown = refs.map { '`' ++ $0.name ++ '`' }
+    let last = shown.pop()
+    ast.fail(
+      m.pos,
+      (if shown.count == 1 { 'neither ' } else { 'none of ' }) ++
+        shown.joined(separator: ', ') ++
+        (if shown.count == 1 { ' nor ' } else { ' and ' }) ++ last ++
+        ' has a ' ++ (if m.maker { 'constructor' } else { 'function' }) ++
+        ' `' ++ m.short ++ '`' ++ unasked(info, names, m.short),
+    )
+  }
+  all
+}
+
+// What to say of a function `m` that none of `traits` has: that it is called
+// something else, or that one they refine has it.
+let unasked(info:Info, traits:[Bytes], m:Bytes):Bytes {
+  let other = renamed(m, { n in
+    traits.some { info.fns.has($0 ++ '::' ++ n) }
+  })
+  if other != '' { return other }
+  for t in traits.flatMap({ refined(info, $0) }) {
+    if !info.fns.has(t ++ '::' ++ m) { continue }
+    let short = ast.sure(info.traits[t]).short
+    let all = traits.map { ast.sure(info.traits[$0]).short }
+    return '; it is `' ++ short ++ '`\'s: extend the type with `' ++ short ++
+      ' & ' ++ all.joined(separator: ' & ') ++ '`'
+  }
+  ''
+}
+
 // Every trait that `of` refines, directly or through another: each is
 // followed by those it refines, as stage0 lists them.
 let refined(info:Info, of:Bytes):[Bytes] {
@@ -2321,17 +2388,125 @@ let plain(t:ast.Type):Bool {
   }
 }
 
+// Fails if what a library gives out as `name`, a function or a variable as
+// `its` says, cannot be called so.
+let nameGiven(pos:ast.Pos, its:Bytes, name:Bytes) {
+  if reserved.includes(name) {
+    ast.fail(
+      pos,
+      its ++ 'is not called `' ++ name ++ '`: the module has its own',
+    )
+  }
+  // `import()` of a module that has a `then` calls it, and waits for good.
+  if name == 'then' {
+    ast.fail(
+      pos,
+      its ++ 'is not called `then`: JavaScript takes what has one for a ' ++
+        'Promise',
+    )
+  }
+}
+
+// What a library gives JavaScript for the variable `g`, which it exports: a
+// function that calls the one it holds, or in one built with `--js`, one
+// that gives its value.
+let givingValue(g:ast.GlobalDecl, var info:Info, js:Bool):ast.FnDecl {
+  let its = 'an exported variable of a library '
+  nameGiven(g.pos, its, g.short)
+  if g.mut {
+    ast.fail(
+      g.pos,
+      its ++ 'is declared with `let`: JavaScript would not see a `var` change',
+    )
+  }
+  let pos = g.pos
+  let ty = ast.sure(g.ty)
+  let held = ast.expr(pos, .varExpr(name: g.short))
+  let made = { (params:[ast.Param], tail:ast.Expr, gives:Bytes):ast.FnDecl in
+    var f = ast.fnDecl(
+      name: g.name ++ '%given',
+      short: g.short,
+      mod: g.mod,
+      pos: pos,
+      tparams: [],
+      params: params,
+      ret: nil,
+      body: ast.expr(pos, .blockExpr(stmts: [], tail: .some(tail))),
+      takesSelf: false,
+    )
+    f.access(true)
+    f.gives = gives
+    f
+  }
+  match ty {
+    .fnTy(types, ret, vars) => {
+      let takes = ast.sure(info.globals[g.name]).takes ??
+        ast.Takes { names: nil }
+      // The checker goes by the signature, not by the types written here.
+      let own = ast.TypeExpr.namedType(pos: pos, name: 'Self')
+      var params:[ast.Param] = []
+      var args:[ast.Expr] = []
+      for i in 0 ..< types.count {
+        let name = '%p' ++ i.toText().bytes
+        params.push(ast.Param {
+          name: name,
+          pos: pos,
+          ty: own,
+          default: takes.defaults.at(i) ?? '',
+          variadic: i == types.count - 1 && takes.variadic,
+          mut: i < vars.count && vars[i],
+        })
+        args.push(ast.expr(pos, .varExpr(name: name)))
+      }
+      let f = made(
+        params,
+        ast.expr(pos, .callExpr(callee: held, args: args)),
+        'call',
+      )
+      let sig = FnSig {
+        tparams: [],
+        bounds: [],
+        params: types,
+        ret: ret,
+        names: takes.names ?? [],
+      }
+      info.fns[f.name] = sig
+      giving(f, sig, js)
+      return f
+    }
+    _ => {}
+  }
+  let may = match ty {
+    .adtTy(name, args, _) => if name == 'core.Promise' {
+      ast.isUnit(args[0]) || crosses(args[0])
+    } else {
+      crosses(ty)
+    },
+    _ => crosses(ty),
+  }
+  if !js || !may {
+    ast.fail(
+      pos,
+      its ++ 'holds ' ++ (if js {
+        'a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt`, a ' ++
+          '`JSValue`, a `Promise` of one or of nothing, or a function'
+      } else {
+        'a function'
+      }) ++ ', not ' ++ ast.showType(ty) ++
+        (if !js && may { '; with `--js` it may' } else { '' }),
+    )
+  }
+  let f = made([], held, 'value')
+  info.fns[f.name] = FnSig { tparams: [], bounds: [], params: [], ret: ty }
+  f
+}
+
 // A function that a library gives JavaScript takes numbers and `Bool`s, and
 // gives one or nothing. In one built with `--js`, which has a JavaScript
 // file beside it, whatever crosses to a JavaScript module does here too.
 let giving(f:ast.FnDecl, sig:FnSig, js:Bool) {
   let its = 'an exported function of a library '
-  if reserved.includes(f.name) {
-    ast.fail(
-      f.pos,
-      its ++ 'is not called `' ++ f.name ++ '`: the module has its own',
-    )
-  }
+  nameGiven(f.pos, its, f.short)
   if f.tparams.count > 0 { ast.fail(f.pos, its ++ 'has no type parameters') }
   let what = if js {
     'a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt` or a `JSValue`'
@@ -2413,7 +2588,8 @@ let crossing(f:ast.FnDecl, sig:FnSig) {
 export let check(var program:ast.Program):Info {
   ast.selfNamed = [:]
   aliasPath = []
-  if program.lib && program.givenOut().count == 0 {
+  if program.lib && program.givenOut().isEmpty &&
+    !program.globals.some({ program.givesOut($0) }) {
     ast.fail(
       ast.Pos { line: 1, col: 1, file: ast.mainFile },
       'a library exports a function, with `export let`: this one has none',
@@ -2442,7 +2618,6 @@ export let checkMore(
   atTop = false
   negated = false
   info.evaluated = !whole
-  let given = program.givenOut().map { $0.name }
   // The functions of a JavaScript module are the host's to call, which a
   // program built for a JavaScript engine has one that can.
   for f in program.fns {
@@ -2515,7 +2690,7 @@ export let checkMore(
     if f.isJS {
       if let sig = info.fns[f.name] { crossing(f, sig) }
     }
-    if given.includes(f.name) {
+    if program.offers(f) {
       if let sig = info.fns[f.name] { giving(f, sig, program.js) }
     }
     selfType = nil
@@ -2563,7 +2738,9 @@ export let checkMore(
         }
         if !kept[n] { continue }
       }
-      declareImpl(var program, var info, ordered[n], var refines)
+      for d in apart(info, ordered[n]) {
+        declareImpl(var program, var info, d, var refines)
+      }
     }
   }
   makersApart(var info, program.fns)
@@ -2699,6 +2876,9 @@ export let checkMore(
       }
       g.ty = .some(gInfo.ty)
       if g.exported { exportable(info, g.short, g.pos, [gInfo.ty]) }
+      if program.givesOut(g) {
+        program.fns.push(givingValue(g, var info, program.js))
+      }
       gInfo.ready = true
       info.globals[g.name] = gInfo
       program.globals[at] = g
@@ -2757,6 +2937,9 @@ export let checkMore(
     sig.ret = gInfo.ty
     g.ty = .some(gInfo.ty)
     if g.exported { exportable(info, g.short, g.pos, [gInfo.ty]) }
+    if program.givesOut(g) {
+      program.fns.push(givingValue(g, var info, program.js))
+    }
     gInfo.ready = true
     inits.push(init)
     info.fns[init.name] = sig
@@ -3460,7 +3643,7 @@ let declareImpl(
           '`' ++ written ++ '` has no ' ++
             (if m.maker { 'constructor' } else { 'function' }) ++ ' `' ++
             m.short ++ '`' ++
-            renamed(m.short, { n in info.fns.has(t ++ '::' ++ n) }),
+            unasked(info, [t], m.short),
         )
       }
     }

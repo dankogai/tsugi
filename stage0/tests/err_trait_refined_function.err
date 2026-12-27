@@ -1,0 +1,1 @@
+err_trait_refined_function.tsugi:10:8: error: `Both` has no function `area`; it is `Shape`'s: extend the type with `Shape & Both`

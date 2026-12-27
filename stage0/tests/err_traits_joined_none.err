@@ -1,0 +1,1 @@
+err_traits_joined_none.tsugi:10:8: error: neither `Shape` nor `Named` has a function `title`

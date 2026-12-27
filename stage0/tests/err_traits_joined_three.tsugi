@@ -1,0 +1,8 @@
+trait Shape {
+  let .area():F64
+}
+struct Square { .side:F64 }
+extend Square: Shape & Equatable & Textable {
+  let .size():F64 { .side }
+}
+let main() {}

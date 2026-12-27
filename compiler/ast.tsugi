@@ -1379,6 +1379,9 @@ export struct ImplDecl {
   .target:TypeExpr,
   .methods:[FnDecl],
   .globals:[GlobalDecl],
+  // The other traits, of `extend Type: A & B { .. }`: the checker sees which
+  // of them each function is for.
+  .also:[TraitRef] = [],
   // Written by the compiler for the struct or union of this full name,
   // which has it where its fields allow; '' for one written in the
   // program.
@@ -1500,6 +1503,10 @@ export struct FnCell {
   // makes, or one a type has by a trait, which goes where the two do.
   .exported:Bool = false,
   .local:Bool = false,
+  // What gives JavaScript a library's `export let name = value`, by its
+  // `short`: the value, 'value', or if that is a function, what it gives
+  // when it is called, 'call' (made by the checker).
+  .gives:Bytes = '',
 }
 
 export let fnDecl(
@@ -1544,6 +1551,8 @@ export extend FnDecl {
   set .boxed=v:[Bytes:Bool] { ._cell^.boxed = v }
   get .exported:Bool { ._cell^.exported }
   get .local:Bool { ._cell^.local }
+  get .gives:Bytes { ._cell^.gives }
+  set .gives=v:Bytes { ._cell^.gives = v }
   // Whether it is a function of a JavaScript module.
   get .isJS:Bool { .js.module != '' }
   // What `export` before the declaration makes of it, and the lack of one.
@@ -1684,12 +1693,16 @@ export struct Program {
 }
 
 export extend Program {
-  // The functions that a library gives out: those its main file exports,
-  // but for those of a type.
-  let .givenOut():[FnDecl] {
-    .fns.filter {
-      .lib && $0.mod.name == '' && $0.exported && !ofType($0.name)
-    }
+  // The functions that a library gives out by their `short` names: those its
+  // main file exports, but for those of a type; and once it is checked, one
+  // for each variable that it exports.
+  let .givenOut():[FnDecl] { .fns.filter { .offers($0) } }
+  let .offers(f:FnDecl):Bool {
+    .lib && f.mod.name == '' && f.exported && !ofType(f.name)
+  }
+  // Whether it gives out the variable `g`.
+  let .givesOut(g:GlobalDecl):Bool {
+    .lib && g.mod.name == '' && g.exported && !g.member
   }
 }
 

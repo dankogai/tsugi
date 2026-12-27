@@ -26,7 +26,8 @@
 // `test(lib, say)` is given that and how to print a line of tests/NAME.out.
 // One that begins with `libjs` is built with `--js` too, and what is called,
 // by tests/NAME.call.js, is the JavaScript file that is made beside it,
-// whose types are to be tests/NAME.d.ts.
+// whose types are to be tests/NAME.d.ts. If that does not open, `test` is
+// given the error instead.
 //
 // With TSUGI_SHARD=K/N this run is one of N that share the tests: see
 // shard.ts.
@@ -184,7 +185,7 @@ for (const { name, from, js } of runs.filter((_, at) => mine(at))) {
       equal(beside.types, read(base + ".d.ts") ?? "");
       const { test } = await import(new URL(base + ".call.js", dir).href);
       await test(
-        await import(opened(beside.js, base, wasm)),
+        await import(opened(beside.js, base, wasm)).catch((e) => e),
         (line: unknown) => said += line + "\n",
       );
       equal(said, out);

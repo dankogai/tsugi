@@ -1105,6 +1105,8 @@ export const RUNTIME_JS_IMPORTS = "\n" +
   (import "value" "float"
     (func $%rt.jsFloat (param (ref extern)) (result f64)))
   (import "value" "int" (func $%rt.jsInt (param (ref extern)) (result i64)))
+  (import "value" "natural"
+    (func $%rt.jsNatural (param (ref extern)) (result i64)))
   (import "value" "whole"
     (func $%rt.jsWhole (param (ref extern) i64 i64) (result i64)))
   (import "value" "big"

@@ -97,7 +97,8 @@ async function main(given: string[]): Promise<number> {
         Deno.writeFileSync(target, compileToWasm(file, read, options));
         return 0;
       }
-      const stem = target.replace(/\.wasm$/, "");
+      // The three have one name, whichever of them is named.
+      const stem = target.replace(/\.(?:wasm|js|d\.ts)$/, "");
       const made = compileLibrary(
         file,
         read,
@@ -113,7 +114,7 @@ async function main(given: string[]): Promise<number> {
         );
         return 1;
       }
-      Deno.writeFileSync(target, made.wasm);
+      Deno.writeFileSync(stem + ".wasm", made.wasm);
       Deno.writeTextFileSync(stem + ".js", made.js);
       Deno.writeTextFileSync(stem + ".d.ts", made.types);
     } else {

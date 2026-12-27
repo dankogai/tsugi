@@ -1,6 +1,10 @@
 READY!
 22
 A!
+9223372036854775808
+TypeError: JavaScript gave 9223372036854775808n where an Int64 was declared
+4611686018427387904
+TypeError: JavaScript gave 18446744073709551616n where an Int64 was declared
 5
 RangeError: less than nothing
 6

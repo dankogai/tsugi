@@ -47,9 +47,9 @@ golden tests there. What is left before stage0 can go:
   an optional, a link or a function where it names itself.
 - A default for a parameter whose type has a trait's own parameter in
   it, and arguments by name for a variadic function.
-- More of traits: bounds on a trait's parameters, functions of the type in an extension
-  of a trait, one `extend` for several traits, and two traits that ask
-  one type for the same name in different ways.
+- More of traits: bounds on a trait's parameters, functions of the type in an
+  extension of a trait, and two traits that ask one type for the same name in
+  different ways.
 - More of [constructors](documents/struct.md#constructors): a variadic one.
 - More of extensions: `array(n, f)` as a function of its type, and an
   extension for one instance of a generic type, `[Bytes]`, as there is for
@@ -124,9 +124,8 @@ golden tests there. What is left before stage0 can go:
 
 - More that crosses from and to [a library](documents/library.md): an array, a
   struct, an Optional, a closure and a `Result`.
-- `export let pi = 3.14`, a value, which is not given out: whether it should
-  be is to be decided.
-- Default values, which JavaScript does not see.
+- A way to have the module inside the `.js` file: `bun build` leaves the `.wasm`
+  behind, so that a bundled page does not find it.
 
 ## Sys
 

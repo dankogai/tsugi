@@ -5,14 +5,13 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## Unreleased
+## 0.7.0, 2026-12-27
 
 ### Added
 
 - `tsugi build --lib` makes a library: a WebAssembly module whose functions,
   those that the main file declares with `export let`, JavaScript calls. They
-  take and give numbers and `Bool`s so far. See
-  [library.md](documents/library.md).
+  take and give numbers and `Bool`s. See [library.md](documents/library.md).
 - `tsugi build --lib --js` writes `shapes.js` beside `shapes.wasm`, which a page,
   Deno, Node and Bun import as it is, and `shapes.d.ts` with its types. A
   `Text`, a `Bytes`, a `BigInt`, a `JSValue` and a `Promise` cross too, a
@@ -28,7 +27,7 @@ that a program has to be changed too; this file will say how.
   them with `+` has to be changed, and the error says so.
 - A module has only what it uses of the runtime, of WASI's functions and of
   core's variables: `say('hello')` is 1.7 kB rather than 12.7, and the
-  compiler itself 4.1 MB rather than 5.3.
+  compiler itself 4.2 MB rather than 5.3.
 
 ## 0.6.8, 2026-12-27
 

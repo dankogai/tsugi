@@ -3036,3 +3036,6 @@ beyond that is cut out of the host, only as much as the library asks for. An
 `async let` gives a Promise, and one that goes wrong rejects its own and leaves
 the library as it was. The example is the Mandelbrot set: tsugi works out the
 pixels, and a page of sixty lines shows them.
+
+"Release 0.7.0", said Dan. The question that led to it, whether tsugi could make
+"an ordinary" wasm, was asked while the suites of 0.6.8 ran.

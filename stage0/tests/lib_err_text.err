@@ -1,0 +1,1 @@
+lib_err_text.tsugi:1:16: error: an exported function of a library takes a number or a `Bool`, not Text

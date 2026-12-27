@@ -23,7 +23,7 @@ let shown<S:Mapped<E>, E:Textable>(s:S):[Bytes] { s.map { $0.toText().bytes } }
 // A function that asks its type parameter for less than the trait's
 // does is one the trait's can be.
 trait Tagged {
-  let .tag<U:Textable + Equatable>(u:U):Bytes
+  let .tag<U:Textable & Equatable>(u:U):Bytes
 }
 
 struct Item { .n:I64 }

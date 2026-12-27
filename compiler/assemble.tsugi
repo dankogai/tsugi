@@ -670,6 +670,8 @@ extend Assembler {
     var dataSec:[I64] = []
     var dataCount = 0
     var tagSec:[I64] = []
+    // `(start $f)`: the function that the engine calls first.
+    var starting:Sexp? = nil
     for f in fields {
       let kind = head(f)
       let xs = items(f)
@@ -730,8 +732,17 @@ extend Assembler {
         }
         memoryCount += 1
       } else if kind == 'global' {
+        // `(global $name (export "name") (mut T) value)`, or without.
+        if head(xs[2]) == 'export' {
+          name(var exports, text(items(xs[2])[1]))
+          exports.push(0x03)
+          u(var exports, globalForms.count)
+          exportCount += 1
+        }
         .globals[atom(xs[1])] = globalForms.count
         globalForms.push(f)
+      } else if kind == 'start' {
+        starting = .some(xs[1])
       } else if kind == 'data' {
         // `(data $name "bytes")`: one that is copied from when asked.
         .datas[atom(xs[1])] = dataCount
@@ -759,9 +770,9 @@ extend Assembler {
     var globalSec:[I64] = []
     for g in globalForms {
       let xs = items(g)
-      .fieldType(var globalSec, xs[2])
+      .fieldType(var globalSec, xs[xs.count - 2])
       var code = Body { asm: self }
-      code.instr(xs[3])
+      code.instr(xs[xs.count - 1])
       append(var globalSec, code.out)
       globalSec.push(0x0b)
     }
@@ -799,6 +810,13 @@ extend Assembler {
     section(var out, 13, .tags.count, tagSec)
     section(var out, 6, globalForms.count, globalSec)
     section(var out, 7, exportCount, exports)
+    if let f = starting {
+      var first:[I64] = []
+      u(var first, found(.funcs[atom(f)], atom(f)))
+      out.push(8)
+      u(var out, first.count)
+      append(var out, first)
+    }
     section(var out, 9, elemForms.count, elemSec)
     if dataCount > 0 {
       var counted:[I64] = []

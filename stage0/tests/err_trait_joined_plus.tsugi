@@ -1,0 +1,2 @@
+trait Named { let .name():Bytes }
+trait Shape: Named + Textable { let .area():I64 }

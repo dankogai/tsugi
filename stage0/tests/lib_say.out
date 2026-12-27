@@ -1,0 +1,8 @@
+ready
+fd_write proc_exit
+memory _error twice end _initialize
+1.5
+3
+the library ended with the status 3
+2.5
+5

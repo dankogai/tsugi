@@ -9,7 +9,7 @@ var count:(I64):I64 = { n in if n == 0 { 0 } else { 1 + count(n - 1) } }
 
 // What it was wanted for: a function that remembers what it has made,
 // given to itself to call for a smaller case.
-let memoized<T:Hashable + Equatable, R>(f:((T):R, T):R):(T):R {
+let memoized<T:Hashable & Equatable, R>(f:((T):R, T):R):(T):R {
   var memo:[T:R] = [:]
   var again:(T):R = {
     if let v = memo[$0] { return v }

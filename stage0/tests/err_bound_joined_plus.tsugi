@@ -1,0 +1,2 @@
+let show<T:Textable + Equatable>(x:T) { say(x) }
+show(1)

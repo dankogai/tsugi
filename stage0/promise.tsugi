@@ -117,7 +117,7 @@ let sleep<T:Elapsing>(time:T):Promise<()> {
 let fetch<
   U:Matchable,
   M:Matchable,
-  N:Matchable + Hashable,
+  N:Matchable & Hashable,
   V:Matchable,
   B:Matchable,
 >(

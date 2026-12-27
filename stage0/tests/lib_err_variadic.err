@@ -1,0 +1,1 @@
+lib_err_variadic.tsugi:1:14: error: an exported function of a library has no variadic parameter

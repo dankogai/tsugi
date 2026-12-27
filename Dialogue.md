@@ -3017,3 +3017,13 @@ error", said Dan.
 
 "Release 0.6.8 first then start working on 0.7.0 with --lib", Dan went on, and so
 it was done.
+
+The first step was to leave out what a program does not reach, and the second
+`tsugi build --lib`, which turns each `export let` into a function that
+JavaScript calls: a library of one function on floats came to 55 bytes, and
+imports nothing.
+
+"Using `+` to join traits is illogical", said Dan next. "`+` is rather
+associated with logical OR than logical AND", and `trait Shape: Named + Textable`
+should be `trait Shape: Named & Textable`. So it is, wherever traits are joined:
+a type has to be both. An old `+` is an error that says to write `&`.

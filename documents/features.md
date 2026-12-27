@@ -432,13 +432,13 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   value: `{ $0.norm() }`
 - traits: `trait Textable { let .toText():Text }` declares functions a
   type may promise, `extend Point:Textable { ... }` keeps the promise, and
-  `let f<T:Textable + Zero>(x:T)` requires it of a type parameter, which
+  `let f<T:Textable & Zero>(x:T)` requires it of a type parameter, which
   can then use `x.toText()` and `T::zero()`. An extension for a generic type
   covers all its arguments, `extend List<T:Textable>:Textable`. Which
   extension runs is chosen at compile time. An extension leaves out what
   the type already has, a function or a field: `extend Int64:Plus {}`.
   A trait may refine others,
-  `trait FloatingPoint: ElementaryFunctions + Textable`, whose functions
+  `trait FloatingPoint: ElementaryFunctions & Textable`, whose functions
   a parameter bound by it then has too. A function it asks for may have
   type parameters of its own, `trait Mapped<E> { let .map<U>(f:(E):U):[U] }`,
   which each call settles

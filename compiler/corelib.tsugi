@@ -286,7 +286,7 @@ trait Strideable: Comparable {
 // `U8::fromI64(-1)` is 255. `rem` is `%`. `parse` is the integer that all
 // of a text is, or nil if it is none of the type, and `parseRadix` that of
 // digits in another base: `T::parse(s, radix: 16)`.
-trait Integer: Numeric + Comparable + Textable {
+trait Integer: Numeric & Comparable & Textable {
   get .i64:I64
   let ::fromI64(x:I64):Self
   let .rem(y:Self):Self
@@ -302,7 +302,7 @@ trait Integer: Numeric + Comparable + Textable {
 // `random(range)` is one of the integers of `range`, every one alike to
 // come, from the host\'s random bytes or from `using`: of the whole type if
 // no range is given. An empty range traps.
-trait FixedWidthInteger: Integer + Strideable {
+trait FixedWidthInteger: Integer & Strideable {
   get .hex:Text
   let ::random(range:Range<Self>, using:Random):Self
   let .plusNocheck(y:Self):Self
@@ -662,7 +662,7 @@ extend ElementaryFunctions {
 // that complex numbers have are ElementaryFunctions\'. `f64` is the float
 // as a Float64, `fromF64` a Float64 rounded to one of the type, and `hex`
 // the float in base 16 as `x.hex` writes it.
-trait FloatingPoint: Numeric + ElementaryFunctions + Textable {
+trait FloatingPoint: Numeric & ElementaryFunctions & Textable {
   let .unaryMinus():Self
   get ::nan:Self
   get ::infinity:Self
@@ -29456,7 +29456,7 @@ let sleep<T:Elapsing>(time:T):Promise<()> {
 let fetch<
   U:Matchable,
   M:Matchable,
-  N:Matchable + Hashable,
+  N:Matchable & Hashable,
   V:Matchable,
   B:Matchable,
 >(
@@ -29571,7 +29571,7 @@ let sleep<T:Elapsing>(time:T):Promise<()> {
 let fetch<
   U:Matchable,
   M:Matchable,
-  N:Matchable + Hashable,
+  N:Matchable & Hashable,
   V:Matchable,
   B:Matchable,
 >(

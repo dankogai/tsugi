@@ -1,7 +1,7 @@
 // A trait may refine others: every type of `Shape` is `Named` and
 // `Textable` too, and a `Shape` parameter has their functions.
 trait Named { let .name():Bytes }
-trait Shape: Named + Textable { let .area():I64 }
+trait Shape: Named & Textable { let .area():I64 }
 struct Square { .side:I64 }
 extend Square:Named { let .name():Bytes { 'square' } }
 extend Square:Textable { let .toText():String { String('[]') } }

@@ -2305,6 +2305,52 @@ let crosses(t:ast.Type):Bool {
   }
 }
 
+// What a module has of its own to give out: a library's functions have
+// other names.
+let reserved = ['memory', 'asyncCall', '_error', '_initialize', '_start']
+
+// Whether a value of type `t` is one to WebAssembly itself.
+let plain(t:ast.Type):Bool {
+  match t {
+    .adtTy(_, _, _) => false,
+    _ => crosses(t) && !ast.isBytes(t),
+  }
+}
+
+// A function that a library gives JavaScript takes numbers and `Bool`s, and
+// gives one or nothing.
+let giving(f:ast.FnDecl, sig:FnSig) {
+  let its = 'an exported function of a library '
+  if reserved.includes(f.name) {
+    ast.fail(
+      f.pos,
+      its ++ 'is not called `' ++ f.name ++ '`: the module has its own',
+    )
+  }
+  if f.tparams.count > 0 { ast.fail(f.pos, its ++ 'has no type parameters') }
+  for i in 0 ..< sig.params.count {
+    let p = f.params[i]
+    if p.variadic { ast.fail(p.pos, its ++ 'has no variadic parameter') }
+    if p.mut { ast.fail(p.pos, its ++ 'has no `var` parameter') }
+    if plain(sig.params[i]) { continue }
+    ast.fail(
+      typePos(p.ty),
+      its ++ 'takes a number or a `Bool`, not ' ++
+        ast.showType(sig.params[i]),
+    )
+  }
+  let nothing = match sig.ret {
+    .unitTy => true,
+    _ => false,
+  }
+  if nothing || plain(sig.ret) { return }
+  ast.fail(
+    if let r = f.ret { typePos(r) } else { f.pos },
+    its ++ 'gives a number, a `Bool` or nothing, not ' ++
+      ast.showType(sig.ret),
+  )
+}
+
 // A function of a JavaScript module takes what crosses, and gives that,
 // the Promise of that or of nothing, or nothing.
 let crossing(f:ast.FnDecl, sig:FnSig) {
@@ -2342,6 +2388,12 @@ let crossing(f:ast.FnDecl, sig:FnSig) {
 export let check(var program:ast.Program):Info {
   ast.selfNamed = [:]
   aliasPath = []
+  if program.lib && program.givenOut().count == 0 {
+    ast.fail(
+      ast.Pos { line: 1, col: 1, file: ast.mainFile },
+      'a library exports a function, with `export let`: this one has none',
+    )
+  }
   var info = Info()
   checkMore(var program, var info, true)
 }
@@ -2365,6 +2417,7 @@ export let checkMore(
   atTop = false
   negated = false
   info.evaluated = !whole
+  let given = program.givenOut().map { $0.name }
   // The functions of a JavaScript module are the host's to call, which a
   // program built for a JavaScript engine has one that can.
   for f in program.fns {
@@ -2436,6 +2489,9 @@ export let checkMore(
     }
     if f.isJS {
       if let sig = info.fns[f.name] { crossing(f, sig) }
+    }
+    if given.includes(f.name) {
+      if let sig = info.fns[f.name] { giving(f, sig) }
     }
     selfType = nil
   }
@@ -3613,7 +3669,7 @@ let generics(info:Info, f:FnSig, skip:I64, env:[Bytes:ast.Type]):Bytes {
       shown.push(showTrait(ast.sure(info.traits[b]).short, args))
     }
     let traits = if shown.count == 0 { '' } else {
-      ':' ++ shown.joined(separator: ' + ')
+      ':' ++ shown.joined(separator: ' & ')
     }
     all.push(f.tparams[n] ++ traits)
   }

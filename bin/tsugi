@@ -71,6 +71,11 @@ engine, Deno, Node or Bun, and may use its modules:
 
   tsugi run --js FILE.tsugi [ARG...]
 
+With --lib after build, check or wat, it is a library, whose exported
+functions JavaScript calls:
+
+  tsugi build --lib FILE.tsugi
+
 The language by example: https://tsugi-lang.github.io
 END
 }
@@ -140,9 +145,11 @@ fetching() {
 }
 
 # The file that the command line names: what follows the command, and
-# `--js` if that is there.
+# `--js` and `--lib` if those are there.
 named() {
-  if [ "${2:-}" = --js ]; then echo "${3:-}"; else echo "${2:-}"; fi
+  shift
+  while [ "${1:-}" = --js ] || [ "${1:-}" = --lib ]; do shift; done
+  echo "${1:-}"
 }
 
 case "${1:-}" in
@@ -196,9 +203,11 @@ build | wat | check)
     most=3
     out=" [OUT.wasm]"
   fi
-  if [ "${2:-}" = --js ]; then most=$((most + 1)); fi
+  for flag in "${2:-}" "${3:-}"; do
+    case "$flag" in --js | --lib) most=$((most + 1)) ;; esac
+  done
   if [ -z "$file" ] || [ $# -gt "$most" ]; then
-    usage "$1 [--js] FILE.tsugi$out"
+    usage "$1 [--js] [--lib] FILE.tsugi$out"
   fi
   needs_wasmtime
   errors=$(mktemp) || exit 1
@@ -213,6 +222,10 @@ if [ "$1" != run ]; then
   exec wasmtime run $options --dir . --dir .. --dir / "$compiler" "$@"
 fi
 shift
+if [ "${1:-}" = --lib ]; then
+  echo "tsugi: a library is not run: build it with tsugi build --lib" >&2
+  exit 2
+fi
 if [ $# -eq 0 ] || { [ "$1" = --js ] && [ $# -eq 1 ]; }; then
   usage "run [--js] FILE.tsugi [ARG...]"
 fi

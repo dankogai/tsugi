@@ -130,12 +130,12 @@ function says(
 function builds(
   wasm: Uint8Array,
   file: string,
-  js: boolean,
+  how: string | undefined,
   want: Made<Uint8Array>,
 ) {
-  const how = js ? ["--js"] : [];
-  const got = tsugi(wasm, ["build", ...how, file, "out.wasm"]);
-  const name = file + (js ? ", built with --js" : "");
+  const flags = how === undefined ? [] : [how];
+  const got = tsugi(wasm, ["build", ...flags, file, "out.wasm"]);
+  const name = file + (how === undefined ? "" : ", built with " + how);
   const error = "value" in want ? "" : want.error;
   if (got.err !== error || got.status !== ("value" in want ? 0 : 1)) {
     throw new Error(
@@ -177,7 +177,7 @@ export function agree(wasm: Uint8Array, file: string) {
   builds(
     wasm,
     file,
-    false,
+    undefined,
     "value" in wat ? made(file, () => assemble(wat.value)) : wat,
   );
 }
@@ -188,9 +188,18 @@ export function agreeJs(wasm: Uint8Array, file: string) {
     const program = load(file, read, { js: true });
     return assemble(emit(program, check(program)));
   });
-  builds(wasm, file, true, want);
+  builds(wasm, file, "--js", want);
   if (!("value" in want) || !file.includes("bigint")) return;
   if (!new TextDecoder("latin1").decode(want.value).includes("bigint")) {
     throw new Error(file + ": nothing of the host's BigInt is asked for");
   }
+}
+
+// And of what both build of it as a library.
+export function agreeLib(wasm: Uint8Array, file: string) {
+  const want = made(file, () => {
+    const program = load(file, read, { lib: true });
+    return assemble(emit(program, check(program)));
+  });
+  builds(wasm, file, "--lib", want);
 }

@@ -17,7 +17,7 @@ extend Counter {
 trait Zero { let ::zero():Self }
 extend I64:Zero { let ::zero():I64 { 0 } }
 
-let orZero<T:Zero + Equatable>(x:T?):T {
+let orZero<T:Zero & Equatable>(x:T?):T {
   let zero = T::zero
   x ?? zero()
 }

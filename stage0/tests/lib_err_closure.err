@@ -1,0 +1,1 @@
+lib_err_closure.tsugi:1:23: error: an exported function of a library takes a number or a `Bool`, not (Float64):Float64

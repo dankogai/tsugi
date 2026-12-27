@@ -1085,7 +1085,7 @@ trait Name {
   set ([name:Type])=value:Type
   ...
 }
-trait Name: Trait + Trait { ... }
+trait Name: Trait & Trait { ... }
 ```
 
 A trait declares functions without bodies, of a value (`.name`) or of the
@@ -1142,7 +1142,7 @@ to with `var`, and only in a file that can see the extension.
   traits that both ask for the same name only if they ask for the same
   function: the second extension leaves it out.
 - A property does not have the name of a field of its type.
-- `trait Name: A + B` refines `A` and `B`: a type that implements `Name`
+- `trait Name: A & B` refines `A` and `B`: a type that implements `Name`
   must implement them too, each in an extension of its own, and a type
   parameter bound by `Name` has their functions as well. A trait refines
   what those refine in turn, but never itself. One with type parameters is
@@ -1205,7 +1205,7 @@ every type that implements the trait.
 ### Bounds
 
 A type parameter of a function or an extension may be followed by the traits it
-must implement: `<T:Textable>`, `<T:Textable + Zero>`, `<T: m.Textable>`,
+must implement: `<T:Textable>`, `<T:Textable & Zero>`, `<T: m.Textable>`,
 and `<S:Sequence<I64>>` or `<E, S:Sequence<E>>` for a trait with
 parameters, whose arguments must be what the type makes them. Inside, the
 traits' functions may be used on `T`. At each use of the function the type
@@ -1293,13 +1293,13 @@ trait Strideable: Comparable {
   get ::max:Self; get ::min:Self
   let .advanced(by:Int64):Self; let .distance(to:Self):Int64
 }
-trait Integer: Numeric + Comparable + Textable {
+trait Integer: Numeric & Comparable & Textable {
   get .i64:Int64; let ::fromI64(x:Int64):Self
   let .rem(y:Self):Self
   let ::parse(s:Bytes):Self?
   let ::parseRadix(s:Bytes, radix:Int64):Self?  // T::parse(s, radix: r)
 }
-trait FixedWidthInteger: Integer + Strideable {
+trait FixedWidthInteger: Integer & Strideable {
   get .hex:Text
   let .plusNocheck(y:Self):Self; let .minusNocheck(y:Self):Self
   let .timesNocheck(y:Self):Self; let .divNocheck(y:Self):Self
@@ -1313,7 +1313,7 @@ trait ElementaryFunctions {
   let ::pow(x:Self, y:Self):Self; let .sqrt():Self
   let ::sin(x:Self):Self; let ::asinh(x:Self):Self  // and the rest
 }
-trait FloatingPoint: Numeric + ElementaryFunctions + Textable {
+trait FloatingPoint: Numeric & ElementaryFunctions & Textable {
   let .unaryMinus():Self
   get ::nan:Self
   get ::infinity:Self
@@ -3247,8 +3247,10 @@ bin/tsugi --version                        # tsugi 0.6.8 (118e367)
 ```
 
 `run`, `build`, `check` and `wat` take `--js` before the file, for a
-[JavaScript engine](JavaScript.md). `check` prints nothing of a program that
-would compile, and its status is 0; it is 1 of one that would not.
+[JavaScript engine](JavaScript.md). `build`, `check` and `wat` take `--lib`, for
+a [library](library.md) whose exported functions JavaScript calls. `check`
+prints nothing of a program that would compile, and its status is 0; it is 1 of
+one that would not.
 
 stage0, the compiler in TypeScript, from the `stage0` directory:
 
@@ -3267,14 +3269,14 @@ checkout, or tsugi is only a part of one, the version is said alone, and so it i
 module is run by itself, `wasmtime run bootstrap/tsugi.wasm --version`.
 
 An error is reported as `file:line:column: error: message`, and compilation
-stops at the first one. The compiled module imports `fd_write`, `fd_read`,
-`fd_close`, `path_open`, `path_create_directory`, `fd_fdstat_get`,
-`fd_prestat_get`, `fd_prestat_dir_name`, `proc_exit`, `args_sizes_get`,
-`args_get`, `random_get`, `clock_time_get`, `poll_oneoff`,
-`environ_sizes_get` and `environ_get` from
-`wasi_snapshot_preview1`, exports `_start` and `memory`, and needs a runtime
-with the WebAssembly garbage collection proposal; a program that uses
+stops at the first one. The compiled module exports `_start` and `memory`, and
+has in it only what `_start` leads to. Of `wasi_snapshot_preview1` it imports
+what it uses of these: `fd_write`, `fd_read`, `fd_close`, `path_open`,
+`path_create_directory`, `fd_fdstat_get`, `fd_prestat_get`,
+`fd_prestat_dir_name`, `proc_exit`, `args_sizes_get`, `args_get`, `random_get`,
+`clock_time_get`, `poll_oneoff`, `environ_sizes_get` and `environ_get`. It needs
+a runtime with the WebAssembly garbage collection proposal; a program that uses
 [`eval`](#evaluation) needs the exception handling proposal too. One built
-with `--js` imports from `bigint`, `promise` and `value` besides, which
+with `--js` may import from `bigint`, `promise` and `value` besides, which
 [the host](../host/README.md) has, and from each JavaScript module it
 uses, by its path, the functions it calls.

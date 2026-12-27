@@ -1,0 +1,1 @@
+lib_err_none.tsugi:1:1: error: a library exports a function, with `export let`: this one has none

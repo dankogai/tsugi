@@ -13,7 +13,7 @@ let sum<T:Plus>(a:T, b:T):T { a + b }
 trait Bounded { get ::max:Self; get ::min:Self }
 extend I8:Bounded {}
 extend U16:Bounded {}
-let span<T:Bounded + Textable>(x:T):Bytes {
+let span<T:Bounded & Textable>(x:T):Bytes {
   T::min.toText().bytes ++ '...' ++ T::max.toText().bytes
 }
 

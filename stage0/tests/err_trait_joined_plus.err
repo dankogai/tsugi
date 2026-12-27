@@ -1,0 +1,1 @@
+err_trait_joined_plus.tsugi:2:20: error: traits are joined with `&`, as in `A & B`

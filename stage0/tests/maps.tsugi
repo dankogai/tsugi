@@ -13,7 +13,7 @@ extend Point:Textable {
   let .toText():String { String('(' ++ self.x.toText().bytes ++ ', ' ++ self.y.toText().bytes ++ ')') }
 }
 
-let count<T:Hashable + Equatable>(xs:[T]):[T:I64] {
+let count<T:Hashable & Equatable>(xs:[T]):[T:I64] {
   var seen:[T:I64] = [:]
   var i = 0
   while i < xs.count {

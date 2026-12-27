@@ -1,0 +1,1 @@
+lib_err_name.tsugi:1:12: error: an exported function of a library is not called `memory`: the module has its own

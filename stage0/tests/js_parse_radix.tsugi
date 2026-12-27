@@ -1,5 +1,5 @@
 // `parse(s, radix:)` reads what `toText(radix:)` writes.
-let every<T:Textable + Equatable>(what:Bytes, x:T, y:T?) {
+let every<T:Textable & Equatable>(what:Bytes, x:T, y:T?) {
   if y != .some(x) { say('wrong: ', what, ' ', x) }
 }
 

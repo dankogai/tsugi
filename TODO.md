@@ -122,82 +122,31 @@ golden tests there. What is left before stage0 can go:
 
 ## A library for JavaScript
 
-The plan for 0.7.0. `tsugi build` makes programs: the module gives out `_start`
-and `memory`, and asks for sixteen functions of WASI. With `--lib` it is to make
-a library, whose functions JavaScript calls.
+The rest of the plan for 0.7.0. `tsugi build --lib` makes
+[a library](documents/library.md) of functions of numbers and `Bool`s, an
+ordinary module with nothing of ours beside it. With `--js` it is to have more:
 
 ```bash
-tsugi build --lib shapes.tsugi         # shapes.wasm
 tsugi build --lib --js shapes.tsugi    # shapes.wasm and shapes.js
 ```
-
-**What is given out.** Each function that the main file declares with
-`export let`, by its name. `main` is not run. The variables and statements at
-the top of the files are, once, before the first call, as those of a JavaScript
-module are.
-
-**What crosses** is what crosses to
-[a JavaScript module](documents/JavaScript.md#what-crosses) now, by the same
-table, the other way round.
-
-| tsugi                                   | JavaScript       | `--lib` | `--lib --js` |
-| --------------------------------------- | ---------------- | ------- | ------------ |
-| `F64`, `F32`                            | a number         | yes     | yes          |
-| `I64`, `U64`                            | a BigInt         | yes     | yes          |
-| `I8` to `I32`, `U8` to `U32`            | a whole number   | yes     | yes          |
-| `Bool`                                  | 0 or 1; `true` or `false` with `--js` | yes | yes |
-| `Text`, `Bytes`, `BigInt`, `JSValue`    | as there         | no      | yes          |
-| `Promise<T>`, from an `async` function  | a Promise        | no      | yes          |
-
-Not in the first version: arrays, structs, optionals and closures. An exported
-function that takes or gives one, or has type parameters, or a `var` or variadic
-parameter, is an error that says so, and is not left out in silence. A type that
-is exported is passed over: it is for other files of tsugi. JavaScript gives
-every argument, for it does not see the default values.
-
-**The bare one**, without `--js`, is an ordinary module. One that needs no
-host imports nothing, and is ready once it is instantiated:
-
-```js
-const wasm = fetch("shapes.wasm");
-const { instance } = await WebAssembly.instantiateStreaming(wasm);
-instance.exports.area(3, 4);
-```
-
-- What sets the variables is the module's `start` where nothing is imported.
-  Where something is, `say` or a file, a host has to be there first: then it is
-  `_initialize`, as WASI has it for a library, and the host calls it.
-- A trap leaves its message in the memory, gives out where, and ends in
-  `unreachable`: a `RuntimeError` in JavaScript, and no import for its sake.
-
-**The one with `--js`** has a module of JavaScript beside it, which loads the
-wasm, converts what crosses, and throws an `Error` with the message of a trap:
 
 ```js
 import { area, greet } from "./shapes.js";
 greet("Dan");
 ```
 
-It is what a page, Deno, Node and Bun import as it is, and it holds only as much
-of [`host/tsugi.js`](host/tsugi.js) as the library asks for.
+1. `shapes.js`, a module that a page, Deno, Node and Bun import as it is. It
+   loads the wasm, converts what crosses, and throws an `Error` with the message
+   of a trap. It holds only as much of [`host/tsugi.js`](host/tsugi.js) as the
+   library asks for.
+2. `Text`, `Bytes`, `BigInt`, `JSValue` and, from an `async` function,
+   `Promise<T>`: what crosses to
+   [a JavaScript module](documents/JavaScript.md#what-crosses), by the same
+   table, the other way round.
+3. A `.d.ts` file with the types, for TypeScript.
+4. An example with a page that uses one.
 
-**The steps**, each of which can be released by itself:
-
-1. Leave out what is not reached. A module has all of the runtime now, and sets
-   every variable of core's. What is kept is what the exports, or `_start`,
-   lead to: functions, variables, imports, data and types. It makes programs
-   smaller too. Tried by hand, a library of one function on `F64`s came to 534
-   bytes with no imports, and one that indexes an array to 1.4 kB; a program is
-   some 12 kB at the least.
-2. `--lib`: the exports, the errors of what does not cross, `start` and
-   `_initialize`, and traps.
-3. `--lib --js`: `Text`, `Bytes`, `BigInt`, `JSValue` and `Promise`, and the
-   JavaScript file. What is there for calling JavaScript converts them already.
-4. A `.d.ts` file with the types, for TypeScript.
-5. `documents/library.md`, and an example with a page that uses it.
-
-Both compilers are to make the same bytes, as ever. The tests are programs with
-a file of JavaScript beside each that calls it, run by `stage0/test.ts`.
+Not in the first version: arrays, structs, optionals and closures.
 
 **To be decided:** whether `export let pi = 3.14`, a value, is given out. Not at
 first.

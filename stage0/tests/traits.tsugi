@@ -92,7 +92,7 @@ let sum<T:Zero>(xs:[T]):T {
   total
 }
 
-let describe<T:Shown + Zero>(xs:[T]):Bytes {
+let describe<T:Shown & Zero>(xs:[T]):Bytes {
   xs.shown() ++ ' sums to ' ++ sum(xs).shown()
 }
 

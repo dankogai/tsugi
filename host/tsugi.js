@@ -11,6 +11,8 @@
 //   run(wasm, host)               runs a module, and gives its exit status
 //   runAsync(wasm, host)          the same, once what the program has put
 //                                 off is done too; and for a page
+//   library(wasm, host)           what a module built with `--lib` gives
+//                                 out, ready to be called
 //   build(compiler, file, host)   the module the compiler makes of a
 //                                 source file, without writing it anywhere
 //   memoryHost({ files, ... })    a world in memory
@@ -840,6 +842,45 @@ function prepare(host) {
       }
       return status;
     },
+    // The same for a library, which has no end. What it gives out is given
+    // with the errors it has: see `library`.
+    /** @param {WebAssembly.Instance} instance */
+    open(instance) {
+      const given = instance.exports;
+      memory = /** @type {WebAssembly.Memory} */ (given.memory);
+      const length = /** @type {WebAssembly.Global | undefined} */ (
+        given._error
+      );
+      /** @param {unknown} e */
+      const why = (e) => {
+        if (length !== undefined && length.value > 0) {
+          const said = new Uint8Array(memory.buffer, 64, length.value).slice();
+          length.value = 0;
+          return new Error(new TextDecoder().decode(said), { cause: e });
+        }
+        if (!exiting.includes(/** @type {{ status: number }} */ (e))) return e;
+        const { status } = /** @type {{ status: number }} */ (e);
+        exiting.length = 0;
+        return new Error("the library ended with the status " + status);
+      };
+      /** @param {(...args: unknown[]) => unknown} f */
+      const telling = (f) => (/** @type {unknown[]} */ ...args) => {
+        try {
+          return f(...args);
+        } catch (e) {
+          throw why(e);
+        }
+      };
+      /** @type {Record<string, (...args: any[]) => any>} */
+      const out = {};
+      for (const [name, f] of Object.entries(given)) {
+        if (typeof f !== "function") continue;
+        const told = telling(/** @type {() => unknown} */ (f));
+        if (name === "_initialize") told();
+        else out[name] = told;
+      }
+      return out;
+    },
     /** @returns {Promise<number>} */
     finish() {
       return new Promise((done, fail) => {
@@ -869,6 +910,26 @@ export function run(wasm, host) {
     }
   }
   return made.start(new WebAssembly.Instance(module, made.imports));
+}
+
+/**
+ * What a library, a module built with `--lib`, gives out: its functions by
+ * their names, once its top-level variables are set. A mistake that stops
+ * one, such as an index out of range, is an Error that says what tsugi
+ * says of it, and the engine's own error is its `cause`. `host` is the
+ * world the library sees, if it prints or reads: one in memory if none is
+ * given. A library that imports nothing can do without this: what
+ * `WebAssembly.instantiate` gives is ready.
+ * @param {Uint8Array | WebAssembly.Module} wasm
+ * @param {Host} [host]
+ */
+export async function library(wasm, host = memoryHost()) {
+  const made = prepare(host);
+  const module = wasm instanceof WebAssembly.Module
+    ? wasm
+    : await WebAssembly.compile(/** @type {BufferSource} */ (wasm));
+  const imports = await withModules(module, made.imports, host.load);
+  return made.open(await WebAssembly.instantiate(module, imports));
 }
 
 // Why a program did not start: a JavaScript module it uses is not there,

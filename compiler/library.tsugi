@@ -1340,7 +1340,7 @@ export struct AliasDecl {
   .recursive:Bool = false,
 }
 
-// `T` or `T: Textable + Equatable`; bounds name the traits `T` must have.
+// `T` or `T: Textable & Equatable`; bounds name the traits `T` must have.
 export struct TypeParam { .name:Bytes, .pos:Pos, .bounds:[TraitRef] }
 
 // `args` are the types a trait with parameters is given:
@@ -1681,6 +1681,10 @@ export struct UseName {
 
 // What one file parses to, and what all of a program\'s files add up to.
 export struct Program {
+  // Built with `--js`, for a JavaScript engine.
+  .js:Bool = false,
+  // Built with `--lib`: a library, whose functions JavaScript calls.
+  .lib:Bool = false,
   .types:[TypeDecl] = [],
   .aliases:[AliasDecl] = [],
   .fns:[FnDecl] = [],
@@ -1688,6 +1692,24 @@ export struct Program {
   .traits:[TraitDecl] = [],
   .impls:[ImplDecl] = [],
   .imports:[Import] = [],
+}
+
+export extend Program {
+  // The functions that a library gives out: those its main file exports,
+  // but for those of a type.
+  let .givenOut():[FnDecl] {
+    .fns.filter {
+      .lib && $0.mod.name == \'\' && $0.exported && !ofType($0.name)
+    }
+  }
+}
+
+// Whether `name`, a full one, has `::` in it, as that of a type\'s has.
+let ofType(name:Bytes):Bool {
+  for i in 1 ..< name.count {
+    if name[i].u8 == 58 && name[i - 1].u8 == 58 { return true }
+  }
+  false
 }
 
 // Whether `e` is `nil` as the parser left it.
@@ -5903,13 +5925,19 @@ xt)
     if !.isOp(\'<\') { return [] }
     .list(\'<\', \'>\', {
       let t = .declared(\'a type parameter name\')
-      var bounds:[ast.TraitRef] = []
-      if .accept(\':\') {
-        bounds.push(.traitRef())
-        while .accept(\'+\') { bounds.push(.traitRef()) }
-      }
+      let bounds = if .accept(\':\') { .traitRefs() } else { [] }
       ast.TypeParam { name: t.text, pos: t.pos, bounds: bounds }
     })
+  }
+
+  // `A & B`, the traits that a type must have, all of them.
+  var .traitRefs():[ast.TraitRef] {
+    var all = [.traitRef()]
+    while .accept(\'&\') { all.push(.traitRef()) }
+    if .isOp(\'+\') {
+      ast.fail(.tok().pos, \'traits are joined with `&`, as in `A & B`\')
+    }
+    all
   }
 
   var .traitRef():ast.TraitRef {
@@ -6643,12 +6671,8 @@ of
     let pos = .kw(\'trait\').pos
     let name = .declared(\'a trait name\').text
     let tparams = .typeParams()
-    // `: A + B`, the traits that every type of this one has too.
-    var supers:[ast.TraitRef] = []
-    if .accept(\':\') {
-      supers.push(.traitRef())
-      while .accept(\'+\') { supers.push(.traitRef()) }
-    }
+    // `: A & B`, the traits that every type of this one has too.
+    let supers = if .accept(\':\') { .traitRefs() } else { [] }
     var methods:[ast.MethodSig] = []
     .op(\'{\')
     while !.isOp(\'}\') {
@@ -12202,6 +12226,53 @@ e\',
   }
 }
 
+// What a module has of its own to give out: a library\'s functions have
+// other names.
+let reserved = [\'memory\', \'asyncCall\', \'_error\', \'_initialize\', \'_star\
+t\']
+
+// Whether a value of type `t` is one to WebAssembly itself.
+let plain(t:ast.Type):Bool {
+  match t {
+    .adtTy(_, _, _) => false,
+    _ => crosses(t) && !ast.isBytes(t),
+  }
+}
+
+// A function that a library gives JavaScript takes numbers and `Bool`s, and
+// gives one or nothing.
+let giving(f:ast.FnDecl, sig:FnSig) {
+  let its = \'an exported function of a library \'
+  if reserved.includes(f.name) {
+    ast.fail(
+      f.pos,
+      its ++ \'is not called `\' ++ f.name ++ \'`: the module has its own\',
+    )
+  }
+  if f.tparams.count > 0 { ast.fail(f.pos, its ++ \'has no type parameters\') }
+  for i in 0 ..< sig.params.count {
+    let p = f.params[i]
+    if p.variadic { ast.fail(p.pos, its ++ \'has no variadic parameter\') }
+    if p.mut { ast.fail(p.pos, its ++ \'has no `var` parameter\') }
+    if plain(sig.params[i]) { continue }
+    ast.fail(
+      typePos(p.ty),
+      its ++ \'takes a number or a `Bool`, not \' ++
+        ast.showType(sig.params[i]),
+    )
+  }
+  let nothing = match sig.ret {
+    .unitTy => true,
+    _ => false,
+  }
+  if nothing || plain(sig.ret) { return }
+  ast.fail(
+    if let r = f.ret { typePos(r) } else { f.pos },
+    its ++ \'gives a number, a `Bool` or nothing, not \' ++
+      ast.showType(sig.ret),
+  )
+}
+
 // A function of a JavaScript module takes what crosses, and gives that,
 // the Promise of that or of nothing, or nothing.
 let crossing(f:ast.FnDecl, sig:FnSig) {
@@ -12239,6 +12310,12 @@ let crossing(f:ast.FnDecl, sig:FnSig) {
 export let check(var program:ast.Program):Info {
   ast.selfNamed = [:]
   aliasPath = []
+  if program.lib && program.givenOut().count == 0 {
+    ast.fail(
+      ast.Pos { line: 1, col: 1, file: ast.mainFile },
+      \'a library exports a function, with `export let`: this one has none\',
+    )
+  }
   var info = Info()
   checkMore(var program, var info, true)
 }
@@ -12262,6 +12339,7 @@ export let checkMore(
   atTop = false
   negated = false
   info.evaluated = !whole
+  let given = program.givenOut().map { $0.name }
   // The functions of a JavaScript module are the host\'s to call, which a
   // program built for a JavaScript engine has one that can.
   for f in program.fns {
@@ -12333,6 +12411,9 @@ export let checkMore(
     }
     if f.isJS {
       if let sig = info.fns[f.name] { crossing(f, sig) }
+    }
+    if given.includes(f.name) {
+      if let sig = info.fns[f.name] { giving(f, sig) }
     }
     selfType = nil
   }
@@ -13529,7 +13610,7 @@ let generics(info:Info, f:FnSig, skip:I64, env:[Bytes:ast.Type]):Bytes {
       shown.push(showTrait(ast.sure(info.traits[b]).short, args))
     }
     let traits = if shown.count == 0 { \'\' } else {
-      \':\' ++ shown.joined(separator: \' + \')
+      \':\' ++ shown.joined(separator: \' & \')
     }
     all.push(f.tparams[n] ++ traits)
   }

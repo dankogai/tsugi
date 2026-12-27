@@ -5,6 +5,26 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- `tsugi build --lib` makes a library: a WebAssembly module whose functions,
+  those that the main file declares with `export let`, JavaScript calls. They
+  take and give numbers and `Bool`s so far. See
+  [library.md](documents/library.md).
+- `library` of the host, `host/tsugi.js`, makes one ready that prints, and tells
+  what stops a function as an `Error`.
+
+### Changed
+
+- **Traits are joined with `&`, no longer `+`:** `trait Shape: Named & Textable`
+  and `<T:Hashable & Textable>`, as a type has to be both. A program that joins
+  them with `+` has to be changed, and the error says so.
+- A module has only what it uses of the runtime, of WASI's functions and of
+  core's variables: `say('hello')` is 1.7 kB rather than 12.7, and the
+  compiler itself 4.1 MB rather than 5.3.
+
 ## 0.6.8, 2026-12-27
 
 ### Added

@@ -118,6 +118,42 @@ const FLOAT_FUNCS = `
         (br $copy)))
     (ref.as_non_null (local.get $r)))`;
 
+// How a trap ends a program, and how it ends a call of a library's: which of
+// the two `$%rt.stop` is depends on what is built.
+export const RUNTIME_RUN_FUNCS = `
+  (func $%rt.stop (param $s (ref $Bytes))
+    (drop (call $%rt.writeFd (i64.const 2) (call $%rt.join (local.get $s)
+      (array.new_fixed $Bytes 1 (i32.const 10)))))
+    (call $%rt.exit (i64.const 70)))`;
+
+export const RUNTIME_LIB_FUNCS = `
+  ;; Whoever calls a library is told by an error of the engine's. What was
+  ;; wrong is left in the memory at 64, and how long it is in \`_error\`.
+  (global $%rt.error (export "_error") (mut i32) (i32.const 0))
+  (func $%rt.stop (param $s (ref $Bytes))
+    (local $i i32) (local $n i32)
+    (local.set $n (array.len (local.get $s)))
+    (if (i32.gt_u (local.get $n) (i32.const 65000))
+      (then (local.set $n (i32.const 65000))))
+    (block $done
+      (loop $copy
+        (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+        (i32.store8 (i32.add (i32.const 64) (local.get $i))
+          (array.get_u $Bytes (local.get $s) (local.get $i)))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $copy)))
+    (global.set $%rt.error (local.get $n))
+    (unreachable))
+
+  ;; A number of JavaScript's as an integer from $low to $high, or a trap.
+  (func $%rt.given (param $x f64) (param $low f64) (param $high f64)
+    (param $why i32) (param $at i32) (result i64)
+    (if (i32.eqz (i32.and (f64.eq (local.get $x) (f64.trunc (local.get $x)))
+        (i32.and (f64.ge (local.get $x) (local.get $low))
+          (f64.le (local.get $x) (local.get $high)))))
+      (then (call $%rt.trap (local.get $why) (local.get $at))))
+    (i64.trunc_f64_s (local.get $x)))`;
+
 export const RUNTIME_FUNCS = `
   (import "wasi_snapshot_preview1" "fd_write"
     (func $%wasi.fd_write (param i32 i32 i32 i32) (result i32)))
@@ -705,10 +741,7 @@ export const RUNTIME_FUNCS = `
           (call $%rt.nth (call $%rt.texts) (i32.const 1))))))
     (local.set $s (call $%rt.join (ref.as_non_null (local.get $s))
       (local.get $why)))
-    (local.set $s (call $%rt.join (ref.as_non_null (local.get $s))
-      (array.new_fixed $Bytes 1 (i32.const 10))))
-    (drop (call $%rt.writeFd (i64.const 2) (ref.as_non_null (local.get $s))))
-    (call $%rt.exit (i64.const 70)))
+    (call $%rt.stop (ref.as_non_null (local.get $s))))
 
   ;; The text at place $n of those in $s.
   (func $%rt.nth (param $s (ref $Bytes)) (param $n i32) (result (ref $Bytes))

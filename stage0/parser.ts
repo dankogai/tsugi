@@ -848,13 +848,19 @@ export function parse(
     if (!at("op", "<")) return [];
     return list("<", ">", (): TypeParam => {
       const t = declared("a type parameter name");
-      const bounds: TraitRef[] = [];
-      if (accept(":")) {
-        bounds.push(traitRef());
-        while (accept("+")) bounds.push(traitRef());
-      }
+      const bounds = accept(":") ? traitRefs() : [];
       return { name: t.text, pos: t.pos, bounds };
     });
+  }
+
+  // `A & B`, the traits that a type must have, all of them.
+  function traitRefs(): TraitRef[] {
+    const all = [traitRef()];
+    while (accept("&")) all.push(traitRef());
+    if (at("op", "+")) {
+      fail(toks[i].pos, "traits are joined with `&`, as in `A & B`");
+    }
+    return all;
   }
 
   function traitRef(): TraitRef {
@@ -1657,11 +1663,8 @@ export function parse(
     const pos = expect("kw", "trait", "`trait`").pos;
     const name = declared("a trait name").text;
     const tparams = typeParams();
-    // `: A + B`, the traits that every type of this one has too.
-    const supers: TraitRef[] = [];
-    if (accept(":")) {
-      do supers.push(traitRef()); while (accept("+"));
-    }
+    // `: A & B`, the traits that every type of this one has too.
+    const supers = accept(":") ? traitRefs() : [];
     const methods: MethodSig[] = [];
     op("{");
     while (!at("op", "}")) {

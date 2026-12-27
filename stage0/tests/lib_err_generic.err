@@ -1,0 +1,1 @@
+lib_err_generic.tsugi:1:12: error: an exported function of a library has no type parameters

@@ -33,6 +33,7 @@
 
 use ast
 use check
+use reach
 use runtime
 
 // Present on lambdas. `fnType` is the wasm closure type the lambda is used
@@ -4553,6 +4554,24 @@ extend Code {
   }
 }
 
+// Whether a function of the runtime reads or writes the memory.
+let remembers(form:Bytes):Bool {
+  for i in 0 ..< form.count {
+    if form[i].u8 != 46 { continue }
+    if i + 5 <= form.count && form.sliced(i, i + 5) == '.load' ||
+      i + 6 <= form.count && form.sliced(i, i + 6) == '.store' { return true }
+  }
+  false
+}
+
+// Whether `t` is an integer of less than 64 bits.
+let narrow(t:ast.Type):Bool {
+  match t {
+    .sizedTy(bits, _) => bits < 64,
+    _ => false,
+  }
+}
+
 // The WAT of the whole program, without the newline it ends with.
 export let emit(program:ast.Program, info:check.Info):Bytes {
   var em = Emitter { info: info }
@@ -4565,13 +4584,17 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
   let concrete:[Bytes: ast.Type] = [:]
 
   // Top-level variables are wasm globals, each set once by `_start`, in
-  // order, before it calls `main`.
+  // order, before it calls `main`. One of core's is set only if something
+  // reads it: to make its value does nothing else.
   var globals:[Bytes] = []
-  var start = ''
+  var sets:[(Bytes, Bytes)] = []
+  var made:[Bytes:Bytes] = [:]
   for g in program.globals {
     // A statement at the top of the file is run, and leaves nothing.
     if g.stmt {
-      start ++= ' (call ' ++ em.fnRef(g.name ++ '%init', none, g.pos) ++ ')'
+      sets.push(
+        ('', ' (call ' ++ em.fnRef(g.name ++ '%init', none, g.pos) ++ ')'),
+      )
       continue
     }
     let t = ast.subst(ast.sure(g.ty), concrete)
@@ -4593,8 +4616,11 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
       ') ' ++ zero ++ ')')
     // One made after an `await` is set by the statement that waits.
     if g.late { continue }
-    start ++= ' (global.set $' ++ g.name ++ ' (call ' ++
+    let set = ' (global.set $' ++ g.name ++ ' (call ' ++
       em.fnRef(g.name ++ '%init', none, g.pos) ++ '))'
+    let own = g.mod.name == 'core' || g.mod.library
+    if own { made['$' ++ g.name] = set }
+    sets.push((if own { '$' ++ g.name } else { '' }, set))
   }
 
   // Emitting code may append to any of the work lists.
@@ -4605,8 +4631,45 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
     nil => false,
   }
   for g in program.globals { if g.stmt { runsMain = false } }
+  if program.lib { runsMain = false }
   if runsMain {
     em.fnRef('main', none, ast.Pos { line: 1, col: 1, file: '' })
+  }
+  // A library's functions, as JavaScript calls them: an integer of less than
+  // 64 bits is a number there, and has to be one of its type.
+  var given = ''
+  for f in program.givenOut() {
+    let sig = ast.sure(info.fns[f.name])
+    var head = '(func (export "' ++ f.name ++ '")'
+    var call = '(call ' ++ em.fnRef(f.name, none, f.pos)
+    for i in 0 ..< sig.params.count {
+      let t = sig.params[i]
+      let local = '$' ++ i.toText().bytes
+      let x = '(local.get ' ++ local ++ ')'
+      head ++= ' (param ' ++ local ++ ' ' ++
+        (if narrow(t) { 'f64' } else { em.valType(t) }) ++ ')'
+      if narrow(t) {
+        let range = intRange(t)
+        let low = range.0.toText().bytes
+        let high = range.1.toText().bytes
+        let why = em.texts.of('`' ++ f.params[i].name ++
+          '` takes a whole number from ' ++ low ++ ' to ' ++ high)
+        let place = f.pos.line * 1024 + em.files.of(f.pos.file)
+        call ++= ' (call $%rt.given ' ++ x ++ ' (f64.const ' ++ low ++
+          ') (f64.const ' ++ high ++ ') (i32.const ' ++ why.toText().bytes ++
+          ') (i32.const ' ++ place.toText().bytes ++ '))'
+      } else if ast.kind(t) == 'bool' {
+        call ++= ' (i32.ne ' ++ x ++ ' (i32.const 0))'
+      } else {
+        call ++= ' ' ++ x
+      }
+    }
+    call ++= ')'
+    given ++= '\n  ' ++ head ++ (if narrow(sig.ret) {
+      ' (result f64) (f64.convert_i64_s ' ++ call ++ '))'
+    } else {
+      em.result(sig.ret) ++ ' ' ++ call ++ ')'
+    })
   }
   var fns:[Bytes] = []
   var done = 0
@@ -4693,40 +4756,72 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
   for t in types { all.push(t) }
   for t in em.envTypes { all.push(t) }
 
-  var parts:[Bytes] = []
-  for g in globals { parts.push(g) }
-  for c in em.constants { parts.push(c) }
+  var before:[Bytes] = []
+  if em.js { before = reach.forms(runtime.jsImports) }
+  for u in em.uses { before.push(u) }
+  var prelude = reach.forms(runtime.funcs)
+  prelude ++= reach.forms(
+    if program.lib { runtime.libFuncs } else { runtime.runFuncs },
+  )
+  before ++= prelude
+  if em.js { before ++= reach.forms(runtime.jsFuncs) }
+  before ++= globals
+  before ++= em.constants
   // The tag that `raise` throws, if anything does.
-  if em.raises { parts.push('  (tag $%fail (param (ref $Bytes)))') }
+  if em.raises { before.push('  (tag $%fail (param (ref $Bytes)))') }
   for s in em.strings.values() {
-    parts.push('  (data ' ++ s.id ++ ' "' ++ s.data ++ '")')
+    before.push('  (data ' ++ s.id ++ ' "' ++ s.data ++ '")')
   }
   let texts = em.texts.table('$%rt.texts')
   let files = em.files.table('$%rt.files')
-  parts.push(texts.0)
-  parts.push(files.0)
-  if em.funcRefs.count > 0 {
-    let refs = em.funcRefs.joined(separator: ' ')
-    parts.push('  (elem declare func ' ++ refs ++ ')')
+  before.push(texts.0)
+  before.push(files.0)
+  var after = [texts.1, files.1]
+  after ++= fns
+  for w in em.wrappers.values() { after.push(w) }
+  for h in em.helpers.values() { after.push(h) }
+  let ends = (if runsMain { ' (call $main)' } else { '' }) ++ last
+
+  // Only what the module gives out, `_start` or the functions of a library,
+  // leads to is in it.
+  var roots = called ++ given
+  for (name, set) in sets { if name.count == 0 { roots ++= set } }
+  let found = reach.reached(all ++ before ++ after, roots ++ ends, made)
+  var start = ''
+  for (name, set) in sets {
+    if name.count == 0 || found.has(name) { start ++= set }
   }
-  parts.push(texts.1)
-  parts.push(files.1)
-  for f in fns { parts.push(f) }
-  for w in em.wrappers.values() { parts.push(w) }
-  for h in em.helpers.values() { parts.push(h) }
+  var parts = found.of(before)
+  let refs = em.funcRefs.filter { found.has($0) }
+  if refs.count > 0 {
+    parts.push('  (elem declare func ' ++ refs.joined(separator: ' ') ++ ')')
+  }
+  parts ++= found.of(after)
 
   // All types share one recursion group so they can refer to each other.
-  let rec = if all.count == 0 {
+  let typed = found.of(all)
+  let rec = if typed.count == 0 {
     ''
   } else {
-    '\n  (rec\n    ' ++ all.joined(separator: '\n    ') ++ ')'
+    '\n  (rec\n    ' ++ typed.joined(separator: '\n    ') ++ ')'
   }
-  var imports = if em.js { runtime.jsImports } else { '' }
-  for u in em.uses { imports ++= '\n' ++ u }
-  let more = if em.js { runtime.jsFuncs } else { '' }
-  '(module' ++ runtime.types ++ rec ++ imports ++ runtime.funcs ++ more ++
-    '\n' ++
-    parts.joined(separator: '\n') ++ called ++
-    '\n  (func (export "_start")' ++ start ++
-    (if runsMain { ' (call $main)' } else { '' }) ++ last ++ '))'
+  // A program is run by a host, which writes into its memory. A library
+  // that asks nothing of one has a memory if it writes there itself, and
+  // is ready as soon as it is made; else the host is there before it begins.
+  let hosted = em.js || found.any('$%wasi.')
+  let writes = found.of(prelude).some { remembers($0) }
+  if program.lib && !hosted && !writes {
+    parts = parts.filter { !$0.startsWith('  (memory ') }
+  }
+  let opening = if !program.lib {
+    '\n  (func (export "_start")' ++ start ++ ends ++ ')'
+  } else if hosted {
+    '\n  (func (export "_initialize")' ++ start ++ ends ++ ')'
+  } else if start ++ ends == '' {
+    ''
+  } else {
+    '\n  (func $%start' ++ start ++ ends ++ ')\n  (start $%start)'
+  }
+  '(module' ++ runtime.types ++ rec ++ '\n' ++
+    parts.joined(separator: '\n') ++ called ++ given ++ opening ++ ')'
 }

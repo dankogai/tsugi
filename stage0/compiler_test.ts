@@ -50,6 +50,9 @@ const forJs = files.filter((f) =>
     .test(f)
 );
 
+// And the tests of libraries, which are built with `--lib` too.
+const libs = files.filter((f) => /^stage0\/tests\/lib[^/]*\.tsugi$/.test(f));
+
 // Has a process of its own check the files that `next` gives, one after
 // another, until there are no more or one differs. They are processes and
 // not workers of this one, as the WebAssembly of all the workers of a process
@@ -96,14 +99,19 @@ async function checking(wasm: Uint8Array, next: () => string | undefined) {
 // the first that differs. A run that is one of several, as shard.ts has it,
 // takes its part of them, and only the one that leads has the tests after
 // this one.
-const all = [...files, ...forJs.map((file) => file + " --js")];
+const all = [
+  ...files,
+  ...forJs.map((file) => file + " --js"),
+  ...libs.map((file) => file + " --lib"),
+];
 const jobs = all.filter((_, at) => mine(at));
-const plain = jobs.filter((job) => !job.endsWith(" --js")).length;
+const plain = jobs.filter((job) => job.endsWith(".tsugi")).length;
 Deno.test(
   "compiler: agrees with stage0 on " + plain + " files, and on " +
-    (jobs.length - plain) + " built with --js" + part,
+    (jobs.length - plain) + " built with --js or --lib" + part,
   async () => {
     if (forJs.length < 2) throw new Error("no programs with a BigInt");
+    if (libs.length < 2) throw new Error("no libraries");
     const wasm = compiler();
     let at = 0;
     let wrong: unknown = undefined;

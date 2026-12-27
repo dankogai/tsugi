@@ -37,6 +37,7 @@ source files
 | `awaits.ts`  | an `async` function rewritten into functions without `await`  |
 | `check.ts`   | name resolution, type inference, exhaustiveness               |
 | `emit.ts`    | monomorphization and code generation                          |
+| `reach.ts`   | what of the module is reached, and so is in it                |
 | `runtime.ts` | the part of the runtime written in WebAssembly text           |
 | `core.tsugi` | the part of the runtime written in tsugi                      |
 | `regexp.ts`  | checks the pattern of a RegExp literal, as `core.tsugi` would |
@@ -814,6 +815,20 @@ and the outside through one page of scratch memory:
 | 32784..  | the name of a directory the host opened, while a path is looked up |
 
 The command line is fetched once, into pages added for it.
+
+All of it is given to every module, and so is every variable of core's, but
+only what is reached is left there. **`reach.ts`** finds it in the text, once
+all is emitted: from what the module gives out, `_start` or
+[the functions of a library](library.md), by the `$name`s in each form to the
+forms of those names. A variable that is reached leads to the function that makes
+its value, and one of core's that is not is not set. A variable of the program's
+is always set, as making its value may do more.
+
+A [library](library.md) is not run and has no standard error of its own, so
+`$%rt.stop`, which is what ends a trap, is another one there: it leaves the
+message at offset 64 and its length in `_error`. The functions given out are
+made by the emitter around those of the program: an integer of less than 64 bits
+goes in and out as an `f64`, which `$%rt.given` holds to its type.
 
 To open a file, the runtime asks the host for the directories it has
 opened, descriptors 3 and up, with `fd_prestat_get` and

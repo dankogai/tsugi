@@ -1,0 +1,1 @@
+lib_err_var.tsugi:1:18: error: an exported function of a library has no `var` parameter

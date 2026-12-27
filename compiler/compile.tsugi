@@ -199,8 +199,12 @@ extend Loader {
 
 // Parses the file at `path` and every module it imports, directly or not.
 // `js`: the program is built for a JavaScript engine, whose BigInt is then
-// the program's.
-export let load(path:Bytes, js:Bool = false):ast.Program {
+// the program's. `lib`: it is a library, whose functions JavaScript calls.
+export let load(
+  path:Bytes,
+  js:Bool = false,
+  lib:Bool = false,
+):ast.Program {
   ast.mainFile = path
   var slash = path.count
   while slash > 0 && path[slash - 1].u8 != 47 { slash -= 1 }
@@ -211,7 +215,7 @@ export let load(path:Bytes, js:Bool = false):ast.Program {
   var loader = Loader {
     dir: dir,
     root: root,
-    program: ast.Program(),
+    program: ast.Program(js: js, lib: lib),
     lock: remote.Lock { dir: dir },
   }
   let first = ast.Pos { line: 1, col: 1, file: path }
@@ -252,11 +256,12 @@ export let load(path:Bytes, js:Bool = false):ast.Program {
       loader.add('sys_wasi.tsugi', 'core', corelib.sysWASI)
     }
   }
-  // core's come before everyone else's, which may wait at their tops.
+  // core's come before everyone else's, which may wait at their tops. A
+  // library's `main` is not run.
   var main:ast.FnDecl? = nil
   var found = false
   for f in loader.program.fns {
-    if f.name == 'main' && !found {
+    if f.name == 'main' && !found && !lib {
       main = .some(f)
       found = true
     }

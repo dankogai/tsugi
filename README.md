@@ -47,6 +47,7 @@ needed:
 bin/tsugi run hello.tsugi         # build it and run it
 bin/tsugi build hello.tsugi       # or write hello.wasm
 wasmtime run --dir . hello.wasm   # and run that
+bin/tsugi build --lib lib.tsugi   # write a library that JavaScript calls
 bin/tsugi check hello.tsugi       # only say what is wrong with it
 sh bootstrap/test.sh              # build the compiler with itself and test it
 bin/tsugi help                    # every command

@@ -8,7 +8,8 @@
 //
 // With `--js` after the command the program is built for a JavaScript
 // engine, whose BigInt is then the program's: `tsugi0 build --js FILE.tsugi`.
-// What is built so runs only where the host has that, as `tsugi0 run` and
+// With `--lib` it is a library, whose exported functions JavaScript calls.
+// What is built with `--js` runs only where the host has that, as `tsugi0 run` and
 // ../host do, and not under a WASI runtime alone.
 
 import { CompileError } from "./ast.ts";
@@ -22,7 +23,7 @@ import {
 import { shellHost } from "../host/deno.js";
 
 const USAGE =
-  "usage: tsugi0 run [--js] FILE.tsugi [ARG...] | wat [--js] FILE.tsugi | build [--js] FILE.tsugi [OUT.wasm] | --version";
+  "usage: tsugi0 run [--js] FILE.tsugi [ARG...] | wat [--js] [--lib] FILE.tsugi | build [--js] [--lib] FILE.tsugi [OUT.wasm] | --version";
 
 // The version of tsugi, the same as compiler/main.tsugi says: `-dev`
 // until the release it leads to is made.
@@ -56,14 +57,21 @@ async function main(given: string[]): Promise<number> {
     console.log(`tsugi0 ${VERSION}` + (at === "" ? "" : ` (${at})`));
     return 0;
   }
-  const js = given[1] === "--js";
-  const args = js ? [given[0], ...given.slice(2)] : given;
+  // `--js`, `--lib` or both after the command.
+  let flags = 1;
+  while (given[flags] === "--js" || given[flags] === "--lib") flags++;
+  const asked = given.slice(1, flags);
+  const args = [...given.slice(0, 1), ...given.slice(flags)];
   const options = {
-    js,
+    js: asked.includes("--js"),
+    lib: asked.includes("--lib"),
     write: (path: string, text: string) => Deno.writeTextFileSync(path, text),
   };
   const [command, file, out] = args;
-  if (file === undefined || !["run", "wat", "build"].includes(command)) {
+  if (
+    file === undefined || !["run", "wat", "build"].includes(command) ||
+    options.lib && command === "run"
+  ) {
     console.error(USAGE);
     return 2;
   }

@@ -93,6 +93,11 @@ const status = run(wasm, memoryHost({
   it [put off](../documents/Promise.md) to the engine, which runs it
   after `run` has returned, and `runAsync` gives the status when none of
   that is left.
+- `library(wasm, host)` gives a Promise of what a
+  [library](../documents/library.md) gives out, a module built with `--lib`:
+  its functions by their names, ready to be called. A trap in one is an
+  `Error` that says what was wrong, and the library can be called again.
+  `host` is for a library that prints or reads: without it, one in memory.
 - `build(compiler, file, host, js)` gives the module the compiler makes
   of a source file, or undefined if it does not compile, with the reason
   sent to `host.error`. `buildAsync` is the same for a page.

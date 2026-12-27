@@ -86,7 +86,7 @@ extend Int64:Zero {
 }
 
 // On a type parameter, `.name` and `::name` reach its traits.
-let zeros<T:Zero + Equatable>(xs:[T]):I64 {
+let zeros<T:Zero & Equatable>(xs:[T]):I64 {
   var n = 0
   var i = 0
   while i < xs.count {

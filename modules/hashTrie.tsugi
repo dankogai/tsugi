@@ -395,7 +395,7 @@ extend HashTrieDict<K:Hashable, V:Hashable>:Hashable {
   get .hashValue:I64 { .toDict().hashValue }
 }
 
-extend HashTrieDict<K:Hashable + Textable, V:Textable>:Textable {
+extend HashTrieDict<K:Hashable & Textable, V:Textable>:Textable {
   let .toText():Text { entriesText(self) }
 }
 
@@ -495,6 +495,6 @@ extend HashTrieSet<T:Hashable>:Hashable {
   get .hashValue:I64 { .toSet().hashValue }
 }
 
-extend HashTrieSet<T:Hashable + Textable>:Textable {
+extend HashTrieSet<T:Hashable & Textable>:Textable {
   let .toText():Text { elementsText(self) }
 }

@@ -866,7 +866,7 @@ export type AliasDecl = {
   // Declared `recursive typealias`: it may name itself in what it holds.
   recursive?: boolean;
 };
-// `T` or `T: Show + Eq`; bounds name the traits `T` must implement.
+// `T` or `T: Show & Eq`; bounds name the traits `T` must implement.
 export type TypeParam = { name: string; pos: Pos; bounds: TraitRef[] };
 // `args` are the types a trait with parameters is given:
 // `Sequence<I64>`.
@@ -1034,6 +1034,10 @@ export type UseName = {
 
 // What one file parses to, and what all of a program's files add up to.
 export type Program = {
+  // Built with `--js`, for a JavaScript engine.
+  js?: boolean;
+  // Built with `--lib`: a library, whose functions JavaScript calls.
+  lib?: boolean;
   types: TypeDecl[];
   aliases: AliasDecl[];
   fns: FnDecl[];
@@ -1042,6 +1046,15 @@ export type Program = {
   impls: ImplDecl[];
   imports: Import[];
 };
+
+// The functions that a library gives out: those its main file exports, but
+// for those of a type.
+export function givenOut(program: Program): FnDecl[] {
+  if (program.lib !== true) return [];
+  return program.fns.filter((f) =>
+    f.mod.name === "" && f.exported === true && !f.name.includes("::")
+  );
+}
 
 // What decides which impl of a trait a type uses: the type without its
 // arguments. Function types have none.

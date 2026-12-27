@@ -15,6 +15,8 @@ import {
   RUNTIME_FUNCS,
   RUNTIME_JS_FUNCS,
   RUNTIME_JS_IMPORTS,
+  RUNTIME_LIB_FUNCS,
+  RUNTIME_RUN_FUNCS,
   RUNTIME_TYPES,
 } from "./runtime.ts";
 
@@ -64,7 +66,9 @@ export function runtimeTsugi(): string {
     "// This file is made from stage0/runtime.ts by `deno task embed`, and\n" +
     "// that is where it is explained. Change it there.\n\n" +
     lines("types", RUNTIME_TYPES) + "\n" + lines("funcs", RUNTIME_FUNCS) +
-    "\n" + lines("jsImports", RUNTIME_JS_IMPORTS) + "\n" +
+    "\n" + lines("runFuncs", RUNTIME_RUN_FUNCS) + "\n" +
+    lines("libFuncs", RUNTIME_LIB_FUNCS) + "\n" +
+    lines("jsImports", RUNTIME_JS_IMPORTS) + "\n" +
     lines("jsFuncs", RUNTIME_JS_FUNCS);
 }
 

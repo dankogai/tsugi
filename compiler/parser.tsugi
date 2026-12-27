@@ -1514,13 +1514,19 @@ extend Parser {
     if !.isOp('<') { return [] }
     .list('<', '>', {
       let t = .declared('a type parameter name')
-      var bounds:[ast.TraitRef] = []
-      if .accept(':') {
-        bounds.push(.traitRef())
-        while .accept('+') { bounds.push(.traitRef()) }
-      }
+      let bounds = if .accept(':') { .traitRefs() } else { [] }
       ast.TypeParam { name: t.text, pos: t.pos, bounds: bounds }
     })
+  }
+
+  // `A & B`, the traits that a type must have, all of them.
+  var .traitRefs():[ast.TraitRef] {
+    var all = [.traitRef()]
+    while .accept('&') { all.push(.traitRef()) }
+    if .isOp('+') {
+      ast.fail(.tok().pos, 'traits are joined with `&`, as in `A & B`')
+    }
+    all
   }
 
   var .traitRef():ast.TraitRef {
@@ -2238,12 +2244,8 @@ extend Parser {
     let pos = .kw('trait').pos
     let name = .declared('a trait name').text
     let tparams = .typeParams()
-    // `: A + B`, the traits that every type of this one has too.
-    var supers:[ast.TraitRef] = []
-    if .accept(':') {
-      supers.push(.traitRef())
-      while .accept('+') { supers.push(.traitRef()) }
-    }
+    // `: A & B`, the traits that every type of this one has too.
+    let supers = if .accept(':') { .traitRefs() } else { [] }
     var methods:[ast.MethodSig] = []
     .op('{')
     while !.isOp('}') {

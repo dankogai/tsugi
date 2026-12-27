@@ -528,7 +528,7 @@ export extend BigFloat {
 //
 //   sqrt(x + y.i, precision: 256), z.sqrt(precision: 256), sqrt(z)
 //   pow(z, w, precision: 256), z.times(w, precision: 256)
-export trait BigComplex: Arithmetic + ElementaryFunctions {
+export trait BigComplex: Arithmetic & ElementaryFunctions {
   let .roundPrecision(precision:I64):Self
   let .plusPrecision(w:Self, precision:I64):Self
   let .minusPrecision(w:Self, precision:I64):Self

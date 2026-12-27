@@ -38,6 +38,7 @@ import {
   fail,
   type FnDecl,
   folded,
+  givenOut,
   intRange,
   isBytes,
   opened,
@@ -61,10 +62,13 @@ import {
   MATH_ONE,
   MATH_TWO,
 } from "./check.ts";
+import { forms, Reached } from "./reach.ts";
 import {
   RUNTIME_FUNCS,
   RUNTIME_JS_FUNCS,
   RUNTIME_JS_IMPORTS,
+  RUNTIME_LIB_FUNCS,
+  RUNTIME_RUN_FUNCS,
   RUNTIME_TYPES,
 } from "./runtime.ts";
 
@@ -3731,13 +3735,15 @@ export function emit(program: Program, info: Info): string {
   }
 
   // Top-level variables are wasm globals, each set once by `_start`, in
-  // order, before it calls `main`.
+  // order, before it calls `main`. One of core's is set only if something
+  // reads it: to make its value does nothing else.
   const globals: string[] = [];
-  let start = "";
+  const sets: [string, string][] = [];
+  const made = new Map<string, string>();
   for (const g of program.globals) {
     // A statement at the top of the file is run, and leaves nothing.
     if (g.stmt) {
-      start += " (call " + fnRef(g.name + "%init", [], g.pos) + ")";
+      sets.push(["", " (call " + fnRef(g.name + "%init", [], g.pos) + ")"]);
       continue;
     }
     const t = g.ty!;
@@ -3757,16 +3763,47 @@ export function emit(program: Program, info: Info): string {
     );
     // One made after an `await` is set by the statement that waits.
     if (g.late) continue;
-    start += " (global.set $" + g.name + " (call " +
+    const set = " (global.set $" + g.name + " (call " +
       fnRef(g.name + "%init", [], g.pos) + "))";
+    const own = g.mod.name === "core" || g.mod.library === true;
+    if (own) made.set("$" + g.name, set);
+    sets.push([own ? "$" + g.name : "", set]);
   }
 
   // Emitting code may append to any of the work lists.
   // A file with statements at its top is its own program. One without
   // them runs its `main`, if it has one.
-  const runsMain = info.fns.has("main") &&
+  const runsMain = info.fns.has("main") && !program.lib &&
     !program.globals.some((g) => g.stmt);
   if (runsMain) fnRef("main", [], { line: 1, col: 1 });
+  // A library's functions, as JavaScript calls them: an integer of less than
+  // 64 bits is a number there, and has to be one of its type.
+  const given = givenOut(program).map((f) => {
+    const sig = info.fns.get(f.name)!;
+    let head = '(func (export "' + f.name + '")';
+    let call = "(call " + fnRef(f.name, [], f.pos);
+    for (const [i, t] of sig.params.entries()) {
+      const x = "(local.get $" + i + ")";
+      const small = t.k === "sized" && t.bits < 64;
+      head += " (param $" + i + " " + (small ? "f64" : valType(t)) + ")";
+      if (small) {
+        const [low, high] = intRange(t);
+        const why = "`" + f.params[i].name + "` takes a whole number from " +
+          low + " to " + high;
+        const file = placeIn(files, f.pos.file!);
+        call += " (call $%rt.given " + x + " (f64.const " + low +
+          ") (f64.const " + high + ") (i32.const " + text(why) +
+          ") (i32.const " + (f.pos.line * 1024 + file) + "))";
+      } else {
+        call += t.k === "bool" ? " (i32.ne " + x + " (i32.const 0))" : " " + x;
+      }
+    }
+    call += ")";
+    if (sig.ret.k === "sized" && sig.ret.bits < 64) {
+      return "\n  " + head + " (result f64) (f64.convert_i64_s " + call + "))";
+    }
+    return "\n  " + head + result(sig.ret) + " " + call + ")";
+  }).join("");
   const fns: string[] = [];
   let emitted = 0;
   for (; emitted < work.length; emitted++) fns.push(emitCode(work[emitted]));
@@ -3842,31 +3879,66 @@ export function emit(program: Program, info: Info): string {
   const [filesData, filesFn] = table("$%rt.files", files);
   // The tag that `raise` throws, if anything does.
   const tag = raises ? ["  (tag $%fail (param (ref $Bytes)))"] : [];
-  const elem = funcRefs.length === 0
-    ? []
-    : ["  (elem declare func " + funcRefs.join(" ") + ")"];
+  const runtime = [
+    ...forms(RUNTIME_FUNCS),
+    ...forms(program.lib ? RUNTIME_LIB_FUNCS : RUNTIME_RUN_FUNCS),
+  ];
+  const before = [
+    ...(js ? forms(RUNTIME_JS_IMPORTS) : []),
+    ...uses,
+    ...runtime,
+    ...(js ? forms(RUNTIME_JS_FUNCS) : []),
+    ...globals,
+    ...constants,
+    ...tag,
+    ...data,
+    textsData,
+    filesData,
+  ];
+  const after = [
+    textsFn,
+    filesFn,
+    ...fns,
+    ...wrappers.values(),
+    ...helpers.values(),
+  ];
+  const ends = (runsMain ? " (call $main)" : "") + last;
 
+  // Only what the module gives out, `_start` or the functions of a library,
+  // leads to is in it.
+  const found = new Reached(
+    [...types, ...before, ...after],
+    called + given +
+      sets.map(([name, set]) => name === "" ? set : "").join("") + ends,
+    made,
+  );
+  const start = sets.map(([name, set]) =>
+    name === "" || found.has(name) ? set : ""
+  ).join("");
+  const refs = funcRefs.filter((name) => found.has(name));
+  const elem = refs.length === 0
+    ? []
+    : ["  (elem declare func " + refs.join(" ") + ")"];
   // All types share one recursion group so they can refer to each other.
-  const rec = types.length === 0
+  const typed = found.of(types);
+  const rec = typed.length === 0
     ? ""
-    : "\n  (rec\n    " + types.join("\n    ") + ")";
-  return "(module" + RUNTIME_TYPES + rec + (js ? RUNTIME_JS_IMPORTS : "") +
-    uses.map((u) => "\n" + u).join("") + RUNTIME_FUNCS +
-    (js ? RUNTIME_JS_FUNCS : "") + "\n" +
-    [
-      ...globals,
-      ...constants,
-      ...tag,
-      ...data,
-      textsData,
-      filesData,
-      ...elem,
-      textsFn,
-      filesFn,
-      ...fns,
-      ...wrappers.values(),
-      ...helpers.values(),
-    ].join("\n") +
-    called + '\n  (func (export "_start")' + start +
-    (runsMain ? " (call $main)" : "") + last + "))\n";
+    : "\n  (rec\n    " + typed.join("\n    ") + ")";
+  // A program is run by a host, which writes into its memory. A library
+  // that asks nothing of one has a memory if it writes there itself, and
+  // is ready as soon as it is made; else the host is there before it begins.
+  const hosted = js || found.any("$%wasi.");
+  const remembers = hosted || !program.lib ||
+    found.of(runtime).some((form) => /\.(?:load|store)/.test(form));
+  const parts = [...found.of(before), ...elem, ...found.of(after)]
+    .filter((form) => remembers || !form.startsWith("  (memory "));
+  const first = !program.lib
+    ? '\n  (func (export "_start")' + start + ends + ")"
+    : hosted
+    ? '\n  (func (export "_initialize")' + start + ends + ")"
+    : start + ends === ""
+    ? ""
+    : "\n  (func $%start" + start + ends + ")\n  (start $%start)";
+  return "(module" + RUNTIME_TYPES + rec + "\n" + parts.join("\n") +
+    called + given + first + ")\n";
 }

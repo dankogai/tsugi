@@ -1,0 +1,8 @@
+// A library that prints asks for a host, and is ready once `_initialize`
+// has been called: the host's `library` does that.
+say('ready')
+export let twice(x:F64):F64 {
+  say(x)
+  x * 2.0
+}
+export let end() { exit(3) }

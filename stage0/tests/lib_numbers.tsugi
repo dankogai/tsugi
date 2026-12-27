@@ -1,0 +1,34 @@
+// A library: what is exported is called by lib_numbers.js.
+let unit = 0.5 * 2.0
+let primes = [2, 3, 5, 7, 11]
+var calls = 0
+
+export let area(w:F64, h:F64):F64 { w * h * unit }
+export let half(x:F32):F32 { x / 2.0 }
+
+export let sum(n:I64):I64 {
+  var s = 0
+  for i in 1 ... n { s += i }
+  s
+}
+export let same(x:U64):U64 { x }
+export let least():I64 { I64::min }
+
+export let prime(at:I32):I32 { I32(primes[I64(at)]) }
+export let next(x:U8):U8 { x + 1 }
+export let most(up:Bool):U32 { if up { U32::max } else { 0 } }
+export let not(b:Bool):Bool { !b }
+
+export let count():I32 {
+  calls += 1
+  I32(calls)
+}
+export let reset() { calls = 0 }
+
+// What a type has is not given out, nor what is not exported, nor `main`,
+// which is not run.
+export struct Point { .x:F64 }
+export extend Point { let .far():F64 { .x + hidden(1.0) } }
+let hidden(x:F64):F64 { x }
+export let far(x:F64):F64 { Point(x).far() }
+let main() { say('never') }

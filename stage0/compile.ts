@@ -59,6 +59,7 @@ function coreTokens(file: string, src: string): Tok[] {
 // `write`: how `tsugi.lock` is written, when it has more to say.
 export type Options = {
   js?: boolean;
+  lib?: boolean;
   write?: (path: string, text: string) => void;
 };
 
@@ -330,6 +331,8 @@ export function load(path: string, read: Read, options: Options = {}): Program {
   program.globals = [];
   add("core.tsugi", "core", coreSource());
   const js = options.js === true;
+  program.js = js;
+  program.lib = options.lib === true;
   add(js ? "bigint_js.tsugi" : "bigint.tsugi", "core", bigintSource(js));
   // And so is what a Promise is made of.
   const promise = js ? "promise_js.tsugi" : "promise.tsugi";
@@ -341,7 +344,10 @@ export function load(path: string, read: Read, options: Options = {}): Program {
     add("value.tsugi", "core", librarySource("value"), true);
   }
   // core's come before everyone else's, which may wait at their tops.
-  const main = program.fns.find((f) => f.name === "main");
+  // A library's `main` is not run.
+  const main = program.lib
+    ? undefined
+    : program.fns.find((f) => f.name === "main");
   program.globals.push(...gatherTop(mine, main));
   if (added && options.write !== undefined) {
     const lines = [...locked()].sort((a, b) => a[0] < b[0] ? -1 : 1);
@@ -384,6 +390,6 @@ export function formatError(file: string, e: CompileError): string {
 
 // Running what is compiled is the work of ../host: tsugi.js for any
 // JavaScript engine, and deno.js for the files and streams of this one.
-export { jsBigInt, run, runAsync } from "../host/tsugi.js";
+export { jsBigInt, library, run, runAsync } from "../host/tsugi.js";
 export type { Host } from "../host/tsugi.js";
 export { errno } from "../host/deno.js";

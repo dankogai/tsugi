@@ -69,7 +69,7 @@ extend Rational<I:Integer>:RealNumber {}
 //
 //   sqrt(x, precision: 256), x.sqrt(precision: 256), sqrt(x)
 //   pow(x, y, precision: 256), x.plus(y, precision: 256)
-export trait BigFloatingPoint: FloatingPoint + Comparable {
+export trait BigFloatingPoint: FloatingPoint & Comparable {
   get .isNaN:Bool
   get .isInfinite:Bool
   get .isFinite:Bool
@@ -326,7 +326,7 @@ extend Rational<I:Integer>:Comparable {
     !.isNaN && !y.isNaN && compared(self, y) < 0
   }
 }
-extend Rational<I:Integer + Hashable>:Hashable {
+extend Rational<I:Integer & Hashable>:Hashable {
   get .hashValue:I64 {
     let x = reduced(.num, .den)
     x.num.hashValue &* 31 &+ x.den.hashValue

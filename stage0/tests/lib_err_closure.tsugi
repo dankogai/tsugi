@@ -1,0 +1,1 @@
+export let f(x:F64, g:(F64):F64):F64 { g(x) }

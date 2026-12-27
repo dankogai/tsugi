@@ -493,7 +493,7 @@ export extend CBTDict<K:CritBitKey, V> {
   }
 }
 
-export extend CBTDict<K:CritBitKey + Hashable, V> {
+export extend CBTDict<K:CritBitKey & Hashable, V> {
   // The same entries in a `[K:V]`, in the order of the keys.
   let .toDict():[K:V] { dictOf(self) }
 }
@@ -515,7 +515,7 @@ extend CBTDict<K:CritBitKey, V:Equatable>:Equatable {
   }
 }
 
-extend CBTDict<K:CritBitKey + Textable, V:Textable>:Textable {
+extend CBTDict<K:CritBitKey & Textable, V:Textable>:Textable {
   let .toText():Text { entriesText(self) }
 }
 
@@ -594,7 +594,7 @@ export extend CBTSet<T:CritBitKey> {
   let .minus(t:CBTSet<T>):CBTSet<T> { .difference(t) }
 }
 
-export extend CBTSet<T:CritBitKey + Hashable> {
+export extend CBTSet<T:CritBitKey & Hashable> {
   // The same elements in a `[T:]`, in their order.
   let .toSet():[T:] { setOf(self) }
 }
@@ -619,11 +619,11 @@ extend CBTSet<T:CritBitKey>:Equatable {
   }
 }
 
-extend CBTSet<T:CritBitKey + Hashable>:Hashable {
+extend CBTSet<T:CritBitKey & Hashable>:Hashable {
   get .hashValue:I64 { setOf(self).hashValue }
 }
 
-extend CBTSet<T:CritBitKey + Textable>:Textable {
+extend CBTSet<T:CritBitKey & Textable>:Textable {
   let .toText():Text { elementsText(self) }
 }
 
@@ -960,7 +960,7 @@ export extend CBADict<K:CritBitKey, V> {
   }
 }
 
-export extend CBADict<K:CritBitKey + Hashable, V> {
+export extend CBADict<K:CritBitKey & Hashable, V> {
   let .toDict():[K:V] { dictOf(self) }
 }
 
@@ -981,7 +981,7 @@ extend CBADict<K:CritBitKey, V:Equatable>:Equatable {
   }
 }
 
-extend CBADict<K:CritBitKey + Textable, V:Textable>:Textable {
+extend CBADict<K:CritBitKey & Textable, V:Textable>:Textable {
   let .toText():Text { entriesText(self) }
 }
 
@@ -1058,7 +1058,7 @@ export extend CBASet<T:CritBitKey> {
   let .minus(t:CBASet<T>):CBASet<T> { .difference(t) }
 }
 
-export extend CBASet<T:CritBitKey + Hashable> {
+export extend CBASet<T:CritBitKey & Hashable> {
   let .toSet():[T:] { setOf(self) }
 }
 
@@ -1072,10 +1072,10 @@ extend CBASet<T:CritBitKey>:Equatable {
   let .equals(b:CBASet<T>):Bool { .dict.count == b.dict.count && .isSubset(b) }
 }
 
-extend CBASet<T:CritBitKey + Hashable>:Hashable {
+extend CBASet<T:CritBitKey & Hashable>:Hashable {
   get .hashValue:I64 { setOf(self).hashValue }
 }
 
-extend CBASet<T:CritBitKey + Textable>:Textable {
+extend CBASet<T:CritBitKey & Textable>:Textable {
   let .toText():Text { elementsText(self) }
 }

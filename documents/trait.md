@@ -224,8 +224,8 @@ let main() {
 
 A type parameter followed by `: Trait` takes only types that implement
 it, and inside the function what the trait asks for can be used on it.
-Several traits are joined with `+`. A function of the type is reached
-through the parameter: `T::zero()`.
+Several traits are joined with `&`, as the type must have them all. A
+function of the type is reached through the parameter: `T::zero()`.
 
 ```typescript
 trait Zero {
@@ -252,7 +252,7 @@ extend Text:Joins {
   let .joined(with:Text):Text { self ++ with }
 }
 
-let total<T:Zero + Joins>(xs:[T]):T {
+let total<T:Zero & Joins>(xs:[T]):T {
   var sum = T::zero()
   for x in xs { sum = sum.joined(with: x) }
   sum
@@ -366,7 +366,7 @@ That is how every integer and float has `**`: core gives it to
 
 ## Refining a trait
 
-A trait may name other traits after a colon, joined with `+`: every type
+A trait may name other traits after a colon, joined with `&`: every type
 of it must be of those too. A parameter bound by it has their functions
 as well as its own.
 
@@ -375,7 +375,7 @@ trait Named {
   let .name():Text
 }
 
-trait Shape: Named + Textable {
+trait Shape: Named & Textable {
   let .area():I64
 }
 
@@ -412,7 +412,7 @@ let main() {
 
 - A type that implements `Shape` must implement `Named` and `Textable`
   too, each in an `extend` of its own; it is an error if one is missing.
-- `S:Shape` is as `S:Shape + Named + Textable`, so `describe` may call
+- `S:Shape` is as `S:Shape & Named & Textable`, so `describe` may call
   `name` and `toText`, and pass `s` to `named`.
 - A trait refines what the traits it names refine, too. It cannot refine
   itself, by any path.
@@ -1384,7 +1384,7 @@ library is `Textable`. What each type is of them is this table:
 | `Lazy<Element>`, `Iterator<Element>` |       |              |            |             |
 
 - The arrows between traits are the declarations:
-  `trait FixedWidthInteger: Integer + Strideable` draws two of them.
+  `trait FixedWidthInteger: Integer & Strideable` draws two of them.
 - Every integer trait is under `Integer`. A `BigInt` is a
   `SignedInteger` and a `BinaryInteger`, and no `FixedWidthInteger`: it
   has no greatest. A `Byte` is no integer at all: it only steps, which

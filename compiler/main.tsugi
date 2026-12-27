@@ -17,7 +17,8 @@
 // With `--js` after `wat` or `build` the program is built for a JavaScript
 // engine, whose BigInt is then the program's: `tsugi build --js FILE.tsugi`.
 // What is built so runs only where the host has that, as bin/tsugi-js
-// does, and not under a WASI runtime alone.
+// does, and not under a WASI runtime alone. With `--lib` it is a library,
+// whose exported functions JavaScript calls.
 
 use assemble
 use ast
@@ -44,9 +45,9 @@ let showTok(t:lexer.Tok):Bytes {
 let version():Bytes { '0.6.8' }
 
 let usage() {
-  eprint('usage: tsugi build [--js] FILE.tsugi [OUT.wasm]\n' ++
-    '       tsugi check [--js] FILE.tsugi\n' ++
-    '       tsugi wat [--js] FILE.tsugi\n' ++
+  eprint('usage: tsugi build [--js] [--lib] FILE.tsugi [OUT.wasm]\n' ++
+    '       tsugi check [--js] [--lib] FILE.tsugi\n' ++
+    '       tsugi wat [--js] [--lib] FILE.tsugi\n' ++
     '       tsugi tokens FILE.tsugi\n' ++
     '       tsugi tree FILE.tsugi\n' ++
     '       tsugi typed FILE.tsugi\n' ++
@@ -55,8 +56,8 @@ let usage() {
   exit(2)
 }
 
-let build(file:Bytes, target:Bytes, js:Bool) {
-  var program = compile.load(file, js)
+let build(file:Bytes, target:Bytes, js:Bool, lib:Bool) {
+  var program = compile.load(file, js, lib)
   let info = check.check(var program)
   let wat = emit.emit(program, info)
   if let .err(why) = writeFile(target, assemble.assemble(wat)) {
@@ -71,15 +72,16 @@ let main() {
     say('tsugi ' ++ version())
     return
   }
-  // `--js` after the command: for a JavaScript engine.
+  // After the command, `--js`: for a JavaScript engine; `--lib`: a library.
   var js = false
-  if argv.count > 1 && argv[1] == '--js' &&
+  var lib = false
+  while argv.count > 1 && (argv[1] == '--js' || argv[1] == '--lib') &&
     (argv[0] == 'build' || argv[0] == 'check' || argv[0] == 'wat') {
-    js = true
+    if argv[1] == '--js' { js = true } else { lib = true }
     argv = [argv[0]] ++ argv.sliced(2, argv.count)
   }
   if argv.count == 3 && argv[0] == 'build' {
-    build(argv[1], argv[2], js)
+    build(argv[1], argv[2], js, lib)
     return
   }
   if argv.count != 2 { usage() }
@@ -90,7 +92,7 @@ let main() {
     } else {
       file
     }
-    build(file, stem ++ '.wasm', js)
+    build(file, stem ++ '.wasm', js, lib)
     return
   }
   if argv[0] == 'needs' {
@@ -99,7 +101,7 @@ let main() {
   }
   // Says what is wrong, or nothing.
   if argv[0] == 'check' {
-    var program = compile.load(file, js)
+    var program = compile.load(file, js, lib)
     check.check(var program)
     return
   }
@@ -112,7 +114,7 @@ let main() {
     return
   }
   if argv[0] == 'wat' {
-    var program = compile.load(file, js)
+    var program = compile.load(file, js, lib)
     let info = check.check(var program)
     say(ast.shown(emit.emit(program, info)))
     return

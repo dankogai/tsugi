@@ -14,6 +14,8 @@
 #      and `Sys`, what sys.js.out says; and the tests whose names begin
 #      with `js`, which use the functions of JavaScript modules and are
 #      built no other way;
+#      and there the tests whose names begin with `lib`, which are built
+#      with `--lib`, are called by the JavaScript beside each;
 #   5. a program reads files by paths that begin with `..` and with `/`;
 #   6. each of the mistakes that stop a program says why and where;
 #      `bin/tsugi run` builds a program and runs it, with the environment,
@@ -166,7 +168,7 @@ mkdir "$work/results"
 # compiled, so it runs alone, after them.
 at=0
 for source in *.tsugi */main.tsugi; do
-  case $source in js* | world_url.tsugi) continue ;; esac
+  case $source in js* | lib* | world_url.tsugi) continue ;; esac
   at=$((at + 1))
   if mine "$at"; then echo "$source"; fi
 done >"$work/golden"
@@ -244,6 +246,31 @@ for engine in deno node bun; do
     done
   done
   echo "ok   BigInt, Promise and modules of a JavaScript engine: $engine"
+  # Without permissions deno would ask to read the module.
+  if [ "$engine" = deno ]; then run="deno run --allow-read"; else run=$engine; fi
+  at=0
+  for source in lib*.tsugi; do
+    at=$((at + 1))
+    if ! mine "$at"; then continue; fi
+    name=${source%.tsugi}
+    status=0
+    tsugi build --lib "$source" "$name.wasm" 2>"$work/err" || status=$?
+    if [ -f "$name.err" ]; then
+      if [ "$status" -eq 1 ] && cmp -s "$work/err" "$name.err"; then continue; fi
+      echo "FAIL $source: built with --lib, the error differs" >&2
+      exit 1
+    fi
+    # shellcheck disable=SC2086
+    $run "$root/bootstrap/lib.mjs" "$PWD/$name" >"$work/out" 2>"$work/err" ||
+      true
+    if ! cmp -s "$work/out" "$name.out" || [ -s "$work/err" ]; then
+      echo "FAIL $source: called by $engine, it gives something else" >&2
+      diff "$name.out" "$work/out" | head -20 >&2 || true
+      head -20 "$work/err" >&2
+      exit 1
+    fi
+  done
+  echo "ok   libraries, called by a JavaScript engine: $engine"
 done
 if [ "$ran" -eq 0 ]; then
   echo "skip what needs a JavaScript engine: no deno, node or bun"
@@ -373,12 +400,17 @@ says "2 tsugi: to run a program: tsugi run a.tsugi" "$root/bin/tsugi" a.tsugi
 says '2 tsugi: there is no command `walk`; see tsugi help' \
   "$root/bin/tsugi" walk a.tsugi
 says "2 usage: tsugi run [--js] FILE.tsugi [ARG...]" "$root/bin/tsugi" run
-says "2 usage: tsugi build [--js] FILE.tsugi [OUT.wasm]" \
+says "2 usage: tsugi build [--js] [--lib] FILE.tsugi [OUT.wasm]" \
   "$root/bin/tsugi" build --js
-says "2 usage: tsugi check [--js] FILE.tsugi" \
+says "2 usage: tsugi build [--js] [--lib] FILE.tsugi [OUT.wasm]" \
+  "$root/bin/tsugi" build --lib
+says "2 tsugi: a library is not run: build it with tsugi build --lib" \
+  "$root/bin/tsugi" run --lib input.tsugi
+says "2 usage: tsugi check [--js] [--lib] FILE.tsugi" \
   "$root/bin/tsugi" check input.tsugi input.tsugi
 says "0 " "$root/bin/tsugi" check input.tsugi
 says "0 " "$root/bin/tsugi" check --js js_use.tsugi
+says "0 " "$root/bin/tsugi" check --lib lib_numbers.tsugi
 says "1 $(cat err_method_none.err)" "$root/bin/tsugi" check err_method_none.tsugi
 # Without wasmtime, and with one that is too old.
 mkdir "$work/without" "$work/old"

@@ -1329,7 +1329,7 @@ export struct AliasDecl {
   .recursive:Bool = false,
 }
 
-// `T` or `T: Textable + Equatable`; bounds name the traits `T` must have.
+// `T` or `T: Textable & Equatable`; bounds name the traits `T` must have.
 export struct TypeParam { .name:Bytes, .pos:Pos, .bounds:[TraitRef] }
 
 // `args` are the types a trait with parameters is given:
@@ -1670,6 +1670,10 @@ export struct UseName {
 
 // What one file parses to, and what all of a program's files add up to.
 export struct Program {
+  // Built with `--js`, for a JavaScript engine.
+  .js:Bool = false,
+  // Built with `--lib`: a library, whose functions JavaScript calls.
+  .lib:Bool = false,
   .types:[TypeDecl] = [],
   .aliases:[AliasDecl] = [],
   .fns:[FnDecl] = [],
@@ -1677,6 +1681,24 @@ export struct Program {
   .traits:[TraitDecl] = [],
   .impls:[ImplDecl] = [],
   .imports:[Import] = [],
+}
+
+export extend Program {
+  // The functions that a library gives out: those its main file exports,
+  // but for those of a type.
+  let .givenOut():[FnDecl] {
+    .fns.filter {
+      .lib && $0.mod.name == '' && $0.exported && !ofType($0.name)
+    }
+  }
+}
+
+// Whether `name`, a full one, has `::` in it, as that of a type's has.
+let ofType(name:Bytes):Bool {
+  for i in 1 ..< name.count {
+    if name[i].u8 == 58 && name[i - 1].u8 == 58 { return true }
+  }
+  false
 }
 
 // Whether `e` is `nil` as the parser left it.

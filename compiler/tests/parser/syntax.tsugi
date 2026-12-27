@@ -4,7 +4,7 @@
 use shapes
 import shapes
 
-struct Pair<A, B:Textable + shapes.Named> {
+struct Pair<A, B:Textable & shapes.Named> {
   .first:A,
   .second:B = make(),
   .both:[A:B]?? = Option.nil,

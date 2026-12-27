@@ -31,6 +31,6 @@ let main() {
   say((read(U8(0), '12'), read(I16(0), '-12'), read(U8(0), '1000')))
 }
 
-let read<I:Integer + Textable>(like:I, s:Bytes):Text {
+let read<I:Integer & Textable>(like:I, s:Bytes):Text {
   if let n = I::parse(s) { n.toText() } else { Text('none') }
 }

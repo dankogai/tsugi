@@ -1,0 +1,1 @@
+export let f(var x:F64) { x = 1.0 }

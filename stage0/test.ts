@@ -20,6 +20,10 @@
 // A test whose name begins with `js` is built for a JavaScript engine
 // alone: it uses the functions of a JavaScript module, a file beside it.
 //
+// A test whose name begins with `lib` is a library, built with `--lib`. The
+// JavaScript module beside it calls what the library gives out: its
+// `test(lib, say)` is given that and how to print a line of tests/NAME.out.
+//
 // With TSUGI_SHARD=K/N this run is one of N that share the tests: see
 // shard.ts.
 //
@@ -28,7 +32,15 @@
 // `echo` below.
 
 import { CompileError } from "./ast.ts";
-import { compileToWasm, errno, formatError, run, runAsync } from "./compile.ts";
+import {
+  compileToWasm,
+  errno,
+  formatError,
+  library,
+  run,
+  runAsync,
+} from "./compile.ts";
+import { memoryHost } from "../host/tsugi.js";
 import { lead, mine } from "./shard.ts";
 
 const tests = new URL("./tests/", import.meta.url);
@@ -113,6 +125,7 @@ const runs = all.flatMap((t) =>
     : [{ ...t, js: false }]
 );
 for (const { name, from, js } of runs.filter((_, at) => mine(at))) {
+  const lib = from === tests && name.startsWith("lib");
   const title = (from === examples ? "examples/" + name : name) +
     (js ? " --js" : "");
   Deno.test(title, async () => {
@@ -128,7 +141,7 @@ for (const { name, from, js } of runs.filter((_, at) => mine(at))) {
     }
     let wasm: Uint8Array;
     try {
-      wasm = compileToWasm(name, read, { js });
+      wasm = compileToWasm(name, read, { js, lib });
     } catch (e) {
       if (!(e instanceof CompileError) || err === undefined) throw e;
       equal(formatError(name, e) + "\n", err);
@@ -136,6 +149,19 @@ for (const { name, from, js } of runs.filter((_, at) => mine(at))) {
     }
     if (out === undefined) {
       throw new Error("compiled, but an error was expected");
+    }
+    if (lib) {
+      let said = "";
+      const { test } = await import(new URL(base + ".js", dir).href);
+      const write = (bytes: Uint8Array) =>
+        said += new TextDecoder().decode(bytes);
+      await test(
+        await library(wasm, memoryHost({ write })),
+        (line: unknown) => said += line + "\n",
+        wasm,
+      );
+      equal(said, out);
+      return;
     }
     const chunks: string[] = [];
     const decoder = new TextDecoder();

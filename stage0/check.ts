@@ -26,6 +26,7 @@ import {
   FLOAT,
   FLOAT32,
   type FnDecl,
+  givenOut,
   type GlobalDecl,
   type ImplDecl,
   INT,
@@ -945,7 +946,7 @@ function generics(
         (f.boundArgs?.[skip + n]?.[j] ?? []).map((t) => subst(t, env)),
       )]
     );
-    return name + (shown.length === 0 ? "" : ":" + shown.join(" + "));
+    return name + (shown.length === 0 ? "" : ":" + shown.join(" & "));
   });
   return all.length === 0 ? "" : "<" + all.join(", ") + ">";
 }
@@ -2347,6 +2348,35 @@ function crosses(t: Type): boolean {
     isBytes(t);
 }
 
+// What a module has of its own to give out: a library's functions have
+// other names.
+const GIVEN = ["memory", "asyncCall", "_error", "_initialize", "_start"];
+
+// A function that a library gives JavaScript takes numbers and `Bool`s, and
+// gives one or nothing.
+function giving(f: FnDecl, sig: FnSig) {
+  const its = "an exported function of a library ";
+  if (GIVEN.includes(f.name)) {
+    fail(f.pos, its + "is not called `" + f.name + "`: the module has its own");
+  }
+  if (f.tparams.length > 0) {
+    fail(f.pos, its + "has no type parameters");
+  }
+  const plain = (t: Type) => crosses(t) && t.k !== "adt" && !isBytes(t);
+  for (const [i, t] of sig.params.entries()) {
+    const p = f.params[i];
+    if (p.variadic) fail(p.pos, its + "has no variadic parameter");
+    if (p.mut) fail(p.pos, its + "has no `var` parameter");
+    if (plain(t)) continue;
+    fail(p.ty.pos, its + "takes a number or a `Bool`, not " + showType(t));
+  }
+  if (sig.ret.k === "unit" || plain(sig.ret)) return;
+  fail(
+    f.ret?.pos ?? f.pos,
+    its + "gives a number, a `Bool` or nothing, not " + showType(sig.ret),
+  );
+}
+
 // A function of a JavaScript module takes what crosses, and gives that,
 // the Promise of that or of nothing, or nothing.
 function crossing(f: FnDecl, sig: FnSig) {
@@ -2399,6 +2429,13 @@ export function check(program: Program): Info {
     fail(
       used.js!.pos,
       "a program that uses a JavaScript module is built with `--js`",
+    );
+  }
+  const given = new Set(givenOut(program));
+  if (program.lib && given.size === 0) {
+    fail(
+      { line: 1, col: 1 },
+      "a library exports a function, with `export let`: this one has none",
     );
   }
   // What each module keeps to itself is known before any name is read.
@@ -2754,6 +2791,7 @@ export function check(program: Program): Info {
       names: f.params.map((p) => p.name),
     });
     if (f.js !== undefined) crossing(f, info.fns.get(f.name)!);
+    if (given.has(f)) giving(f, info.fns.get(f.name)!);
     selfType = undefined;
   }
   // Impls. Each method is an ordinary function under a name of its own,

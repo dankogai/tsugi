@@ -1,0 +1,1 @@
+lib_err_gives.tsugi:1:21: error: an exported function of a library gives a number, a `Bool` or nothing, not [Int64]

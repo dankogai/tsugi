@@ -1,0 +1,2 @@
+// A Text in another base is read by `parse`.
+let main() { say(I64('ff', radix: 16)) }

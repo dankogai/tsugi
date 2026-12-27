@@ -1,0 +1,1 @@
+err_array_repeating.tsugi:1:18: error: no constructor of `Array` takes this: `array(n) { i in ... }` makes one of `n` elements

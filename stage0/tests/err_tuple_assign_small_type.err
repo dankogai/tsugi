@@ -1,1 +1,1 @@
-err_tuple_assign_small_type.tsugi:4:4: error: assigned value must be UInt8, found Int64
+err_tuple_assign_small_type.tsugi:4:4: error: assigned value must be UInt8, found Int64; `U8(...)` makes a UInt8 of it

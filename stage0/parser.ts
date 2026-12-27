@@ -531,7 +531,23 @@ export function parse(
   function at(k: TokKind, text?: string): boolean {
     return toks[i].k === k && (text === undefined || toks[i].text === text);
   }
-  const describe = shownTok;
+  // How a message shows the token `t`, and of the end of the file which
+  // bracket is still open there: the one opened last.
+  function describe(t: Tok): string {
+    if (t.k !== "eof") return shownTok(t);
+    const open: Tok[] = [];
+    for (const one of toks) {
+      if (one.k !== "op") continue;
+      if (["{", "(", "["].includes(one.text)) open.push(one);
+      else if (["}", ")", "]"].includes(one.text)) open.pop();
+    }
+    const last = open.pop();
+    return shownTok(t) +
+      (last === undefined
+        ? ""
+        : ": the `" + last.text + "` of line " + last.pos.line +
+          " is not closed");
+  }
   // Fails if `t` is a word of another language.
   function foreign(t: Tok) {
     if (t.k === "lower" && Object.hasOwn(FOREIGN, t.text)) {

@@ -1,0 +1,1 @@
+err_array_name.tsugi:1:31: error: `array` has no parameter `count`; it has `n` and `f`

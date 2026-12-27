@@ -1,1 +1,1 @@
-err_joined_integers.tsugi:1:18: error: `joined` takes 1 argument(s), found 0
+err_joined_integers.tsugi:1:18: error: `Int64` does not implement `Joinable`: `.map { $0.toText() }` makes Texts, which can be joined

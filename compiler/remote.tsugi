@@ -7,6 +7,9 @@ use ast
 use lexer
 use sha256
 
+// Whether `t` is a path in quotes, of either kind.
+let quoted(t:lexer.Tok):Bool { t.kind == .strLit || t.kind == .textLit }
+
 // The module that the `use` at `toks[j]` names, in a file of the module
 // `mod`, if there is one there and it is well written: as the parser has
 // it, for what is wanted of a module before its user is parsed.
@@ -20,7 +23,7 @@ export let usedAt(toks:[lexer.Tok], j:I64, mod:Bytes):Bytes? {
     while toks[k].kind != .eof && toks[k].text != '}' { k += 1 }
     if toks[k].kind == .eof || k + 2 >= toks.count { return nil }
     let path = toks[k + 2]
-    if path.kind != .strLit { return nil }
+    if !quoted(path) { return nil }
     if toks[k + 1].kind != .lower || toks[k + 1].text != 'from' {
       return nil
     }
@@ -38,7 +41,7 @@ export let usedAt(toks:[lexer.Tok], j:I64, mod:Bytes):Bytes? {
   }
   if plain { return .some(ast.moduleAt(mod, name.text)) }
   let path = toks[j + 3]
-  if path.kind != .strLit { return nil }
+  if !quoted(path) { return nil }
   match ast.modulePath(path.text) {
     .ok(found) => .some(ast.moduleAt(mod, found)),
     .err(_) => nil,

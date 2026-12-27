@@ -1,1 +1,1 @@
-err_type_property_unfinished.tsugi:3:9: error: expected a variable name, found end of file
+err_type_property_unfinished.tsugi:3:9: error: expected a variable name, found end of file: the `{` of line 2 is not closed

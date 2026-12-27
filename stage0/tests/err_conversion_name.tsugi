@@ -1,0 +1,2 @@
+// A conversion takes one value and no name, and says so of one it has not.
+let main() { say(I64(foo: '12')) }

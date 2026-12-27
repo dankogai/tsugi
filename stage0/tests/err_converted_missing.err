@@ -1,1 +1,1 @@
-err_converted_missing.tsugi:3:14: error: `p` is declared Pair but initialized with Pair?
+err_converted_missing.tsugi:3:14: error: `p` is declared Pair but initialized with Pair?; it may be `nil`: `?? x` says what to take then, and `!` that it is not

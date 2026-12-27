@@ -1,0 +1,2 @@
+// That integers are not joined is said before what the separator is.
+let main() { say([1, 2].joined(separator: ', ')) }

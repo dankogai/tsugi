@@ -1,0 +1,1 @@
+err_wanted_promise_argument.tsugi:3:22: error: argument 1 of `f` must be Int64, found Promise<Int64>; it is still to come: `await` waits for it

@@ -3085,3 +3085,11 @@ stand in double quotes, and the tour tells of libraries.
 
 "Release 0.7.2", said Dan. It mends what 0.7.1 got wrong or said badly, and it
 is the first whose tour tells of libraries for JavaScript.
+
+Two hundred small programs later there were eight things for 0.7.3, and "Fix all
+eight", said Dan. One was of 0.7.2 itself: it took the path of a module in
+double quotes, but the part of the compiler that looks for URLs to fetch had not
+been told. Another had been there for long: `I64(hex: "12")` was 12, the name
+dropped in silence, and the two compilers did not even agree on it. The rest
+were messages that said what was wrong and not what to do. While they were being
+mended, one of them found a mistake that Claude had just made in the compiler.

@@ -1,0 +1,1 @@
+err_exit_name.tsugi:1:27: error: `exit` has no parameter `status`; it has `n`

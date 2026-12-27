@@ -1,1 +1,1 @@
-err_die_status.tsugi:1:26: error: the status of `die` must be Int32, found Int64
+err_die_status.tsugi:1:26: error: the status of `die` must be Int32, found Int64; `I32(...)` makes an Int32 of it

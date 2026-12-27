@@ -1,0 +1,5 @@
+// A module's URL in double quotes is one to fetch, as in single ones.
+use far from "https://tsugi.example/lib/far.tsugi"
+use { near } from "https://tsugi.example/lib/near.tsugi"
+
+say(1)

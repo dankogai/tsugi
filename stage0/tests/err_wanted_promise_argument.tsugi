@@ -1,0 +1,3 @@
+async let g():I64 { 1 }
+let f(n:I64) { say(n) }
+async let main() { f(g()) }

@@ -359,6 +359,12 @@ if [ "$got" != "$want" ]; then
   echo "FAIL tsugi needs: $got" >&2
   exit 1
 fi
+got=$(tsugi needs err_use_url_double.tsugi)
+if [ "$got" != "$want
+https://tsugi.example/lib/near.tsugi .tsugi/https/tsugi.example/lib/near.tsugi" ]; then
+  echo "FAIL tsugi needs, of a URL in double quotes: $got" >&2
+  exit 1
+fi
 echo "ok   tsugi needs"
 
 # `bin/tsugi --version` says the version that stage0 says it is, and the

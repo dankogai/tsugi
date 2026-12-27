@@ -1,0 +1,1 @@
+err_wanted_sized.tsugi:2:26: error: `m` is declared Int64 but initialized with Int32; `I64(n)` makes an Int64 of it

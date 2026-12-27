@@ -5539,7 +5539,7 @@ extend Parser {
       .stray()
       ast.fail(
         .tok().pos,
-        \'expected \' ++ what ++ \', found \' ++ describe(.tok()),
+        \'expected \' ++ what ++ \', found \' ++ .describe(.tok()),
       )
     }
     .next()
@@ -5554,7 +5554,7 @@ extend Parser {
       .stray()
       ast.fail(
         .tok().pos,
-        \'expected `\' ++ text ++ \'`, found \' ++ describe(.tok()),
+        \'expected `\' ++ text ++ \'`, found \' ++ .describe(.tok()),
       )
     }
     .next()
@@ -5565,7 +5565,7 @@ extend Parser {
       .stray()
       ast.fail(
         .tok().pos,
-        \'expected `\' ++ text ++ \'`, found \' ++ describe(.tok()),
+        \'expected `\' ++ text ++ \'`, found \' ++ .describe(.tok()),
       )
     }
     .next()
@@ -5676,7 +5676,7 @@ extend Parser {
         ast.fail(
           piece.pos,
           \'expected `}` after the value in a template, found \' ++
-            describe(piece),
+            .describe(piece),
         )
       }
       .i += 1
@@ -5725,7 +5725,7 @@ extend Parser {
     .stray()
     ast.fail(
       .tok().pos,
-      \'expected `;` or a new line, found \' ++ describe(.tok()),
+      \'expected `;` or a new line, found \' ++ .describe(.tok()),
     )
   }
 
@@ -6227,14 +6227,34 @@ xt)
     out
   }
 
+  // `describe`, and of the end of the file which bracket is still open there:
+  // the one opened last.
+  let .describe(t:lexer.Tok):Bytes {
+    if t.kind != .eof { return describe(t) }
+    var open:[lexer.Tok] = []
+    for one in .toks {
+      if one.kind != .op { continue }
+      if ast.has([\'{\', \'(\', \'[\'], one.text) {
+        open.push(one)
+      } else if ast.has([\'}\', \')\', \']\'], one.text) && open.count > 0 {
+        open.pop()
+      }
+    }
+    if open.isEmpty { return describe(t) }
+    let last = open[-1]
+    describe(t) ++ \': the `\' ++ last.text ++ \'` of line \' ++
+      last.pos.line.toText().bytes ++ \' is not closed\'
+  }
+
   // Moves past the block that the `{` next begins, and those inside it.
   var .skipBlock() {
     .op(\'{\')
     var depth = 1
     while depth > 0 {
       let t = .next()
-      if t.kind == .eof { ast.fail(t.pos, \'expected `}`, found end of file\') \
-}
+      if t.kind == .eof {
+        ast.fail(t.pos, \'expected `}`, found \' ++ .describe(t))
+      }
       if t.kind == .op {
         if t.text == \'{\' { depth += 1 } else if t.text == \'}\' { depth -= 1 \
 }
@@ -6673,7 +6693,7 @@ of
       .foreign(t)
       ast.fail(
         t.pos,
-        \'expected `let`, `var`, `get` or `set`, found \' ++ describe(t),
+        \'expected `let`, `var`, `get` or `set`, found \' ++ .describe(t),
       )
     }
     .next()
@@ -6898,7 +6918,7 @@ ion
       if t.kind != .lower && t.kind != .upper {
         ast.fail(
           t.pos,
-          \'expected a name that the module exports, found \' ++ describe(t),
+          \'expected a name that the module exports, found \' ++ .describe(t),
         )
       }
       .i += 1
@@ -6935,7 +6955,7 @@ ion
           ast.fail(
             local.pos,
             \'expected another name for `\' ++ t.text ++ \'`, found \' ++
-              describe(local),
+              .describe(local),
           )
         }
         // A name says what it is by its first letter.
@@ -6966,13 +6986,13 @@ ion
     let wanted = \'expected `from` and the path of a module, as in \' ++
       \'`from \\\'./name.tsugi\\\'`, found \'
     if .tok().kind != .lower || .tok().text != \'from\' {
-      ast.fail(.tok().pos, wanted ++ describe(.tok()))
+      ast.fail(.tok().pos, wanted ++ .describe(.tok()))
     }
     .i += 1
     let p = .tok()
     // In single quotes or in double ones: it is a path either way.
     if p.kind != .strLit && p.kind != .textLit {
-      ast.fail(p.pos, wanted ++ describe(p))
+      ast.fail(p.pos, wanted ++ .describe(p))
     }
     .i += 1
     if ast.isJS(p.text) {
@@ -7172,7 +7192,7 @@ ion
       ast.fail(
         .tok().pos,
         \'expected `.` or `::` and a name after the type, found \' ++
-          describe(.tok()),
+          .describe(.tok()),
       )
     }
     var methods:[ast.FnDecl] = []
@@ -7651,7 +7671,7 @@ ion
           .tok().pos,
           \'expected `:` and a type, as in `get \' ++ shown ++ \':T`, found \' \
 ++
-            describe(.tok()),
+            .describe(.tok()),
         )
       }
       .op(\':\')
@@ -7663,7 +7683,7 @@ ion
         .tok().pos,
         \'expected `=` and a name for what is assigned, as in `set \' ++ shown \
 ++
-          \'=value:T`, found \' ++ describe(.tok()),
+          \'=value:T`, found \' ++ .describe(.tok()),
       )
     }
     .op(\'=\')
@@ -8054,7 +8074,7 @@ ion
         .stray()
         ast.fail(
           .tok().pos,
-          \'expected `;`, a new line or `}`, found \' ++ describe(.tok()),
+          \'expected `;`, a new line or `}`, found \' ++ .describe(.tok()),
         )
       }
     }
@@ -8133,7 +8153,7 @@ ion
         if .tok().kind == .upper && !.atParts(0) {
           ast.fail(
             .tok().pos,
-            \'expected a variable name, found \' ++ describe(.tok()) ++
+            \'expected a variable name, found \' ++ .describe(.tok()) ++
               \': `let \' ++ name ++ \'(x, y) = value` takes a `\' ++ name ++
               \'` apart\',
           )
@@ -8408,7 +8428,8 @@ prefix) {
         if !.isOp(\':\') {
           ast.fail(
             .tok().pos,
-            \'expected `:`, as in `cond ? a : b`, found \' ++ describe(.tok()),
+            \'expected `:`, as in `cond ? a : b`, found \' ++ .describe(.tok())\
+,
           )
         }
         .i += 1
@@ -9087,7 +9108,7 @@ ne
       return expression(pos, .matchExpr(scrut: scrut, arms: arms))
     }
     if .i > 0 { noStep(.peek(-1)) }
-    ast.failAs(pos, \'expected an expression, found \' ++ describe(t))
+    ast.failAs(pos, \'expected an expression, found \' ++ .describe(t))
   }
 
   // What begins with the name of a type or constructor, which may have its
@@ -9458,7 +9479,8 @@ ne
           node: .graphemesPat(lo: nil, hi: .some(hi), closed: closed),
         )
       }
-      ast.fail(.tok().pos, \'expected an integer, found \' ++ describe(.tok()))
+      ast.fail(.tok().pos, \'expected an integer, found \' ++ .describe(.tok())\
+)
     }
     if t.kind == .textLit {
       // `"yes"`: the Text that is equal to it.
@@ -9474,7 +9496,7 @@ ne
       } else if !closed || !.endless() {
         ast.fail(
           .tok().pos,
-          \'expected a `Grapheme`, found \' ++ describe(.tok()),
+          \'expected a `Grapheme`, found \' ++ .describe(.tok()),
         )
       }
       return ast.pattern(
@@ -9496,7 +9518,8 @@ ne
       let hi = .patternByte()
       let open = closed && .endless()
       if !open && (hi ?? \'\') == \'\' {
-        ast.fail(.tok().pos, \'expected a `Byte`, found \' ++ describe(.tok()))
+        ast.fail(.tok().pos, \'expected a `Byte`, found \' ++ .describe(.tok())\
+)
       }
       return ast.pattern(
         pos: pos,
@@ -9527,8 +9550,8 @@ ne
       let hi = .patternInt()
       let open = closed && .endless()
       if !open && (hi ?? \'\') == \'\' {
-        ast.fail(.tok().pos, \'expected an integer, found \' ++ describe(.tok()\
-))
+        ast.fail(.tok().pos, \'expected an integer, found \' ++ .describe(.tok(\
+)))
       }
       return ast.pattern(
         pos: pos,
@@ -9554,7 +9577,7 @@ ne
       tupleShape(pos, args.count, [])
       return ast.pattern(pos: pos, node: .tuplePat(args: args))
     }
-    ast.failAs(pos, \'expected a pattern, found \' ++ describe(t))
+    ast.failAs(pos, \'expected a pattern, found \' ++ .describe(t))
   }
 
   // The declarations of the file, one after another.
@@ -9574,7 +9597,7 @@ ne
             \'expected `struct`, `union`, `enum`, `typealias`, `trait`, \' ++
               \'`extend`, `let`, `var`, `get` or `set` after `export`, found \'\
  ++
-              describe(t),
+              .describe(t),
           )
         }
       }
@@ -9603,7 +9626,7 @@ ne
             ast.fail(
               p.pos,
               \'expected the path of a module, as in `\\\'./\' ++ m.text ++
-                \'.tsugi\\\'`, found \' ++ describe(p),
+                \'.tsugi\\\'`, found \' ++ .describe(p),
             )
           }
           .i += 1
@@ -9724,7 +9747,7 @@ ne
             .tok().pos,
             \'expected `struct`, `union`, `enum`, `typealias`, `trait`, \' ++
               \'`extend`, `let`, `var`, `get`, `set` or `use`, found \' ++
-              describe(.tok()) ++
+              .describe(.tok()) ++
               \': only the file being compiled has statements at its top\',
           )
         }
@@ -9736,7 +9759,7 @@ ne
           .stray()
           ast.fail(
             .tok().pos,
-            \'expected `;` or a new line, found \' ++ describe(.tok()),
+            \'expected `;` or a new line, found \' ++ .describe(.tok()),
           )
         }
         let short = \'%stmt\' ++ .statements.toText().bytes
@@ -10612,15 +10635,8 @@ let keyRange(t:ast.Type):(I64, I64) {
 let patternEnd(pos:ast.Pos, text:Bytes?, t:ast.Type):I64? {
   if let s = text {
     if !fits(s, t) {
-      match t {
-        .sizedTy => {
-          ast.fail(
-            pos,
-            \'integer literal is out of range for \' ++ ast.showType(t),
-          )
-        }
-        _ => ast.fail(pos, \'integer literal too large\'),
-      }
+      ast.fail(pos, \'integer literal is out of range for \' ++ ast.showType(t)\
+)
     }
     return .some(patternKey(s, t))
   }
@@ -15818,6 +15834,53 @@ let meet(a:Asks, b:Asks):Bool { within(a.must, b.all) && within(b.must, a.all) \
 }
 
 // `fromAbs`, for the label `abs`.
+// The type of numbers that a program calls `name`, a Byte among them.
+let numberNamed(name:Bytes):ast.Type? {
+  if name == \'Byte\' { return .some(.byteTy) }
+  if ast.has(floatNames, name) { return .some(.floatTy) }
+  if ast.has(float32Names, name) { return .some(.float32Ty) }
+  if ast.has(intNames, name) { ast.intType(name) } else { nil }
+}
+// `Type(name: x)`, made the call of `Type::fromName(x)`, which `from` is the
+// name of.
+let fromNamed(
+  pos:ast.Pos,
+  name:Bytes,
+  q:Bytes?,
+  from:Bytes,
+  given:[ast.Expr],
+  labels:[Bytes],
+  written:[ast.TypeExpr],
+):ast.Node {
+  let callee = ast.expr(
+    pos: pos,
+    node: .staticExpr(
+      tyName: name,
+      mod: q,
+      name: from,
+      namePos: pos,
+      written: written,
+    ),
+  )
+  let rest = if labels.count > 1 {
+    [\'\'] ++ labels.sliced(1, labels.count)
+  } else {
+    []
+  }
+  .callExpr(callee: callee, args: given, labels: rest)
+}
+// What else makes a `name`, `froms`: `(hex:)`.
+let alsoFrom(name:Bytes, froms:[Bytes]):Bytes {
+  if froms.isEmpty { return \'\' }
+  let shown = froms.map { \'`\' ++ $0 ++ \'`\' }
+  \'; `\' ++ name ++ \'` has \' ++ shown.joined(\', \') ++ \' too\'
+}
+// What is said of a type `name` that is made of one value, and not of what it
+// is given.
+let noMaker(name:Bytes):Bytes {
+  \'no constructor of `\' ++ name ++ \'` takes this: `\' ++ name ++
+    \'(x)` makes one\'
+}
 let fromOf(label:Bytes):Bytes { \'from\' ++ capital(label) }
 
 // Fails where a call could be of two constructors of a type, or of one and
@@ -16137,6 +16200,15 @@ extend Checker {
     }
   }
 
+  // Whether a `t` has a `toText`.
+  let .saysText(t:ast.Type):Bool {
+    if let head = ast.typeHead(t) {
+      present(implOf(.info, \'core.Textable\', head))
+    } else {
+      false
+    }
+  }
+
   // What to add of a value of the type `t`, which will not do as it is: that
   // it may be `nil`, or that it is a function which nobody called, where what
   // it holds or gives `would` do.
@@ -16150,6 +16222,20 @@ extend Checker {
     if depth(u) == 0 || !would(stripped(u)) { return \'\' }
     \'; it may be `nil`: `?? x` says what to take then, and `!` that it is not\
 \'
+  }
+
+  // What a call of the built-in `shown` is given, `args`, in the order of
+  // `names`, those of its parameters.
+  let .byName(
+    pos:ast.Pos,
+    shown:Bytes,
+    args:[ast.Expr],
+    labels:[Bytes],
+    names:[Bytes],
+  ):[ast.Expr] {
+    if labels.isEmpty { return args }
+    let takes = ast.Takes { names: .some(names) }
+    arranged(.info, \'\', pos, shown, takes, names.count, args, labels, 0)
   }
 
   // Whether a value of the type `t` has a field, a property or a function `m`,
@@ -16215,6 +16301,8 @@ extend Checker {
               (forTrait == \'core.FloatingPoint\' ||
                 forTrait == \'core.ElementaryFunctions\')
             ? \': `F64(...)` makes a Float64 of it\'
+            : forTrait == \'core.Joinable\' && .saysText(t)
+            ? \': `.map { $0.toText() }` makes Texts, which can be joined\'
             : \'\')
       } ++ .unready(t, { u in
         if let head = ast.typeHead(u) {
@@ -17345,9 +17433,58 @@ extend Checker {
         e.pos,
         what ++ \' must be \' ++ ast.showType(want) ++ \', found \' ++
           ast.showType(found) ++ more ++ takingApart(e, want) ++
-          .asFloat(e, want, found),
+          (if more == \'\' {
+            .hinted(e, want, found)
+          } else {
+            .asFloat(e, want, found)
+          }),
       )
     }
+  }
+
+  // What a message says of `it`, a `got`, where a `want` is wanted: what makes
+  // one of it.
+  var .hinted(it:ast.Expr, want:ast.Type, got:ast.Type):Bytes {
+    let e = lastIn(it)
+    let float = .asFloat(e, want, got)
+    if float != \'\' { return float }
+    let w = ast.opened(want)
+    let g = ast.opened(got)
+    if !allKnown(w) || !allKnown(g) { return \'\' }
+    let wanted = ast.showType(w)
+    let near = .unready(g, { ast.showType($0) == wanted })
+    if near != \'\' { return near }
+    if let .adtTy(name, args, _) = g {
+      if name == \'core.Promise\' && ast.showType(args[0]) == wanted {
+        return \'; it is still to come: `await` waits for it\'
+      }
+    }
+    let written = match e.node {
+      .floatExpr => true,
+      _ => false,
+    }
+    let t = stripped(w)
+    let whole = ast.isInteger(g) || isBig(g)
+    if written || !(whole || isFloat(g)) { return \'\' }
+    if !ast.isInteger(t) && !isFloat(t) && !(isBig(t) && whole) { return \'\' }
+    let shown = ast.showType(t)
+    var short = shown
+    for (long, brief) in [(\'UInt\', \'U\'), (\'Int\', \'I\'), (\'Float\', \'F\
+\')] {
+      if shown.startsWith(long) {
+        short = brief ++ shown.sliced(long.count, shown.count)
+      }
+    }
+    let given = match e.node {
+      .varExpr(name: name) => {
+        if name[0] >= Byte(97) && name[0] <= Byte(122) { name } else { \'...\' \
+}
+      }
+      _ => \'...\',
+    }
+    \'; `\' ++ short ++ \'(\' ++ given ++ \')` makes \' ++
+      (shown.startsWith(\'I\') ? \'an \' : \'a \') ++ shown ++ \' of it\' ++
+      (isFloat(g) && ast.isInteger(t) ? \', without its fraction\' : \'\')
   }
 
   // `asFloat`, but of a variable that begins with an integer written out.
@@ -17529,7 +17666,11 @@ extend Checker {
       ast.fail(
         b.pos,
         what ++ \' must be \' ++ ast.showType(t) ++ \', found \' ++
-          ast.showType(tb) ++ .asFloat(b, t, tb) ++ other,
+          ast.showType(tb) ++ (if other == \'\' {
+            .hinted(b, t, tb)
+          } else {
+            .asFloat(b, t, tb) ++ other
+          }),
       )
     }
     (whole, tb)
@@ -18646,7 +18787,7 @@ extend Checker {
         init.pos,
         \'`\' ++ name ++ \'` is declared \' ++ ast.showType(g.ty) ++
           \' but initialized with \' ++ ast.showType(found) ++
-          .asFloat(init, g.ty, found),
+          .hinted(init, g.ty, found),
       )
     }
     .given[global] = true
@@ -20102,7 +20243,17 @@ ame),
             _ => {}
           }
         }
-        if tooLarge(text) { ast.fail(e.pos, \'integer literal too large\') }
+        if tooLarge(text) {
+          let other = !minus && !exceeds(text, sizedMost(64, false, false))
+          ast.fail(
+            e.pos,
+            \'integer literal is out of range for Int64: \' ++
+              (other
+                ? \'a UInt64 holds it, or a BigInt,\'
+                : \'a BigInt holds it,\') ++
+              \' written with an `n` after it\',
+          )
+        }
         .intTy
       }
       .boolExpr => .boolTy,
@@ -20643,7 +20794,7 @@ ame),
                 (if present(.silent[.silent.count - 1]) {
                   \'; to return it, \' ++ sayResult(found)
                 } else {
-                  takingApart(v, ret) ++ .asFloat(v, ret, found)
+                  takingApart(v, ret) ++ .hinted(v, ret, found)
                 }),
             )
           }
@@ -22222,6 +22373,7 @@ a
         if let .arrayTy(known) = ast.opened(want) { elem = known }
       }
       let f = ast.Type.fnTy(params: [.intTy], ret: elem)
+      args = .byName(e.pos, \'array\', args, labels, [\'n\', \'f\'])
       .args(e.pos, \'`array`\', var args, [.intTy, f], 0)
       .direct(var e, callee, args, called, [])
       return .arrayTy(elem: elem)
@@ -22290,6 +22442,7 @@ a
     }
     if called == \'exit\' {
       // Like `return`, it never comes back, so it fits anywhere.
+      args = .byName(e.pos, \'exit\', args, labels, [\'n\'])
       .args(e.pos, \'`exit`\', var args, [.intTy], 0)
       .direct(var e, callee, args, \'%exit\', [])
       return diverge()
@@ -22352,6 +22505,14 @@ a
         .wantedResult(e, ast.subst(f.ret, env), params, given, hint)
         if present(hint) && .unsaid(given, params) {
           .through(given, params, given)
+        }
+      }
+      if ofSequences(called, \'joined\') {
+        // What cannot be joined is spoken of before what is put between.
+        for i in 0 ..< f.bounds.count {
+          if !f.bounds[i].includes(\'core.Joinable\') { continue }
+          let t = ast.opened(targs[i])
+          if allKnown(t) { .entail(\'core.Joinable\', [], t, e.pos) }
         }
       }
       // One that an operator stands for is spoken of as the operator.
@@ -23789,6 +23950,27 @@ called) {
 )
       }
     }
+    if labels.count > 0 && !std && !present(of) && !present(q) {
+      if let number = numberNamed(name) {
+        // `I64(hex: s)` is `I64::fromHex(s)` where there is one, as it is of
+        // any type. An integer has no names otherwise.
+        let from = if labels[0] == \'\' { \'\' } else { fromOf(labels[0]) }
+        if from != \'\' &&
+          .info.fns.has(ast.showType(number) ++ \'::\' ++ from) {
+          e.node = fromNamed(e.pos, name, q, from, given, labels, written)
+          return .inner(var e, hint, drop)
+        }
+        if !isFloat(number) {
+          ast.fail(
+            e.pos,
+            noMaker(name) ++ (labels.includes(\'radix\')
+              ? \'; `\' ++ name ++
+                \'::parse(s, radix: r)` reads a Text in base `r`\'
+              : \'\'),
+          )
+        }
+      }
+    }
     // Only a type that is made of one value takes one with no name before
     // others that have theirs: `BigFloat(x, precision: 64)`.
     if labels.count > 0 && labels[0] == \'\' {
@@ -24108,26 +24290,19 @@ called) {
         let head = if !present(q) && builtin { name } else { named }
         let from = fromOf(label)
         if !field && .info.fns.has(head ++ \'::\' ++ from) {
-          let callee = ast.expr(
-            pos: e.pos,
-            node: .staticExpr(
-              tyName: name,
-              mod: q,
-              name: from,
-              namePos: e.pos,
-              written: written,
-            ),
-          )
-          let rest = if labels.count > 1 {
-            [\'\'] ++ labels.sliced(1, labels.count)
-          } else {
-            []
-          }
-          e.node = .callExpr(callee: callee, args: given, labels: rest)
+          e.node = fromNamed(e.pos, name, q, from, given, labels, written)
           return .inner(var e, hint, drop)
         }
         if builtin && !present(q) {
-          ast.fail(e.pos, \'`\' ++ name ++ \'` has no `\' ++ from ++ \'`\')
+          let filled = name == \'Array\' ||
+            name == \'Bytes\' && label == \'repeating\'
+          ast.fail(
+            e.pos,
+            filled
+              ? \'no constructor of `\' ++ name ++ \'` takes this: \' ++
+                \'`array(n) { i in ... }` makes one of `n` elements\'
+              : noMaker(name) ++ alsoFrom(name, .fromsOf(head)),
+          )
         }
       }
       if named == anyName && labels.count == 0 && given.count == 1 {
@@ -24394,13 +24569,7 @@ called) {
           }
           var ways = \'\'
           if labels.count == 0 {
-            for w in .fromsOf(named) {
-              ways ++= (if ways == \'\' { \'; `\' ++ name ++ \'` has \' } else \
-{
-                \', \'
-              }) ++ \'`\' ++ w ++ \'`\'
-            }
-            if ways != \'\' { ways ++= \' too\' }
+            ways = alsoFrom(name, .fromsOf(named))
           }
           e.node = .recordExpr(
             name: name,
@@ -24908,7 +25077,7 @@ e type `T`
         ast.fail(
           r.pos,
           what ++ \' must be \' ++ ast.showType(first) ++ \', found \' ++
-            ast.showType(right) ++ .asFloat(r, first, right),
+            ast.showType(right) ++ .hinted(r, first, right),
         )
       }
       return first
@@ -25157,7 +25326,7 @@ t))
                 init.pos,
                 what ++ \' is declared \' ++ ast.showType(want) ++
                   \' but initialized with \' ++ ast.showType(found) ++
-                  .asFloat(init, want, found),
+                  .hinted(init, want, found),
               )
             }
           }
@@ -26519,7 +26688,7 @@ but,
           f.body.pos,
           \'`\' ++ f.short ++ \'` is declared \' ++ ast.showType(sig.ret) ++
             \' but initialized with \' ++ ast.showType(found) ++
-            .asFloat(f.body, sig.ret, found),
+            .hinted(f.body, sig.ret, found),
         )
       }
       let end = lastIn(f.body)
@@ -26538,7 +26707,7 @@ but,
       ast.fail(
         f.pos,
         what ++ ast.showType(sig.ret) ++ \', found \' ++ ast.showType(found) ++
-          .asFloat(lastIn(f.body), sig.ret, found),
+          .hinted(lastIn(f.body), sig.ret, found),
       )
     }
 
@@ -30968,6 +31137,9 @@ use ast
 use lexer
 use sha256
 
+// Whether `t` is a path in quotes, of either kind.
+let quoted(t:lexer.Tok):Bool { t.kind == .strLit || t.kind == .textLit }
+
 // The module that the `use` at `toks[j]` names, in a file of the module
 // `mod`, if there is one there and it is well written: as the parser has
 // it, for what is wanted of a module before its user is parsed.
@@ -30981,7 +31153,7 @@ export let usedAt(toks:[lexer.Tok], j:I64, mod:Bytes):Bytes? {
     while toks[k].kind != .eof && toks[k].text != \'}\' { k += 1 }
     if toks[k].kind == .eof || k + 2 >= toks.count { return nil }
     let path = toks[k + 2]
-    if path.kind != .strLit { return nil }
+    if !quoted(path) { return nil }
     if toks[k + 1].kind != .lower || toks[k + 1].text != \'from\' {
       return nil
     }
@@ -30999,7 +31171,7 @@ export let usedAt(toks:[lexer.Tok], j:I64, mod:Bytes):Bytes? {
   }
   if plain { return .some(ast.moduleAt(mod, name.text)) }
   let path = toks[j + 3]
-  if path.kind != .strLit { return nil }
+  if !quoted(path) { return nil }
   match ast.modulePath(path.text) {
     .ok(found) => .some(ast.moduleAt(mod, found)),
     .err(_) => nil,

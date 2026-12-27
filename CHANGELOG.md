@@ -5,6 +5,35 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Changed
+
+- An array takes less than 1.5 GiB in a program for wasmtime, as wasmtime has no
+  room for a larger one: it traps, `cannot make an array of that size`, with the
+  line. wasmtime stopped the program in its own words, with no line.
+- `I64(hex: s)` is `I64::fromHex(s)` where a program has given `I64` that
+  function, as it is of any other type.
+- What an error says of a value of another type tells what makes one of it:
+  `I64(x)` of an `I32`, `??` and `!` of an `I64?`, `await` of a `Promise<I64>`.
+- The end of a file that comes too early says which bracket is still open: "the
+  `{` of line 2 is not closed".
+- An integer that is too large for an `I64` says what holds it, a `UInt64` or a
+  BigInt with an `n` after it.
+- `[1, 2].joined(separator: ", ")` says that integers are not joined, and that
+  `.map { $0.toText() }` makes Texts of them. It said that the separator should
+  be an `I64`.
+- `Array(repeating: 0, count: 3)` says that `array(n) { i in ... }` makes one.
+  It spoke of a `fromRepeating` that nobody had written.
+
+### Fixed
+
+- A module at a URL in double quotes is fetched. `tsugi fetch` did not see it,
+  and the build said that it had not been fetched.
+- `I64(foo: x)`, and so any integer type, `Byte`, `array` and `exit`, took a
+  value by a name that is none of theirs, in silence: `I64(hex: "12")` was 12.
+  It is an error.
+
 ## 0.7.2, 2026-12-27
 
 ### Added

@@ -1,0 +1,17 @@
+// `I64(hex: s)` is `I64::fromHex(s)` where there is one, as of any type, and
+// what is built in takes its arguments by name.
+extend I64 {
+  let ::fromHex(s:Bytes):I64 { I64::parse(Text(s), radix: 16) ?? -1 }
+}
+extend F64 {
+  let ::fromCents(n:I64):F64 { F64(n) / 100.0 }
+}
+let main() {
+  say(I64(hex: 'ff'))
+  say(Int64(hex: 'zz'))
+  say(F64(cents: 250))
+  say(F64(sign: 1, exponent: 1, significand: 3))
+  say(array(n: 3) { $0 * 2 })
+  say(array(f: { $0 }, n: 2))
+  exit(n: 0)
+}

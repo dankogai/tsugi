@@ -8,5 +8,5 @@ no c
 ab[4, 6]
 29
 1:9: this `if` has no `else`, so it gives no value
-1:13: `z` is declared Float64 but initialized with Int64; `F64(...)` makes a Float64 of it
+1:13: `z` is declared Float64 but initialized with Int64; `F64(n)` makes a Float64 of it
 1:5: unknown variable `xz`

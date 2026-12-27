@@ -1,0 +1,1 @@
+let main() { say(Array(repeating: 0, count: 3)) }

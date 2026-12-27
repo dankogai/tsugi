@@ -1,0 +1,4 @@
+let main() {
+  let x = 2.5
+  let n:I64 = x
+}

@@ -2997,12 +2997,13 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
 ### How large an array is
 
 An array has at most 2^31 - 1 elements, and fewer where they are large: they
-take less than 4 GiB together, and less than 1 GiB in a program built with
-`--js` or a library, since a JavaScript engine has no larger array. An `I64`, an
-`F64` or what is not a number takes 8 bytes, an `I32` or an `F32` 4, an `I16` 2,
-and an `I8`, a `Byte` or a `Bool` 1. So it is some 536 million `I64`s, or 134
-million in a JavaScript engine. One that is to have more traps: `cannot make an
-array of that size`. The memory may well end before that.
+take less than 1.5 GiB together, the most that wasmtime has room for as
+`tsugi run` starts it, and less than 1 GiB in a program built with `--js` or a library,
+since a JavaScript engine has no larger array. An `I64`, an `F64` or what is not
+a number takes 8 bytes, an `I32` or an `F32` 4, an `I16` 2, and an `I8`, a
+`Byte` or a `Bool` 1. So it is some 201 million `I64`s, or 134 million in a
+JavaScript engine. One that is to have more traps: `cannot make an array of that
+size`. Several that are smaller may still take more memory than there is.
 
 ## Modules
 

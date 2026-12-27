@@ -1577,7 +1577,7 @@ extend Emitter {
       'v128' => 16,
       _ => 8,
     }
-    let room = if .smallArrays { 1 << 30 } else { 1 << 32 }
+    let room = if .smallArrays { 1 << 30 } else { 3 << 29 }
     min((1 << 31) - 1, (room - 1024) / width)
   }
 

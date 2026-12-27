@@ -1,0 +1,1 @@
+err_wanted_whole.tsugi:3:15: error: `n` is declared Int64 but initialized with Float64; `I64(x)` makes an Int64 of it, without its fraction

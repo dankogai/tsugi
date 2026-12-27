@@ -1136,12 +1136,7 @@ function patternEnd(
   const n = BigInt(text);
   const [least, most] = intRange(t);
   if (n < least || n > most) {
-    fail(
-      pos,
-      t.k === "sized"
-        ? "integer literal is out of range for " + showType(t)
-        : "integer literal too large",
-    );
+    fail(pos, "integer literal is out of range for " + showType(t));
   }
   return n;
 }
@@ -4228,6 +4223,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           (isInteger(t) &&
               ["core.FloatingPoint", "core.ElementaryFunctions"].includes(trait)
             ? ": `F64(...)` makes a Float64 of it"
+            : trait === "core.Joinable" &&
+                implOf(info, "core.Textable", head) !== undefined
+            ? ": `.map { $0.toText() }` makes Texts, which can be joined"
             : "");
       fail(
         pos,
@@ -6417,6 +6415,40 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       : "`" + choice + "` is one";
   }
 
+  // `e`, `Type(name: x)`, made the call of `Type::fromName(x)`, which `from`
+  // is the name of.
+  function fromNamed(e: Expr & { k: "ctor" }, from: string): Expr {
+    const { pos, name, mod, written, args, labels } = e;
+    const callee: Expr = {
+      k: "static",
+      pos,
+      tyName: name,
+      mod,
+      name: from,
+      namePos: pos,
+      written,
+    };
+    return Object.assign(e as Expr, {
+      k: "call",
+      callee,
+      args,
+      labels: labels!.length > 1 ? ["", ...labels!.slice(1)] : undefined,
+    });
+  }
+
+  // What else makes a `name`, `froms`: `(hex:)`.
+  function alsoFrom(name: string, froms: string[]): string {
+    return froms.length === 0 ? "" : "; `" + name + "` has " +
+      froms.map((w) => "`" + w + "`").join(", ") + " too";
+  }
+
+  // What is said of a type `name` that is made of one value, and not of what
+  // it is given.
+  function noMaker(name: string): string {
+    return "no constructor of `" + name + "` takes this: `" + name +
+      "(x)` makes one";
+  }
+
   // Fails if `e` would give a struct of the library, of fields `decl`, one
   // that is no program's to give, whose name begins with `_`: those are not
   // spoken of, but what does make one.
@@ -7117,7 +7149,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       fail(
         e.pos,
         what + " must be " + showType(want) + ", found " + showType(found) +
-          also + takingApart(e, want) + asFloat(e, want, found),
+          also + takingApart(e, want) +
+          (also === "" ? hinted(e, want, found) : asFloat(e, want, found)),
       );
     }
   }
@@ -7141,6 +7174,34 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // What `reduce` is given to begin with, an integer written out, and where
   // the closure is that is given with it.
   let reducing: { pos: Pos; text: string } | undefined = undefined;
+
+  // What a message says of `e`, a `got`, where a `want` is wanted: what makes
+  // one of it.
+  function hinted(e: Expr, want: Type, got: Type): string {
+    e = last(e);
+    const float = asFloat(e, want, got);
+    if (float !== "") return float;
+    const w = opened(want);
+    const g = opened(got);
+    if (!allKnown(w) || !allKnown(g)) return "";
+    const would = (t: Type) => showType(t) === showType(w);
+    const near = unready(g, would);
+    if (near !== "") return near;
+    if (g.k === "adt" && g.name === "core.Promise" && would(g.args[0])) {
+      return "; it is still to come: `await` waits for it";
+    }
+    const t = stripped(w);
+    const whole = isInteger(g) || isBig(g);
+    if (e.k === "float" || !(whole || isFloat(g))) return "";
+    if (!isInteger(t) && !isFloat(t) && !(isBig(t) && whole)) return "";
+    const shown = showType(t);
+    const given = e.k === "var" && /^[a-z]/.test(e.name) ? e.name : "...";
+    const short = shown.replace(/^UInt/, "U").replace(/^Int/, "I")
+      .replace(/^Float/, "F");
+    return "; `" + short + "(" + given + ")` makes " +
+      (shown.startsWith("I") ? "an " : "a ") + shown + " of it" +
+      (isFloat(g) && isInteger(t) ? ", without its fraction" : "");
+  }
 
   // What a message says where a float is wanted, a `want`, and `e` is an
   // integer, a `got`.
@@ -7299,7 +7360,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       fail(
         b.pos,
         what + " must be " + showType(t) + ", found " + showType(tb) +
-          asFloat(b, t, tb) + other,
+          (other === "" ? hinted(b, t, tb) : asFloat(b, t, tb) + other),
       );
     }
     return [whole, tb];
@@ -8878,6 +8939,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     Object.assign(e, by);
   }
 
+  // Puts what `e`, a call of the built-in `shown`, gives by name in the order
+  // of `names`, those of its parameters.
+  function byName(e: Expr & { k: "call" }, shown: string, names: string[]) {
+    if (e.labels === undefined) return;
+    const n = names.length;
+    const { pos, args: es, labels } = e;
+    e.args = arranged(info, undefined, pos, shown, { names }, n, es, labels, 0);
+    e.labels = undefined;
+  }
+
   function exprInner(e: Expr, hint?: Type, drop = false): Type {
     placeDot(e);
     const plain = softened(e, hint);
@@ -8918,7 +8989,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           return want;
         }
-        if (BigInt(e.text) > INT_MAX) fail(e.pos, "integer literal too large");
+        if (BigInt(e.text) > INT_MAX) {
+          const other = !minus && BigInt(e.text) < 2n ** 64n;
+          fail(
+            e.pos,
+            "integer literal is out of range for Int64: " +
+              (other
+                ? "a UInt64 holds it, or a BigInt,"
+                : "a BigInt holds it,") +
+              " written with an `n` after it",
+          );
+        }
         return INT;
       }
       case "bool":
@@ -9616,6 +9697,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const want = hint === undefined ? undefined : opened(hint);
           const elem = want?.k === "array" ? want.elem : fresh();
           const f: Type = { k: "fn", params: [INT], ret: elem };
+          byName(e, "array", ["n", "f"]);
           args(e.pos, "`array`", e.args, [INT, f]);
           e.direct = name;
           return { k: "array", elem };
@@ -9673,6 +9755,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         if (name === "exit") {
           // Like `return`, it never comes back, so it fits anywhere.
+          byName(e, "exit", ["n"]);
           args(e.pos, "`exit`", e.args, [INT]);
           e.direct = "%exit";
           return diverge();
@@ -9737,6 +9820,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             }
           }
           // One that an operator stands for is spoken of as the operator.
+          if (ofSequences(name, "joined")) {
+            // What cannot be joined is spoken of before what is put between.
+            const of = f.bounds.findIndex((b) => b.includes("core.Joinable"));
+            const t = of < 0 ? undefined : opened(targs[of]);
+            if (t !== undefined && allKnown(t)) {
+              entail("core.Joinable", [], t, e.pos);
+            }
+          }
           const op = callee.k === "field" && callee.namePos === callee.pos
             ? operatorOf(callee.name)
             : callee.k === "static" && callee.namePos === callee.pos &&
@@ -9942,6 +10033,35 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (maker !== undefined) return makes(e, maker, hint, drop);
         // Only a type that is made of one value takes one with no name
         // before others that have theirs: `BigFloat(x, precision: 64)`.
+        const number = e.mod !== undefined || e.std || e.of !== undefined
+          ? undefined
+          : e.name === "Byte"
+          ? BYTE
+          : INT_TYPES[e.name] ??
+            (FLOAT_NAMES.includes(e.name)
+              ? FLOAT
+              : FLOAT32_NAMES.includes(e.name)
+              ? FLOAT32
+              : undefined);
+        if (e.labels !== undefined && number !== undefined) {
+          // `I64(hex: s)` is `I64::fromHex(s)` where there is one, as it is
+          // of any type. An integer has no names otherwise.
+          const head = showType(number);
+          const from = e.labels[0] === "" ? "" : fromOf(e.labels[0]);
+          if (from !== "" && info.fns.has(head + "::" + from)) {
+            return exprInner(fromNamed(e, from), hint, drop);
+          }
+          if (!isFloat(number)) {
+            fail(
+              e.pos,
+              noMaker(e.name) +
+                (e.labels.includes("radix")
+                  ? "; `" + e.name + "::parse(s, radix: r)` reads a Text in " +
+                    "base `r`"
+                  : ""),
+            );
+          }
+        }
         if (e.labels?.[0] === "" && madeOf(e) === undefined) {
           fail(e.pos, "name every field of `" + e.name + "` or none");
         }
@@ -10217,27 +10337,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const head = builtin ? e.name : made;
             const from = fromOf(label);
             if (info.fns.has(head + "::" + from)) {
-              const callee: Expr = {
-                k: "static",
-                pos: e.pos,
-                tyName: e.name,
-                mod: e.mod,
-                name: from,
-                namePos: e.pos,
-                written: e.written,
-              };
-              Object.assign(e, {
-                k: "call",
-                callee,
-                args: e.args,
-                labels: e.labels!.length > 1
-                  ? ["", ...e.labels!.slice(1)]
-                  : undefined,
-              });
-              return exprInner(e, hint, drop);
+              return exprInner(fromNamed(e, from), hint, drop);
             }
             if (builtin) {
-              fail(e.pos, "`" + e.name + "` has no `" + from + "`");
+              const filled = e.name === "Array" ||
+                e.name === "Bytes" && label === "repeating";
+              fail(
+                e.pos,
+                filled
+                  ? "no constructor of `" + e.name + "` takes this: " +
+                    "`array(n) { i in ... }` makes one of `n` elements"
+                  : noMaker(e.name) + alsoFrom(e.name, fromsOf(head)),
+              );
             }
           }
           if (
@@ -10482,8 +10593,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               });
             }
             const froms = e.labels === undefined ? fromsOf(made) : [];
-            const ways = froms.length === 0 ? "" : "; `" + e.name + "` has " +
-              froms.map((w) => "`" + w + "`").join(", ") + " too";
+            const ways = alsoFrom(e.name, froms);
             Object.assign(e, { k: "record", fields, ways });
             return exprInner(e, hint, drop);
           }
@@ -11216,7 +11326,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(
               e.r.pos,
               what + " must be " + showType(l) + ", found " + showType(r) +
-                asFloat(e.r, l, r),
+                hinted(e.r, l, r),
             );
           }
           return l;
@@ -11377,7 +11487,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 s.init.pos,
                 "`" + s.name + "` is declared " + showType(g.ty) +
                   " but initialized with " + showType(found) +
-                  asFloat(s.init, g.ty, found),
+                  hinted(s.init, g.ty, found),
               );
             }
             g.ready = true;
@@ -11431,7 +11541,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                     : "`" + s.name + "`") +
                     " is declared " + showType(want) +
                     " but initialized with " + showType(found ?? t) +
-                    asFloat(s.init, want, found ?? t),
+                    hinted(s.init, want, found ?? t),
                 );
               }
             }
@@ -12016,7 +12126,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 showType(found) +
                 (silent.at(-1) !== undefined
                   ? "; to return it, " + sayResult(found)
-                  : takingApart(e.value, ret) + asFloat(e.value, ret, found)),
+                  : takingApart(e.value, ret) + hinted(e.value, ret, found)),
             );
           }
         } else if (!unify(ret, UNIT)) {
@@ -12823,7 +12933,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         f.body.pos,
         "`" + f.short + "` is declared " + showType(sig.ret) +
           " but initialized with " + showType(found ?? got) +
-          asFloat(f.body, sig.ret, found ?? got),
+          hinted(f.body, sig.ret, found ?? got),
       );
     }
     const end = last(f.body);
@@ -12840,7 +12950,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         ? "the default of `" + f.short.split("%default.")[1] + "` must be "
         : "`" + f.name + "` must return ") +
         showType(sig.ret) + ", found " +
-        showType(found ?? got) + asFloat(last(f.body), sig.ret, found ?? got),
+        showType(found ?? got) + hinted(last(f.body), sig.ret, found ?? got),
     );
   }
 

@@ -1,0 +1,5 @@
+// The end of the file says which bracket is still open, the last one that is.
+let main() {
+  if true {
+    say(1)
+}

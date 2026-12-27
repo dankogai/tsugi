@@ -1,1 +1,1 @@
-err_type_from_label.tsugi:2:7: error: `Bytes` has no `fromOctal`
+err_type_from_label.tsugi:2:7: error: no constructor of `Bytes` takes this: `Bytes(x)` makes one; `Bytes` has `(base64:)`, `(hex:)`, `(percent:)` too

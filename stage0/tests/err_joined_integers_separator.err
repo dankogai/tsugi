@@ -1,0 +1,1 @@
+err_joined_integers_separator.tsugi:2:18: error: `Int64` does not implement `Joinable`: `.map { $0.toText() }` makes Texts, which can be joined

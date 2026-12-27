@@ -1,0 +1,1 @@
+err_conversion_name.tsugi:2:18: error: no constructor of `I64` takes this: `I64(x)` makes one

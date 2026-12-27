@@ -1,0 +1,1 @@
+err_conversion_name_byte.tsugi:1:18: error: no constructor of `Byte` takes this: `Byte(x)` makes one

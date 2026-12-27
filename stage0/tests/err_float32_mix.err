@@ -1,1 +1,1 @@
-err_float32_mix.tsugi:3:11: error: operand of `+` must be Float32, found Float64
+err_float32_mix.tsugi:3:11: error: operand of `+` must be Float32, found Float64; `F32(...)` makes a Float32 of it

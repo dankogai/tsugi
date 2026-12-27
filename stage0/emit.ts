@@ -1125,15 +1125,15 @@ export function emit(program: Program, info: Info): string {
   }
 
   // How many elements an array of `elem` may have. The array of the engine
-  // that they are in has to be smaller than 4 GiB under wasmtime, and than 1
-  // in a JavaScript engine: one larger would stop the program there, with
-  // nothing said of where.
+  // that they are in has to be smaller than 1.5 GiB under wasmtime as `tsugi run`
+  // starts it, and than 1 in a JavaScript engine: one larger would stop the
+  // program there, with nothing said of where.
   function most(elem: Type): number {
     const kept = storeType(elem);
     const bits = kept === "v128" ? 128 : Number(/^[if](\d+)$/.exec(kept)?.[1]);
     const room = program.js === true || program.lib === true
       ? 2 ** 30
-      : 2 ** 32;
+      : 1.5 * 2 ** 30;
     return Math.min(
       2 ** 31 - 1,
       Math.floor((room - 1024) / ((bits || 64) / 8)),

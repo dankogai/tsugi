@@ -3057,3 +3057,13 @@ said "unreachable" and nothing else. "Fix the message first", said Dan. Such a
 module was stopped before it was made, with its message inside and nobody to ask
 for it. The JavaScript file runs the top of the files itself now, once the module
 is there.
+
+Dan asked: "Detach the BigInt benchmarks from README.md to bigint.md. Add ruby
+and python to the benchmark. Keep the table concise like general.md. just put
+the relative scores." Claude moved them to
+[bigint.md](benchmark/bigint.md), wrote the same work in Python and Ruby, and
+made the table one of ratios to the JavaScript engine's time. The old runner had
+stopped working, since a `BigInt` as text now ends in `n`, and its products and
+quotients of 2000 bits were too few to time; both were put right. Built with
+`--js`, tsugi is faster than Python and Ruby at all of the work. With its own
+`BigInt`, in V8, it is slower than they are at most of it.

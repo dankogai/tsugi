@@ -1276,6 +1276,18 @@ extend Parser {
     stringOf(head.pos, all)
   }
 
+  // What is between the brackets of `xs[i]`. `...` alone there is all of
+  // it, `0...`.
+  var .subscript():ast.Expr {
+    let next = .peek(1)
+    if !.isOp('...') || next.kind != .op || next.text != ']' {
+      return .inner()
+    }
+    let pos = .next().pos
+    let from = expression(pos, .intExpr(text: '0'))
+    expression(pos, .unaryExpr(op: 'x...', e: from))
+  }
+
   var .inner():ast.Expr {
     let outer = .bare
     .bare = false
@@ -3980,18 +3992,24 @@ extend Parser {
   }
 
   // An operator alone between brackets or commas, as the `+` of
-  // `xs.reduce(0, +)`: the closure `{ $0 + $1 }`. `...` alone is a range.
+  // `xs.reduce(0, +)`, or after a `=`, as in `let add:(I64, I64):I64 = +`:
+  // the closure `{ $0 + $1 }`. `...` alone is a range.
   var .operatorAlone():ast.Expr? {
     let t = .tok()
     if t.kind != .op || .i == 0 { return nil }
     let before = .peek(-1)
-    if before.kind != .op || !lexer.has(['(', ',', '[', ':'], before.text) {
+    if before.kind != .op ||
+      !lexer.has(['(', ',', '[', ':', '='], before.text) {
       return nil
     }
     let text = .operator()
     let end = if .shifted() { 2 } else { 1 }
     let next = .peek(end)
-    if next.kind != .op || !lexer.has([')', ',', ']'], next.text) {
+    let ends = before.text == '=' &&
+      (next.kind == .eof || next.pos.line > t.pos.line ||
+        next.kind == .op && lexer.has([';', '}'], next.text))
+    if !ends &&
+      (next.kind != .op || !lexer.has([')', ',', ']'], next.text)) {
       return nil
     }
     if !present(.table.infix[text]) || text == '...' || text == '..<' {
@@ -4314,7 +4332,7 @@ extend Parser {
       } else {
         .i += 1
         .quiet += 1
-        let index = .inner()
+        let index = .subscript()
         .quiet -= 1
         .op(']')
         e = expression(e.pos, .indexExpr(e: e, i: index))

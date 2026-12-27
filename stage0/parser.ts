@@ -3404,16 +3404,20 @@ export function parse(
   }
 
   // An operator alone between brackets or commas, as the `+` of
-  // `xs.reduce(0, +)`: the closure `{ $0 + $1 }`. `...` alone is a range.
+  // `xs.reduce(0, +)`, or after a `=`, as in `let add:(I64, I64):I64 = +`:
+  // the closure `{ $0 + $1 }`. `...` alone is a range.
   function operatorAlone(): Expr | undefined {
     const t = toks[i];
     const before = toks[i - 1];
     if (t.k !== "op" || before?.k !== "op") return undefined;
-    if (!["(", ",", "[", ":"].includes(before.text)) return undefined;
+    if (!["(", ",", "[", ":", "="].includes(before.text)) return undefined;
     const text = operator();
     const end = i + (shifted() ? 2 : 1);
     const next = toks[end];
-    if (next.k !== "op" || ![")", ",", "]"].includes(next.text)) {
+    const ends = before.text === "=" &&
+      (next.k === "eof" || next.pos.line > t.pos.line ||
+        next.k === "op" && [";", "}"].includes(next.text));
+    if (!ends && (next.k !== "op" || ![")", ",", "]"].includes(next.text))) {
       return undefined;
     }
     if (!table.infix.has(text) || text === "..." || text === "..<") {
@@ -3471,7 +3475,7 @@ export function parse(
 
   // An argument, or what is between the commas of a literal: `...xs` there
   // is each of the elements of `xs`, and a range with no start of its own
-  // has parentheses, `(...3)`. `...` alone is the range with neither end.
+  // has parentheses, `(...3)`.
   function spreadable(): Expr {
     if (at("op", "....")) {
       // `....xs` is `...` and `.xs`, a field of `self`.
@@ -3755,12 +3759,23 @@ export function parse(
         if (grouped) e.grouped = true;
       } else {
         i++;
-        const index = within(expr);
+        const index = within(subscript);
         op("]");
         e = { k: "index", pos: e.pos, e, i: index };
       }
     }
     return e;
+  }
+
+  // What is between the brackets of `xs[i]`. `...` alone there is all of
+  // it, `0...`.
+  function subscript(): Expr {
+    const next = toks[i + 1];
+    if (!at("op", "...") || next.k !== "op" || next.text !== "]") {
+      return expr();
+    }
+    const { pos } = toks[i++];
+    return { k: "unary", pos, op: "x...", e: { k: "int", pos, text: "0" } };
   }
 
   function primary(): Expr {

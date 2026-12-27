@@ -2,12 +2,17 @@
 const r = String.raw;
 const out = Deno.args[0];
 
-// Names: Swift's letters, approximated by Unicode categories.
-const IC = r`[\p{L}\p{M}\p{N}_]`;
+// Names: Swift's letters, approximated by Unicode categories. `EMOJI` is
+// what is past the basic plane, where emoji are.
+const EMOJI = r`\x{10000}-\x{EFFFD}`;
+const HEAD = r`\p{L}_${EMOJI}`;
+// With the joiner that makes one emoji of several.
+const REST = r`\p{L}\p{M}\p{N}_\x{200D}${EMOJI}`;
+const IC = `[${REST}]`;
 const NB = `(?<!${IC})`;
 const NA = `(?!${IC})`;
 const UP = r`[\p{Lu}\p{Lt}]`;
-const LOWER = `(?!${UP})[\\p{L}_]${IC}*`;
+const LOWER = `(?!${UP})[${HEAD}]${IC}*`;
 const UPPER = `${UP}${IC}*`;
 
 // Operator signs: ASCII, then Swift's past ASCII (lexer.tsugi's
@@ -88,10 +93,10 @@ const OPDOT = `[.${ASCII_OP}${ranges(heads)}${ranges(marks)}]`;
 const RUN = `(?!//)${OP1}(?:(?!//)${OPM})*`;
 const DOTRUN = `\\.\\.(?:(?!//)${OPDOT})*`;
 
-const AFTER = r`[\p{L}\p{M}\p{N}_)\]`;
+const AFTER = r`[${REST})\]`;
 const SPREAD =
   `(?:^\\s*(?!.*=>)|(?<=,|,\\s|${AFTER}>]\\()|(?<=\\[)(?<!${AFTER}?!]\\[))` +
-  r`\.\.\.(?=[\p{L}\p{N}_$\[({'"\-]|\.\p{L})`;
+  r`\.\.\.(?=[${HEAD}\p{N}$\[({'"\-]|\.[${HEAD}])`;
 
 const GENIN = r`(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*`;
 const GEN = `(<)(${GENIN})(>)`;
@@ -102,7 +107,7 @@ const H = r`[0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*`;
 const O = r`[0-7]+(?:_+[0-7]+)*`;
 const B = r`[01]+(?:_+[01]+)*`;
 const NUM_NB = NB;
-const NUM_NA = r`(?![\p{L}\p{N}_])`;
+const NUM_NA = r`(?![${HEAD}\p{N}])`;
 
 // Every keyword after which a `/` begins a regular expression: all but
 // `self`, `true`, `false` and `nil`.

@@ -76,4 +76,4 @@ let main() {
   if let r = match n { 2 => 'here', _ => nil } { say(r) }
 }
 
-let typeOf<T>(x:T):Bytes { T.name }
+let typeOf<T>(x:T):Text { T.name }

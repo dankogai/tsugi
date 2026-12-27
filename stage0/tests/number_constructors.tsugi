@@ -5,7 +5,7 @@ typealias Small = F32
 typealias Nat = U16
 typealias Z = Complex<F32>
 
-let kind<T>(x:T):Bytes { T.name }
+let kind<T>(x:T):Text { T.name }
 
 let i = 3
 let u = U8(200)

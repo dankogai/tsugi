@@ -1,9 +1,9 @@
 // What is written out takes its type from what is wanted of it: also
 // where that is a set or a map, a side of an `if`, or what a function or a
 // property of it gives.
-let kind<T>(x:T):Bytes { T.name }
-let count<S:Sequence<U8>>(xs:S):Bytes { kind(xs.toArray()) }
-let pairs<S:Sequence<(Bytes, U8)>>(xs:S):Bytes {
+let kind<T>(x:T):Text { T.name }
+let count<S:Sequence<U8>>(xs:S):Text { kind(xs.toArray()) }
+let pairs<S:Sequence<(Bytes, U8)>>(xs:S):Text {
   kind(xs.toArray())
 }
 say(count([1:, 2:]), count(Set(1, 2)), count(Set(...[1, 2])))

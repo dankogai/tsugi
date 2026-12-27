@@ -1,0 +1,13 @@
+// `T.name` is a Text, as `Any(x).typeName` is.
+struct Point { .x:I64 }
+
+let kind<T>(x:T):Text { T.name }
+
+let main() {
+  let name:Text = Point.name
+  say('0: ', name, ' ', name.count, ' ', name == Text('Point'))
+  say('1: ', kind([Point(1)]), ' ', kind((1, true)))
+  say('2: ', Point.name ++ Text('!'), ' ', [Point.name, I64.name])
+  say('3: ', Any(Point(1)).typeName ++ Text('?'))
+  say('4: ', Point.name.bytes.count, ' ', Point.name.uppercased())
+}

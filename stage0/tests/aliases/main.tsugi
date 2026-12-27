@@ -44,11 +44,11 @@ let total(xs:Counts):Count {
 
 let twice(f:Step, n:Count):I64 { f(f(n)) }
 
-let nameOf<T>(x:T):Bytes { T.name }
+let nameOf<T>(x:T):String { T.name }
 
-let names<A, B>(p:Pair<A, B>):Text { A.name ++ ' and ' ++ B.name }
+let names<A, B>(p:Pair<A, B>):String { A.name ++ String(' and ') ++ B.name }
 
-let elements<T>(xs:[T]):Bytes { [T].name ++ ' of ' ++ T.name }
+let elements<T>(xs:[T]):String { [T].name ++ String(' of ') ++ T.name }
 
 // An extension by another name is one for the type.
 extend Hue {
@@ -75,7 +75,7 @@ let make<T>(f:Maker<T>):Same2<T> { f() }
 
 
 extend Pair<A, B> {
-  let .kind():Bytes { Self.name }
+  let .kind():String { Self.name }
 }
 
 typealias PairsOfInt = Pairs<I64>

@@ -458,7 +458,7 @@ What an optional holds is assigned to as `x! = v`, and a part of it as
 | `Type::name` | a function or variable of a type                   |
 | `.name`      | `self.name`, inside a function of a type           |
 | `::name`     | `Self::name`, inside an extension                  |
-| `Type.name`  | the name of the type, as `Bytes`                   |
+| `Type.name`  | the name of the type, as a `Text`                  |
 
 ```typescript
 struct Point { .x:I64, .y:I64 }

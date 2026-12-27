@@ -50,7 +50,7 @@ wasmtime run --dir . hello.wasm   # and run that
 bin/tsugi check hello.tsugi       # only say what is wrong with it
 sh bootstrap/test.sh              # build the compiler with itself and test it
 bin/tsugi help                    # every command
-bin/tsugi --version               # tsugi 0.6.7 (118e367)
+bin/tsugi --version               # tsugi 0.6.8 (118e367)
 ```
 
 To have `tsugi` as a command, link to it from a directory of your `PATH`:

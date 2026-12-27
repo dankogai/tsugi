@@ -1,0 +1,17 @@
+// The name of a type whose name is not in ASCII.
+struct T犬 { .名前:Text }
+struct Δ { .x:I64 }
+enum É { .un, .deux }
+
+let kind<T>(x:T):Text { T.name }
+let is<T, U>(x:T, y:U):Bool { T.name == U.name }
+
+let main() {
+  let 犬 = T犬(名前: "ポチ")
+  say("0: ", T犬.name, " ", T犬.name.count, " ", Δ.name, " ", É.name)
+  say("1: ", kind(犬), " ", kind([Δ(1)]), " ", [T犬:Δ?].name)
+  say("2: ", typenameOf(犬), " ", Any(犬).typeName, " ", [T犬.name])
+  say("3: ", is(犬, 犬), " ", is(犬, 1), " ", `<${T犬.name}>`)
+  var w = World()
+  say("4: ", w.eval("struct T猫 { .x:I64 }; (T猫.name, [T猫].name)"))
+}

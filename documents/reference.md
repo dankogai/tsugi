@@ -204,7 +204,7 @@ tuple or another of what holds values, a `Byte` is written as its number,
 
 ### The name of a type
 
-`Type.name` is the name of a type, as `Bytes`.
+`Type.name` is the name of a type, as a `Text`.
 
 | Written                 | Is                    |
 | ----------------------- | --------------------- |
@@ -227,8 +227,7 @@ tuple or another of what holds values, a `Byte` is written as its number,
 - Inside a generic function, `T.name` is the name of what `T` is in that
   use of it, and `[T].name` of an array of them. `Self.name` works where
   `Self` does. So the compiler in tsugi has
-  [`typenameOf(x)`](Sys.md#typenameof), the name of the type of a value,
-  as a Text.
+  [`typenameOf(x)`](Sys.md#typenameof), the name of the type of a value.
 - What is written before `.name` is a name, a name with its type
   arguments, `[T]`, `[K:V]`, `[T:]` or any of these followed by `?`, and the
   arguments may be any types. A function type and a `T??` are asked by
@@ -621,7 +620,9 @@ let name<T, U>(...) ...
 ```
 
 A function is a value, and `let` declares it as it declares any other.
-Parameters always have types. Without `:Type` the function returns nothing.
+Parameters always have types. Without `:Type` the function returns nothing,
+and to end it in a value such as `x * 2` is an error; what a call gives there
+is let go.
 The body holds statements, and its last expression is the function's
 result. `return e` may be written there as well, and anywhere before it:
 `{ return x * x }` is `{ x * x }`.
@@ -2119,7 +2120,7 @@ Built into arrays, of which `Bytes` is one, and called on a value:
 | ---------------- | --------------------- | -------- | ----------------------------------------------------------- |
 | `x.count`        | `[T]`            | `Int64`  | the number of elements                                      |
 | `x.sliced(a, b)`  | `[T]`            | the same | a new sequence of elements `a` up to but not including `b`; a `b` below zero counts from the end, `x.count + b` |
-| `x[r]`           | `[T]`            | the same | with `r` a `Range<Int64>`: `x.sliced(a, b)` for `a ..< b`, and `x.sliced(a, b + 1)` for `a ... b`; a start of `Int64::min` is 0, and an end through `Int64::max` is `x.count`, so `x[a...]` is `x.sliced(a, x.count)` and `x[..<b]` is `x.sliced(0, b)`; a `b` below zero counts from the end, so `x[a...-n]` is `x[a...x.count - n]` |
+| `x[r]`           | `[T]`            | the same | with `r` a `Range<Int64>`: `x.sliced(a, b)` for `a ..< b`, and `x.sliced(a, b + 1)` for `a ... b`; a start of `Int64::min` is 0, and an end through `Int64::max` is `x.count`, so `x[a...]` is `x.sliced(a, x.count)` and `x[..<b]` is `x.sliced(0, b)`; `x[...]` is `x[0...]`; a `b` below zero counts from the end, so `x[a...-n]` is `x[a...x.count - n]` |
 | `xs.push(x)`     | `[T]`            | nothing  | adds `x` at the end of `xs`; also several, `xs.push(x, ...ys)` |
 | `xs.pop()`       | `[T]`            | `T`      | removes the last element of `xs` and returns it             |
 | `xs.shift()`     | `[T]`            | `T`      | removes the first element of `xs` and returns it            |
@@ -2703,7 +2704,10 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - `/` begins a literal at the start of an expression, after an operator
   or `(` `[` `{` `,` `:` `=`, and after a keyword other than `self`,
   `true`, `false` and `nil`. After anything else it divides, and after
-  the `^` of a link, `r^ / 2`. The literal
+  the `^` of a link, `r^ / 2`. Nor does it begin one where it is
+  [the operator alone](Function.md#an-operator-as-a-function), `(720, /)`:
+  before a `)`, or before a `]`, a `,` or the end of a line on which
+  there is no other `/`. The literal
   ends at the next `/` not escaped and not inside `[...]`, on the same
   line.
 - The switches are `i` `m` `s` `x` `xx` `n` and one of `b` (bytes mode)
@@ -3239,7 +3243,7 @@ bin/tsugi check FILE.tsugi                 # say what is wrong, or nothing
 bin/tsugi fetch FILE.tsugi                 # fetch the modules it uses by URL
 bin/tsugi wat   FILE.tsugi                 # print the WebAssembly text
 bin/tsugi help                             # say all this
-bin/tsugi --version                        # tsugi 0.6.7 (118e367)
+bin/tsugi --version                        # tsugi 0.6.8 (118e367)
 ```
 
 `run`, `build`, `check` and `wat` take `--js` before the file, for a
@@ -3252,7 +3256,7 @@ stage0, the compiler in TypeScript, from the `stage0` directory:
 deno task tsugi0 run   FILE.tsugi [ARG...] # compile and run, with arguments
 deno task tsugi0 wat   FILE.tsugi          # print the WebAssembly text
 deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
-deno task tsugi0 --version                 # tsugi0 0.6.7 (118e367)
+deno task tsugi0 --version                 # tsugi0 0.6.8 (118e367)
 ```
 
 The version is as Semantic Versioning has it, the same of

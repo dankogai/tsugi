@@ -411,7 +411,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `array(5) { i in i * i }`, and alone needs no parentheses,
   `xs.each { say($0) }`.
 - an operator is a function where one is wanted: `xs.reduce(0, +)`,
-  `xs.sorted(by: >)`
+  `xs.sorted(by: >)`, `let add:(I64, I64):I64 = +`
 - names in any script, `let 値段 = 300`, `let π = F64::pi`, `let 🍣 = 1`, and
   `_` for what is not wanted: see [names.md](names.md)
 - parameters are `let` by default; `var n:I64` makes one a variable of
@@ -564,12 +564,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   one may name itself in what it holds, `recursive typealias VI = [VI:]`,
   a set of sets of its own kind. One may name a trait too:
   `typealias Printable = Textable`
-- `Type.name` is the name of a type as `Bytes`: `I64.name` is `'Int64'`,
-  `[I64].name` is `'[Int64]'`, `[Text:I64].name` is `'[Text:Int64]'`,
-  `Pair<Text, I64>.name` is `'Pair<Text, Int64>'`, `I64?.name` is
-  `'Int64?'`.
+- `Type.name` is the name of a type as a `Text`: `I64.name` is `"Int64"`,
+  `[I64].name` is `"[Int64]"`, `[Text:I64].name` is `"[Text:Int64]"`,
+  `Pair<Text, I64>.name` is `"Pair<Text, Int64>"`, `I64?.name` is
+  `"Int64?"`.
   It is the type's one name whatever it was asked by, so `Path.name` is
-  `'[Point]'`, and inside a generic function `T.name` is the name of what
+  `"[Point]"`, and inside a generic function `T.name` is the name of what
   `T` is there
 - unions with positional fields; nested, literal and wildcard patterns,
   and ranges as patterns: `match n { ..<0 => ..., 1...9 => ... }`

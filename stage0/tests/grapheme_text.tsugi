@@ -1,5 +1,5 @@
 // Where a Text is wanted, a Grapheme is the Text of it.
-let kind<T>(x:T):Bytes { T.name }
+let kind<T>(x:T):Text { T.name }
 let abc = Text('abc')
 let a = abc[0]
 let bang(t:Text):Text { t ++ Text('!') }

@@ -1,0 +1,1 @@
+err_total_from_integer.tsugi:3:34: error: operand of `+` must be Int64, found Float64; write `0.0` for the `0` that `total` begins with

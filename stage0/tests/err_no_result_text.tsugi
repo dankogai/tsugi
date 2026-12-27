@@ -1,0 +1,3 @@
+let hi() { Text('hi') }
+let greet() { hi() }
+let main() { greet() }

@@ -5,6 +5,34 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.6.8, 2026-12-27
+
+### Added
+
+- An operator is a function after a `=` too: `let add:(I64, I64):I64 = +`.
+- `xs[...]` is all of `xs`, and `xs[...] = ys` puts `ys` in its place.
+- Errors that say what to write: a function that says no result and ends in a
+  value, or in `return` of one, is told the `:Float64` that belongs after its
+  parameters; where a sum of floats begins with `0`, in `xs.reduce(0, +)` or in
+  a `var total = 0`, that it is to be `0.0`; and where a name is given that no
+  parameter has, which names there are.
+- The VS Code extension colors names with emoji in them, `🍣`.
+
+### Changed
+
+- `T.name`, the name of a type, is a `Text` and no longer `Bytes`, and so is
+  `a.typeName` of an `Any`. `T.name.bytes` is what it was.
+- A Text written out as the last thing in a function that says no result,
+  `let hi() { "hi" }`, is an error, as a number there was. It was let go in
+  silence.
+- `xs.flatMap(f)` of an array, where `f` gives ranges, is 3 to 4 times as fast.
+
+### Fixed
+
+- `T.name` stopped the program where the name was not in ASCII, as `T犬` is.
+- `xs.reduce(720, / )`, with a space, and `["div": /, "add": +]` were read as
+  regular expressions.
+
 ## 0.6.7, 2026-12-27
 
 ### Added

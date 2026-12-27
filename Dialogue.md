@@ -2991,3 +2991,29 @@ tour and flowcontrol.md have pairs of functions that do the same, and
 be built: `return` had worked everywhere all along, and nobody had said so.
 
 "Release 0.6.7", said Dan, and all of it went out on the same day as 0.6.6.
+
+What was left for 0.6.8 was again seven things, found by writing small programs
+as someone new to tsugi would. "Fix all seven", said Dan. The first had been
+caused by the release before. [names.md](documents/names.md) had just told
+everyone that a type may be called `T犬`, and `T犬.name` stopped the program: the
+name of a type had been Bytes since before there was a Text, and nobody had asked
+one for a name past ASCII. It is a Text now. The second had been caused by the
+same release as well. Its samples say that `return` may be written, and whoever
+writes `let area(w:F64, h:F64) { return w * h }` has forgotten the `:F64`; the
+compiler said that the value "must be ()", which is true and no help. It says
+what to write now. So a page or a sample is a test of its own: it sends people
+where none had been.
+
+While the suites ran, Dan asked a question that went back to the beginning: "Can
+the Tsugi compiler compile "an ordinary" wasm that provides library for JS
+(That's what wasm was originally for)?" It could not. Every file came out as a
+program, even one with nothing in it but an `export let`, and brought sixteen
+imports for a host to fill. One of those programs, cut down by hand to a single
+function on floats, was 534 bytes, imported nothing, and told JavaScript that 3
+by 4 is 12. "Write the plan", said Dan, and it is in [TODO.md](TODO.md), for
+0.7.0. It left one thing open: what to do with an exported function that
+JavaScript cannot call, a generic one or one that takes a closure. "Make it an
+error", said Dan.
+
+"Release 0.6.8 first then start working on 0.7.0 with --lib", Dan went on, and so
+it was done.

@@ -1,0 +1,1 @@
+err_assigned_from_integer.tsugi:2:43: error: assigned value must be Int64, found Float64; write `0.0` for the `0` that `most` begins with

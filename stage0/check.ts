@@ -203,6 +203,8 @@ export type GlobalInfo = {
   ready: boolean;
   // What a call may ask of the closure that a `let` names.
   takes?: Takes;
+  // As a `Binding`'s.
+  from?: string;
 };
 // `typealias Name<T> = Type`. `ty` is what it stands for, in terms of its
 // `params`, once that has been worked out; `busy` is true while it is, to
@@ -310,6 +312,11 @@ type Binding = {
   own?: boolean;
   // What a call may ask of the closure that a `let` names.
   takes?: Takes;
+  // The integer written out that a `var` with no declared type begins with.
+  from?: string;
+  // The same of what `reduce` begins with, of the first parameter of the
+  // closure it is given.
+  start?: string;
 };
 type Scope = { level: number; vars: Map<string, Binding> };
 
@@ -456,6 +463,41 @@ function allKnown(t: Type): boolean {
   if (t.k === "fn") return allKnown(t.ret) && t.params.every(allKnown);
   return true;
 }
+// The integer that `init`, which nothing says the type of, is, if it is one
+// written out.
+function integerText(init: Expr, ann: unknown): string | undefined {
+  return ann === undefined && init.k === "int" && /^[0-9]+$/.test(init.text)
+    ? init.text
+    : undefined;
+}
+// What a message says of `name`, which begins with the integer `text` and
+// is given floats.
+function beginFloat(text: string, name: string): string {
+  return "; write `" + text + ".0` for the `" + text + "` that `" + name +
+    "` begins with";
+}
+// What a message says of a function that says no result and gives a `t`:
+// what to write after its parameters.
+function sayResult(t: Type | undefined): string {
+  return "write " +
+    (t !== undefined && allKnown(t) && !isNamed(prune(t), "core.Nil")
+      ? "`:" + showType(t) + "`"
+      : "its type") +
+    " after the parameters";
+}
+// Whether `e`, at `pos`, is what `body` ends in, or a branch of that.
+function endsAt(body: Expr | undefined, pos: Pos): boolean {
+  if (body === undefined) return false;
+  switch (body.k) {
+    case "block":
+      return endsAt(body.tail, pos);
+    case "if":
+      return endsAt(body.then, pos) || endsAt(body.else, pos);
+    case "match":
+      return body.arms.some((a) => endsAt(a.body, pos));
+  }
+  return body.pos.line === pos.line && body.pos.col === pos.col;
+}
 // What to add of `+` after a value of type `t`, which another language would
 // have join two.
 function joins(t: Type): string {
@@ -467,6 +509,8 @@ const OF_TEXT: Record<string, string> = {
   "core.Complex": "core.complexOfText",
   "core.GaussianInt": "core.gaussianOfText",
 };
+// What begins with a value, its first argument, and goes on with a closure.
+const REDUCES = /^(Array|core\.\w+)::reduce(Into)?$/;
 const SET_OPS: Record<string, string> = {
   "|": "union",
   "&": "intersection",
@@ -618,8 +662,11 @@ function naming(e: Expr, name: string) {
 // The arguments `args` of a call of `shown`, as many as it has parameters,
 // `count`, and in their order. `labels` has the names they are given, `""`
 // for none. The first `skip` are there already, have no labels and are not
-// counted among the arguments in messages.
+// counted among the arguments in messages. `full` is the function's name, if
+// it is a declared one.
 function arranged(
+  info: Info,
+  full: string | undefined,
   pos: Pos,
   shown: string,
   f: Takes,
@@ -674,7 +721,8 @@ function arranged(
         fail(
           arg.pos,
           "`" + shown + "` has no parameter `" + label + "`" +
-            near(label, names.slice(skip)),
+            (near(label, names.slice(skip)) ||
+              itHas([...names.slice(skip), ...pickedBy(info, full)])),
         );
       }
       if (slots[at] !== undefined) {
@@ -1608,6 +1656,33 @@ export const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
 // What is said of `_` where a value is wanted.
 const NAMELESS = "`_` names nothing: a value that is used is given a name";
 const TAKES_ORDER = ["sorted", "sort", "min", "max"];
+
+// The names of parameters that pick another function than `full` does:
+// `radix` for `toText`, as there is a `toTextRadix`.
+function pickedBy(info: Info, full: string | undefined): string[] {
+  if (full === undefined) return [];
+  const found: string[] = [];
+  for (const [name, f] of info.fns) {
+    if (!name.startsWith(full) || !/^[A-Z]/.test(name.slice(full.length))) {
+      continue;
+    }
+    const label = name[full.length].toLowerCase() +
+      name.slice(full.length + 1);
+    if (f.names?.includes(label)) found.push(label);
+  }
+  return found.sort();
+}
+
+// What a message says of the parameters a function has, where it is given
+// another: `names`, of which those that begin with `_` cannot be given.
+function itHas(names: string[]): string {
+  const shown = [...new Set(names)].filter((n) => /^[^_%]/.test(n))
+    .map((n) => "`" + n + "`");
+  if (shown.length === 0) return "";
+  const last = shown.pop()!;
+  return "; it has " +
+    (shown.length > 0 ? shown.join(", ") + " and " : "") + last;
+}
 
 // The functions renamed, in 0.4.0 where a method that makes another type
 // became `toX()`: where the new name is there, a message says it.
@@ -3724,7 +3799,8 @@ export function check(program: Program): Info {
     const ty = g.ann ? resolveType(info, g.mod, [], g.ann) : fresh();
     selfType = undefined;
     const takes = g.mut ? undefined : g.takes ?? takesOf(g.init);
-    info.globals.set(g.name, { ty, mut: g.mut, ready: false, takes });
+    const from = g.mut ? integerText(g.init, g.ann) : undefined;
+    info.globals.set(g.name, { ty, mut: g.mut, ready: false, takes, from });
     if (g.local && keeps(g.mod)) info.local.set(g.name, g.mod.name);
   }
   const inits: FnDecl[] = [];
@@ -3966,6 +4042,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Innermost last, one entry per function being checked (this one, then
   // each enclosing lambda): its return type and how many loops deep we are.
   const rets: Type[] = [sig.ret];
+  // Beside each, the body of one that says no result, and could.
+  const silent: (Expr | undefined)[] = [
+    !isGlobal && f.ret === undefined && f.short !== "main" &&
+      !setsName(f.short) && !f.maker
+      ? f.body
+      : undefined,
+  ];
   const loops: string[][] = [[]];
   // Beside each loop of `loops`, whether a `break` leaves it.
   const broken: boolean[][] = [[]];
@@ -4886,8 +4969,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // Has `e`, `xs.flatMap(f)` with its arguments checked, be core.tsugi's own
-  // for what `f` makes: optionals, which are no sequence, or arrays, which
-  // are walked quicker as such. It gives a `ret`.
+  // for what `f` makes: optionals, which are no sequence, or arrays and
+  // ranges, which are walked quicker as such. It gives a `ret`.
   function flattened(e: Expr & { k: "call" }, targs: Type[], ret: Type) {
     const made = opened(targs[targs.length - 1]);
     const on = opened(expr(e.args[0]));
@@ -4901,8 +4984,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           "and this gives " + showType(made),
       );
     }
-    if (!some && (made.k !== "array" || on.k !== "array")) return;
-    const name = !some
+    const ranges = isNamed(made, RANGE);
+    if (!some && (made.k !== "array" && !ranges || on.k !== "array")) return;
+    const name = ranges
+      ? "flatMapRanges"
+      : !some
       ? "flatMapArrays"
       : on.k === "array"
       ? "flatMapSome"
@@ -6791,11 +6877,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return u;
   }
 
-  // What a message says if it is not is ended by `also`.
-  function expect(e: Expr, want: Type, what: string, also = "") {
+  // What a message says if it is not is ended by `also`. `beside` is a
+  // value of the type wanted, where it is what says that type.
+  function expect(
+    e: Expr,
+    want: Type,
+    what: string,
+    also = "",
+    beside?: Expr,
+  ) {
     const [got, found] = toward(e, want);
     if (!unify(got, want)) {
       gives(info, e);
+      if (beside !== undefined) also = otherFloat(beside, found, want);
+      if (
+        what === "assigned value" && filling !== undefined &&
+        isInteger(opened(want)) && isFloat(stripped(found))
+      ) also = beginFloat(filling.text, filling.name);
       fail(
         e.pos,
         what + " must be " + showType(want) + ", found " + showType(found) +
@@ -6803,6 +6901,26 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       );
     }
   }
+
+  // The variable that is being assigned to, if it is a `var` that begins
+  // with an integer written out, `text`.
+  let filling: { name: string; text: string } | undefined = undefined;
+  // Checks `value`, which is assigned to the variable `name`, a `ty`.
+  function assigned(
+    name: string,
+    from: string | undefined,
+    value: Expr,
+    ty: Type,
+  ) {
+    const outer = filling;
+    filling = from === undefined ? undefined : { name, text: from };
+    expect(value, ty, "assigned value");
+    filling = outer;
+  }
+
+  // What `reduce` is given to begin with, an integer written out, and where
+  // the closure is that is given with it.
+  let reducing: { pos: Pos; text: string } | undefined = undefined;
 
   // What a message says where a float is wanted, a `want`, and `e` is an
   // integer, a `got`.
@@ -6813,6 +6931,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     if (e.k === "int" && /^[0-9]+$/.test(e.text)) {
       return "; write `" + e.text + ".0`";
+    }
+    if (e.k === "var") {
+      if (e.name === filling?.name) return beginFloat(filling.text, e.name);
+      const start = lookup(e.name)?.start;
+      if (start !== undefined) return beginFloat(start, "reduce");
     }
     const given = e.k === "var" && /^[a-z]/.test(e.name) ? e.name : "...";
     return "; `" + (t.k === "float" ? "F64" : "F32") + "(" + given +
@@ -7319,6 +7442,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return false;
     };
     const late: number[] = [];
+    // Which of them are of a type that only the arguments say.
+    const asked = want.map((t) => opened(t).k === "meta");
     for (let turn = 0; turn < es.length + late.length; turn++) {
       const i = turn < es.length ? turn : late[turn - es.length];
       if (turn < es.length && waits(i)) {
@@ -7363,7 +7488,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       if (arg.k === "array" && arg.rest && arg.ty === undefined) {
         gathered ??= [what, i + 1 - skip];
       }
-      expect(es[i], want[i], role);
+      // `max(1, 2.5)`: another argument of the same type said it.
+      const beside = asked[i]
+        ? es.find((x, j) =>
+          j !== i && want[j] === want[i] && x.ty !== undefined
+        )
+        : undefined;
+      expect(es[i], want[i], role, "", beside);
       gathered = undefined;
       if (i >= skip) gives(info, es[i]);
       // What this argument is may say what the next one takes.
@@ -8082,7 +8213,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // An expression that only computes a value, where no value is wanted,
     // does nothing. Most often it is the second line of an expression that
     // was meant to go on, which begins with `+`, `-`, `(`, `[` or `.`.
-    if (drop && IDLE.includes(e.k)) {
+    if (drop && (IDLE.includes(e.k) || isText(e))) {
+      if (endsAt(silent.at(-1), e.pos)) {
+        const t = e.k === "lambda" ? undefined : expr(e);
+        fail(e.pos, "this value is not used; to return it, " + sayResult(t));
+      }
       fail(
         e.pos,
         "this value is not used; if the next line continues it, " +
@@ -8695,8 +8830,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const written = typeWritten(e.e);
           if (written !== undefined) {
             const of = resolveType(info, mod, sig.tparams, written);
-            Object.assign(e, { k: "typename", of });
-            return BYTES;
+            if (mod.name === "core") {
+              Object.assign(e, { k: "typename", of });
+              return BYTES;
+            }
+            // Outside core it is a Text, `textOf(T.name)` of core's.
+            const { pos } = e;
+            const name: Expr = { k: "typename", pos, of, ty: BYTES };
+            const callee: Expr = { k: "var", pos, name: "core.textOf" };
+            Object.assign(e, { k: "call", callee, args: [name] });
+            return exprInner(e, hint, drop);
           }
         }
         const g = variable(e);
@@ -9216,7 +9359,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (e.labels !== undefined) {
             const names = ["self", ...(n === 2 ? ["from", "to"] : ["x"])];
             const takes = { names: names.slice(0, n + 1) };
-            e.args = arranged(e.pos, short, takes, n + 1, e.args, e.labels, 1);
+            e.args = arranged(
+              info,
+              undefined,
+              e.pos,
+              short,
+              takes,
+              n + 1,
+              e.args,
+              e.labels,
+              1,
+            );
             e.labels = undefined;
           }
           const t = opened(expr(e.args[0]));
@@ -9346,6 +9499,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             ? name.slice(5)
             : name;
           e.args = arranged(
+            info,
+            name,
             e.pos,
             shown,
             f,
@@ -9368,6 +9523,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 callee.name.startsWith("infix")
             ? callee.name.slice("infix".length)
             : undefined;
+          const text = REDUCES.test(name) && e.args.length === 3
+            ? integerText(e.args[1], undefined)
+            : undefined;
+          if (text !== undefined && e.args[2].k === "lambda") {
+            reducing = { pos: e.args[2].pos, text };
+          }
           args(
             e.pos,
             op === undefined ? "`" + shown + "`" : "operand of `" + op + "`",
@@ -9376,6 +9537,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             skip,
             f.vars,
           );
+          reducing = undefined;
           if (f.changes) {
             // The `set` of a property is called by assigning to it.
             changed(
@@ -9427,6 +9589,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (takes !== undefined && t.k === "fn") {
           const shown = (e.callee as Expr & { k: "var" }).name;
           e.args = arranged(
+            info,
+            undefined,
             e.pos,
             shown,
             takes,
@@ -9500,6 +9664,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         capturing.push(new Map());
         selves.push(made);
         rets.push(ret);
+        // One declared in a body with no result is given `()` where its
+        // name is.
+        const says = e.name === undefined || e.ret === undefined ||
+          e.ret.pos !== e.pos;
+        silent.push(says ? undefined : e.body);
         loops.push([]);
         broken.push([]);
         pushScope();
@@ -9518,6 +9687,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           seen.push(p.name);
           p.local = declare(p.name, params[i], p.pos, p.mut);
+          if (i === 0 && reducing !== undefined && reducing.pos === e.pos) {
+            const b = scopes[scopes.length - 1].vars.get(p.name)!;
+            b.start = reducing.text;
+          }
           // A `var` parameter is the caller's variable, in its box.
           if (p.mut) f.boxed!.add(p.local);
         }
@@ -9531,6 +9704,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         );
         scopes.pop();
         rets.pop();
+        silent.pop();
         loops.pop();
         broken.pop();
         e.captures = [...capturing.pop()!.values()];
@@ -11044,6 +11218,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             s.local = declare(s.name, declared, s.pos, s.mut);
             const b = scopes[scopes.length - 1].vars.get(s.name)!;
             b.takes = takes;
+            if (s.mut) b.from = integerText(s.init, s.ann);
           } else {
             // A statement that only computes a value does nothing. Most
             // often it is the second line of an expression that was meant
@@ -11612,7 +11787,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         const ret = rets[rets.length - 1];
         if (e.value !== undefined) {
-          expect(e.value, ret, "returned value");
+          const [t, found] = toward(e.value, ret);
+          if (!unify(t, ret)) {
+            gives(info, e.value);
+            fail(
+              e.value.pos,
+              "returned value must be " + showType(ret) + ", found " +
+                showType(found) +
+                (silent.at(-1) !== undefined
+                  ? "; to return it, " + sayResult(found)
+                  : takingApart(e.value, ret) + asFloat(e.value, ret, found)),
+            );
+          }
         } else if (!unify(ret, UNIT)) {
           fail(e.pos, "`return` needs a value of type " + showType(ret));
         }
@@ -11653,7 +11839,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             );
           }
           Object.assign(target, { k: "var", global: g });
-          expect(e.value, global.ty, "assigned value");
+          assigned(target.name, global.from, e.value, global.ty);
         } else if (target.k === "var" && target.name === MAYBE) {
           // What an optional holds is given back what a call changed.
           expect(e.value, expr(target), "assigned value");
@@ -11690,7 +11876,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (!b.mut) solid(target.pos, b.ty);
           share(b);
           target.local = b.local;
-          expect(e.value, b.ty, "assigned value");
+          assigned(target.name, b.from, e.value, b.ty);
         } else if (target.k === "caret") {
           const t = opened(expr(target.e));
           if (t.k !== "adt" || t.name !== LINK) {

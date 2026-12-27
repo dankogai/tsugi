@@ -135,7 +135,9 @@ end before it: at the start of the file, after an operator or a
 punctuation mark but `)`, `]`, `}` and `^`, at the start of a template's
 `${`, and after a keyword but `self`, `true`, `false` and `nil`. It ends at
 the next `/` on its line that is neither escaped by `\` nor in a class,
-`[...]`. The letters right after it are its switches. See
+`[...]`. The letters right after it are its switches. A `/` before a `)`, or
+before a `]`, a `,` or the end of a line with no other `/` on it, begins none:
+it is the [operator alone](Function.md#an-operator-as-a-function). See
 [RegExp.md](RegExp.md).
 
 ### Operators and punctuation
@@ -520,8 +522,9 @@ operator    = binaryOp ;
 ```
 
 - An `operator` may be an `expr` where it is alone between `(`, `[`, `,` or `:`
-  and `)`, `]` or `,`: `xs.reduce(0, +)`. It is the closure `{ $0 + $1 }`. `...`
-  and `..<` are not: `...` is the range with neither end.
+  and `)`, `]` or `,`: `xs.reduce(0, +)`; and where it is all there is after a
+  `=`. It is the closure `{ $0 + $1 }`. `...` and `..<` are not. `...` alone
+  is only for between the brackets of `xs[...]`, all of `xs`.
 
 - A `?` after a type is an optional of it, as in `Int64?.name`. After a value,
   `.`, `[`, `(` or `^` comes right after it, and it asks that of the value an

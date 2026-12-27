@@ -1,1 +1,1 @@
-err_closure_names_unknown.tsugi:2:16: error: `f` has no parameter `z`
+err_closure_names_unknown.tsugi:2:16: error: `f` has no parameter `z`; it has `x` and `y`

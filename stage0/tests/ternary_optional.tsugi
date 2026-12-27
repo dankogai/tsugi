@@ -62,4 +62,4 @@ let main() {
   say(match !c ? 7 : nil { .some(z) => z, nil => -1 })
 }
 
-let typeOf<T>(x:T):Bytes { T.name }
+let typeOf<T>(x:T):Text { T.name }

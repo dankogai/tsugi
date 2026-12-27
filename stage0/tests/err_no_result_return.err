@@ -1,0 +1,1 @@
+err_no_result_return.tsugi:1:35: error: returned value must be (), found Float64; to return it, write `:Float64` after the parameters

@@ -1,0 +1,1 @@
+let main() { say([1.5, 2.5].reduce(0, +)) }

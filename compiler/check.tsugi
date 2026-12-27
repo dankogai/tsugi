@@ -188,6 +188,8 @@ export struct GlobalInfo {
   .ready:Bool,
   // What a call may ask of the closure that a `let` names.
   .takes:ast.Takes?,
+  // As a `Binding`'s.
+  .from:Bytes = '',
 }
 
 // `typealias Name<T> = Type`. `found` is shared by every copy, so that
@@ -314,6 +316,12 @@ struct Binding {
   .own:Bool = false,
   // What a call may ask of the closure that a `let` names.
   .takes:ast.Takes? = nil,
+  // The integer written out that a `var` with no declared type begins
+  // with, or ''.
+  .from:Bytes = '',
+  // The same of what `reduce` begins with, of the first parameter of the
+  // closure it is given.
+  .start:Bytes = '',
 }
 
 struct Scope { .level:I64, .vars:[Bytes:Binding] = [:] }
@@ -1399,6 +1407,45 @@ let near(name:Bytes, all:[Bytes]):Bytes {
   }
   if best == '' { '' } else { '; did you mean `' ++ best ++ '`?' }
 }
+// The names of parameters that pick another function than `full` does:
+// `radix` for `toText`, as there is a `toTextRadix`.
+let pickedBy(info:Info, full:Bytes):[Bytes] {
+  if full == '' { return [] }
+  var found:[Bytes] = []
+  for (name, f) in info.fns {
+    if !name.startsWith(full) || name.count == full.count { continue }
+    let c = name[full.count].u8
+    if c < 65 || c > 90 { continue }
+    let label = [Byte(c + 32)] ++ name.sliced(full.count + 1, name.count)
+    if ast.has(f.names, label) { found.push(label) }
+  }
+  found.sorted()
+}
+// What a message says of the parameters a function has, where it is given
+// another: `names`, of which those that begin with `_` cannot be given.
+let itHas(names:[Bytes]):Bytes {
+  var shown:[Bytes] = []
+  for n in names {
+    if n == '' || n[0] == Byte(95) || n[0] == Byte(37) { continue }
+    if !ast.has(shown, '`' ++ n ++ '`') { shown.push('`' ++ n ++ '`') }
+  }
+  if shown.count == 0 { return '' }
+  let last = ast.sure(shown.pop())
+  '; it has ' ++
+    (if shown.count > 0 { shown.joined(', ') ++ ' and ' } else { '' }) ++ last
+}
+// What begins with a value, its first argument, and goes on with a closure.
+let reduces(called:Bytes):Bool {
+  (called.endsWith('::reduce') || called.endsWith('::reduceInto')) &&
+    (called.startsWith('Array::') || called.startsWith('core.'))
+}
+// Whether `a` and `b` are one inference variable, solved or not.
+let oneMeta(a:ast.Type, b:ast.Type):Bool {
+  match (a, b) {
+    (.metaTy(m), .metaTy(n)) => m.id == n.id,
+    _ => false,
+  }
+}
 // Whether `n` is a name that a program could give: of letters and digits.
 let isPlain(n:Bytes):Bool {
   if n[0].u8 < 65 { return false }
@@ -1528,6 +1575,51 @@ let isSlice(direct:Bytes):Bool {
   direct == 'core.arraySlice' || direct == 'core.bytesSlice'
 }
 
+// The integer that `init` is, if it is one written out, or ''.
+let integerText(init:ast.Expr):Bytes {
+  match init.node {
+    .intExpr(text) => if digits(text) { text } else { '' },
+    _ => '',
+  }
+}
+let digits(text:Bytes):Bool {
+  text.every { $0 >= Byte(48) && $0 <= Byte(57) }
+}
+// What a message says of `name`, which begins with the integer `text` and
+// is given floats.
+let beginFloat(text:Bytes, name:Bytes):Bytes {
+  '; write `' ++ text ++ '.0` for the `' ++ text ++ '` that `' ++ name ++
+    '` begins with'
+}
+// What a message says of a function that says no result and gives a `t`:
+// what to write after its parameters.
+let sayResult(t:ast.Type):Bytes {
+  'write ' ++
+    (if allKnown(t) && !isNamed(ast.prune(t), 'core.Nil') {
+      '`:' ++ ast.showType(t) ++ '`'
+    } else {
+      'its type'
+    }) ++ ' after the parameters'
+}
+// Whether what is at `pos` is what `body` ends in, or a branch of that.
+let endsAt(body:ast.Expr, pos:ast.Pos):Bool {
+  match body.node {
+    .blockExpr(tail: tail) => {
+      if let e = tail { endsAt(e, pos) } else { false }
+    }
+    .ifExpr(_, then, otherwise) => {
+      if endsAt(then, pos) { return true }
+      if let e = otherwise { endsAt(e, pos) } else { false }
+    }
+    .matchExpr(arms: arms) => {
+      for a in arms { if endsAt(a.body, pos) { return true } }
+      false
+    }
+    _ => samePlace(body.pos, pos),
+  }
+}
+let samePlace(a:ast.Pos, b:ast.Pos):Bool { a.line == b.line && a.col == b.col }
+
 // What a message says where a float is wanted, a `want`, and `e` is an
 // integer, a `got`.
 let asFloat(e:ast.Expr, want:ast.Type, got:ast.Type):Bytes {
@@ -1538,7 +1630,7 @@ let asFloat(e:ast.Expr, want:ast.Type, got:ast.Type):Bytes {
   }
   let given = match e.node {
     .intExpr(text) => {
-      if text.every({ $0 >= Byte(48) && $0 <= Byte(57) }) {
+      if digits(text) {
         return '; write `' ++ text ++ '.0`'
       }
       '...'
@@ -1550,12 +1642,6 @@ let asFloat(e:ast.Expr, want:ast.Type, got:ast.Type):Bytes {
   }
   '; `' ++ (k == 'float' ? 'F64' : 'F32') ++ '(' ++ given ++ ')` makes a ' ++
     ast.showType(t) ++ ' of it'
-}
-// The same where `e` is on the other side of what the message is of.
-let otherFloat(e:ast.Expr, want:ast.Type, got:ast.Type):Bytes {
-  let said = asFloat(e, want, got)
-  if !said.endsWith(' of it') { return said }
-  said.sliced(0, said.count - 2) ++ 'the other'
 }
 
 // What a message says of a closure of several values where one of a tuple
@@ -2494,6 +2580,7 @@ export let checkMore(
       mut: g.mut,
       ready: false,
       takes: if g.mut { nil } else { g.takes ?? ast.takesOf(g.init) },
+      from: if g.mut && !present(g.ann) { integerText(g.init) } else { '' },
     }
     if g.local && keeps(g.mod) { info.local[g.name] = g.mod.name }
   }
@@ -4813,8 +4900,11 @@ let stripped(t:ast.Type):ast.Type {
 // The arguments `args` of a call of `shown`, as many as it has parameters,
 // `count`, and in their order. `labels` has the names they are given, '' for
 // none. The first `skip` are there already, have no labels and are not
-// counted among the arguments in messages.
+// counted among the arguments in messages. `full` is the function's name, if
+// it is a declared one, or ''.
 let arranged(
+  info:Info,
+  full:Bytes,
   pos:ast.Pos,
   shown:Bytes,
   f:ast.Takes,
@@ -4875,10 +4965,12 @@ let arranged(
           if to < 0 && names[k] == label { to = k }
         }
         if to < 0 {
+          let own = names.sliced(skip, names.count)
+          let nearly = near(label, own)
           ast.fail(
             arg.pos,
             '`' ++ shown ++ '` has no parameter `' ++ label ++ '`' ++
-              near(label, names.sliced(skip, names.count)),
+              (nearly == '' ? itHas(own ++ pickedBy(info, full)) : nearly),
           )
         }
         if present(slots[to]) {
@@ -5640,6 +5732,8 @@ struct Checker {
   .sig:FnSig,
   .mod:ast.Module,
   .rets:[ast.Type],
+  // Beside each, the body of one that says no result, and could.
+  .silent:[ast.Expr?] = [],
   .scopes:[Scope],
   .loops:[[Bytes]],
   // Beside each loop of `.loops`, whether a `break` leaves it.
@@ -5672,6 +5766,11 @@ struct Checker {
   // what a variadic parameter is given, and which argument of it is the
   // first in the array. With -1 for that it is what each of them is.
   .gathered:(Bytes, I64)? = nil,
+  // The variable that is being assigned to, if it is a `var` that begins
+  // with an integer written out, and that; and that of what `reduce` is
+  // given to begin with, by where the closure is that is given with it.
+  .filling:(Bytes, Bytes)? = nil,
+  .reducing:(ast.Pos, Bytes)? = nil,
   // The choices `.name(x)` that an `await` was written after, in a function
   // of a type, by the names that awaits.tsugi gave them.
   .dots:[Bytes:ast.Expr] = [:],
@@ -6970,23 +7069,64 @@ extend Checker {
     if b.mut && b.level < .capturing.count { .f.box(b.local) }
   }
 
-  // What a message says if it is not is ended by `also`.
+  // What a message says if it is not is ended by `also`. `beside` is a
+  // value of the type wanted, where it is what says that type.
   var .expect(
     var e:ast.Expr,
     want:ast.Type,
     what:Bytes,
     also:Bytes = '',
+    beside:ast.Expr? = nil,
   ) {
     let (got, found) = .toward(var e, want)
     if !unify(got, want) {
       gives(.info, e)
+      var more = also
+      if let other = beside { more = .otherFloat(other, found, want) }
+      if let .some((name, text)) = .filling {
+        if what == 'assigned value' && ast.isInteger(ast.opened(want)) &&
+          isFloat(stripped(found)) { more = beginFloat(text, name) }
+      }
       ast.fail(
         e.pos,
         what ++ ' must be ' ++ ast.showType(want) ++ ', found ' ++
-          ast.showType(found) ++ also ++ takingApart(e, want) ++
-          asFloat(e, want, found),
+          ast.showType(found) ++ more ++ takingApart(e, want) ++
+          .asFloat(e, want, found),
       )
     }
+  }
+
+  // `asFloat`, but of a variable that begins with an integer written out.
+  var .asFloat(e:ast.Expr, want:ast.Type, got:ast.Type):Bytes {
+    let said = asFloat(e, want, got)
+    if said == '' { return said }
+    match e.node {
+      .varExpr(name: called) => {
+        if let .some((name, text)) = .filling {
+          if name == called { return beginFloat(text, name) }
+        }
+        if let b = .lookup(called) {
+          if b.start != '' { return beginFloat(b.start, 'reduce') }
+        }
+      }
+      _ => {}
+    }
+    said
+  }
+
+  // The same where `e` is on the other side of what the message is of.
+  var .otherFloat(e:ast.Expr, want:ast.Type, got:ast.Type):Bytes {
+    let said = .asFloat(e, want, got)
+    if !said.endsWith(' of it') { return said }
+    said.sliced(0, said.count - 2) ++ 'the other'
+  }
+
+  // Checks `value`, which is assigned to the variable `name`, a `ty`.
+  var .assigned(name:Bytes, from:Bytes, var value:ast.Expr, ty:ast.Type) {
+    let outer = .filling
+    .filling = if from == '' { nil } else { (name, from) }
+    .expect(var value, ty, 'assigned value')
+    .filling = outer
   }
 
   // The type of `e`, where a `want` is wanted, and the type it was found
@@ -7131,11 +7271,11 @@ extend Checker {
       // Of `n * 1.5` it is the `n` that a float could be made of.
       let a = prior[0]
       // There is no range of floats.
-      let other = what == 'end of the range' ? '' : otherFloat(a, tb, t)
+      let other = what == 'end of the range' ? '' : .otherFloat(a, tb, t)
       ast.fail(
         b.pos,
         what ++ ' must be ' ++ ast.showType(t) ++ ', found ' ++
-          ast.showType(tb) ++ asFloat(b, t, tb) ++ other,
+          ast.showType(tb) ++ .asFloat(b, t, tb) ++ other,
       )
     }
     (whole, tb)
@@ -8050,6 +8190,8 @@ extend Checker {
     // literal waits for it, as one beside an operator does:
     // `span(1, U8(5))`, `same('t', b)`.
     var late:[I64] = []
+    // Which of them are of a type that only the arguments say.
+    let asked = want.map { ast.isMeta(ast.opened($0)) }
     var turn = 0
     while turn < es.count + late.count {
       let first = turn < es.count
@@ -8105,7 +8247,15 @@ extend Checker {
       if gathers(es[i]) && !present(.gathered) {
         .gathered = .some((what, i + 1 - skip))
       }
-      .expect(var es[i], want[i], role)
+      // `max(1, 2.5)`: another argument of the same type said it.
+      var beside:ast.Expr? = nil
+      if asked[i] {
+        for j in 0 ..< es.count {
+          if j == i || present(beside) || !present(es[j].ty) { continue }
+          if oneMeta(want[j], want[i]) { beside = es[j] }
+        }
+      }
+      .expect(var es[i], want[i], role, '', beside)
       .gathered = nil
       if i >= skip { gives(.info, es[i]) }
       // What this argument is may say what the next one takes.
@@ -8241,7 +8391,7 @@ extend Checker {
         init.pos,
         '`' ++ name ++ '` is declared ' ++ ast.showType(g.ty) ++
           ' but initialized with ' ++ ast.showType(found) ++
-          asFloat(init, g.ty, found),
+          .asFloat(init, g.ty, found),
       )
     }
     .given[global] = true
@@ -8927,7 +9077,19 @@ extend Checker {
     // An expression that only computes a value, where no value is wanted,
     // does nothing. Most often it is the second line of an expression that
     // was meant to go on, which begins with `+`, `-`, `(`, `[` or `.`.
-    if drop && idle(e.node) {
+    if drop && (idle(e.node) || isText(e)) {
+      if let body = .silent[.silent.count - 1] {
+        if endsAt(body, e.pos) {
+          let known = match e.node {
+            .lambdaExpr => fresh(),
+            _ => .infer(var e),
+          }
+          ast.fail(
+            e.pos,
+            'this value is not used; to return it, ' ++ sayResult(known),
+          )
+        }
+      }
       ast.fail(
         e.pos,
         'this value is not used; if the next line continues it, ' ++
@@ -10198,7 +10360,20 @@ extend Checker {
         }
         let ret = .rets[.rets.count - 1]
         if var v = value {
-          .expect(var v, ret, 'returned value')
+          let (t, found) = .toward(var v, ret)
+          if !unify(t, ret) {
+            gives(.info, v)
+            ast.fail(
+              v.pos,
+              'returned value must be ' ++ ast.showType(ret) ++ ', found ' ++
+                ast.showType(found) ++
+                (if present(.silent[.silent.count - 1]) {
+                  '; to return it, ' ++ sayResult(found)
+                } else {
+                  takingApart(v, ret) ++ .asFloat(v, ret, found)
+                }),
+            )
+          }
         } else if !unify(ret, .unitTy) {
           ast.fail(
             e.pos,
@@ -11146,8 +11321,15 @@ extend Checker {
     if name == 'name' {
       if let written = .typeWritten(base) {
         let of = resolveType(.info, .mod, .sig.tparams, written)
-        e.node = .typeNameExpr(of: of)
-        return ast.bytesType
+        if .mod.name == 'core' {
+          e.node = .typeNameExpr(of: of)
+          return ast.bytesType
+        }
+        // Outside core it is a Text, `textOf(T.name)` of core's.
+        let called = ast.expr(pos: e.pos, node: .typeNameExpr(of: of))
+        let callee = variable(e.pos, 'core.textOf')
+        e.node = .callExpr(callee: callee, args: [called])
+        return .inner(var e, hint, false)
       }
     }
     if let g = .variable(e) {
@@ -11725,7 +11907,7 @@ extend Checker {
       if labels.count > 0 {
         let names = if n == 2 { ['self', 'from', 'to'] } else { ['self', 'x'] }
         let takes = ast.Takes { names: .some(names.sliced(0, n + 1)) }
-        args = arranged(e.pos, short, takes, n + 1, args, labels, 1)
+        args = arranged(.info, '', e.pos, short, takes, n + 1, args, labels, 1)
       }
       let t = ast.opened(.infer(var args[0]))
       .direct(var e, callee, args, called, [])
@@ -11869,6 +12051,8 @@ extend Checker {
         variadic: f.variadic,
       }
       var given = arranged(
+        .info,
+        called,
         e.pos,
         shown,
         takes,
@@ -11889,7 +12073,17 @@ extend Checker {
       } else {
         '`' ++ shown ++ '`'
       }
+      if reduces(called) && given.count == 3 {
+        let text = integerText(given[1])
+        match given[2].node {
+          .lambdaExpr => {
+            if text != '' { .reducing = (given[2].pos, text) }
+          }
+          _ => {}
+        }
+      }
       .args(e.pos, what, var given, params, skip, f.vars)
+      .reducing = nil
       if f.changes {
         // The `set` of a property is called by assigning to it.
         let how = if shown.endsWith('=') {
@@ -11933,7 +12127,7 @@ extend Checker {
       match t {
         .fnTy(params: params) => {
           let n = params.count
-          args = arranged(e.pos, shown, takes, n, args, labels, 0)
+          args = arranged(.info, '', e.pos, shown, takes, n, args, labels, 0)
           e.node = .callExpr(callee: callee, args: args)
         }
         _ => {}
@@ -11973,8 +12167,8 @@ extend Checker {
   }
 
   // Has `e`, `xs.flatMap(f)` with its arguments checked, be core.tsugi's own
-  // for what `f` makes: optionals, which are no sequence, or arrays, which
-  // are walked quicker as such. It gives a `ret`.
+  // for what `f` makes: optionals, which are no sequence, or arrays and
+  // ranges, which are walked quicker as such. It gives a `ret`.
   var .flattened(
     var e:ast.Expr,
     callee:ast.Expr,
@@ -11994,8 +12188,11 @@ extend Checker {
           'and this gives ' ++ ast.showType(made),
       )
     }
-    if !some && (k != 'array' || !array) { return }
-    let name = if !some {
+    let ranges = isNamed(made, 'core.Range')
+    if !some && (k != 'array' && !ranges || !array) { return }
+    let name = if ranges {
+      'core.flatMapRanges'
+    } else if !some {
       'core.flatMapArrays'
     } else if array {
       'core.flatMapSome'
@@ -12208,6 +12405,9 @@ extend Checker {
     .capturing.push([:])
     .selves.push(made)
     .rets.push(result)
+    // One declared in a body with no result is given `()` where its name is.
+    let says = if let r = ret { !samePlace(typePos(r), e.pos) } else { true }
+    .silent.push(if name == '' || says { nil } else { .some(body) })
     .loops.push([])
     .broken.push([])
     .pushScope()
@@ -12239,6 +12439,15 @@ extend Checker {
       }
       seen.push(p.name)
       p.local = .declare(p.name, params[i], p.pos, p.mut)
+      if let .some((at, text)) = .reducing {
+        if i == 0 && samePlace(at, e.pos) {
+          let top = .scopes.count - 1
+          if var b = .scopes[top].vars[p.name] {
+            b.start = text
+            .scopes[top].vars[p.name] = b
+          }
+        }
+      }
       written[i] = p
       // A `var` parameter is the caller's variable, in its box.
       if p.mut { .f.box(p.local) }
@@ -12253,6 +12462,7 @@ extend Checker {
     .expect(var body, result, what)
     .scopes.pop()
     .rets.pop()
+    .silent.pop()
     .loops.pop()
     .broken.pop()
     var captures:[ast.Capture] = []
@@ -14391,7 +14601,7 @@ extend Checker {
         ast.fail(
           r.pos,
           what ++ ' must be ' ++ ast.showType(first) ++ ', found ' ++
-            ast.showType(right) ++ asFloat(r, first, right),
+            ast.showType(right) ++ .asFloat(r, first, right),
         )
       }
       return first
@@ -14429,7 +14639,7 @@ extend Checker {
         )
       }
       let right = .expr(var r, left, false)
-      .expect(var r, left, what, otherFloat(l, right, left))
+      .expect(var r, left, what, .otherFloat(l, right, left))
     }
     .integral(var e, op, l, r, left)
   }
@@ -14639,7 +14849,7 @@ extend Checker {
                 init.pos,
                 what ++ ' is declared ' ++ ast.showType(want) ++
                   ' but initialized with ' ++ ast.showType(found) ++
-                  asFloat(init, want, found),
+                  .asFloat(init, want, found),
               )
             }
           }
@@ -14652,6 +14862,13 @@ extend Checker {
             arity: arity,
             unique: unique,
           )
+          if mut && !present(ann) && integerText(init) != '' {
+            let top = .scopes.count - 1
+            if var b = .scopes[top].vars[name] {
+              b.from = integerText(init)
+              .scopes[top].vars[name] = b
+            }
+          }
         }
         .exprStmt(var inner, semi) => {
           let t = .expr(var inner, nil, true)
@@ -15142,7 +15359,7 @@ extend Checker {
         if !b.mut { .solid(target.pos, b.ty) }
         .share(b)
         target.node = .varExpr(name: name, local: .some(b.local))
-        .expect(var value, b.ty, 'assigned value')
+        .assigned(name, b.from, var value, b.ty)
       }
       .caretExpr(e: var inner) => {
         let t = ast.opened(.infer(var inner))
@@ -15334,7 +15551,7 @@ extend Checker {
       )
     }
     target.node = .varExpr(name: name, global: .some(g))
-    .expect(var value, gInfo.ty, 'assigned value')
+    .assigned(name, gInfo.from, var value, gInfo.ty)
 
   }
 
@@ -15980,7 +16197,7 @@ extend Checker {
           f.body.pos,
           '`' ++ f.short ++ '` is declared ' ++ ast.showType(sig.ret) ++
             ' but initialized with ' ++ ast.showType(found) ++
-            asFloat(f.body, sig.ret, found),
+            .asFloat(f.body, sig.ret, found),
         )
       }
       let end = lastIn(f.body)
@@ -15999,7 +16216,7 @@ extend Checker {
       ast.fail(
         f.pos,
         what ++ ast.showType(sig.ret) ++ ', found ' ++ ast.showType(found) ++
-          asFloat(lastIn(f.body), sig.ret, found),
+          .asFloat(lastIn(f.body), sig.ret, found),
       )
     }
 
@@ -16366,7 +16583,6 @@ let builtinArity(m:Bytes):I64 {
   }
 }
 
-// `isGlobal`: `f` is the initializer of a top-level variable.
 // Checks the body of the function `name` if `checkMore` left it for later.
 export let checkLater(var info:Info, name:Bytes) {
   if var f = info.unchecked[name] {
@@ -16379,8 +16595,11 @@ export let checkLater(var info:Info, name:Bytes) {
   }
 }
 
+// `isGlobal`: `f` is the initializer of a top-level variable.
 let checkFn(f:ast.FnDecl, info:Info, isGlobal:Bool) {
   let sig = ast.sure(info.fns[f.name])
+  let silent = !isGlobal && !present(f.ret) && f.short != 'main' &&
+    !ast.setsName(f.short) && !f.maker
   selfType = f.selfTy
   var checker = Checker {
     info: info,
@@ -16388,6 +16607,7 @@ let checkFn(f:ast.FnDecl, info:Info, isGlobal:Bool) {
     sig: sig,
     mod: f.mod,
     rets: [sig.ret],
+    silent: [if silent { .some(f.body) } else { nil }],
     scopes: [Scope { level: 0 }],
     loops: [[]],
   }

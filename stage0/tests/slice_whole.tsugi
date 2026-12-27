@@ -1,0 +1,14 @@
+// `xs[...]` is all of `xs`, as `xs[0...]` is.
+let main() {
+  let xs = [1, 2, 3]
+  say('0: ', xs[...], ' ', xs[ ... ], ' ', xs[...].reversed())
+  var ys = xs
+  ys[...] = [4]
+  say('1: ', xs, ' ', ys)
+  ys[...] = []
+  say('2: ', ys, ' ', ys[...])
+  say('3: ', Text('abc')[...], ' ', 'abc'[...])
+  var links = [xs, xs]
+  links[0][...] = [9, 9]
+  say('4: ', links)
+}

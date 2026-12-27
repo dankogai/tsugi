@@ -472,6 +472,10 @@ let main() {
 
 - `return` works the same in a function, in a `get`, in a function of a type
   and in a closure.
+- Either way a function says what it gives after its parameters, the `:Text` of
+  `grade`. One that does not gives nothing. `return x * 2` in it, or `x * 2` at
+  its end, is an error that says what to write; what a call at its end gives is
+  let go.
 - It leaves the function, not the block that it is in. So where an `if` or a
   `match` gives a value to a `let`, a branch ends in the value alone:
   `let n = if ok { 1 } else { 2 }`.

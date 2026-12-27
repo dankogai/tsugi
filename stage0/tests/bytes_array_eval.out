@@ -19,6 +19,6 @@ F64(c.map { Byte($0.u8 - 48) }) => ok(123.0)
 y
 y
 for x in a { if x == 'y' { say('y') } } => ok(())
-(Bytes.name, c.toText()) => ok(('Bytes', "abc"))
+(Bytes.name, c.toText()) => ok(("Bytes", "abc"))
 c.escaped() ++ b => ok('abcabc')
 Bytes: bxydabcbxydabc

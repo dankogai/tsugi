@@ -332,11 +332,11 @@ variables, functions, fields, choices and modules are lower case.
 
 ## The name of a type
 
-`Type.name` is the name of a type as `Bytes`, and inside a generic
+`Type.name` is the name of a type as a `Text`, and inside a generic
 function `T.name` is the name of what `T` is there.
 
 ```typescript
-let describe<T>(x:T):Text { "a " ++ T.name.toText() }
+let describe<T>(x:T):Text { "a " ++ T.name }
 
 let main() {
   say("0: ", I64.name)

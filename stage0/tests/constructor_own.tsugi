@@ -64,7 +64,7 @@ extend Box<T> {
   }
 }
 typealias Small = Box<I8>
-let kind<T>(x:T):Bytes { T.name }
+let kind<T>(x:T):Text { T.name }
 say('10: ', kind(Box(one: 1)), ' ', kind(Box<I8>(one: 1)))
 say('11: ', kind(Small(one: 1)), ' ', Box(of: 'x', named: 12))
 let link = Box^(one: 7)

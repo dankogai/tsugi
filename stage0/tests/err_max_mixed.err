@@ -1,1 +1,1 @@
-err_max_mixed.tsugi:1:25: error: argument 2 of `max` must be Int64, found Float64
+err_max_mixed.tsugi:1:25: error: argument 2 of `max` must be Int64, found Float64; write `1.0`

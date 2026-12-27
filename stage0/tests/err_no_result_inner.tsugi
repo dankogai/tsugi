@@ -1,0 +1,4 @@
+let main() {
+  let twice(n:I64) { n * 2 }
+  twice(2)
+}

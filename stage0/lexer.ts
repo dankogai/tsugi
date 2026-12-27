@@ -288,6 +288,18 @@ export function lex(src: string, file?: string): Tok[] {
     }
   }
 
+  // Whether the `/` before `k`, where a value may begin, is the operator
+  // by itself, as in `ns.reduce(720, /)`, and begins no RegExp: a `)` is
+  // next, or else a `]`, a `,` or the end of the line, and no other `/` is
+  // on the line.
+  function divides(k: number): boolean {
+    while (src[k] === " " || src[k] === "\t" || src[k] === "\r") k++;
+    if (src[k] === ")") return true;
+    if (k < src.length && !"],\n".includes(src[k])) return false;
+    while (k < src.length && src[k] !== "\n" && src[k] !== "/") k++;
+    return src[k] !== "/";
+  }
+
   // Where the operator that begins at `k` ends: `k` if none does. It
   // stops before a `//`, which begins a comment.
   function operatorEnd(k: number): number {
@@ -338,8 +350,7 @@ export function lex(src: string, file?: string): Tok[] {
     }
     const pos: Pos = { line, col, file };
     const last = toks[toks.length - 1];
-    // `/)` begins none: it is the operator, in `ns.reduce(720, /)`.
-    if (c === "/" && opens(last) && src[i + 1] !== ")") {
+    if (c === "/" && opens(last) && !divides(i + 1)) {
       if (src[i + 1] === "*") fail(pos, NO_BLOCK_COMMENT);
       // `/source/switches`: a RegExp. It ends at a `/` that is neither
       // escaped nor in a class, on the same line, and the letters right

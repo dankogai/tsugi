@@ -1,7 +1,7 @@
 // A closure that is the value of a variable can call itself by the
 // variable's name; and `[(A):R]` is an array of functions.
 let twice(n:I64):I64 { n * 2 }
-let typeOf<T>(x:T):Bytes { T.name }
+let typeOf<T>(x:T):Text { T.name }
 
 // At the top of a file too, a `let` or a `var`.
 let fact = { n in if n < 2 { 1 } else { n * fact(n - 1) } }

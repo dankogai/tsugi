@@ -37,7 +37,7 @@ let main() {
 | ------------ | ------- | ---------------------------------------------- |
 | `Any(x)`     | `Any`   | holds `x`, a value of any type, with its type  |
 | `a as T`     | `T?`    | what `a` holds, if it is a `T`; or else `nil`  |
-| `a.typeName` | `Bytes` | the name of its type, as `T.name` gives it     |
+| `a.typeName` | `Text`  | the name of its type, as `T.name` gives it     |
 | `a.toText()` | `Text`  | what `a` holds, as `say` writes it             |
 
 - Nothing becomes an `Any` by itself: `Any(x)` is always written, as

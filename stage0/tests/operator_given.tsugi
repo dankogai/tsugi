@@ -1,0 +1,25 @@
+// An operator alone after a `=` is its function too; and a `/` before a
+// space, or with no other on its line, is no regular expression.
+let add:(I64, I64):I64 = +
+
+struct Rule { .join:(I64, I64):I64 = * }
+
+let go(a:I64, by:(I64, I64):I64 = +):I64 { by(a, 2) }
+
+let main() {
+  let mod:(I64, I64):I64 = %; let half:(F64, F64):F64 = /
+  var join = add
+  join = -
+  say('0: ', add(1, 2), ' ', mod(7, 4), ' ', half(3.0, 4.0), ' ', join(9, 1))
+  say('1: ', go(3), ' ', go(3, by: *), ' ', Rule().join(6, 7))
+  say('2: ', [2, 3].reduce(720, / ), ' ', [2, 3].reduce(720, /))
+  let r = [2, 3].reduce(
+    720,
+    /
+  )
+  say('3: ', r)
+  let ways = ['div': /, 'add': +]
+  say('4: ', ways['div']!(8, 2), ' ', ways['add']!(8, 2))
+  // These are regular expressions still.
+  say('5: ', / /, ' ', /,/, ' ', / ]/)
+}

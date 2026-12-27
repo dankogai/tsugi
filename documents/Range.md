@@ -378,7 +378,7 @@ let main() {
   as any whose end comes before its start.
 - With [one end](#one-end) a slice takes the rest: `xs[n...]` is from
   place `n` through the last, and `xs[..<n]` and `xs[...n]` begin at the
-  first.
+  first. `xs[...]` is all of `xs`.
 - `xs[m..<n] = ys` puts the elements of `ys` in the place of those, however
   many there are of each: see [Array.md](Array.md#in-the-middle).
 - A [`Text`](Text.md#places-and-slices) is sliced too, by places

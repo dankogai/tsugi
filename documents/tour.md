@@ -1040,8 +1040,8 @@ let main() {
 `typealias` makes no new type: a `Path` is a `[Point]`, and that is its
 name. An alias may have type parameters of its own:
 `typealias Try<T> = Result<T, Text>` makes `Try<I64>` another name for
-`Result<I64, Text>`. `Type.name` is the name of a type as `Bytes`; inside a generic
-function, `T.name` is the name of whatever `T` is.
+`Result<I64, Text>`. `Type.name` is the name of a type as a `Text`; inside a
+generic function, `T.name` is the name of whatever `T` is.
 
 ## Constructors
 

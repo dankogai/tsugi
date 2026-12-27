@@ -1,0 +1,5 @@
+0: Point 5 true
+1: [Point] (Int64, Bool)
+2: Point! ["Point", "Int64"]
+3: Point?
+4: 5 POINT

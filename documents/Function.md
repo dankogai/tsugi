@@ -17,7 +17,7 @@ let main() {
   say("3: ", typeOf(add))
 }
 
-let typeOf<T>(x:T):Text { T.name.toText() }
+let typeOf<T>(x:T):Text { T.name }
 ```
 
 ```text
@@ -204,7 +204,8 @@ let main() {
 ## An operator as a function
 
 An operator alone, where an argument goes, is the function of its two values:
-`+` is `{ $0 + $1 }`. So it is between other brackets and commas.
+`+` is `{ $0 + $1 }`. So it is between other brackets and commas, and after a
+`=`.
 
 ```typescript
 let main() {
@@ -216,6 +217,8 @@ let main() {
   say("3: ", ops["-"]!(5, 3))
   let either:(Bool, Bool):Bool = (||)
   say("4: ", either(false, true))
+  let add:(I64, I64):I64 = +
+  say("5: ", add(1, 2))
 }
 ```
 
@@ -225,6 +228,7 @@ let main() {
 2: ab
 3: 2
 4: true
+5: 3
 ```
 
 - It may be any operator between two values, one of
@@ -232,6 +236,8 @@ let main() {
 - Elsewhere it is in parentheses, `(||)` above. The types come from where it is
   wanted, as those of `{ $0 || $1 }` do.
 - An operator before or after a value is written as a closure: `{ -$0 }`.
+- Floats begin with a float: `[1.5, 2.5].reduce(0.0, +)`. With `0` it is an
+  error that says so, for `0` is an `I64`.
 
 ## `$0`, `$1`, and `$`
 
@@ -330,7 +336,7 @@ let main() {
   say("4: ", typeOf(steps))
 }
 
-let typeOf<T>(x:T):Text { T.name.toText() }
+let typeOf<T>(x:T):Text { T.name }
 ```
 
 ```text

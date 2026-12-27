@@ -271,7 +271,7 @@
       "patterns": [
         {
           "contentName": "string.regexp.tsugi",
-          "begin": "(?<![\\p{L}\\p{M}\\p{N}_])(fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await)(?![\\p{L}\\p{M}\\p{N}_])\\s*(/)(?!/)(?=(?:[^/\\\\\\[\\n]|\\\\.|\\[\\^?\\]?(?:[^\\]\\\\\\n]|\\\\.)*\\])+/)",
+          "begin": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])\\s*(/)(?!/)(?=(?:[^/\\\\\\[\\n]|\\\\.|\\[\\^?\\]?(?:[^\\]\\\\\\n]|\\\\.)*\\])+/)",
           "beginCaptures": {
             "1": {
               "patterns": [
@@ -392,7 +392,7 @@
       "patterns": [
         {
           "name": "meta.definition.precedencegroup.tsugi",
-          "begin": "^\\s*(precedencegroup)\\s+([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*)\\s*(\\{)",
+          "begin": "^\\s*(precedencegroup)\\s+([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)\\s*(\\{)",
           "beginCaptures": {
             "1": {
               "name": "storage.type.precedencegroup.tsugi"
@@ -415,7 +415,7 @@
               "include": "#comment"
             },
             {
-              "match": "(?<![\\p{L}\\p{M}\\p{N}_])(higherThan|lowerThan|associativity|assignment)\\s*(:)",
+              "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(higherThan|lowerThan|associativity|assignment)\\s*(:)",
               "captures": {
                 "1": {
                   "name": "keyword.other.precedencegroup.tsugi"
@@ -427,11 +427,11 @@
             },
             {
               "name": "constant.language.tsugi",
-              "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:left|right|none|true|false)(?![\\p{L}\\p{M}\\p{N}_])"
+              "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:left|right|none|true|false)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
             },
             {
               "name": "entity.name.type.precedencegroup.tsugi",
-              "match": "[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*"
+              "match": "[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*"
             },
             {
               "name": "punctuation.separator.comma.tsugi",
@@ -441,7 +441,7 @@
         },
         {
           "name": "meta.definition.operator.tsugi",
-          "match": "^\\s*(infix|prefix|postfix)\\s+(operator)\\s+([/=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f]+)(?:\\s*(:)\\s*([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*))?",
+          "match": "^\\s*(infix|prefix|postfix)\\s+(operator)\\s+([/=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f]+)(?:\\s*(:)\\s*([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*))?",
           "captures": {
             "1": {
               "name": "storage.modifier.fixity.tsugi"
@@ -466,7 +466,7 @@
       "patterns": [
         {
           "name": "meta.definition.property.tsugi",
-          "match": "(?:^|(?<=[{};]))\\s*(?:(export)\\s+)?(get|set)[ \\t]+(?:((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)(?:(\\.)|(::))|(\\.)|(::))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?:\\s*(=)\\s*((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\s*:))?",
+          "match": "(?:^|(?<=[{};]))\\s*(?:(export)\\s+)?(get|set)[ \\t]+(?:((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)(?:(\\.)|(::))|(\\.)|(::))((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?:\\s*(=)\\s*((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?=\\s*:))?",
           "captures": {
             "1": {
               "name": "keyword.control.export.tsugi"
@@ -520,7 +520,7 @@
     "labels": {
       "patterns": [
         {
-          "match": "^\\s*((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)\\s*(:)(?=\\s*(?:for|while)(?![\\p{L}\\p{M}\\p{N}_]))",
+          "match": "^\\s*((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)\\s*(:)(?=\\s*(?:for|while)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))",
           "captures": {
             "1": {
               "name": "entity.name.label.tsugi"
@@ -531,7 +531,7 @@
           }
         },
         {
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(break|continue)[ \\t]+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(break|continue)[ \\t]+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)",
           "captures": {
             "1": {
               "name": "keyword.control.flow.tsugi"
@@ -547,7 +547,7 @@
       "patterns": [
         {
           "name": "meta.import.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(use|import)\\s+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?:\\s+(from)(?![\\p{L}\\p{M}\\p{N}_]))?",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(use|import)\\s+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?:\\s+(from)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))?",
           "captures": {
             "1": {
               "name": "keyword.control.import.tsugi"
@@ -562,7 +562,7 @@
         },
         {
           "name": "meta.import.tsugi",
-          "begin": "(?<![\\p{L}\\p{M}\\p{N}_])(use|import)\\s*(\\{)",
+          "begin": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(use|import)\\s*(\\{)",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.import.tsugi"
@@ -571,7 +571,7 @@
               "name": "punctuation.section.braces.begin.tsugi"
             }
           },
-          "end": "(\\})(?:\\s*(from)(?![\\p{L}\\p{M}\\p{N}_]))?",
+          "end": "(\\})(?:\\s*(from)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))?",
           "endCaptures": {
             "1": {
               "name": "punctuation.section.braces.end.tsugi"
@@ -586,7 +586,7 @@
             },
             {
               "name": "keyword.control.import.tsugi",
-              "match": "(?<![\\p{L}\\p{M}\\p{N}_])as(?![\\p{L}\\p{M}\\p{N}_])"
+              "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])as(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
             },
             {
               "include": "#types"
@@ -602,7 +602,7 @@
         },
         {
           "name": "meta.definition.type.tsugi",
-          "begin": "(?<![\\p{L}\\p{M}\\p{N}_])(?:(recursive)\\s+)?(union|enum)\\s+([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*)(?:(<)((?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*)(>))?",
+          "begin": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:(recursive)\\s+)?(union|enum)\\s+([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?:(<)((?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*)(>))?",
           "beginCaptures": {
             "1": {
               "name": "storage.modifier.recursive.tsugi"
@@ -647,7 +647,7 @@
               },
               "patterns": [
                 {
-                  "match": "(\\.)((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+                  "match": "(\\.)((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)",
                   "captures": {
                     "1": {
                       "name": "punctuation.accessor.tsugi"
@@ -669,7 +669,7 @@
         },
         {
           "name": "meta.definition.type.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(struct|trait|typealias)\\s+([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*)(?:(<)((?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*)(>))?",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(struct|trait|typealias)\\s+([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?:(<)((?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*)(>))?",
           "captures": {
             "1": {
               "name": "storage.type.$1.tsugi"
@@ -693,7 +693,7 @@
           }
         },
         {
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(if)\\s+(?:(let)\\s+((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\s*=(?!=))|(var)\\s+((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\s*=(?!=))|(let|var)(?![\\p{L}\\p{M}\\p{N}_]))",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(if)\\s+(?:(let)\\s+((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?=\\s*=(?!=))|(var)\\s+((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?=\\s*=(?!=))|(let|var)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))",
           "captures": {
             "1": {
               "name": "keyword.control.conditional.tsugi"
@@ -716,7 +716,7 @@
           }
         },
         {
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(for)\\s+(?:(var)\\s+((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)|((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*))(?=\\s+in(?![\\p{L}\\p{M}\\p{N}_]))",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(for)\\s+(?:(var)\\s+((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)|((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*))(?=\\s+in(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))",
           "captures": {
             "1": {
               "name": "keyword.control.loop.tsugi"
@@ -734,7 +734,7 @@
         },
         {
           "name": "meta.definition.function.operator.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(let|var)\\s+((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)?(::)(\\()(infix|prefix|postfix)\\s+([/=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f]+)(\\))",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(let|var)\\s+((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)?(::)(\\()(infix|prefix|postfix)\\s+([/=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f]+)(\\))",
           "captures": {
             "1": {
               "name": "storage.type.tsugi"
@@ -765,7 +765,7 @@
         },
         {
           "name": "meta.definition.function.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(let|var)\\s+(?:((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)(?:(\\.)|(::))|(\\.)|(::))?((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?:(<)((?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*)(>))?(?=\\()",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(let|var)\\s+(?:((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)(?:(\\.)|(::))|(\\.)|(::))?((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?:(<)((?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*)(>))?(?=\\()",
           "captures": {
             "1": {
               "name": "storage.type.tsugi"
@@ -809,7 +809,7 @@
         },
         {
           "name": "meta.definition.property.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(let|var)\\s+(?:((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)(?:(\\.)|(::))|(\\.)|(::))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(let|var)\\s+(?:((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)(?:(\\.)|(::))|(\\.)|(::))((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)",
           "captures": {
             "1": {
               "name": "storage.type.tsugi"
@@ -840,7 +840,7 @@
         },
         {
           "name": "meta.definition.variable.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(let)\\s+(?!_(?![\\p{L}\\p{M}\\p{N}_]))(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(let)\\s+(?!_(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)",
           "captures": {
             "1": {
               "name": "storage.type.tsugi"
@@ -852,7 +852,7 @@
         },
         {
           "name": "meta.definition.variable.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(var)\\s+(?!_(?![\\p{L}\\p{M}\\p{N}_]))(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(var)\\s+(?!_(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)",
           "captures": {
             "1": {
               "name": "storage.type.tsugi"
@@ -887,7 +887,7 @@
     "closure-parameters": {
       "patterns": [
         {
-          "match": "(?<=\\{)\\s*((?:(?:let|var)\\s+)?(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*(?:\\s*,\\s*(?:(?:let|var)\\s+)?(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)*)(?=\\s+in(?![\\p{L}\\p{M}\\p{N}_]))",
+          "match": "(?<=\\{)\\s*((?:(?:let|var)\\s+)?(?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*(?:\\s*,\\s*(?:(?:let|var)\\s+)?(?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)*)(?=\\s+in(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))",
           "captures": {
             "1": {
               "patterns": [
@@ -899,7 +899,7 @@
           }
         },
         {
-          "match": "(?<=\\{)\\s*(\\()\\s*((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*(?:\\s*,\\s*(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)*\\s*,?)\\s*(\\))(?=\\s*in(?![\\p{L}\\p{M}\\p{N}_]))",
+          "match": "(?<=\\{)\\s*(\\()\\s*((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*(?:\\s*,\\s*(?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)*\\s*,?)\\s*(\\))(?=\\s*in(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))",
           "captures": {
             "1": {
               "name": "punctuation.section.parens.begin.tsugi"
@@ -922,11 +922,11 @@
       "patterns": [
         {
           "name": "storage.type.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:let|var)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:let|var)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "variable.parameter.tsugi",
-          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*"
+          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*"
         },
         {
           "name": "punctuation.separator.comma.tsugi",
@@ -935,7 +935,7 @@
       ]
     },
     "argument-label": {
-      "match": "(?:^|(?<=[(,{]))\\s*(?:(let|var)\\s+)?((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)\\s*(:)(?!:)",
+      "match": "(?:^|(?<=[(,{]))\\s*(?:(let|var)\\s+)?((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)\\s*(:)(?!:)",
       "captures": {
         "1": {
           "name": "storage.type.tsugi"
@@ -952,10 +952,10 @@
       "patterns": [
         {
           "name": "constant.numeric.float.hexadecimal.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])0[xX](?:[0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*(?:\\.(?:[0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*)?)?|\\.[0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*)[pP][+-]?[0-9]+(?:_+[0-9]+)*(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])0[xX](?:[0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*(?:\\.(?:[0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*)?)?|\\.[0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*)[pP][+-]?[0-9]+(?:_+[0-9]+)*(?![\\p{L}_\\x{10000}-\\x{EFFFD}\\p{N}])"
         },
         {
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(0[xX][0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*)(n)(?![\\p{L}\\p{N}_])",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(0[xX][0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*)(n)(?![\\p{L}_\\x{10000}-\\x{EFFFD}\\p{N}])",
           "captures": {
             "0": {
               "name": "constant.numeric.bigint.hexadecimal.tsugi"
@@ -967,10 +967,10 @@
         },
         {
           "name": "constant.numeric.integer.hexadecimal.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])0[xX][0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])0[xX][0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*(?![\\p{L}_\\x{10000}-\\x{EFFFD}\\p{N}])"
         },
         {
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(0[oO][0-7]+(?:_+[0-7]+)*)(n)(?![\\p{L}\\p{N}_])",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(0[oO][0-7]+(?:_+[0-7]+)*)(n)(?![\\p{L}_\\x{10000}-\\x{EFFFD}\\p{N}])",
           "captures": {
             "0": {
               "name": "constant.numeric.bigint.octal.tsugi"
@@ -982,10 +982,10 @@
         },
         {
           "name": "constant.numeric.integer.octal.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])0[oO][0-7]+(?:_+[0-7]+)*(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])0[oO][0-7]+(?:_+[0-7]+)*(?![\\p{L}_\\x{10000}-\\x{EFFFD}\\p{N}])"
         },
         {
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(0[bB][01]+(?:_+[01]+)*)(n)(?![\\p{L}\\p{N}_])",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(0[bB][01]+(?:_+[01]+)*)(n)(?![\\p{L}_\\x{10000}-\\x{EFFFD}\\p{N}])",
           "captures": {
             "0": {
               "name": "constant.numeric.bigint.binary.tsugi"
@@ -997,14 +997,14 @@
         },
         {
           "name": "constant.numeric.integer.binary.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])0[bB][01]+(?:_+[01]+)*(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])0[bB][01]+(?:_+[01]+)*(?![\\p{L}_\\x{10000}-\\x{EFFFD}\\p{N}])"
         },
         {
           "name": "constant.numeric.float.decimal.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:[0-9]+(?:_+[0-9]+)*\\.[0-9]+(?:_+[0-9]+)*(?:[eE][+-]?[0-9]+(?:_+[0-9]+)*)?|[0-9]+(?:_+[0-9]+)*[eE][+-]?[0-9]+(?:_+[0-9]+)*)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:[0-9]+(?:_+[0-9]+)*\\.[0-9]+(?:_+[0-9]+)*(?:[eE][+-]?[0-9]+(?:_+[0-9]+)*)?|[0-9]+(?:_+[0-9]+)*[eE][+-]?[0-9]+(?:_+[0-9]+)*)(?![\\p{L}_\\x{10000}-\\x{EFFFD}\\p{N}])"
         },
         {
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])([0-9]+(?:_+[0-9]+)*)(n)(?![\\p{L}\\p{N}_])",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])([0-9]+(?:_+[0-9]+)*)(n)(?![\\p{L}_\\x{10000}-\\x{EFFFD}\\p{N}])",
           "captures": {
             "0": {
               "name": "constant.numeric.bigint.decimal.tsugi"
@@ -1016,14 +1016,14 @@
         },
         {
           "name": "constant.numeric.integer.decimal.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])[0-9]+(?:_+[0-9]+)*(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])[0-9]+(?:_+[0-9]+)*(?![\\p{L}_\\x{10000}-\\x{EFFFD}\\p{N}])"
         }
       ]
     },
     "members": {
       "patterns": [
         {
-          "match": "(\\.)(nil)(?![\\p{L}\\p{M}\\p{N}_])",
+          "match": "(\\.)(nil)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])",
           "captures": {
             "1": {
               "name": "punctuation.accessor.tsugi"
@@ -1035,7 +1035,7 @@
         },
         {
           "name": "meta.function-call.tsugi",
-          "match": "(\\.)((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\()",
+          "match": "(\\.)((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?=\\()",
           "captures": {
             "1": {
               "name": "punctuation.accessor.tsugi"
@@ -1046,7 +1046,7 @@
           }
         },
         {
-          "match": "(\\.)((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "match": "(\\.)((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)",
           "captures": {
             "1": {
               "name": "punctuation.accessor.tsugi"
@@ -1069,7 +1069,7 @@
         },
         {
           "name": "meta.function-call.tsugi",
-          "match": "(::)((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\()",
+          "match": "(::)((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?=\\()",
           "captures": {
             "1": {
               "name": "punctuation.accessor.double-colon.tsugi"
@@ -1080,7 +1080,7 @@
           }
         },
         {
-          "match": "(::)((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "match": "(::)((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)",
           "captures": {
             "1": {
               "name": "punctuation.accessor.double-colon.tsugi"
@@ -1091,7 +1091,7 @@
           }
         },
         {
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(\\.)(?=[\\p{Lu}\\p{Lt}])",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(\\.)(?=[\\p{Lu}\\p{Lt}])",
           "captures": {
             "1": {
               "name": "entity.name.namespace.tsugi"
@@ -1107,63 +1107,63 @@
       "patterns": [
         {
           "name": "keyword.control.conditional.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:if|else|match)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:if|else|match)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "keyword.control.loop.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:for|while|in)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:for|while|in)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "keyword.control.flow.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:return|break|continue)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:return|break|continue)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "keyword.control.try.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])try(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])try(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "keyword.control.async.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:async|await)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:async|await)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "keyword.control.import.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:use|import)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:use|import)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "keyword.control.export.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])export(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])export(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "storage.type.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:let|var)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:let|var)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "storage.type.$1.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(struct|union|enum|trait|typealias|extend)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(struct|union|enum|trait|typealias|extend)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "storage.modifier.recursive.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])recursive(?=\\s+(?:struct|union|typealias)(?![\\p{L}\\p{M}\\p{N}_]))"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])recursive(?=\\s+(?:struct|union|typealias)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))"
         },
         {
           "name": "keyword.operator.cast.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])as(?=[ \\t]+(?:[\\p{Lu}\\p{Lt}]|\\[|\\())"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])as(?=[ \\t]+(?:[\\p{Lu}\\p{Lt}]|\\[|\\())"
         },
         {
           "name": "keyword.other.reserved.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:fn|type)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:fn|type)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "constant.language.boolean.$1.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(true|false)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(true|false)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "constant.language.nil.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])nil(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])nil(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "variable.language.self.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])self(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])self(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         }
       ]
     },
@@ -1183,11 +1183,11 @@
       "patterns": [
         {
           "name": "entity.name.namespace.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])STD(?=::)"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])STD(?=::)"
         },
         {
           "name": "meta.type.generic.tsugi",
-          "begin": "([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*)(<)(?![=<])",
+          "begin": "([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(<)(?![=<])",
           "beginCaptures": {
             "1": {
               "patterns": [
@@ -1221,15 +1221,15 @@
       "patterns": [
         {
           "name": "support.type.self.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])Self(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])Self(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "support.type.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|I8|I16|I32|I64|U8|U16|U32|U64|Float32|Float64|F32|F64|VI8x16|VI16x8|VI32x4|VI64x2|VF32x4|VF64x2|BigInt|Byte|Bytes|Bool|Nil|Unit|Text|String|Grapheme|Array|Dict|Dictionary|Map|Hash|Option|Link|Result|Set|Range|Stride|Iterator|Lazy|Any|Complex|GaussianInt|Date|Duration|JSON|SION|RegExp|Match|Random|Response|Promise|ArithmeticError|JSONError|SIONError|FileError|FetchError|FloatingPointClassification|NormalForm|Equatable|Comparable|Hashable|Textable|Printable|Sequence|Joinable|Matchable|Strideable|Elapsing|Numeric|Arithmetic|Integer|BinaryInteger|SignedInteger|UnsignedInteger|FixedWidthInteger|FloatingPoint|ElementaryFunctions)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?:Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|I8|I16|I32|I64|U8|U16|U32|U64|Float32|Float64|F32|F64|VI8x16|VI16x8|VI32x4|VI64x2|VF32x4|VF64x2|BigInt|Byte|Bytes|Bool|Nil|Unit|Text|String|Grapheme|Array|Dict|Dictionary|Map|Hash|Option|Link|Result|Set|Range|Stride|Iterator|Lazy|Any|Complex|GaussianInt|Date|Duration|JSON|SION|RegExp|Match|Random|Response|Promise|ArithmeticError|JSONError|SIONError|FileError|FetchError|FloatingPointClassification|NormalForm|Equatable|Comparable|Hashable|Textable|Printable|Sequence|Joinable|Matchable|Strideable|Elapsing|Numeric|Arithmetic|Integer|BinaryInteger|SignedInteger|UnsignedInteger|FixedWidthInteger|FloatingPoint|ElementaryFunctions)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "entity.name.type.tsugi",
-          "match": "[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*"
+          "match": "[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*"
         }
       ]
     },
@@ -1239,7 +1239,7 @@
           "include": "#types"
         },
         {
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(\\.)(?=[\\p{Lu}\\p{Lt}])",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(\\.)(?=[\\p{Lu}\\p{Lt}])",
           "captures": {
             "1": {
               "name": "entity.name.namespace.tsugi"
@@ -1251,11 +1251,11 @@
         },
         {
           "name": "variable.parameter.tsugi",
-          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*(?=\\s*:(?!:))"
+          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*(?=\\s*:(?!:))"
         },
         {
           "name": "variable.other.readwrite.tsugi",
-          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*"
+          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*"
         },
         {
           "name": "punctuation.accessor.double-colon.tsugi",
@@ -1299,15 +1299,15 @@
       "patterns": [
         {
           "name": "support.function.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?<!\\.)(?:say|print|warn|eprint|input|readLine|args|readFile|writeFile|makeDirectory|exit|die|array|bytes|sequence|eval|typenameOf)(?=\\()"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?<!\\.)(?:say|print|warn|eprint|input|readLine|args|readFile|writeFile|makeDirectory|exit|die|array|bytes|sequence|eval|typenameOf)(?=\\()"
         },
         {
           "name": "support.function.math.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?<!\\.)(?:sin|cos|tan|asin|acos|atan2|atan|sinh|cosh|tanh|asinh|acosh|atanh|expm1|exp|log1p|log2|log10|log|pow|sqrt|cbrt|hypot|abs|sign|ceil|floor|trunc|round|min|max|random|conj|proj)(?=\\()"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(?<!\\.)(?:sin|cos|tan|asin|acos|atan2|atan|sinh|cosh|tanh|asinh|acosh|atanh|expm1|exp|log1p|log2|log10|log|pow|sqrt|cbrt|hypot|abs|sign|ceil|floor|trunc|round|min|max|random|conj|proj)(?=\\()"
         },
         {
           "name": "meta.function-call.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\()",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?=\\()",
           "captures": {
             "1": {
               "name": "entity.name.function.tsugi"
@@ -1320,11 +1320,11 @@
       "patterns": [
         {
           "name": "variable.language.wildcard.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])_(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])_(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])"
         },
         {
           "name": "variable.other.readwrite.tsugi",
-          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*"
+          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*"
         }
       ]
     },
@@ -1348,7 +1348,7 @@
         },
         {
           "name": "keyword.operator.spread.tsugi",
-          "match": "(?:^\\s*(?!.*=>)|(?<=,|,\\s|[\\p{L}\\p{M}\\p{N}_)\\]>]\\()|(?<=\\[)(?<![\\p{L}\\p{M}\\p{N}_)\\]?!]\\[))\\.\\.\\.(?=[\\p{L}\\p{N}_$\\[({'\"\\-]|\\.\\p{L})"
+          "match": "(?:^\\s*(?!.*=>)|(?<=,|,\\s|[\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD})\\]>]\\()|(?<=\\[)(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD})\\]?!]\\[))\\.\\.\\.(?=[\\p{L}_\\x{10000}-\\x{EFFFD}\\p{N}$\\[({'\"\\-]|\\.[\\p{L}_\\x{10000}-\\x{EFFFD}])"
         },
         {
           "match": "\\.\\.(?:(?!//)[./=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f])*",

@@ -51,7 +51,7 @@ extend Box<T> {
   let ::from(xs:[T]):Self? { xs.count == 2 ? Self(xs[0], xs[1]) : nil }
 }
 typealias Small = Box<I8>
-let kind<T>(x:T):Bytes { T.name }
+let kind<T>(x:T):Text { T.name }
 let ys:[U8] = [1, 2]
 let wanted:Box<I16>? = Box([1, 2])
 say('11: ', kind(Box<I8>(many: [1, 2])), ' ', kind(Box<I8>(one: 1)))

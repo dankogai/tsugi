@@ -4765,7 +4765,7 @@ struct Any {
 
 extend Any {
   // The name of the type of what it holds, as `Type.name` gives it.
-  get .typeName:Bytes { ._name }
+  get .typeName:Text { textOf(._name) }
 }
 
 // Writes what it holds, as `say` would write that, or between quotes in a
@@ -6248,12 +6248,22 @@ let zipArrays<T, U>(xs:[T], ys:[U]):[(T, U)] {
 }
 
 // `xs.flatMap(f)` where `f` makes arrays, which are walked by counting too;
-// and where it makes optionals, of which those that are `nil` are left out.
+// where it makes ranges, which count; and where it makes optionals, of which
+// those that are `nil` are left out.
 let flatMapArrays<T, U>(xs:[T], f:(T):[U]):[U] {
   var out:[U] = []
   for x in xs {
     let ys = f(x)
     for y in ys { out.push(y) }
+  }
+  out
+}
+let flatMapRanges<T, I:Strideable>(xs:[T], f:(T):Range<I>):[I] {
+  var out:[I] = []
+  for x in xs {
+    let r = f(x)
+    let first = r.lowerBound
+    for i in 0 ..< r.count { out.push(first.advanced(by: i)) }
   }
   out
 }

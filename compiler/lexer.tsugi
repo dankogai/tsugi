@@ -283,6 +283,20 @@ extend Lexer {
     false
   }
 
+  // Whether the `/` that is next, where a value may begin, is the operator
+  // by itself, as in `ns.reduce(720, /)`, and begins no RegExp: a `)` is
+  // next, or else a `]`, a `,` or the end of the line, and no other `/` is
+  // on the line.
+  let .divides():Bool {
+    var k = .i + 1
+    while .at(k) == 32 || .at(k) == 9 || .at(k) == 13 { k += 1 }
+    if .at(k) == 41 { return true }
+    let ends = .at(k) == 93 || .at(k) == 44 || .at(k) == newline
+    if k < .src.count && !ends { return false }
+    while k < .src.count && .at(k) != newline && .at(k) != 47 { k += 1 }
+    .at(k) != 47
+  }
+
   // `/source/switches`: a RegExp. It ends at a `/` that is neither
   // escaped nor in a class, on the same line, and the letters right after
   // it are its switches. Its text is the switches, `/` and the source.
@@ -953,8 +967,7 @@ extend Lexer {
         while isDigit(.at(j)) { j += 1 }
         .push(.intLit, .src.sliced(.i, j), pos)
         .advance(j - .i)
-      } else if c == 47 && .opens() && .at(.i + 1) != 41 {
-        // `/)` begins none: it is the operator, in `ns.reduce(720, /)`.
+      } else if c == 47 && .opens() && !.divides() {
         .regexp(pos)
       } else if isDigit(c) {
         .number(pos)

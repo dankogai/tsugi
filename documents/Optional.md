@@ -482,7 +482,7 @@ let main() {
 ```
 
 ```text
-0: (some(7), nil, 'Int64?')
+0: (some(7), nil, "Int64?")
 1: (some("a"), some("b"), nil)
 2: (some(5), nil, some("two"), nil)
 3: some(1)

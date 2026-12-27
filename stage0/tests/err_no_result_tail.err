@@ -1,0 +1,1 @@
+err_no_result_tail.tsugi:2:14: error: this value is not used; to return it, write `:Int64` after the parameters

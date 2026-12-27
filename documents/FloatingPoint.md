@@ -503,7 +503,8 @@ has; and for none lost at all [`rational`](../modules/rational.md), whose
 ## Floats and integers do not mix
 
 ```ts
-say(1 + 2.0)   // error: operand of `+` must be Int64, found Float64
+say(1 + 2.0)   // error: operand of `+` must be Int64, found Float64;
+               // write `1.0`
 ```
 
 Nothing converts a number behind your back. Convert explicitly, by writing

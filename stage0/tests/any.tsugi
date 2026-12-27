@@ -8,7 +8,7 @@ let describe(a:Any):Bytes {
   if let n = a as I64 { return 'an integer ' ++ n.toText().bytes }
   if let s = a as Bytes { return 'bytes ' ++ s }
   if let p = a as Point { return 'a point at ' ++ p.x.toText().bytes }
-  'something else: ' ++ a.typeName
+  'something else: ' ++ a.typeName.bytes
 }
 
 let boxed<T>(x:T):Any { Any(x) }

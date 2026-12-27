@@ -434,7 +434,7 @@ the square of their size.
 ### By a JavaScript engine
 
 A JavaScript engine has a `BigInt` of its own, in native code, and it is
-several times faster than tsugi's: [benchmark](../benchmark/README.md)
+several times faster than tsugi's: [benchmark](../benchmark/bigint.md)
 has the numbers. A program built with `--js` uses it:
 
 ```sh

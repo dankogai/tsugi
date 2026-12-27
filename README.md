@@ -181,7 +181,7 @@ lists](modules/linkedlist.md).
 | [documents](documents/README.md) | the tour, the reference and a page for each type |
 | [examples](examples/)    | whole programs                                         |
 | [modules](modules/README.md) | modules to `use`: `CSV`, `SemanticVersion`, `Rational`, `BigFloat` and primes |
-| [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own, vectors against numbers one at a time, and general tasks against C, Swift, Go, Rust, JavaScript, Python, Ruby and Perl |
+| [benchmark](benchmark/README.md) | `BigInt` against the integers of JavaScript, Python and Ruby, vectors against numbers one at a time, and general tasks against C, Swift, Go, Rust, JavaScript, Python, Ruby and Perl |
 | `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu, on eight machines, for each push and pull request that changes `bootstrap/tsugi.wasm`, `bootstrap/test.sh`, `bin/tsugi` or `modules/`, and `stage0.yml` stage0's tests, on eight machines, for each that changes `stage0/`, `compiler/core/` or the JavaScript in `host/`; `documents.yml` runs `documents/check.mjs` for each that changes a page or what builds its examples; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
 
 ## Past and future

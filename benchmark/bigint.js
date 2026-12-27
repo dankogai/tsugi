@@ -39,6 +39,9 @@ function powmod(base, exponent, m) {
 }
 
 export function work(name, n) {
+  // 50 of the largest, and of smaller ones as many as make as many bits.
+  const products = Math.trunc(5_000_000 / n);
+  const quotients = Math.trunc(2_500_000 / n);
   if (name === "factorial") return factorial(n) % modulus;
   if (name === "fibonacci") return fibonacci(n) % modulus;
   if (name === "power") return 3n ** BigInt(n) % modulus;
@@ -46,13 +49,13 @@ export function work(name, n) {
     const a = made(n, 3);
     const b = made(n, 7);
     let sum = 0n;
-    for (let i = 0; i < 50; i++) sum += (a + BigInt(i)) * b % modulus;
+    for (let i = 0; i < products; i++) sum += (a + BigInt(i)) * b % modulus;
     return sum % modulus;
   }
   if (name === "square") {
     const a = made(n, 3);
     let sum = 0n;
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < products; i++) {
       const x = a + BigInt(i);
       sum += x * x % modulus;
     }
@@ -62,7 +65,7 @@ export function work(name, n) {
     const a = made(2 * n, 3);
     const b = made(n, 7);
     let sum = 0n;
-    for (let i = 0; i < 50; i++) sum += (a + BigInt(i)) / b % modulus;
+    for (let i = 0; i < quotients; i++) sum += (a + BigInt(i)) / b % modulus;
     return sum % modulus;
   }
   if (name === "modpow") {

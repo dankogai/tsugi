@@ -1,4 +1,4 @@
-// The work that benchmark/run.ts times, with tsugi's BigInt:
+// The work that benchmark/bigint.ts times, with tsugi's BigInt:
 //
 //   bigint.wasm NAME N
 //
@@ -34,29 +34,31 @@ let work(name:Bytes, n:I64):BigInt {
   if name == 'fibonacci' { return fibonacci(n) % modulus }
   if name == 'power' { return 3n ** BigInt(n) % modulus }
   if name == 'multiply' {
-    // 50 products of two numbers of n bits.
+    // Products of two numbers of n bits, as many as make 5 * 10^6 bits:
+    // 50 of 100000 bits, 2500 of 2000.
     let a = made(n, 3)
     let b = made(n, 7)
     var sum = 0n
-    for i in 0 ..< 50 { sum += (a + BigInt(i)) * b % modulus }
+    for i in 0 ..< 5_000_000 / n { sum += (a + BigInt(i)) * b % modulus }
     return sum % modulus
   }
   if name == 'square' {
-    // 50 squares of a number of n bits.
+    // Squares of a number of n bits, as many.
     let a = made(n, 3)
     var sum = 0n
-    for i in 0 ..< 50 {
+    for i in 0 ..< 5_000_000 / n {
       let x = a + BigInt(i)
       sum += x * x % modulus
     }
     return sum % modulus
   }
   if name == 'divide' {
-    // 50 quotients of a number of 2n bits by one of n bits.
+    // Quotients of a number of 2n bits by one of n bits, as many as make
+    // 2.5 * 10^6 bits: 50 of 50000 bits, 1250 of 2000.
     let a = made(2 * n, 3)
     let b = made(n, 7)
     var sum = 0n
-    for i in 0 ..< 50 { sum += (a + BigInt(i)) / b % modulus }
+    for i in 0 ..< 2_500_000 / n { sum += (a + BigInt(i)) / b % modulus }
     return sum % modulus
   }
   if name == 'modpow' {
@@ -69,10 +71,11 @@ let work(name:Bytes, n:I64):BigInt {
     return sum % modulus
   }
   if name == 'text' {
-    // A number of n bits as decimal text, 5 times.
+    // A number of n bits as decimal text, 5 times: how many digits, and
+    // so without the `n` that the text ends in.
     let a = made(n, 3)
     var count = 0
-    for i in 0 ..< 5 { count += (a + BigInt(i)).toText().bytes.count }
+    for i in 0 ..< 5 { count += (a + BigInt(i)).toText().bytes.count - 1 }
     return BigInt(count)
   }
   if name == 'parse' {
@@ -107,5 +110,5 @@ let work(name:Bytes, n:I64):BigInt {
 let main() {
   let given = args()
   if given.count < 2 { return }
-  say(work(given[0], I64::parse(given[1]) ?? 0))
+  say(I64(work(given[0], I64::parse(given[1]) ?? 0)))
 }

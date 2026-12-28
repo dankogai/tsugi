@@ -3148,3 +3148,7 @@ command, but not an `async` one; a field may have a default, but not an empty
 map if its key was a type parameter; `if let` takes any pattern, but a tuple in
 an optional had to be written `.some((a, b))`, though a bare name had
 not. The one thing that was missing outright was `F64::parse`.
+
+"Release 0.7.6", said Dan. A tuple in an optional is taken apart where it is
+found, a text is read as a float or is `nil`, and an error says more of what to
+write.

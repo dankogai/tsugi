@@ -5,7 +5,7 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## Unreleased
+## 0.7.6, 2026-12-28
 
 ### Added
 
@@ -14,7 +14,9 @@ that a program has to be changed too; this file will say how.
   `.some((a, b))` may be written as before. See
   [Optional.md](documents/Optional.md#taking-apart-what-is-in-it).
 - `F64::parse(s)` and `F32::parse(s)`, the float that all of `s` is, or `nil`.
-  See [FloatingPoint.md](documents/FloatingPoint.md#or-nil-f64parsetext).
+  See [FloatingPoint.md](documents/FloatingPoint.md#or-nil-f64parsetext). A
+  program that declares a `parse` of its own on `F64` or `F32` has to delete it
+  or give it another name.
 
 ### Changed
 

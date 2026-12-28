@@ -169,6 +169,10 @@ export const PREFIX_METHODS: Record<string, string> = {
 // `Bytes` literal holds as the text that its bytes are.
 function shownTok(t: Tok): string {
   if (t.k === "eof") return "end of file";
+  if (t.k === "regexp") {
+    const cut = t.text.indexOf("/");
+    return "`" + t.text.slice(cut) + "/" + t.text.slice(0, cut) + "`";
+  }
   if (t.k !== "str") return "`" + (t.raw ?? t.text) + "`";
   const bytes = Uint8Array.from(t.text, (c) => c.charCodeAt(0));
   return "`" + (new TextDecoder().decode(bytes) || "''") + "`";
@@ -627,6 +631,8 @@ export function parse(
   // and brackets there are no statements and line ends mean nothing:
   // `quiet` counts how many of those we are inside, within the nearest block.
   let quiet = 0;
+  // How many times `[:]` has been read.
+  let empties = 0;
   // `bare`: we are in the condition of an `if` or `while`, the value a
   // `match` or `for` goes over, where a `{` begins the body and not a
   // closure handed to a call. Parentheses, brackets and braces end that.
@@ -673,22 +679,28 @@ export function parse(
       while (!at("op", close)) {
         items.push(item());
         if (accept(",")) continue;
-        const next = toks[i];
-        if (
-          !at("op", close) && next.k !== "eof" &&
-          next.pos.line > toks[i - 1].pos.line
-        ) {
-          fail(
-            next.pos,
-            "expected `,` or `" + close + "`, found " + describe(next) +
-              ": a comma goes between two, on lines of their own too",
-          );
-        }
+        noComma(close);
         break;
       }
     });
     op(close);
     return items;
+  }
+
+  // After an item of a list that no comma follows: fails if another one is
+  // on the next line, where `close` could be.
+  function noComma(close: string) {
+    const next = toks[i];
+    if (
+      !at("op", close) && next.k !== "eof" &&
+      next.pos.line > toks[i - 1].pos.line
+    ) {
+      fail(
+        next.pos,
+        "expected `,` or `" + close + "`, found " + describe(next) +
+          ": a comma goes between two, on lines of their own too",
+      );
+    }
   }
 
   // Where the type that starts at token `j` ends, or -1 if none starts
@@ -2543,6 +2555,7 @@ export function parse(
   ): string | undefined {
     if (!at("op", "=")) return undefined;
     const pos = toks[i++].pos;
+    const before = empties;
     const value = expr();
     const short = owner + "%default." + field;
     program.fns.push({
@@ -2554,6 +2567,7 @@ export function parse(
       params: [],
       ret: ty,
       body: { k: "block", pos, stmts: [], tail: value },
+      empties: empties > before,
     });
     return qualify(modName, short);
   }
@@ -2941,6 +2955,8 @@ export function parse(
           ),
           mut: kw.text === "var",
         });
+        // A `;` may end it too.
+        accept(";");
         continue;
       }
       if (at("kw", "let") || at("kw", "var")) {
@@ -3219,8 +3235,10 @@ export function parse(
   }
   // One of them. In `let pattern = value` a bare name stands for
   // `.some(name)`, as in Swift, and so does a bare `_`, which asks only
-  // whether a value is there; and `let x` alone is `let x = x`. With `var`
-  // for `let`, each name the pattern binds is a `var`.
+  // whether a value is there; and `let x` alone is `let x = x`. A tuple or
+  // a struct taken apart is `.some(...)` of it where an optional is asked,
+  // which the checker knows. With `var` for `let`, each name the pattern
+  // binds is a `var`.
   function condition(): Asked {
     const comma = toks[i - 1].pos;
     if (toks[i - 1].text === "," && at("op", "{")) {
@@ -3235,6 +3253,9 @@ export function parse(
       return { comma, pat: some(pat), e: { k: "var", pos, name: pat.name } };
     }
     op("=");
+    for (const p of pat.k === "or" ? pat.args : [pat]) {
+      if (p.k === "tuple" || p.k === "record") p.asked = true;
+    }
     const whole = pat.k === "bind" || pat.k === "wild" ? some(pat) : pat;
     return { comma, pat: whole, e: plain() };
   }
@@ -4133,6 +4154,7 @@ export function parse(
       op("[");
       if (accept(":")) {
         op("]");
+        empties++;
         return { k: "map", pos, entries: [] };
       }
       const items: { e: Expr; colon: boolean; value?: Expr }[] = [];
@@ -4145,7 +4167,9 @@ export function parse(
             fail(e.pos, "what is spread into a map has no value: `...m`");
           }
           items.push({ e, colon, value: set ? undefined : expr() });
-          if (!accept(",")) break;
+          if (accept(",")) continue;
+          noComma("]");
+          break;
         }
       });
       op("]");

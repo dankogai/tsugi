@@ -909,6 +909,8 @@ struct Parser {
   // The operators of the modules this one uses, and its own.
   .table:Table = Table(),
   .quiet:I64 = 0,
+  // How many times `[:]` has been read.
+  .empties:I64 = 0,
   // The `let` whose value begins at the token `valueAt`: a closure that is
   // there may have what `taker` allows, and `given` is the first of it, with
   // what `onlyLet` says of it.
@@ -1331,21 +1333,27 @@ extend Parser {
     while !.isOp(close) {
       items.push(item())
       if .accept(',') { continue }
-      let next = .tok()
-      if !.isOp(close) && next.kind != .eof &&
-        next.pos.line > .peek(-1).pos.line {
-        ast.fail(
-          next.pos,
-          'expected `,` or `' ++ close ++ '`, found ' ++ .describe(next) ++
-            ': a comma goes between two, on lines of their own too',
-        )
-      }
+      .noComma(close)
       break
     }
     .quiet -= 1
     .bare = outer
     .op(close)
     items
+  }
+
+  // After an item of a list that no comma follows: fails if another one is
+  // on the next line, where `close` could be.
+  let .noComma(close:Bytes) {
+    let next = .tok()
+    if !.isOp(close) && next.kind != .eof &&
+      next.pos.line > .peek(-1).pos.line {
+      ast.fail(
+        next.pos,
+        'expected `,` or `' ++ close ++ '`, found ' ++ .describe(next) ++
+          ': a comma goes between two, on lines of their own too',
+      )
+    }
   }
 
   let .opAt(j:I64, text:Bytes):Bool {
@@ -3075,10 +3083,11 @@ extend Parser {
   ):Bytes? {
     if !.isOp('=') { return nil }
     let pos = .next().pos
+    let before = .empties
     let value = .expr()
     let short = owner ++ '%default.' ++ field
     let full = ast.qualify(.modName, short)
-    .program.fns.push(ast.fnDecl(
+    var made = ast.fnDecl(
       name: full,
       short: short,
       mod: .mod,
@@ -3088,7 +3097,9 @@ extend Parser {
       ret: .some(ty),
       body: expression(pos, .blockExpr(stmts: [], tail: .some(value))),
       takesSelf: false,
-    ))
+    )
+    made.empties = .empties > before
+    .program.fns.push(made)
     .some(full)
   }
 
@@ -3661,6 +3672,8 @@ extend Parser {
         stmts ++= .hidden
         .hidden = outer
         stmts.push(ast.stmt(pos: kw.pos, node: node))
+        // A `;` may end it too.
+        .accept(';')
         continue
       }
       if .isKw('let') || .isKw('var') {
@@ -4844,6 +4857,7 @@ extend Parser {
     .op('[')
     if .accept(':') {
       .op(']')
+      .empties += 1
       return expression(pos, .mapExpr(entries: []))
     }
     // Each with whether a `:` follows it, and the value after that.
@@ -4871,7 +4885,9 @@ extend Parser {
         isMap = true
         values.push(.some(.expr()))
       }
-      if !.accept(',') { break }
+      if .accept(',') { continue }
+      .noComma(']')
+      break
     }
     .bare = outer
     .quiet -= 1
@@ -4954,8 +4970,10 @@ extend Parser {
   }
   // One of them. In `let pattern = value` a bare name stands for
   // `.some(name)`, as in Swift, and so does a bare `_`, which asks only
-  // whether a value is there; and `let x` alone is `let x = x`. With `var`
-  // for `let`, each name the pattern binds is a `var`.
+  // whether a value is there; and `let x` alone is `let x = x`. A tuple or
+  // a struct taken apart is `.some(...)` of it where an optional is asked,
+  // which the checker knows. With `var` for `let`, each name the pattern
+  // binds is a `var`.
   var .condition():Asked {
     let comma = .peek(-1).pos
     if .peek(-1).text == ',' && .isOp('{') {
@@ -4974,7 +4992,7 @@ extend Parser {
         p = some(p)
       }
       .wildPat => { p = some(p) }
-      _ => {}
+      _ => { fitsValue(var p) }
     }
     .op('=')
     Asked(comma, p, .plain())
@@ -5479,6 +5497,25 @@ let varPattern(var p:ast.Pattern) {
     .orPat(args) => { for var a in args { varPattern(var a) } }
     .recordPat(args: args) => { for var a in args { varPattern(var a) } }
     .ctorPat(args: args) => { for var a in args { varPattern(var a) } }
+    _ => {}
+  }
+}
+
+// Says of the pattern of an `if let`, or of each of several, that it fits the
+// value of an optional too, if it takes a tuple or a struct apart.
+let fitsValue(var p:ast.Pattern) {
+  match p.node {
+    .tuplePat(args) => { p.node = .tuplePat(args: args, asked: true) }
+    .recordPat(name, mod, args, labels) => {
+      p.node = .recordPat(
+        name: name,
+        mod: mod,
+        args: args,
+        labels: labels,
+        asked: true,
+      )
+    }
+    .orPat(args) => { for var a in args { fitsValue(var a) } }
     _ => {}
   }
 }

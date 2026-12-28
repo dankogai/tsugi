@@ -1,0 +1,1 @@
+err_choice_of_type.tsugi:3:15: error: `Level` has no choice `.usual`; it is `Level::usual`

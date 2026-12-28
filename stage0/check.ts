@@ -386,7 +386,8 @@ const FROM_CODE_POINTS = "core.Text::fromCodePoints";
 // The traits whose first argument is what an array of the type holds.
 const ARRAY_LIKE = ["core.Sequence", "core.Collection"];
 // The functions that read an integer of a type.
-const PARSES = /^(U?Int(8|16|32|64)|core\.(BigInt|Integer))::parse(Radix)?$/;
+const PARSES =
+  /^(U?Int(8|16|32|64)|Float(32|64)|core\.(BigInt|Integer))::parse(Radix)?$/;
 // A value of any type with its type: `Any(x)`.
 const ANY = "core.Any";
 const LINK = "core.Link";
@@ -2945,6 +2946,55 @@ export function check(program: Program): Info {
     }
     selfType = undefined;
   }
+  // The type parameters in `t`, the type of a field, that have to be
+  // Hashable for its default value: those in the keys of a map or a set, if
+  // `own` says that `[:]` is written there, and those that the defaults of
+  // a struct or a union in it ask that of. `[:]` is all there is to write of
+  // such a type, so that nothing else asks it.
+  function keyed(t: Type, own: boolean, seen: string[]): Set<string> {
+    const out = new Set<string>();
+    const all = (t: Type) => {
+      if (t.k === "param") out.add(t.name);
+      else if (t.k === "array") all(t.elem);
+      else if (t.k === "adt") t.args.forEach(all);
+    };
+    const visit = (t: Type) => {
+      if (t.k === "array") return visit(t.elem);
+      if (t.k !== "adt") return;
+      t.args.forEach(visit);
+      if (t.name === "core.Dict" || t.name === "core.Set") {
+        if (own) all(t.args[0]);
+        return;
+      }
+      if (seen.includes(t.name)) return;
+      seen.push(t.name);
+      const adt = info.adts.get(t.name)!;
+      const made: [Type, string | undefined][] = [
+        ...(adt.fields ?? []).map((
+          f,
+        ): [Type, string | undefined] => [f.ty, f.default]),
+        ...adt.ctors.flatMap((c) =>
+          c.fields.map((
+            f,
+            n,
+          ): [Type, string | undefined] => [f, c.defaults?.[n]])
+        ),
+      ];
+      for (const [ty, name] of made) {
+        if (name === undefined) continue;
+        const asks = keyed(ty, emptied.has(name), seen);
+        adt.params.forEach((p, n) => {
+          if (asks.has(p)) all(t.args[n]);
+        });
+      }
+      seen.pop();
+    };
+    visit(t);
+    return out;
+  }
+  const emptied = new Set(
+    program.fns.filter((f) => f.empties).map((f) => f.name),
+  );
   for (const f of program.fns) {
     if (BUILTIN_FNS.includes(f.short)) {
       fail(f.pos, "`" + f.short + "` is a built-in function");
@@ -2956,6 +3006,16 @@ export function check(program: Program): Info {
       fail(f.params[0].pos, "only a function in an extension can take `self`");
     }
     selfType = f.selfTy = defaultsIn.get(f.name);
+    if (selfType !== undefined && f.tparams.length > 0) {
+      const of = typeParams(f.tparams, info, f.mod);
+      const keys = keyed(resolveType(info, f.mod, of, f.ret!), f.empties!, []);
+      f.tparams = f.tparams.map((p) => ({
+        ...p,
+        bounds: keys.has(p.name)
+          ? [{ name: "Hashable", mod: "STD", pos: f.pos, args: [] }]
+          : p.bounds,
+      }));
+    }
     const tparams = typeParams(f.tparams, info, f.mod);
     info.fns.set(f.name, {
       tparams,
@@ -4186,8 +4246,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // Makes fresh type arguments for a use of `f`, noting what its bounds
   // demand of them.
-  function instantiate(f: FnSig, pos: Pos): Type[] {
-    const targs = f.tparams.map(fresh);
+  function instantiate(
+    f: FnSig,
+    pos: Pos,
+    targs = f.tparams.map(fresh),
+  ): Type[] {
     const env = bind(f.tparams, targs);
     for (let i = 0; i < targs.length; i++) {
       f.bounds[i].forEach((trait, j) => {
@@ -4267,8 +4330,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       if (i >= 0 && have !== undefined) return agree(have);
       fail(
         pos,
-        "`" + t.name + "` is not known to implement `" + shown +
-          "`; declare it `" + t.name + ":" + shown + "`",
+        "`" + t.name + "` is not known to implement `" + shown + "`; " +
+          (f.empties === undefined
+            ? "declare it `" + t.name + ":" + shown + "`"
+            : "a constructor can give the field its value, in an extension " +
+              "that declares it `" + t.name + ":" + shown + "`"),
       );
     }
     const head = typeHead(t);
@@ -4289,7 +4355,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : trait === "core.Joinable" &&
                 implOf(info, "core.Textable", head) !== undefined
             ? ": `.map { $0.toText() }` makes Texts, which can be joined"
-            : "");
+            : because(trait, t));
       fail(
         pos,
         "`" + showType(t) + "` " + lacks +
@@ -4305,6 +4371,47 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         entail(b, impl.boundArgs[i][j].map((a) => subst(a, env)), arg, pos);
       });
     }
+  }
+  // Whether `t` is not of `trait`, or something that it holds is not. Of a
+  // type parameter that is not asked.
+  function lacking(trait: string, t: Type): boolean {
+    const u = opened(t);
+    if (u.k === "param" || u.k === "meta") return false;
+    const impl = implOf(info, trait, typeHead(u));
+    if (impl === undefined) return true;
+    const env = implEnv(impl, u);
+    return impl.tparams.some((p, i) =>
+      impl.bounds[i].some((b) => lacking(b, env.get(p)!))
+    );
+  }
+  // Which field of the struct `t`, or choice of the union, is why it is not
+  // of `trait`, one that a type is of if all it holds is.
+  function because(trait: string, t: Type): string {
+    const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
+    if (adt === undefined || t.k !== "adt" || t.name.startsWith("core.")) {
+      return "";
+    }
+    if (
+      !["core.Equatable", "core.Hashable", "core.Textable"].includes(trait)
+    ) return "";
+    const env = bind(adt.params, t.args);
+    const held: [string, Type][] = [
+      ...(adt.fields ?? []).map((
+        f,
+      ): [string, Type] => ["its field `" + f.name + "`", f.ty]),
+      ...adt.ctors.flatMap((c) =>
+        c.fields.map((
+          f,
+        ): [string, Type] => ["what its choice `." + c.short + "` holds", f])
+      ),
+    ];
+    for (const [what, ty] of held) {
+      const u = subst(ty, env);
+      if (!lacking(trait, u)) continue;
+      return ": " + what + " is of the type `" + showType(u) +
+        "`, which does not";
+    }
+    return "";
   }
   // What `entail` is asking of a self-named alias.
   const entailing: string[] = [];
@@ -4412,6 +4519,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const u = opened(t);
     if (u.k === "fn" && u.params.length === 0 && would(opened(u.ret))) {
       return "; it is a function: `()` calls it";
+    }
+    if (isNamed(u, LINK) && u.k === "adt" && would(opened(u.args[0]))) {
+      return "; it is a link: `x^` is what it leads to";
     }
     return depth(u) > 0 && would(stripped(u))
       ? "; it may be `nil`: `?? x` says what to take then, and `!` that it " +
@@ -7500,6 +7610,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Its type parameters are those of the type the field belongs to.
   function defaultCall(name: string, targs: Type[], pos: Pos): Expr {
     const f = info.fns.get(name)!;
+    instantiate(f, pos, targs);
     const ty = subst(f.ret, bind(f.tparams, targs));
     return {
       k: "call",
@@ -7875,7 +7986,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         : undefined;
       expect(es[i], want[i], role, "", beside);
       gathered = undefined;
-      if (i >= skip) gives(info, es[i]);
+      // An `async` function may end in a command, as any other may.
+      if (i >= skip && what !== "`asyncReturn`") gives(info, es[i]);
       // What this argument is may say what the next one takes.
       improve();
     }
@@ -8627,6 +8739,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return adt?.ctors.find((c) => c.short === short);
   }
 
+  // Fails as `t`, if it is known, has no choice `name`, and says what is
+  // meant if it has something like it.
+  function noChoice(t: Type, name: string, pos: Pos) {
+    if (t.k === "meta" || t.k === "param") return;
+    const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
+    const head = typeHead(t);
+    const full = head === undefined ? undefined : fnOf(info, head, name);
+    const shown = showType(t).replace(/<.*/, "");
+    fail(
+      pos,
+      "`" + shown + "` has no choice `." + name + "`" +
+        (info.globals.has(head + "::" + name) ||
+            full !== undefined && !info.fns.get(full)!.self
+          ? "; it is `" + shown + "::" + name + "`"
+          : near(name, adt?.ctors.map((c) => c.short) ?? [])
+            .replace("`", "`.")),
+    );
+  }
+
   // The union that is written as `e`, with new type arguments if it has
   // parameters and none are given: the `Option` of `Option.some(1)`.
   function unionWritten(e: Expr): Type | undefined {
@@ -8676,6 +8807,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (target.dot) {
       if (choiceOf(hint, name) !== undefined) of = opened(hint!);
       else if (lookup("self") === undefined) {
+        if (hint !== undefined && !target.below) {
+          noChoice(stripped(hint), name, target.pos);
+        }
         fail(
           target.pos,
           "cannot tell which type `." + name + "` is of here: " +
@@ -8694,17 +8828,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     } else if (name !== "name") {
       of = unionWritten(target.e);
       if (of !== undefined && choiceOf(of, name) === undefined) {
-        fail(
-          target.namePos,
-          "`" + showType(of).replace(/<.*/, "") + "` has no choice `." + name +
-            "`" +
-            near(
-              name,
-              of.k === "adt"
-                ? info.adts.get(of.name)!.ctors.map((c) => c.short)
-                : [],
-            ),
-        );
+        noChoice(of, name, target.namePos);
       }
     }
     if (of === undefined) return;
@@ -12516,7 +12640,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (base.k === "vec") {
             fail(target.namePos, "a lane of a vector cannot be assigned to");
           }
-          const t = field(base, target.name, target.namePos);
+          const t = field(
+            base,
+            target.name,
+            target.namePos,
+            unready(base, (u) => hasMember(u, target.name)),
+          );
           if (base.k !== "adt") {
             fail(target.namePos, "`" + target.name + "` cannot be assigned to");
           }
@@ -12543,6 +12672,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     seen: Set<string>,
     again?: Map<string, Binding>,
   ) {
+    if ((p.k === "tuple" || p.k === "record") && p.asked) {
+      // `if let (a, b) = x` of an optional is `if let .some((a, b)) = x`.
+      delete p.asked;
+      const t = opened(ty);
+      if (t.k === "adt" && t.name === "core.Option") {
+        const pos = p.pos;
+        const inner = { ...p };
+        for (const key of Object.keys(p)) {
+          delete (p as Record<string, unknown>)[key];
+        }
+        Object.assign(
+          p,
+          { k: "ctor", pos, name: "some", args: [inner], std: true },
+        );
+      }
+    }
     switch (p.k) {
       case "wild":
         return;
@@ -12756,7 +12901,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             p.pos,
             t.k === "adt" && info.adts.get(t.name)?.fields === undefined &&
               !isTupleName(t.name)
-              ? "`" + showType(t) + "` has no choice `" + shown + "`"
+              ? "`" + showType(t) + "` has no choice `" + shown + "`" +
+                near(p.name, info.adts.get(t.name)!.ctors.map((c) => c.short))
+                  .replace("`", "`.")
               : "`" + shown + "` cannot match " + showType(t),
           );
         }

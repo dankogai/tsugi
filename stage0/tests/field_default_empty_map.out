@@ -1,0 +1,7 @@
+Table(rows: [3: true], limit: 3)
+Table(rows: [:], limit: 4)
+Table(rows: ['a': 1], limit: 3)
+Both(seen: Seen(all: [5:]), maybe: some([:])) true
+node(under: [:], n: 2)
+Trie(next: [98: Trie(next: [:], ends: true)], ends: false)
+0

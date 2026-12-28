@@ -3139,3 +3139,12 @@ documents without looking at each.
 
 "Release 0.7.5", said Dan. It has nothing new to write: a copy stays as it was
 when it was taken, and `eval` keeps what a closure changes.
+
+Asked what was left for 0.7.6, Claude wrote some 360 small programs of the kind
+that a newcomer might, and counted what went wrong. The two compilers never
+disagreed, but six things were not as they should be. "Fix all six", said Dan.
+Most were places where one rule had not met another: a function may end in a
+command, but not an `async` one; a field may have a default, but not an empty
+map if its key was a type parameter; `if let` takes any pattern, but a tuple in
+an optional had to be written `.some((a, b))`, though a bare name had
+not. The one thing that was missing outright was `F64::parse`.

@@ -1,0 +1,2 @@
+struct Table<K, V> { .rows:[K:V] = [:] }
+extend Table<K, V> { let ::empty():Self { Self() } }

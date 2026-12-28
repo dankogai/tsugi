@@ -1,0 +1,2 @@
+var xs = [1]
+async let f():I64 { xs.push(2) }

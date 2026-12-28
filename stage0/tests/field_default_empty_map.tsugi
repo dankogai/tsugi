@@ -1,0 +1,31 @@
+// A map or a set whose key is a type parameter may be empty by default: the
+// key has to be Hashable where the default is used.
+struct Table<K, V> { .rows:[K:V] = [:], .limit:I64 = 3 }
+extend Table<K:Hashable, V> {
+  var .put(k:K, v:V) { .rows[k] = v }
+}
+var table = Table<I64, Bool>()
+table.put(3, true)
+say(table)
+let other:Table<Bytes, I64> = Table(limit: 4)
+say(other)
+say(Table(rows: ['a': 1]))
+
+struct Seen<K> { .all:[K:] = [:] }
+struct Both<K> { .seen:Seen<K> = Seen(), .maybe:[K:]? = .some([:]) }
+var both = Both<I64>()
+both.seen.all.insert(5)
+say(both, ' ', both.seen.all.has(5))
+
+union Tree<K> { .leaf, .node(under:[K:I64] = [:], n:I64) }
+let tree:Tree<I64> = .node(n: 2)
+say(tree)
+recursive struct Trie<K> { .next:[K:Trie<K>] = [:], .ends:Bool = false }
+var trie = Trie<Byte>()
+trie.next[Byte(98)] = Trie(ends: true)
+say(trie)
+
+// A default without one asks nothing of the key.
+struct Lazy<K, V> { .rows:[K:V]? = nil, .n:I64 = 0 }
+struct Opaque { .f:():I64 }
+say(Lazy<Opaque, I64>().n)

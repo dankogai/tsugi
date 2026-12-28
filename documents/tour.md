@@ -1634,7 +1634,9 @@ let main() {
 
 `if let` takes any pattern, `if let .rect(w, h) = shape { ... }`; a bare
 name is short for `.some(name)`, and a bare `_` for `.some(_)`, which asks
-only whether a value is there. More conditions may follow, each after a comma,
+only whether a value is there. `if let (a, b) = pair` takes apart a tuple that
+is in an optional, and `if let Point(x: x) = found` a struct. More conditions may
+follow, each after a comma,
 and all have to hold: `if let a = ages["ann"], a > 30 { ... }`.
 
 A function of your own gives an optional the same way: it returns the value,

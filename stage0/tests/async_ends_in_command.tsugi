@@ -1,0 +1,27 @@
+// An `async` function and closure may end in a command, as any other may,
+// and give `()` then.
+var xs = [3, 1]
+async let add(n:I64) { xs.push(n) }
+async let early(n:I64) {
+  if n > 5 { return xs.push(n) }
+  xs.unshift(n)
+}
+await add(2)
+say(xs)
+await early(9)
+await early(0)
+say(xs)
+let sorting = async {
+  await add(1)
+  xs.sort()
+}
+await sorting()
+say(xs)
+struct Log { .lines:[I64] = [] }
+extend Log {
+  async let .size():I64 { .lines.count }
+}
+var log = Log()
+let write = async { (n:I64):() in log.lines.push(n) }
+await write(7)
+say(log, ' ', await log.size())

@@ -1,1 +1,1 @@
-err_trait_extension_bound_type.tsugi:10:18: error: `Opaque` does not implement `Textable`
+err_trait_extension_bound_type.tsugi:10:18: error: `Opaque` does not implement `Textable`: its field `f` is of the type `(Int64):Int64`, which does not

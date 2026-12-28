@@ -1,0 +1,3 @@
+enum Level { .low, .high }
+extend Level { let ::usual:Level = .low }
+let x = Level.usual

@@ -1,0 +1,3 @@
+struct Node { .v:I64 }
+var a = Link(Node(1))
+a.v = 2

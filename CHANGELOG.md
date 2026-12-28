@@ -5,6 +5,34 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- `if let (a, b) = found` and `if let Point(x: a) = found` take apart a tuple
+  or a struct that is in an optional, and so do `if var` and `while let`.
+  `.some((a, b))` may be written as before. See
+  [Optional.md](documents/Optional.md#taking-apart-what-is-in-it).
+- `F64::parse(s)` and `F32::parse(s)`, the float that all of `s` is, or `nil`.
+  See [FloatingPoint.md](documents/FloatingPoint.md#or-nil-f64parsetext).
+
+### Changed
+
+- More errors say what to write: a choice that is nearly one of the type wanted,
+  `let s:Shape = .circl(1)`; `Level.usual`, which is `Level::usual`; `a.v` of a
+  link, whose value is `a^`; and a missing comma in an array or a map of several
+  lines. "`S` does not implement `Textable`" says which field or choice is why.
+
+### Fixed
+
+- A struct or a union with a type parameter may have an empty map or set for a
+  default, `struct Table<K, V> { .rows:[K:V] = [:] }`. `K` has to be `Hashable`
+  where the default is used. It was an error at the declaration.
+- An `async` function or closure may end in a command, as any other may:
+  `async let add(n:I64) { xs.push(n) }`.
+- A `;` may follow a function declared inside another, as the reference says.
+- An error about a RegExp where a pattern is wanted shows all of it.
+
 ## 0.7.5, 2026-12-28
 
 ### Fixed

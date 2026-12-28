@@ -1,0 +1,1 @@
+err_field_default_key.tsugi:4:9: error: `Opaque` does not implement `Hashable`: its field `f` is of the type `():Int64`, which does not

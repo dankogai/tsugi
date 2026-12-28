@@ -1,0 +1,2 @@
+struct Row<T> { .n:T, .fs:[():I64] }
+say(Row(1, []) == Row(1, []))

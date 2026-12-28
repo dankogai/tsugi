@@ -340,7 +340,8 @@ Everything `Textable` has `x.toText()`, a [`Text`](Text.md), which is
 what `say(x)` writes; `x.toText().bytes` is its UTF-8, to join to Bytes.
 [`I64(text)`](Integers.md#to-and-from-other-types),
 [`F64(text)`](FloatingPoint.md#reading-f64text) and the like read numbers
-back, and [`Int64::parse`](Integers.md) one that may not be there.
+back, and [`Int64::parse`](Integers.md) and
+[`F64::parse`](FloatingPoint.md#or-nil-f64parsetext) one that may not be there.
 
 Bytes need not be UTF-8, so the text of Bytes is only for ASCII: `say`,
 `print`, `bs.toText()` and `Text(bs)` trap on a byte past `~`, 0x7e.

@@ -1,0 +1,7 @@
+// A `;` may end a function declared inside another, as it may a value.
+let main() {
+  let one():I64 { 1 }; let two():I64 { one() + 1 };
+  var three():I64 { 3 }; say(one(), two(), three())
+  let show(n:I64) { say(n) }; show(4)
+  let outer() { let inner() { say(5) }; inner() }; outer()
+}

@@ -1,0 +1,2 @@
+union Shape { .circle(I64), .dot }
+let s:Shape = .circl(1)

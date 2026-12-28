@@ -537,14 +537,15 @@ export type Pattern =
     byte?: boolean;
   }
   | { k: "bool"; pos: Pos; value: boolean }
-  // `(p, q)`: a tuple whose members fit the patterns
-  | { k: "tuple"; pos: Pos; args: Pattern[] }
+  // `(p, q)`: a tuple whose members fit the patterns. `asked` is for the
+  // whole pattern of an `if let`, which fits the value of an optional too.
+  | { k: "tuple"; pos: Pos; args: Pattern[]; asked?: boolean }
   // `p | q`: what fits any of the patterns, none of which is an `or`, and
   // each of which binds the same names.
   | { k: "or"; pos: Pos; args: Pattern[] }
   // `Point(p, q)` and `Point(x: p)`: a struct whose fields fit the patterns,
-  // `labels` and `mod` as below. The checker makes a `tuple` of it, with a
-  // pattern for every field, in the order declared.
+  // `labels` and `mod` as below, `asked` as above. The checker makes a
+  // `tuple` of it, with a pattern for every field, in the order declared.
   | {
     k: "record";
     pos: Pos;
@@ -552,6 +553,7 @@ export type Pattern =
     mod?: string;
     args: Pattern[];
     labels?: string[];
+    asked?: boolean;
   }
   // mod: the module written before the name, as in `shapes.Circle(r)`
   // ctor: the constructor's full name (set by the checker)
@@ -975,6 +977,8 @@ export type FnDecl = {
   // `short`: the value, or if that is a function, what it gives when it is
   // called (made by the checker).
   gives?: "value" | "call";
+  // What makes the default of a field, if a `[:]` is written in it.
+  empties?: boolean;
   // The first parameter is `self`.
   self?: boolean;
   // `get .name:T { ... }`: a property, read as `value.name`.

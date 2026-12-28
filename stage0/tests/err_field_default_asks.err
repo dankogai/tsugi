@@ -1,0 +1,1 @@
+err_field_default_asks.tsugi:3:35: error: `K` is not known to implement `Hashable`; a constructor can give the field its value, in an extension that declares it `K:Hashable`

@@ -125,6 +125,9 @@ let main() {
 ```
 
 - `if let bob` is short for `if let bob = bob`.
+- A tuple or a struct in an optional is
+  [taken apart](Optional.md#taking-apart-what-is-in-it) at once:
+  `if let (name, age) = found { ... }`.
 - Any [pattern](#patterns) may stand there: `if let .err(e) = r { ... }`. It is
   a `match` of one arm, with the `else` for all the others.
 - Often no `if` is needed: `ages["cy"] ?? 0` has a value for when there is none,

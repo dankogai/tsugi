@@ -479,7 +479,8 @@ let main() {
 - `say(x)` writes the fewest significant digits that read back as the
   same `Float32` with `F32(text)`, nine at most: `F32(0.1)` is `0.1`,
   though it is the `Float64` 0.100000001490116119384765625.
-- `F32(text)` reads as `F64(text)` does, and rounds once, to a `Float32`.
+- `F32(text)` reads as `F64(text)` does, and rounds once, to a `Float32`; and
+  so does `F32::parse(text)`, as `F64::parse(text)`.
 - `x.hex` is the hex float text of the number, the same as that of
   `F64(x)`. `x.toBits()` is its 32 bits as an integer from 0 to 2³² - 1.
 - `F32(sign: s, exponent: e, significand: m)`, `x.sign`, `x.exponent`
@@ -609,7 +610,8 @@ and `nan` included. They cannot be assigned to.
 
 A float has two written forms: decimal, which is what `print` and
 `x.toText()` give, and hexadecimal, which is what `x.hex` gives. Both are a
-[`Text`](Text.md); `F64(text)` reads either back.
+[`Text`](Text.md); `F64(text)` reads either back, and
+[`F64::parse(text)`](#or-nil-f64parsetext) says whether the text is one.
 
 ```typescript
 let main() {
@@ -834,3 +836,31 @@ survives the trip to text and back unchanged, through either form:
 `F64(x.toText())` and `F64(x.hex)` are `x`, and so it is with `F32` of a
 `Float32`. [Every number type](Integers.md#to-and-from-other-types) is made
 of its text so.
+
+### Or `nil`: `F64::parse(text)`
+
+`F64::parse(text)` is an `F64?`: the number that all of a `Text` or `Bytes` is,
+or `nil` if it is none. It is what to ask of text that somebody typed.
+
+```typescript
+let main() {
+  say("0: ", F64::parse("3.25"))
+  say("1: ", F64::parse("3.25 metres"), " ", F64::parse(" 3.25"))
+  say("2: ", F64::parse("metres") ?? 0.0)
+  say("3: ", F64::parse("1e400"), " ", F64::parse("nan"))
+  if let x = F32::parse("0x1.8p1") { say("4: ", x * 2.0) }
+}
+```
+
+```text
+0: some(3.25)
+1: nil nil
+2: 0.0
+3: some(inf) some(nan)
+4: 6.0
+```
+
+- It reads what `F64(text)` reads, but for the white space before it, and
+  nothing may follow: `"1e"`, `"1_000"` and `""` are `nil`.
+- `inf` and `nan` are numbers it reads, and one too large is `inf`. Where only a
+  finite one will do, ask that too: `if let x = F64::parse(s), x.isFinite`.

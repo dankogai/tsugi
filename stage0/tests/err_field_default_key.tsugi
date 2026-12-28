@@ -1,0 +1,4 @@
+// What the default asks of the key, a type has to be.
+struct Table<K, V> { .rows:[K:V] = [:] }
+struct Opaque { .f:():I64 }
+let t = Table<Opaque, I64>()

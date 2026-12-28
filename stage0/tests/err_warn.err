@@ -1,1 +1,1 @@
-err_warn.tsugi:2:19: error: `P` does not implement `Textable`
+err_warn.tsugi:2:19: error: `P` does not implement `Textable`: its field `f` is of the type `(Int64):Int64`, which does not

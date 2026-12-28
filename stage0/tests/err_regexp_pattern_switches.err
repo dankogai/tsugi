@@ -1,0 +1,1 @@
+err_regexp_pattern_switches.tsugi:1:32: error: expected a pattern, found `/^a+$/i`

@@ -41,7 +41,14 @@ export struct Tok {
 
 export extend Tok {
   // The token as a message quotes it.
-  get .written:Bytes { if .raw == '' { .text } else { .raw } }
+  get .written:Bytes {
+    if .kind == .regexpLit {
+      // The switches come first in its text, and a `/` after them.
+      let cut = .text.indexOf('/') ?? 0
+      return .text.sliced(cut, .text.count) ++ '/' ++ .text.sliced(0, cut)
+    }
+    if .raw == '' { .text } else { .raw }
+  }
 }
 
 let keywords = [

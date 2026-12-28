@@ -290,6 +290,28 @@ let main() {
 3: Pair<Text, Int64>
 ```
 
+An empty map or set may be the [default](#defaults) of a field whose key is a
+type parameter. The key has to be `Hashable` where the default is used, and
+where the field is changed:
+
+```typescript
+struct Table<K, V> { .rows:[K:V] = [:], .name:Text = "table" }
+
+extend Table<K:Hashable, V> {
+  var .put(k:K, v:V) { .rows[k] = v }
+}
+
+let main() {
+  var t = Table<Text, I64>()
+  t.put("one", 1)
+  say("0: ", t)
+}
+```
+
+```text
+0: Table(rows: ["one": 1], name: "table")
+```
+
 An extension of a generic struct may give it properties of the type,
 with their type written. Each is worked out when it is read, and the
 type's arguments may be written before `::` to say which one is meant.
@@ -337,7 +359,7 @@ let main() {
   say("1: ", place(Point(0, 3)))
   say("2: ", place(Point(1, 2)))
   let found:Point? = Point(4, 5)
-  if let .some(Point(x: x)) = found { say("3: ", x) }
+  if let Point(x: x) = found { say("3: ", x) }
 }
 ```
 
@@ -354,6 +376,9 @@ let main() {
 - Every field is a pattern of its own: a literal, a range, a choice, another
   struct. A bare name binds what is there, and `Point(x, y)` fits every
   `Point`.
+- After `if let` the struct may be in an
+  [optional](Optional.md#taking-apart-what-is-in-it), as `found` is. In a
+  `match` that is `.some(Point(x: x))`.
 - The arms must cover every value, as those for a
   [union](union.md#taking-one-apart) must. Without the last one above, the
   compiler asks for a catch-all arm.

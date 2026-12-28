@@ -1,0 +1,1 @@
+err_link_function.tsugi:2:3: error: `[Int64]^` has no function `push`; it is a link: `x^` is what it leads to

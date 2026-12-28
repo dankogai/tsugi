@@ -1,0 +1,23 @@
+1.5 some(1.5) some(1.5)
+-2 some(-2.0) some(-2.0)
+1e3 some(1000.0) some(1000.0)
+.5 some(0.5) some(0.5)
+5. some(5.0) some(5.0)
+0x1.8p+1 some(3.0) some(3.0)
+1e999 some(inf) some(inf)
+inf some(inf) some(inf)
+nan some(nan) some(nan)
+nil nil
+nil nil
+nil nil
+nil nil
+nil nil
+nil nil
+nil nil
+nil nil
+nil nil
+0.1 0.1
+7.0
+5.0
+[some(1.0), nil, some(2.5)]
+9.0

@@ -1,0 +1,1 @@
+err_link_field_assigned.tsugi:3:3: error: `Node^` has no field `v`; it is a link: `x^` is what it leads to

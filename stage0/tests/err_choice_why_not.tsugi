@@ -1,0 +1,2 @@
+union Job { .idle, .run(I64, ():I64) }
+say(Job.idle)

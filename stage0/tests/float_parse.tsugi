@@ -1,0 +1,14 @@
+// `F64::parse` and `F32::parse` read all of the text, or give nil.
+for s in ['1.5', '-2', '1e3', '.5', '5.', '0x1.8p+1', '1e999', 'inf', 'nan'] {
+  say(s, ' ', F64::parse(s), ' ', F32::parse(s))
+}
+for s in ['', ' 1', '1 ', '1x', '1_0', '1e', 'one', '-', '.'] {
+  say(F64::parse(s), ' ', F32::parse(s))
+}
+say(F64::parse('0.1')!, ' ', F32::parse('0.1')!)
+say(F64::parse('x') ?? 7.0)
+if let x = F64::parse('2.5') { say(x * 2.0) }
+let read = F64::parse
+say(['1', 'b', '2.5'].map { read($0) })
+extend FloatingPoint { let .squared():Self { self * self } }
+say(F64::parse('3')!.squared())

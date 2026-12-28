@@ -104,7 +104,7 @@ let main() {
   say("1: ", both(nil, .some(2)))
   say("2: ", both(nil, nil))
   let found:(I64, Text)? = .some((7, "seven"))
-  if let .some((n, name)) = found {
+  if let (n, name) = found {
     say("3: ", name ++ ": " ++ n.toText())
   }
 }
@@ -120,7 +120,9 @@ let main() {
 `(p, q)` is a pattern in `match` and `if let`. One made only of names and
 `_` fits every tuple. Without the arm `(nil, nil)` above, the compiler says
 so: `` `match` does not cover `(nil, nil)` ``. A tuple pattern has no names
-for its members.
+for its members. After `if let` it may be of a tuple in an
+[optional](Optional.md#taking-apart-what-is-in-it), as `found` is; in a `match`
+that is `.some((n, name))`.
 
 ## Comparing and printing
 

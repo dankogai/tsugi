@@ -1,0 +1,3 @@
+// The default asks something of `K` that a `[:]` written there would not.
+let none<K:Hashable>():[K:I64] { [:] }
+struct Table<K> { .rows:[K:I64] = none() }

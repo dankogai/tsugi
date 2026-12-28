@@ -1,0 +1,1 @@
+err_field_why_not_nested.tsugi:2:16: error: `Row<Int64>` does not implement `Equatable`: its field `fs` is of the type `[():Int64]`, which does not

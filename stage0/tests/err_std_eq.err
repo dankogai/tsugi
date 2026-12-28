@@ -1,1 +1,1 @@
-err_std_eq.tsugi:2:29: error: `P` does not implement `Equatable`
+err_std_eq.tsugi:2:29: error: `P` does not implement `Equatable`: its field `f` is of the type `(Int64):Int64`, which does not

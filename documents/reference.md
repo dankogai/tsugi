@@ -428,7 +428,9 @@ is empty, so it takes no default. No other field can be variadic.
 A field may have a default value. A literal that leaves the field out gets
 the value of `expr`, worked out anew each time, so a default such as `[]`
 is never shared. The expression can use what the top level of its file
-can: functions, types and top-level variables, but not other fields.
+can: functions, types and top-level variables, but not other fields. An empty
+map or set, `.m:[K:V] = [:]`, may be the default where `K` is a type parameter:
+where it is used, `K` has to be `Hashable`.
 
 ```ts
 Name(a, b)
@@ -1707,6 +1709,7 @@ are declared, however they are written.
 | `if c { a }`                           | no value; `a` must produce none                              |
 | `if let p = e { a } else { b }`        | `a` if `e` fits the pattern `p`, whose names `a` can use     |
 | `if let name = e { a }`                | the same with `.some(name)` for `p`: `e` is a `T?`            |
+| `if let (p, q) = e { a }` `if let Point(p, q) = e { a }` | the same with `.some(...)` around it, where `e` is an optional |
 | `if let _ = e { a }`                   | the same with `.some(_)` for `p`: `a` if `e` is not `nil`     |
 | `if var p = e { a }`                   | the same, with each name `p` binds a `var`                   |
 | `if let name { a }`                    | `if let name = name { a }`                                   |
@@ -2660,6 +2663,7 @@ here knows about UTF-8 or about upper and lower case.
 | `s.toText()` `Text(s)`  | `Text`         | `s`, which must be ASCII: a byte past `~`, 0x7e, traps      |
 | `Int64::parse(s)` `Int64::parse(s, radix: r)` | `I64?` | the integer that `s`, a `Text` or `Bytes`, is, in decimal or after `0x`, `0o` or `0b`, or in base `r`; a function of `Int64`, not `Bytes` |
 | `U8::parse(s)` and each other integer type | that type, optional | the same, and `nil` too if the integer does not fit the type |
+| `F64::parse(s)` `F32::parse(s)` | `F64?`, `F32?` | the float that all of `s` is, `inf` and `nan` too; `nil` if it is none; see [FloatingPoint.md](FloatingPoint.md#or-nil-f64parsetext) |
 | `n.bits`                | `Bits<Int64>`, or of the type of `n` | the bits of the integer `n` as a [sequence](#sequences) of `Bool`, the lowest first, with `count`; `n.bits[i]` is read, and set in a `var` `n`; a `BigInt` has it too; see [Integers.md](Integers.md#one-by-one) |
 | `b.flip()`              |         | turns the `Bool` `b` over where it is, a `var`, an element or a field: `n.bits[i].flip()` |
 | `n.toText(radix: r, sign: s, prefix: p)` | `Text`         | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
@@ -2698,7 +2702,8 @@ here knows about UTF-8 or about upper and lower case.
   then decimal digits, or `0x`, `0o` or `0b` and digits of that base.
   Anything else gives `nil`, including white space, an empty `s`, and a
   number outside `Int64`. This is stricter than `F64(s)`, which reads the
-  number at the start and ignores the rest. `I64(s)` reads what
+  number at the start and ignores the rest; `F64::parse(s)` is as strict.
+  `I64(s)` reads what
   `Int64::parse(s)` does and is the integer itself, and traps where that
   gives `nil`. `I8::parse`, `U8::parse` and the other integer types read
   the same, and give `nil` for a number outside the type.

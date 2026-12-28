@@ -1,0 +1,1 @@
+err_choice_why_not.tsugi:2:1: error: `Job` does not implement `Textable`: what its choice `.run` holds is of the type `():Int64`, which does not

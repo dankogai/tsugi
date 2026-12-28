@@ -1,0 +1,1 @@
+err_array_comma.tsugi:4:3: error: expected `,` or `]`, found `3`: a comma goes between two, on lines of their own too

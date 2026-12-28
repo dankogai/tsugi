@@ -57,6 +57,7 @@ let main() {
 | `e!.name = v` `e?.name = v` `e! = v` | [changes](#changing-what-is-in-it) what is in it, where it is |
 | `if let name = e { ... }`       | runs with `name` as the `x` of `.some(x)`              |
 | `if let .some(p) = e { ... } else { ... }` | the same with any pattern `p`, and an `else` |
+| `if let (a, b) = e { ... }`     | [takes apart](#taking-apart-what-is-in-it) the `x` of `.some(x)`, a tuple or a struct |
 | `if var name = e { ... }`       | the same, with `name` a `var`                          |
 | `if let _ = e { ... }`          | runs if `e` is a `.some`, whose `x` gets no name       |
 | `if let name { ... }`           | is `if let name = name { ... }`                        |
@@ -255,6 +256,43 @@ let main() {
 - Only what is worked out first can [`await`](Promise.md): `if let a = await
   f(), a > 0`, and not `if ok, let a = await f()`.
 
+## Taking apart what is in it
+
+A tuple in an optional is taken apart as one that is in none, and so is a
+struct: after `if let`, `if var` and `while let` the `.some( )` around the
+pattern goes without saying.
+
+```typescript
+struct Point { .x:I64, .y:I64 }
+
+let find(n:I64):(I64, Text)? { if n > 0 { (n, "found") } else { nil } }
+
+let main() {
+  if let (n, s) = find(7) { say("0: ", s, " ", n) }
+  if let (n, _) = find(0) { say(n) } else { say("1: ", "nothing") }
+  let p:Point? = Point(4, 5)
+  if let Point(x: a) = p { say("2: ", a) }
+  if let Point(x: 0) = p { say("on it") } else { say("3: ", "off the axis") }
+  var pairs = [(1, 2), (3, 4)].iterator()
+  while let (a, b) = pairs.next() { say("4: ", a * b) }
+}
+```
+
+```text
+0: found 7
+1: nothing
+2: 4
+3: off the axis
+4: 2
+4: 12
+```
+
+- The `else` is for a `nil` and for a value that does not fit alike.
+- One optional is looked into, not a `T??`, and a pattern inside of another is
+  written out: `if let (.some(a), b) = pair`.
+- In a `match` too `.some((a, b))` is written out: its arms say what each is of,
+  and one of them has to be for `nil`.
+
 ## `map` and `flatMap`
 
 `e.map(f)` is `f` of the value, as an optional, or `nil` if there is none.
@@ -391,7 +429,8 @@ let main() {
   variable of what `v` is where it is an optional already. It is written
   for a name alone, with no type: `var x?:I64 = 1` and `var x? = nil` are
   errors, the second as `nil` says nothing of what it is an optional of.
-  In a pattern, `.some(x)` is still written out.
+  In a pattern, `.some(x)` is written out, but for the
+  [whole one](#taking-apart-what-is-in-it) of an `if let` or a `while let`.
 
 ## Changing what is in it
 

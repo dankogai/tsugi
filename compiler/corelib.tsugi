@@ -1211,6 +1211,10 @@ extend F32:ElementaryFunctions {
 // its `+`, its `0x` and the `+` of its exponent unless `sign`, `prefix`
 // and `expsign` say. Any other base traps.
 extend Float64 {
+  // `F64::parse(text)`: the number that all of the text is, as `F64(text)`
+  // reads one, or nil if it is none.
+  let ::parse(s:Bytes):F64? { if wholeFloat(s) { F64(s) } else { nil } }
+
   let .toTextRadix(
     radix:I64,
     sign:Bool = false,
@@ -1363,6 +1367,10 @@ extend Float64 {
 // The same of a Float32. Its hex float text is that of the Float64 it is
 // exactly, and its bits are 32, read as an integer that is not negative.
 extend Float32 {
+  // `F32::parse(text)`: the number that all of the text is, as `F32(text)`
+  // reads one, or nil if it is none.
+  let ::parse(s:Bytes):F32? { if wholeFloat(s) { F32(s) } else { nil } }
+
   let .toTextRadix(
     radix:I64,
     sign:Bool = false,

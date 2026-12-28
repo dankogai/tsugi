@@ -1,0 +1,2 @@
+union Shape { .circle(I64), .dot }
+let f(s:Shape):I64 { match s { .circl(r) => r, _ => 0 } }

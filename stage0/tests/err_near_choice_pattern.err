@@ -1,0 +1,1 @@
+err_near_choice_pattern.tsugi:2:32: error: `Shape` has no choice `.circl`; did you mean `.circle`?

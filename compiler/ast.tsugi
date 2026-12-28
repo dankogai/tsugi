@@ -844,19 +844,21 @@ export recursive union PatternNode {
     test:Expr? = nil,
   ),
   .boolPat(value:Bool),
-  // `(p, q)`: a tuple whose members fit the patterns.
-  .tuplePat(args:[Pattern]),
+  // `(p, q)`: a tuple whose members fit the patterns. `asked` is for the
+  // whole pattern of an `if let`, which fits the value of an optional too.
+  .tuplePat(args:[Pattern], asked:Bool = false),
   // `p | q`: what fits any of the patterns, none of which is an `.orPat`,
   // and each of which binds the same names.
   .orPat(args:[Pattern]),
   // `Point(p, q)` and `Point(x: p)`: a struct whose fields fit the patterns,
-  // `labels` and `mod` as below. The checker makes a `.tuplePat` of it, with
-  // a pattern for every field, in the order declared.
+  // `labels` and `mod` as below, `asked` as above. The checker makes a
+  // `.tuplePat` of it, with a pattern for every field, in the order declared.
   .recordPat(
     name:Bytes,
     mod:Bytes?,
     args:[Pattern],
     labels:[Bytes],
+    asked:Bool = false,
   ),
   // `labels` is empty, or names the field each argument is for, as in
   // `.choice(name: pattern)`. `std` marks the standard `.some`, whatever the
@@ -1481,6 +1483,8 @@ export struct FnDecl {
   // `let ::(x:T, y:U):Self`: a constructor, which has no name of its own and
   // is known by those of its parameters, `(x:y:)`.
   .maker:Bool = false,
+  // Of what makes the default of a field: whether a `[:]` is written in it.
+  .empties:Bool? = nil,
   // A function of a JavaScript module, which a file uses with this type:
   // `use { name(x:T):R as local } from './file.js'`. There is no body.
   .js:JSUse = JSUse(),

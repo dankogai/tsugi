@@ -3122,3 +3122,6 @@ changes, and the closure went on changing in place long after the function that
 allowed it had ended. Now the two part when it ends: the variable is its
 caller's and the closure has its own. The compiler looks first at whether any
 closure can be left, so `xs.map { .n += $0 }` costs what it did.
+
+"Release 0.7.4", said Dan. It has the parameter with no name, and a closure that
+outlives its function no longer reaches into a variable that is not its own.

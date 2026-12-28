@@ -5,7 +5,7 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## Unreleased
+## 0.7.4, 2026-12-28
 
 ### Added
 
@@ -44,7 +44,8 @@ that a program has to be changed too; this file will say how.
   It could not when run by wasmtime.
 - `eval` lost what a closure changed of `self` in a function declared `var`:
   `xs.map { .n += $0 }` left `n` as it was. So was what a closure changed of a
-  variable while a function declared `var` was called on it.
+  local variable while a function declared `var` was called on it. Of a variable
+  at the top of a file, and of a field, `eval` still loses that.
 - A closure that a function declared `var` gave back changed copies of the
   variable: `let f = a.adder(); let b = a; f(1)` changed `b`, a `let`. So did
   one given a field, an element or a top-level variable, `keep(var a.b)`.

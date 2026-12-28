@@ -27,6 +27,14 @@ that a program has to be changed too; this file will say how.
 - A host of `host/tsugi.js` may have an `open`, which opens a file for that.
   Those of Deno, Node and Bun do; one without it works as before.
 
+### Fixed
+
+- `eval("U64::max")` gave `.int(-1)`, and showed `-1`. A `U64` past the greatest
+  `I64` is now a `Value` of its own, `.uint(18446744073709551615)`, and shows as
+  its number, in an array or a struct too. Every other integer is an `.int`, as
+  before. A `match` of a `Value` that names every choice, with no `_`, needs an
+  arm for `.uint(n)`.
+
 ## 0.7.7, 2026-12-29
 
 ### Added

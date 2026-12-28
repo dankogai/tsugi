@@ -3209,6 +3209,7 @@ let madeOwn(v:Value, inside:[Value]):Value {
   var fields:[Value] = []
   let name = match v {
     .int(_) => 'int',
+    .uint(_) => 'uint',
     .float(_) => 'float',
     .float32(_) => 'float32',
     .bool(_) => 'bool',
@@ -3244,6 +3245,8 @@ let madeOwn(v:Value, inside:[Value]):Value {
     }
     .array(_) => fields.push(listOf(inside)),
     .set(_) => fields.push(listOf(inside)),
+    // The program holds a UInt64 as the Int64 of the same bits.
+    .uint(n) => fields.push(.int(n.i64)),
     // A number, a Bool, Bytes and a function are held as they are.
     _ => fields.push(v),
   }

@@ -2964,8 +2964,9 @@ the details.
 
 - The answer is `.ok` of the value of the last statement, if the source
   ends in one, of any type, else `.ok(.unit)`. A `Value` is one of `.int`
-  (every integer type), `.float`, `.float32`, `.bool`, `.bytes`,
-  `.string`, `.unit`, `.array`, `.map(keys:, values:)`, `.set`,
+  (every integer type), `.uint` (a `U64` past the greatest `I64`), `.float`,
+  `.float32`, `.bool`, `.bytes`, `.string`, `.unit`, `.array`,
+  `.map(keys:, values:)`, `.set`,
   `.record(of:, fields:, names:)` (structs and tuples), `.choice(of:,
   name:, fields:, names:)` and `.function`; it is `Textable` and
   `Equatable`. `names` are the labels of the fields, where they have

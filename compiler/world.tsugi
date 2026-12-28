@@ -624,6 +624,11 @@ let exportOne(
     // Bytes are Bytes, however the machine holds them.
     .arrayTy(.byteTy) => .bytes(interp.bytesOf(v)),
     .arrayTy(_) => .array(inside),
+    // The machine holds a UInt64 as the Int64 of the same bits.
+    .sizedTy(bits: 64, signed: false) => match v {
+      .int(n) => if n < 0 { .uint(U64::fromI64(n)) } else { v },
+      _ => v,
+    },
     .adtTy(name, _, _) => {
       if name == 'core.Dict' {
         let half = inside.count / 2
@@ -695,6 +700,12 @@ let decoded(v:Value, inside:[Value]):Value {
   if name == 'choice' {
     let of = interp.bytesOf(fields[0])
     return .choice(of, interp.bytesOf(fields[1]), inside, names, shown)
+  }
+  if name == 'uint' {
+    return match fields[0] {
+      .int(n) => .uint(U64::fromI64(n)),
+      _ => fields[0],
+    }
   }
   // A number, a Bool, Bytes and a function are held as they are.
   fields[0]

@@ -4,7 +4,8 @@
 // the interpreter's own in the first, and stands for it in the second.
 
 // A value of the program a World runs, of whatever type: every integer
-// type is an `.int`, a struct or a tuple a `.record`, a choice of a union a
+// type is an `.int`, but for a UInt64 past the greatest Int64, which is a
+// `.uint`; a struct or a tuple is a `.record`, a choice of a union a
 // `.choice`. A `Text`, a map and a set are what they are made of while
 // the program runs, and their own variants when it hands them out. A
 // record or a choice is of a type, `of`, and a choice has a `name`; both
@@ -15,6 +16,7 @@
 // says so with a `toText` of its own, as a `Date` does.
 recursive union Value {
   .int(I64),
+  .uint(U64),
   .float(F64),
   .float32(F32),
   .bool(Bool),
@@ -108,6 +110,7 @@ extend Value:Textable {
 let valueText(v:Value):Bytes {
   match v {
     .int(n) => n.toText().bytes,
+    .uint(n) => n.toText().bytes,
     .float(x) => x.toText().bytes,
     .float32(x) => x.toText().bytes,
     .bool(b) => b.toText().bytes,
@@ -185,6 +188,7 @@ extend Value:Equatable {
   let .equals(b:Value):Bool {
     match self {
       .int(x) => match b { .int(y) => x == y, _ => false },
+      .uint(x) => match b { .uint(y) => x == y, _ => false },
       .float(x) => match b { .float(y) => x == y, _ => false },
       .float32(x) => match b { .float32(y) => x == y, _ => false },
       .bool(x) => match b { .bool(y) => x == y, _ => false },

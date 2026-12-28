@@ -3203,3 +3203,9 @@ is, since its copies are one block. The first version called a function for each
 element, and a `for` over one took wasmtime more than ten times as long as one
 over an array. Now the compiler writes the instruction where it is used. A file
 of half a gigabyte is read into a Buffer in about a tenth of a second.
+
+Testing a `Buffer` in `eval` had turned up something older: `eval("U64::max")`
+showed `-1`. The interpreter holds every integer in 64 bits, and a `Value` had
+one choice for them all, an `I64`. The document of `World` even said so, as if
+that made it right. "Fix the `U64::max` bug in eval", said Dan, and a `Value`
+has a `.uint` now, for the numbers that no `I64` holds.

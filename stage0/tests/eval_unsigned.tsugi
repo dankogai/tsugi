@@ -1,0 +1,46 @@
+// What `eval` gives for a UInt64 past the greatest Int64 is the number it is,
+// a `.uint`. Every other integer is an `.int`.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+
+let kind(b:Bytes):Text {
+  match eval(utf8(b)) {
+    .ok(.int(n)) => Text('int ') ++ n.toText(),
+    .ok(.uint(n)) => Text('uint ') ++ n.toText(),
+    .ok(_) => Text('something else'),
+    .err(why) => why,
+  }
+}
+
+let main() {
+  var w = World()
+  for line in [
+    'U64::max',
+    '[U64::max, 1]',
+    '(U64::max, -1)',
+    '[U64::max: U64::max]',
+    '[U64::max:]',
+    'Option.some(U64::max)',
+    'let r:Result<(), U64> = .err(U64::max); r',
+    'U64::max^',
+    'struct P { .x:U64, .y:I64 }',
+    '[P(U64::max, -1)]',
+    'struct Box<T> { .v:T }',
+    'Box(U64::max)',
+    'let u = U64::max; u - 1',
+  ] { say(w.eval(utf8(line))) }
+  say(kind('U64::max / 2'))
+  say(kind('U64::max / 2 + 1'))
+  say(kind('I64::min'))
+  say(kind('-1'))
+  let most = eval(utf8('U64::max'))
+  say(most == .ok(.uint(U64::max)), most == eval(utf8('U64::max')))
+  say(most == eval(utf8('-1')), most == eval(utf8('U64::max - 1')))
+  // And in what `eval` runs, which has a Value of its own.
+  for line in [
+    'let text(b:Bytes):Text { Text::fromUTF8(b)! }',
+    'eval(text(\'(U64::max, -1)\'))',
+    'match eval(text(\'U64::max\')) { .ok(.uint(n)) => n / 2, _ => 0 }',
+    'eval(text(\'U64::max\')) == .ok(Value.uint(U64::max))',
+    '[Value.uint(U64::max), Value.int(-1)]',
+  ] { say(w.eval(utf8(line))) }
+}

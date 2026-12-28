@@ -94,6 +94,7 @@ The value of a program that a World runs is a `Value`, one of:
 | Choice                          | For                                              |
 | ------------------------------- | ------------------------------------------------ |
 | `.int(I64)`                     | an integer of any type, and a `Byte`              |
+| `.uint(U64)`                    | a `U64` that no `I64` holds, past `I64::max` |
 | `.float(F64)`, `.float32(F32)`  | a float                                          |
 | `.bool(Bool)`                   | a `Bool`                                         |
 | `.bytes(Bytes)`                 | `Bytes`                                          |
@@ -151,8 +152,9 @@ let main() {
   are: `ok("a b")` and `["a b"]`, where on its own it is `a b`.
 - It is `Equatable`, element by element and field by field; a function is
   equal only to itself.
-- A UInt64 past the greatest Int64 is an `.int` of the same bits, which is
-  negative.
+- A `U64` is an `.int` as every integer is, unless it is past the greatest
+  `I64`: `U64(5)` is `.int(5)` and `U64::max` is
+  `.uint(18446744073709551615)`.
 
 ## Errors
 

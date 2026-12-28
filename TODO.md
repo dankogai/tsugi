@@ -113,6 +113,123 @@ golden tests there. What is left before stage0 can go:
   by lane, as it is of the smaller ones, though none holds their
   products whole.
 
+## Large data
+
+The plan for files and data of gigabytes: an `.iso`, a movie, the weights of a
+language model. A 64-bit memory (Memory64) comes last in it, and only a program
+that is built to have one has it.
+
+What stands in the way today is not the width of an address:
+
+- A file is read whole, by `readFile`, into one array.
+- An array is in the garbage-collected heap of the engine: 1 GiB at most in a
+  JavaScript engine and 1.5 under wasmtime, however wide the memory is.
+- The linear memory is a place to hand bytes to the host, and next to empty.
+
+Measured on 2026-12-28, on a Mac with an Apple chip:
+
+|                                  | 32-bit memory | 64-bit memory          |
+| -------------------------------- | ------------- | ---------------------- |
+| Grows to, in V8 and Safari's JSC | 4 GiB         | 16 GiB, and not 17     |
+| Grows to, in wasmtime 52         | 4 GiB         | 256 GiB, the most tried |
+| In Bun 1.5.0                     | 4 GiB         | not without a debugging option |
+| A tight loop of vectors, V8      | 1             | 1.2 times as long      |
+| The same, wasmtime               | 1             | 1.55 times as long     |
+| Reads here and there, either     | 1             | 1 to 1.06              |
+
+So 32 bits are the default for large data too, and 64 are asked for.
+
+### 1. `File`: a file in pieces
+
+```ts
+let iso = try File::open('big.iso')
+say(iso.count)                                  // its size, an I64
+let head = try iso.read(at: 32768, count: 2048) // Bytes, fewer at the end
+iso.close()
+```
+
+- `File::create(path)` and `f.write(bytes)` are for writing. Everything that can
+  go wrong is a `Result` with a `FileError`, as with `readFile`, which stays.
+- Under WASI these are `fd_pread`, `fd_filestat_get`, `fd_write` and `fd_close`,
+  whose places in a file have 64 bits already. In pieces of 1 MiB wasmtime hands
+  over some 10 GB a second of a file that is in the system's cache, and half of
+  that in the 32 KiB that `readFile` uses.
+- `host/tsugi.js` holds whole files now. It needs an open file of the host's:
+  `openSync` and `readSync` in Deno, Node and Bun.
+- This is all that an `.iso` needs, or a movie that is cut or copied: no large
+  memory, in any engine, for a file of any size.
+
+### 2. `Buffer<T>`: one large block, in 32 bits
+
+```ts
+let w = Buffer<F32>(1_000_000_000)  // 3.7 GiB: it just fits
+let n = try weights.read(at: 0, into: w)
+w[5] = 0.5
+w.free()
+```
+
+- `T` is an integer or a float of a fixed size, a `Byte`, or a vector. Elements
+  start as 0. It is a `Collection<T>`, so `for`, `map`, `find` and the rest
+  work.
+- It is outside the garbage-collected heap, in the linear memory after the page
+  that the host uses. That makes up to nearly 4 GiB, in every engine.
+- It is shared and never copied: after `let b = a`, both are the one block, as
+  with a [link](documents/Link.md). A slice, `b[0 ..< 10]`, is an array, a copy.
+- `free()` gives it back for the next `Buffer`. The collector cannot do that,
+  since WebAssembly does not say when a value is gone. `free()` makes `count` 0,
+  so any use after it traps, by the check of the index that there is anyway.
+  One that is not freed lasts as long as the program.
+- `Buffer<T>(n)` traps where there is no room, as an array does, and says how
+  much was asked for. `Buffer<T>::of(n)` is `nil` instead.
+- `b.fill(x)` and `b.copy(from:, at:)` are the instructions `memory.fill` and
+  `memory.copy`; `b.vector(at: i)` and its `set` load and store a `VF32x4` and
+  the others, which arrays of numbers cannot do.
+
+### 3. `--memory64`: the same, past 4 GiB
+
+`tsugi build --memory64` (and `run`, `check`, `wat`) gives the program a 64-bit
+memory. The source is the same, since counts and indices are `I64` already.
+
+- Without the option a `Buffer` that is too large traps, and says to build with
+  it. It is never chosen by itself: it costs Bun, and time.
+- What the host is given stays at addresses that fit in 32 bits. WASI's calls
+  take no others. What is read into a `Buffer` goes through there by pieces and
+  is moved up with `memory.copy`. Tried under wasmtime, into 4 GiB and above.
+- In the compilers: the limits of a memory, the addresses in the prelude, and
+  `memory.grow`, `memory.copy` and `memory.fill` in the assembler.
+- One memory holds both, for Safari has no more than one per module.
+
+### 4. In the browser
+
+- A file that the reader chooses, a `Blob`, can only be waited for on a page:
+  `await blob.read(at: n, count: k)`, with `--js`.
+- With `--lib --js` a `Buffer<F32>` crosses as a `Float32Array` of the same
+  memory, and so the others, with nothing copied. When the memory grows, such an
+  array is empty and is to be asked for again.
+- A movie as it is stored fits in a `Buffer`. As pictures it does not: one of 4K
+  is 33 MB, and 16 GiB are 21 seconds. Decoding stays with the browser
+  (WebCodecs), and the pictures come one at a time.
+
+### What it will not do
+
+- Weights of 8 billion numbers of 4 bits, some 4 to 5 GB, fit with
+  `--memory64`; those of 70 billion, some 40 GB, only under wasmtime.
+- They are read into memory, which takes as much of it: WASI cannot map a file.
+  And one thread works on them, so a large model runs, but not fast.
+
+### How it is known to be right
+
+- A program with no `Buffer` is the same, byte for byte, as before each step,
+  and a one-line program takes no longer to compile.
+- Both compilers make the same module, with the option and without.
+- Files past 4 GiB are tested with one that is empty but for its ends, which
+  takes no room on the disk; and buffers past 4 GiB, touched only at theirs.
+
+To decide: whether `free()` is right, or a block that is freed by itself at the
+end of a closure, `Buffer<F32>::with(n) { b in ... }`, which cannot be forgotten
+but does not outlive a call; and the names `File` and `Buffer`, which a program
+may have taken for a type of its own.
+
 ## Hosts
 
 - `bin/tsugi-js` with a way to say which servers a program may reach

@@ -3163,3 +3163,13 @@ messages said what was wrong and not what to write. One was a comma that the two
 compilers complained of in different words. The last was time: the standard
 library had grown past what fits in the heap that the compiler begins with, and
 so the smallest program paid for a collection of garbage.
+
+"Do we support Memory64?", asked Dan, now that Safari has it. tsugi did not, and
+it would have gained nothing: its values are in the engine's own heap, and the
+memory is where bytes wait for the host. "Write the plan. We will use it
+conservatively. We will use it only when we need it", said Dan, for movies in
+the browser and, outside of it, for "large files like *.iso and llm weights".
+Measuring moved the plan. An `.iso` needs a file that is read in pieces, and no
+large memory at all. A memory of 32 bits, which every engine has, goes to 4 GiB,
+four times as far as an array in a browser. So the 64 bits come third, as an
+option, for what does not fit in that. It is in [TODO.md](TODO.md).

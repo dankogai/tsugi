@@ -425,6 +425,7 @@ Every standard type is known by its bare name, and several by two:
 | `T?`, `Option<T>`                                 | [Optional.md](Optional.md)           |
 | `Result<T, E>`, `FileError`                       | [Result.md](Result.md)               |
 | `File`                                            | [File.md](File.md)                   |
+| `Buffer<T>`, `Storable`, `VectorOf<Lane>`         | [Buffer.md](Buffer.md)               |
 | `Promise<T>`, `Response`, `FetchError`            | [Promise.md](Promise.md)             |
 | `JSON`, `JSONError`                               | [JSON.md](JSON.md)                   |
 | `SION`, `SIONError`                               | [SION.md](SION.md)                   |

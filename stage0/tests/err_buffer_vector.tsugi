@@ -1,0 +1,5 @@
+let main() {
+  let w = Buffer<F32>(4)
+  let v:VI32x4 = w.vector(at: 0)
+  say(v)
+}

@@ -1,0 +1,17 @@
+// A library that keeps numbers in a Buffer: it asks nothing of a host, and
+// has a memory of its own, which grows with what it holds.
+var held = Buffer<F32>(4)
+
+export let fill(x:F64) { held.fill(F32(x)) }
+
+export let put(at:I64, x:F64) { held[at] = F32(x) }
+
+export let total():F64 { held.reduce(0.0) { $0 + F64($1) } }
+
+export let resize(n:I64) {
+  let next = Buffer<F32>(n)
+  let both = min(n, held.count)
+  next.copy(from: held, part: ..<both)
+  held.free()
+  held = next
+}

@@ -310,6 +310,7 @@ A [`Text`](Text.md) is one too, of its graphemes, and its
 | [`Range<I>`](Range.md) | each integer, from the first                   |
 | [`Stride<I>`](Range.md#a-step) | every `n`th integer of a range         |
 | `Bytes`     | each [`Byte`](Bytes.md#byte)                              |
+| [`Buffer<T>`](Buffer.md) | each `T`, from the first                     |
 | `Iterator<T>` | what is left of the walk                                |
 | [`JSON`](JSON.md#walking), [`SION`](SION.md#walking) | each `(key, value)` of an array or of an object |
 
@@ -361,8 +362,8 @@ let main() {
 3: some(999999999999)
 ```
 
-- An array, `Bytes`, a map, a set, a range, a stride of one and the `bits` of
-  an integer are Collections. What `iterator()` and `lazy` give are not, as
+- An array, `Bytes`, a `Buffer`, a map, a set, a range, a stride of one and the
+  `bits` of an integer are Collections. What `iterator()` and `lazy` give are not, as
   they are walks, nor is a `Text`, whose graphemes are of many lengths: its
   `s[n]` walks.
 - The places of a map are those its keys were first set in, and its `m[k]` is

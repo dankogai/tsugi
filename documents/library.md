@@ -281,6 +281,8 @@ try {
 - There are no files, no arguments and no standard input: `readFile` and
   `File::open` give an `.err`, and `args()` is empty. Give a function the
   `Bytes` instead.
+- A [`Buffer`](Buffer.md) works, in the memory of the library, and lasts from
+  one call to the next. It does not cross to JavaScript.
 - It may use [JavaScript modules](JavaScript.md), which `shapes.js` then imports
   from where they are, also if it was built into another directory: built as
   `out/shapes.js`, it imports `../clock.js` where `shapes.tsugi` uses

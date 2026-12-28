@@ -3192,3 +3192,14 @@ want. "Add chunks", said Dan. The name is a plural, since `chunk` would be a
 command, and commands change what they are called on. Each chunk is a `Result`,
 for a disk may fail halfway through a file, and an end that is not the end should
 not look like one.
+
+"Start on Buffer", said Dan next, and so the second step: a `Buffer<F32>` of a
+thousand million numbers, in the memory that had been a place to hand bytes to
+the host. It is the first thing in tsugi that has to be given back, so what
+could go wrong was thought of before what could go fast. A Buffer that was freed
+has no elements, in any copy of it, and the check of an index that is there
+anyway finds the mistake. It is changed through a `let`, as what a link links to
+is, since its copies are one block. The first version called a function for each
+element, and a `for` over one took wasmtime more than ten times as long as one
+over an array. Now the compiler writes the instruction where it is used. A file
+of half a gigabyte is read into a Buffer in about a tenth of a second.

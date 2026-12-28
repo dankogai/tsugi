@@ -1,0 +1,43 @@
+// A file read into a Buffer, and one written from it: the bytes of its
+// elements, the lowest first, with no copy of them on the way.
+let work():Result<(), FileError> {
+  let f = try File::create('buffer.bin')
+  let w = Buffer<I32>(4)
+  w[0 ..< 4] = [1, 0x01020304, -1, 97]
+  try f.write(from: w)
+  try f.write(from: w, part: 3...)
+  try f.write(from: w, part: 1 ..< 2, at: 4)
+  let all = try f.read(at: 0)
+  say(f.count, all.map { $0.u8 })
+  // How many bytes there were, as many as fit.
+  let u = Buffer<U16>(16)
+  say(try f.read(at: 0, into: u), u.toArray())
+  let v = Buffer<I32>(3)
+  say(f.read(into: v, at: 8), v.toArray())
+  // From where the last one ended, as `read` does.
+  say(f.read(into: v, part: 2...), f.read(into: v), v.toArray())
+  say(f.read(at: 100, into: v), f.read(at: 1, into: v, part: 1 ..< 1))
+  // Some of an element.
+  try f.write('abcdef', at: 0)
+  let few = try File::create('buffer_few.bin')
+  try few.write('abcdef')
+  v.fill(0)
+  say(few.read(at: 0, into: v), v.toArray())
+  // A page at a time, of numbers.
+  let page = Buffer<U8>(8)
+  var sum = 0
+  var at = 0
+  while true {
+    let n = try f.read(at: at, into: page)
+    if n == 0 { break }
+    for x in page[..<n] { sum += I64(x) }
+    at += n
+  }
+  say(at, ' ', sum)
+  say(File::open('buffer_none.bin').map { $0.count })
+  let shut = try File::open('buffer.bin')
+  say(shut.write(from: w))
+  f.close()
+}
+
+let main() { say(work()) }

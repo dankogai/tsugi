@@ -292,6 +292,12 @@ and `print` writes what `toText` of `Textable` returns.
   pieces. It has no position either: each piece says where it is, so that two
   parts of a program that read one file do not move it under each other, and a
   piece can be asked for again.
+- A piece larger than an array may be goes into a [`Buffer`](Buffer.md), the one
+  thing in the language that has to be given back, by `free()`: it is outside of
+  what the engine collects, and WebAssembly does not say when a value is gone.
+  It is made for few large blocks and is no array, so that arrays stay values.
+  Its uses are checked as an array's are, and one that was freed has no
+  elements, so to forget that costs an error and never a wrong number.
 - The one exception is `readLine()`, for a program that answers what it
   is told and so cannot wait for input to end. It still needs none of
   those notions: what it has read ahead is kept in `core`, out of sight,

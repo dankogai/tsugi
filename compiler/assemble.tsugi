@@ -244,7 +244,7 @@ let section(var out:[I64], id:I64, count:I64, body:[I64]) {
 }
 
 // An instruction: its code, which is 0xfb00 and more for one that follows
-// the byte 0xfb, and 0xfd00 and more for one that follows 0xfd, and what is
+// the byte 0xfb, and so 0xfc00 and 0xfd00 of 0xfc and 0xfd, and what is
 // written after it.
 //   ""       nothing
 //   local, global, func, type, label, data
@@ -298,16 +298,31 @@ let table():[Bytes:Op] {
   put(var ops, 'global.set', 0x24, 'global')
   mem(var ops, 'i32.load', 0x28, 2)
   mem(var ops, 'i64.load', 0x29, 3)
+  mem(var ops, 'f32.load', 0x2a, 2)
+  mem(var ops, 'f64.load', 0x2b, 3)
   mem(var ops, 'i32.load8_s', 0x2c, 0)
   mem(var ops, 'i32.load8_u', 0x2d, 0)
   mem(var ops, 'i32.load16_s', 0x2e, 1)
   mem(var ops, 'i32.load16_u', 0x2f, 1)
+  mem(var ops, 'i64.load8_s', 0x30, 0)
+  mem(var ops, 'i64.load8_u', 0x31, 0)
+  mem(var ops, 'i64.load16_s', 0x32, 1)
+  mem(var ops, 'i64.load16_u', 0x33, 1)
+  mem(var ops, 'i64.load32_s', 0x34, 2)
+  mem(var ops, 'i64.load32_u', 0x35, 2)
   mem(var ops, 'i32.store', 0x36, 2)
   mem(var ops, 'i64.store', 0x37, 3)
+  mem(var ops, 'f32.store', 0x38, 2)
+  mem(var ops, 'f64.store', 0x39, 3)
   mem(var ops, 'i32.store8', 0x3a, 0)
   mem(var ops, 'i32.store16', 0x3b, 1)
+  mem(var ops, 'i64.store8', 0x3c, 0)
+  mem(var ops, 'i64.store16', 0x3d, 1)
+  mem(var ops, 'i64.store32', 0x3e, 2)
   put(var ops, 'memory.size', 0x3f, 'memory')
   put(var ops, 'memory.grow', 0x40, 'memory')
+  put(var ops, 'memory.copy', 0xfc0a, 'memories')
+  put(var ops, 'memory.fill', 0xfc0b, 'memory')
   put(var ops, 'i32.const', 0x41, 'i32')
   put(var ops, 'i64.const', 0x42, 'i64')
   put(var ops, 'f32.const', 0x43, 'f32')
@@ -369,6 +384,8 @@ let table():[Bytes:Op] {
   // The vectors of 128 bits, of each shape: those of integers, whose
   // instructions are numbered from where each shape's begin, and those of
   // floats.
+  mem(var ops, 'v128.load', 0xfd00, 4)
+  mem(var ops, 'v128.store', 0xfd0b, 4)
   put(var ops, 'v128.const', 0xfd0c, 'v128')
   let shapes = ['i8x16', 'i16x8', 'i32x4', 'i64x2', 'f32x4', 'f64x2']
   let lanes = [0xfd15, 0xfd18, 0xfd1b, 0xfd1d, 0xfd1f, 0xfd21]
@@ -885,6 +902,9 @@ extend Body {
     if code >= 0xfd00 {
       .out.push(0xfd)
       u(var .out, code - 0xfd00)
+    } else if code >= 0xfc00 {
+      .out.push(0xfc)
+      u(var .out, code - 0xfc00)
     } else if code >= 0xfb00 {
       .out.push(0xfb)
       u(var .out, code - 0xfb00)
@@ -1015,6 +1035,9 @@ extend Body {
       u(var after, op.align)
       u(var after, 0)
     } else if imm == 'memory' {
+      after.push(0x00)
+    } else if imm == 'memories' {
+      after.push(0x00)
       after.push(0x00)
     } else if imm == 'heap' {
       s(var after, .asm.typeIndex(xs[1]))

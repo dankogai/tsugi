@@ -52,6 +52,10 @@ let main() {
   vector is `Equatable` and `Textable`, and a vector of integers is
   `Hashable` too, so it can be the key of a map. None is `Comparable`.
 
+A vector is taken out of a [`Buffer`](Buffer.md#in-vectors) of its lanes, and
+put back, by one instruction: `let v:VF32x4 = w.vector(at: i)` and
+`w.setVector(v, at: i)`. An array of numbers gives its elements one by one.
+
 ## Arithmetic
 
 Every operator that a lane's number has, a vector has, and it does to

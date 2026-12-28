@@ -2630,6 +2630,22 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
   second time without effect. A copy of a `File` is the same open file. It traps to use one that is closed, to give a
   place or a count below zero, to ask for chunks of less than one byte, and to
   read more at once than an array may hold.
+- A [`Buffer<T>`](Buffer.md) is a block of elements of a `T:Storable`: an
+  integer type of a fixed size, `F32`, `F64`, `Byte` or a vector. It is in the
+  linear memory, which holds nearly 4 GiB of them in all. `Buffer<T>(n)` has
+  `n`, each 0, and traps if there is no room; `Buffer<T>::of(n)` is a
+  `Buffer<T>?`. It is a `Collection<T>`. `w[i]`, `w[i] = x`, `w[a ..< b]`, an
+  array, and `w[a ..< b] = xs` are as those of an array, but that `w` is no
+  variable that they change, that `xs` must have as many elements, and that
+  every copy of `w` is the same block. `w.fill(x, part: r)` and
+  `w.copy(from: v, part: r, at: i)` work on all of it where `part` is left out,
+  and `at` is 0. `w.vector(at: i)` is a vector of any type whose lanes are `T`,
+  and `w.setVector(v, at: i)` puts one there. `w.free()` gives the block back:
+  it has no elements from then on, in any copy, and a second time does nothing.
+- `f.read(at: i, into: w)` fills a `Buffer` from the place `i` of a `File` and
+  is a `Result<I64, FileError>` of how many bytes that was, and
+  `f.write(from: w, at: i)` a `Result<(), FileError>`. Both take a `part: r` of
+  the elements. The lowest byte of an element comes first.
 - Nothing is decoded: input, arguments and files are the bytes they are.
 - `print`, `say`, `warn` and `eprint` take one value or several, each
   of them `Textable`: `say(a, b, c)` writes their texts one after

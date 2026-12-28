@@ -1837,7 +1837,8 @@ let main() {
 one where `Bytes` is expected. `writeFile` replaces the file if it exists.
 It has nothing to hand back when it works, only a reason when it does not,
 so it returns a `Result<(), FileError>`.
-A file too large to be read whole is a [`File`](File.md), read in pieces.
+A file too large to be read whole is a [`File`](File.md), read in pieces, and
+numbers too many for an array are in a [`Buffer`](Buffer.md).
 
 `print` is `say` without the newline, for output that is put together a
 piece at a time, and `eprint` is the same to standard error.

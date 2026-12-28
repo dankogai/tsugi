@@ -3524,6 +3524,78 @@ extend Code {
     }
   }
 
+  // `w[i]`, `w[i] = v`, `w.vector(at: i)` and `w.setVector(v, at: i)` of a
+  // Buffer, where they are: whether there is such a place and one
+  // instruction, not a call. Where there is none, core says what of that:
+  // the place may count from the end. Nil if `e` is no such call.
+  var .inBuffer(
+    e:ast.Expr,
+    args:[ast.Expr],
+    direct:Bytes,
+    given:[ast.Type],
+  ):Bytes? {
+    let m = match direct {
+      'core.Buffer::[I64]' => 'get',
+      'core.Buffer::_bufferPut' => 'put',
+      'core.Buffer::vector' => 'vector',
+      'core.Buffer::setVector' => 'setVector',
+      _ => return nil,
+    }
+    let targs = ast.substAll(given, .w.env)
+    let of = targs[0]
+    // What is read or kept: an element, or a vector.
+    let ty = targs[targs.count - 1]
+    let width = (keptAs(of) ?? return nil).width
+    let op = keptAs(ty) ?? return nil
+    let buffer = .typeOf(args[0])
+    let b = .temp(buffer)
+    let i = .temp(.intTy)
+    let index = localGet(i, .intTy)
+    let lanes = op.width / width
+    let record = .em^.heapType(buffer)
+    let held = localGet(b, buffer)
+    let start = '(struct.get ' ++ record ++ ' ' ++
+      .em^.fieldIndex(buffer, '_at').toText().bytes ++ ' ' ++ held ++ ')'
+    let count = '(struct.get ' ++
+      .em^.heapType(.adtTy(name: 'core.Link', args: [.intTy])) ++
+      ' 0 (struct.get ' ++ record ++ ' ' ++
+      .em^.fieldIndex(buffer, '_count').toText().bytes ++ ' ' ++ held ++ '))'
+    let there = if lanes == 1 {
+      '(i64.lt_u ' ++ index ++ ' ' ++ count ++ ')'
+    } else {
+      '(i32.and (i64.lt_u ' ++ index ++ ' ' ++ count ++
+        ') (i64.lt_u (i64.add ' ++ index ++ ' (i64.const ' ++
+        (lanes - 1).toText().bytes ++ ')) ' ++ count ++ '))'
+    }
+    let target = .em^.fnRef(
+      'core.Buffer::' ++ (if targs.count == 1 { '_outside' } else { '_short' }),
+      [of],
+      e.pos,
+    )
+    let place = '(if (result i64) ' ++ there ++ ' (then ' ++ index ++
+      ') (else (call ' ++ target ++ ' ' ++ held ++ ' ' ++ index ++
+      .noted(target, e.pos) ++ ')))'
+    var shift = 0
+    while 1 << shift < width { shift += 1 }
+    let at = '(i32.wrap_i64 (i64.add ' ++ start ++ ' ' ++
+      (if shift == 0 { place } else {
+        '(i64.shl ' ++ place ++ ' (i64.const ' ++ shift.toText().bytes ++ '))'
+      }) ++ '))'
+    var codes:[Bytes] = []
+    for a in args { codes.push(.expr(a)) }
+    let code = '(local.set ' ++ b ++ ' ' ++ codes[0] ++ ') '
+    if args.count == 2 {
+      return '(block (result ' ++ .em^.valType(ty) ++ ') ' ++ code ++
+        '(local.set ' ++ i ++ ' ' ++ codes[1] ++ ') ' ++ op.load ++ ' ' ++
+        at ++ '))'
+    }
+    let v = .temp(ty)
+    let (first, second) = if m == 'put' { (i, v) } else { (v, i) }
+    '(block ' ++ code ++ '(local.set ' ++ first ++ ' ' ++ codes[1] ++
+      ') (local.set ' ++ second ++ ' ' ++ codes[2] ++ ') ' ++ op.store ++
+      ' ' ++ at ++ ' ' ++ localGet(v, ty) ++ '))'
+  }
+
   var .call(
     e:ast.Expr,
     ty:ast.Type,
@@ -3532,6 +3604,9 @@ extend Code {
     direct:Bytes?,
     targs:[ast.Type],
   ):Bytes {
+    if let d = direct {
+      if let quick = .inBuffer(e, args, d, targs) { return quick }
+    }
     if direct == .some('array') {
       if let v = constantOf(args[1]) {
         return '(call ' ++ .em^.helper(ty, 'fill') ++ ' ' ++ .value(args[0]) ++
@@ -3574,6 +3649,9 @@ extend Code {
         check.intrinsics.has(name.sliced(1, name.count)) &&
         ast.isBytes(.typeOf(args[i])) {
         '(call ' ++ .em^.helper(ast.bytesType, 'raw') ++ ' ' ++ made ++ ')'
+      } else if i == 0 && inMemory(name) != '' {
+        // A place in memory is an address of 32 bits.
+        '(i32.wrap_i64 ' ++ made ++ ')'
       } else {
         made
       }
@@ -3703,6 +3781,8 @@ extend Code {
         return '(f' ++ size ++ '.' ++ op ++ given ++ ')'
       }
     }
+    let kept = inMemory(d)
+    if kept != '' { return kept ++ given ++ ')' }
     if d == '%floatBits32' {
       return '(i64.extend_i32_u (i32.reinterpret_f32' ++ given ++ '))'
     }
@@ -4824,6 +4904,21 @@ extend Code {
   }
 }
 
+// How `%loadI16` and `%storeI16` begin, the instructions that an element of a
+// Buffer is read and kept by, and nothing for any other name.
+let inMemory(name:Bytes):Bytes {
+  if !name.startsWith('%load') && !name.startsWith('%store') { return '' }
+  let kept = check.memoryOf(name.sliced(1, name.count)) ?? return ''
+  if name.startsWith('%load') { kept.load } else { kept.store }
+}
+
+// How an element of `t` is kept in a Buffer, if it is one that core has an
+// instruction for.
+let keptAs(t:ast.Type):check.InMemory? {
+  let key = ast.typeKey(t)
+  check.inMemory.find { ast.typeKey($0.ty) == key }
+}
+
 // Whether a function of the runtime reads or writes the memory.
 let remembers(form:Bytes):Bool {
   for i in 0 ..< form.count {
@@ -5174,7 +5269,8 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
   // that asks nothing of one has a memory if it writes there itself, and
   // is ready as soon as it is made; else the host is there before it begins.
   let hosted = found.of(before).some { $0.startsWith('  (import ') }
-  let writes = found.of(prelude).some { remembers($0) }
+  let writes = found.of(prelude).some { remembers($0) } ||
+    found.has('$%rt.memGrow')
   if program.lib && !hosted && !writes {
     parts = parts.filter { !$0.startsWith('  (memory ') }
   }

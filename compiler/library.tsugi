@@ -11750,6 +11750,18 @@ export let intrinsics:[Bytes:Intrinsic] = [
     params: [.intTy, .intTy, ast.bytesType],
     ret: .intTy,
   },
+  \'readMem\': Intrinsic {
+    params: [.intTy, .intTy, .intTy, .intTy],
+    ret: .intTy,
+  },
+  \'writeMem\': Intrinsic {
+    params: [.intTy, .intTy, .intTy, .intTy],
+    ret: .intTy,
+  },
+  \'memPages\': Intrinsic { params: [], ret: .intTy },
+  \'memGrow\': Intrinsic { params: [.intTy], ret: .intTy },
+  \'memFill\': Intrinsic { params: [.intTy, .intTy, .intTy], ret: .unitTy },
+  \'memCopy\': Intrinsic { params: [.intTy, .intTy, .intTy], ret: .unitTy },
   \'writeFd\': Intrinsic { params: [.intTy, ast.bytesType], ret: .intTy },
   \'argCount\': Intrinsic { params: [], ret: .intTy },
   \'arg\': Intrinsic { params: [.intTy], ret: ast.bytesType },
@@ -11864,6 +11876,65 @@ export let intrinsics:[Bytes:Intrinsic] = [
 // which core.tsugi calls as `sqrt64`, `min32` and so on.
 let mathOne = [\'sqrt\', \'abs\', \'ceil\', \'floor\', \'trunc\', \'nearest\']
 let mathTwo = [\'min\', \'max\', \'copysign\']
+
+// The type that is a block of memory: see core.tsugi.
+let bufferName = \'core.Buffer\'
+
+// What a Buffer keeps its elements by: `loadI16(at)` is the Int16 at a place
+// in memory, and `storeI16(at, x)` puts one there. Each is an instruction of
+// WebAssembly\'s, here without its `load` or `store`: the name and the type it
+// is of, and what comes after the word.
+export struct InMemory { .name:Bytes, .ty:ast.Type, .op:Bytes, .as:Bytes }
+
+export let inMemory = [
+  InMemory(\'Byte\', .byteTy, \'i64\', \'8_u\'),
+  InMemory(\'I8\', .sizedTy(bits: 8, signed: true), \'i64\', \'8_s\'),
+  InMemory(\'I16\', .sizedTy(bits: 16, signed: true), \'i64\', \'16_s\'),
+  InMemory(\'I32\', .sizedTy(bits: 32, signed: true), \'i64\', \'32_s\'),
+  InMemory(\'I64\', .intTy, \'i64\', \'\'),
+  InMemory(\'U8\', .sizedTy(bits: 8, signed: false), \'i64\', \'8_u\'),
+  InMemory(\'U16\', .sizedTy(bits: 16, signed: false), \'i64\', \'16_u\'),
+  InMemory(\'U32\', .sizedTy(bits: 32, signed: false), \'i64\', \'32_u\'),
+  InMemory(\'U64\', .sizedTy(bits: 64, signed: false), \'i64\', \'\'),
+  InMemory(\'F32\', .float32Ty, \'f32\', \'\'),
+  InMemory(\'F64\', .floatTy, \'f64\', \'\'),
+  InMemory(\'VI8x16\', .vecTy(\'i8x16\'), \'v128\', \'\'),
+  InMemory(\'VI16x8\', .vecTy(\'i16x8\'), \'v128\', \'\'),
+  InMemory(\'VI32x4\', .vecTy(\'i32x4\'), \'v128\', \'\'),
+  InMemory(\'VI64x2\', .vecTy(\'i64x2\'), \'v128\', \'\'),
+  InMemory(\'VF32x4\', .vecTy(\'f32x4\'), \'v128\', \'\'),
+  InMemory(\'VF64x2\', .vecTy(\'f64x2\'), \'v128\', \'\'),
+]
+
+export extend InMemory {
+  // How the instruction that reads one begins, and the one that keeps one;
+  // and how many bytes it is.
+  get .load:Bytes { \'(\' ++ .op ++ \'.load\' ++ .as }
+  get .store:Bytes { \'(\' ++ .op ++ \'.store\' ++ .bits }
+  get .bits:Bytes { .as.splitted(separator: \'_\')[0] }
+  get .width:I64 {
+    let bits = if .bits == \'\' { .op.sliced(1, .op.count) } else { .bits }
+    (I64::parse(bits) ?? 0) / 8
+  }
+}
+
+// The one that `loadI16` or `storeI16` is of.
+export let memoryOf(name:Bytes):InMemory? {
+  let from = if name.startsWith(\'load\') { 4 } else {
+    if !name.startsWith(\'store\') { return nil }
+    5
+  }
+  let of = name.sliced(from, name.count)
+  inMemory.find { $0.name == of }
+}
+
+let memoryIntrinsic(name:Bytes):Intrinsic? {
+  let kept = memoryOf(name) ?? return nil
+  if name.startsWith(\'load\') {
+    return .some(Intrinsic { params: [.intTy], ret: kept.ty })
+  }
+  .some(Intrinsic { params: [.intTy, kept.ty], ret: .unitTy })
+}
 
 let mathIntrinsic(name:Bytes):Intrinsic? {
   if name.count < 3 { return nil }
@@ -18163,7 +18234,13 @@ extend Checker {
     var root = e
     while true {
       match root.node {
-        .indexExpr(e: inner) => { root = inner }
+        .indexExpr(e: inner) => {
+          // Nor is a Buffer what its variable alone holds.
+          if let on = inner.ty {
+            if isNamed(ast.opened(on), bufferName) { return }
+          }
+          root = inner
+        }
         .fieldExpr(e: inner, follow: follow) => {
           // What a link links to can always be changed.
           if follow { return }
@@ -19216,7 +19293,7 @@ extend Checker {
     labels:[Bytes],
   ):(ast.Type, [ast.Type])? {
     if m == \'sliced\' && ast.kind(on) == \'array\' { return .some((on, [])) }
-    let n = firstNamed(labels)
+    let n = .choosing(on, m, labels)
     let long = if n >= 0 {
       .picked(on, m, labels[n], n > 0)
     } else if count == 1 {
@@ -19496,7 +19573,9 @@ extend Checker {
         i == es.count - (if setter { 2 } else { 1 }) {
         // A subscript: `[Int64]`, or `[Int64]=` with the value after.
         \'what is in `[]`\'
-      } else if setter {
+      } else if setter ||
+        // `w[i] = v` of a Buffer.
+        what.startsWith(\'`_bufferPut\') && i == es.count - 1 {
         \'assigned value\'
       } else if what == \'`asyncReturn`\' {
         // What an `async` function resolves its Promise with.
@@ -20155,6 +20234,16 @@ e),
       }
     }
     long
+  }
+
+  // Which of `labels` says so: the first that does, or else the first that
+  // is one, or -1.
+  let .choosing(t:ast.Type, m:Bytes, labels:[Bytes]):I64 {
+    for i in 0 ..< labels.count {
+      if labels[i] != \'\' && .picked(t, m, labels[i], i > 0) != \'\' { return \
+i }
+    }
+    firstNamed(labels)
   }
 
   // `sortedBy` for `sorted` and the like, called with one argument that has
@@ -23310,7 +23399,7 @@ a
             // the type has one: the first name given to an argument tells
             // functions of one name apart.
             var m = short
-            let n = firstNamed(labels)
+            let n = .choosing(t, short, labels)
             let long = if n >= 0 {
               .picked(t, short, labels[n], n > 0)
             } else if given.count == 1 {
@@ -23392,6 +23481,7 @@ a
       let short = called.sliced(home.count, called.count)
       var known = intrinsics[short]
       if !present(known) { known = mathIntrinsic(short) }
+      if !present(known) { known = memoryIntrinsic(short) }
       if let intrinsic = known {
         .args(e.pos, \'`\' ++ short ++ \'`\', var args, intrinsic.params, 0)
         .direct(var e, callee, args, \'%\' ++ short, [])
@@ -26824,7 +26914,7 @@ t))
       if isMap(t) || set {
         return .forMap(var e, name, namePos, mut, iter, body, label, set)
       }
-      if k != \'array\' && !stride {
+      if k != \'array\' && !stride && !isNamed(t, bufferName) {
         if !present(.traitArgsOf(\'core.Sequence\', t)) {
           ast.fail(
             iter.pos,
@@ -27016,6 +27106,23 @@ os),
         var seen = .written(base)
         let on = ast.opened(.infer(var seen))
         if let sub = .subscriptOf(on, var i, target.pos) {
+          if isNamed(on, bufferName) {
+            // A Buffer is the one block that all its copies are, so that it
+            // is changed as what a link links to is, a `let` too.
+            e.node = .callExpr(
+              callee: ast.expr(
+                e.pos,
+                .fieldExpr(
+                  e: base,
+                  name: \'_bufferPut\' ++ if sub == \'[I64]\' { \'\' } else { \
+\'All\' },
+                  namePos: e.pos,
+                ),
+              ),
+              args: [i, value],
+            )
+            return .inner(var e, nil, true)
+          }
           let setter = sub ++ \'=\'
           var ty = \'\'
           var from = \'\'
@@ -30692,6 +30799,32 @@ export extend Machine {
       bytesCopy(bytesOf(a), intOf(given[1]), bytesOf(given[2]))
       return .unit
     }
+    if d == \'%readMem\' {
+      return .int(
+        readMem(intOf(a), intOf(given[1]), intOf(given[2]), intOf(given[3])),
+      )
+    }
+    if d == \'%writeMem\' {
+      return .int(
+        writeMem(intOf(a), intOf(given[1]), intOf(given[2]), intOf(given[3])),
+      )
+    }
+    if d == \'%memPages\' { return .int(memPages()) }
+    if d == \'%memGrow\' { return .int(memGrow(intOf(a))) }
+    if d == \'%memFill\' {
+      memFill(intOf(a), intOf(given[1]), intOf(given[2]))
+      return .unit
+    }
+    if d == \'%memCopy\' {
+      memCopy(intOf(a), intOf(given[1]), intOf(given[2]))
+      return .unit
+    }
+    if d.startsWith(\'%load\') { return loaded(d.sliced(5, d.count), intOf(a)) \
+}
+    if d.startsWith(\'%store\') {
+      stored(d.sliced(6, d.count), intOf(a), given[1])
+      return .unit
+    }
     let size = d.sliced(d.count - 2, d.count)
     let op = d.sliced(1, d.count - 2)
     if size == \'64\' { return .float(math64(op, given)) }
@@ -31758,6 +31891,58 @@ let float32Binary(op:Bytes, a:F32, b:F32):Value {
 
 // The instructions WebAssembly has for a float, which core.tsugi calls as
 // `sqrt64`, `min32` and so on.
+// What is in memory at `at`, of the type that `loadI16` and the like call
+// `name`; and `v` put there. A vector is so lane by lane.
+let loaded(name:Bytes, at:I64):Value {
+  match name {
+    \'Byte\' => .int(I64(loadU8(at))),
+    \'I8\' => .int(I64(loadI8(at))),
+    \'I16\' => .int(I64(loadI16(at))),
+    \'I32\' => .int(I64(loadI32(at))),
+    // An unsigned 64 bits is an Int64 of the same here.
+    \'I64\' => .int(loadI64(at)),
+    \'U64\' => .int(loadI64(at)),
+    \'U8\' => .int(I64(loadU8(at))),
+    \'U16\' => .int(I64(loadU16(at))),
+    \'U32\' => .int(I64(loadU32(at))),
+    \'F32\' => .float32(loadF32(at)),
+    \'F64\' => .float(loadF64(at)),
+    _ => {
+      let (lane, count) = lanesOf(name)
+      .record(name, array(count) { loaded(lane, at + $0 * (16 / count)) })
+    }
+  }
+}
+
+let stored(name:Bytes, at:I64, v:Value) {
+  match name {
+    \'F32\' => storeF32(at, float32Of(v)),
+    \'F64\' => storeF64(at, floatOf(v)),
+    \'I64\' => storeI64(at, intOf(v)),
+    \'U64\' => storeI64(at, intOf(v)),
+    \'I32\' => storeI32(at, I32(intOf(v))),
+    \'U32\' => storeU32(at, U32(intOf(v))),
+    \'I16\' => storeI16(at, I16(intOf(v))),
+    \'U16\' => storeU16(at, U16(intOf(v))),
+    \'I8\' => storeI8(at, I8(intOf(v))),
+    \'U8\' => storeU8(at, U8(intOf(v))),
+    \'Byte\' => storeU8(at, U8(intOf(v))),
+    _ => {
+      let (lane, count) = lanesOf(name)
+      let lanes = fieldsOf(v)
+      for i in 0 ..< count { stored(lane, at + i * (16 / count), lanes[i]) }
+    }
+  }
+}
+
+// The lanes of the vector `name`, `VI32x4`: `I32`, and 4.
+let lanesOf(name:Bytes):(Bytes, I64) {
+  let shape = ast.vecShape(ast.vecNamed(name) ?? bad(\'the vector \' ++ name))
+  let count = ast.vecCount(shape)
+  let bits = (128 / count).toText().bytes
+  ((if shape[0] == \'f\' { \'F\' } else { \'I\' }) ++ bits, count)
+}
+
 let math64(op:Bytes, given:[Value]):F64 {
   let x = floatOf(given[0])
   if op == \'sqrt\' { return sqrt64(x) }

@@ -125,6 +125,32 @@ let cases:[():Unit] = [
     say(min(...xs))
   },
   { say(array(zero(1) + 1_000_000_000, { $0 }).count) },
+  // A Buffer has as many elements as it was made with, and none after `free`.
+  { say(Buffer<I32>(3)[3]) },
+  { say(Buffer<I32>(3)[-4]) },
+  { Buffer<I32>(3)[3] = 1 },
+  {
+    let w = Buffer<I32>(3)
+    let same = w
+    w.free()
+    same[0] = 1
+  },
+  { say(Buffer<I32>(3)[2 ..< 4]) },
+  { Buffer<I32>(3)[0 ..< 2] = [1] },
+  {
+    let v:VI32x4 = Buffer<I32>(4).vector(at: 1)
+    say(v)
+  },
+  {
+    let v:VI32x4 = Buffer<I32>(4).vector(at: -1)
+    say(v)
+  },
+  { Buffer<I32>(4).setVector(VI32x4(repeating: 1), at: 2) },
+  { Buffer<I32>(4).copy(from: Buffer<I32>(5)) },
+  { Buffer<I32>(4).copy(from: Buffer<I32>(4), at: -1) },
+  { Buffer<I32>(4).fill(1, part: 2 ..< 5) },
+  { say(Buffer<I32>(-1).count) },
+  { say(Buffer<F64>(1 << 40).count) },
 ]
 
 let main() {

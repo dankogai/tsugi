@@ -1,0 +1,5 @@
+struct Point { .x:I32 }
+let main() {
+  let w = Buffer<Point>(3)
+  say(w.count)
+}

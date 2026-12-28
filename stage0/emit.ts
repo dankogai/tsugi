@@ -39,6 +39,7 @@ import {
   type FnDecl,
   folded,
   givenOut,
+  INT,
   intRange,
   isBytes,
   opened,
@@ -57,6 +58,7 @@ import {
 import {
   type FnSig,
   implOf,
+  IN_MEMORY,
   type Info,
   INTRINSICS,
   MATH_ONE,
@@ -144,6 +146,33 @@ function depth(t: Type): number {
 // number it is, or a byte.
 function wide(t: Type): boolean {
   return t.k === "int" || t.k === "sized" || t.k === "byte";
+}
+
+// How `%loadI16` and `%storeI16` begin, the instructions that an element of a
+// Buffer is read and kept by, and nothing for any other name.
+function inMemory(name: string | undefined): string | undefined {
+  const m = /^%(load|store)(\w+)$/.exec(name ?? "");
+  if (m === null || !Object.hasOwn(IN_MEMORY, m[2])) return undefined;
+  const { op, as } = IN_MEMORY[m[2]];
+  return "(" + op + "." + m[1] + (m[1] === "load" ? as : as.split("_")[0]);
+}
+
+// How an element of `t` is kept in a Buffer: the instructions that read one
+// and keep one, and how many bytes it is. Undefined of what core has no such
+// instruction for.
+function keptAs(
+  t: Type,
+): { load: string; store: string; width: number } | undefined {
+  const name = Object.keys(IN_MEMORY).find((n) =>
+    typeKey(IN_MEMORY[n].ty) === typeKey(t)
+  );
+  if (name === undefined) return undefined;
+  const { op, as } = IN_MEMORY[name];
+  return {
+    load: inMemory("%load" + name)!,
+    store: inMemory("%store" + name)!,
+    width: Number(as.split("_")[0] || op.slice(1)) / 8,
+  };
 }
 
 // `code`, the result of arithmetic on integers of type `t`, brought back
@@ -1718,6 +1747,62 @@ export function emit(program: Program, info: Info): string {
     function label(base: string): string {
       return "$" + base + "%" + fresh++;
     }
+    // `w[i]`, `w[i] = v`, `w.vector(at: i)` and `w.setVector(v, at: i)` of a
+    // Buffer, where they are: whether there is such a place and one
+    // instruction, not a call. Where there is none, core says what of that:
+    // the place may count from the end. Undefined if `e` is no such call.
+    function inBuffer(e: Expr & { k: "call" }): string | undefined {
+      const m = /^core\.Buffer::(\[I64\]|_bufferPut|vector|setVector)$/
+        .exec(e.direct ?? "");
+      if (m === null) return undefined;
+      const [of, by] = e.targs!.map((t) => subst(t, w.env));
+      const width = keptAs(of)?.width;
+      const op = keptAs(by ?? of);
+      if (width === undefined || op === undefined) return undefined;
+      const buffer = typeOf(e.args[0]);
+      const b = temp(buffer);
+      const i = temp(INT);
+      const sets = m[1] === "_bufferPut" || m[1] === "setVector";
+      const value = m[1] === "_bufferPut" ? 2 : 1;
+      const where = m[1] === "setVector" ? 2 : 1;
+      const lanes = op.width / width;
+      const field = (f: string) =>
+        "(struct.get " + heapType(buffer) + " " + fieldIndex(buffer, f) +
+        " " + get(b, buffer) + ")";
+      const count = "(struct.get " +
+        heapType({ k: "adt", name: "core.Link", args: [INT] }) + " 0 " +
+        field("_count") + ")";
+      const there = lanes === 1
+        ? "(i64.lt_u " + get(i, INT) + " " + count + ")"
+        : "(i32.and (i64.lt_u " + get(i, INT) + " " + count +
+          ") (i64.lt_u (i64.add " + get(i, INT) + " (i64.const " +
+          (lanes - 1) + ")) " + count + "))";
+      const target = fnRef(
+        "core.Buffer::" + (by === undefined ? "_outside" : "_short"),
+        [of],
+        e.pos,
+      );
+      const place = "(if (result i64) " + there + " (then " + get(i, INT) +
+        ") (else (call " + target + " " + get(b, buffer) + " " +
+        get(i, INT) + noted(target, e.pos) + ")))";
+      const at = "(i32.wrap_i64 (i64.add " + field("_at") + " " +
+        (width === 1 ? place : "(i64.shl " + place + " (i64.const " +
+          Math.log2(width) + "))") +
+        "))";
+      const codes = e.args.map(expr);
+      const code = "(local.set " + b + " " + codes[0] + ") ";
+      if (!sets) {
+        return "(block (result " + valType(by ?? of) + ") " + code +
+          "(local.set " + i + " " + codes[1] + ") " + op.load + " " + at +
+          "))";
+      }
+      const v = temp(by ?? of);
+      const set = (n: number) =>
+        "(local.set " + (n === where ? i : v) + " " + codes[n] + ") ";
+      return "(block " + code + set(1) + set(2) + op.store + " " + at + " " +
+        get(v, by ?? of) + "))";
+    }
+
     function get(local: string, t: Type): string {
       const g = "(local.get " + local + ")";
       return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
@@ -2733,6 +2818,8 @@ export function emit(program: Program, info: Info): string {
         // An instruction of WebAssembly's own.
         return "(f" + math[2] + "." + math[1] + args + ")";
       }
+      const kept = inMemory(e.direct);
+      if (kept !== undefined) return kept + args + ")";
       if (e.direct === "%floatBits32") {
         return "(i64.extend_i32_u (i32.reinterpret_f32" + args + "))";
       }
@@ -3013,6 +3100,8 @@ export function emit(program: Program, info: Info): string {
           return fnValue(e.fn, targs, e.pos);
         }
         case "call": {
+          const quick = inBuffer(e);
+          if (quick !== undefined) return quick;
           if (e.direct === "array") {
             const v = constantOf(e.args[1]);
             if (v !== undefined) {
@@ -3053,6 +3142,10 @@ export function emit(program: Program, info: Info): string {
               INTRINSICS[e.direct.slice(1)] !== undefined &&
               isBytes(typeOf(a))
             ) code[0] = "(call " + helper(BYTES, "raw") + " " + code[0] + ")";
+            // A place in memory is an address of 32 bits.
+            if (i === 0 && inMemory(e.direct) !== undefined) {
+              code[0] = "(i32.wrap_i64 " + code[0] + ")";
+            }
             after += code[1];
             if (i === 0 || !ahead) return " " + code[0];
             const t = typeOf(a);
@@ -4236,7 +4329,8 @@ export function emit(program: Program, info: Info): string {
   // is ready as soon as it is made; else the host is there before it begins.
   const hosted = found.of(before).some((f) => f.startsWith("  (import "));
   const remembers = hosted || !program.lib ||
-    found.of(runtime).some((form) => /\.(?:load|store)/.test(form));
+    found.of(runtime).some((form) => /\.(?:load|store)/.test(form)) ||
+    found.has("$%rt.memGrow");
   const parts = [...found.of(before), ...elem, ...found.of(after)]
     .filter((form) => remembers || !form.startsWith("  (memory "));
   // A mistake at the top of a file is told of by who opens the library, and

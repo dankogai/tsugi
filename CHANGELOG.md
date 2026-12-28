@@ -16,6 +16,14 @@ that a program has to be changed too; this file will say how.
   f.chunks(size: n) { ... }` goes through all of it, `n` bytes at a time. See
   [File.md](documents/File.md). `readFile` and `writeFile` stay as they are. A
   program with a type `File` of its own keeps it.
+- `Buffer<T>`, a block of up to nearly 4 GiB of numbers or vectors, for what is
+  too large for an array: `let w = Buffer<F32>(1_000_000_000)`. `w[i] = x`,
+  `w.fill(x)`, `w.copy(from: v)`, `w.vector(at: i)` and `w.setVector(v, at: i)`
+  work on it in place, and it is a `Collection<T>`. A copy of it is the same
+  block, and `w.free()` gives it back. A `File` is read right into one,
+  `f.read(at: i, into: w)`, and written from one, `f.write(from: w)`. See
+  [Buffer.md](documents/Buffer.md). A program with a type `Buffer` of its own
+  keeps it.
 - A host of `host/tsugi.js` may have an `open`, which opens a file for that.
   Those of Deno, Node and Bun do; one without it works as before.
 

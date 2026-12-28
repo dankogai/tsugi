@@ -7158,6 +7158,360 @@ let bytesSlice(bs:Bytes, r:Range<I64>):Bytes {
   bs.sliced(from, sliceEnd(r, from, bs.count))
 }
 
+// ---- Buffer ----
+
+// What a Buffer can hold: a value of the same few bytes, whatever it is. The
+// type says how many, and reads and keeps one at a place in memory.
+trait Storable {
+  get ::_width:I64
+  let ::_load(at:I64):Self
+  let ._store(at:I64)
+}
+
+extend Byte:Storable {
+  get ::_width:I64 { 1 }
+  let ::_load(at:I64):Byte { loadByte(at) }
+  let ._store(at:I64) { storeByte(at, self) }
+}
+extend I8:Storable {
+  get ::_width:I64 { 1 }
+  let ::_load(at:I64):I8 { loadI8(at) }
+  let ._store(at:I64) { storeI8(at, self) }
+}
+extend I16:Storable {
+  get ::_width:I64 { 2 }
+  let ::_load(at:I64):I16 { loadI16(at) }
+  let ._store(at:I64) { storeI16(at, self) }
+}
+extend I32:Storable {
+  get ::_width:I64 { 4 }
+  let ::_load(at:I64):I32 { loadI32(at) }
+  let ._store(at:I64) { storeI32(at, self) }
+}
+extend I64:Storable {
+  get ::_width:I64 { 8 }
+  let ::_load(at:I64):I64 { loadI64(at) }
+  let ._store(at:I64) { storeI64(at, self) }
+}
+extend U8:Storable {
+  get ::_width:I64 { 1 }
+  let ::_load(at:I64):U8 { loadU8(at) }
+  let ._store(at:I64) { storeU8(at, self) }
+}
+extend U16:Storable {
+  get ::_width:I64 { 2 }
+  let ::_load(at:I64):U16 { loadU16(at) }
+  let ._store(at:I64) { storeU16(at, self) }
+}
+extend U32:Storable {
+  get ::_width:I64 { 4 }
+  let ::_load(at:I64):U32 { loadU32(at) }
+  let ._store(at:I64) { storeU32(at, self) }
+}
+extend U64:Storable {
+  get ::_width:I64 { 8 }
+  let ::_load(at:I64):U64 { loadU64(at) }
+  let ._store(at:I64) { storeU64(at, self) }
+}
+extend F32:Storable {
+  get ::_width:I64 { 4 }
+  let ::_load(at:I64):F32 { loadF32(at) }
+  let ._store(at:I64) { storeF32(at, self) }
+}
+extend F64:Storable {
+  get ::_width:I64 { 8 }
+  let ::_load(at:I64):F64 { loadF64(at) }
+  let ._store(at:I64) { storeF64(at, self) }
+}
+extend VI8x16:Storable {
+  get ::_width:I64 { 16 }
+  let ::_load(at:I64):VI8x16 { loadVI8x16(at) }
+  let ._store(at:I64) { storeVI8x16(at, self) }
+}
+extend VI16x8:Storable {
+  get ::_width:I64 { 16 }
+  let ::_load(at:I64):VI16x8 { loadVI16x8(at) }
+  let ._store(at:I64) { storeVI16x8(at, self) }
+}
+extend VI32x4:Storable {
+  get ::_width:I64 { 16 }
+  let ::_load(at:I64):VI32x4 { loadVI32x4(at) }
+  let ._store(at:I64) { storeVI32x4(at, self) }
+}
+extend VI64x2:Storable {
+  get ::_width:I64 { 16 }
+  let ::_load(at:I64):VI64x2 { loadVI64x2(at) }
+  let ._store(at:I64) { storeVI64x2(at, self) }
+}
+extend VF32x4:Storable {
+  get ::_width:I64 { 16 }
+  let ::_load(at:I64):VF32x4 { loadVF32x4(at) }
+  let ._store(at:I64) { storeVF32x4(at, self) }
+}
+extend VF64x2:Storable {
+  get ::_width:I64 { 16 }
+  let ::_load(at:I64):VF64x2 { loadVF64x2(at) }
+  let ._store(at:I64) { storeVF64x2(at, self) }
+}
+
+// A vector whose lanes are each a `Lane`.
+trait VectorOf<Lane>: Storable {
+  get ::_lanes:I64
+}
+
+extend VI8x16:VectorOf<I8> { get ::_lanes:I64 { 16 } }
+extend VI16x8:VectorOf<I16> { get ::_lanes:I64 { 8 } }
+extend VI32x4:VectorOf<I32> { get ::_lanes:I64 { 4 } }
+extend VI64x2:VectorOf<I64> { get ::_lanes:I64 { 2 } }
+extend VF32x4:VectorOf<F32> { get ::_lanes:I64 { 4 } }
+extend VF64x2:VectorOf<F64> { get ::_lanes:I64 { 2 } }
+
+// The parts of the memory that Buffers had and gave back, or that were left
+// over when it grew, by their places; two that touch are one.
+struct Room { ._at:I64, ._size:I64 }
+var bufferFree:[Room] = []
+// Where what no Buffer has had yet begins, which is all zeros.
+var bufferFresh = 0
+
+// `size` bytes of memory, zeros, at a place that 16 divides; or -1 where there
+// is no room.
+let bufferTake(size:I64):I64 {
+  // As much as 32 bits can say where it is.
+  if size > 0xffff0000 { return -1 }
+  let n = (size + 15) & -16
+  for i in 0 ..< bufferFree.count {
+    if bufferFree[i]._size >= n { return bufferTaken(i, n) }
+  }
+  // The memory grows by what the last part lacks, if that goes to its end.
+  let end = memPages() << 16
+  let last = bufferFree.count - 1
+  let joins = last >= 0 && bufferFree[last]._at + bufferFree[last]._size == end
+  let lacks = if joins { n - bufferFree[last]._size } else { n }
+  let pages = (lacks + 0xffff) >> 16
+  if memGrow(pages) < 0 { return -1 }
+  if joins {
+    bufferFree[last]._size += pages << 16
+    return bufferTaken(last, n)
+  }
+  bufferFree.push(Room(end, pages << 16))
+  bufferTaken(last + 1, n)
+}
+
+// The first `n` bytes of the free part `i`, which it has.
+let bufferTaken(i:I64, n:I64):I64 {
+  let at = bufferFree[i]._at
+  if bufferFree[i]._size == n {
+    bufferFree.splice(i, 1)
+  } else {
+    bufferFree[i] = Room(at + n, bufferFree[i]._size - n)
+  }
+  if at < bufferFresh { memFill(at, 0, min(at + n, bufferFresh) - at) }
+  bufferFresh = max(bufferFresh, at + n)
+  at
+}
+
+// Gives the `size` bytes at `at` back.
+let bufferGive(at:I64, size:I64) {
+  let n = (size + 15) & -16
+  // The first part after it.
+  var i = 0
+  var to = bufferFree.count
+  while i < to {
+    let mid = (i + to) >> 1
+    if bufferFree[mid]._at < at { i = mid + 1 } else { to = mid }
+  }
+  let before = i > 0 && bufferFree[i - 1]._at + bufferFree[i - 1]._size == at
+  let after = i < bufferFree.count && bufferFree[i]._at == at + n
+  if before && after {
+    bufferFree[i - 1]._size += n + bufferFree[i]._size
+    bufferFree.splice(i, 1)
+  } else if before {
+    bufferFree[i - 1]._size += n
+  } else if after {
+    bufferFree[i] = Room(at, bufferFree[i]._size + n)
+  } else {
+    bufferFree.splice(i, 0, Room(at, n))
+  }
+}
+
+// One block of memory that holds elements of one size side by side, outside of
+// the heap that is collected. Its copies are the one block. `_count` links to
+// how many there are, which is 0 once it is given back.
+struct Buffer<T> { ._at:I64, ._count:I64^ }
+
+extend Buffer<T:Storable> {
+  // `count` elements, each 0.
+  let ::from(count:I64):Buffer<T> {
+    if let b = Buffer<T>::of(count) { return b }
+    trap(\'no room for a Buffer of \' ++ count.toText()._bytes ++
+      \' elements of \' ++ T::_width.toText()._bytes ++ \' bytes\')
+  }
+
+  // The same, or nil where there is no room for them.
+  let ::of(count:I64):Buffer<T>? {
+    if count < 0 { trap(\'cannot make a Buffer of that size\') }
+    if count == 0 { return .some(Buffer { _at: 0, _count: 0^ }) }
+    if count > 0xffff0000 { return nil }
+    let at = bufferTake(count * T::_width)
+    if at < 0 { return nil }
+    .some(Buffer { _at: at, _count: count^ })
+  }
+
+  // Gives the memory back, for the next. It has no elements any more; to do
+  // it again does nothing.
+  let .free() {
+    if ._count^ == 0 { return }
+    bufferGive(._at, ._count^ * T::_width)
+    ._count^ = 0
+  }
+
+  // Where in memory the element `i` is; it traps if there is none.
+  let ._place(i:I64):I64 {
+    let n = ._count^
+    let k = if i < 0 { i + n } else { i }
+    if k < 0 || k >= n { trap(\'index out of range\') }
+    ._at + k * T::_width
+  }
+
+  // The compilers have what follows where it is written, as far as the element
+  // is there. So these say what an `i` that is not below `count` is: one that
+  // counts from the end, or none; and that a vector goes past the end.
+  let ._outside(i:I64):I64 {
+    let n = ._count^
+    if i >= 0 || i + n < 0 { trap(\'index out of range\') }
+    i + n
+  }
+  let ._short(i:I64):I64 { trap(\'slice out of range\') }
+
+  // `w[i]`, and `w[i] = v`, which is `w._bufferPut(i, v)`: it is no variable
+  // that is changed, so `w` may be a `let`. The `set` is for traits that ask
+  // for one.
+  get ([i:I64]):T { T::_load(._place(i)) }
+  set ([i:I64])=v:T { ._bufferPut(i, v) }
+  let ._bufferPut(i:I64, v:T) { v._store(._place(i)) }
+
+  // Where the elements at `r` begin, and how many they are; it traps if they
+  // are not all there.
+  let ._part(r:Range<I64>):(at:I64, count:I64) {
+    let from = sliceStart(r)
+    let to = sliceEnd(r, from, ._count^)
+    if from < 0 || to > ._count^ { trap(\'slice out of range\') }
+    (at: ._at + from * T::_width, count: to - from)
+  }
+
+  // The elements at `r`, in an array of their own; and those of an array of as
+  // many put there.
+  get ([r:Range<I64>]):[T] {
+    let part = ._part(r)
+    array(part.count) { T::_load(part.at + $0 * T::_width) }
+  }
+  set ([r:Range<I64>])=v:[T] { ._bufferPutAll(r, v) }
+  let ._bufferPutAll(r:Range<I64>, v:[T]) {
+    let part = ._part(r)
+    if v.count != part.count { trap(\'a Buffer does not change its size\') }
+    var at = part.at
+    for x in v {
+      x._store(at)
+      at += T::_width
+    }
+  }
+  let .sliced(from:I64, to:I64):[T] {
+    if to < from { trap(\'slice out of range\') }
+    self[from ..< to]
+  }
+  let .toArray():[T] { self[0...] }
+
+  // Makes each of the elements at `part` `x`.
+  let .fill(x:T, part:Range<I64> = 0...) {
+    let to = ._part(part)
+    if to.count == 0 { return }
+    x._store(to.at)
+    // What is there already is copied after it, twice as much each time.
+    let n = to.count * T::_width
+    var done = T::_width
+    while done < n {
+      let more = min(done, n - done)
+      memCopy(to.at + done, to.at, more)
+      done += more
+    }
+  }
+
+  // Copies the elements at `part` of `from` over those from `at` on. The two
+  // may be the same, and the places too.
+  let .copy(from:Buffer<T>, part:Range<I64> = 0..., at:I64 = 0) {
+    let of = from._part(part)
+    let to = ._part(at ..< at + of.count)
+    memCopy(to.at, of.at, of.count * T::_width)
+  }
+
+  // The elements from `at` on, as many as the vector has lanes, in one; and
+  // those of a vector put there.
+  let .vector<V:VectorOf<T>>(at:I64):V { V::_load(._lanes(at, V::_lanes)) }
+  let .setVector<V:VectorOf<T>>(v:V, at:I64) {
+    v._store(._lanes(at, V::_lanes))
+  }
+  let ._lanes(at:I64, n:I64):I64 {
+    if at < 0 || at > ._count^ - n { trap(\'slice out of range\') }
+    ._at + at * T::_width
+  }
+}
+
+extend Buffer<T:Storable>:Collection<T> {
+  get .count:I64 { ._count^ }
+  let .at(i:I64):T? {
+    let n = if i < 0 { i + .count } else { i }
+    if n < 0 || n >= .count { nil } else { .some(self[n]) }
+  }
+}
+
+extend Buffer<T:Storable>:Sequence<T> {
+  let .iterator():Iterator<T> {
+    let xs = self
+    var at = 0
+    Iterator({
+      if at >= xs.count { return nil }
+      at += 1
+      .some(xs[at - 1])
+    })
+  }
+}
+
+extend File {
+  // Reads from the place `at` on into the elements of `into` at `part`, until
+  // they are full or the file ends: how many bytes that was.
+  let .readInto<T:Storable>(
+    into:Buffer<T>,
+    part:Range<I64> = 0...,
+    at:I64 = 0,
+  ):Result<I64, FileError> {
+    let fd = ._open()
+    if at < 0 { trap(\'slice out of range\') }
+    let to = into._part(part)
+    let n = readMem(fd, at, to.at, to.count * T::_width)
+    if n < 0 { .err(fileError(-n)) } else { .ok(n) }
+  }
+
+  // Writes the elements of `from` at `part`, from the place `at` on, or else
+  // after all there is.
+  let .writeFrom<T:Storable>(
+    from:Buffer<T>,
+    part:Range<I64> = 0...,
+    at:I64? = nil,
+  ):Result<(), FileError> {
+    let fd = ._open()
+    if !._writes { return .err(.denied) }
+    let of = from._part(part)
+    let place = at ?? fileSize(fd)
+    if place < 0 {
+      if at != nil { trap(\'slice out of range\') }
+      return .err(fileError(-place))
+    }
+    let failed = writeMem(fd, place, of.at, of.count * T::_width)
+    if failed != 0 { return .err(fileError(failed)) }
+    .ok(())
+  }
+}
+
 // Values of one type, each at most once, in the order they were first
 // put in. They are the keys of a map.
 struct Set<T> { .index:[T:Bool] = mapNew() }

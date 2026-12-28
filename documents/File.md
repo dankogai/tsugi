@@ -54,8 +54,10 @@ Each is a `Result<File, FileError>`, as `readFile` is a `Result`:
 | `f.count`                  | `I64`                      | how many bytes it has now   |
 | `f.read(at: i, count: n)`  | `Result<Bytes, FileError>` | the `n` bytes from the place `i`, or fewer if it ends before that |
 | `f.chunks(size: n)`        | `Lazy<Result<Bytes, FileError>>` | all of it in order, [`n` bytes at a time](#piece-by-piece) |
+| `f.read(at: i, into: w)`   | `Result<I64, FileError>`   | how many bytes went into a [`Buffer`](Buffer.md#from-a-file), which is faster |
 | `f.write(data)`            | `Result<(), FileError>`    | `data`, after all there is  |
 | `f.write(data, at: i)`     | `Result<(), FileError>`    | `data` from the place `i`, over what is there |
+| `f.write(from: w, at: i)`  | `Result<(), FileError>`    | the elements of a `Buffer`, there or after all there is |
 | `f.close()`                | `Result<(), FileError>`    | lets go of it               |
 
 - A file has no place of its own that a `read` moves on: each says where.
@@ -73,7 +75,8 @@ Each is a `Result<File, FileError>`, as `readFile` is a `Result`:
 
 These are mistakes in the program, and stop it: a file that is used after it was
 closed (to close it again does nothing), a place or a count below zero, chunks
-of no bytes, and a piece too large for an array, which ends at about 1 GiB.
+of no bytes, and a piece too large for an array, which ends at about 1 GiB. A
+larger piece goes into a [`Buffer`](Buffer.md), up to nearly 4 GiB.
 
 ## Piece by piece
 

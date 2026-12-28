@@ -1317,8 +1317,11 @@ graph LR
   Joinable(Joinable):::otherTrait
   Matchable(Matchable):::otherTrait
   Elapsing(Elapsing):::otherTrait
+  Storable(Storable):::otherTrait
+  VectorOf("VectorOf&lt;Lane&gt;"):::otherTrait
 
   Sequence --> Collection
+  Storable --> VectorOf
 
   %% The numbers, every one Hashable but Complex
   subgraph Numbers [the numbers]
@@ -1363,6 +1366,8 @@ graph LR
   Lazy["Lazy&lt;Element&gt;"]:::someType
   Iterator["Iterator&lt;Element&gt;"]:::someType
   Duration[Duration]:::someType
+  Buffer["Buffer&lt;T&gt;"]:::someType
+  Vectors["VI8x16, VI16x8, VI32x4, VI64x2, VF32x4, VF64x2"]:::someType
 
   Strideable --> Byte
   Collection --> Bytes
@@ -1384,6 +1389,13 @@ graph LR
   Sequence --> Lazy
   Sequence --> Iterator
   Elapsing --> Duration
+  Collection --> Buffer
+  VectorOf --> Vectors
+  Storable --> Signed
+  Storable --> Unsigned
+  Storable --> Float64
+  Storable --> Float32
+  Storable --> Byte
 
   %% What is Textable: the table has the few that are not
   ByDefault["nearly every type of the standard library"]:::someType
@@ -1414,7 +1426,7 @@ library is `Textable`. What each type is of them is this table:
 | `T^`                           | yes         |              |            |             |
 | `Stride<I>`                    |             |              |            | if `I` is   |
 | `Bits<N>`, `CodePoints`, `Any`, the other errors |  |       |            | yes         |
-| `Lazy<Element>`, `Iterator<Element>` |       |              |            |             |
+| `Lazy<Element>`, `Iterator<Element>`, `Buffer<T>` | | |           |             |
 
 - The arrows between traits are the declarations:
   `trait FixedWidthInteger: Integer & Strideable` draws two of them.
@@ -1428,7 +1440,7 @@ library is `Textable`. What each type is of them is this table:
   is drawn: an array, a map, a set, a range and a stride of one, `Bytes`,
   which is the array `[Byte]`,
   a `Text` and its `codepoints`, the `bits` of an integer, `JSON` and
-  `SION`, and what `lazy` and an iterator give.
+  `SION`, a `Buffer`, and what `lazy` and an iterator give.
 - A [`Collection`](Sequence.md#collection) is a sequence with a `count`
   that gives the element at any place at once. A `Text` is none, as its
   graphemes are of many lengths, nor is a walk, `Iterator` or `Lazy`.
@@ -1437,6 +1449,9 @@ library is `Textable`. What each type is of them is this table:
   [`fetch`](Promise.md#in-a-javascript-engine---js-and-fetch) is given; and
   `Elapsing` is what `sleep` takes, a [`Duration`](Duration.md) or
   seconds as a `Float64`.
+- `Storable` is what a [`Buffer`](Buffer.md) holds, and a `VectorOf<F32>` a
+  vector whose lanes are of that type. Both are for the types drawn, and not for
+  one of your own.
 - A program built with `--js` has one more, which is not drawn:
   `JSConvertible`, what [`JSValue(x)`](JavaScript.md#jsvalue) takes. A
   `Float64`, a `Bool`, a `Text`, `Bytes` and a `BigInt` are of it.

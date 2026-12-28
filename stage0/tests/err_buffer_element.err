@@ -1,0 +1,1 @@
+err_buffer_element.tsugi:3:11: error: `Point` does not implement `Storable`

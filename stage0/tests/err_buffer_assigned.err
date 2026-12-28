@@ -1,0 +1,1 @@
+err_buffer_assigned.tsugi:3:10: error: assigned value must be Int32, found Float64

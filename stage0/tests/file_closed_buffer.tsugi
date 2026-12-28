@@ -1,0 +1,9 @@
+// A closed file is not read into a Buffer either.
+let main() {
+  let f = File::create('closed_buffer.bin').value!
+  let w = Buffer<U8>(2)
+  w.fill(7)
+  say(f.write(from: w), f.read(at: 1, into: w), w.toArray())
+  f.close()
+  say(f.read(into: w))
+}

@@ -149,29 +149,13 @@ without.
 
 ### 2. `Buffer<T>`: one large block, in 32 bits
 
-```ts
-let w = Buffer<F32>(1_000_000_000)  // 3.7 GiB: it just fits
-let n = try weights.read(at: 0, into: w)
-w[5] = 0.5
-w.free()
-```
-
-- `T` is an integer or a float of a fixed size, a `Byte`, or a vector. Elements
-  start as 0. It is a `Collection<T>`, so `for`, `map`, `find` and the rest
-  work.
-- It is outside the garbage-collected heap, in the linear memory after the page
-  that the host uses. That makes up to nearly 4 GiB, in every engine.
-- It is shared and never copied: after `let b = a`, both are the one block, as
-  with a [link](documents/Link.md). A slice, `b[0 ..< 10]`, is an array, a copy.
-- `free()` gives it back for the next `Buffer`. The collector cannot do that,
-  since WebAssembly does not say when a value is gone. `free()` makes `count` 0,
-  so any use after it traps, by the check of the index that there is anyway.
-  One that is not freed lasts as long as the program.
-- `Buffer<T>(n)` traps where there is no room, as an array does, and says how
-  much was asked for. `Buffer<T>::of(n)` is `nil` instead.
-- `b.fill(x)` and `b.copy(from:, at:)` are the instructions `memory.fill` and
-  `memory.copy`; `b.vector(at: i)` and its `set` load and store a `VF32x4` and
-  the others, which arrays of numbers cannot do.
+Done: [Buffer.md](documents/Buffer.md). It holds nearly 4 GiB in every engine,
+and a `File` is read right into it: 9 GB a second under wasmtime, and 4 to 7 in
+the JavaScript engines, from what the system has in memory already. A loop over
+its elements takes as long as over an array's in those, and up to twice as long
+under wasmtime. `free()` gives it back. A block that is freed by itself at the
+end of a closure, `Buffer<F32>::with(n) { b in ... }`, can be made of that if it
+is missed.
 
 ### 3. `--memory64`: the same, past 4 GiB
 
@@ -212,11 +196,6 @@ memory. The source is the same, since counts and indices are `I64` already.
 - Both compilers make the same module, with the option and without.
 - Files past 4 GiB are tested with one that is empty but for its ends, which
   takes no room on the disk; and buffers past 4 GiB, touched only at theirs.
-
-To decide: whether `free()` is right, or a block that is freed by itself at the
-end of a closure, `Buffer<F32>::with(n) { b in ... }`, which cannot be forgotten
-but does not outlive a call. The name may be taken: a program that has a
-`Buffer` of its own keeps it, as one with a `File` does.
 
 ## Hosts
 

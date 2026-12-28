@@ -898,6 +898,16 @@ is to be opened, and not taken whole. `readAt` and `writeAt` go by `fd_pread`
 and `fd_pwrite`, whose places have 64 bits, 32 KiB at a time through the page of
 memory that the host is spoken to through.
 
+A `Buffer` is in the memory after that page, which grows for it by
+`memory.grow`. `core.tsugi` keeps a list of the parts that were given back, by
+their places, and takes the first that is large enough; two that touch are made
+one, and what was used before is filled with zeros when it is had again. An
+element is read by an intrinsic of its type, `loadI16(at)`, and kept by
+`storeI16(at, x)`, which are one instruction each, and the functions of
+`Storable` choose among them. The emitter writes `w[i]`, `w[i] = x` and the two
+of a vector where they are, as it does those of an array: a call of `core` for
+each would take wasmtime several times as long.
+
 `()` is no value at all where it is worked out or returned, and an `i32`
 that is always 0 where it is kept: in a local variable, a parameter, a
 field or an element, which generic code may ask for at `()`. The emitter

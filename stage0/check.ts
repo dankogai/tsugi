@@ -87,6 +87,8 @@ const STD_CHOICES: Record<string, string> = {
   ok: "core.Result",
   err: "core.Result",
 };
+// The type that is a block of memory: see core.tsugi.
+const BUFFER = "core.Buffer";
 // The functions by which a type's name makes a value of one that is no field:
 // `T(x)`.
 const CONVERSIONS = [
@@ -1603,6 +1605,38 @@ function mathIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
   return out;
 }
 
+// What a Buffer keeps its elements by: `loadI16(at)` is the Int16 at a place
+// in memory, and `storeI16(at, x)` puts one there. Each is an instruction of
+// WebAssembly's, here without its `load` or `store`: the type it is of, and
+// what comes after the word.
+export const IN_MEMORY: Record<string, { ty: Type; op: string; as: string }> = {
+  Byte: { ty: BYTE, op: "i64", as: "8_u" },
+  I8: { ty: { k: "sized", signed: true, bits: 8 }, op: "i64", as: "8_s" },
+  I16: { ty: { k: "sized", signed: true, bits: 16 }, op: "i64", as: "16_s" },
+  I32: { ty: { k: "sized", signed: true, bits: 32 }, op: "i64", as: "32_s" },
+  I64: { ty: INT, op: "i64", as: "" },
+  U8: { ty: { k: "sized", signed: false, bits: 8 }, op: "i64", as: "8_u" },
+  U16: { ty: { k: "sized", signed: false, bits: 16 }, op: "i64", as: "16_u" },
+  U32: { ty: { k: "sized", signed: false, bits: 32 }, op: "i64", as: "32_u" },
+  U64: { ty: { k: "sized", signed: false, bits: 64 }, op: "i64", as: "" },
+  F32: { ty: FLOAT32, op: "f32", as: "" },
+  F64: { ty: FLOAT, op: "f64", as: "" },
+  VI8x16: { ty: { k: "vec", shape: "i8x16" }, op: "v128", as: "" },
+  VI16x8: { ty: { k: "vec", shape: "i16x8" }, op: "v128", as: "" },
+  VI32x4: { ty: { k: "vec", shape: "i32x4" }, op: "v128", as: "" },
+  VI64x2: { ty: { k: "vec", shape: "i64x2" }, op: "v128", as: "" },
+  VF32x4: { ty: { k: "vec", shape: "f32x4" }, op: "v128", as: "" },
+  VF64x2: { ty: { k: "vec", shape: "f64x2" }, op: "v128", as: "" },
+};
+function memoryIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
+  const out: Record<string, { params: Type[]; ret: Type }> = {};
+  for (const [name, { ty }] of Object.entries(IN_MEMORY)) {
+    out["load" + name] = { params: [INT], ret: ty };
+    out["store" + name] = { params: [INT, ty], ret: UNIT };
+  }
+  return out;
+}
+
 // What bigint_js.tsugi calls: the BigInt of a JavaScript engine, each a
 // function of the host's. The `BigInt` of that file is one of the
 // engine's, a value that only these make and take.
@@ -1699,6 +1733,13 @@ export const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   fileSize: { params: [INT], ret: INT },
   readAt: { params: [INT, INT, INT], ret: BYTES },
   writeAt: { params: [INT, INT, BYTES], ret: INT },
+  readMem: { params: [INT, INT, INT, INT], ret: INT },
+  writeMem: { params: [INT, INT, INT, INT], ret: INT },
+  memPages: { params: [], ret: INT },
+  memGrow: { params: [INT], ret: INT },
+  memFill: { params: [INT, INT, INT], ret: UNIT },
+  memCopy: { params: [INT, INT, INT], ret: UNIT },
+  ...memoryIntrinsics(),
   writeFd: { params: [INT, BYTES], ret: INT },
   argCount: { params: [], ret: INT },
   arg: { params: [INT], ret: BYTES },
@@ -5134,6 +5175,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       root.k === "index" ||
       (root.k === "field" && !root.follow && variable(root) === undefined)
     ) {
+      // Nor is a Buffer what its variable alone holds.
+      if (root.k === "index" && root.e.ty !== undefined) {
+        const on = opened(root.e.ty);
+        if (on.k === "adt" && on.name === BUFFER) return;
+      }
       root = root.e;
     }
     // What a place begins with, where the parser named it.
@@ -7720,7 +7766,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (on.k === "array" && m === "sliced") return [on, []];
     const n = labels.findIndex((l) => l !== "");
     const long = n >= 0
-      ? picked(on, m, labels, n)
+      ? picked(on, m, labels, choosing(on, m, labels))
       : es.length === 1
       ? ordered(on, m)
       : undefined;
@@ -7996,7 +8042,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         : what.includes("[") &&
             i === es.length - (what.endsWith("=`") ? 2 : 1)
         ? "what is in `[]`"
-        : what.endsWith("=`")
+        : what.endsWith("=`") ||
+            // `w[i] = v` of a Buffer.
+            what.startsWith("`_bufferPut") && i === es.length - 1
         ? "assigned value"
         : what === "`asyncReturn`"
         // What an `async` function resolves its Promise with.
@@ -8425,6 +8473,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (f === undefined || f.prop) return undefined;
     if (n > 0 && onValue(t, m)?.names?.includes(label)) return undefined;
     return long;
+  }
+
+  // Which of `labels` says so: the first that does, or else the first that
+  // is one, or -1.
+  function choosing(t: Type, m: string, labels: string[] = []): number {
+    const n = labels.findIndex((l, i) =>
+      l !== "" && picked(t, m, labels, i) !== undefined
+    );
+    return n < 0 ? labels.findIndex((l) => l !== "") : n;
   }
 
   // `sortedBy` for `sorted` and the like, called with one argument that has
@@ -9935,7 +9992,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // `xs.prefix(while: f)` is the function `prefixWhile`, if
             // the type has one: the first name given to an argument tells
             // functions of one name apart.
-            const n = (e.labels ?? []).findIndex((l) => l !== "");
+            const n = choosing(t, callee.name, e.labels);
             const long = n < 0
               ? e.args.length === 1 ? ordered(t, callee.name) : undefined
               : picked(t, callee.name, e.labels!, n);
@@ -12250,7 +12307,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             });
             return exprInner(e, undefined, true);
           }
-          if (t.k !== "array" && !stride) {
+          const buffer = t.k === "adt" && t.name === BUFFER;
+          if (t.k !== "array" && !stride && !buffer) {
             if (traitArgsOf("core.Sequence", t) === undefined) {
               fail(
                 e.iter.pos,
@@ -12661,6 +12719,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // subscript is given it as a `var`.
           const on = opened(expr(place(target.e)));
           const sub = subscriptOf(on, target.i, target.pos);
+          if (
+            sub !== undefined && on.k === "adt" && on.name === BUFFER
+          ) {
+            // A Buffer is the one block that all its copies are, so that it
+            // is changed as what a link links to is, a `let` too.
+            replace(e, {
+              k: "call",
+              pos: e.pos,
+              callee: {
+                k: "field",
+                pos: e.pos,
+                e: target.e,
+                name: sub === "[I64]" ? "_bufferPut" : "_bufferPutAll",
+                namePos: e.pos,
+              },
+              args: [target.i, e.value],
+            });
+            return exprInner(e, undefined, true);
+          }
           if (sub !== undefined) {
             const head = typeHead(on);
             const own = head !== undefined &&

@@ -1,0 +1,31 @@
+// A Buffer in what `eval` runs, which is in the memory of the program.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+
+let main() {
+  var w = World()
+  for line in [
+    'let b = Buffer<I16>(5)',
+    'b[0] = 7; b[-1] = -7; b[1] += 3',
+    'b.toArray()',
+    'b[1 ..< 3] = [8, 9]; b[...2]',
+    'b[5]',
+    'b.count',
+    'let c = Buffer<I16>(5)',
+    'c.fill(1); c.copy(from: b, part: 3..., at: 1); c.toArray()',
+    'let v:VI16x8 = Buffer<I16>(8).vector(at: 0); v',
+    'let f = Buffer<F32>(8); f.setVector(VF32x4(1.0, 2.0, 3.0, 4.0), at: 2)',
+    'f.toArray()',
+    'var s = 0.0; for x in f { s += F64(x) }; s',
+    'let kept<T:Storable>(x:T):[T] { let b = Buffer<T>(2); b[1] = x; [...b] }',
+    '(kept(I8(-1)), kept(U8(255)), kept(U16(65535)), kept(I32(-5)))',
+    '(kept(U32(4294967295)), kept(I64::min), kept(Byte(65)))',
+    'kept(U64::max)[1] == U64::max',
+    '(kept(0.1), kept(VI8x16(repeating: -3)), kept(VF64x2(0.5, -1.0)))',
+    'let file = File::create(\'eval_buffer.bin\').value!',
+    'file.write(from: b); file.read(at: 0, into: c, part: 1...)',
+    'c.toArray()',
+    'b.free(); b.count',
+    'b[0] = 1',
+    'Buffer<F64>(1 << 40)',
+  ] { say(w.eval(utf8(line))) }
+}

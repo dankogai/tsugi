@@ -218,7 +218,7 @@ for engine in deno node bun; do
   ran=$((ran + 1))
   at=0
   for source in bigint*.tsugi async*.tsugi promise*.tsugi fetch.tsugi \
-    sys.tsugi file.tsugi js*.tsugi js*/main.tsugi; do
+    sys.tsugi file.tsugi buffer*.tsugi js*.tsugi js*/main.tsugi; do
     at=$((at + 1))
     if ! mine "$at"; then continue; fi
     base=${source%.tsugi}
@@ -327,6 +327,15 @@ if [ "$cases" -eq 0 ] || ! cmp -s "$work/out" trap.cases; then
 fi
 echo "ok   $cases traps say why and where"
 
+# What an engine prints of $1.wasm, which may read and write here.
+printed() {
+  if [ "$engine" = wasmtime ]; then
+    wasmtime run --dir . "$1.wasm" || true
+  else
+    TSUGI_JS=$engine "$root/bin/tsugi-js" "$1.wasm" || true
+  fi
+}
+
 # A file larger than a memory of 32 bits is read and written at its places.
 # It is empty but for those, and takes next to no room on the disk.
 mkdir "$work/large"
@@ -351,19 +360,59 @@ ok('endmore')4
 ok(())"
 for engine in wasmtime deno node bun; do
   command -v "$engine" >/dev/null 2>&1 || continue
-  if [ "$engine" = wasmtime ]; then
-    got=$(wasmtime run --dir . large.wasm) || true
-  else
-    got=$(TSUGI_JS=$engine "$root/bin/tsugi-js" large.wasm) || true
-  fi
+  got=$(printed large)
   rm -f large.bin
   if [ "$got" != "$want" ]; then
     echo "FAIL a file of 5 GiB, by $engine: $got" >&2
     exit 1
   fi
 done
-cd "$work/tests"
 echo "ok   a file of 5 GiB"
+
+# A Buffer of nearly all that a memory of 32 bits has, and a part of such a
+# file read into its end. It is touched here and there, and takes no room for
+# the rest.
+cat >"$work/large/buffer.tsugi" <<'END'
+let gib = 1 << 30
+let work():Result<(), FileError> {
+  let w = Buffer<F32>(1_000_000_000)
+  w[-1] = 0.5
+  w[10] = 1.0
+  w[600_000_000] = 1.5
+  say(w.count, ' ', w[0], w[600_000_000], w[999_999_999])
+  let f = try File::create('large.bin')
+  try f.write(from: w, part: 999_999_998..., at: 5 * gib)
+  try f.write(from: w, part: 600_000_000 ..< 600_000_002)
+  w[-1] = 7.0
+  say(try f.read(at: 5 * gib, into: w, part: 999_999_994...))
+  say(w[999_999_994...])
+  // There is no room for another, until it is given back.
+  say(Buffer<Byte>::of(gib).map { $0.count })
+  w.free()
+  let next = Buffer<F32>(1000)
+  say(next.count, ' ', next[10])
+  f.close()
+}
+let main() { say(work()) }
+END
+tsugi build buffer.tsugi buffer.wasm
+want="1000000000 0.01.50.5
+16
+[0.0, 0.5, 1.5, 0.0, 0.0, 7.0]
+nil
+1000 0.0
+ok(())"
+for engine in wasmtime deno node bun; do
+  command -v "$engine" >/dev/null 2>&1 || continue
+  got=$(printed buffer)
+  rm -f large.bin
+  if [ "$got" != "$want" ]; then
+    echo "FAIL a Buffer of 3.7 GiB, by $engine: $got" >&2
+    exit 1
+  fi
+done
+cd "$work/tests"
+echo "ok   a Buffer of 3.7 GiB"
 
 # `bin/tsugi run` builds a program and runs it at once, with the compiler
 # just built.

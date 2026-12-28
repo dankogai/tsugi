@@ -2401,6 +2401,31 @@ export extend Machine {
       bytesCopy(bytesOf(a), intOf(given[1]), bytesOf(given[2]))
       return .unit
     }
+    if d == '%readMem' {
+      return .int(
+        readMem(intOf(a), intOf(given[1]), intOf(given[2]), intOf(given[3])),
+      )
+    }
+    if d == '%writeMem' {
+      return .int(
+        writeMem(intOf(a), intOf(given[1]), intOf(given[2]), intOf(given[3])),
+      )
+    }
+    if d == '%memPages' { return .int(memPages()) }
+    if d == '%memGrow' { return .int(memGrow(intOf(a))) }
+    if d == '%memFill' {
+      memFill(intOf(a), intOf(given[1]), intOf(given[2]))
+      return .unit
+    }
+    if d == '%memCopy' {
+      memCopy(intOf(a), intOf(given[1]), intOf(given[2]))
+      return .unit
+    }
+    if d.startsWith('%load') { return loaded(d.sliced(5, d.count), intOf(a)) }
+    if d.startsWith('%store') {
+      stored(d.sliced(6, d.count), intOf(a), given[1])
+      return .unit
+    }
     let size = d.sliced(d.count - 2, d.count)
     let op = d.sliced(1, d.count - 2)
     if size == '64' { return .float(math64(op, given)) }
@@ -3464,6 +3489,58 @@ let float32Binary(op:Bytes, a:F32, b:F32):Value {
 
 // The instructions WebAssembly has for a float, which core.tsugi calls as
 // `sqrt64`, `min32` and so on.
+// What is in memory at `at`, of the type that `loadI16` and the like call
+// `name`; and `v` put there. A vector is so lane by lane.
+let loaded(name:Bytes, at:I64):Value {
+  match name {
+    'Byte' => .int(I64(loadU8(at))),
+    'I8' => .int(I64(loadI8(at))),
+    'I16' => .int(I64(loadI16(at))),
+    'I32' => .int(I64(loadI32(at))),
+    // An unsigned 64 bits is an Int64 of the same here.
+    'I64' => .int(loadI64(at)),
+    'U64' => .int(loadI64(at)),
+    'U8' => .int(I64(loadU8(at))),
+    'U16' => .int(I64(loadU16(at))),
+    'U32' => .int(I64(loadU32(at))),
+    'F32' => .float32(loadF32(at)),
+    'F64' => .float(loadF64(at)),
+    _ => {
+      let (lane, count) = lanesOf(name)
+      .record(name, array(count) { loaded(lane, at + $0 * (16 / count)) })
+    }
+  }
+}
+
+let stored(name:Bytes, at:I64, v:Value) {
+  match name {
+    'F32' => storeF32(at, float32Of(v)),
+    'F64' => storeF64(at, floatOf(v)),
+    'I64' => storeI64(at, intOf(v)),
+    'U64' => storeI64(at, intOf(v)),
+    'I32' => storeI32(at, I32(intOf(v))),
+    'U32' => storeU32(at, U32(intOf(v))),
+    'I16' => storeI16(at, I16(intOf(v))),
+    'U16' => storeU16(at, U16(intOf(v))),
+    'I8' => storeI8(at, I8(intOf(v))),
+    'U8' => storeU8(at, U8(intOf(v))),
+    'Byte' => storeU8(at, U8(intOf(v))),
+    _ => {
+      let (lane, count) = lanesOf(name)
+      let lanes = fieldsOf(v)
+      for i in 0 ..< count { stored(lane, at + i * (16 / count), lanes[i]) }
+    }
+  }
+}
+
+// The lanes of the vector `name`, `VI32x4`: `I32`, and 4.
+let lanesOf(name:Bytes):(Bytes, I64) {
+  let shape = ast.vecShape(ast.vecNamed(name) ?? bad('the vector ' ++ name))
+  let count = ast.vecCount(shape)
+  let bits = (128 / count).toText().bytes
+  ((if shape[0] == 'f' { 'F' } else { 'I' }) ++ bits, count)
+}
+
 let math64(op:Bytes, given:[Value]):F64 {
   let x = floatOf(given[0])
   if op == 'sqrt' { return sqrt64(x) }

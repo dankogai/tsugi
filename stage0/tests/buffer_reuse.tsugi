@@ -1,0 +1,37 @@
+// The memory of Buffers that were given back is had again, by one of any size,
+// and what is there is zeros. A Buffer of each round is compared with an array
+// that has gone through the same.
+struct Both { .buffer:Buffer<U8>, .array:[U8] }
+
+let made(n:I64, x:U8):Both {
+  let b = Buffer<U8>(n)
+  for i in 0 ..< n { if b[i] != 0 { say('not zero') } }
+  b.fill(x)
+  Both(b, array(n) { x })
+}
+
+let main() {
+  let g = Random::stream(seed: 7)
+  var all:[Both] = []
+  for round in 0 ..< 3000 {
+    if all.count > 0 && (all.count > 20 || I64::random(0 ..< 2, using: g) == 0) {
+      let at = I64::random(0 ..< all.count, using: g)
+      if all[at].buffer.toArray() != all[at].array { say('changed') }
+      all[at].buffer.free()
+      all.splice(at, 1)
+    } else {
+      let size = [10, 300, 70000][I64::random(0 ..< 3, using: g)]
+      all.push(made(I64::random(1 ... size, using: g), U8(round % 255 + 1)))
+    }
+  }
+  for x in all { x.buffer.free() }
+  // All of it is one part again: there is room for this many times over, one
+  // after another.
+  for i in 0 ..< 60 {
+    let large = Buffer<I64>(10_000_000)
+    large[-1] = i
+    if large[0] != 0 { say('not zero') }
+    large.free()
+  }
+  say('done')
+}

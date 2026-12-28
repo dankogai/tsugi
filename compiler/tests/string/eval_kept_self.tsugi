@@ -1,11 +1,14 @@
 // What a closure changes of the `self` of a function declared `var`, while
-// that runs and after it, is the same in a program and in `eval`.
+// that runs, and what it has of its own after it, is the same in a program
+// and in `eval`.
 struct Tally { .n:I64 = 0, .all:[I64] = [] }
 extend Tally {
   var .bump(by:I64):I64 { .n += by; .n }
   var .bumper():(I64):I64 { .bump }
   var .adder():(I64):I64 { { (x:I64) in .n += x; .all.push(x); .n } }
   var .addAll(xs:[I64]) { let _ = xs.map { .n += $0; .all.push($0); $0 } }
+  var .each(f:():()) { .n += 10; f(); .n += 10 }
+  var .inside() { .each({ .n += 1; .all.push(.n) }) }
   var .twice() {
     let more = { .n += 1 }
     more()
@@ -25,8 +28,11 @@ let go() {
   t.addAll([1, 2, 3])
   say(t)
   t.twice()
+  t.inside()
+  t.each({ t.n -= 40 })
   let add = t.adder()
-  say(add(1), " ", add(1), " ", t)
+  let copy = t
+  say(add(1), " ", add(1), " ", t, copy)
   let bump = t.bumper()
   say(bump(1), " ", bump(1), " ", t.n)
   t = Tally(100)

@@ -7,7 +7,8 @@ extend Counter {
     .n
   }
   let .get():I64 { .n }
-  // `.bump` is `self.bump`, the function, here too.
+  // `.bump` is `self.bump`, the function, here too: what it changes once
+  // this has ended is its own.
   var .bumper():(I64):I64 { .bump }
 }
 

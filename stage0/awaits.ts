@@ -94,7 +94,7 @@ type Then = {
 type Loop = { label?: string; next?: string; gate?: string };
 
 // The expressions right inside `e`, but for the closures.
-function kids(e: Expr): Expr[] {
+export function kids(e: Expr): Expr[] {
   switch (e.k) {
     case "optional":
     case "caret":

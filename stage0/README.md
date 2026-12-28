@@ -31,6 +31,7 @@ TSUGI_SHARD=1/4 deno task test            # the first of four parts of them
 | `float.ts`                          | float literals to their exact bit patterns                                      |
 | `parser.ts`                         | tokens to AST (`ast.ts`), recursive descent                                     |
 | `awaits.ts`                         | `async` functions rewritten to have no `await`                                  |
+| `keeps.ts`                          | which closures may be left when a function has ended                            |
 | `check.ts`                          | name resolution, type inference, traits, exhaustiveness                         |
 | `emit.ts`                           | checked AST to WAT: monomorphization, closure lifting                           |
 | `runtime.ts`                        | hand-written WAT prelude: `print`, hex floats                                   |

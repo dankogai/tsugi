@@ -1,0 +1,189 @@
+use ast
+use awaits
+
+// Which closures may still be there once the function they are written in has
+// ended.
+//
+// A closure shares the `self` of a function declared `var .name`, and a
+// parameter declared `var`, with the function while that runs. After it the
+// two are apart: what the function was called on is its caller's, and what
+// a closure still changes is its own. So the function parts them as it ends,
+// which takes a copy, and it does so only if a closure may be left. One that
+// is only called, or given to what only calls it, as `xs.map { .n += $0 }`
+// gives its closure to `map`, is not.
+//
+// What cannot be told is taken to be left: a closure in a field, an array or
+// a value given back, one given to a function value, to a function of a trait
+// that each type has its own of, or to one of JavaScript's.
+
+export struct Keeps {
+  // For a parameter of a function, by the function's name and which it is,
+  // what `.kept` has found.
+  .known:[Bytes:Bool] = [:],
+  // Those being looked at.
+  .busy:[Bytes:Bool] = [:],
+}
+
+// `vars` are locals that a closure is not to be left of, `fns` those that
+// are such a closure themselves. `find` gives the function of a full name,
+// its body checked, if it has one.
+struct Watch {
+  .find:(Bytes):ast.FnDecl?,
+  .vars:[Bytes:Bool] = [:],
+  .fns:[Bytes:Bool] = [:],
+}
+
+// What is in the closure `e`, but for one that is only named here.
+let inside(var keeps:Keeps, var w:Watch, e:ast.Expr):Bool {
+  match e.node {
+    .lambdaExpr(body: body, nameLocal: name) => {
+      if name != '' { w.fns[name] = true }
+      given(var keeps, var w, body)
+    }
+    .blockExpr(stmts, tail) => {
+      steps(var keeps, var w, stmts) || inside(var keeps, var w, ast.sure(tail))
+    }
+    _ => false,
+  }
+}
+
+// Whether one of `stmts` leaves a closure.
+let steps(var keeps:Keeps, var w:Watch, stmts:[ast.Stmt]):Bool {
+  for s in stmts {
+    let x = match s.node { .letStmt(init: x) => x, .exprStmt(e: x) => x }
+    let left = if w.holds(x) {
+      match s.node {
+        .letStmt(local: local) => { if local != '' { w.fns[local] = true } }
+        _ => {}
+      }
+      inside(var keeps, var w, x)
+    } else {
+      walk(var keeps, var w, x)
+    }
+    if left { return true }
+  }
+  false
+}
+
+// Whether `e` leaves a closure where its value goes on to who knows where.
+let given(var keeps:Keeps, var w:Watch, e:ast.Expr):Bool {
+  w.holds(e) || walk(var keeps, var w, e)
+}
+
+// Whether `e` leaves one apart from its own value.
+let walk(var keeps:Keeps, var w:Watch, e:ast.Expr):Bool {
+  match e.node {
+    .lambdaExpr => false,
+    // `$`, the closure itself.
+    .calleeExpr => true,
+    // A link to the variable.
+    .caretExpr(e: inner, local: local) => {
+      w.vars.has(local ?? '') || given(var keeps, var w, inner)
+    }
+    .callExpr(callee: callee, args: args, direct: direct) => {
+      let again = match callee.node { .calleeExpr => true, _ => false }
+      if !again {
+        let left = if w.holds(callee) {
+          inside(var keeps, var w, callee)
+        } else {
+          walk(var keeps, var w, callee)
+        }
+        if left { return true }
+      }
+      for i in 0 ..< args.count {
+        if argument(var keeps, var w, args[i], direct, i) { return true }
+      }
+      false
+    }
+    .blockExpr(stmts, tail) => {
+      if steps(var keeps, var w, stmts) { return true }
+      if let t = tail { given(var keeps, var w, t) } else { false }
+    }
+    _ => {
+      for x in awaits.kids(e) {
+        if given(var keeps, var w, x) { return true }
+      }
+      false
+    }
+  }
+}
+
+// Whether the call of `direct`, or of a function value, may leave one by its
+// argument `a`, the one at `i`.
+let argument(
+  var keeps:Keeps,
+  var w:Watch,
+  a:ast.Expr,
+  direct:Bytes?,
+  i:I64,
+):Bool {
+  if w.holds(a) {
+    return keeps.kept(direct, i, false, w.find) ||
+      inside(var keeps, var w, a)
+  }
+  match a.node {
+    .inoutExpr(local: .some(local)) => {
+      w.vars.has(local) && keeps.kept(direct, i, true, w.find)
+    }
+    _ => walk(var keeps, var w, a),
+  }
+}
+
+extend Watch {
+  // Whether `e` is a closure that captures one of `.vars` or `.fns`:
+  // `self.name` as a value is a block that ends in one.
+  let .holds(e:ast.Expr):Bool {
+    match e.node {
+      .lambdaExpr(captures: captures) => captures.some {
+        .vars.has($0.local) || .fns.has($0.local)
+      },
+      .blockExpr(tail: .some(last)) => .holds(last),
+      .varExpr(local: .some(local)) => .fns.has(local),
+      _ => false,
+    }
+  }
+}
+
+extend Keeps {
+  // Whether a closure in `body` that captures the variable `local` may be
+  // left when `body` has ended.
+  export var .leaves(
+    body:ast.Expr,
+    local:Bytes,
+    find:(Bytes):ast.FnDecl?,
+  ):Bool {
+    var w = Watch { find: find, vars: [local: true] }
+    given(var self, var w, body)
+  }
+
+  // Whether the function `direct` may keep what it is given for its
+  // parameter `i`: a closure, or if `shared` a variable, of which a closure
+  // would be left. One asked about while it is being looked at says no: if
+  // it does keep it, that is found where it does.
+  var .kept(
+    direct:Bytes?,
+    i:I64,
+    shared:Bool,
+    find:(Bytes):ast.FnDecl?,
+  ):Bool {
+    let name = direct ?? return true
+    if name == 'array' { return false }
+    let key = name ++ ' ' ++ i.toText().bytes
+    if let before = .known[key] { return before }
+    if .busy.has(key) { return false }
+    let decl = find(name) ?? return true
+    if decl.isJS || i >= decl.params.count { return true }
+    let one = [decl.params[i].local: true]
+    var w = if shared {
+      Watch { find: find, vars: one }
+    } else {
+      Watch { find: find, fns: one }
+    }
+    .busy[key] = true
+    let out = given(var self, var w, decl.body)
+    .busy.remove(key)
+    // A `no` that another still being looked at has part in may change.
+    if out || .busy.count == 0 { .known[key] = out }
+    out
+  }
+}

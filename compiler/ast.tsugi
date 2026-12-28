@@ -1513,7 +1513,7 @@ export struct FnCell {
   // checker).
   .boxed:[Bytes:Bool],
   // Whether a lambda in it captures `self`, which it is declared to change
-  // (set by the checker, for the interpreter).
+  // (set by the checker).
   .lendsSelf:Bool = false,
   // `exported`: declared `export`, by itself or by the `extend` it is in.
   // `local`: one a file declares without it, which is the file's own. A

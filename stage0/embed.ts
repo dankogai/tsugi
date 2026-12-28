@@ -106,6 +106,7 @@ const LIBRARY = [
   "ast",
   "lexer",
   "awaits",
+  "keeps",
   "parser",
   "check",
   "interp",

@@ -71,6 +71,7 @@ import {
   RUNTIME_RUN_FUNCS,
   RUNTIME_TYPES,
 } from "./runtime.ts";
+import { keeping } from "./keeps.ts";
 
 type Env = Map<string, Type>;
 
@@ -93,10 +94,11 @@ type Work = {
   boxed: Set<string>;
   // The locals of Bytes given more, `s ++= x`, that keep room at the end
   // of their array to grow into: see `grows`.
-  // In a function declared `var .name`, and the lambdas in it, the local
-  // that is `self`: the value it changes, which its caller has made sure
-  // nothing else holds.
+  // In a function declared `var .name` the local that is `self`: the value
+  // it changes, which its caller has made sure nothing else holds. If a
+  // lambda captures it, `lends`, that has it in a box: see `boxOfSelf`.
   self?: string;
+  lends?: boolean;
   // Whether the code is the program's rather than core's or the eval
   // library's, so that a line of it is one to show.
   mine: boolean;
@@ -512,6 +514,7 @@ export function emit(program: Program, info: Info): string {
   }
   // The full names of core's functions, made when first asked for.
   let coreNames: Set<string> | undefined;
+  const keeps = keeping((name) => program.fns.find((f) => f.name === name));
   const coreFns = () =>
     coreNames ??= new Set(
       program.fns.filter((f) => f.mod.name === "core").map((f) => f.name),
@@ -803,6 +806,7 @@ export function emit(program: Program, info: Info): string {
         body: decl.body,
         boxed: decl.boxed ?? new Set(),
         self: sig.changes ? decl.params[0].local : undefined,
+        lends: decl.lendsSelf,
         mine,
         known: given
           ? new Map(
@@ -1686,6 +1690,37 @@ export function emit(program: Program, info: Info): string {
       if (!w.boxed.has(local)) return get("$" + local, t);
       const g = "(struct.get " + boxType(t) + " 0 (local.get $" + local + "))";
       return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
+    }
+    // The local of `self`, if a lambda captures it, and that of the box the
+    // lambdas have it in. It is the same value as long as the function runs,
+    // where whatever changes it does so in place; what the function itself
+    // does with it goes without the box.
+    const lent = w.lends && w.self !== undefined && cow(w.params[0].ty)
+      ? w.self
+      : undefined;
+    const boxOfSelf = "$" + lent + "%box";
+    // What the function does as it ends, for the lambdas that may be left:
+    // see keeps.ts. The box of `self` gets a copy, and what a parameter
+    // declared `var` holds is flagged, unless it is just being changed, as it
+    // may be put back in a field as well.
+    let parts: string | undefined;
+    function parting(): string {
+      if (parts !== undefined) return parts;
+      parts = "";
+      if (lent !== undefined && keeps.leaves(w.body, lent)) {
+        const t = w.params[0].ty;
+        const box = "(local.get " + boxOfSelf + ")";
+        parts += " (struct.set " + boxType(t) + " 0 " + box + " (call " +
+          cowHelper(t, "copy") + " (struct.get " + boxType(t) + " 0 " + box +
+          ")))";
+      }
+      for (const p of w.params) {
+        if (!p.inout || !cow(p.ty) || !keeps.leaves(w.body, p.local)) continue;
+        parts += " (drop (call " + cowHelper(p.ty, "share") +
+          " (struct.get " + boxType(p.ty) + " 0 (local.get $" + p.local +
+          "))))";
+      }
+      return parts;
     }
     // Declares the local `local` and sets it to `code`, a `t`: in a box of
     // its own if it is kept in one.
@@ -2935,18 +2970,21 @@ export function emit(program: Program, info: Info): string {
             struct = name + ".env";
             let fields = "(field (ref " + fnType + ".code))";
             for (const c of captures) {
-              if (w.boxed.has(c.local)) {
+              if (c.local === lent) {
+                fields += " (field (ref " + boxType(c.ty) + "))";
+                alloc += " (ref.as_non_null (local.get " + boxOfSelf + "))";
+              } else if (w.boxed.has(c.local)) {
                 fields += " (field (ref " + boxType(c.ty) + "))";
                 alloc += " (ref.as_non_null (local.get $" + c.local + "))";
               } else {
                 // A parameter is only lent, and the closure may outlast
                 // the call.
                 const v = get("$" + c.local, c.ty);
-                const lent = cow(c.ty) && c.local !== w.self &&
+                const held = cow(c.ty) && c.local !== w.self &&
                   w.params.some((p) => p.local === c.local);
                 fields += " (field " + valType(c.ty) + ")";
                 alloc += " " +
-                  (lent
+                  (held
                     ? "(call " + cowHelper(c.ty, "share") + " " + v + ")"
                     : v);
               }
@@ -2969,8 +3007,8 @@ export function emit(program: Program, info: Info): string {
             ret: ty.ret,
             body: e.body,
             closure: { fnType, struct, captures, self: e.nameLocal },
-            boxed: w.boxed,
-            self: w.self,
+            boxed: lent === undefined ? w.boxed : new Set([...w.boxed, lent]),
+            self: lent === undefined ? w.self : undefined,
             mine: w.mine,
           });
           return "(struct.new " + struct + " " + alloc + ")";
@@ -3272,8 +3310,11 @@ export function emit(program: Program, info: Info): string {
           return "(br " + loop(e.label).cont + ")";
         case "return":
           return e.value === undefined
-            ? "(return)"
-            : "(return " + returned(e.value) + ")";
+            ? parting() === ""
+              ? "(return)"
+              : "(block" + parting() + " (return))"
+            : "(return " + followed(w.ret, returned(e.value), parting()) +
+              ")";
         case "assign": {
           const target = e.target;
           const more = appended(target, e.value);
@@ -3754,9 +3795,21 @@ export function emit(program: Program, info: Info): string {
         header += " (param $" + p.local + " " + valType(p.ty) + ")";
       }
     }
+    if (lent !== undefined) {
+      const t = w.params[0].ty;
+      locals.push("(local " + boxOfSelf + " (ref null " + boxType(t) + "))");
+      prologue.push(
+        "(local.set " + boxOfSelf + " (struct.new " + boxType(t) + " " +
+          get("$" + lent, t) + "))",
+      );
+    }
     header += result(w.ret);
     // What the function ends in is what it returns.
-    const code = cow(w.ret) ? body(w.body, returned) : body(w.body);
+    const code = followed(
+      w.ret,
+      cow(w.ret) ? body(w.body, returned) : body(w.body),
+      parting(),
+    );
     return "  " + header + "\n    " +
       [...locals, ...prologue, code].join("\n    ") + ")";
   }

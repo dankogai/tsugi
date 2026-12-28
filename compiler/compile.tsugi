@@ -15,8 +15,8 @@ use remote
 // `eval` and `global`. A program has it when one of its files names one of
 // the last three.
 let libraryModules = [
-  'ast', 'lexer', 'awaits', 'parser', 'check', 'interp', 'corelib', 'remote',
-  'sha256',
+  'ast', 'lexer', 'awaits', 'keeps', 'parser', 'check', 'interp', 'corelib',
+  'remote', 'sha256',
 ]
 
 // Whether a file names one of `upper` or `lower`, where it is not a field

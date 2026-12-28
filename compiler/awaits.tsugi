@@ -211,7 +211,7 @@ let discard(v:ast.Expr?):[ast.Stmt] {
 }
 
 // The expressions right inside `e`, but for the closures.
-let kids(e:ast.Expr):[ast.Expr] {
+export let kids(e:ast.Expr):[ast.Expr] {
   match e.node {
     .optionalExpr(inner) => [inner],
     .caretExpr(e: inner) => [inner],

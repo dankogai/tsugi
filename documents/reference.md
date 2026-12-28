@@ -1496,6 +1496,10 @@ let main() {
   variable, `var a[i]`, which is copied in and put back when the call
   returns. A `let` cannot be given; nor can a value a call makes. The
   type of such a function says so, `(var I64):()`.
+- A closure shares `self` of the function declared `var` it is in, and a
+  parameter declared `var`, while the function runs. One that is left when the
+  function has ended has a value of its own from then on; only a local `var`
+  that the parameter was given stays shared with it.
 - What a [link](#links) links to is always a `var`, `r^.x = v`, though
   the link is a `let`.
 

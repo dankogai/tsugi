@@ -10139,6 +10139,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         loops.pop();
         broken.pop();
         e.captures = [...capturing.pop()!.values()];
+        if (
+          f.self && f.params[0].mut &&
+          e.captures.some((c) => c.local === f.params[0].local)
+        ) f.lendsSelf = true;
         selves.pop();
         e.id = lambdaCount++;
         return made;

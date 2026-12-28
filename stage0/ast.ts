@@ -988,6 +988,9 @@ export type FnDecl = {
   // captures: each is kept in a box, which the lambda shares (set by the
   // checker).
   boxed?: Set<string>;
+  // Whether a lambda in it captures `self`, which it is declared to change
+  // (set by the checker).
+  lendsSelf?: boolean;
 };
 
 // A top-level `let` or `var`: one value for the whole program, made before

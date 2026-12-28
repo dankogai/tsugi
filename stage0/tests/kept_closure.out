@@ -1,0 +1,22 @@
+1 3 Tally(n: 0, xs: [])Tally(n: 0, xs: [])Tally(n: 0, xs: [])
+4 5
+67 5
+12 Tally(n: 0, xs: [])
+67 5
+56 163 Tally(n: 63, xs: [])
+67 66
+78 88 66
+70 66
+138 67
+Tally(n: 5, xs: [1, 2, 4, 5])
+34 [1, 2][1, 2]
+2 [[1, 5], [2]]
+1 Tally(n: 0, xs: [])
+23
+34
+56
+23
+Pair(a: Tally(n: 40, xs: []), b: some(Tally(n: 2, xs: [])), all: [Tally(n: 3, xs: []), Tally(n: 4, xs: [])])
+true Tally(n: 1, xs: [])
+12 Tally(n: 2, xs: [1, 2])Tally(n: 0, xs: [])
+10 10 Tally(n: 0, xs: [])

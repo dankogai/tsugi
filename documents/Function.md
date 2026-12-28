@@ -442,6 +442,47 @@ let main() {
 3: 2
 ```
 
+`self` of a function declared `var` is shared with the closures in it for as
+long as the function runs. It belongs to the variable that the function was
+called on, so a closure that is left when the function has ended has a value of
+its own from then on. The variable does not change with it, nor does it with
+the variable:
+
+```typescript
+struct Tally { .n:I64 = 0 }
+
+extend Tally {
+  var .addAll(xs:[I64]) { xs.each { .n += $0 } }
+  var .counter():():I64 { { .n += 1; .n } }
+}
+
+extend Array<T> {
+  let .each(f:(T):()) { for x in self { f(x) } }
+}
+
+let main() {
+  var tally = Tally()
+  tally.addAll([1, 2, 3])
+  say("0: ", tally.n)
+
+  let next = tally.counter()
+  say("1: ", next(), " ", next(), " ", tally.n)
+
+  var count = tally.n
+  let shared = { count += 1; count }
+  say("2: ", shared(), " ", shared(), " ", count)
+}
+```
+
+```text
+0: 6
+1: 7 8 6
+2: 7 8 8
+```
+
+To share one value between a closure and other code, capture a `var`, as
+`shared` does, or hold it through a [link](Link.md).
+
 `return` in a closure leaves the closure, not the function around it.
 
 ## `var`
@@ -500,6 +541,10 @@ let main() {
 2: [3, 2, 1]
 ```
 
+- A closure in the function shares the parameter with it while it runs. One
+  that is left when the call has ended goes on with a local `var` it was
+  given; of an element, a field or a top-level `var` it has a copy of its own,
+  as of [`self`](#what-a-closure-can-use).
 - `var` is written at the call as well as in the declaration, so that
   what a call may change can be seen where it is made. Leaving it out,
   or writing it for a parameter that is not declared `var`, is an error.

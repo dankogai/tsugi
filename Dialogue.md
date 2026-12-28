@@ -3114,3 +3114,11 @@ Dan also asked: "Why not use `Complex` in `examples/mandelbrot`?" There was a
 reason, though nobody had written it down: it was ten times slower. Most of that
 was in `Complex` itself, whose product made five values to give back one. Now it
 makes one, and the example says `z = z * z + c`.
+
+The closures had one more thing to show. In a program, not in `eval`, one that
+a function declared `var` gave back could change a copy of the variable, though
+the copy was a `let`. "Fix it", said Dan. The copy is only made when something
+changes, and the closure went on changing in place long after the function that
+allowed it had ended. Now the two part when it ends: the variable is its
+caller's and the closure has its own. The compiler looks first at whether any
+closure can be left, so `xs.map { .n += $0 }` costs what it did.

@@ -1524,7 +1524,7 @@ export struct FnCell {
   // checker).
   .boxed:[Bytes:Bool],
   // Whether a lambda in it captures `self`, which it is declared to change
-  // (set by the checker, for the interpreter).
+  // (set by the checker).
   .lendsSelf:Bool = false,
   // `exported`: declared `export`, by itself or by the `extend` it is in.
   // `local`: one a file declares without it, which is the file\'s own. A
@@ -3142,7 +3142,7 @@ let discard(v:ast.Expr?):[ast.Stmt] {
 }
 
 // The expressions right inside `e`, but for the closures.
-let kids(e:ast.Expr):[ast.Expr] {
+export let kids(e:ast.Expr):[ast.Expr] {
   match e.node {
     .optionalExpr(inner) => [inner],
     .caretExpr(e: inner) => [inner],
@@ -4419,6 +4419,199 @@ let topRun(
     callsMain: callsMain,
   ))
   for g in late { out.push(g) }
+}
+'''
+
+let keepsSource = '''\
+use ast
+use awaits
+
+// Which closures may still be there once the function they are written in has
+// ended.
+//
+// A closure shares the `self` of a function declared `var .name`, and a
+// parameter declared `var`, with the function while that runs. After it the
+// two are apart: what the function was called on is its caller\'s, and what
+// a closure still changes is its own. So the function parts them as it ends,
+// which takes a copy, and it does so only if a closure may be left. One that
+// is only called, or given to what only calls it, as `xs.map { .n += $0 }`
+// gives its closure to `map`, is not.
+//
+// What cannot be told is taken to be left: a closure in a field, an array or
+// a value given back, one given to a function value, to a function of a trait
+// that each type has its own of, or to one of JavaScript\'s.
+
+export struct Keeps {
+  // For a parameter of a function, by the function\'s name and which it is,
+  // what `.kept` has found.
+  .known:[Bytes:Bool] = [:],
+  // Those being looked at.
+  .busy:[Bytes:Bool] = [:],
+}
+
+// `vars` are locals that a closure is not to be left of, `fns` those that
+// are such a closure themselves. `find` gives the function of a full name,
+// its body checked, if it has one.
+struct Watch {
+  .find:(Bytes):ast.FnDecl?,
+  .vars:[Bytes:Bool] = [:],
+  .fns:[Bytes:Bool] = [:],
+}
+
+// What is in the closure `e`, but for one that is only named here.
+let inside(var keeps:Keeps, var w:Watch, e:ast.Expr):Bool {
+  match e.node {
+    .lambdaExpr(body: body, nameLocal: name) => {
+      if name != \'\' { w.fns[name] = true }
+      given(var keeps, var w, body)
+    }
+    .blockExpr(stmts, tail) => {
+      steps(var keeps, var w, stmts) || inside(var keeps, var w, ast.sure(tail)\
+)
+    }
+    _ => false,
+  }
+}
+
+// Whether one of `stmts` leaves a closure.
+let steps(var keeps:Keeps, var w:Watch, stmts:[ast.Stmt]):Bool {
+  for s in stmts {
+    let x = match s.node { .letStmt(init: x) => x, .exprStmt(e: x) => x }
+    let left = if w.holds(x) {
+      match s.node {
+        .letStmt(local: local) => { if local != \'\' { w.fns[local] = true } }
+        _ => {}
+      }
+      inside(var keeps, var w, x)
+    } else {
+      walk(var keeps, var w, x)
+    }
+    if left { return true }
+  }
+  false
+}
+
+// Whether `e` leaves a closure where its value goes on to who knows where.
+let given(var keeps:Keeps, var w:Watch, e:ast.Expr):Bool {
+  w.holds(e) || walk(var keeps, var w, e)
+}
+
+// Whether `e` leaves one apart from its own value.
+let walk(var keeps:Keeps, var w:Watch, e:ast.Expr):Bool {
+  match e.node {
+    .lambdaExpr => false,
+    // `$`, the closure itself.
+    .calleeExpr => true,
+    // A link to the variable.
+    .caretExpr(e: inner, local: local) => {
+      w.vars.has(local ?? \'\') || given(var keeps, var w, inner)
+    }
+    .callExpr(callee: callee, args: args, direct: direct) => {
+      let again = match callee.node { .calleeExpr => true, _ => false }
+      if !again {
+        let left = if w.holds(callee) {
+          inside(var keeps, var w, callee)
+        } else {
+          walk(var keeps, var w, callee)
+        }
+        if left { return true }
+      }
+      for i in 0 ..< args.count {
+        if argument(var keeps, var w, args[i], direct, i) { return true }
+      }
+      false
+    }
+    .blockExpr(stmts, tail) => {
+      if steps(var keeps, var w, stmts) { return true }
+      if let t = tail { given(var keeps, var w, t) } else { false }
+    }
+    _ => {
+      for x in awaits.kids(e) {
+        if given(var keeps, var w, x) { return true }
+      }
+      false
+    }
+  }
+}
+
+// Whether the call of `direct`, or of a function value, may leave one by its
+// argument `a`, the one at `i`.
+let argument(
+  var keeps:Keeps,
+  var w:Watch,
+  a:ast.Expr,
+  direct:Bytes?,
+  i:I64,
+):Bool {
+  if w.holds(a) {
+    return keeps.kept(direct, i, false, w.find) ||
+      inside(var keeps, var w, a)
+  }
+  match a.node {
+    .inoutExpr(local: .some(local)) => {
+      w.vars.has(local) && keeps.kept(direct, i, true, w.find)
+    }
+    _ => walk(var keeps, var w, a),
+  }
+}
+
+extend Watch {
+  // Whether `e` is a closure that captures one of `.vars` or `.fns`:
+  // `self.name` as a value is a block that ends in one.
+  let .holds(e:ast.Expr):Bool {
+    match e.node {
+      .lambdaExpr(captures: captures) => captures.some {
+        .vars.has($0.local) || .fns.has($0.local)
+      },
+      .blockExpr(tail: .some(last)) => .holds(last),
+      .varExpr(local: .some(local)) => .fns.has(local),
+      _ => false,
+    }
+  }
+}
+
+extend Keeps {
+  // Whether a closure in `body` that captures the variable `local` may be
+  // left when `body` has ended.
+  export var .leaves(
+    body:ast.Expr,
+    local:Bytes,
+    find:(Bytes):ast.FnDecl?,
+  ):Bool {
+    var w = Watch { find: find, vars: [local: true] }
+    given(var self, var w, body)
+  }
+
+  // Whether the function `direct` may keep what it is given for its
+  // parameter `i`: a closure, or if `shared` a variable, of which a closure
+  // would be left. One asked about while it is being looked at says no: if
+  // it does keep it, that is found where it does.
+  var .kept(
+    direct:Bytes?,
+    i:I64,
+    shared:Bool,
+    find:(Bytes):ast.FnDecl?,
+  ):Bool {
+    let name = direct ?? return true
+    if name == \'array\' { return false }
+    let key = name ++ \' \' ++ i.toText().bytes
+    if let before = .known[key] { return before }
+    if .busy.has(key) { return false }
+    let decl = find(name) ?? return true
+    if decl.isJS || i >= decl.params.count { return true }
+    let one = [decl.params[i].local: true]
+    var w = if shared {
+      Watch { find: find, vars: one }
+    } else {
+      Watch { find: find, fns: one }
+    }
+    .busy[key] = true
+    let out = given(var self, var w, decl.body)
+    .busy.remove(key)
+    // A `no` that another still being looked at has part in may change.
+    if out || .busy.count == 0 { .known[key] = out }
+    out
+  }
 }
 '''
 
@@ -27441,20 +27634,14 @@ let interpSource = '''\
 
 use ast
 use check
+use keeps
 
 // What the program being run has that `Value` has no choice of its own
 // for, held as a `.function`: a function, a box, or an array.
 //
 // A box is the `var` that a link to it, a lambda that captures it and a
 // parameter declared `var` that is given it share. A link is its box.
-//
-// The box of `self` of a function declared `var .name`, once that has
-// ended, holds a `.lent` instead: a lambda that outlives the call goes on
-// changing what it was called on.
-export union Held { .code(Fn), .box(Value^), .list(List^), .lent(Lent^) }
-
-// What `self` came to, `value`, and the place it was put back at.
-export struct Lent { .value:Value, .from:Place }
+export union Held { .code(Fn), .box(Value^), .list(List^) }
 
 // A function as a value: a top-level function at its type arguments, or a
 // lambda with what it has captured. `named` is the local by which a lambda
@@ -27490,19 +27677,6 @@ export struct List {
 let boxOf(v:Value):Value {
   var held = v
   .function(.box(held^))
-}
-
-// Says that `v`, which the box `cell` holds, has been put back at `p`.
-let lentFrom(cell:Value^, v:Value, p:Place) {
-  cell^ = .function(.lent(Lent(v, p)^))
-}
-
-// What the box `cell` holds.
-let inBox(cell:Value^):Value {
-  match cell^ {
-    .function(.lent(l)) => l^.value,
-    v => v,
-  }
 }
 
 // The `var` that the box `box` is.
@@ -27553,7 +27727,6 @@ let sameHeld(a:Held, b:Held):Bool {
     .code(f) => match b { .code(g) => f === g, _ => false },
     .box(x) => match b { .box(y) => x == y, _ => false },
     .list(x) => match b { .list(y) => x == y, _ => false },
-    .lent(x) => match b { .lent(y) => x == y, _ => false },
   }
 }
 
@@ -27736,20 +27909,10 @@ extend Frame {
   // Whether the local `name` is kept in a box.
   let .inBox(name:Bytes):Bool { .boxed.count > 0 && .boxed.has(name) }
 
-  // The box of the local that `e` is, if it is kept in one.
-  let .linkIn(e:ast.Expr):(Value^)? {
-    match e.node {
-      .varExpr(local: .some(l), function: nil, global: nil) => {
-        if .inBox(l) { .some(cellOf(.held(l))) } else { nil }
-      }
-      _ => nil,
-    }
-  }
-
   // The value of the local `name`.
   let .value(name:Bytes):Value {
     let v = .held(name)
-    if .inBox(name) { inBox(cellOf(v)) } else { v }
+    if .inBox(name) { cellOf(v)^ } else { v }
   }
 
   // Sets the local `name`, which is there already, to `v`.
@@ -28117,6 +28280,9 @@ export union Task {
   // A call of a function declared `var .name` has ended: `self` of it, the
   // local `local` of `f`, is put back where it came from.
   .putBack(p:Place, f:Frame, local:Bytes),
+  // A call has ended that may have left a closure which shares `locals` of
+  // `f` with it. From here on what the closure holds is its own.
+  .part(f:Frame, locals:[Bytes]),
 }
 
 // Where a value is kept that an assignment or a call changes, `root`, and
@@ -28179,6 +28345,10 @@ export struct Callee {
   // The locals of its parameters, and those of its body kept in a box.
   .locals:[Bytes] = noNames,
   .boxed:[Bytes:Bool] = noBoxed,
+  // The same with `self` of a function that changes it.
+  .around:[Bytes:Bool] = noBoxed,
+  // Those that a lambda left by a call may share with it: see `.part`.
+  .parts:[Bytes] = noNames,
   // For a function of core\'s maps that the machine carries out itself
   // when it can: one of those below, or else 0.
   .native:I64 = 0,
@@ -28270,6 +28440,7 @@ export struct Machine {
   .worlds:[World] = [],
   // `World.eval` of the program, which is carried out here.
   .evaluator:ast.FnDecl? = nil,
+  .keeps:keeps.Keeps^ = keeps.Keeps()^,
   // The expression being worked out, or the latest that was, which a trap
   // is blamed on.
   .here:ast.Expr = nowhere,
@@ -28457,14 +28628,8 @@ export extend Machine {
           .float(floatFromBits(bits))
         })
       }
-      .putBack(p, f, local) => {
-        let v = f.value(local)
-        .store(p, v)
-        if f.inBox(local) {
-          let cell = cellOf(f.held(local))
-          lentFrom(cell, v, p)
-        }
-      }
+      .putBack(p, f, local) => .store(p, f.value(local)),
+      .part(f, locals) => { for l in locals { share(f.value(l)) } }
     }
   }
 
@@ -28582,9 +28747,19 @@ export extend Machine {
       }
     }
     if let p = back {
-      frame.changed = decl.params[0].local
-      .todo.push(Task.putBack(p, frame, decl.params[0].local))
+      let me = decl.params[0].local
+      frame.changed = me
+      match p.root {
+        // A variable in a box is changed there, where a lambda that shares it
+        // may do so meanwhile, unless one that is left is to have its own.
+        .box(cell) if p.ways.count == 0 && !ast.has(c.parts, me) => {
+          frame.boxed = c.around
+          frame.share(me, .function(.box(cell)))
+        }
+        _ => .todo.push(Task.putBack(p, frame, me)),
+      }
     }
+    if c.parts.count > 0 { .todo.push(Task.part(frame, c.parts)) }
     .enter(decl.body, frame)
   }
 
@@ -28630,9 +28805,29 @@ export extend Machine {
       c.locals = locals
       c.boxed = decl.boxed
       if decl.lendsSelf { c.boxed[locals[0]] = true }
+      if sig.changes {
+        c.around = c.boxed
+        c.around[locals[0]] = true
+      }
+      if !c.evaluates {
+        for p in decl.params {
+          if p.mut && .leaves(decl.body, p.local) { c.parts.push(p.local) }
+        }
+      }
     }
     .callees[name] = c
     c
+  }
+
+  // Whether a lambda in `body` that captures `local` may be left when `body`
+  // has ended.
+  var .leaves(body:ast.Expr, local:Bytes):Bool {
+    let keeps = .keeps
+    keeps^.leaves(body, local, { name in
+      if !.decls.has(name) || name == \'core.World::eval\' { return nil }
+      check.checkLater(var .info, name)
+      .decls[name]
+    })
   }
 
   // Carries out core\'s `mapFind(m, k)`, `mapPlace(m, h, e)`, `mapGet(m,
@@ -28777,15 +28972,19 @@ export extend Machine {
       boxed: f.boxed,
     }
     if f.named.count > 0 { frame.bind(f.named, callee) }
+    let body = f.body ?? bad(\'a body\')
+    var parts = noNames
     for i in 0 ..< f.params.count {
       let p = f.params[i]
       if p.mut {
         frame.share(p.local, args[i])
+        if .leaves(body, p.local) { parts.push(p.local) }
       } else {
         frame.bind(p.local, args[i])
       }
     }
-    .enter(f.body ?? bad(\'a body\'), frame)
+    if parts.count > 0 { .todo.push(Task.part(frame, parts)) }
+    .enter(body, frame)
   }
 
   // The concrete type of `e` in this call.
@@ -29202,8 +29401,7 @@ export extend Machine {
       }
       .assignExpr(target, value, moved) => {
         if !moved { owned(value, .vals[.vals.count - 1]) }
-        let given = if moved { f.linkIn(value) } else { nil }
-        .assigned(f, target, given)
+        .assigned(f, target)
       }
       _ => wrong(\'a node to go on with\'),
     }
@@ -29830,15 +30028,12 @@ export extend Machine {
     }
   }
 
-  // `given` is the box that a parameter declared `var` was, which is put
-  // back at `target`: a lambda may have kept it.
-  var .assigned(f:Frame, target:ast.Expr, given:(Value^)?) {
+  var .assigned(f:Frame, target:ast.Expr) {
     match target.node {
       .varExpr(local: local, global: glob) => {
         let v = .vals.pop()
         if let g = glob {
           .globals[g] = v
-          if let cell = given { lentFrom(cell, v, Place(.global(g))) }
         } else {
           f.assign(local ?? bad(\'a local\'), v)
         }
@@ -29851,7 +30046,6 @@ export extend Machine {
         var next = 0
         let p = .placeOf(target, f, parts, var next)
         .store(p, parts[next])
-        if let cell = given { lentFrom(cell, parts[next], p) }
       }
     }
     .give(nothing)
@@ -30048,7 +30242,7 @@ export extend Machine {
     match r {
       .local(f, name) => f.value(name),
       .global(name) => .globals[name] ?? bad(\'the variable \' ++ name),
-      .box(cell) => inBox(cell),
+      .box(cell) => cell^,
       .none(v) => v,
     }
   }
@@ -30145,48 +30339,9 @@ export extend Machine {
     match p.root {
       .local(f, name) => f.set(name, part),
       .global(name) => { .globals[name] = part }
-      .box(cell) => {
-        match cell^ {
-          .function(.lent(l)) => .passOn(l, part),
-          _ => { cell^ = part }
-        }
-      }
+      .box(cell) => { cell^ = part }
       .none(_) => {}
     }
-  }
-
-  // Makes `v` what the box that `l` is in holds, and what `self` was put
-  // back at, if that still holds it: what has been given another value is
-  // another\'s.
-  var .passOn(l:Lent^, v:Value) {
-    let old = l^.value
-    l^.value = v
-    if let now = .stillAt(l^.from) { if now === old { .put(l^.from, v) } }
-  }
-
-  // The value at `p`, or `nil` if there is no such place any more.
-  var .stillAt(p:Place):Value? {
-    var v = match p.root {
-      .global(name) => .globals[name] ?? return nil,
-      r => .rootValue(r),
-    }
-    for w in p.ways {
-      match w {
-        .element(n) => {
-          let xs = listIn(v)^.xs
-          if n < -xs.count || n >= xs.count { return nil }
-        }
-        .some(_) => {
-          match v {
-            .choice(_, _, fields) => { if fields.count == 0 { return nil } }
-            _ => return nil,
-          }
-        }
-        _ => {}
-      }
-      v = .toward(v, w)
-    }
-    .some(v)
   }
 
   // Whether `v`, of type `t`, fits the pattern `p`, whose names are then
@@ -31889,6 +32044,7 @@ export let source(name:Bytes):Bytes {
   if name == 'ast' { return astSource }
   if name == 'lexer' { return lexerSource }
   if name == 'awaits' { return awaitsSource }
+  if name == 'keeps' { return keepsSource }
   if name == 'parser' { return parserSource }
   if name == 'check' { return checkSource }
   if name == 'interp' { return interpSource }

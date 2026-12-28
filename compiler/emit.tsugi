@@ -33,6 +33,7 @@
 
 use ast
 use check
+use keeps
 use reach
 use runtime
 
@@ -61,10 +62,11 @@ struct Work {
   .closure:Closure? = nil,
   // The locals kept in a box: a `var` that a lambda captures.
   .boxed:[Bytes:Bool] = [:],
-  // In a function declared `var .name`, and the lambdas in it, the local
-  // that is `self`: the value it changes, which its caller has made sure
-  // nothing else holds.
+  // In a function declared `var .name` the local that is `self`: the value
+  // it changes, which its caller has made sure nothing else holds. If a
+  // lambda captures it, `lends`, that has it in a box: see `.lentSelf`.
   .selfLocal:Bytes? = nil,
+  .lends:Bool = false,
   // Whether the code is the program's rather than core's or the eval
   // library's, so that a line of it is one to show.
   .mine:Bool,
@@ -913,6 +915,7 @@ struct Emitter {
   // Of each function asked about, by its full name, the instruction of
   // WebAssembly's that it is, as `(f64.sqrt`, or '': see `mathWrapper`.
   .mathWrappers:[Bytes:Bytes] = [:],
+  .keeps:keeps.Keeps = keeps.Keeps(),
 }
 
 // Of the parameters `params`, by their locals, the functions `known`
@@ -1112,6 +1115,7 @@ extend Emitter {
         body: decl.body,
         boxed: decl.boxed,
         selfLocal: if sig.changes { .some(decl.params[0].local) } else { nil },
+        lends: decl.lendsSelf,
         mine: mine,
         known: knownOf(decl.params, if given { known } else { [] }),
       })
@@ -1947,7 +1951,12 @@ struct Code {
   // the Array's key and the index's: `a[k].f = v` changes them without
   // asking.
   .ownElems:[Bytes:Bool] = [:],
+  // What `.parting` has made.
+  .parts:Bytes? = nil,
 }
+
+// The local of the box that lambdas have `local`, `self`, in.
+let boxOf(local:Bytes):Bytes { '$' ++ local ++ '%box' }
 
 // What a loop changes by index, made before it one that nothing else
 // holds: a local, or a top-level variable `global`, by its `key`.
@@ -2334,6 +2343,51 @@ extend Code {
       }
     }
     '(call ' ++ .em^.cowHelper(t, 'share') ++ ' ' ++ .expr(e) ++ ')'
+  }
+
+  // The local of `self`, if a lambda captures it: the lambdas have it in a
+  // box, which `boxOf` names. It is the same value as long as the function
+  // runs, where whatever changes it does so in place; what the function
+  // itself does with it goes without the box.
+  var .lentSelf():Bytes? {
+    if .w.lends && .em^.cow(.w.params[0].ty) { .w.selfLocal } else { nil }
+  }
+
+  // What the function does as it ends, for the lambdas that may be left: see
+  // `keeps`. The box of `self` gets a copy, and what a parameter declared
+  // `var` holds is flagged, unless it is just being changed, as it may be put
+  // back in a field as well.
+  var .parting():Bytes {
+    if let known = .parts { return known }
+    var out = ''
+    if let own = .lentSelf() {
+      if .leaves(own) {
+        let t = .w.params[0].ty
+        let kind = .em^.boxType(t)
+        let box = '(local.get ' ++ boxOf(own) ++ ')'
+        out ++= ' (struct.set ' ++ kind ++ ' 0 ' ++ box ++ ' (call ' ++
+          .em^.cowHelper(t, 'copy') ++ ' (struct.get ' ++ kind ++ ' 0 ' ++
+          box ++ ')))'
+      }
+    }
+    for i in 0 ..< .w.params.count {
+      let p = .w.params[i]
+      if !isVar(.w.inout, i) || !.em^.cow(p.ty) || !.leaves(p.local) {
+        continue
+      }
+      out ++= ' (drop (call ' ++ .em^.cowHelper(p.ty, 'share') ++
+        ' (struct.get ' ++ .em^.boxType(p.ty) ++ ' 0 (local.get $' ++ p.local ++
+        '))))'
+    }
+    .parts = .some(out)
+    out
+  }
+
+  // Whether a lambda that captures `local` may be left when the function
+  // has ended.
+  let .leaves(local:Bytes):Bool {
+    let decls = .em^.decls
+    .em^.keeps.leaves(.w.body, local, { decls[$0] })
   }
 
   // Whether `e` is the local that is `self` of a function that changes it.
@@ -3358,9 +3412,11 @@ extend Code {
       .continueExpr(label) => '(br ' ++ .loop(label).cont ++ ')',
       .returnExpr(value) => {
         if let v = value {
-          '(return ' ++ .returned(v) ++ ')'
+          let code = .returned(v)
+          '(return ' ++ .followed(.w.ret, code, .parting()) ++ ')'
         } else {
-          '(return)'
+          let last = .parting()
+          if last == '' { '(return)' } else { '(block' ++ last ++ ' (return))' }
         }
       }
       .assignExpr(target, value, moved) => .assign(e, target, value, moved),
@@ -3644,6 +3700,9 @@ extend Code {
   ):Bytes {
     let fnType = .em^.heapType(ty)
     let name = .w.root ++ '%fn' ++ id.toText().bytes
+    let own = .lentSelf()
+    var boxed = .w.boxed
+    if let local = own { boxed[local] = true }
     var caught:[ast.Capture] = []
     for c in captures {
       caught.push(ast.Capture { local: c.local, ty: ast.subst(c.ty, .w.env) })
@@ -3654,7 +3713,10 @@ extend Code {
       shape = name ++ '.env'
       var fields = '(field (ref ' ++ fnType ++ '.code))'
       for c in caught {
-        if .w.boxed.has(c.local) {
+        if own == .some(c.local) {
+          fields ++= ' (field (ref ' ++ .em^.boxType(c.ty) ++ '))'
+          alloc ++= ' (ref.as_non_null (local.get ' ++ boxOf(c.local) ++ '))'
+        } else if .w.boxed.has(c.local) {
           fields ++= ' (field (ref ' ++ .em^.boxType(c.ty) ++ '))'
           alloc ++= ' (ref.as_non_null (local.get $' ++ c.local ++ '))'
         } else {
@@ -3694,8 +3756,8 @@ extend Code {
         captures: caught,
         named: nameLocal,
       }),
-      boxed: .w.boxed,
-      selfLocal: .w.selfLocal,
+      boxed: boxed,
+      selfLocal: if own == nil { .w.selfLocal } else { nil },
       mine: .w.mine,
     })
     '(struct.new ' ++ shape ++ ' ' ++ alloc ++ ')'
@@ -4577,9 +4639,17 @@ extend Code {
         header ++= ' (param $' ++ p.local ++ ' ' ++ .em^.valType(p.ty) ++ ')'
       }
     }
+    if let own = .lentSelf() {
+      let t = .w.params[0].ty
+      let box = .em^.boxType(t)
+      .locals.push('(local ' ++ boxOf(own) ++ ' (ref null ' ++ box ++ '))')
+      prologue.push('(local.set ' ++ boxOf(own) ++ ' (struct.new ' ++ box ++
+        ' ' ++ localGet('$' ++ own, t) ++ '))')
+    }
     header ++= .em^.result(.w.ret)
     // What the function ends in is what it returns.
-    let code = .body(.w.body, .em^.cow(.w.ret))
+    let whole = .body(.w.body, .em^.cow(.w.ret))
+    let code = .followed(.w.ret, whole, .parting())
     var lines:[Bytes] = []
     for l in .locals { lines.push(l) }
     for l in prologue { lines.push(l) }

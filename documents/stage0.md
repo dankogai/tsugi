@@ -35,6 +35,7 @@ source files
 | `float.ts`   | float literals to exact bit patterns                          |
 | `parser.ts`  | recursive descent                                             |
 | `awaits.ts`  | an `async` function rewritten into functions without `await`  |
+| `keeps.ts`   | which closures may be left when a function has ended          |
 | `check.ts`   | name resolution, type inference, exhaustiveness               |
 | `emit.ts`    | monomorphization and code generation                          |
 | `reach.ts`   | what of the module is reached, and so is in it                |
@@ -330,7 +331,9 @@ An array of the program's is a `List`, with the flag that a compiled one has
 and, for the calls it is lent to, a count of its own. A task takes the count
 back when the call has ended. `self` of a function that changes it needs no
 count: the machine looks at the flag before every change, and puts `self` back
-where it came from at the end.
+where it came from at the end, unless that is a variable in a box: then `self`
+is that box. A closure that may be left has what it shares flagged when the
+call ends, as in a compiled program.
 
 The interpreter keeps what it has looked up. A call finds the function it
 names, its declaration and the extensions it may dispatch to once, in
@@ -678,6 +681,14 @@ work list. Nothing unreachable is emitted.
   meanwhile: `$T.unique` then copies. A call that is left by a `return` or a
   `raise` in an argument leaves its count behind, which costs a copy later
   and no more.
+
+  A closure that captures such a `self` has it in a box, which holds the same
+  value, so that what either changes is changed for both. When the function
+  ends the box is given a copy, for the value is the caller's again and the
+  closure goes on without the 2. That is done only where a closure may be left:
+  `keeps.ts` follows each through the calls it is given to, and finds that
+  `map` leaves none. What a parameter declared `var` holds is shared then, by
+  `$T.share`, as it may be put back in a field.
 
   What an argument may do to one before it, or to what a function is about to
   change, is seen by `quiet`: `f(xs, xs.pop())` is given `xs` as it was. The

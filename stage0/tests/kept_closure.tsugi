@@ -1,0 +1,137 @@
+// A closure shares `self` of a function declared `var`, and what is given to
+// a parameter declared `var`, with the function while that runs. One that is
+// left after it has its own: it changes neither the variable nor a copy of
+// that, nor do they change it. A local `var` given to a parameter stays shared.
+struct Tally { .n:I64, .xs:[I64] = [] }
+struct Pair { .a:Tally, .b:Tally? = nil, .all:[Tally] = [] }
+
+trait Adds { var .adder():(I64):I64 }
+extend Adds { var .twice(f:():()) { f(); f() } }
+
+var held:[():I64] = []
+
+extend Tally: Adds {
+  var .adder():(I64):I64 { { (k:I64) in .n += k; .xs.push(k); .n } }
+}
+
+extend Tally {
+  var .bump():I64 { .n += 1; .n }
+  var .bumper():():I64 { .bump }
+  var .early(yes:Bool):(():I64)? {
+    if yes { return { .n += 1; .n } }
+    .n += 50
+    nil
+  }
+  var .stash(yes:Bool) {
+    if yes {
+      held.push({ .n += 1; .xs.push(0); .n })
+      return
+    }
+    .n += 7
+    held.push({ .n += 100; .n })
+    .n += 1
+  }
+  var .tried(x:Result<I64, Bytes>):Result<():I64, Bytes> {
+    let f = { .n += 1; .n }
+    .n += try x
+    .ok(f)
+  }
+  var .deep():():(():I64) { { .n += 1; { .n += 10; .n } } }
+  var .both():((I64):(), ():I64) { ({ .n += $0 }, { .n }) }
+  var .again():I64 {
+    let f = .adder()
+    .n += 1
+    f(5) + .n
+  }
+  // These leave none.
+  var .addAll(xs:[I64]) { let _ = xs.map { .n += $0; .xs.push($0); $0 } }
+  var .two() { .twice({ .n += 1; .xs.push(.n) }) }
+}
+
+extend Array<T> { var .pusher():(T):I64 { { x in .push(x); .count } } }
+
+let keep(var t:Tally):():I64 { { t.n += 1; t.xs.push(t.n); t.n } }
+let passed(var t:Tally):():I64 { keep(var t) }
+let made():Tally {
+  var t = Tally(0)
+  held = [{ 0 }]
+  let f = t.adder()
+  held.push({ f(1) })
+  t
+}
+
+let main() {
+  // Neither `a` nor its copies are changed, whichever comes first.
+  var a = Tally(0)
+  let before = a
+  let add = a.adder()
+  let after = a
+  say(add(1), ' ', add(2), ' ', a, before, after)
+  a.n = 5
+  say(add(1), ' ', a.n)
+  let bump = a.bumper()
+  say(bump(), bump(), ' ', a.n)
+  let x = made()
+  say(held[1](), held[1](), ' ', x)
+
+  // However the function ends.
+  held = []
+  let early = a.early(true)!
+  say(early(), early(), ' ', a.n)
+  if let _ = a.early(false) { say('no') }
+  a.stash(true)
+  a.stash(false)
+  say(held[0](), ' ', held[1](), ' ', a)
+  let tried = a.tried(.ok(3)).value!
+  let _ = a.tried(.err('no'))
+  say(tried(), ' ', a.n)
+  let deep = a.deep()
+  let (one, other) = (deep(), deep())
+  say(one(), ' ', other(), ' ', a.n)
+  let (inc, get) = a.both()
+  inc(4)
+  say(get(), ' ', a.n)
+  say(a.again(), ' ', a.n)
+
+  // While it runs they are one.
+  var b = Tally(0)
+  b.addAll([1, 2])
+  b.two()
+  say(b)
+
+  // An array, one in another, and what a link links to.
+  var xs = [1, 2]
+  let push = xs.pusher()
+  let ys = xs
+  say(push(3), push(4), ' ', xs, ys)
+  var rows = [[1], [2]]
+  let pushRow = rows[0].pusher()
+  rows[0].push(5)
+  say(pushRow(9), ' ', rows)
+  let r = Tally(0)^
+  let addTo = r^.adder()
+  say(addTo(1), ' ', r^)
+
+  // A field or an element given to a parameter declared `var`.
+  var p = Pair(a: Tally(1), b: Tally(2), all: [Tally(3), Tally(4)])
+  let q = p
+  let kept = [
+    keep(var p.a),
+    keep(var p.b!),
+    keep(var p.all[1]),
+    passed(var p.a),
+  ]
+  let s = p
+  for f in kept { say(f(), f()) }
+  p.a.n = 40
+  say(p)
+  say(q == s, ' ', s.a)
+
+  // A local `var` is shared with it, and its copy is not.
+  var t = Tally(0)
+  let mine = keep(var t)
+  let u = t
+  say(mine(), mine(), ' ', t, u)
+  t.n = 9
+  say(mine(), ' ', t.n, ' ', u)
+}

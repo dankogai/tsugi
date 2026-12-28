@@ -27,6 +27,11 @@ that a program has to be changed too; this file will say how.
   declared, and nothing else: `twice("2")` is a `TypeError`. It was 4.
 - The product of two `Complex<F64>` takes half the time it did.
 - `examples/mandelbrot` is written with `Complex`.
+- A closure that a function declared `var` leaves has a value of its own once the
+  function has ended: after `let add = a.adder()`, `add(1)` does not change `a`.
+  It did, and changed whatever `a` had been copied to as well (see below). While
+  the function runs they share `self`, as before. See
+  [Function.md](documents/Function.md#what-a-closure-can-use).
 - More errors say what to write: Text where Bytes are wanted and the reverse,
   a number where a Text is, `65` for a `Byte`; `say(x, end: "")`; a line that
   begins with `.map`; fields with no comma between them; `f<I64>(3)`; a function
@@ -38,8 +43,11 @@ that a program has to be changed too; this file will say how.
 - `tsugi` reads and writes files two directories up and more, `../../x.tsugi`.
   It could not when run by wasmtime.
 - `eval` lost what a closure changed of `self` in a function declared `var`:
-  `xs.map { .n += $0 }` left `n` as it was. And a closure that such a function
-  gives back goes on changing the variable, as it does in a program.
+  `xs.map { .n += $0 }` left `n` as it was. So was what a closure changed of a
+  variable while a function declared `var` was called on it.
+- A closure that a function declared `var` gave back changed copies of the
+  variable: `let f = a.adder(); let b = a; f(1)` changed `b`, a `let`. So did
+  one given a field, an element or a top-level variable, `keep(var a.b)`.
 - `eval` takes and gives a link: `Link(5)` was an error of the interpreter's
   own, and so was any use of a variable that held one.
 - `let x = f() ?? return` at the top of a file, and `try` there, say that they

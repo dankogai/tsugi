@@ -3209,3 +3209,6 @@ showed `-1`. The interpreter holds every integer in 64 bits, and a `Value` had
 one choice for them all, an `I64`. The document of `World` even said so, as if
 that made it right. "Fix the `U64::max` bug in eval", said Dan, and a `Value`
 has a `.uint` now, for the numbers that no `I64` holds.
+
+"Release 0.7.8", said Dan. A `File` is read in pieces, a `Buffer` holds up to
+4 GiB of numbers, and `eval` knows how large a `U64` is.

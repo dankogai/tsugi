@@ -740,8 +740,8 @@ by name may come in any order: for `let box(width:I64, height:I64)`,
 
 #### Calls with names
 
-In a call on a value, `value.name(label: x)`, the first name given to an
-argument may instead pick the function: if the type has a function
+In a call on a value, `value.name(label: x)`, a name given to an argument
+may instead pick the function: if the type has a function
 `nameLabel`, the label with its first letter in upper case after the
 name, that is the one called, and the argument is one without a name.
 
@@ -755,6 +755,9 @@ name, that is the one called, and the argument is one without a name.
 - After arguments without a name it is so only if `name` has no parameter of
   that name: `x.plus(y, precision: 64)` is `x.plusPrecision(y, 64)`, as `plus`
   takes no `precision`.
+- Of several names the first that picks a function does so, and the rest are
+  those of its parameters: `f.read(at: 0, into: w)` is `f.readInto(at: 0, w)`,
+  as is `f.read(into: w, at: 0)`.
 - A call of a function that is no type's, with such a name after its first
   argument and no parameter of it, is one on that argument, if its type has
   the function: `sqrt(x, precision: 64)` is `x.sqrt(precision: 64)`, and so
@@ -3311,7 +3314,7 @@ bin/tsugi check FILE.tsugi                 # say what is wrong, or nothing
 bin/tsugi fetch FILE.tsugi                 # fetch the modules it uses by URL
 bin/tsugi wat   FILE.tsugi                 # print the WebAssembly text
 bin/tsugi help                             # say all this
-bin/tsugi --version                        # tsugi 0.7.7 (118e367)
+bin/tsugi --version                        # tsugi 0.7.8 (118e367)
 ```
 
 `run`, `build`, `check` and `wat` take `--js` before the file, for a
@@ -3327,7 +3330,7 @@ stage0, the compiler in TypeScript, from the `stage0` directory:
 deno task tsugi0 run   FILE.tsugi [ARG...] # compile and run, with arguments
 deno task tsugi0 wat   FILE.tsugi          # print the WebAssembly text
 deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
-deno task tsugi0 --version                 # tsugi0 0.7.7 (118e367)
+deno task tsugi0 --version                 # tsugi0 0.7.8 (118e367)
 ```
 
 The version is as Semantic Versioning has it, the same of

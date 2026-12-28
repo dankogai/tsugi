@@ -5,7 +5,7 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## Unreleased
+## 0.7.8, 2026-12-29
 
 ### Added
 
@@ -24,6 +24,9 @@ that a program has to be changed too; this file will say how.
   `f.read(at: i, into: w)`, and written from one, `f.write(from: w)`. See
   [Buffer.md](documents/Buffer.md). A program with a type `Buffer` of its own
   keeps it.
+- Any name given to an argument may pick the function, not only the first: with
+  a `fillTo(n:I64, from:I64)`, `tank.fill(from: 1, to: 5)` calls it as
+  `tank.fill(to: 5, from: 1)` does. It was an error.
 - A host of `host/tsugi.js` may have an `open`, which opens a file for that.
   Those of Deno, Node and Bun do; one without it works as before.
 

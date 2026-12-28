@@ -305,6 +305,29 @@ let main() {
 1: (6, 100, 3)
 ```
 
+### Functions that call each other
+
+Functions at the top of a file see each other wherever they are. So do those
+declared with `let` in a body, one right after another:
+
+```typescript
+let main() {
+  let even(n:I64):Bool { if n == 0 { true } else { odd(n - 1) } }
+  let odd(n:I64):Bool { if n == 0 { false } else { even(n - 1) } }
+  say("0: ", even(10), " ", odd(10))
+}
+```
+
+```text
+0: true false
+```
+
+- Another statement between the two ends that: the first may use a variable, and
+  the second one that is not made yet. The message then says that the name is
+  declared further down.
+- It is so for functions declared with `let`, `async` or not, and not for those
+  declared with `var` or closures that a variable holds.
+
 ## Function types
 
 | Written          | Is the type of a function                          |
@@ -659,13 +682,41 @@ let main() {
   `greet("tsugi", mark: "?")`.
 - The value is worked out at each call that leaves the argument out:
   `queue()` takes a new ticket every time, and `queue(40)` takes none.
-- It sees what the top of the file sees, not the other parameters:
-  `let f(a:I64, b:I64 = a)` is an error.
+- It sees what the top of the file sees, and the parameters before its own,
+  as [below](#a-default-that-uses-a-parameter).
 - Functions of a type have them too, as `wrap` has.
 - A closure that a `let` names has them too: see
   [below](#a-closure-with-a-name).
 - A function as a value has none: after `let g = greet`, `g` takes all three
   arguments.
+
+### A default that uses a parameter
+
+A default may use the parameters before it.
+
+```typescript
+let area(w:F64, h:F64 = w):F64 { w * h }
+
+let slice(xs:[I64], from:I64 = 0, to:I64 = xs.count):[I64] { xs[from ..< to] }
+
+let main() {
+  say("0: ", area(3.0), " ", area(3.0, 4.0))
+  say("1: ", slice([1, 2, 3]), " ", slice([1, 2, 3], 1), " ", slice([1, 2, 3], to: 2))
+}
+```
+
+```text
+0: 9.0 12.0
+1: [1, 2, 3] [2, 3] [1, 2]
+```
+
+- It is what the call gives for that parameter, or that one's own default.
+  Each is worked out once, in the order of the parameters.
+- It does not see the parameters after it: `let f(a:I64 = b, b:I64 = 1)` is an
+  error. In a function of a type it does not see `self`.
+- A parameter hides a top-level variable of its name from the defaults after it.
+- So it is with the fields of a [struct](struct.md#defaults), which have their
+  dots there, and with those of a [choice](union.md#named-fields).
 
 ## Arguments by name
 
@@ -850,9 +901,9 @@ let main() {
 
 - So is a function declared with `let` in a body, as `power` is.
 - A parameter with a default is given its type, `y:F64 = 4.0`.
-- In a body a default sees what is there, as the closure does: `calls`,
-  above. It sees no other parameter, and it is worked out at each call that
-  leaves the argument out.
+- In a body a default sees what is there, as the closure does, `calls` above,
+  and the parameters before it. It is worked out at each call that leaves the
+  argument out.
 - All this is the variable's and no part of the function's type: that of
   `hypotenuse` is `(F64, F64):F64`, and that of `sum` `([I64]):I64`. So no
   other value has it, and after `let f = minus` it is `f(5, 1)`.
@@ -1005,8 +1056,9 @@ bodies of `if`, `else`, `while` and `for` are not functions either.
 - It is so only for the closure written right after the `=`, and where
   the name is nothing else already. `let twice = { twice($0) + 1 }` calls
   a function `twice` that the file declares, as it did before there was
-  this; and of two closures that call each other, the second is reached
-  through a `var` that is assigned afterwards.
+  this.
+- Closures in variables do not see one that is declared after them. Two that
+  call each other are written as [functions](#functions-that-call-each-other).
 
 ## A function that remembers
 

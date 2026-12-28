@@ -1,2 +1,2 @@
-let main() { let f = { (x:I64, y:I64 = x) in x + y }
+let main() { let f = { (x:I64 = y, y:I64 = 1) in x + y }
 say(f(1)) }

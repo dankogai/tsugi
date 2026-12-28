@@ -1,0 +1,12 @@
+true false
+some(4) nil
+true false some(2)
+some(('b', 2))
+true false
+some(36)
+true
+some(2) false
+some(4) false
+some(98) true
+true some(1)
+true false

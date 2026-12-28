@@ -1,0 +1,1 @@
+err_struct_inside.tsugi:2:3: error: `struct` is written at the top of a file, and not inside a function

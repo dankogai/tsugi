@@ -334,8 +334,8 @@ runs between them, and 2.6 otherwise.
   C, whose buffer is grown by `realloc`, and Go makes trees in less, as
   a collector does: in wasmtime tsugi takes two thirds of Go's time
   there.
-- `bin/tsugi run` begins a program with a heap of 1 GiB, as the compiler
-  is begun. wasmtime's own collector makes a heap larger only when what
+- `bin/tsugi run` begins a program with a heap of 1 GiB.
+  wasmtime's own collector makes a heap larger only when what
   is asked for does not fit after collecting, and a program that keeps
   near half of its heap collects again and again, each time for little.
   `json` takes 4.1 s with wasmtime's small heap to begin with, 3.6 with

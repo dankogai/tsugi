@@ -63,7 +63,13 @@ let keywords = [
 // dots too, as `...` and `..<` do. `?` and `^` are tokens alone, for an
 // optional and a link, and so is `??`. Beyond ASCII, Swift's
 // operator signs are in `operatorHeads` and `operatorMarks`.
-let operatorBytes = '/=-+!*%<>&|~'
+let isOperatorByte(c:I64):Bool {
+  match c {
+    33 | 37 | 38 | 42 | 43 | 45 | 47 | 60 | 61 | 62 | 124 | 126 => true,
+    _ => false,
+  }
+}
+
 // The other tokens that are not words, numbers or literals, longest first.
 let ops = [
   '??', '::', '(', ')', '{', '}', '.', '[', ']', ',', ':', '?', ';', '^',
@@ -119,9 +125,10 @@ let isUpper(c:I64):Bool { c >= 65 && c <= 90 }
 let isIdent(c:I64):Bool { isLower(c) || isUpper(c) || isDigit(c) }
 
 // Whether byte `c` is one of `set`.
-let oneOf(set:Bytes, c:I64):Bool { set.some({ I64($0) == c }) }
-
-let isOperatorByte(c:I64):Bool { oneOf(operatorBytes, c) }
+let oneOf(set:Bytes, c:I64):Bool {
+  for x in set { if I64(x) == c { return true } }
+  false
+}
 
 // Swift's ranges of code points, first and last of each, past ASCII: those
 // that may begin a name, those that may go on with one or with an

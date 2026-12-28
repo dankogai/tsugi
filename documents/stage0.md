@@ -450,8 +450,11 @@ type of what is matched. A choice's full name is `Type.name`, so two
 unions can share a name. `nil` is a choice like any other, of the union
 that is wanted or else of core's `Nil`.
 
-The default value of a parameter is a hidden function that takes nothing,
-which the checker calls where the argument is left out. For a closure in a
+The default value of a parameter is a hidden function, which the checker calls
+where the argument is left out. It takes the parameters before its own that the
+expression names, and where there are any, a call that needs it becomes a block:
+hidden `let`s hold what comes before, in order, so that each is worked out once.
+For a closure in a
 body it is a closure too, that a hidden `let` before it names, so that it may
 use what is there. What a call may ask of a closure, its names, defaults and
 mark, is kept with the `let` that names it, and not in its type.
@@ -563,7 +566,9 @@ puts a side in `.some(...)` when the other is a `nil` that is written
 out), `x += y` into an
 assignment (reading the target from the tokens a second time, so the two
 uses are separate nodes), and a field's default into a hidden function
-`Owner%default.field` with the type's parameters. The checker puts named
+`Owner%default.field` with the type's parameters. Of functions declared in a body
+one after another, one that is named by an earlier one is declared ahead of them
+all, in a box, and given its value where it is written. The checker puts named
 arguments and patterns of a choice into declared order, filling a missing
 argument with a call of its default and a missing pattern with `_`.
 

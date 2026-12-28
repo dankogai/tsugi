@@ -1,0 +1,1 @@
+err_if_optional.tsugi:3:6: error: `if` condition must be Bool, found Int64?; `n != nil` asks whether there is a value, and `if let` takes it

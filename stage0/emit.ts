@@ -4047,6 +4047,8 @@ export function emit(program: Program, info: Info): string {
   const given = givenOut(program).map((f) => {
     const sig = info.fns.get(f.name)!;
     let head = '(func (export "' + f.short + '")';
+    // What is given for each parameter is kept for the defaults after it.
+    let locals = "";
     let call = "(call " + fnRef(f.name, [], f.pos);
     for (const [i, t] of sig.params.entries()) {
       const x = "(local.get $" + i + ")";
@@ -4076,22 +4078,38 @@ export function emit(program: Program, info: Info): string {
       const other = f.params[i].default;
       if (program.js === true && other !== undefined) {
         head += " (param $" + i + "? i32)";
+        const uses = info.fns.get(other)!.names!.map((u) =>
+          " (local.get $" +
+          (u[0] === "$" ? u.slice(1) : sig.names!.indexOf(u)) + "=)"
+        ).join("");
         arg = "(if (result " + valType(t) + ") (local.get $" + i +
           "?) (then " + arg + ") (else (call " + fnRef(other, [], f.pos) +
-          ")))";
+          uses + ")))";
+      }
+      if (
+        program.js === true && f.params.some((p) =>
+          p.default !== undefined &&
+          info.fns.get(p.default)!.names!.some((u) =>
+            u === (f.params[i].place ?? f.params[i].name)
+          )
+        )
+      ) {
+        locals += " (local $" + i + "= " + valType(t) + ")";
+        arg = "(local.tee $" + i + "= " + arg + ")";
       }
       call += " " + arg;
     }
     call += ")";
     if (sig.ret.k === "sized" && sig.ret.bits < 64) {
-      return "\n  " + head + " (result f64) (f64.convert_i64_s " + call + "))";
+      return "\n  " + head + " (result f64)" + locals + " (f64.convert_i64_s " +
+        call + "))";
     }
     if (program.js === true && sig.ret.k !== "unit" && !direct(sig.ret)) {
       js = true;
       const [type, made] = gives(sig.ret, call, f.pos);
-      return "\n  " + head + type + " " + made + ")";
+      return "\n  " + head + type + locals + " " + made + ")";
     }
-    return "\n  " + head + result(sig.ret) + " " + call + ")";
+    return "\n  " + head + result(sig.ret) + locals + " " + call + ")";
   }).join("");
   const fns: string[] = [];
   let emitted = 0;

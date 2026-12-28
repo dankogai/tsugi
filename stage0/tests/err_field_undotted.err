@@ -1,0 +1,1 @@
+err_field_undotted.tsugi:2:27: error: unknown variable `x`; it is `.x` here

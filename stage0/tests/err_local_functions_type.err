@@ -1,0 +1,1 @@
+err_local_functions_type.tsugi:2:19: error: argument 1 of this function must be Text, found Int64; `Text(...)` makes a Text of it

@@ -6119,6 +6119,13 @@ extend Sequence {
     false
   }
 
+  // The first element of which `cond` says yes.
+  let .find(cond:(Element):Bool):Element? {
+    let it = .iterator()
+    while let x = it.next() { if cond(x) { return .some(x) } }
+    nil
+  }
+
   // The elements, the last first.
   let .reversed():[Element] {
     var out = .toArray()
@@ -6202,6 +6209,13 @@ extend Sequence<Element:Joinable> {
 
 // What a sequence of what can be told equal has.
 extend Sequence<Element:Equatable> {
+  // Whether an element is equal to `x`.
+  let .includes(x:Element):Bool {
+    let it = .iterator()
+    while let y = it.next() { if y == x { return true } }
+    false
+  }
+
   // The pieces between each element equal to `separator`: always one more
   // piece than there are separators, so some may be empty.
   let .splitted(separator:Element):[[Element]] {
@@ -7143,6 +7157,7 @@ extend Set<T> {
 extend Set<T:Hashable> {
   // Whether `x` is one of the elements.
   let .has(x:T):Bool { .index.has(x) }
+  let .includes(x:T):Bool { .has(x) }
 
   // Puts `x` in, unless it is there.
   var .push(x:T) { .index[x] = true }

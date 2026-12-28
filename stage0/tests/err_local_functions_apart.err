@@ -1,0 +1,1 @@
+err_local_functions_apart.tsugi:2:44: error: unknown function `g`; it is declared further down: functions that call each other are declared one after another

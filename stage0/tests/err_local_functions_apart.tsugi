@@ -1,0 +1,6 @@
+let main() {
+  let f(n:I64):I64 { if n < 1 { 0 } else { g(n - 1) } }
+  let h = 3
+  let g(n:I64):I64 { f(n) }
+  say(f(h))
+}

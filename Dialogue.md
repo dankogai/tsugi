@@ -3152,3 +3152,14 @@ not. The one thing that was missing outright was `F64::parse`.
 "Release 0.7.6", said Dan. A tuple in an optional is taken apart where it is
 found, a text is read as a float or is `nil`, and an error says more of what to
 write.
+
+Asked what was left for 0.7.7, Claude found six things again, and "Fix all six",
+said Dan again. Two were places where tsugi was stricter than it had to be. A
+default could not name the parameter before it, so `h:F64 = w` was an error, and
+of two functions in a body the first could not call the second. Now it can, and
+a value that a default uses is still worked out once, and in its turn. Two were
+gaps: `find` and `includes` were an array's and not a set's, and some
+messages said what was wrong and not what to write. One was a comma that the two
+compilers complained of in different words. The last was time: the standard
+library had grown past what fits in the heap that the compiler begins with, and
+so the smallest program paid for a collection of garbage.

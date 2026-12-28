@@ -239,6 +239,26 @@ let main() {
 1: 1
 ```
 
+A default may use the fields declared before it, written with their dots:
+
+```typescript
+struct Box { .w:F64, .h:F64 = .w, .area:F64 = .w * .h }
+
+let main() {
+  say("0: ", Box(w: 2.0))
+  say("1: ", Box(w: 2.0, h: 3.0))
+}
+```
+
+```text
+0: Box(w: 2.0, h: 2.0, area: 4.0)
+1: Box(w: 2.0, h: 3.0, area: 6.0)
+```
+
+It is worked out as the value is made, and only then: to give `.w` another value
+later does not change `.area`. For what always follows from the others there are
+[properties](#functions-and-properties).
+
 ## A variadic last field
 
 The last field may take all the values that are left, as an array.

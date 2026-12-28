@@ -425,7 +425,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `let gcd(var a:I64, var b:I64):I64 { ... }`
 - the last parameters may have default values,
   `let greet(name:Text, greeting:Text = "hello")`, and a call may
-  leave them out: `greet("tsugi")`. So may those of a closure that a `let`
+  leave them out: `greet("tsugi")`. A default may use the parameters before it,
+  `let area(w:F64, h:F64 = w)`, and that of a field the fields. So may those of a closure that a `let`
   names, `let f = { (x:F64, y:F64 = 4.0) in ... }`, which may also be
   variadic
 - an argument may be given by the name of its parameter, and then in any

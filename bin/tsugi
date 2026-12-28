@@ -45,13 +45,15 @@ while [ -L "$self" ]; do
 done
 here=$(dirname "$self")
 compiler=${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}
-# The compiler makes much and keeps little: begun with a heap of 1 GiB
+# The compiler makes much and keeps little: begun with a heap of 1.5 GiB
 # rather than wasmtime's small one, it compiles three or four times as fast.
+# With 1 GiB it has to collect once even for the smallest program, for the
+# standard library is compiled with each.
 # And what wasmtime makes of the compiler is kept in its cache, so that it is
 # made once rather than at every run, which takes a second; wasmtime 51 does
 # so unasked, and this asks it of any. The program is not kept: it is made
 # anew each time.
-options="-O gc-heap-initial-size=1073741824 -C cache=y"
+options="-O gc-heap-initial-size=1610612736 -C cache=y"
 
 # What to type, and what it does.
 help() {
@@ -271,12 +273,12 @@ trap 'rm -rf "$work"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 fetching "$file" "$work/errors" build "$file" "$work/program.wasm" || exit $?
-# A heap of 1 GiB to begin with, as for the compiler, rather than wasmtime's
-# small one. wasmtime makes a heap larger only when what is asked for does
-# not fit after collecting, and so a program that keeps near half of its
-# heap collects again and again, each time for little: 256 MiB took 3.5 s
-# for the json of benchmark/general, and 1 GiB 1.1. One that makes little
-# takes a few megabytes more.
+# A heap of 1 GiB to begin with, rather than wasmtime's small one. wasmtime
+# makes a heap larger only when what is asked for does not fit after
+# collecting, and so a program that keeps near half of its heap collects
+# again and again, each time for little: 256 MiB took 3.5 s for the json of
+# benchmark/general, and 1 GiB 1.1. One that makes little takes a few
+# megabytes more.
 #
 # What tsugi says when it stops a program comes with the status 70. With 134,
 # wasmtime stopped it, and what it does that for is calls that nest deeper

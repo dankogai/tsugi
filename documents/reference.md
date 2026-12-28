@@ -428,7 +428,9 @@ is empty, so it takes no default. No other field can be variadic.
 A field may have a default value. A literal that leaves the field out gets
 the value of `expr`, worked out anew each time, so a default such as `[]`
 is never shared. The expression can use what the top level of its file
-can: functions, types and top-level variables, but not other fields. An empty
+can, functions, types and top-level variables, and the fields declared before
+its own, with their dots: `.w:F64, .h:F64 = .w`. The default of a choice's field
+uses those before it by their names: `.rect(w:F64, h:F64 = w)`. An empty
 map or set, `.m:[K:V] = [:]`, may be the default where `K` is a type parameter:
 where it is used, `K` has to be `Hashable`.
 
@@ -646,7 +648,8 @@ value](#function-values); the declaration is the short way to write it, and
 the only way for a function with type parameters. `var` declares a variable
 that holds the function and can be assigned another of its type. In a body,
 `let name(...) { ... }` and `var name(...) { ... }` declare a local variable
-the same way.
+the same way. Those declared with `let` one right after another can call each
+other, as functions at the top of a file can.
 
 ```ts
 let name(param:Type, rest:Type...) { body }
@@ -686,10 +689,13 @@ argument out: `name(1)` is `name(1, value)`.
 - The value is any expression of the parameter's type. It is worked out
   at each call that leaves the argument out, before the function is
   entered, and not otherwise.
-- It sees what the top of its file sees: functions, top-level variables,
-  types. It does not see the other parameters, nor `self`. That of a closure
-  or a function in a body sees what is there, as the closure does, but not
-  the other parameters.
+- It sees what the top of its file sees, functions, top-level variables and
+  types, and the parameters before its own: `let f(a:I64, b:I64 = a * 2)`. It
+  does not see `self`, nor the parameters after it. That of a closure or a
+  function in a body sees what is there as well, as the closure does.
+- The parameter before it is what the call gives, or its own default. Values
+  are worked out in the order of the parameters where a default uses one, and
+  each of them once.
 - A function declared at the top of a file has them, and so has a
   function of a type, called on a value or on the type, and a
   [closure that a `let` names](#function-values). What a trait asks for has
@@ -2233,6 +2239,8 @@ order its keys were first set, `[T:]` a `Sequence<T>`, `Range<I>` a
 | `s.toArray()`        |                                 | `[Element]` | every element                                |
 | `s.every(cond)`      | `(Element):Bool`                | `Bool`      | whether `cond` is `true` of every element; `true` if there are none |
 | `s.some(cond)`       | `(Element):Bool`                | `Bool`      | whether `cond` is `true` of an element; `false` if there are none |
+| `s.find(cond)`       | `(Element):Bool`                | `Element?`  | the first element of which `cond` is `true`; `nil` if there is none |
+| `s.includes(x)`      | `Element`, `Element:Equatable`  | `Bool`      | whether an element is equal to `x`           |
 | `s.reversed()`       |                                 | `[Element]` | the elements, the last first                 |
 | `s.sorted(by: f)`    | `(Element, Element):Bool`       | `[Element]` | the elements in the order `f` says: `f(a, b)` is whether `a` goes before `b`; the sort is stable |
 | `s.min(by: f)` `s.max(by: f)` | `(Element, Element):Bool` | `Element?` | the first of the least or the greatest elements in the order `f` says; the functions `minBy` and `maxBy` |
@@ -2242,8 +2250,8 @@ Each asks the sequence for a new iterator and walks it to its end, but
 for `prefix`, which stops asking after `n` elements, `prefix(while:)`,
 which stops at the first `false`, `first` and `isEmpty`, which ask for one,
 `last` and `picked` of a `Collection`, `zip`, which stops when either sequence
-ends, `every` and `some`, which stop at the first element that settles them,
-and `lazy`, which asks for nothing.
+ends, `every`, `some`, `find` and `includes`, which stop at the first element
+that settles them, and `lazy`, which asks for nothing.
 
 ```ts
 trait Collection<Element>: Sequence<Element> {
@@ -2475,7 +2483,7 @@ each at most once, in the order they were first put in.
 | `[...xs:]`, `Set(...xs)` | `[T:]` | a new set of the elements of the sequence `xs`   |
 | `[:]`, `Set<T>()`    | `[T:]`    | a new empty set; for `[:]` the context must say so |
 | `s.count`            | `Int64`   | the number of elements                            |
-| `s.has(x)`           | `Bool`    | whether `x` is an element                         |
+| `s.has(x)`           | `Bool`    | whether `x` is an element; also `s.includes(x)`   |
 | `s.push(x)`          |           | puts `x` in, if it is not there; several too      |
 | `s.insert(x)`        |           | the same as `s.push(x)`                           |
 | `s.remove(x)`        |           | takes `x` out, if it is there                     |

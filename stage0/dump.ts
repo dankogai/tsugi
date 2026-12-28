@@ -138,7 +138,8 @@ export function dump(program: Program): string {
         "let " + at(s.pos) + " " + s.name + word + note("local", s.local) +
           note("global", s.global) +
           (s.arity !== undefined ? " arity=" + s.arity : "") +
-          (s.unique ? " unique" : ""),
+          (s.unique ? " unique" : "") + (s.ahead ? " ahead" : "") +
+          (s.fills ? " fills" : ""),
       );
       if (s.ann !== undefined) type(s.ann, depth + 1, "ann: ");
       expr(s.init, depth + 1, "init: ");

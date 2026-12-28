@@ -1,0 +1,5 @@
+struct P {
+  .x:I64 = 1
+  .y:I64 = 2,
+}
+let main() { }

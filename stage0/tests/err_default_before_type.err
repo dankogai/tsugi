@@ -1,0 +1,1 @@
+err_default_before_type.tsugi:1:21: error: the default of `b` must be Bool, found Int64

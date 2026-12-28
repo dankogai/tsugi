@@ -1,0 +1,3 @@
+let main() {
+  extend I64 { let .f():I64 { self } }
+}

@@ -1,0 +1,4 @@
+let main() {
+  say(x)
+  let x = 3
+}

@@ -1,0 +1,1 @@
+err_variable_later.tsugi:2:7: error: unknown variable `x`; it is declared further down

@@ -311,6 +311,9 @@ type Binding = {
   // Set for the name a function declared in a body, or a closure that
   // is the value of a variable, has for itself.
   own?: boolean;
+  // Set for a function that is declared ahead of where it is written: it is
+  // given its value there, and what shares it finds it then.
+  ahead?: boolean;
   // What a call may ask of the closure that a `let` names.
   takes?: Takes;
   // The integer written out that a `var` with no declared type begins with.
@@ -4413,6 +4416,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     return "";
   }
+  // The blocks being checked, and the statement of each, outermost first.
+  const blocks: { stmts: Stmt[]; at: number }[] = [];
   // What `entail` is asking of a self-named alias.
   const entailing: string[] = [];
   const scopes: Scope[] = [{ level: 0, vars: new Map() }];
@@ -6179,7 +6184,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // A `var` that a lambda captures is shared with it: it is kept in a box,
   // which the function and its lambdas all reach it through.
   function share(b: Binding) {
-    if (b.mut && b.level < capturing.length) f.boxed!.add(b.local);
+    if ((b.mut || b.ahead) && b.level < capturing.length) {
+      f.boxed!.add(b.local);
+    }
   }
 
   // Where a value of the type `name` is wanted at some type arguments,
@@ -7375,6 +7382,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const would = (t: Type) => showType(t) === showType(w);
     const near = unready(g, would);
     if (near !== "") return near;
+    if (w.k === "bool" && depth(g) > 0) {
+      const of = e.k === "var" && /^[a-z]/.test(e.name) ? e.name : "x";
+      return "; `" + of + " != nil` asks whether there is a value, and " +
+        "`if let` takes it";
+    }
     if (g.k === "adt" && g.name === "core.Promise" && would(g.args[0])) {
       return "; it is still to come: `await` waits for it";
     }
@@ -7902,6 +7914,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     } else unify(elem, expr(e));
   }
 
+  //
+  // `names` are those of the parameters, for a default value that uses what
+  // is given to the ones before it. Those are then worked out in the
+  // statements it gives, which go before the call: see `leading`.
   function args(
     pos: Pos,
     what: string,
@@ -7909,7 +7925,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     want: Type[],
     skip = 0,
     vars?: boolean[],
-  ) {
+    names?: string[],
+    changes = false,
+  ): Stmt[] {
+    const first: Stmt[] = [];
     if (es.length !== want.length) {
       fail(
         pos,
@@ -7941,6 +7960,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         continue;
       }
       const arg = es[i];
+      if (names !== undefined && usedBy(arg).length > 0) {
+        // What it uses is of a known type before it is.
+        for (let j = 0; j < i; j++) {
+          if (es[j].ty !== undefined || es[j].k === "inout") continue;
+          expect(es[j], want[j], "argument " + (j + 1 - skip) + " of " + what);
+        }
+        early(es, i, names, skip, first, changes);
+      }
       const which = "argument " + (i + 1 - skip) + " of " + what;
       if (vars?.[i] === true || arg.k === "inout") {
         if (vars?.[i] !== true) {
@@ -7991,6 +8018,54 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       // What this argument is may say what the next one takes.
       improve();
     }
+    return first;
+  }
+
+  // The names of the parameters or the fields that `e`, if it is a call of a
+  // hidden function that makes a default value, is to be given and is not.
+  function usedBy(e: Expr): string[] {
+    if (
+      e.k !== "call" || e.callee.k !== "var" || e.args.length > 0 ||
+      !e.callee.name.includes("%default.")
+    ) return [];
+    const { name } = e.callee;
+    return info.fns.get(name)?.names ?? lookup(name)?.takes?.names ?? [];
+  }
+
+  // Gives the default `es[i]` what it uses of the values before it, which are
+  // those of `names`. Each of these is then worked out in `first`, in order,
+  // and has a name. One declared `var` is the variable, as it is then; so
+  // is the value that a function `changes`.
+  function early(
+    es: Expr[],
+    i: number,
+    names: string[],
+    skip: number,
+    first: Stmt[],
+    changes: boolean,
+  ) {
+    // `$1` is the second of those that are not `self`.
+    const uses = usedBy(es[i]).map((u) =>
+      u[0] === "$" ? Number(u.slice(1)) + skip : names.indexOf(u)
+    );
+    for (let j = changes ? 1 : 0; j < i; j++) {
+      const e = es[j];
+      if (e.k === "inout" || (e.k === "lambda" && !uses.includes(j))) continue;
+      es[j] = steady(e, first);
+    }
+    (es[i] as Expr & { k: "call" }).args = uses.map((j) => {
+      const e = es[j];
+      if (e.k !== "inout") return again(e);
+      if (e.e.k === "field" && e.e.follow) e.e.e = steady(e.e.e, first);
+      return again(e.e);
+    });
+  }
+
+  // What goes before each expression that is being checked: what its defaults
+  // use, under names.
+  const leading = new Map<Expr, Stmt[]>();
+  function leads(e: Expr, first: Stmt[]) {
+    if (first.length > 0) leading.set(e, first);
   }
 
   // The full name of the function written as a bare `name`: this module's,
@@ -8210,6 +8285,26 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // What a message says after that there is no variable or function `name`.
   function nearValue(name: string): string {
+    if (f.among?.includes(name)) {
+      return ": a default sees only the parameters before its own";
+    }
+    if (
+      name !== "self" &&
+      (f.among?.includes("." + name) || lookup("." + name) !== undefined ||
+        (lookup("self") !== undefined && selfHas(name)))
+    ) {
+      return "; it is `." + name + "` here";
+    }
+    for (const { stmts, at } of blocks) {
+      const s = stmts.slice(at + 1).find((s) =>
+        s.k === "let" && s.name === name
+      );
+      if (s === undefined || s.k !== "let") continue;
+      return "; it is declared further down" +
+        (s.init.k === "lambda" && s.init.name === name
+          ? ": functions that call each other are declared one after another"
+          : "");
+    }
     const all: string[] = [...STANDARD_FNS, ...STANDARD_GLOBALS];
     for (const s of scopes) all.push(...s.vars.keys());
     for (const full of [...info.fns.keys(), ...info.globals.keys()]) {
@@ -8724,6 +8819,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     if (trips.length > before) roundTrip(e, ty, trips.splice(before));
     else settle(e, ty);
+    const first = leading.get(e);
+    if (first !== undefined) {
+      leading.delete(e);
+      const tail: Expr = { ...e, ty };
+      typed.push(tail);
+      replace(e, { k: "block", pos: e.pos, stmts: first, tail });
+    }
     e.ty = ty;
     typed.push(e);
     return ty;
@@ -8806,7 +8908,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     let of: Type | undefined = undefined;
     if (target.dot) {
       if (choiceOf(hint, name) !== undefined) of = opened(hint!);
-      else if (lookup("self") === undefined) {
+      else if (lookup("." + name) !== undefined) {
+        // In the default of a field, one that is declared before it.
+        replace(target, { k: "var", pos: target.pos, name: "." + name });
+      } else if (lookup("self") === undefined) {
+        if (f.among?.includes("." + name)) {
+          fail(
+            target.pos,
+            "a default sees only the fields before its own, and `." + name +
+              "` is not one",
+          );
+        }
         if (hint !== undefined && !target.below) {
           noChoice(stripped(hint), name, target.pos);
         }
@@ -9565,6 +9677,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // however they were written.
         const at = (i: FieldInit) => decl.findIndex((d) => d.name === i.name);
         e.fields.sort((a, b) => at(a) - at(b));
+        const first: Stmt[] = [];
+        const values = e.fields.map((i) => i.value);
+        const names = decl.map((d) => "." + d.name);
+        for (const [n, value] of values.entries()) {
+          if (usedBy(value).length > 0) {
+            early(values, n, names, 0, first, false);
+          }
+        }
+        e.fields.forEach((i, n) => i.value = values[n]);
+        leads(e, first);
         e.adt = full;
         return { k: "adt", name: full, args: targs };
       }
@@ -9675,6 +9797,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               (named === "end" && (short === "say" || short === "warn")
                 ? "; `" + plain + "` ends no line"
                 : ""),
+          );
+        }
+        if (
+          name !== undefined && WRITERS.includes(name) && e.args.length === 0
+        ) {
+          fail(
+            e.pos,
+            "`" + name.slice(5) + "` takes 1 or more argument(s), found 0",
           );
         }
         // `say(a, b, c)` writes the texts of its values one after
@@ -10084,14 +10214,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (text !== undefined && e.args[2].k === "lambda") {
             reducing = { pos: e.args[2].pos, text };
           }
-          args(
+          const first = args(
             e.pos,
             op === undefined ? "`" + shown + "`" : "operand of `" + op + "`",
             e.args,
             params,
             skip,
             f.vars,
+            f.defaults && f.names,
+            f.changes,
           );
+          leads(e, first);
           reducing = undefined;
           if (f.changes) {
             // The `set` of a property is called by assigning to it.
@@ -10157,7 +10290,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           e.labels = undefined;
         }
         if (t.k === "fn") {
-          args(e.pos, "this function", e.args, t.params, 0, t.vars);
+          const names = takes?.defaults && takes.names;
+          const what = "this function";
+          leads(e, args(e.pos, what, e.args, t.params, 0, t.vars, names));
           return t.ret;
         }
         if (t.k === "meta") {
@@ -10958,7 +11093,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         } else if (e.labels !== undefined) {
           fail(e.pos, "the fields of `" + shown + "` have no names");
         }
-        args(e.pos, "`" + shown + "`", e.args, fields);
+        leads(
+          e,
+          args(
+            e.pos,
+            "`" + shown + "`",
+            e.args,
+            fields,
+            0,
+            undefined,
+            c.defaults && c.names,
+          ),
+        );
         e.adt = c.adt;
         e.ctor = c.name;
         return { k: "adt", name: c.adt, args: targs };
@@ -11740,8 +11886,29 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "block": {
         pushScope();
-        for (const s of e.stmts) {
-          if (s.k === "let" && s.global !== undefined) {
+        const here = { stmts: e.stmts, at: 0 };
+        blocks.push(here);
+        for (const [n, s] of e.stmts.entries()) {
+          here.at = n;
+          if (s.k === "let" && s.ahead) {
+            // A function that one before it calls.
+            const t = expr(s.init);
+            s.local = declare(s.name, t, s.pos);
+            const b = scopes[scopes.length - 1].vars.get(s.name)!;
+            b.takes = takesOf(s.init);
+            b.ahead = true;
+            f.boxed!.add(s.local);
+          } else if (s.k === "let" && s.fills) {
+            const { pos, name } = s;
+            const { local, ty } = scopes[scopes.length - 1].vars.get(name)!;
+            naming(s.init, name);
+            unify(expr(s.init), ty);
+            const target: Expr = { k: "var", pos, name, local, ty };
+            const value = s.init;
+            const put: Expr = { k: "assign", pos, target, value, ty: UNIT };
+            typed.push(target, put);
+            e.stmts[n] = { k: "expr", pos, e: put, semi: true };
+          } else if (s.k === "let" && s.global !== undefined) {
             // A top-level variable made after an `await`: its value is
             // checked as an initializer is, and is ready from here on.
             const g = info.globals.get(s.global)!;
@@ -11824,7 +11991,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             }
           }
         }
+        here.at = e.stmts.length;
         let t = e.tail === undefined ? UNIT : expr(e.tail, hint, drop);
+        blocks.pop();
         readyAll();
         if (drop && e.tail !== undefined) {
           // The last expression becomes one more statement.
@@ -12083,10 +12252,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 e.iter.pos,
                 "`for` loops over a `[T]`, Bytes, a range or a " +
                   "Sequence, not " + showType(t) +
-                  unready(
+                  (isInteger(t) ? "; `0 ..< n` counts up to `n`" : unready(
                     t,
                     (u) => traitArgsOf(SEQUENCES, u) !== undefined,
-                  ),
+                  )),
               );
             }
             // Any other sequence is walked with its iterator:

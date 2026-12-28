@@ -316,6 +316,9 @@ struct Binding {
   // Set for the name a function declared in a body, or a closure that
   // is the value of a variable, has for itself.
   .own:Bool = false,
+  // Set for a function that is declared ahead of where it is written: it is
+  // given its value there, and what shares it finds it then.
+  .ahead:Bool = false,
   // What a call may ask of the closure that a `let` names.
   .takes:ast.Takes? = nil,
   // The integer written out that a `var` with no declared type begins
@@ -6241,6 +6244,11 @@ struct Checker {
   .wholes:[Bytes] = [],
   // What the expression being checked changes in what properties give.
   .trips:[Trip] = [],
+  // What goes before each expression that is being checked: what its
+  // defaults use, under names.
+  .leading:[[ast.Stmt]] = [],
+  // The blocks being checked, and the statement of each, outermost first.
+  .blocks:[(ast.Expr, I64)] = [],
   // The values of the variables that the parser names in `x[i] += v`, until
   // each is checked where it is first used; and those that such a place
   // begins with, which are kept.
@@ -7619,7 +7627,7 @@ extend Checker {
   // A `var` that a lambda captures is shared with it: it is kept in a box,
   // which the function and its lambdas all reach it through.
   var .share(b:Binding) {
-    if b.mut && b.level < .capturing.count { .f.box(b.local) }
+    if (b.mut || b.ahead) && b.level < .capturing.count { .f.box(b.local) }
   }
 
   // What a message says if it is not is ended by `also`. `beside` is a
@@ -7684,6 +7692,10 @@ extend Checker {
         if name[0] >= Byte(97) && name[0] <= Byte(122) { name } else { '...' }
       }
       _ => '...',
+    }
+    if ast.kind(w) == 'bool' && depth(g) > 0 {
+      return '; `' ++ (if given == '...' { 'x' } else { given }) ++
+        ' != nil` asks whether there is a value, and `if let` takes it'
     }
     // What a function of `e` is called on.
     let on = if given == '...' { '' } else { given }
@@ -8811,7 +8823,10 @@ extend Checker {
     want:[ast.Type],
     skip:I64,
     vars:[Bool] = [],
+    names:[Bytes] = [],
+    changes:Bool = false,
   ) {
+    var early:[ast.Stmt] = []
     if es.count != want.count {
       ast.fail(
         pos,
@@ -8836,6 +8851,15 @@ extend Checker {
         waits(es, want, i) {
         late.push(i)
         continue
+      }
+      if names.count > 0 && .usedBy(es[i]).count > 0 {
+        // What it uses is of a known type before it is.
+        for j in 0 ..< i {
+          if present(es[j].ty) || isInout(es[j]) { continue }
+          let which = 'argument ' ++ (j + 1 - skip).toText().bytes
+          .expect(var es[j], want[j], which ++ ' of ' ++ what)
+        }
+        .early(var es, i, names, skip, var early, changes)
       }
       let setter = what.endsWith('=`')
       let role = if i < skip {
@@ -8896,6 +8920,74 @@ extend Checker {
       if i >= skip && what != '`asyncReturn`' { gives(.info, es[i]) }
       // What this argument is may say what the next one takes.
       .improve()
+    }
+    if early.count > 0 { .leading.push(early) }
+  }
+
+  // The names of the parameters or the fields that `e`, if it is a call of a
+  // hidden function that makes a default value, is to be given and is not.
+  var .usedBy(e:ast.Expr):[Bytes] {
+    if let .callExpr(callee: callee, args: args) = e.node,
+      let .varExpr(name: name) = callee.node {
+      if args.count > 0 || !present(name.indexOf('%default.')) { return [] }
+      if let made = .info.fns[name] { return made.names }
+      if let b = .lookup(name), let takes = b.takes { return takes.names ?? [] }
+    }
+    []
+  }
+
+  // Gives the default `es[i]` what it uses of the values before it, which are
+  // those of `names`. Each of these is then worked out in `first`, in order,
+  // and has a name. One declared `var` is the variable, as it is then; so
+  // is the value that a function `changes`.
+  var .early(
+    var es:[ast.Expr],
+    i:I64,
+    names:[Bytes],
+    skip:I64,
+    var first:[ast.Stmt],
+    changes:Bool,
+  ) {
+    // `$1` is the second of those that are not `self`.
+    let uses = .usedBy(es[i]).map { u in
+      if u.startsWith('$') {
+        (Int64::parse(u.sliced(1, u.count)) ?? 0) + skip
+      } else {
+        ast.indexOf(names, u)
+      }
+    }
+    for j in (if changes { 1 } else { 0 }) ..< i {
+      match es[j].node {
+        .inoutExpr => { continue }
+        .lambdaExpr => { if !uses.includes(j) { continue } }
+        _ => {}
+      }
+      es[j] = .kept(es[j], var first)
+    }
+    var given:[ast.Expr] = []
+    for j in uses {
+      match es[j].node {
+        .inoutExpr(e: var at) => {
+          if let .fieldExpr(e: on, follow: true) = at.node {
+            let link = .kept(on, var first)
+            followLink(var at, link)
+          }
+          given.push(.again(at))
+        }
+        _ => given.push(.again(es[j])),
+      }
+    }
+    var e = es[i]
+    match e.node {
+      .callExpr(callee: callee, direct: direct, targs: targs) => {
+        e.node = .callExpr(
+          callee: callee,
+          args: given,
+          direct: direct,
+          targs: targs,
+        )
+      }
+      _ => {}
     }
   }
 
@@ -9238,7 +9330,31 @@ extend Checker {
   }
 
   // What a message says after that there is no variable or function `name`.
-  let .nearValue(name:Bytes):Bytes {
+  var .nearValue(name:Bytes):Bytes {
+    if ast.has(.f.among, name) {
+      return ': a default sees only the parameters before its own'
+    }
+    if name != 'self' &&
+      (ast.has(.f.among, '.' ++ name) || .isLocal('.' ++ name) ||
+        .isLocal('self') && .selfHas(name)) {
+      return '; it is `.' ++ name ++ '` here'
+    }
+    for (e, at) in .blocks {
+      if let .blockExpr(stmts: stmts) = e.node {
+        for k in at + 1 ..< stmts.count {
+          if let .letStmt(name: n, init: init) = stmts[k].node {
+            if n != name { continue }
+            var own = false
+            if let .lambdaExpr(name: called) = init.node { own = called == n }
+            return '; it is declared further down' ++ (if own {
+              ': functions that call each other are declared one after another'
+            } else {
+              ''
+            })
+          }
+        }
+      }
+    }
     var all = standardFns ++ standardGlobals
     for s in .scopes { all ++= s.vars.keys().toArray() }
     let own = { (full:Bytes) in
@@ -9733,6 +9849,7 @@ extend Checker {
       )
     }
     let before = .trips.count
+    let led = .leading.count
     let ty = .inner(var e, hint, drop)
     if drop {
       match e.node {
@@ -9745,6 +9862,12 @@ extend Checker {
     }
     if .trips.count > before { .roundTrip(var e, ty, before) } else {
       .settle(var e, ty)
+    }
+    if .leading.count > led {
+      let first = .leading.pop()
+      let tail = ast.expr(e.pos, e.node, .some(ty))
+      .typed.push(tail)
+      e.node = .blockExpr(stmts: first, tail: .some(tail))
     }
     e.ty = .some(ty)
     .typed.push(e)
@@ -9872,7 +9995,17 @@ extend Checker {
         if dot {
           if present(.choiceOf(hint, name)) {
             if let h = hint { of = .some(ast.opened(h)) }
+          } else if .isLocal('.' ++ name) {
+            // In the default of a field, one that is declared before it.
+            target.node = .varExpr(name: '.' ++ name)
           } else if !present(.lookup('self')) {
+            if ast.has(.f.among, '.' ++ name) {
+              ast.fail(
+                target.pos,
+                'a default sees only the fields before its own, and `.' ++
+                  name ++ '` is not one',
+              )
+            }
             if let h = hint, !below {
               .noChoice(stripped(h), name, target.pos)
             }
@@ -12203,6 +12336,17 @@ extend Checker {
         if init.name == f.name { ordered.push(init) }
       }
     }
+    var first:[ast.Stmt] = []
+    var values = ordered.map { $0.value }
+    let names = adt.fields.map { '.' ++ $0.name }
+    for n in 0 ..< values.count {
+      if .usedBy(values[n]).count == 0 { continue }
+      .early(var values, n, names, 0, var first, false)
+    }
+    if first.count > 0 {
+      for n in 0 ..< values.count { ordered[n].value = values[n] }
+      .leading.push(first)
+    }
     e.node = .recordExpr(
       name: name,
       mod: q,
@@ -12350,6 +12494,13 @@ extend Checker {
             }),
         )
       }
+    }
+    if ast.has(writers, name ?? '') && given.count == 0 {
+      ast.fail(
+        e.pos,
+        '`' ++ (name ?? '')[5...] ++
+          '` takes 1 or more argument(s), found 0',
+      )
     }
     // `say(a, b, c)` writes the texts of its values one after another:
     // it is `say(_texts(_texts(a, b), c))` of core.tsugi, and so it is
@@ -12789,7 +12940,8 @@ extend Checker {
           _ => {}
         }
       }
-      .args(e.pos, what, var given, params, skip, f.vars)
+      let names = if f.defaults.count > 0 { f.names } else { [] }
+      .args(e.pos, what, var given, params, skip, f.vars, names, f.changes)
       .reducing = nil
       if f.changes {
         // The `set` of a property is called by assigning to it.
@@ -12842,7 +12994,12 @@ extend Checker {
     }
     match t {
       .fnTy(params, ret, vars) => {
-        .args(e.pos, 'this function', var args, params, 0, vars)
+        var names:[Bytes] = []
+        if let (_, takes) = taken {
+          if takes.defaults.count > 0 { names = takes.names ?? [] }
+        }
+        .args(e.pos, 'this function', var args, params, 0, vars, names)
+        if names.count > 0 { e.node = .callExpr(callee: callee, args: args) }
         ret
       }
       .metaTy(_) => {
@@ -14974,7 +15131,8 @@ extend Checker {
     } else if labels.count > 0 {
       ast.fail(e.pos, 'the fields of `' ++ shown ++ '` have no names')
     }
-    .args(e.pos, '`' ++ shown ++ '`', var args, fields, 0)
+    let own = if c.defaults.count > 0 { c.names } else { [] }
+    .args(e.pos, '`' ++ shown ++ '`', var args, fields, 0, [], own)
     e.node = .ctorExpr(
       name: name,
       mod: q,
@@ -15519,8 +15677,45 @@ extend Checker {
     drop:Bool,
   ):ast.Type {
     .pushScope()
+    let depth = .blocks.count
+    .blocks.push((e, -1))
     for var s in stmts {
+      .blocks[depth].1 += 1
       match s.node {
+        .letStmt(name: name, init: var init, ahead: true) => {
+          // A function that one before it calls.
+          let t = .expr(var init, nil, false)
+          let takes = ast.takesOf(init)
+          let local = .declare(name, t, s.pos, false, nil, takes)
+          let top = .scopes.count - 1
+          if var b = .scopes[top].vars[name] {
+            b.ahead = true
+            .scopes[top].vars[name] = b
+          }
+          .f.box(local)
+          s.node = .letStmt(
+            name: name,
+            ann: nil,
+            init: init,
+            mut: false,
+            local: local,
+            ahead: true,
+          )
+        }
+        .letStmt(name: name, init: var init, fills: true) => {
+          let b = ast.sure(.scopes[.scopes.count - 1].vars[name])
+          naming(var init, name)
+          unify(.expr(var init, nil, false), b.ty)
+          let target = ast.expr(
+            s.pos,
+            .varExpr(name: name, local: .some(b.local)),
+            .some(b.ty),
+          )
+          let node = ast.Node.assignExpr(target: target, value: init)
+          let put = ast.expr(s.pos, node, .some(.unitTy))
+          .typed.push(target, put)
+          s.node = .exprStmt(e: put, semi: true)
+        }
         .letStmt(
           name: name,
           ann: ann,
@@ -15627,6 +15822,7 @@ extend Checker {
         }
       }
     }
+    .blocks[depth].1 = stmts.count
     var t = ast.Type.unitTy
     var kept = tail
     if var last = tail {
@@ -15649,6 +15845,7 @@ extend Checker {
         _ => {}
       }
     }
+    .blocks.pop()
     .scopes.pop()
     t
   }
@@ -15948,8 +16145,11 @@ extend Checker {
           ast.fail(
             iter.pos,
             '`for` loops over a `[T]`, Bytes, a range or a Sequence, ' ++
-              'not ' ++ ast.showType(t) ++
-              .unready(t, { present(.traitArgsOf('core.Sequence', $0)) }),
+              'not ' ++ ast.showType(t) ++ (if ast.isInteger(t) {
+                '; `0 ..< n` counts up to `n`'
+              } else {
+                .unready(t, { present(.traitArgsOf('core.Sequence', $0)) })
+              }),
           )
         }
         return .forEach(var e, name, namePos, mut, iter, body, label)
@@ -17117,6 +17317,10 @@ let rebuilt(p:ast.Expr, parts:[Bytes], var at:I64):ast.Expr {
 }
 
 // `r^`, where `r` is a link: the one field of its Link.
+let isInout(e:ast.Expr):Bool {
+  match e.node { .inoutExpr => true, _ => false }
+}
+
 let followLink(var e:ast.Expr, inner:ast.Expr) {
   e.node = .fieldExpr(e: inner, name: '_target', namePos: e.pos, follow: true)
 }

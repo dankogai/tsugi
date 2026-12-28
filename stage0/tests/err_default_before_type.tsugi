@@ -1,0 +1,2 @@
+let f(a:I64, b:Bool = a):Bool { b }
+let main() { say(f(1)) }

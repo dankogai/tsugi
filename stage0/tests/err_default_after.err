@@ -1,0 +1,1 @@
+err_default_after.tsugi:1:15: error: unknown variable `b`: a default sees only the parameters before its own

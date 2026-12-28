@@ -1,0 +1,1 @@
+err_default_field_after.tsugi:1:21: error: a default sees only the fields before its own, and `.y` is not one

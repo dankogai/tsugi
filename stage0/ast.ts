@@ -598,6 +598,11 @@ export type Stmt =
     // Written by the parser for an index in `x[i] += v`: what is wanted of
     // it is known where it is first used, and it is checked there.
     late?: boolean;
+    // A function of a body that one before it calls: `ahead` declares it,
+    // with a value of its type that is never called, before them both, and
+    // the one that `fills` it is where it is written.
+    ahead?: boolean;
+    fills?: boolean;
   }
   // `semi` is false for a block-like expression used as a statement.
   | { k: "expr"; pos: Pos; e: Expr; semi: boolean };
@@ -979,6 +984,9 @@ export type FnDecl = {
   gives?: "value" | "call";
   // What makes the default of a field, if a `[:]` is written in it.
   empties?: boolean;
+  // What makes a default: the names of the parameters or the fields it is
+  // among, of which it sees those before its own.
+  among?: string[];
   // The first parameter is `self`.
   self?: boolean;
   // `get .name:T { ... }`: a property, read as `value.name`.

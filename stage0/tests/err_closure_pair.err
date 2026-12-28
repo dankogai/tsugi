@@ -1,1 +1,1 @@
-err_closure_pair.tsugi:3:18: error: unknown function `g`
+err_closure_pair.tsugi:3:18: error: unknown function `g`; it is declared further down

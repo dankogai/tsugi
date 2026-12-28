@@ -5,6 +5,34 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- A default value may use what is declared before it: `let area(w:F64, h:F64 =
+  w)`, `struct Box { .w:F64, .h:F64 = .w }` and `.rect(w:F64, h:F64 = w)`. See
+  [Function.md](documents/Function.md#a-default-that-uses-a-parameter). In a
+  default, a parameter now hides a top-level variable of its name.
+- Functions declared one after another in a body can call each other. See
+  [Function.md](documents/Function.md#functions-that-call-each-other). Among
+  them, a name that a later one has is now that one, and not a function at the
+  top of the file.
+- Every sequence has `s.find(f)` and `s.includes(x)`, which only arrays, ranges,
+  Bytes and Text had: sets, maps, iterators, lazy ones and your own. See
+  [Sequence.md](documents/Sequence.md#what-every-sequence-has). A program that
+  gives every sequence a `find` or an `includes` of its own, or `[T:]` an
+  `includes`, has to delete it or give it another name.
+
+### Changed
+
+- Small programs compile in about 0.39 s where it was 0.46, and the compiler
+  itself in 4.0 s where it was 4.5. The heap that the compiler begins with
+  is 1.5 GiB now, and compiling a large program takes that much memory.
+- More errors say what to write: `if x = 3`, `if n` of an `I64?`, `for i in 3`,
+  `say()`, a parameter or a field with no type, a `struct` inside a function, `x`
+  where it is `.x`, a name that is declared further down, and a missing comma
+  between parameters, in a tuple or after the default of a field.
+
 ## 0.7.6, 2026-12-28
 
 ### Added

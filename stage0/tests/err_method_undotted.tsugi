@@ -1,0 +1,6 @@
+struct P { .x:I64 }
+extend P {
+  let .f():I64 { .x }
+  let .g():I64 { f() }
+}
+let main() { }

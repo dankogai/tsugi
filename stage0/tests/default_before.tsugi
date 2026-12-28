@@ -1,0 +1,85 @@
+// A default value uses what is declared before it: parameters and fields.
+
+let area(w:I64, h:I64 = w):I64 { w * h }
+
+// Each value is worked out once, in the order of the parameters.
+let noisy(n:I64):I64 {
+  print('<', n, '>')
+  n
+}
+let sum(a:I64, b:I64 = a + 1, c:I64 = a * b):I64 {
+  say(' ', a, ' ', b, ' ', c)
+  a + b + c
+}
+
+// What is given to a `var` is what it is then.
+let next(var n:I64):I64 {
+  n += 1
+  n
+}
+let extended(var xs:[I64], from:I64 = 0, to:I64 = xs.count):I64 {
+  xs.push(0)
+  to - from
+}
+
+// Of a type of any kind, or of a function.
+let at<T>(xs:[T], n:I64 = xs.count - 1, or:T = xs[0]):T { xs.at(n) ?? or }
+let applied(f:((I64):I64), n:I64 = f(3)):I64 { n }
+
+// `$0` is the first of those that have no name.
+let scaled(_:I64, _:I64, by:I64 = $1):I64 { ($0 + $1) * by }
+
+struct Box {
+  .w:I64,
+  .h:I64 = .w,
+  .area:I64 = .w * .h,
+}
+struct Pair<T> { .a:T, .both:[T] = [.a, .a], .n:I64 = .both.count }
+struct Noisy { .a:I64, .b:I64 = .a + noisy(9), .c:I64 = 0, .d:I64 = .c }
+union Shape { .rect(w:I64, h:I64 = w), .dot }
+
+// `.red` is the choice where a Color is wanted, and else the field.
+enum Color { .red, .green }
+struct Mixed { .red:I64, .color:Color = .red, .more:I64 = .red + 1 }
+
+extend Box {
+  let ::(side:I64, by:I64 = side):Self { Box(w: side, h: by) }
+  let .grown(w:I64 = 1, h:I64 = w):Self { Box(w: .w + w, h: .h + h) }
+  var .set(w:I64, h:I64 = w * 2) {
+    .w = w
+    .h = h
+  }
+  let ::of(n:I64, m:I64 = n):Self { Box(w: n, h: m) }
+}
+
+let main() {
+  say(area(3), ' ', area(3, 4), ' ', area(w: 5), ' ', area(h: 2, w: 7))
+  say(sum(noisy(1)))
+  say(sum(noisy(1), noisy(5)))
+  say(sum(c: noisy(2), a: noisy(1)))
+  var n = 0
+  say(sum(next(var n)), ' ', n)
+  var xs = [1, 2, 3]
+  say(extended(var xs), ' ', extended(var xs, 1), ' ', xs)
+  var held = (xs, 1)
+  say(extended(var held._0), ' ', held)
+  let link = [1, 2]^
+  say(extended(var link^), ' ', link^)
+  say(at([1, 2, 3]), ' ', at(['a', 'b'], 7))
+  let k = 10
+  say(applied { $0 * k }, ' ', applied({ $0 + 1 }, 5))
+  say(scaled(1, 2), ' ', scaled(1, 2, by: 5))
+  say(Box(w: 3), ' ', Box(w: 3, h: 4), ' ', Box(area: 1, w: 2), ' ', Box(5))
+  say(Pair(a: 2.5), ' ', Pair(a: 'x', n: 7))
+  say(Noisy(c: noisy(3), a: noisy(1)))
+  say(Shape.rect(w: 2), ' ', Shape.rect(4), ' ', Shape.rect(1, 3))
+  say(Mixed(red: 1).color, ' ', Mixed(red: 1).more)
+  say(Box(side: 2), ' ', Box(side: 2, by: 3), ' ', Box::of(4).area)
+  var box = Box(w: 1)
+  box.set(5)
+  say(box, ' ', box.grown(), ' ', box.grown(h: 7), ' ', box.grown(2))
+  let f(a:I64, b:I64 = a + k):I64 { a + b }
+  let g = { (x:F64, y:F64 = x * 2.0):F64 in x + y }
+  say(f(1), ' ', f(1, 2), ' ', f(b: 3, a: 4))
+  say(g(1.5), ' ', g(y: 1.0, x: 2.0))
+}

@@ -51,6 +51,8 @@ let main() {
 | `s.toArray()`        | `[Element]`   | every element                                  |
 | `s.every(cond)`      | `Bool`        | whether `cond` says `true` to every element    |
 | `s.some(cond)`       | `Bool`        | whether `cond` says `true` to an element       |
+| `s.find(cond)`       | `Element?`    | the first element `cond` says `true` to, or `nil` |
+| `s.includes(x)`      | `Bool`        | whether an element is equal to `x`, if they are `Equatable` |
 | `s.reversed()`       | `[Element]`   | the elements, the last first                   |
 | `s.sorted(by: f)`    | `[Element]`   | the elements in the order `f` says, [below](#in-order) |
 | `s.min(by: f)` `s.max(by: f)` | `Element?` | the least and the greatest in that order |
@@ -80,9 +82,10 @@ let main() {
   slices are `Text` and `Bytes`.
 - `zip` ends with the shorter of the two, and `other` may be any
   sequence.
-- `every` and `some` are JavaScript's: `every` of no elements is `true`,
-  and `some` of none `false`. Each stops at the first element that
-  settles it.
+- `every`, `some`, `find` and `includes` are JavaScript's: `every` of no
+  elements is `true`, and `some` of none `false`. Each stops at the first
+  element that settles it, so `(1...).lazy.map { $0 * $0 }.find { $0 > 50 }` is
+  `some(64)`, though the sequence has no end.
 - `f` in `flatMap` may make any sequence: an array, a set, another
   sequence of your own. It may also give a `U?`, and what is `nil` is then
   left out: `["1", "x", "3"].flatMap { I64::parse($0) }` is `[1, 3]`, and

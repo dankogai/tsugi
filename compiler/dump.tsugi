@@ -169,10 +169,25 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
 
 let stmt(s:ast.Stmt, depth:I64) {
   match s.node {
-    .letStmt(name, ann, init, mut, local, arity, unique, global, _, _) => {
+    .letStmt(
+      name,
+      ann,
+      init,
+      mut,
+      local,
+      arity,
+      unique,
+      global,
+      _,
+      _,
+      ahead,
+      fills,
+    ) => {
       let word = if mut { ' var' } else { ' let' }
       let many = if arity > 0 { ' arity=' ++ arity.toText().bytes } else { '' }
-      let own = if unique { ' unique' } else { '' }
+      let own = (if unique { ' unique' } else { '' }) ++
+        (if ahead { ' ahead' } else { '' }) ++
+        (if fills { ' fills' } else { '' })
       line(depth, 'let ' ++ at(s.pos) ++ ' ' ++ name ++ word ++
         noted('local', local) ++ noted('global', global) ++ many ++ own)
       if let a = ann { typeExpr(a, depth + 1, 'ann: ') }

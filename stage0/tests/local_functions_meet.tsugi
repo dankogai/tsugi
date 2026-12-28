@@ -1,0 +1,53 @@
+// Functions that are declared one after another in a body can call each other,
+// as those at the top of a file can.
+
+let count(n:I64) {
+  let ping(k:I64) {
+    if k > 0 {
+      print('i')
+      pong(k - 1)
+    }
+  }
+  let pong(k:I64) {
+    if k > 0 {
+      print('o')
+      ping(k - 1)
+    }
+  }
+  ping(n)
+  say('')
+}
+
+let odd(n:I64):Bool { false }
+
+async let main() {
+  // It is the `odd` beside it that is meant, not the one at the top.
+  let even(n:I64):Bool { n == 0 ? true : odd(n - 1) }
+  let odd(n:I64):Bool { n == 0 ? false : even(n - 1) }
+  say(even(10), ' ', odd(7), ' ', even(7), ' ', odd(4))
+  count(5)
+
+  // Three of them, with a variable that they share and a default value.
+  var calls = 0
+  let a(n:I64):I64 {
+    calls += 1
+    if n <= 0 { calls } else { b(n - 1) }
+  }
+  let b(n:I64, half:I64 = n / 2):I64 { if half > 0 { a(half) } else { c() } }
+  let c():I64 { calls * 100 }
+  say(a(20), ' ', b(3), ' ', calls)
+  let fs = [a, { b($0) }]
+  say(fs.map { $0(4) })
+
+  // In a closure, and of `async` functions.
+  let inner = {
+    let p():I64 { q() + 1 }
+    let q():I64 { c() }
+    p()
+  }
+  say(inner())
+  async let down(n:I64):I64 { if n > 0 { await through(n - 1) } else { n } }
+  async let through(n:I64):I64 { calls += 1
+    await down(n) }
+  say(await down(3), ' ', calls)
+}

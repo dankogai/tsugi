@@ -1,0 +1,1 @@
+err_default_field_itself.tsugi:1:21: error: a default sees only the fields before its own, and `.x` is not one

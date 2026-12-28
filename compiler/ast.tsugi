@@ -916,6 +916,11 @@ export recursive union StmtNode {
     // What the members of that tuple are then assigned to, in `(a, b) =
     // value`: what is written out in `value` is of their types.
     to:[Expr] = [],
+    // A function of a body that one before it calls: `ahead` declares it,
+    // with a value of its type that is never called, before them both, and
+    // the one that `fills` it is where it is written.
+    ahead:Bool = false,
+    fills:Bool = false,
   ),
   // `semi` is false for a block-like expression used as a statement.
   .exprStmt(e:Expr, semi:Bool),
@@ -1485,6 +1490,9 @@ export struct FnDecl {
   .maker:Bool = false,
   // Of what makes the default of a field: whether a `[:]` is written in it.
   .empties:Bool? = nil,
+  // What makes a default: the names of the parameters or the fields it is
+  // among, of which it sees those before its own.
+  .among:[Bytes] = [],
   // A function of a JavaScript module, which a file uses with this type:
   // `use { name(x:T):R as local } from './file.js'`. There is no body.
   .js:JSUse = JSUse(),

@@ -1,0 +1,1 @@
+err_local_functions_assigned.tsugi:4:3: error: cannot assign to `g`: declare it with `var`

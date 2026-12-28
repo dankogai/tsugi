@@ -4855,14 +4855,16 @@ let direct(t:ast.Type):Bool {
 extend Emitter {
   // What a library built with `--js` gives JavaScript for `code`, a `t`: the
   // type it is to WebAssembly, and how it is made.
-  var .gives(t:ast.Type, code:Bytes, pos:ast.Pos):Bytes {
+  var .gives(t:ast.Type, code:Bytes, pos:ast.Pos, locals:Bytes):Bytes {
     let name = jsHead(t)
     if name == 'JSValue' {
-      return ' (result (ref null extern)) (call $%rt.jsOut ' ++ code ++ ')'
+      return ' (result (ref null extern))' ++ locals ++
+        ' (call $%rt.jsOut ' ++ code ++ ')'
     }
+    let made = ' (result (ref extern))' ++ locals ++ ' '
     if name != 'Promise' {
       let by = .fnRef('core.jsFrom' ++ name, [], pos)
-      return ' (result (ref extern)) (call ' ++ by ++ ' ' ++ code ++ ')'
+      return made ++ '(call ' ++ by ++ ' ' ++ code ++ ')'
     }
     let of = match t {
       .adtTy(_, args, _) => args[0],
@@ -4874,11 +4876,11 @@ extend Emitter {
     }
     if nothing {
       let by = .fnRef('core.jsDone', [], pos)
-      return ' (result (ref extern)) (call ' ++ by ++ ' ' ++ code ++ ')'
+      return made ++ '(call ' ++ by ++ ' ' ++ code ++ ')'
     }
     let by = .fnRef('core.jsPromised', [of], pos)
     let make = .fnValue('core.jsFrom' ++ jsHead(of), [], pos)
-    ' (result (ref extern)) (call ' ++ by ++ ' ' ++ code ++ ' ' ++ make ++ ')'
+    made ++ '(call ' ++ by ++ ' ' ++ code ++ ' ' ++ make ++ ')'
   }
 }
 
@@ -4955,6 +4957,14 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
     let sig = ast.sure(info.fns[f.name])
     var head = '(func (export "' ++ f.short ++ '")'
     var call = '(call ' ++ em.fnRef(f.name, none, f.pos)
+    // What is given for each parameter is kept for the defaults after it.
+    var locals = ''
+    var used:[Bytes] = []
+    for p in f.params {
+      if program.js && p.default != '' {
+        used ++= ast.sure(info.fns[p.default]).names
+      }
+    }
     for i in 0 ..< sig.params.count {
       let t = sig.params[i]
       let local = '$' ++ i.toText().bytes
@@ -4994,9 +5004,21 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
       let other = f.params[i].default
       if program.js && other != '' {
         head ++= ' (param ' ++ local ++ '? i32)'
+        var uses = ''
+        for u in ast.sure(info.fns[other]).names {
+          uses ++= ' (local.get $' ++ (if u.startsWith('$') {
+            u.sliced(1, u.count)
+          } else {
+            ast.indexOf(sig.names, u).toText().bytes
+          }) ++ '=)'
+        }
         arg = '(if (result ' ++ em.valType(t) ++ ') (local.get ' ++ local ++
           '?) (then ' ++ arg ++ ') (else (call ' ++
-          em.fnRef(other, none, f.pos) ++ ')))'
+          em.fnRef(other, none, f.pos) ++ uses ++ ')))'
+      }
+      if ast.has(used, f.params[i].inside) {
+        locals ++= ' (local ' ++ local ++ '= ' ++ em.valType(t) ++ ')'
+        arg = '(local.tee ' ++ local ++ '= ' ++ arg ++ ')'
       }
       call ++= ' ' ++ arg
     }
@@ -5006,12 +5028,12 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
       _ => false,
     }
     given ++= '\n  ' ++ head ++ (if narrow(sig.ret) {
-      ' (result f64) (f64.convert_i64_s ' ++ call ++ '))'
+      ' (result f64)' ++ locals ++ ' (f64.convert_i64_s ' ++ call ++ '))'
     } else if program.js && !nothing && !direct(sig.ret) {
       em.js = true
-      em.gives(sig.ret, call, f.pos) ++ ')'
+      em.gives(sig.ret, call, f.pos, locals) ++ ')'
     } else {
-      em.result(sig.ret) ++ ' ' ++ call ++ ')'
+      em.result(sig.ret) ++ locals ++ ' ' ++ call ++ ')'
     })
   }
   var fns:[Bytes] = []

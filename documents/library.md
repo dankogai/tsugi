@@ -215,6 +215,8 @@ pow(3, undefined); // 9
 export function pow(x: number, by?: number): number;
 ```
 
+It may use the parameters before it, as anywhere: `h:F64 = w`.
+
 ### Values
 
 `export let` of a value gives out that value, of any of the types above:

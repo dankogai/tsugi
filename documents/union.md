@@ -230,7 +230,8 @@ A union may refer to itself, as `Expr` does, and to types declared later.
 
 A choice's fields can have names instead of positions. They are then
 given in order or by name, a field with a default can be left out, and a
-pattern names only the fields it wants.
+pattern names only the fields it wants. A default may use the fields before it,
+by their names: `.rect(w:F64, h:F64 = w)`.
 
 ```typescript
 recursive union Node {

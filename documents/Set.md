@@ -36,7 +36,7 @@ let main() {
 | `[...xs:]`, `Set(...xs)` | `[T:]` | a new set of the elements of the sequence `xs`   |
 | `[:]`, `Set<T>()`    | `[T:]`    | a new empty set                                   |
 | `s.count`            | `Int64`   | how many elements there are                       |
-| `s.has(x)`           | `Bool`    | whether `x` is an element                         |
+| `s.has(x)`           | `Bool`    | whether `x` is an element; also `s.includes(x)`   |
 | `s.push(x)`          |           | puts `x` in, if it is not there; several too      |
 | `s.insert(x)`        |           | the same as `s.push(x)`                           |
 | `s.remove(x)`        |           | takes `x` out, if it is there                     |

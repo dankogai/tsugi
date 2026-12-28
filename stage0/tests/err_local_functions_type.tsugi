@@ -1,0 +1,5 @@
+let main() {
+  let f():I64 { g(1) }
+  let g(b:Text):I64 { 1 }
+  say(f())
+}

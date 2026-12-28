@@ -1,0 +1,1 @@
+err_method_undotted.tsugi:4:18: error: unknown function `f`; it is `.f` here

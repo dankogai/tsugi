@@ -1,0 +1,5 @@
+let main() {
+  let f(a:I64):I64 { g(a) }
+  let g(b:I64):I64 { b }
+  g = f
+}

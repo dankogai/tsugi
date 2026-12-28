@@ -1,1 +1,1 @@
-err_closure_default_other.tsugi:1:40: error: unknown variable `x`
+err_closure_default_other.tsugi:1:33: error: unknown variable `y`

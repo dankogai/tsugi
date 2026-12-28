@@ -1,0 +1,21 @@
+// Default values that use the parameters before them, called by JavaScript.
+var calls = 0
+let counted(n:F64):F64 {
+  calls += 1
+  n
+}
+export let area(w:F64, h:F64 = w):F64 { w * h }
+export let sum(a:I32, b:I32 = a + 1, c:I32 = a * b):I32 { a + b + c }
+export let twice(_:F64, by:F64 = $0 * 2.0):F64 { $0 + by }
+export let named(name:Text, full:Text = name ++ Text('!')):Text { full }
+export let size(b:Bytes, n:F64 = F64(b.count)):F64 { n }
+export let once(a:F64, b:F64 = counted(a), c:F64 = b):F64 { b + c }
+export let count():F64 { F64(calls) }
+export let flag(on:Bool, off:Bool = !on):Bool { off }
+export async let later(x:F64, y:F64 = x):F64 {
+  await sleep(0.001)
+  x + y
+}
+var kept = 0.0
+export let keep(x:F64, y:F64 = x) { kept = x * 10.0 + y }
+export let held():F64 { kept }

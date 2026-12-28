@@ -1,0 +1,1 @@
+err_if_assigns.tsugi:3:8: error: `=` gives a variable its value: `==` asks whether two are equal

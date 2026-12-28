@@ -1,0 +1,1 @@
+err_field_untyped.tsugi:1:14: error: a field has its type after it: `.x:T`

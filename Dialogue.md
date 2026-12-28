@@ -3173,3 +3173,6 @@ Measuring moved the plan. An `.iso` needs a file that is read in pieces, and no
 large memory at all. A memory of 32 bits, which every engine has, goes to 4 GiB,
 four times as far as an array in a browser. So the 64 bits come third, as an
 option, for what does not fit in that. It is in [TODO.md](TODO.md).
+
+"Release 0.7.7", said Dan. A default sees what comes before it, functions in a
+body see each other, and `find` and `includes` are every sequence's.

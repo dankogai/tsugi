@@ -3136,3 +3136,6 @@ calls inside of calls, and compared the two. They found a second mistake of that
 kind, and a third, after Claude had written here that there were no more. A
 fourth was among the differences that Claude had put down to a rule in the
 documents without looking at each.
+
+"Release 0.7.5", said Dan. It has nothing new to write: a copy stays as it was
+when it was taken, and `eval` keeps what a closure changes.

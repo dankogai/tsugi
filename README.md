@@ -52,7 +52,7 @@ bin/tsugi build --lib --js lib.tsugi   # and the lib.js to import it by
 bin/tsugi check hello.tsugi       # only say what is wrong with it
 sh bootstrap/test.sh              # build the compiler with itself and test it
 bin/tsugi help                    # every command
-bin/tsugi --version               # tsugi 0.7.4 (118e367)
+bin/tsugi --version               # tsugi 0.7.5 (118e367)
 ```
 
 To have `tsugi` as a command, link to it from a directory of your `PATH`:

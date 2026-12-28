@@ -218,7 +218,7 @@ for engine in deno node bun; do
   ran=$((ran + 1))
   at=0
   for source in bigint*.tsugi async*.tsugi promise*.tsugi fetch.tsugi \
-    sys.tsugi js*.tsugi js*/main.tsugi; do
+    sys.tsugi file.tsugi js*.tsugi js*/main.tsugi; do
     at=$((at + 1))
     if ! mine "$at"; then continue; fi
     base=${source%.tsugi}
@@ -326,6 +326,44 @@ if [ "$cases" -eq 0 ] || ! cmp -s "$work/out" trap.cases; then
   exit 1
 fi
 echo "ok   $cases traps say why and where"
+
+# A file larger than a memory of 32 bits is read and written at its places.
+# It is empty but for those, and takes next to no room on the disk.
+mkdir "$work/large"
+cat >"$work/large/large.tsugi" <<'END'
+let gib = 1 << 30
+let work():Result<(), FileError> {
+  let f = try File::create('large.bin')
+  try f.write('begin')
+  try f.write('middle', at: 4 * gib - 3)
+  try f.write('end', at: 5 * gib - 3)
+  say(f.count == 5 * gib, f.read(count: 5), f.read(at: 4 * gib - 3, count: 6))
+  try f.write('more')
+  say(f.read(at: 5 * gib - 3), f.count - 5 * gib)
+  f.close()
+}
+let main() { say(work()) }
+END
+cd "$work/large"
+tsugi build large.tsugi large.wasm
+want="trueok('begin')ok('middle')
+ok('endmore')4
+ok(())"
+for engine in wasmtime deno node bun; do
+  command -v "$engine" >/dev/null 2>&1 || continue
+  if [ "$engine" = wasmtime ]; then
+    got=$(wasmtime run --dir . large.wasm) || true
+  else
+    got=$(TSUGI_JS=$engine "$root/bin/tsugi-js" large.wasm) || true
+  fi
+  rm -f large.bin
+  if [ "$got" != "$want" ]; then
+    echo "FAIL a file of 5 GiB, by $engine: $got" >&2
+    exit 1
+  fi
+done
+cd "$work/tests"
+echo "ok   a file of 5 GiB"
 
 # `bin/tsugi run` builds a program and runs it at once, with the compiler
 # just built.

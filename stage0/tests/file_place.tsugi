@@ -1,0 +1,7 @@
+// There is no place before the first in a file.
+let main() {
+  let f = File::create('place.bin').value!
+  say(f.write('abc'))
+  say(f.read(at: 1))
+  say(f.read(at: -1))
+}

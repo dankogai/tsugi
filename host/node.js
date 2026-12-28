@@ -86,6 +86,38 @@ export function shellHost(args) {
         return errno(e);
       }
     },
+    open: (path, how) => {
+      try {
+        const fd = fs.openSync(path, ["r", "r+", "w+"][how]);
+        if (fs.fstatSync(fd).isDirectory()) {
+          fs.closeSync(fd);
+          // 31 is WASI's number for a directory.
+          return 31;
+        }
+        /** @type {(f: () => number) => number} */
+        const tried = (f) => {
+          try {
+            return f();
+          } catch (e) {
+            return -errno(e);
+          }
+        };
+        return {
+          size: () => tried(() => fs.fstatSync(fd).size),
+          read: (into, at) =>
+            tried(() => fs.readSync(fd, into, 0, into.length, at)),
+          write: (from, at) =>
+            tried(() => fs.writeSync(fd, from, 0, from.length, at)),
+          close: () =>
+            tried(() => {
+              fs.closeSync(fd);
+              return 0;
+            }),
+        };
+      } catch (e) {
+        return errno(e);
+      }
+    },
     makeDirectory: (path) => {
       try {
         fs.mkdirSync(path);

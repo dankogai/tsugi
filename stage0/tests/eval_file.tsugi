@@ -1,0 +1,19 @@
+// Open files in what `eval` runs, which are those of the program.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+
+let main() {
+  var w = World()
+  for line in [
+    'let f = File::create(\'evaluated.bin\').value!',
+    'f.write(\'hello\')',
+    'f.write(\'J\', at: 0)',
+    'f.read(at: 1, count: 3)',
+    'f.count',
+    'f.chunks(size: 2).toArray()',
+    'f.close()',
+    'f.count',
+    'File::open(\'evaluated.bin\').value!.read()',
+    'File::open(\'no such file\')',
+  ] { say(w.eval(utf8(line))) }
+  say(readFile('evaluated.bin'))
+}

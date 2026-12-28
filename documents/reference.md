@@ -2583,6 +2583,8 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
 | `readFile(path)` | `Result<Bytes, FileError>` | the whole file at `path`, or why it cannot be read |
 | `writeFile(path, data)` | `Result<(), FileError>` | makes the file at `path` hold exactly `data`, creating or replacing it, or says why it cannot |
 | `makeDirectory(path)` | `Result<(), FileError>` | makes the directory at `path`, and those it is to be in that are not there; one that is there is left as it is |
+| `File::open(path, writing: false)` | `Result<File, FileError>` | opens the file at `path`, to be read, and written too if `writing` is `true` |
+| `File::create(path)` | `Result<File, FileError>` | makes the file at `path` empty, creating or replacing it, and opens it to be written and read |
 | `print(x)`        | nothing          | writes `x.toText()` to standard output                            |
 | `say(x)`          | nothing          | as `print(x)`, with a newline after it                            |
 | `warn(x)`         | nothing          | as `say(x)`, to standard error, after where it is called          |
@@ -2616,6 +2618,18 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
   It implements `Equatable` and `Textable`, so
   `readFile(path) == .err(.notFound)` and `say(why)` work, and `match`
   tells the reasons apart.
+- A [`File`](File.md) is an open file, which may be larger than what fits in
+  memory. `f.count` is the size it has now, an `Int64`. `f.read(at: i,
+  count: n)` is a `Result<Bytes, FileError>` of the `n` bytes from `i`, or of
+  fewer, down to none, if the file ends before that; `i` is 0 and `n` all the
+  rest if left out. `f.write(data, at: i)` is a `Result<(), FileError>`, and
+  writes after all there is without `at:`; past the end, what is skipped is
+  zeros. `f.chunks(size: n)` is a `Lazy<Result<Bytes, FileError>>` of all its
+  bytes in order, `n` at a time, or 1 MiB if that is left out, each read when it
+  is asked for; the first that fails is the last. `f.close()` lets go of it, a
+  second time without effect. A copy of a `File` is the same open file. It traps to use one that is closed, to give a
+  place or a count below zero, to ask for chunks of less than one byte, and to
+  read more at once than an array may hold.
 - Nothing is decoded: input, arguments and files are the bytes they are.
 - `print`, `say`, `warn` and `eprint` take one value or several, each
   of them `Textable`: `say(a, b, c)` writes their texts one after
@@ -2631,8 +2645,9 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
   as `exit(n)` does. `m` is `Text` or `Bytes`; `n` is 1 if it is left out,
   and `m` `died`, so `die()` and `die(m)` are as Perl's. The names of its
   arguments may be left out, but not given in another order.
-- Nothing is buffered: what `print`, `say`, `warn`, `eprint` and
-  `writeFile` write has been handed to the host when they return.
+- Nothing is buffered: what `print`, `say`, `warn`, `eprint`, `writeFile`
+  and the `write` of a `File` write has been handed to the host when they
+  return.
 - `exit(n)` ends the program at once. Because it never returns it may stand
   where a value of any type is expected, like `return`. A program that
   reaches its end ends with status 0. The host sees the low bits
@@ -3308,7 +3323,8 @@ module is run by itself, `wasmtime run bootstrap/tsugi.wasm --version`.
 An error is reported as `file:line:column: error: message`, and compilation
 stops at the first one. The compiled module exports `_start` and `memory`, and
 has in it only what `_start` leads to. Of `wasi_snapshot_preview1` it imports
-what it uses of these: `fd_write`, `fd_read`, `fd_close`, `path_open`,
+what it uses of these: `fd_write`, `fd_read`, `fd_pread`, `fd_pwrite`,
+`fd_filestat_get`, `fd_close`, `path_open`,
 `path_create_directory`, `fd_fdstat_get`, `fd_prestat_get`,
 `fd_prestat_dir_name`, `proc_exit`, `args_sizes_get`, `args_get`, `random_get`,
 `clock_time_get`, `poll_oneoff`, `environ_sizes_get` and `environ_get`. It needs

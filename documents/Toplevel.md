@@ -179,6 +179,10 @@ let main() {
 }
 ```
 
+Both take a file whole. One that is too large for that is opened, and read and
+written in pieces: `File::open(path)` and `File::create(path)`, in
+[File.md](File.md).
+
 Under WASI a program sees only the directories its host opens for it;
 the [reference](reference.md#standard-library) says how a path finds
 its directory.
@@ -420,6 +424,7 @@ Every standard type is known by its bare name, and several by two:
 | `RegExp`, `Match<T>`, `Matchable`                 | [RegExp.md](RegExp.md)               |
 | `T?`, `Option<T>`                                 | [Optional.md](Optional.md)           |
 | `Result<T, E>`, `FileError`                       | [Result.md](Result.md)               |
+| `File`                                            | [File.md](File.md)                   |
 | `Promise<T>`, `Response`, `FetchError`            | [Promise.md](Promise.md)             |
 | `JSON`, `JSONError`                               | [JSON.md](JSON.md)                   |
 | `SION`, `SIONError`                               | [SION.md](SION.md)                   |

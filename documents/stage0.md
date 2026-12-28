@@ -892,6 +892,12 @@ reading is asked for its kind with `fd_fdstat_get`, because a host may open
 a directory and only then refuse to read it, with a number that does not
 say so.
 
+A `File` is opened by `openFile`, which asks for the rights to say where and to
+be told the size as well. By that right the host in `host/` knows that the file
+is to be opened, and not taken whole. `readAt` and `writeAt` go by `fd_pread`
+and `fd_pwrite`, whose places have 64 bits, 32 KiB at a time through the page of
+memory that the host is spoken to through.
+
 `()` is no value at all where it is worked out or returned, and an `i32`
 that is always 0 where it is kept: in a local variable, a parameter, a
 field or an element, which generic code may ask for at `()`. The emitter

@@ -121,7 +121,6 @@ that is built to have one has it.
 
 What stands in the way today is not the width of an address:
 
-- A file is read whole, by `readFile`, into one array.
 - An array is in the garbage-collected heap of the engine: 1 GiB at most in a
   JavaScript engine and 1.5 under wasmtime, however wide the memory is.
 - The linear memory is a place to hand bytes to the host, and next to empty.
@@ -141,23 +140,12 @@ So 32 bits are the default for large data too, and 64 are asked for.
 
 ### 1. `File`: a file in pieces
 
-```ts
-let iso = try File::open('big.iso')
-say(iso.count)                                  // its size, an I64
-let head = try iso.read(at: 32768, count: 2048) // Bytes, fewer at the end
-iso.close()
-```
-
-- `File::create(path)` and `f.write(bytes)` are for writing. Everything that can
-  go wrong is a `Result` with a `FileError`, as with `readFile`, which stays.
-- Under WASI these are `fd_pread`, `fd_filestat_get`, `fd_write` and `fd_close`,
-  whose places in a file have 64 bits already. In pieces of 1 MiB wasmtime hands
-  over some 10 GB a second of a file that is in the system's cache, and half of
-  that in the 32 KiB that `readFile` uses.
-- `host/tsugi.js` holds whole files now. It needs an open file of the host's:
-  `openSync` and `readSync` in Deno, Node and Bun.
-- This is all that an `.iso` needs, or a movie that is cut or copied: no large
-  memory, in any engine, for a file of any size.
+Done: [File.md](documents/File.md). It is all that an `.iso` needs, or a movie
+that is cut or copied: no large memory, in any engine, for a file of any size.
+In pieces of 1 MiB it reads 0.75 GB a second under wasmtime and 1.2 in the
+JavaScript engines, where wasmtime's own call hands over 5 to 10. The rest of
+the time goes into the copy to `Bytes`, byte by byte, which a `Buffer` does
+without.
 
 ### 2. `Buffer<T>`: one large block, in 32 bits
 
@@ -227,8 +215,8 @@ memory. The source is the same, since counts and indices are `I64` already.
 
 To decide: whether `free()` is right, or a block that is freed by itself at the
 end of a closure, `Buffer<F32>::with(n) { b in ... }`, which cannot be forgotten
-but does not outlive a call; and the names `File` and `Buffer`, which a program
-may have taken for a type of its own.
+but does not outlive a call. The name may be taken: a program that has a
+`Buffer` of its own keeps it, as one with a `File` does.
 
 ## Hosts
 

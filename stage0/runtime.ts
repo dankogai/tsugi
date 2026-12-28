@@ -159,6 +159,12 @@ export const RUNTIME_FUNCS = `
     (func $%wasi.fd_write (param i32 i32 i32 i32) (result i32)))
   (import "wasi_snapshot_preview1" "fd_read"
     (func $%wasi.fd_read (param i32 i32 i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "fd_pread"
+    (func $%wasi.fd_pread (param i32 i32 i32 i64 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "fd_pwrite"
+    (func $%wasi.fd_pwrite (param i32 i32 i32 i64 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "fd_filestat_get"
+    (func $%wasi.fd_filestat_get (param i32 i32) (result i32)))
   (import "wasi_snapshot_preview1" "fd_close"
     (func $%wasi.fd_close (param i32) (result i32)))
   (import "wasi_snapshot_preview1" "path_open"
@@ -412,6 +418,115 @@ export const RUNTIME_FUNCS = `
   ;; with the right to write (bit 6).
   (func $%rt.create (param $path (ref $Bytes)) (result i64)
     (call $%rt.open_with (local.get $path) (i32.const 9) (i64.const 64)))
+
+  ;; Opens a file to be read, and written if $how is not 0, in pieces: 1 as
+  ;; it is, and 2 created or emptied. The rights are to read (bit 1), to say
+  ;; where (bits 2 and 5), to ask how large the file is (bit 21) and to write
+  ;; (bit 6). Again a directory is not one.
+  (func $%rt.openFile (param $path (ref $Bytes)) (param $how i64) (result i64)
+    (local $fd i64)
+    (local.set $fd (call $%rt.open_with (local.get $path)
+      (if (result i32) (i64.eq (local.get $how) (i64.const 2))
+        (then (i32.const 9)) (else (i32.const 0)))
+      (if (result i64) (i64.eqz (local.get $how))
+        (then (i64.const 2097190)) (else (i64.const 2097254)))))
+    (if (i64.lt_s (local.get $fd) (i64.const 0))
+      (then (return (local.get $fd))))
+    (if (call $%wasi.fd_fdstat_get
+          (i32.wrap_i64 (local.get $fd)) (i32.const 16))
+      (then (return (local.get $fd))))
+    (if (i32.ne (i32.load8_u (i32.const 16)) (i32.const 3))
+      (then (return (local.get $fd))))
+    (drop (call $%wasi.fd_close (i32.wrap_i64 (local.get $fd))))
+    (i64.const -31))
+
+  ;; How many bytes an open file has now, or the host's number for why it
+  ;; does not say, negated. It is at 32 in what fd_filestat_get writes.
+  (func $%rt.fileSize (param $fd i64) (result i64)
+    (local $e i32)
+    (if (local.tee $e (call $%wasi.fd_filestat_get
+          (i32.wrap_i64 (local.get $fd)) (i32.const 16)))
+      (then (return
+        (i64.sub (i64.const 0) (i64.extend_i32_u (local.get $e))))))
+    (i64.load (i32.const 48)))
+
+  ;; $n bytes of an open file from the place $at, or fewer if it ends before
+  ;; that. If the reading went wrong, $%rt.readError says how.
+  (func $%rt.readAt (param $fd i64) (param $at i64) (param $n i64)
+      (result (ref $Bytes))
+    (local $r (ref null $Bytes)) (local $s (ref null $Bytes))
+    (local $len i32) (local $k i32) (local $i i32) (local $all i32)
+    (local.set $all (i32.wrap_i64 (local.get $n)))
+    (local.set $r (array.new_default $Bytes (local.get $all)))
+    (global.set $%rt.failed (i32.const 0))
+    (block $done
+      (loop $chunk
+        (local.set $k (i32.sub (local.get $all) (local.get $len)))
+        (br_if $done (i32.eqz (local.get $k)))
+        (if (i32.gt_u (local.get $k) (i32.const 32768))
+          (then (local.set $k (i32.const 32768))))
+        (i32.store (i32.const 0) (i32.const 16))
+        (i32.store (i32.const 4) (local.get $k))
+        (global.set $%rt.failed
+          (call $%wasi.fd_pread (i32.wrap_i64 (local.get $fd))
+            (i32.const 0) (i32.const 1)
+            (i64.add (local.get $at) (i64.extend_i32_u (local.get $len)))
+            (i32.const 8)))
+        (br_if $done (global.get $%rt.failed))
+        (local.set $k (i32.load (i32.const 8)))
+        (br_if $done (i32.eqz (local.get $k)))
+        (local.set $i (i32.const 0))
+        (loop $copy
+          (array.set $Bytes (local.get $r)
+            (i32.add (local.get $len) (local.get $i))
+            (i32.load8_u (i32.add (i32.const 16) (local.get $i))))
+          (local.set $i (i32.add (local.get $i) (i32.const 1)))
+          (br_if $copy (i32.lt_u (local.get $i) (local.get $k))))
+        (local.set $len (i32.add (local.get $len) (local.get $k)))
+        (br $chunk)))
+    (if (i32.eq (local.get $len) (local.get $all))
+      (then (return (ref.as_non_null (local.get $r)))))
+    (local.set $s (array.new_default $Bytes (local.get $len)))
+    (array.copy $Bytes $Bytes (local.get $s) (i32.const 0)
+      (local.get $r) (i32.const 0) (local.get $len))
+    (ref.as_non_null (local.get $s)))
+
+  ;; Writes all of $s into an open file from the place $at: 0, or the host's
+  ;; number for what went wrong.
+  (func $%rt.writeAt (param $fd i64) (param $at i64) (param $s (ref $Bytes))
+      (result i64)
+    (local $i i32) (local $n i32) (local $k i32) (local $e i32)
+    (local.set $n (array.len (local.get $s)))
+    (block $end
+      (loop $chunk
+        (br_if $end (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $k (i32.const 0))
+        (block $full
+          (loop $copy
+            (br_if $full (i32.ge_u (i32.add (local.get $i) (local.get $k))
+              (local.get $n)))
+            (br_if $full (i32.ge_u (local.get $k) (i32.const 32768)))
+            (i32.store8
+              (i32.add (i32.const 16) (local.get $k))
+              (array.get_u $Bytes (local.get $s)
+                (i32.add (local.get $i) (local.get $k))))
+            (local.set $k (i32.add (local.get $k) (i32.const 1)))
+            (br $copy)))
+        (i32.store (i32.const 0) (i32.const 16))
+        (i32.store (i32.const 4) (local.get $k))
+        (if (local.tee $e
+              (call $%wasi.fd_pwrite (i32.wrap_i64 (local.get $fd))
+                (i32.const 0) (i32.const 1)
+                (i64.add (local.get $at) (i64.extend_i32_u (local.get $i)))
+                (i32.const 8)))
+          (then (return (i64.extend_i32_u (local.get $e)))))
+        ;; The host may take less than it is offered: the next piece begins
+        ;; there. One that takes nothing and says nothing is an error, 29.
+        (if (i32.eqz (i32.load (i32.const 8)))
+          (then (return (i64.const 29))))
+        (local.set $i (i32.add (local.get $i) (i32.load (i32.const 8))))
+        (br $chunk)))
+    (i64.const 0))
 
   ;; Makes a directory, in the one that is to hold it: 0, or the host's
   ;; number for why it could not, which is 20 if something is there.

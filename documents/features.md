@@ -527,6 +527,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   written one after another with nothing between, `say("x = ", x)`;
   `writeFile(path, data)` to write a whole file (a
   `Result<(), FileError>` says whether it worked, and why not),
+  `File::open(path)` and `File::create(path)` for a [`File`](File.md) of any
+  size, read and written in pieces, `f.read(at: i, count: n)`,
+  `f.write(data, at: i)` and `for page in f.chunks(size: n) { ... }`,
   `exit(n)` to end the program with a status, and
   `die(status: n, message: m)` to say where and why first, `die(m)` and
   `die()` with status 1

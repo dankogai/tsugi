@@ -1,0 +1,6 @@
+// A chunk of nothing would never come to the end.
+let main() {
+  let f = File::create('chunk.bin').value!
+  say(f.chunks(1).toArray().count)
+  say(f.chunks(size: 0).toArray().count)
+}

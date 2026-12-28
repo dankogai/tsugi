@@ -278,8 +278,9 @@ try {
   time.
 - The time, `Random`, `sleep` and
   [`fetch`](Promise.md#in-a-javascript-engine---js-and-fetch) are the engine's.
-- There are no files, no arguments and no standard input: `readFile` gives an
-  `.err`, and `args()` is empty. Give a function the `Bytes` instead.
+- There are no files, no arguments and no standard input: `readFile` and
+  `File::open` give an `.err`, and `args()` is empty. Give a function the
+  `Bytes` instead.
 - It may use [JavaScript modules](JavaScript.md), which `shapes.js` then imports
   from where they are, also if it was built into another directory: built as
   `out/shapes.js`, it imports `../clock.js` where `shapes.tsugi` uses

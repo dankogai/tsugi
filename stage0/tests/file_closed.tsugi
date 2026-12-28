@@ -1,0 +1,8 @@
+// A file that was closed by one of its copies is closed.
+let main() {
+  let f = File::create('closed.bin').value!
+  let g = f
+  say(f.write('a'), f.count)
+  say(g.close(), f.close())
+  say(f.read())
+}

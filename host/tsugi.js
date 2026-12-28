@@ -33,6 +33,11 @@
  *   writeFile makes a file hold `data`: 0, or if it cannot, WASI's number
  *             for why not. It is called with no data when a file is opened
  *             for writing, and with all of it when the file is closed
+ *   open      opens a file to be read and written in pieces, for `File`, and
+ *             gives an OpenFile, or WASI's number for why it cannot. `how`
+ *             is 0 to read it, 1 to write to it as well, and 2 to make it
+ *             anew, empty. Without it `readFile` and `writeFile` are asked
+ *             for the whole file at every piece
  *   makeDirectory makes a directory in one that is there: 0, or WASI's
  *             number for why not, which is 20 if something is there
  *   load      the JavaScript module that the program uses by `name`, which
@@ -55,6 +60,7 @@
  *   stdin: (into: Uint8Array) => number,
  *   readFile: (path: string) => Uint8Array | number,
  *   writeFile: (path: string, data: Uint8Array) => number,
+ *   open?: (path: string, how: number) => OpenFile | number,
  *   makeDirectory: (path: string) => number,
  *   load?: (name: string) => Promise<Record<string, unknown>>,
  *   fetch?: typeof fetch,
@@ -62,6 +68,22 @@
  *   terminal?: (fd: number) => boolean,
  *   about?: About,
  * }} Host
+ */
+
+/**
+ * An open file. Each of its functions gives WASI's number for what went
+ * wrong, negated, if something did.
+ *   size      how many bytes it has now
+ *   read      fills `into` from the place `at` in it, and returns how many
+ *             bytes it put there; 0 at the end of the file
+ *   write     writes `from` at the place `at`, and returns how much of it
+ *   close     lets go of it: 0
+ * @typedef {{
+ *   size: () => number,
+ *   read: (into: Uint8Array, at: number) => number,
+ *   write: (from: Uint8Array, at: number) => number,
+ *   close: () => number,
+ * }} OpenFile
  */
 
 // The BigInt of this engine, for a program built to use it: what the
@@ -617,6 +639,10 @@ function prepare(host) {
   // Files being written: where they go and what has been written so far.
   /** @type {Map<number, { path: string, chunks: Uint8Array[] }>} */
   const writing = new Map();
+  // And those that are read and written in pieces, wherever they are.
+  /** @type {Map<number, OpenFile>} */
+  const open = new Map();
+  const openFile = host.open?.bind(host) ?? wholly(host);
   const DIRS = new Map([[3, "."], [4, "/"]]);
   let nextFd = 5;
   // Thrown by proc_exit to unwind out of the program.
@@ -700,7 +726,48 @@ function prepare(host) {
       view.setUint32(nread, total, true);
       return 0;
     },
+    // At a place in a file, where `File` reads and writes: one piece each.
+    fd_pread(fd, iovs, _iovsLen, at, nread) {
+      const view = new DataView(memory.buffer);
+      const n = open.get(fd)?.read(
+        new Uint8Array(
+          memory.buffer,
+          view.getUint32(iovs, true),
+          view.getUint32(iovs + 4, true),
+        ),
+        Number(at),
+      ) ?? -BADF;
+      if (n < 0) return -n;
+      view.setUint32(nread, n, true);
+      return 0;
+    },
+    fd_pwrite(fd, iovs, _iovsLen, at, nwritten) {
+      const view = new DataView(memory.buffer);
+      const n = open.get(fd)?.write(
+        new Uint8Array(
+          memory.buffer,
+          view.getUint32(iovs, true),
+          view.getUint32(iovs + 4, true),
+        ),
+        Number(at),
+      ) ?? -BADF;
+      if (n < 0) return -n;
+      view.setUint32(nwritten, n, true);
+      return 0;
+    },
+    // Only the size is asked for.
+    fd_filestat_get(fd, into) {
+      const n = open.get(fd)?.size() ?? -BADF;
+      if (n < 0) return -n;
+      new DataView(memory.buffer).setBigUint64(into + 32, BigInt(n), true);
+      return 0;
+    },
     fd_close(fd) {
+      const piecewise = open.get(fd);
+      if (piecewise !== undefined) {
+        open.delete(fd);
+        return -piecewise.close();
+      }
       const out = writing.get(fd);
       if (out !== undefined) {
         writing.delete(fd);
@@ -722,7 +789,9 @@ function prepare(host) {
     // if it is a terminal, or else a kind the host does not say, 0.
     fd_fdstat_get(fd, into) {
       const stdio = fd >= 0 && fd <= 2;
-      if (!stdio && !files.has(fd) && !writing.has(fd)) return BADF;
+      if (!stdio && !files.has(fd) && !writing.has(fd) && !open.has(fd)) {
+        return BADF;
+      }
       new Uint8Array(memory.buffer, into, 24).fill(0)[0] = !stdio
         ? 4
         : host.terminal?.(fd)
@@ -756,7 +825,7 @@ function prepare(host) {
       path,
       pathLen,
       oflags,
-      _rights,
+      rights,
       _inheriting,
       _fdflags,
       opened,
@@ -765,6 +834,17 @@ function prepare(host) {
       const name = (dir === 4 ? "/" : "") + new TextDecoder().decode(
         new Uint8Array(memory.buffer, path, pathLen),
       );
+      // The right to ask how large it is, bit 21, is what `File` asks for,
+      // and bit 6 that to write.
+      if ((rights & 0x200000n) !== 0n) {
+        const how = (oflags & 1) !== 0 ? 2 : (rights & 64n) !== 0n ? 1 : 0;
+        const file = openFile(name, how);
+        if (typeof file === "number") return file;
+        open.set(nextFd, file);
+        new DataView(memory.buffer).setUint32(opened, nextFd, true);
+        nextFd++;
+        return 0;
+      }
       if ((oflags & 1) !== 0) {
         const failed = host.writeFile(name, new Uint8Array(0));
         if (failed !== 0) return failed;
@@ -1042,6 +1122,54 @@ export async function runAsync(wasm, host) {
   const imports = await withModules(module, made.imports, host.load);
   made.start(await WebAssembly.instantiate(module, imports));
   return await made.finish();
+}
+
+// What opens files in pieces for a host that has only whole ones: each piece
+// is read from the file as it is then, and written with the rest of it.
+/**
+ * @param {Pick<Host, "readFile" | "writeFile">} host
+ * @returns {NonNullable<Host["open"]>}
+ */
+function wholly(host) {
+  // The buffers made here, which have room for more to be written.
+  const roomy = new WeakSet();
+  return (path, how) => {
+    if (how === 2) {
+      const failed = host.writeFile(path, new Uint8Array(0));
+      if (failed !== 0) return failed;
+    }
+    const first = host.readFile(path);
+    if (typeof first === "number") return first;
+    return {
+      size: () => {
+        const data = host.readFile(path);
+        return typeof data === "number" ? -data : data.length;
+      },
+      read: (into, at) => {
+        const data = host.readFile(path);
+        if (typeof data === "number") return -data;
+        const piece = data.subarray(at, at + into.length);
+        into.set(piece);
+        return piece.length;
+      },
+      write: (from, at) => {
+        let data = host.readFile(path);
+        if (typeof data === "number") return -data;
+        const end = Math.max(data.length, at + from.length);
+        if (!roomy.has(data.buffer) || end > data.buffer.byteLength) {
+          const room = new Uint8Array(Math.max(end, 2 * data.length));
+          room.set(data);
+          roomy.add(room.buffer);
+          data = room;
+        }
+        const whole = new Uint8Array(data.buffer, 0, end);
+        whole.set(from, at);
+        const failed = host.writeFile(path, whole);
+        return failed === 0 ? from.length : -failed;
+      },
+      close: () => 0,
+    };
+  };
 }
 
 /**

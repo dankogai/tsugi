@@ -98,6 +98,51 @@ export function shellHost(args) {
         return errno(e);
       }
     },
+    open: (path, how) => {
+      try {
+        const file = Deno.openSync(
+          path,
+          how === 2
+            ? { read: true, write: true, create: true, truncate: true }
+            : { read: true, write: how === 1 },
+        );
+        if (file.statSync().isDirectory) {
+          file.close();
+          // 31 is WASI's number for a directory.
+          return 31;
+        }
+        /** @type {(f: () => number) => number} */
+        const tried = (f) => {
+          try {
+            return f();
+          } catch (e) {
+            return -errno(e);
+          }
+        };
+        /** @param {number} at */
+        const seek = (at) => file.seekSync(at, Deno.SeekMode.Start);
+        return {
+          size: () => tried(() => file.statSync().size),
+          read: (into, at) =>
+            tried(() => {
+              seek(at);
+              return file.readSync(into) ?? 0;
+            }),
+          write: (from, at) =>
+            tried(() => {
+              seek(at);
+              return file.writeSync(from);
+            }),
+          close: () =>
+            tried(() => {
+              file.close();
+              return 0;
+            }),
+        };
+      } catch (e) {
+        return errno(e);
+      }
+    },
     makeDirectory: (path) => {
       try {
         Deno.mkdirSync(path);

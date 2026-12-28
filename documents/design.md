@@ -288,6 +288,10 @@ and `print` writes what `toText` of `Textable` returns.
 
 - It is what a compiler, a filter or a test wants, and it needs no notion of
   an open file, a buffer or a position in the language.
+- What is too large to come whole is a [`File`](File.md), read and written in
+  pieces. It has no position either: each piece says where it is, so that two
+  parts of a program that read one file do not move it under each other, and a
+  piece can be asked for again.
 - The one exception is `readLine()`, for a program that answers what it
   is told and so cannot wait for input to end. It still needs none of
   those notions: what it has read ahead is kept in `core`, out of sight,

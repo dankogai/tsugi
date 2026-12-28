@@ -1,0 +1,110 @@
+// An open file, read and written in pieces.
+let show(r:Result<File, FileError>) {
+  match r { .ok(f) => say('opened'), .err(why) => say(why) }
+}
+
+let pieces():Result<(), FileError> {
+  let f = try File::create('pieces.bin')
+  say(f.count, ' ', f.read())
+  // Without a place, after all there is; with one, over what is there.
+  try f.write('hello')
+  try f.write(', world')
+  try f.write('J', at: 0)
+  say(f.count)
+  say(f.read())
+  say(f.read(at: 7))
+  say(f.read(at: 7, count: 3), f.read(3, 4))
+  // Fewer at the end, and none after it.
+  say(f.read(at: 10, count: 100), f.read(at: 12), f.read(at: 100, count: 3))
+  say(f.read(count: 0))
+  // What is skipped is zeros.
+  try f.write('!', at: 15)
+  say(f.read(at: 10))
+  try f.write('')
+  say(f.count)
+  // A copy is the same file.
+  let g = f
+  try g.write('?')
+  say(f.count)
+  try g.close()
+  // To close it again does nothing.
+  try f.close()
+  .ok(())
+}
+
+let again():Result<(), FileError> {
+  let f = try File::open('pieces.bin')
+  say(f.count)
+  say(f.write('x'))
+  try f.close()
+  let g = try File::open('pieces.bin', writing: true)
+  try g.write('B', at: 0)
+  try g.write('end')
+  // Two that are open at once.
+  let h = try File::open('pieces.bin')
+  say(h.read())
+  try g.write('E', at: 17)
+  say(h.read(at: 17))
+  try g.close()
+  say(h.count)
+  try h.close()
+  say(readFile('pieces.bin'))
+  // Made anew, it is empty.
+  try (try File::create('pieces.bin')).close()
+  say(readFile('pieces.bin'))
+  .ok(())
+}
+
+// More than goes through memory at once.
+let large():Result<(), FileError> {
+  let part = array(100000) { Byte($0 % 251) }
+  let f = try File::create('large.bin')
+  try f.write(part)
+  try f.write(part)
+  say(f.count, ' ', try f.read() == part ++ part)
+  say(try f.read(at: 99990, count: 70000) ==
+    part.sliced(99990, 100000) ++ part.sliced(0, 69990))
+  var n = 0
+  for at in (0 ..< f.count).stride(by: 30000) {
+    n += (try f.read(at: at, count: 30000)).count
+  }
+  say(n)
+  try f.write(part, at: 50000)
+  say(try f.read(at: 50000, count: 100000) == part, ' ', f.count)
+  f.close()
+}
+
+// All of it in order, a piece at a time.
+let chunks():Result<(), FileError> {
+  let f = try File::create('chunks.bin')
+  for piece in f.chunks() { say('none of ', piece) }
+  try f.write('hello, world')
+  for piece in f.chunks(size: 5) { say(try piece) }
+  for piece in f.chunks(4) { say(try piece) }
+  say(f.chunks().toArray())
+  // Each walk begins at the start, and one that is left reads no more.
+  let fives = f.chunks(5)
+  for piece in fives { say(piece); break }
+  say(fives.toArray().count)
+  // What is written meanwhile is read too.
+  var more = true
+  for piece in fives {
+    if more { try f.write('!!!'); more = false }
+    print(try piece, '|')
+  }
+  say('')
+  try f.write(array(2_500_000) { Byte($0 % 251) }, at: 0)
+  for piece in f.chunks() { say((try piece).count) }
+  f.close()
+}
+
+let main() {
+  say(pieces())
+  say(again())
+  say(large())
+  say(chunks())
+  show(File::open('no such file'))
+  show(File::open('no such file', writing: true))
+  show(File::open('.'))
+  show(File::create('forbidden/file'))
+}

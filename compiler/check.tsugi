@@ -1195,6 +1195,16 @@ export let intrinsics:[Bytes:Intrinsic] = [
   'close': Intrinsic { params: [.intTy], ret: .intTy },
   'create': Intrinsic { params: [ast.bytesType], ret: .intTy },
   'makeDir': Intrinsic { params: [ast.bytesType], ret: .intTy },
+  'openFile': Intrinsic { params: [ast.bytesType, .intTy], ret: .intTy },
+  'fileSize': Intrinsic { params: [.intTy], ret: .intTy },
+  'readAt': Intrinsic {
+    params: [.intTy, .intTy, .intTy],
+    ret: ast.bytesType,
+  },
+  'writeAt': Intrinsic {
+    params: [.intTy, .intTy, ast.bytesType],
+    ret: .intTy,
+  },
   'writeFd': Intrinsic { params: [.intTy, ast.bytesType], ret: .intTy },
   'argCount': Intrinsic { params: [], ret: .intTy },
   'arg': Intrinsic { params: [.intTy], ret: ast.bytesType },

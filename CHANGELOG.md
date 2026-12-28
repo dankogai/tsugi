@@ -5,6 +5,20 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- `File`, an open file that is read and written in pieces, so that it may be
+  larger than what fits in memory: `File::open(path)`, `File::open(path,
+  writing: true)`, `File::create(path)`, `f.count`, `f.read(at: i, count: n)`,
+  `f.write(data)`, `f.write(data, at: i)` and `f.close()`. `for page in
+  f.chunks(size: n) { ... }` goes through all of it, `n` bytes at a time. See
+  [File.md](documents/File.md). `readFile` and `writeFile` stay as they are. A
+  program with a type `File` of its own keeps it.
+- A host of `host/tsugi.js` may have an `open`, which opens a file for that.
+  Those of Deno, Node and Bun do; one without it works as before.
+
 ## 0.7.7, 2026-12-29
 
 ### Added

@@ -185,7 +185,8 @@ let main() {
 ## Files
 
 `readFile(path)` is a `Result<Bytes, FileError>` and `writeFile(path, data)`
-a `Result<(), FileError>`.
+a `Result<(), FileError>`. So is what opens, reads and writes a
+[`File`](File.md) in pieces.
 
 ```ts
 union FileError { .notFound, .denied, .isDirectory, .noSpace, .other(I64) }

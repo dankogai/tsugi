@@ -3176,3 +3176,19 @@ option, for what does not fit in that. It is in [TODO.md](TODO.md).
 
 "Release 0.7.7", said Dan. A default sees what comes before it, functions in a
 body see each other, and `find` and `includes` are every sequence's.
+
+"Start on File", said Dan, of the first step of that plan. A `File` is opened,
+and each piece of it is asked for by its place, `f.read(at: 32768, count: 2048)`.
+It has no position that moves along, so two parts of a program can read one file
+and not disturb each other. Its size is an `I64`, as every count in tsugi is, and
+so 4 GiB is a place like any other. The hosts in JavaScript had held every file
+whole, and now open it. The test is a file of 5 GiB with nothing in it but at
+three places, which wasmtime, Deno, Node and Bun each write and read, and which
+takes next to no room.
+
+Did it have something like `.chunk(size:)`, asked Dan, to read it chunk by chunk
+in a `for`? It had not, and a file that is read in order is what most programs
+want. "Add chunks", said Dan. The name is a plural, since `chunk` would be a
+command, and commands change what they are called on. Each chunk is a `Result`,
+for a disk may fail halfway through a file, and an end that is not the end should
+not look like one.

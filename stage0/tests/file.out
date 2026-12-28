@@ -1,0 +1,42 @@
+0 ok('')
+12
+ok('Jello, world')
+ok('world')
+ok('wor')ok('lo, ')
+ok('ld')ok('')ok('')
+ok('')
+ok('ld\0\0\0!')
+16
+17
+ok(())
+17
+err(permission denied)
+ok('Bello, world\0\0\0!?end')
+ok('End')
+20
+ok('Bello, world\0\0\0!?End')
+ok('')
+ok(())
+200000 true
+true
+200000
+true 200000
+ok(())
+hello
+, wor
+ld
+hell
+o, w
+orld
+[ok('hello, world')]
+ok('hello')
+3
+hello|, wor|ld!!!|
+1048576
+1048576
+402848
+ok(())
+no such file or directory
+no such file or directory
+is a directory
+permission denied

@@ -11740,6 +11740,16 @@ export let intrinsics:[Bytes:Intrinsic] = [
   \'close\': Intrinsic { params: [.intTy], ret: .intTy },
   \'create\': Intrinsic { params: [ast.bytesType], ret: .intTy },
   \'makeDir\': Intrinsic { params: [ast.bytesType], ret: .intTy },
+  \'openFile\': Intrinsic { params: [ast.bytesType, .intTy], ret: .intTy },
+  \'fileSize\': Intrinsic { params: [.intTy], ret: .intTy },
+  \'readAt\': Intrinsic {
+    params: [.intTy, .intTy, .intTy],
+    ret: ast.bytesType,
+  },
+  \'writeAt\': Intrinsic {
+    params: [.intTy, .intTy, ast.bytesType],
+    ret: .intTy,
+  },
   \'writeFd\': Intrinsic { params: [.intTy, ast.bytesType], ret: .intTy },
   \'argCount\': Intrinsic { params: [], ret: .intTy },
   \'arg\': Intrinsic { params: [.intTy], ret: ast.bytesType },
@@ -30653,6 +30663,16 @@ export extend Machine {
     if d == \'%close\' { return .int(close(intOf(a))) }
     if d == \'%create\' { return .int(create(bytesOf(a))) }
     if d == \'%makeDir\' { return .int(makeDir(bytesOf(a))) }
+    if d == \'%openFile\' {
+      return .int(openFile(bytesOf(a), intOf(given[1])))
+    }
+    if d == \'%fileSize\' { return .int(fileSize(intOf(a))) }
+    if d == \'%readAt\' {
+      return .bytes(readAt(intOf(a), intOf(given[1]), intOf(given[2])))
+    }
+    if d == \'%writeAt\' {
+      return .int(writeAt(intOf(a), intOf(given[1]), bytesOf(given[2])))
+    }
     if d == \'%writeFd\' { return .int(writeFd(intOf(a), bytesOf(given[1]))) }
     if d == \'%argCount\' { return .int(argCount()) }
     if d == \'%arg\' { return .bytes(arg(intOf(a))) }

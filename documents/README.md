@@ -33,6 +33,7 @@ Each standard type has a page of its own:
 | [Link.md](Link.md)                   | `T^`, `x^` and `r^`                          |
 | [Any.md](Any.md)                     | `Any` and `a as T`, and what to use instead  |
 | [Result.md](Result.md)               | `Result<T, E>`                               |
+| [File.md](File.md)                   | `File`, an open file, read in pieces         |
 | [Promise.md](Promise.md)             | `Promise<T>`, `async`, `await` and `fetch`   |
 | [JSON.md](JSON.md)                   | `JSON`: read, reached into and written       |
 | [SION.md](SION.md)                   | `SION`, which holds more than JSON           |

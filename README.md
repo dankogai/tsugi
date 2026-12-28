@@ -111,7 +111,7 @@ The [documents](documents/) folder has the full story:
   [RegExp](documents/RegExp.md),
   [Sequence](documents/Sequence.md),
   [Optional](documents/Optional.md), [Link](documents/Link.md),
-  [Result](documents/Result.md),
+  [Result](documents/Result.md), [File](documents/File.md),
   [Promise](documents/Promise.md),
   [JSON](documents/JSON.md), [SION](documents/SION.md),
   [Date](documents/Date.md), [Duration](documents/Duration.md),

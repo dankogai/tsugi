@@ -195,6 +195,9 @@ const wasi = {
     new DataView(exports.memory.buffer).setUint32(read, 0, true);
     return 0;
   },
+  fd_pread: () => 8,
+  fd_pwrite: () => 8,
+  fd_filestat_get: () => 8,
   fd_close: () => 8,
   fd_fdstat_get: (fd, into) => {
     if (fd < 0 || fd > 2) return 8;

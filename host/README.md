@@ -110,7 +110,9 @@ const status = run(wasm, memoryHost({
 - A `Host` is what a program sees of the world: `write` and `error` take
   what it prints, `args` is its command line, `stdin` fills a buffer,
   and `readFile`, `writeFile` and `makeDirectory` are its files and
-  directories. `env`, `terminal` and `about`, if it has them, are its
+  directories. `open`, if it has one, opens a file to be read and written in
+  pieces, for [`File`](../documents/File.md); without it, the whole file is
+  asked for at each piece. `env`, `terminal` and `about`, if it has them, are its
   environment, which of its standard streams are terminals, and what
   [`Sys`](../documents/Sys.md) says of where it runs. `memoryHost` makes
   one that is all in memory; `shellHost` of `deno.js` and of `node.js` is

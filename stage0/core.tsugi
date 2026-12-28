@@ -7318,6 +7318,106 @@ let makeDirectory(path:Bytes):Result<(), FileError> {
   .err(fileError(again))
 }
 
+// An open file, which is read and written in pieces, so that it may be larger
+// than what fits in memory. Its copies are the one file. `_fd` links to the
+// host's number for it, which is -1 once it is closed.
+struct File { ._fd:I64^, ._writes:Bool }
+
+extend File {
+  // Opens the file at `path` to be read, and to be written too if it is said.
+  let ::open(path:Bytes, writing:Bool = false):Result<File, FileError> {
+    fileOpened(path, if writing { 1 } else { 0 })
+  }
+
+  // Makes an empty file at `path`, in place of what was there, to be written
+  // and read.
+  let ::create(path:Bytes):Result<File, FileError> { fileOpened(path, 2) }
+
+  // The host's number for it, if it is still open.
+  let ._open():I64 {
+    if ._fd^ < 0 { trap('the file is closed') }
+    ._fd^
+  }
+
+  // How many bytes it has now.
+  get .count:I64 {
+    let n = fileSize(._open())
+    if n < 0 { trap('the file does not say its size') }
+    n
+  }
+
+  // The `count` bytes from the place `at`, or those that there are.
+  let .read(at:I64 = 0, count:I64 = Int64::max):Result<Bytes, FileError> {
+    let fd = ._open()
+    if at < 0 || count < 0 { trap('slice out of range') }
+    let size = fileSize(fd)
+    if size < 0 { return .err(fileError(-size)) }
+    let n = if at >= size { 0 } else { min(count, size - at) }
+    // As large as an array may be in every engine.
+    if n > 1073740800 { trap('cannot make an array of that size') }
+    let data = readAt(fd, at, n)
+    let failed = readError()
+    if failed != 0 { return .err(fileError(failed)) }
+    .ok(data)
+  }
+
+  // Its bytes from first to last, `size` at a time and what is left at the
+  // end, each piece read when it is asked for. One that cannot be read is the
+  // last.
+  let .chunks(size:I64 = 1048576):Lazy<Result<Bytes, FileError>> {
+    if size <= 0 { trap('a chunk has at least one byte') }
+    let f = self
+    Lazy({
+      var at = 0
+      var over = false
+      Iterator({
+        if over { return nil }
+        let piece = f.read(at: at, count: size)
+        match piece {
+          .ok(data) => {
+            at += data.count
+            if data.count == 0 { over = true }
+          }
+          .err(_) => { over = true; return .some(piece) }
+        }
+        if over { nil } else { .some(piece) }
+      })
+    })
+  }
+
+  // Writes `data` from the place `at` on, over what is there, or else after
+  // all there is.
+  let .write(data:Bytes, at:I64? = nil):Result<(), FileError> {
+    let fd = ._open()
+    if !._writes { return .err(.denied) }
+    let from = at ?? fileSize(fd)
+    if from < 0 {
+      if at != nil { trap('slice out of range') }
+      return .err(fileError(-from))
+    }
+    let failed = writeAt(fd, from, data)
+    if failed != 0 { return .err(fileError(failed)) }
+    .ok(())
+  }
+
+  // Lets go of it: it is not read or written any more. To close it again
+  // does nothing.
+  let .close():Result<(), FileError> {
+    if ._fd^ < 0 { return .ok(()) }
+    let failed = close(._fd^)
+    ._fd^ = -1
+    if failed != 0 { return .err(fileError(failed)) }
+    .ok(())
+  }
+}
+
+// The file at `path`, opened as the runtime's `openFile` says of `how`.
+let fileOpened(path:Bytes, how:I64):Result<File, FileError> {
+  let fd = openFile(path, how)
+  if fd < 0 { return .err(fileError(-fd)) }
+  .ok(File { _fd: fd^, _writes: how > 0 })
+}
+
 // The texts of two values, one after the other. `say(a, b, c)` is
 // `say(_texts(_texts(a, b), c))`, and so it is with `print`, `warn` and
 // `eprint`: the compilers write that, and each value is `Textable`.

@@ -247,7 +247,7 @@ extend World {
     for g in program.globals {
       if g.name == result {
         if let v = s^.machine.globals[result] {
-          value = exported(s, v, ast.sure(g.ty))
+          value = exported(s, v^, ast.sure(g.ty))
         }
       }
     }

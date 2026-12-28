@@ -99,6 +99,9 @@ type Work = {
   // lambda captures it, `lends`, that has it in a box: see `boxOfSelf`.
   self?: string;
   lends?: boolean;
+  // In a lambda the local that is `self` of the function it is in, if it is
+  // in the box of that.
+  outer?: string;
   // Whether the code is the program's rather than core's or the eval
   // library's, so that a line of it is one to show.
   mine: boolean;
@@ -1014,6 +1017,11 @@ export function emit(program: Program, info: Info): string {
   // `$T.unique`, a `T` that nothing else holds: the one given, or a copy
   // of it if it is held twice or lent; `$T.lend`, the `T` given, or a copy
   // of it if it is being changed.
+  //
+  // For a `T` that a call was given by a parameter declared `var`: `$T.leave`
+  // flags it, even if it is being changed, as a closure is left with it;
+  // `$T.part` is then what the closure is to have, a copy if it is being
+  // changed; and `$T.keep` takes the flag off again if it is.
   function cowHelper(t: Type, op: string): string {
     t = opened(t);
     const h = heapType(t);
@@ -1046,6 +1054,29 @@ export function emit(program: Program, info: Info): string {
         "(if (result " + ref + ") (i32.and " + flagOf +
           " (i32.const 65534)) (then (call " + cowHelper(t, "copy") + " " +
           a + ")) (else " + a + ")))",
+      );
+    } else if (op === "leave") {
+      lines.push(
+        head,
+        "(struct.set " + h + " " + flag + " " + a + " (i32.or " + flagOf +
+          " (i32.const 1)))",
+        a + ")",
+      );
+    } else if (op === "part") {
+      lines.push(
+        head,
+        "(if (result " + ref + ") (i32.and (i32.and " + flagOf +
+          " (i32.const 1)) (i32.ne (i32.and " + flagOf +
+          " (i32.const 65534)) (i32.const 0))) (then (call " +
+          cowHelper(t, "copy") + " " + a + ")) (else " + a + ")))",
+      );
+    } else if (op === "keep") {
+      lines.push(
+        head,
+        "(if (i32.and " + flagOf + " (i32.const 65534)) (then (struct.set " +
+          h + " " + flag + " " + a + " (i32.and " + flagOf +
+          " (i32.const -2)))))",
+        a + ")",
       );
     } else if (op === "unique") {
       lines.push(
@@ -1517,6 +1548,12 @@ export function emit(program: Program, info: Info): string {
     // by the Array's key and the index's: `a[k].f = v` changes them
     // without asking.
     const ownElems = new Set<string>();
+    // The locals that keep what holds the place a call is to change, as
+    // `holder` has found them.
+    let watched: [string, Type][] = [];
+    // The places given to parameters declared `var` by the call that is
+    // being made, each changed where it is until the call returns.
+    const apart: Expr[] = [];
     // The loop a `break` or `continue` means: the innermost, or the one named.
     const loop = (name?: string) =>
       name === undefined
@@ -1701,8 +1738,8 @@ export function emit(program: Program, info: Info): string {
     const boxOfSelf = "$" + lent + "%box";
     // What the function does as it ends, for the lambdas that may be left:
     // see keeps.ts. The box of `self` gets a copy, and what a parameter
-    // declared `var` holds is flagged, unless it is just being changed, as it
-    // may be put back in a field as well.
+    // declared `var` holds is flagged, as it may be put back in a field as
+    // well: `body` of the caller does the rest.
     let parts: string | undefined;
     function parting(): string {
       if (parts !== undefined) return parts;
@@ -1716,7 +1753,7 @@ export function emit(program: Program, info: Info): string {
       }
       for (const p of w.params) {
         if (!p.inout || !cow(p.ty) || !keeps.leaves(w.body, p.local)) continue;
-        parts += " (drop (call " + cowHelper(p.ty, "share") +
+        parts += " (drop (call " + cowHelper(p.ty, "leave") +
           " (struct.get " + boxType(p.ty) + " 0 (local.get $" + p.local +
           "))))";
       }
@@ -1940,6 +1977,21 @@ export function emit(program: Program, info: Info): string {
         ") (i32.const " + by + ")))";
     }
 
+    // The value at the place `e`, about to be changed by a call, as `mutable`
+    // gives it, and what marks each value that holds it, on the way to it,
+    // before the call and after. While that is marked, what is to hold it
+    // too is given a copy, with one of the place in it.
+    function watching(e: Expr): [string, string, string] {
+      const outer = watched;
+      watched = [];
+      const code = mutable(e, true);
+      const by = (op: "add" | "sub") =>
+        watched.map(([name, t]) => mark(name, t, op, 2)).join("");
+      const marks: [string, string, string] = [code, by("add"), by("sub")];
+      watched = outer;
+      return marks;
+    }
+
     // The value of `e`, kept in a local and marked with `by` while the call
     // it is given to is under way: what comes before the call, and after.
     function during(code: string, t: Type, by: number): [string, string] {
@@ -1951,18 +2003,40 @@ export function emit(program: Program, info: Info): string {
       ];
     }
 
+    // The way from the variable that the place `e` begins at: the names of
+    // the fields, and `[]` for an element.
+    function steps(e: Expr): string[] {
+      if (e.k === "field" && !e.follow && e.global === undefined) {
+        return [...steps(e.e), e.name];
+      }
+      return e.k === "index" ? [...steps(e.e), "[]"] : [];
+    }
+
     // Whether the place `part` may be a part of the place `e`, and not all
     // of it, where both begin at the same variable.
     function within(part: Expr, e: Expr): boolean {
-      const steps = (x: Expr): string[] =>
-        x.k === "field" && !x.follow && x.global === undefined
-          ? [...steps(x.e), x.name]
-          : x.k === "index"
-          ? [...steps(x.e), "[]"]
-          : [];
       const [inner, outer] = [steps(part), steps(e)];
       return inner.length > outer.length &&
         outer.every((s, i) => s === inner[i]);
+    }
+
+    // What the place `e` begins at: a local, a top-level variable by `@` and
+    // its name, or `^` for what a link links to.
+    function rootKey(e: Expr): string | undefined {
+      const r = root(e);
+      if (r.k === "caret") return "^";
+      if (r.k !== "var" && r.k !== "field") return undefined;
+      if (r.global !== undefined) return "@" + r.global;
+      return r.k === "var" ? r.local : "^";
+    }
+
+    // Whether one of the places `a` and `b` may be a part of the other, or the
+    // same. What two links link to may be the same.
+    function overlap(a: Expr, b: Expr): boolean {
+      const [p, q] = [rootKey(a), rootKey(b)];
+      if (p === undefined || p !== q) return false;
+      const [way, other] = [steps(a), steps(b)];
+      return way.every((s, i) => i >= other.length || s === other[i]);
     }
 
     // Argument `i` of `args`, given to a parameter of `direct` that is a
@@ -1996,6 +2070,7 @@ export function emit(program: Program, info: Info): string {
         const calm = reachable(e) ? after.every((x) => quiet(x)) : still;
         return calm ? [value(e), ""] : self ? [owned(e), ""] : lent();
       }
+      if (apart.some((p) => overlap(p, e))) return lent();
       if (changes) {
         const [mine, other] = [root(e), root(args[0])];
         const same = mine.k === "var" && other.k === "var" &&
@@ -2010,8 +2085,7 @@ export function emit(program: Program, info: Info): string {
       if (still && (!reachable(e) || mapReader(direct, t))) {
         return [value(e), ""];
       }
-      if (self) return [owned(e), ""];
-      return during(value(e), t, 65536);
+      return self ? [owned(e), ""] : lent();
     }
 
     // Whether `direct` is one of core's that read a map, given the map
@@ -2338,7 +2412,8 @@ export function emit(program: Program, info: Info): string {
       }
     }
 
-    function mutable(e: Expr): string {
+    // With `watch`, what holds it is kept for `watching`.
+    function mutable(e: Expr, watch = false): string {
       const t = typeOf(e);
       if (!cow(t)) return expr(e);
       const ref = "(ref " + heapType(t) + ")";
@@ -2377,6 +2452,7 @@ export function emit(program: Program, info: Info): string {
             e,
             unique,
             (c, read) => "(block (result " + ref + ") " + c + " " + read + ")",
+            watch,
           );
         }
         const ct = typeOf(e.e);
@@ -2385,7 +2461,8 @@ export function emit(program: Program, info: Info): string {
         const at = fieldIndex(ct, e.name);
         const read = "(struct.get " + h + " " + at + " " + get(c, ct) + ")";
         return "(block (result " + ref + ") (local.set " + c + " " +
-          mutable(e.e) + ") (struct.set " + h + " " + at + " " + get(c, ct) +
+          holder(e.e, watch) + ") (struct.set " + h + " " + at + " " +
+          get(c, ct) +
           " " + unique(read) + ") " + read + ")";
       }
       if (e.k === "index" && typeOf(e.e).k === "array") {
@@ -2393,12 +2470,28 @@ export function emit(program: Program, info: Info): string {
         const o = ownOf(e.e);
         const k = o === undefined ? undefined : steadyIndex(e.i, new Set());
         const mine = k !== undefined && ownElems.has(o!.key + "[" + k + "]");
-        const c = mutable(e.e);
+        const c = holder(e.e, watch);
         const i = expr(e.i);
         if (mine) return element(ct, c, i, e.pos);
         return uniqueAtHere(ct, c, i, e.pos);
       }
       return unique(expr(e));
+    }
+
+    // What `mutable` gives of `e`, which holds a place. With `watch` a local
+    // keeps it, but for `self`, which is marked as it is.
+    function holder(e: Expr, watch: boolean): string {
+      const code = mutable(e, watch);
+      const t = typeOf(e);
+      if (!watch || !cow(t) || isSelf(e)) return code;
+      const name = temp(t);
+      watched.push([name, t]);
+      return "(ref.as_non_null (local.tee " + name + " " + code + "))";
+    }
+
+    // Whether `e` is `self` of a function that changes it.
+    function isSelf(e: Expr): boolean {
+      return e.k === "var" && e.local !== undefined && e.local === w.self;
     }
 
     // The element at `i` of `from`, an array `t`, read where it
@@ -2456,6 +2549,7 @@ export function emit(program: Program, info: Info): string {
       e: Expr & { k: "field" },
       by: (old: string) => string,
       done: (code: string, read: string) => string,
+      watch = false,
     ): string {
       const t = typeOf(e);
       const of = e.e;
@@ -2470,11 +2564,18 @@ export function emit(program: Program, info: Info): string {
         const all = "(struct.get " + path + ")";
         const read = "(call " + helper(values, "get") + " " + all +
           " (local.get " + i + ")" + at(e.namePos) + ")";
+        let kept = "";
+        if (watch) {
+          const name = temp(values);
+          watched.push([name, values]);
+          kept = " (local.set " + name + " " + all + ")";
+        }
         return done(
-          "(local.set " + m + " " + mutable(of.e) + ") (local.set " + i + " " +
-            entry(mt, get(m, mt), of.i, e.namePos) + ") (struct.set " + path +
-            " (call " + cowHelper(values, "unique") + " " + all +
-            ")) (call " + helper(values, "set") + " " + all + " (local.get " +
+          "(local.set " + m + " " + holder(of.e, watch) + ") (local.set " + i +
+            " " + entry(mt, get(m, mt), of.i, e.namePos) + ") (struct.set " +
+            path + " (call " + cowHelper(values, "unique") + " " + all + "))" +
+            kept + " (call " + helper(values, "set") + " " + all +
+            " (local.get " +
             i + ") " + by(read) + at(e.namePos) + ")",
           read,
         );
@@ -2488,8 +2589,8 @@ export function emit(program: Program, info: Info): string {
         ")";
       if (cow(t)) {
         return done(
-          "(local.set " + o + " " + mutable(of) + ") (struct.set " + some +
-            " 1 " + sure + " " + by(read) + ")",
+          "(local.set " + o + " " + holder(of, watch) + ") (struct.set " +
+            some + " 1 " + sure + " " + by(read) + ")",
           read,
         );
       }
@@ -2929,9 +3030,18 @@ export function emit(program: Program, info: Info): string {
             let code: [string, string];
             if (i === 0 && changes) {
               const t = typeOf(a);
-              code = cow(t) && e.direct![0] !== "%"
-                ? during(mutable(a), t, 2)
-                : [mutable(a), ""];
+              if (cow(t) && e.direct![0] !== "%") {
+                const watch = reachable(a) || isSelf(root(a)) ||
+                  e.args.some((x, i) => i > 0 && cow(typeOf(x)));
+                const [mine, before, then] = watch
+                  ? watching(a)
+                  : [mutable(a), "", ""];
+                code = during(mine, t, 2);
+                code[0] += before;
+                code[1] += then;
+              } else {
+                code = [mutable(a), ""];
+              }
             } else if (i === 1 && e.direct === "%push") {
               code = [owned(a), ""];
             } else {
@@ -3009,6 +3119,7 @@ export function emit(program: Program, info: Info): string {
             closure: { fnType, struct, captures, self: e.nameLocal },
             boxed: lent === undefined ? w.boxed : new Set([...w.boxed, lent]),
             self: lent === undefined ? w.self : undefined,
+            outer: lent ?? w.outer,
             mine: w.mine,
           });
           return "(struct.new " + struct + " " + alloc + ")";
@@ -3319,94 +3430,111 @@ export function emit(program: Program, info: Info): string {
           const target = e.target;
           const more = appended(target, e.value);
           if (more !== undefined) return more;
+          if (!e.moved) return store(target, e.value, owned(e.value));
           // A value put back after a call that was given it, `moved`, is
-          // held only here again.
-          const stored = e.moved ? value(e.value) : owned(e.value);
-          if (target.k === "field" && target.name === "%some") {
-            const t = typeOf(e.value);
-            const was = temp(t);
-            // What was there is read first: there has to be something.
-            const put = (code: string) =>
-              change(
-                target,
-                (old) =>
-                  "(block (result " + valType(t) + ") (local.set " + was + " " +
-                  old + ") " + code + ")",
-              );
-            if (!early(target, [e.value])) return put(stored);
-            const v = temp(t);
-            return "(block (local.set " + v + " " + stored + ") " +
-              put(get(v, t)) + ")";
-          }
-          if (target.k === "index") {
-            const t = typeOf(target.e);
-            if (t.k === "adt") {
-              throw new Error("the checker replaces `m[k] = v`");
-            }
-            if (early(target.e, [e.value])) {
-              const i = temp({ k: "int" });
-              const v = temp(typeOf(e.value));
-              return "(block (local.set " + i + " " + expr(target.i) +
-                ") (local.set " + v + " " + stored + ") " +
-                putElement(
-                  t,
-                  mutable(target.e),
-                  "(local.get " + i + ")",
-                  get(v, typeOf(e.value)),
-                  target.pos,
-                ) + ")";
-            }
-            return putElement(
-              t,
-              mutable(target.e),
-              expr(target.i),
-              stored,
-              target.pos,
-            );
-          }
-          if (
-            (target.k === "var" || target.k === "field") &&
-            target.global !== undefined
-          ) {
-            const g = target.global;
-            return "(global.set $" + g + " " + stored + ")";
-          }
-          if (target.k === "field") {
-            const t = typeOf(target.e);
-            const set = "(struct.set " + heapType(t) + " " +
-              fieldIndex(t, target.name) + " ";
-            if (early(target.e, [e.value])) {
-              const v = temp(typeOf(e.value));
-              return "(block (local.set " + v + " " + stored + ") " + set +
-                mutable(target.e) + " " + get(v, typeOf(e.value)) + "))";
-            }
-            return set + mutable(target.e) + " " + stored + ")";
-          }
-          if (target.k !== "var") throw new Error("bad assignment target");
-          if (target.local === w.self) {
-            // `self` stays the value the caller has, and is given what
-            // the copy a call changed holds.
-            const t = typeOf(e.value);
-            if (!cow(t)) return "";
-            const h = heapType(t);
-            const v = temp(t);
-            const n = t.k === "array" ? 2 : recordFields(t).length;
-            let code = "(local.set " + v + " " + value(e.value) + ")";
-            for (let i = 0; i < n; i++) {
-              code += " (struct.set " + h + " " + i + " " +
-                readLocal(target.local!, t) + " (struct.get " + h + " " + i +
-                " " + get(v, t) + "))";
-            }
-            return "(block " + code + ")";
-          }
-          if (w.boxed.has(target.local!)) {
-            return "(struct.set " + boxType(typeOf(e.value)) +
-              " 0 (local.get $" +
-              target.local! + ") " + stored + ")";
-          }
-          return "(local.set $" + target.local! + " " + stored + ")";
+          // there already if the call changed it where it was. Else it is
+          // held only here again, unless something is changing it.
+          const t = typeOf(e.value);
+          if (!cow(t)) return store(target, e.value, value(e.value));
+          const now = expr({ ...target, ty: e.value.ty } as Expr);
+          const there = "(ref.eq " + value(e.value) + " " + now + ")";
+          const back = "(call " + cowHelper(t, "lend") + " " +
+            value(e.value) + ")";
+          return "(if " + there + " (then) (else " +
+            store(target, e.value, back) + "))";
         }
       }
+    }
+
+    // Puts `stored`, the code of `given`, in the place `target`.
+    function store(target: Expr, given: Expr, stored: string): string {
+      if (target.k === "field" && target.name === "%some") {
+        const t = typeOf(given);
+        const was = temp(t);
+        // What was there is read first: there has to be something.
+        const put = (code: string) =>
+          change(
+            target,
+            (old) =>
+              "(block (result " + valType(t) + ") (local.set " + was + " " +
+              old + ") " + code + ")",
+          );
+        if (!early(target, [given])) return put(stored);
+        const v = temp(t);
+        return "(block (local.set " + v + " " + stored + ") " +
+          put(get(v, t)) + ")";
+      }
+      if (target.k === "index") {
+        const t = typeOf(target.e);
+        if (t.k === "adt") {
+          throw new Error("the checker replaces `m[k] = v`");
+        }
+        if (early(target.e, [given])) {
+          const i = temp({ k: "int" });
+          const v = temp(typeOf(given));
+          return "(block (local.set " + i + " " + expr(target.i) +
+            ") (local.set " + v + " " + stored + ") " +
+            putElement(
+              t,
+              mutable(target.e),
+              "(local.get " + i + ")",
+              get(v, typeOf(given)),
+              target.pos,
+            ) + ")";
+        }
+        return putElement(
+          t,
+          mutable(target.e),
+          expr(target.i),
+          stored,
+          target.pos,
+        );
+      }
+      if (
+        (target.k === "var" || target.k === "field") &&
+        target.global !== undefined
+      ) {
+        const g = target.global;
+        return "(global.set $" + g + " " + stored + ")";
+      }
+      if (target.k === "field") {
+        const t = typeOf(target.e);
+        const set = "(struct.set " + heapType(t) + " " +
+          fieldIndex(t, target.name) + " ";
+        if (early(target.e, [given])) {
+          const v = temp(typeOf(given));
+          return "(block (local.set " + v + " " + stored + ") " + set +
+            mutable(target.e) + " " + get(v, typeOf(given)) + "))";
+        }
+        return set + mutable(target.e) + " " + stored + ")";
+      }
+      if (target.k !== "var") throw new Error("bad assignment target");
+      if (target.local === (w.self ?? w.outer)) {
+        // `self` stays the value the caller has, and is given what
+        // the copy a call changed holds.
+        const t = typeOf(given);
+        if (!cow(t)) return "";
+        const h = heapType(t);
+        const v = temp(t);
+        const own = temp(t);
+        const n = t.k === "array" ? 2 : recordFields(t).length;
+        let code = "(local.set " + v + " (call " + cowHelper(t, "unique") +
+          " " + value(given) + ")) (local.set " + own + " " +
+          mutable({ ...target, ty: given.ty } as Expr) +
+          ")";
+        for (let i = 0; i < n; i++) {
+          code += " (struct.set " + h + " " + i + " " +
+            get(own, t) + " (struct.get " + h + " " + i +
+            " " + get(v, t) + "))";
+        }
+        return "(block " + code + ")";
+      }
+      if (w.boxed.has(target.local!)) {
+        return "(struct.set " + boxType(typeOf(given)) +
+          " 0 (local.get $" +
+          target.local! + ") " + stored + ")";
+      }
+      return "(local.set $" + target.local! + " " + stored + ")";
     }
 
     // The two that `e` joins with `++`, if it joins two arrays or Texts.
@@ -3504,20 +3632,15 @@ export function emit(program: Program, info: Info): string {
       if (g !== undefined) {
         put = "(global.set $" + g + " " + joined + ")";
       } else if (place.k !== "var") {
-        put = "(local.set " + x + " " + joined + ") " + expr({
-          k: "assign",
+        const kept: Expr = {
+          k: "var",
           pos: value.pos,
-          target: place,
-          value: {
-            k: "var",
-            pos: value.pos,
-            name: "",
-            local: x.slice(1),
-            ty: t,
-          },
-          moved: true,
-          ty: { k: "unit" },
-        });
+          name: "",
+          local: x.slice(1),
+          ty: t,
+        };
+        put = "(local.set " + x + " " + joined + ") " +
+          store(place, kept, expr(kept));
       } else {
         put = w.boxed.has(place.local!)
           ? "(struct.set " + boxType(t) + " 0 (local.get $" + place.local! +
@@ -3544,6 +3667,11 @@ export function emit(program: Program, info: Info): string {
       // The element whose field the statement before changed, which
       // `a[k].f = v` here, of the same, changes without asking again.
       let changed: string | undefined;
+      // What is to follow a call that is given places, and the variables
+      // that hold them, which a closure may be left with.
+      let after = "";
+      const left: { local: string; ty: Type }[] = [];
+      const places = apart.length;
       for (const s of e.stmts) {
         const now = s.k === "expr" ? fieldOfElement(s.e) : undefined;
         const again = now !== undefined && now === changed &&
@@ -3558,7 +3686,18 @@ export function emit(program: Program, info: Info): string {
         } else if (s.k === "let") {
           // A copy given to a parameter declared `var`, `unique`, is the
           // value of its place made its own, as that is put back after.
-          const init = s.unique ? mutable(s.init) : owned(s.init);
+          let init: string;
+          if (s.unique && cow(typeOf(s.init))) {
+            const [mine, before, then] = watching(s.init);
+            init = mine + before;
+            after += then;
+            apart.push(s.init);
+            if (keeps.leaves(e, s.local!)) {
+              left.push({ local: s.local!, ty: typeOf(s.init) });
+            }
+          } else {
+            init = s.unique ? mutable(s.init) : owned(s.init);
+          }
           out.push(bindLocal(s.local!, typeOf(s.init), init));
         } else if (typeOf(s.e).k === "unit") {
           out.push(expr(s.e));
@@ -3567,6 +3706,25 @@ export function emit(program: Program, info: Info): string {
         }
         if (again) ownElems.delete(now!);
       }
+      apart.length = places;
+      if (after !== "") out.push(after.slice(1));
+      const own = left.map(({ local, ty }) => {
+        const v = temp(ty);
+        out.push("(local.set " + v + " " + readLocal(local, ty) + ")");
+        return v;
+      });
+      left.forEach(({ local, ty }, i) =>
+        out.push(
+          "(struct.set " + boxType(ty) + " 0 (local.get $" + local +
+            ") (call " + cowHelper(ty, "part") + " " + get(own[i], ty) + "))",
+        )
+      );
+      left.forEach(({ ty }, i) =>
+        out.push(
+          "(drop (call " + cowHelper(ty, "keep") + " " +
+            get(own[i], ty) + "))",
+        )
+      );
       if (e.tail !== undefined) out.push(last(e.tail));
       return out.join(" ");
     }

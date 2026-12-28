@@ -29,7 +29,7 @@ use keeps
 //
 // A box is the `var` that a link to it, a lambda that captures it and a
 // parameter declared `var` that is given it share. A link is its box.
-export union Held { .code(Fn), .box(Value^), .list(List^) }
+export union Held { .code(Fn), .box(Value^), .list(List^), .part(Part^) }
 
 // A function as a value: a top-level function at its type arguments, or a
 // lambda with what it has captured. `named` is the local by which a lambda
@@ -65,6 +65,114 @@ export struct List {
 let boxOf(v:Value):Value {
   var held = v
   .function(.box(held^))
+}
+
+// A new `var` that holds `v`.
+let cellWith(v:Value):Value^ {
+  var held = v
+  held^
+}
+
+// What a call under way changes where it is: `self` of a function declared
+// `var`, or a parameter declared `var` that was given an element or a field.
+// It is the variable at `root` or, by the way `ways` from there, a part of it,
+// so that what the call does to it and what anything else does to the
+// variable meanwhile are seen by both. `own` once it is no part of that any
+// more, but a value of the call's own; `left` if that is only for a closure
+// that was left with it, and what the call did is in the variable.
+export struct Part {
+  .root:Root,
+  .ways:[Way] = [],
+  .own:Bool = false,
+  .left:Bool = false,
+}
+
+extend Part {
+  // Leaves the variable, with the value `v`.
+  var .leave(v:Value) {
+    .root = .box(cellWith(v))
+    .ways = []
+    .own = true
+  }
+
+  let .value():Value {
+    var v = rootValue(.root)
+    for w in .ways {
+      v = match w {
+        .element(n) => ast.sure(indexed(v, intValue(n))),
+        .slot(n) => fieldsOf(v)[n],
+        _ => bad('a way by where it is'),
+      }
+    }
+    v
+  }
+}
+
+// The value in `held`, which is a box or a part of one.
+let valueIn(held:Value):Value {
+  match held {
+    .function(.part(p)) => p^.value(),
+    _ => cellOf(held)^,
+  }
+}
+
+// The place that `held`, a box or a part of one, is.
+let placeIn(held:Value):Place {
+  match held {
+    .function(.part(p)) => Place(p^.root, p^.ways, true),
+    _ => Place(.box(cellOf(held)), [], true),
+  }
+}
+
+// What `r` holds.
+let rootValue(r:Root):Value {
+  match r {
+    .local(f, name) => f.value(name),
+    .box(cell) => cell^,
+    .none(v) => v,
+  }
+}
+
+// Whether `a` and `b` are the same variable.
+let sameVariable(a:Root, b:Root):Bool {
+  match a {
+    .local(f, x) => match b {
+      .local(g, y) => f._slots == g._slots && x == y,
+      _ => false,
+    },
+    .box(x) => match b { .box(y) => x == y, _ => false },
+    .none(_) => false,
+  }
+}
+
+// Whether `way`, by where each is, begins as `first` does.
+let leads(first:[Way], way:[Way]):Bool {
+  if first.count > way.count { return false }
+  for i in 0 ..< first.count {
+    let same = match (first[i], way[i]) {
+      (.element(a), .element(b)) => a == b,
+      (.slot(a), .slot(b)) => a == b,
+      _ => false,
+    }
+    if !same { return false }
+  }
+  true
+}
+
+// Whether a compiled program changes `v` where it is, rather than put a new
+// value in its place: an array or a struct, or an optional one.
+let changesInPlace(v:Value):Bool {
+  match v {
+    .function(.list(_)) => true,
+    .bytes(_) => true,
+    .record(name, _) => {
+      if let _ = ast.vecNamed(name) { false } else { !ast.isTupleName(name) }
+    }
+    .choice(of, _, fields) => {
+      of == 'core.Option' && fields.count > 0 && changesInPlace(fields[0])
+    }
+    _ => false,
+  }
 }
 
 // The `var` that the box `box` is.
@@ -115,6 +223,7 @@ let sameHeld(a:Held, b:Held):Bool {
     .code(f) => match b { .code(g) => f === g, _ => false },
     .box(x) => match b { .box(y) => x == y, _ => false },
     .list(x) => match b { .list(y) => x == y, _ => false },
+    .part(_) => false,
   }
 }
 
@@ -193,12 +302,18 @@ let owned(e:ast.Expr, v:Value):Value {
 // What of `given`, which a call is given for its arguments `args` from the
 // one at `from` on, could be changed by another way meanwhile, as
 // `Frame.given` says, and so is lent to the call. If that is not the first,
-// the call changes the first, and what may be part of it is lent too.
+// the call changes the first, and what may be part of it is lent too; and
+// so is what may be part of what a parameter declared `var` is given.
 let lending(f:Frame, args:[ast.Expr], from:I64, given:[Value]):[Value] {
   var out:[Value] = []
+  var changing = false
+  for e in args {
+    match e.node { .inoutExpr => { changing = true }, _ => {} }
+  }
   for i in 0 ..< given.count {
     let e = args[from + i]
-    if f.given(e) || from > 0 && kept(e) && sameRoot(e, args[0]) {
+    if f.given(e) || changing && kept(e) ||
+      from > 0 && kept(e) && sameRoot(e, args[0]) {
       if hasList(given[i]) { out.push(given[i]) }
     }
   }
@@ -299,17 +414,7 @@ extend Frame {
   // The value of the local `name`.
   let .value(name:Bytes):Value {
     let v = .held(name)
-    if .inBox(name) { cellOf(v)^ } else { v }
-  }
-
-  // Sets the local `name`, which is there already, to `v`.
-  let .assign(name:Bytes, v:Value) {
-    if .inBox(name) {
-      let cell = cellOf(.held(name))
-      cell^ = v
-    } else {
-      .set(name, v)
-    }
+    if .inBox(name) { valueIn(v) } else { v }
   }
 
   // Whether the value of `e`, which the call gives back, is held
@@ -642,9 +747,10 @@ export union Task {
   // `continue` in the body comes to it.
   .loop(l:Loop),
   // A call ends here, and a `return` comes to it. `height` is how many
-  // values there were when it began, `from` is what called it, and
-  // `tail` what its body ends in, in its frame `f`.
-  .done(height:I64, from:ast.Expr, tail:ast.Expr?, f:Frame),
+  // values there were when it began, `working` how many parts of variables
+  // calls changed, `from` is what called it, and `tail` what its body ends
+  // in, in its frame `f`.
+  .done(height:I64, working:I64, from:ast.Expr, tail:ast.Expr?, f:Frame),
   // The top-level variable `name` has been made.
   .made(name:Bytes),
   // The element `i` of `array(n, f)`, the elements before it on the list
@@ -672,22 +778,23 @@ export union Task {
 // Where a value is kept that an assignment or a call changes, `root`, and
 // the way into it from there: the element of an array, or the field of a
 // struct, at each step. What is changed is a new value, put back in place
-// of the one before at each step on the way out.
-export struct Place { .root:Root, .ways:[Way] = [] }
+// of the one before at each step on the way out. `shared` if it is in what a
+// lambda may share with the call.
+export struct Place { .root:Root, .ways:[Way] = [], .shared:Bool = false }
 
-// A local of a call that is not kept in a box, a top-level variable, a
-// box, or a value that nothing holds, which a change is lost to.
+// A local of a call that is not kept in a box, a box, as a top-level variable
+// is, or a value that nothing holds, which a change is lost to.
 export union Root {
   .local(f:Frame, name:Bytes),
-  .global(name:Bytes),
   .box(cell:Value^),
   .none(v:Value),
 }
 
 // The element `at` of an array, or the field `name` of a struct, which
 // `e` names.
-// `slot` is a field by where it is, for the machine's own changes of a
-// map. `some` is the value of an optional, for the `a!` that `e` is.
+// `slot` is a field by where it is, or the value of an optional: for a `Part`,
+// and for the machine's own changes of a map. `some` is the value of an
+// optional, for the `a!` that `e` is.
 export union Way {
   .element(at:I64),
   .field(e:ast.Expr, name:Bytes),
@@ -802,7 +909,9 @@ let slotOf(h:I64, n:I64):I64 {
 export struct Machine {
   .info:check.Info,
   .decls:[Bytes:ast.FnDecl] = [:],
-  .globals:[Bytes:Value] = [:],
+  .globals:[Bytes:Value^] = [:],
+  // What the calls under way change where it is, the newest last.
+  .working:[Part^] = [],
   // Top-level variables whose values are being made, the newest last.
   .making:[Bytes] = [],
   // What is left to do, the next task last.
@@ -857,7 +966,9 @@ export extend Machine {
   // How far what is under way has got, to go back to with `restore` if
   // an `eval` is cut short by `raise`. An `eval` may be under way inside
   // another, of the same World.
-  let .mark():[I64] { [.todo.count, .vals.count, .calls, .making.count] }
+  let .mark():[I64] {
+    [.todo.count, .vals.count, .calls, .making.count, .working.count]
+  }
 
   // Where in the source of the World the trap that has cut short what was
   // under way since `base` tasks came about, as an error begins with it:
@@ -868,7 +979,7 @@ export extend Machine {
     var i = .todo.count - 1
     while !evaluated(pos) && i >= base {
       match .todo[i] {
-        .done(_, from, _, _) => { pos = from.pos }
+        .done(from: from) => { pos = from.pos }
         _ => {}
       }
       i -= 1
@@ -881,6 +992,12 @@ export extend Machine {
     .cut(at[1])
     .calls = at[2]
     while .making.count > at[3] { .making.pop() }
+    .stopWorking(at[4])
+  }
+
+  // Forgets what calls changed past the first `n`: they have ended.
+  var .stopWorking(n:I64) {
+    while .working.count > n { let _ = .working.pop() }
   }
 
   // Takes in the declarations of more of the program.
@@ -900,7 +1017,7 @@ export extend Machine {
     .call(g.name ++ '%init', [], [])
     while .todo.count > base { .next(.todo.pop()) }
     let v = .vals.pop()
-    if !g.stmt { .globals[g.name] = v }
+    if !g.stmt { .globals[g.name] = cellWith(v) }
     v
   }
 
@@ -917,7 +1034,7 @@ export extend Machine {
   // Whether what waits at its top has not ended: core's `asyncTopBusy`.
   let .topBusy():Bool {
     match .globals['core.asyncTopBusy'] {
-      .some(v) => boolOf(v),
+      .some(v) => boolOf(v^),
       nil => false,
     }
   }
@@ -926,8 +1043,8 @@ export extend Machine {
   // one was waiting for: core's `asyncTop` as it was at first.
   var .freeTop() {
     if !.globals.has('core.asyncTopBusy') { return }
-    .globals['core.asyncTopBusy'] = no
-    .globals['core.asyncTops'] = listOf([])
+    .globals['core.asyncTopBusy'] = cellWith(no)
+    .globals['core.asyncTops'] = cellWith(listOf([]))
   }
 
   var .give(v:Value) { .vals.push(v) }
@@ -977,15 +1094,16 @@ export extend Machine {
       .work(e, f) => .start(e, f),
       .rest(s) => .resume(s.e, s.f, s.at),
       .loop(var l) => .looped(var l),
-      .done(_, _, tail, f) => {
+      .done(working: working, tail: tail, f: f) => {
         .calls -= 1
+        .stopWorking(working)
         if let t = tail {
           if f.returned(t) { share(.vals[.vals.count - 1]) }
         }
       }
       .made(name) => {
         .making.pop()
-        .globals[name] = .vals[.vals.count - 1]
+        .globals[name] = cellWith(.vals[.vals.count - 1])
       }
       .fill(callee, i, n) => {
         if i == n {
@@ -1013,14 +1131,26 @@ export extend Machine {
         })
       }
       .putBack(p, f, local) => .store(p, f.value(local)),
-      .part(f, locals) => { for l in locals { share(f.value(l)) } }
+      .part(f, locals) => {
+        for l in locals {
+          let v = f.value(l)
+          share(v)
+          match f.held(l) {
+            .function(.part(p)) => {
+              p^.left = !p^.own
+              p^.leave(v)
+            }
+            _ => {}
+          }
+        }
+      }
     }
   }
 
   // The top-level variable `name`, made the first time it is read.
   var .global(name:Bytes) {
     if let v = .globals[name] {
-      .give(v)
+      .give(v^)
       return
     }
     if ast.has(.making, name) {
@@ -1036,15 +1166,16 @@ export extend Machine {
   }
 
   // A call of `body` in `f` under way: where a `return` in it is to come
-  // to.
-  var .enter(body:ast.Expr, f:Frame) {
+  // to. `working` says how many parts of variables were being changed before
+  // it.
+  var .enter(body:ast.Expr, f:Frame, working:I64) {
     .calls += 1
     if .calls > maxCalls { raise('calls nest too deeply') }
     let tail = match body.node {
       .blockExpr(_, tail) => tail,
       _ => .some(body),
     }
-    .todo.push(Task.done(.vals.count, .here, tail, f))
+    .todo.push(Task.done(.vals.count, working, .here, tail, f))
     .todo.push(Task.work(body, f))
   }
 
@@ -1130,21 +1261,99 @@ export extend Machine {
         frame.bind(decl.params[i].local, args[i])
       }
     }
+    let working = .working.count
     if let p = back {
       let me = decl.params[0].local
       frame.changed = me
-      match p.root {
-        // A variable in a box is changed there, where a lambda that shares it
-        // may do so meanwhile, unless one that is left is to have its own.
-        .box(cell) if p.ways.count == 0 && !ast.has(c.parts, me) => {
-          frame.boxed = c.around
-          frame.share(me, .function(.box(cell)))
-        }
-        _ => .todo.push(Task.putBack(p, frame, me)),
+      if p.shared {
+        // It is changed where it is, as something else may change it, or
+        // read it, meanwhile.
+        frame.boxed = c.around
+        frame.share(me, .function(.part(.partAt(p))))
+      } else {
+        .todo.push(Task.putBack(p, frame, me))
       }
     }
     if c.parts.count > 0 { .todo.push(Task.part(frame, c.parts)) }
-    .enter(decl.body, frame)
+    .enter(decl.body, frame, working)
+  }
+
+  // The place `p`, for a call to change where it is.
+  var .partAt(p:Place):Part^ {
+    let part = Part(p.root, .resolved(p))^
+    .working.push(part)
+    part
+  }
+
+  // The way to the place `p`, each step by where it is.
+  var .resolved(p:Place):[Way] {
+    var out:[Way] = []
+    var v = rootValue(p.root)
+    for w in p.ways {
+      out.push(match w {
+        .field(e, name) => match v {
+          .record(adt, _) => Way.slot(.field(e, adt, name)),
+          _ => bad('a struct'),
+        },
+        .some(_) => .slot(0),
+        _ => w,
+      })
+      v = .toward(v, w)
+    }
+    out
+  }
+
+  // The place `p` is about to be given another value: a call that works on
+  // what is there, or on a part of it, goes on with that as its own.
+  var .replaced(p:Place) {
+    if .working.count == 0 { return }
+    var found:[Part^] = []
+    for w in .working {
+      if sameVariable(w^.root, p.root) { found.push(w) }
+    }
+    if found.count == 0 { return }
+    let way = .resolved(p)
+    var old:Value^? = nil
+    for w in found { if leads(way, w^.ways) { .parted(w, p, way, var old) } }
+  }
+
+  // Makes `w`, a part of what is at the place `p`, by the way `way`, a part of
+  // `old`, which that is left in.
+  var .parted(w:Part^, p:Place, way:[Way], var old:Value^?) {
+    let cell = old ?? cellWith(.read(p))
+    old = .some(cell)
+    w^.root = .box(cell)
+    w^.ways = w^.ways[way.count...]
+    w^.own = true
+  }
+
+  // An element is about to be taken off the array at the place `p`, the last
+  // or the `first`, and those after the first come to be one place nearer.
+  var .takenOff(p:Place, first:Bool, count:I64) {
+    var found:[Part^] = []
+    for w in .working {
+      if sameVariable(w^.root, p.root) { found.push(w) }
+    }
+    if found.count == 0 { return }
+    let way = .resolved(p)
+    let gone = if first { 0 } else { count - 1 }
+    var from = p
+    from.ways.push(.element(gone))
+    var old:Value^? = nil
+    for w in found {
+      let ways = w^.ways
+      if ways.count == way.count || !leads(way, ways) { continue }
+      match ways[way.count] {
+        .element(n) => {
+          if n == gone {
+            .parted(w, from, way ++ [.element(gone)], var old)
+          } else if first {
+            w^.ways[way.count] = .element(n - 1)
+          }
+        }
+        _ => {}
+      }
+    }
   }
 
   // The extension of the trait of `method`, which `c` is, that the type
@@ -1225,11 +1434,11 @@ export extend Machine {
     } else {
       hashOf(args[1], targs[0]) ?? return false
     }
-    // `mapPlace` and `mapSet` are given their map as `var m`: its box.
+    // `mapPlace` and `mapSet` are given their map as `var m`.
     let changes = what == placeEntry || what == setEntry
-    let m = if changes { cellOf(args[0])^ } else { args[0] }
+    let m = if changes { valueIn(args[0]) } else { args[0] }
     let at = if changes {
-      Place(.box(cellOf(args[0])))
+      placeIn(args[0])
     } else {
       Place(.none(m))
     }
@@ -1368,7 +1577,7 @@ export extend Machine {
       }
     }
     if parts.count > 0 { .todo.push(Task.part(frame, parts)) }
-    .enter(body, frame)
+    .enter(body, frame, .working.count)
   }
 
   // The concrete type of `e` in this call.
@@ -1436,7 +1645,10 @@ export extend Machine {
         targs: targs,
         global: glob,
       ) => {
-        if let g = glob { return .globals[g] }
+        if let g = glob {
+          let cell = .globals[g] ?? return nil
+          return .some(cell^)
+        }
         if let name = function {
           let named = Fn { name: name, targs: substAllIn(targs, f) }
           return .some(.function(.code(named)))
@@ -1458,7 +1670,10 @@ export extend Machine {
         global: glob,
         follow: follow,
       ) => {
-        if let g = glob { return .globals[g] }
+        if let g = glob {
+          let cell = .globals[g] ?? return nil
+          return .some(cell^)
+        }
         if let named = function {
           let fv = Fn { name: named, targs: substAllIn(targs, f) }
           return .some(.function(.code(fv)))
@@ -1785,7 +2000,7 @@ export extend Machine {
       }
       .assignExpr(target, value, moved) => {
         if !moved { owned(value, .vals[.vals.count - 1]) }
-        .assigned(f, target)
+        .assigned(f, target, value, moved)
       }
       _ => wrong('a node to go on with'),
     }
@@ -1838,9 +2053,10 @@ export extend Machine {
             return
           }
         }
-        .done(height, _, _, _) => {
+        .done(height: height, working: working) => {
           if how != returning { wrong('a loop to leave') }
           .cut(height)
+          .stopWorking(working)
           .give(v)
           .calls -= 1
           return
@@ -1867,13 +2083,20 @@ export extend Machine {
           .letStmt(local: local, init: init, unique: unique, global: g) => {
             if g != '' {
               // A top-level variable made after an `await`.
-              .globals[g] = owned(init, .vals.pop())
-            } else {
-              frame.bind(local, if unique {
-                .uniqueAt(.placeTaken(init, frame))
+              .globals[g] = cellWith(owned(init, .vals.pop()))
+            } else if unique {
+              // What a parameter declared `var` is to be given.
+              let p = .placeTaken(init, frame)
+              let v = .read(p)
+              let none = match p.root { .none(_) => true, _ => false }
+              if none || !changesInPlace(v) {
+                share(v)
+                frame.bind(local, v)
               } else {
-                owned(init, .vals.pop())
-              })
+                frame.share(local, .function(.part(.partAt(p))))
+              }
+            } else {
+              frame.bind(local, owned(init, .vals.pop()))
             }
           }
           .exprStmt(_, _) => { .vals.pop() }
@@ -2410,27 +2633,96 @@ export extend Machine {
     }
   }
 
-  var .assigned(f:Frame, target:ast.Expr) {
+  // The value on top is assigned to `target`: that of `value` or, `moved`,
+  // what a call has made of a place it was given, which is put back.
+  var .assigned(f:Frame, target:ast.Expr, value:ast.Expr, moved:Bool) {
+    if moved && .inPlace(f, value) {
+      var asked:[ast.Expr] = []
+      if !.whole(target) { .placeParts(target, f, var asked) }
+      .take(asked.count + 1)
+      .give(nothing)
+      return
+    }
+    // Something else may be changing it.
+    if moved { share(.vals[.vals.count - 1]) }
     match target.node {
       .varExpr(local: local, global: glob) => {
         let v = .vals.pop()
         if let g = glob {
-          .globals[g] = v
+          .assignGlobal(g, v)
         } else {
-          f.assign(local ?? bad('a local'), v)
+          let l = local ?? bad('a local')
+          if !f.inBox(l) {
+            .replaced(Place(.local(f, l)))
+            f.set(l, v)
+          } else {
+            match f.held(l) {
+              // `self`, which what a call was given is put back in, or a
+              // parameter that is given another value than the caller's.
+              .function(.part(p)) => if moved {
+                .put(Place(p^.root, p^.ways), v)
+              } else {
+                p^.leave(v)
+              },
+              .function(.box(cell)) => .assignCell(cell, v),
+              _ => wrong('a box'),
+            }
+          }
         }
       }
-      .fieldExpr(global: .some(g)) => { .globals[g] = .vals.pop() }
+      .fieldExpr(global: .some(g)) => {
+        .assignGlobal(g, .vals.pop())
+      }
       _ => {
         var asked:[ast.Expr] = []
         .placeParts(target, f, var asked)
         let parts = .take(asked.count + 1)
         var next = 0
         let p = .placeOf(target, f, parts, var next)
+        .replaced(p)
         .store(p, parts[next])
       }
     }
     .give(nothing)
+  }
+
+  // Gives the top-level variable `name`, which may not have been made yet, the
+  // value `v`.
+  var .assignGlobal(name:Bytes, v:Value) {
+    if let cell = .globals[name] {
+      .assignCell(cell, v)
+    } else {
+      .globals[name] = cellWith(v)
+    }
+  }
+
+  // Gives the variable `cell` the value `v`.
+  var .assignCell(cell:Value^, v:Value) {
+    .replaced(Place(.box(cell)))
+    cell^ = v
+  }
+
+  // Whether `value`, what a call has made of a place it was given, is there
+  // already. The call has ended, and works on it no more.
+  var .inPlace(f:Frame, value:ast.Expr):Bool {
+    let l = match value.node {
+      .varExpr(local: .some(l)) => l,
+      _ => return false,
+    }
+    match f.held(l) {
+      .function(.part(p)) => {
+        var i = .working.count - 1
+        while i >= 0 {
+          if .working[i] == p {
+            .working.splice(i, 1)
+            break
+          }
+          i -= 1
+        }
+        p^.left || !p^.own
+      }
+      _ => false,
+    }
   }
 
   // Whether the call of `d`, which `e` is, changes its first argument:
@@ -2454,6 +2746,10 @@ export extend Machine {
     targs:[ast.Type],
   ) {
     let mine = .uniqueAt(p)
+    if .working.count > 0 && (d == '%pop' || d == '%shift') {
+      let n = listIn(mine)^.xs.count
+      if n > 0 { .takenOff(p, d == '%shift', n) }
+    }
     if d == '%push' {
       listIn(mine)^.xs.push(given[0])
       .give(nothing)
@@ -2544,10 +2840,10 @@ export extend Machine {
       .varExpr(local: local, global: glob) => {
         if let g = glob {
           take()
-          return Place(.global(g))
+          return Place(.box(.globals[g] ?? bad('a global')), [], true)
         }
         if let l = local {
-          if f.inBox(l) { return Place(.box(cellOf(f.held(l)))) }
+          if f.inBox(l) { return placeIn(f.held(l)) }
           return Place(.local(f, l))
         }
         Place(.none(take()))
@@ -2555,9 +2851,9 @@ export extend Machine {
       .fieldExpr(e: inner, name: name, global: glob, follow: follow) => {
         if let g = glob {
           take()
-          return Place(.global(g))
+          return Place(.box(.globals[g] ?? bad('a global')), [], true)
         }
-        if follow { return Place(.box(cellOf(take()))) }
+        if follow { return Place(.box(cellOf(take())), [], true) }
         var p = .placeOf(inner, f, given, var next)
         p.ways.push(if name == '%some' { .some(e) } else { .field(e, name) })
         p
@@ -2585,7 +2881,7 @@ export extend Machine {
 
   // The value at `p`.
   var .read(p:Place):Value {
-    var v = .rootValue(p.root)
+    var v = rootValue(p.root)
     for w in p.ways { v = .toward(v, w) }
     v
   }
@@ -2595,7 +2891,7 @@ export extend Machine {
   // hold it.
   var .uniqueAt(p:Place):Value {
     var at = Place(p.root)
-    var v = .rootValue(p.root)
+    var v = rootValue(p.root)
     var k = 0
     while true {
       match v {
@@ -2617,16 +2913,6 @@ export extend Machine {
       k += 1
     }
     v
-  }
-
-  // What `p.root` holds.
-  let .rootValue(r:Root):Value {
-    match r {
-      .local(f, name) => f.value(name),
-      .global(name) => .globals[name] ?? bad('the variable ' ++ name),
-      .box(cell) => cell^,
-      .none(v) => v,
-    }
   }
 
   // The part of `whole` that `w` leads to.
@@ -2665,7 +2951,7 @@ export extend Machine {
   // stays as it was; any other value is made anew with the part in it
   // changed, and put back in turn.
   var .put(p:Place, v:Value) {
-    var along:[Value] = [.rootValue(p.root)]
+    var along:[Value] = [rootValue(p.root)]
     while along.count < p.ways.count {
       along.push(.toward(along[along.count - 1], p.ways[along.count - 1]))
     }
@@ -2702,6 +2988,10 @@ export extend Machine {
               fields[n] = part
               part = .record(adt, fields)
             }
+            .choice(of, ctor, var fields) => {
+              fields[n] = part
+              part = .choice(of, ctor, fields)
+            }
             _ => wrong('a struct'),
           }
         }
@@ -2720,7 +3010,6 @@ export extend Machine {
     }
     match p.root {
       .local(f, name) => f.set(name, part),
-      .global(name) => { .globals[name] = part }
       .box(cell) => { cell^ = part }
       .none(_) => {}
     }

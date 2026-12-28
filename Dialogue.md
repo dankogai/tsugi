@@ -3125,3 +3125,14 @@ closure can be left, so `xs.map { .n += $0 }` costs what it did.
 
 "Release 0.7.4", said Dan. It has the parameter with no name, and a closure that
 outlives its function no longer reaches into a variable that is not its own.
+
+One thing was left of that in `eval`: what a closure changed of a top-level
+variable, or of a field, while a function ran on it. "Fix it", said Dan again.
+To know what `eval` should do, Claude asked compiled programs, and one of the
+answers was wrong. A copy of the whole, taken while a part of it was being
+changed, went on changing with the part. The function had marked the part, and
+nobody had marked what it was in. Then Claude had programs written at random,
+calls inside of calls, and compared the two. They found a second mistake of that
+kind, and a third, after Claude had written here that there were no more. A
+fourth was among the differences that Claude had put down to a rule in the
+documents without looking at each.

@@ -5,6 +5,27 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Fixed
+
+- A copy of a variable changed after it was taken, a `let` too, if it was taken
+  while a function was changing a part of the variable: `h.c.more({ k = h })`,
+  where `more` is declared `var`, went on changing `k.c`, and what the closure
+  changed of `h.c` after that was lost. So it was with a parameter declared
+  `var`, `work(var h.c, f)`. Earlier releases do it too.
+- A variable given together with a part of it is read as it was: `h` in
+  `h.a.c.with(h)` and in `f(var h.c, h)` changed while the function ran.
+- A closure left by a function that was given a part of a variable while
+  something was changing that part, as `leave(var h.c)` in `h.c.more { ... }`
+  or `leave(var self)`, has a value of its own. It went on changing `h.c`.
+- `f(var self)` in a closure gives `self` what `f` makes of it, also if `f` has
+  given its parameter another value. The closure alone saw that one.
+- `eval` loses nothing any more of what a closure changes of a variable at the
+  top of a file, or of a field or an element, while a function declared `var` is
+  called on it. If the variable is given another value meanwhile, the function
+  goes on with the one it had, as in a program.
+
 ## 0.7.4, 2026-12-28
 
 ### Added

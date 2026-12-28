@@ -67,6 +67,9 @@ struct Work {
   // lambda captures it, `lends`, that has it in a box: see `.lentSelf`.
   .selfLocal:Bytes? = nil,
   .lends:Bool = false,
+  // In a lambda the local that is `self` of the function it is in, if it is in
+  // the box of that.
+  .outer:Bytes? = nil,
   // Whether the code is the program's rather than core's or the eval
   // library's, so that a line of it is one to show.
   .mine:Bool,
@@ -768,6 +771,32 @@ let within(part:ast.Expr, e:ast.Expr):Bool {
   let outer = stepsOf(e)
   if inner.count <= outer.count { return false }
   for i in 0 ..< outer.count { if inner[i] != outer[i] { return false } }
+  true
+}
+
+// What the place `e` begins at: a local, a top-level variable by `@` and its
+// name, or `^` for what a link links to.
+let rootKey(e:ast.Expr):Bytes? {
+  match root(e).node {
+    .caretExpr => .some('^'),
+    .varExpr(global: .some(g)) => .some('@' ++ g),
+    .varExpr(local: local) => local,
+    .fieldExpr(global: .some(g)) => .some('@' ++ g),
+    .fieldExpr => .some('^'),
+    _ => nil,
+  }
+}
+
+// Whether one of the places `a` and `b` may be a part of the other, or the
+// same. What two links link to may be the same.
+let overlap(a:ast.Expr, b:ast.Expr):Bool {
+  let p = rootKey(a) ?? return false
+  if .some(p) != rootKey(b) { return false }
+  let way = stepsOf(a)
+  let other = stepsOf(b)
+  for i in 0 ..< way.count {
+    if i < other.count && way[i] != other[i] { return false }
+  }
   true
 }
 
@@ -1477,6 +1506,11 @@ extend Emitter {
   // `$T.unique`, a `T` that nothing else holds: the one given, or a copy
   // of it if it is held twice or lent; `$T.lend`, the `T` given, or a copy
   // of it if it is being changed.
+  //
+  // For a `T` that a call was given by a parameter declared `var`: `$T.leave`
+  // flags it, even if it is being changed, as a closure is left with it;
+  // `$T.part` is then what the closure is to have, a copy if it is being
+  // changed; and `$T.keep` takes the flag off again if it is.
   var .cowHelper(given:ast.Type, op:Bytes):Bytes {
     let t = ast.opened(given)
     let h = .heapType(t)
@@ -1503,6 +1537,23 @@ extend Emitter {
       lines.push('(if (result ' ++ ref ++ ') (i32.and ' ++ flagOf ++
         ' (i32.const 65534)) (then (call ' ++ .cowHelper(t, 'copy') ++ ' ' ++
         a ++ ')) (else ' ++ a ++ ')))')
+    } else if op == 'leave' {
+      lines.push(head)
+      lines.push('(struct.set ' ++ h ++ ' ' ++ flag ++ ' ' ++ a ++
+        ' (i32.or ' ++ flagOf ++ ' (i32.const 1)))')
+      lines.push(a ++ ')')
+    } else if op == 'part' {
+      lines.push(head)
+      lines.push('(if (result ' ++ ref ++ ') (i32.and (i32.and ' ++ flagOf ++
+        ' (i32.const 1)) (i32.ne (i32.and ' ++ flagOf ++
+        ' (i32.const 65534)) (i32.const 0))) (then (call ' ++
+        .cowHelper(t, 'copy') ++ ' ' ++ a ++ ')) (else ' ++ a ++ ')))')
+    } else if op == 'keep' {
+      lines.push(head)
+      lines.push('(if (i32.and ' ++ flagOf ++
+        ' (i32.const 65534)) (then (struct.set ' ++ h ++ ' ' ++ flag ++ ' ' ++
+        a ++ ' (i32.and ' ++ flagOf ++ ' (i32.const -2)))))')
+      lines.push(a ++ ')')
     } else if op == 'unique' {
       lines.push(head)
       lines.push('(if (result ' ++ ref ++ ') (i32.and ' ++ flagOf ++
@@ -1951,6 +2002,12 @@ struct Code {
   // the Array's key and the index's: `a[k].f = v` changes them without
   // asking.
   .ownElems:[Bytes:Bool] = [:],
+  // The locals that keep what holds the place a call is to change, as
+  // `.holder` has found them.
+  .watched:[ast.Capture] = [],
+  // The places given to parameters declared `var` by the call that is being
+  // made, each changed where it is until the call returns.
+  .apart:[ast.Expr] = [],
   // What `.parting` has made.
   .parts:Bytes? = nil,
 }
@@ -2355,8 +2412,8 @@ extend Code {
 
   // What the function does as it ends, for the lambdas that may be left: see
   // `keeps`. The box of `self` gets a copy, and what a parameter declared
-  // `var` holds is flagged, unless it is just being changed, as it may be put
-  // back in a field as well.
+  // `var` holds is flagged, as it may be put back in a field as well: `.seq`
+  // of the caller does the rest.
   var .parting():Bytes {
     if let known = .parts { return known }
     var out = ''
@@ -2375,7 +2432,7 @@ extend Code {
       if !isVar(.w.inout, i) || !.em^.cow(p.ty) || !.leaves(p.local) {
         continue
       }
-      out ++= ' (drop (call ' ++ .em^.cowHelper(p.ty, 'share') ++
+      out ++= ' (drop (call ' ++ .em^.cowHelper(p.ty, 'leave') ++
         ' (struct.get ' ++ .em^.boxType(p.ty) ++ ' 0 (local.get $' ++ p.local ++
         '))))'
     }
@@ -2388,6 +2445,14 @@ extend Code {
   let .leaves(local:Bytes):Bool {
     let decls = .em^.decls
     .em^.keeps.leaves(.w.body, local, { decls[$0] })
+  }
+
+  // Whether a call in the block of `stmts` and `tail` may leave a closure with
+  // `local`, which it is given.
+  let .stays(local:Bytes, stmts:[ast.Stmt], tail:ast.Expr?):Bool {
+    let decls = .em^.decls
+    let at = stmts[0].pos
+    .em^.keeps.leaves(ast.expr(pos: at, node: .blockExpr(stmts, tail)), local, { decls[$0] })
   }
 
   // Whether `e` is the local that is `self` of a function that changes it.
@@ -2457,6 +2522,24 @@ extend Code {
       ') (i32.const ' ++ by ++ ')))'
   }
 
+  // The value at the place `e`, about to be changed by a call, as `.mutable`
+  // gives it, and what marks each value that holds it, on the way to it,
+  // before the call and after. While that is marked, what is to hold it too
+  // is given a copy, with one of the place in it.
+  var .watching(e:ast.Expr):(Bytes, Bytes, Bytes) {
+    let outer = .watched
+    .watched = []
+    let code = .mutable(e, true)
+    var before = ''
+    var after = ''
+    for w in .watched {
+      before ++= .mark(w.local, w.ty, 'add', '2')
+      after ++= .mark(w.local, w.ty, 'sub', '2')
+    }
+    .watched = outer
+    (code, before, after)
+  }
+
   // The value that `code` gives, a `t`, kept in a local and marked with
   // `by` while the call it is given to is under way: what comes before the
   // call, and after.
@@ -2505,6 +2588,7 @@ extend Code {
       if calm { return (.value(e), '') }
       return if mine { (.owned(e), '') } else { .lent(e, t) }
     }
+    if .apart.some({ overlap($0, e) }) { return .lent(e, t) }
     if changes {
       let same = match (root(e).node, root(args[0]).node) {
         (.varExpr(local: a, global: b), .varExpr(local: c, global: d)) => {
@@ -2523,8 +2607,7 @@ extend Code {
     if still && (!.reachable(e) || mapReader(name, t)) {
       return (.value(e), '')
     }
-    if mine { return (.owned(e), '') }
-    .during(.value(e), t, '65536')
+    if mine { (.owned(e), '') } else { .lent(e, t) }
   }
 
   // `code`, made a `t` that nothing else holds.
@@ -2885,8 +2968,9 @@ extend Code {
 
   // The value at the place `e`, about to be changed: one that nothing
   // else holds, copied first if need be and put back where it was. Each
-  // part of the place on the way is made so first.
-  var .mutable(e:ast.Expr):Bytes {
+  // part of the place on the way is made so first. With `watch`, what holds
+  // it is kept for `.watching`.
+  var .mutable(e:ast.Expr, watch:Bool = false):Bytes {
     let t = .typeOf(e)
     if !.em^.cow(t) { return .expr(e) }
     let ref = '(ref ' ++ .em^.heapType(t) ++ ')'
@@ -2919,7 +3003,7 @@ extend Code {
             globalGet(gname, t) ++ ')'
         }
         if name == '%some' {
-          let s = .someSpot(e, inner)
+          let s = .someSpot(e, inner, watch)
           return '(block (result ' ++ ref ++ ') ' ++ s.before ++
             .uniqueHere(t, s.old) ++ s.after ++ ' ' ++ s.old ++ ')'
         }
@@ -2930,7 +3014,7 @@ extend Code {
         let read = '(struct.get ' ++ h ++ ' ' ++ at ++ ' ' ++ localGet(c, ct) ++
           ')'
         '(block (result ' ++ ref ++ ') (local.set ' ++ c ++ ' ' ++
-          .mutable(inner) ++ ') (struct.set ' ++ h ++ ' ' ++ at ++ ' ' ++
+          .holder(inner, watch) ++ ') (struct.set ' ++ h ++ ' ' ++ at ++ ' ' ++
           localGet(c, ct) ++ ' ' ++ .uniqueHere(t, read) ++ ') ' ++ read ++ ')'
       }
       .indexExpr(e: inner, i: i) => {
@@ -2942,13 +3026,24 @@ extend Code {
             mine = .ownElems.has(o.key ++ '[' ++ k ++ ']')
           }
         }
-        let c = .mutable(inner)
+        let c = .holder(inner, watch)
         let n = .expr(i)
         if mine { return .element(ct, c, n, e.pos) }
         .uniqueAtHere(ct, c, n, e.pos)
       }
       _ => .uniqueHere(t, .expr(e)),
     }
+  }
+
+  // What `.mutable` gives of `e`, which holds a place. With `watch` a local
+  // keeps it, but for `self`, which is marked as it is.
+  var .holder(e:ast.Expr, watch:Bool):Bytes {
+    let code = .mutable(e, watch)
+    let t = .typeOf(e)
+    if !watch || !.em^.cow(t) || .isSelf(e) { return code }
+    let name = .temp(t)
+    .watched.push(ast.Capture { local: name, ty: t })
+    '(ref.as_non_null (local.tee ' ++ name ++ ' ' ++ code ++ '))'
   }
 
   // The same as `.placed`, of `n` elements, an i32, for what is at `pos`.
@@ -2993,7 +3088,7 @@ extend Code {
   }
 
   // The place `e`, which is `of!`: that of what the optional `of` holds.
-  var .someSpot(e:ast.Expr, of:ast.Expr):Spot {
+  var .someSpot(e:ast.Expr, of:ast.Expr, watch:Bool = false):Spot {
     let t = .typeOf(e)
     let pos = somePos(e)
     match of.node {
@@ -3010,11 +3105,17 @@ extend Code {
           let all = '(struct.get ' ++ path ++ ')'
           let old = '(call ' ++ .em^.helper(values, 'get') ++ ' ' ++ all ++
             ' (local.get ' ++ i ++ ')' ++ .at(pos) ++ ')'
-          let whole = .mutable(inner)
+          var kept = ''
+          if watch {
+            let name = .temp(values)
+            .watched.push(ast.Capture { local: name, ty: values })
+            kept = ' (local.set ' ++ name ++ ' ' ++ all ++ ')'
+          }
+          let whole = .holder(inner, watch)
           let found = .entry(mt, localGet(m, mt), k, pos)
           let before = '(local.set ' ++ m ++ ' ' ++ whole ++
             ') (local.set ' ++ i ++ ' ' ++ found ++ ') (struct.set ' ++ path ++
-            ' ' ++ .unique(values, all) ++ ') (call ' ++
+            ' ' ++ .unique(values, all) ++ ')' ++ kept ++ ' (call ' ++
             .em^.helper(values, 'set') ++ ' ' ++ all ++ ' (local.get ' ++ i ++
             ') '
           return Spot { before: before, old: old, after: .at(pos) ++ ')' }
@@ -3030,7 +3131,7 @@ extend Code {
     let old = '(struct.get ' ++ some ++ ' ' ++
       .em^.firstValue(ot).toText().bytes ++ ' ' ++ sure ++ ')'
     if .em^.cow(t) {
-      let before = '(local.set ' ++ o ++ ' ' ++ .mutable(of) ++
+      let before = '(local.set ' ++ o ++ ' ' ++ .holder(of, watch) ++
         ') (struct.set ' ++ some ++ ' 1 ' ++ sure ++ ' '
       return Spot { before: before, old: old, after: ')' }
     }
@@ -3449,7 +3550,17 @@ extend Code {
       let (made, then) = if i == 0 && changes {
         let t = .typeOf(args[i])
         if .em^.cow(t) && !name.startsWith('%') {
-          .during(.mutable(args[i]), t, '2')
+          var watch = .reachable(args[i]) || .isSelf(root(args[i]))
+          for k in 1 ..< args.count {
+            if .em^.cow(.typeOf(args[k])) { watch = true }
+          }
+          let (mine, first, last) = if watch {
+            .watching(args[i])
+          } else {
+            (.mutable(args[i]), '', '')
+          }
+          let (made, then) = .during(mine, t, '2')
+          (made ++ first, then ++ last)
         } else {
           (.mutable(args[i]), '')
         }
@@ -3758,6 +3869,7 @@ extend Code {
       }),
       boxed: boxed,
       selfLocal: if own == nil { .w.selfLocal } else { nil },
+      outer: if own == nil { .w.outer } else { own },
       mine: .w.mine,
     })
     '(struct.new ' ++ shape ++ ' ' ++ alloc ++ ')'
@@ -4134,9 +4246,22 @@ extend Code {
     moved:Bool,
   ):Bytes {
     if let more = .appended(target, value) { return more }
-    // A value put back after a call that was given it, `moved`, is held
-    // only here again.
-    let stored = if moved { .value(value) } else { .owned(value) }
+    if !moved { return .store(target, value, .owned(value)) }
+    // A value put back after a call that was given it, `moved`, is there
+    // already if the call changed it where it was. Else it is held only here
+    // again, unless something is changing it.
+    let t = .typeOf(value)
+    if !.em^.cow(t) { return .store(target, value, .value(value)) }
+    var now = target
+    now.ty = value.ty
+    let there = '(ref.eq ' ++ .value(value) ++ ' ' ++ .expr(now) ++ ')'
+    let back = '(call ' ++ .em^.cowHelper(t, 'lend') ++ ' ' ++ .value(value) ++
+      ')'
+    '(if ' ++ there ++ ' (then) (else ' ++ .store(target, value, back) ++ '))'
+  }
+
+  // Puts `stored`, the code of `value`, in the place `target`.
+  var .store(target:ast.Expr, value:ast.Expr, stored:Bytes):Bytes {
     match target.node {
       .indexExpr(inner, i) => {
         let t = .typeOf(inner)
@@ -4168,18 +4293,23 @@ extend Code {
           return '(global.set $' ++ g ++ ' ' ++ stored ++ ')'
         }
         let name = ast.sure(local)
-        if .isSelf(target) {
+        if .isSelf(target) || .w.outer == .some(name) {
           // `self` stays the value the caller has, and is given what the
           // copy a call changed holds.
           let t = .typeOf(value)
           if !.em^.cow(t) { return '' }
           let h = .em^.heapType(t)
           let v = .temp(t)
+          let own = .temp(t)
           let n = .em^.flagField(t)
-          var code = '(local.set ' ++ v ++ ' ' ++ .value(value) ++ ')'
+          var me = target
+          me.ty = value.ty
+          var code = '(local.set ' ++ v ++ ' (call ' ++
+            .em^.cowHelper(t, 'unique') ++ ' ' ++ .value(value) ++
+            ')) (local.set ' ++ own ++ ' ' ++ .mutable(me) ++ ')'
           for i in 0 ..< n {
             code ++= ' (struct.set ' ++ h ++ ' ' ++ i.toText().bytes ++ ' ' ++
-              .readLocal(name, t) ++ ' (struct.get ' ++ h ++ ' ' ++
+              localGet(own, t) ++ ' (struct.get ' ++ h ++ ' ' ++
               i.toText().bytes ++ ' ' ++ localGet(v, t) ++ '))'
           }
           return '(block ' ++ code ++ ')'
@@ -4348,7 +4478,7 @@ extend Code {
         ty: .some(t),
       )
       '(local.set ' ++ x ++ ' ' ++ joined ++ ') ' ++
-        .assign(value, place, kept, true)
+        .store(place, kept, .value(kept))
     } else {
       let local = match place.node {
         .varExpr(local: .some(l)) => l,
@@ -4428,6 +4558,11 @@ extend Code {
     // The element whose field the statement before changed, which
     // `a[k].f = v` here, of the same, changes without asking again.
     var changed:Bytes? = nil
+    // What is to follow a call that is given places, and the variables that
+    // hold them, which a closure may be left with.
+    var after = ''
+    var left:[ast.Capture] = []
+    let places = .apart.count
     for s in stmts {
       let now:Bytes? = match s.node {
         .exprStmt(inner, _) => .fieldOfElement(inner),
@@ -4443,7 +4578,19 @@ extend Code {
         .letStmt(init: init, local: local, unique: unique, global: g) => {
           // A copy given to a parameter declared `var`, `unique`, is the
           // value of its place made its own, as that is put back after.
-          let code = if unique { .mutable(init) } else { .owned(init) }
+          let code = if unique && .em^.cow(.typeOf(init)) {
+            let (mine, first, last) = .watching(init)
+            after ++= last
+            .apart.push(init)
+            if .stays(local, stmts, tail) {
+              left.push(ast.Capture { local: local, ty: .typeOf(init) })
+            }
+            mine ++ first
+          } else if unique {
+            .mutable(init)
+          } else {
+            .owned(init)
+          }
           if g != '' {
             // A top-level variable made after an `await`.
             out.push('(global.set $' ++ g ++ ' ' ++ code ++ ')')
@@ -4460,6 +4607,25 @@ extend Code {
         }
       }
       if again { let _ = .ownElems.remove(ast.sure(now)) }
+    }
+    while .apart.count > places { let _ = .apart.pop() }
+    if after != '' { out.push(after[1...]) }
+    var own:[Bytes] = []
+    for c in left {
+      let v = .temp(c.ty)
+      out.push('(local.set ' ++ v ++ ' ' ++ .readLocal(c.local, c.ty) ++ ')')
+      own.push(v)
+    }
+    for i in 0 ..< left.count {
+      let ty = left[i].ty
+      out.push('(struct.set ' ++ .em^.boxType(ty) ++ ' 0 (local.get $' ++
+        left[i].local ++ ') (call ' ++ .em^.cowHelper(ty, 'part') ++ ' ' ++
+        localGet(own[i], ty) ++ '))')
+    }
+    for i in 0 ..< left.count {
+      let ty = left[i].ty
+      out.push('(drop (call ' ++ .em^.cowHelper(ty, 'keep') ++ ' ' ++
+        localGet(own[i], ty) ++ '))')
     }
     if let t = tail {
       out.push(if returning { .returned(t) } else { .expr(t) })

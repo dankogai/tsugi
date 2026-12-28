@@ -329,11 +329,16 @@ recursion either.
 
 An array of the program's is a `List`, with the flag that a compiled one has
 and, for the calls it is lent to, a count of its own. A task takes the count
-back when the call has ended. `self` of a function that changes it needs no
-count: the machine looks at the flag before every change, and puts `self` back
-where it came from at the end, unless that is a variable in a box: then `self`
-is that box. A closure that may be left has what it shares flagged when the
-call ends, as in a compiled program.
+back when the call has ended. A struct is a value, and changing it makes
+another, which is put where it was. So `self` of a function that changes it is
+a `Part` where anything else may reach the variable: which variable, and the
+way into it from there, by which every read and every change goes. The machine
+keeps the parts being changed in `Machine.working`: when a place is given
+another value, or an array loses an element, the parts of what was there go on
+with that as their own. What a parameter declared `var` is given is such a part
+too. Where nothing else can reach the variable, `self` is a value of the
+call's, put back at the end. A closure that may be left has what it shares
+flagged when the call ends, as in a compiled program.
 
 The interpreter keeps what it has looked up. A call finds the function it
 names, its declaration and the extensions it may dispatch to once, in
@@ -672,23 +677,29 @@ work list. Nothing unreachable is emitted.
   on the way in and put back.
 
   The rest of the field counts calls under way, and goes back to what it was
-  when they end. A function declared `var .name` is given a unique `self`,
-  which it changes where it is, and 2 is added to the field meanwhile:
-  `$T.share` then gives a copy, so that what the function keeps of `self`
-  stays as it was. A parameter that only reads is given the value itself. If
-  something else could change it before the call ends, as where it is at the
-  top level or in a closure's variable, it is lent, and 65536 is added
-  meanwhile: `$T.unique` then copies. A call that is left by a `return` or a
-  `raise` in an argument leaves its count behind, which costs a copy later
-  and no more.
+  when they end. A function declared `var .name` is given a unique `self`, which
+  it changes where it is, and 2 is added to the field meanwhile: `$T.share` then
+  gives a copy, so that what the function keeps of `self` stays as it was. Where
+  `self` is part of something, as in `a.b[i].f()`, each of what holds it, `a`,
+  `a.b` and the array, has 2 added too, by `watching`: a copy of `a` made
+  meanwhile is then one of its parts as well, down to `self`. So it is with what
+  holds a place that a parameter declared `var` is given; it is put back only if
+  the function has made another value of it. A parameter that only reads is
+  given the value itself. If something else could change it before the call
+  ends, as where it is at the top level or in a closure's variable, it is lent,
+  and 65536 is added meanwhile: `$T.unique` then copies. A call that is left by
+  a `return` or a `raise` in an argument leaves its count behind, which costs a
+  copy later and no more.
 
   A closure that captures such a `self` has it in a box, which holds the same
-  value, so that what either changes is changed for both. When the function
-  ends the box is given a copy, for the value is the caller's again and the
-  closure goes on without the 2. That is done only where a closure may be left:
-  `keeps.ts` follows each through the calls it is given to, and finds that
-  `map` leaves none. What a parameter declared `var` holds is shared then, by
-  `$T.share`, as it may be put back in a field.
+  value, so that what either changes is changed for both. When the function ends
+  the box is given a copy, for the value is the caller's again and the closure
+  goes on without the 2. That is done only where a closure may be left:
+  `keeps.ts` follows each through the calls it is given to, and finds that `map`
+  leaves none. What a parameter declared `var` holds is flagged then, by
+  `$T.leave`, as it may be put back in a field. If something is changing it,
+  that is not enough: once it is put back the caller sees the flag, gives the
+  box a copy, by `$T.part`, and clears it, by `$T.keep`.
 
   What an argument may do to one before it, or to what a function is about to
   change, is seen by `quiet`: `f(xs, xs.pop())` is given `xs` as it was. The

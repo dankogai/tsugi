@@ -480,6 +480,39 @@ let main() {
 2: 7 8 8
 ```
 
+What else changes the variable while the function runs, as a closure that the
+function was given, changes `self` too. A copy taken meanwhile is one, of the
+variable or of what it is part of, and does not change any more:
+
+```typescript
+struct Point { .x:I64 = 0, .y:I64 = 0 }
+struct Shape { .at:Point = Point() }
+
+extend Point {
+  var .right(then:():()) {
+    .x += 1
+    then()
+    .x += 1
+  }
+}
+
+let main() {
+  var shape = Shape()
+  var copies:[Shape] = []
+  shape.at.right({
+    copies.push(shape)
+    shape.at.y += 5
+  })
+  say("0: ", shape)
+  say("1: ", copies)
+}
+```
+
+```text
+0: Shape(at: Point(x: 2, y: 5))
+1: [Shape(at: Point(x: 1, y: 0))]
+```
+
 To share one value between a closure and other code, capture a `var`, as
 `shared` does, or hold it through a [link](Link.md).
 
@@ -555,7 +588,7 @@ let main() {
 - An element, a field or a top-level `var` is worked on as a copy, which
   is put back when the call returns. Each index in it is worked out once,
   before the call. What reads the variable itself while the call runs may find
-  it as it was or as it is by then.
+  it as it was or as it is by then, and what changes it then may be lost.
 - A function that needs to change a value of its own is given a `let`
   and makes a `var` of it: `var x = n`.
 - `let n:I64` may be written for a parameter, and means what `n:I64`

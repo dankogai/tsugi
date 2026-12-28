@@ -1,0 +1,127 @@
+// What a call and a closure change of the same part of a variable, and what
+// copies of it taken meanwhile hold, is the same in a program and in `eval`:
+// see copied_meanwhile.tsugi of stage0's tests.
+struct C { .n:I64 = 0, .xs:[I64] = [] }
+struct H {
+  .c:C = C(),
+  .o:C? = .some(C()),
+  .all:[C] = [C(), C()],
+  .m:[Text:C] = ["k": C()],
+}
+struct W { .h:H = H() }
+
+extend C {
+  var .more(f:():()) { .n += 10; .xs.push(1); f(); .n += 10; .xs.push(2) }
+  var .deep(f:():()) { .n += 100; .more(f); .n += 100 }
+  var .with(h:H):I64 { .n += 1; .xs.push(3); h.c.n }
+}
+extend H {
+  var .own(f:(H):()) { .c.more({ f(self) }) }
+}
+extend W {
+  var .part(f:(H):()) { .h.c.deep({ f(self.h) }) }
+}
+
+let work(var c:C, f:():()) { c.n += 10; c.xs.push(1); f(); c.n += 10 }
+let both(var c:C, h:H):I64 { c.n += 1; c.xs.push(4); h.c.n }
+
+var top = C()
+var h = H()
+var kept:[H] = []
+
+let clear() { h = H(); kept = [] }
+
+let copies() {
+  clear(); h.c.more({ kept.push(h) }); say("1 ", h.c, kept[0].c)
+  clear(); h.c.more({ kept.push(h); h.c.n += 1 }); say("2 ", h.c, kept[0].c)
+  clear(); h.all[1].deep({ let k = h; h.all[1].n += 1; kept.push(k) })
+  say("3 ", h.all, kept[0].all)
+  clear(); h.o!.more({ kept.push(h); h.o!.xs.push(7) })
+  say("4 ", h.o, kept[0].o)
+  clear(); h.m["k"]!.more({ kept.push(h); h.m["k"]!.n += 1 })
+  say("5 ", h.m, kept[0].m)
+  clear(); h.own({ kept.push($0); h.c.n += 1 }); say("6 ", h.c, kept[0].c)
+  var w = W()
+  clear(); w.part({ kept.push($0); w.h.c.n += 1 })
+  say("7 ", w.h.c, kept[0].c)
+  let r = H()^
+  clear(); r^.c.more({ kept.push(r^); r^.c.n += 1 })
+  say("8 ", r^.c, kept[0].c)
+  clear(); work(var h.c, { kept.push(h) }); say("9 ", h.c, kept[0].c)
+  clear(); work(var h.all[0], { kept.push(h) })
+  say("10 ", h.all, kept[0].all)
+  clear(); h.c.more({ work(var h.c, { h = H() }); kept.push(h) })
+  say("11 ", h.c, kept[0].c)
+}
+
+// Given together with a part of it, a variable is read as it was.
+let given() {
+  var l = H()
+  say("1 ", l.c.with(l), " ", both(var l.c, l), " ", l.c)
+  clear()
+  say("2 ", h.c.with(h), " ", both(var h.c, h), " ", h.c)
+  let r = H()^
+  say("3 ", r^.c.with(r^), " ", both(var r^.c, r^), " ", r^.c)
+}
+
+// The call goes on with what it was called on, where that is replaced.
+let replaced() {
+  top = C(); top.more({ top.n += 1; top.xs.push(7) }); say("1 ", top)
+  top.more({ top = C(5) }); say("2 ", top)
+  clear(); h.c.more({ h = H() }); say("3 ", h.c)
+  clear(); h.o!.more({ h.o = nil }); say("4 ", h.o)
+  clear(); h.all[1].more({ h.all.push(C()); h.all[1].n += 1 })
+  say("5 ", h.all)
+  clear(); h.all[1].more({ let _ = h.all.shift(); h.all[0].n += 1 })
+  say("6 ", h.all)
+  clear(); h.all[1].more({ let _ = h.all.pop() }); say("7 ", h.all)
+}
+
+var left:():() = {}
+var other:():() = {}
+var cs:[C] = []
+
+let anew(var c:C) { let d = C(50, [5]); cs.push(d); c = d }
+let leave(var c:C) { left = { c.n += 100; c.xs.push(6) } }
+let pair(var a:C, var b:C) { left = { a.n += 1 }; other = { b.n += 5 } }
+
+extend C {
+  var .anewIn() { let f = { anew(var self) }; f(); .xs.push(6); f(); .n += 1 }
+  var .leaveIn() { .n += 1; leave(var self); left(); .n += 1; .xs.push(3) }
+  var .later():():() { { anew(var self); .xs.push(6); cs.push(self) } }
+}
+
+// A closure that was left with a part of a variable has a value of its own,
+// even if a function is changing that part.
+let leaving() {
+  clear(); h.c.leaveIn(); let k = h; left(); say("1 ", h.c, k.c)
+  clear(); h.c.more({ leave(var h.c); left() }); left(); say("2 ", h.c)
+  clear(); h.c.more({ pair(var h.c, var h.c); left(); other() })
+  say("3 ", h.c)
+  clear(); h.o!.more({ leave(var h.o!) }); left(); say("4 ", h.o)
+  var l = C(); l.leaveIn(); left(); say("5 ", l)
+  leave(var l); left(); say("6 ", l)
+}
+
+// A parameter that is given another value, `self` or a part of a variable.
+let another() {
+  clear(); cs = []; h.c.anewIn(); say("1 ", h.c, cs)
+  clear(); cs = []; let f = h.c.later(); f(); f(); say("2 ", h.c, cs)
+  clear(); h.c.more({ anew(var h.c) }); say("3 ", h.c)
+  clear(); h.o!.more({ anew(var h.o!) }); say("4 ", h.o)
+}
+
+let go() {
+  copies()
+  given()
+  replaced()
+  leaving()
+  another()
+}
+
+let main() {
+  go()
+  let source = readFile('eval_copied_meanwhile.tsugi').value!
+  say(eval(Text::fromUTF8(source)!))
+  say(eval("go()"))
+}

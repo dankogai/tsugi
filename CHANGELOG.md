@@ -5,7 +5,7 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## Unreleased
+## 0.7.9, 2026-12-29
 
 ### Added
 
@@ -35,8 +35,9 @@ that a program has to be changed too; this file will say how.
 
 ### Changed
 
-- A program that adds a `chunks` of its own to every array or sequence, or a
-  `lines` to `File`, is told that there is one, and needs another name for it.
+- A program that adds a `chunks` of its own to every array or sequence, a
+  `lines` to `File`, or a `fromBytes` to a type of numbers, is told that there is
+  one, and needs another name for it.
 
 ## 0.7.8, 2026-12-29
 

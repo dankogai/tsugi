@@ -3220,3 +3220,6 @@ memory could be had in pieces of a million bytes, but not by its lines. "Fix all
 seven", said Dan of the list. `U32(bytes: b, at: 4)` is written as
 `Bytes(hex: s)` is, and `f.lines()` and `xs.chunks(size: n)` have names that
 were there already, for Bytes and for files.
+
+"Release 0.7.9", said Dan. `Bytes` have numbers in them, a `File` has lines, and
+a `Buffer` can be printed.

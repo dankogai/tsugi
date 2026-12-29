@@ -3223,3 +3223,17 @@ were there already, for Bytes and for files.
 
 "Release 0.7.9", said Dan. `Bytes` have numbers in them, a `File` has lines, and
 a `Buffer` can be printed.
+
+What came next was small again: a hint that was lost when the body of a closure
+needed a type, functions of a `Buffer` that walked where an array's count, and
+names that an array had and a range had not. "Fix all five", said Dan. The words
+of a text by their length are `words.grouped { $0.count }`, and how many there
+are of each is that with `.mapValues { $0.count }`.
+
+While that was being done, Dan had found `wasm2go`, which makes Go of
+WebAssembly, and asked: "Can we use it to make Tsugi a native compiler that
+compiles .tsugi to native codes including Tsugi itself?" Not as it is: it knows
+no garbage collection, and there is hardly a type in a module of tsugi's without
+it. But wasmtime makes native code of the same module already, and the compiler
+compiled so gives the same bytes. "Mark this ambition to TODO.md", said Dan,
+"but *.wasm is already doing good jobs as a 'universal binary'."

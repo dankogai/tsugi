@@ -1,0 +1,17 @@
+some(0) some(2) some(1) nil nil
+some(3) some(3) nil some(5) some(2)
+some(2) some(2) some(3) some(4) some(1)
+nil nil nil some(8) some(5)
+some(2) some(2) some(3) some(3) some(1)
+some(2) some(2) some(0) some(0) some(4)
+some(2) some(2) some(1) some(5) some(0)
+some(1) some(7) some(2) some(1) some(6)
+nil nil nil nil nil
+some(0) some(2) some(1) nil nil
+nil nil some(3) some(5) some(2)
+some(999999999998) nil some(9223372036854775807) nil some(0) some(2)
+some(2) some(4)
+some(0) some(2) some(('c', 3)) nil
+some(1) some(2) nil
+some(1) some(0) nil some(6) nil
+nil some(0)

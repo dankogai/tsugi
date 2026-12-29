@@ -108,6 +108,7 @@ multiplication of 128 bits, which WebAssembly lacks, as PCG would.
   compiled to WASI or with `--js`, and in a [`World`](World.md): it is all
   arithmetic of integers. SplitMix64 turns the seed into the four words,
   as xoshiro's makers advise, and they are never all 0.
+- `say(g)` writes which it is, `Random()` or `Random(stream)`.
 - `Random::stream()` takes its seed, 64 bits, from the host: a stream
   that is not the same twice, and quicker than the host's bytes.
 - The copies of a stream share its state: `let h = g` and a function

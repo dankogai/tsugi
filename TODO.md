@@ -204,6 +204,22 @@ memory. The source is the same, since counts and indices are `I64` already.
   does not hold the page, and shows what it prints as it prints it; and
   standard input that waits for the reader.
 
+## Native programs
+
+An ambition, for later. A `.wasm` file already does well as a "universal
+binary": the same bytes run on every system and processor, and wasmtime makes
+native code of them where they run. So wasm stays what tsugi makes, and this
+would be an extra, made only when it is asked for.
+
+- A program as one native file that runs where there is no wasmtime, the
+  compiler too. The first way to look at is a small launcher that holds
+  wasmtime's runtime and the program compiled ahead of time by
+  `wasmtime compile`, which takes tsugi's modules as they are. Such a file is
+  for one system and one kind of processor.
+- [wasm2go](https://github.com/goccy/wasm2go), which makes Go of wasm, does not
+  read tsugi's modules: it knows no garbage collection, no typed function
+  references and no `try_table`.
+
 ## A library for JavaScript
 
 - More that crosses from and to [a library](documents/library.md): an array, a

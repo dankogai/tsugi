@@ -80,6 +80,7 @@ let main() {
 | `m \|> n`     | `[K:V]` | both, with the value of `m` for a key of both           |
 | `m.merged(n, f)` | `[K:V]` | both, with `f(k, v, w)` for a key of both             |
 | `m.merge(n, f)` |        | the same, changing `m`                                  |
+| `m.mapValues(f)` | `[K:U]` | the same keys, each with `f(v)` for its value `v`     |
 | `m == n`       | `Bool`   | whether they have the same keys with equal values       |
 | `m.keys()`     | `[K:]`   | a new [set](Set.md) of the keys, in their order         |
 | `m.values()`   | `[V]`    | a new array of the values, in the order of their keys   |
@@ -220,7 +221,8 @@ array.
 
 A map is a [sequence](Sequence.md) of its keys with their values, each a
 tuple `(key:K, value:V)`, so it has `map`, `filter`, `reduce` and
-`flatMap`. They give arrays. It is a [`Collection`](Sequence.md#collection)
+`flatMap`. They give arrays; `m.mapValues(f)` gives a map, of the same keys in
+the same order, where `f` is given each value alone. It is a [`Collection`](Sequence.md#collection)
 too: `m.at(0)` is the first of them, by its place and not by a key, and
 `m.last` the last.
 
@@ -230,6 +232,7 @@ let main() {
   say("0: ", stock.map { $0.key ++ ": " ++ $0.value.toText() })
   say("1: ", stock.filter { $0.value > 0 }.map { $0.key })
   say("2: ", stock.reduce(0) { sum, each in sum + each.value })
+  say("3: ", stock.mapValues { $0 * 2 })
 }
 ```
 
@@ -237,6 +240,7 @@ let main() {
 0: ["apples: 3", "pears: 0", "plums: 12"]
 1: ["apples", "plums"]
 2: 15
+3: ["apples": 6, "pears": 0, "plums": 24]
 ```
 
 ## Counting things

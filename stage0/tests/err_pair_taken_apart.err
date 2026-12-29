@@ -1,1 +1,1 @@
-err_pair_taken_apart.tsugi:2:20: error: argument 1 of `map` must be ((Bytes, Int64)):_, found (_, _):(_, _); `{ ((k, v)) in ... }` takes a tuple apart
+err_pair_taken_apart.tsugi:2:20: error: argument 1 of `map` must be ((Bytes, Int64)):_, found (Bytes, Int64):(Int64, Bytes); `{ ((k, v)) in ... }` takes a tuple apart

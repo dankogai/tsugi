@@ -166,7 +166,8 @@ let main() {
 - `xs.indexOf(x)` and `xs.lastIndexOf(x)` are the index of the first and
   of the last element equal to `x`, and `xs.includes(x)` whether there is
   one: of an array whose elements are `Equatable`. Where JavaScript's
-  give -1, these give `nil`.
+  give -1, these give `nil`. Every
+  [`Collection`](Sequence.md#collection) has them, and those that follow.
 - `xs.find(f)` and `xs.findLast(f)` are the first and the last element
   of which `f` is true, and `xs.findIndex(f)` and `xs.findLastIndex(f)`
   their indexes, each `nil` if there is none.

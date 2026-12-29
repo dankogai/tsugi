@@ -64,7 +64,8 @@ A Buffer has the number of elements that it was made with, and does not grow.
 | `w.free()`                 | [gives the memory back](#giving-it-back)          |
 
 It is a [`Collection<T>`](Sequence.md#collection), so `for`, `map`, `filter`,
-`find`, `reduce`, `sorted()` and the rest work, and what they make is an array.
+`find`, `indexOf`, `reduce`, `sorted()` and the rest work, and what they make is
+an array.
 `fill` and `copy` are far faster than a loop: they are the instructions that
 WebAssembly has for this.
 

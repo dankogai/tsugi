@@ -236,7 +236,8 @@ array, handed to a function. These are its functions.
 - `Promise<T>()` is one that has no value yet, and `p.resolve(v)` gives it
   one. Only the first `resolve` counts.
 - `Promise::resolved(v)` is one that has its value already.
-- `p.isResolved` says whether it has.
+- `p.isResolved` says whether it has. `say(p)` writes that and not the value:
+  `Promise(waiting)` or `Promise(resolved)`.
 - `p.then { v in ... }` is the Promise of what the function makes of the
   value: it needs no `async` function around it.
 - `Promise::all(ps)` is the Promise of every value of an array of

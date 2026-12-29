@@ -1,0 +1,9 @@
+// A Promise says whether it has its value, and Random which one it is.
+struct Job { .name:Bytes, .done:Promise<I64> }
+let main() {
+  let p = Promise<I64>()
+  say(p, ' ', Promise::resolved(3), ' ', [p, Promise::resolved(1)])
+  p.resolve(1)
+  say(p, ' ', Job('a', p))
+  say(Random(), ' ', Random::stream(seed: 1))
+}

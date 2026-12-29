@@ -1,0 +1,11 @@
+World() [World()]
+World() is World()
+Promise<I64>() is Promise(waiting)
+Promise::resolved(1) is Promise(resolved)
+Random() is Random()
+Random::stream(seed: 1) is Random(stream)
+let v = World() is ()
+v.eval("World()") is ok(World())
+[1, 2, 3].grouped { $0 % 2 } is [1: [1, 3], 0: [2]]
+(1 ... 5).indexOf(3) is some(2)
+['a': 1].map { (k, v) in v.hex }: 1:14: argument 1 of `map` must be ((Bytes, Int64)):_, found (Bytes, Int64):Text; `{ ((k, v)) in ... }` takes a tuple apart

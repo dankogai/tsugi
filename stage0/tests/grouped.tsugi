@@ -1,0 +1,33 @@
+// `grouped`, `partitioned`, and `mapValues` of a map.
+let main() {
+  let words = ['to', 'be', 'or', 'not', 'a', 'bee']
+  say(words.grouped { $0.count })
+  say(words.grouped(by: { $0[0] })['b'[0]])
+  say(words.grouped { $0.count }.mapValues { $0.count })
+  let (even, odd) = (1 ... 9).partitioned { $0 % 2 == 0 }
+  say(even, ' ', odd, ' ', words.partitioned(by: { $0.count > 2 }))
+  let none:[I64] = []
+  say(none.grouped { $0 }, ' ', none.partitioned { $0 > 0 })
+  say((1...).lazy.map { $0 * $0 }.prefix(5).grouped { $0 % 3 })
+  say(['x': 1, 'y': 2, 'z': 1].grouped { $0.value })
+  say(Text('hello').grouped { $0 }.mapValues { $0.count })
+
+  // The two maps are apart from each other.
+  var ages = ['ada': 36, 'bob': 41]
+  var next = ages.mapValues { $0 + 1 }
+  next['cy'] = 1
+  ages['ada'] = 0
+  ages['dan'] = 5
+  say(ages, ' ', next, ' ', ages['cy'], ' ', next['dan'], ' ', next['ada'])
+  // With keys taken out, and of a map large enough to have a table.
+  ages.remove('ada')
+  say(ages.mapValues { $0.toText() }, ' ', ages.mapValues { $0 > 9 }.count)
+  var big = Dict(...(0 ..< 1000).map { ($0, $0) })
+  let twice = big.mapValues { $0 * 2 }
+  for i in 0 ..< 1000 { if i % 3 != 0 { big.remove(i) } }
+  let rest = big.mapValues { $0 * 2 }
+  say(twice.count, ' ', twice[999], ' ', rest.count, ' ', rest[999], ' ',
+    rest[998], ' ', rest.has(1))
+  let empty:[I64:I64] = [:]
+  say(empty.mapValues { $0 + 1 })
+}

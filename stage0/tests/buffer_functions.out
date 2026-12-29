@@ -1,0 +1,9 @@
+[10, 14, 10, 18, 4] [7, 9] [5, 7, 5, 9, 2]
+3150 28 28
+[(0, 5), (1, 7), (2, 5), (3, 9), (4, 2)] true false true false
+some(2) some(9) some(9) some(2)
+some(7) nil some(1) nil true false
+[2, 5, 5, 7, 9] [2, 9, 5, 7, 5] [(5, 1), (7, 2)] [5, 7]
+some(0.0) some(1.0) some(0) false
+some(nan) some(nan) nil
+[] [] nil nil nil true 1

@@ -1,0 +1,1 @@
+err_pair_taken_apart_body.tsugi:2:30: error: argument 1 of `map` must be ((Int64, Int64)):_, found (Int64, Int64):Text; `{ ((a, b)) in ... }` takes a tuple apart

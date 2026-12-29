@@ -1,0 +1,3 @@
+let main() {
+  say(['a': 'bb'].filter { $1.count > 1 })
+}

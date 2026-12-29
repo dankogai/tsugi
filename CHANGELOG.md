@@ -5,6 +5,36 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- `s.grouped(by: f)` of every sequence, a map of its elements in groups by what
+  `f` gives for each, and `s.partitioned(by: f)`, those `f` is `true` of and the
+  others. See [Sequence.md](documents/Sequence.md#in-groups).
+- `m.mapValues(f)` of a map, a map of the same keys.
+- `indexOf`, `lastIndexOf`, `findIndex`, `findLast` and `findLastIndex` of every
+  `Collection`, a `Buffer`, a range, a map and a set too; an array had them. Of a
+  range `indexOf` takes no walk.
+- A `Promise`, a `Random` and a `World` are `Textable`: `Promise(waiting)` or
+  `Promise(resolved)`, `Random()` or `Random(stream)`, and `World()`. `eval`
+  shows them so too, and not what they are made of.
+
+### Fixed
+
+- `m.map { (k, v) in v.count }`, a closure of two values where one tuple is
+  given, said "cannot infer the type of the value before `.count`" if its body
+  needed a type. It says that `{ ((k, v)) in ... }` takes a tuple apart, as it did
+  of any other body.
+
+### Changed
+
+- `map`, `filter`, `reduce`, `min`, `max`, `every`, `find` and the like of a
+  `Buffer` are as quick as an array's: they took several times as long.
+- A program that adds a `grouped`, a `partitioned`, a `mapValues` or one of the
+  five above to every sequence, map or Collection, or makes a `Promise`, a
+  `Random` or a `World` `Textable`, is told that there is one.
+
 ## 0.7.9, 2026-12-29
 
 ### Added

@@ -22,6 +22,11 @@ extend World {
   }
 }
 
+// What it holds is for its `eval` to say.
+extend World:Textable {
+  let .toText():Text { Text { _bytes: 'World()' } }
+}
+
 // The World this program is.
 var global = World { _handle: 0^ }
 

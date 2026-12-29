@@ -255,6 +255,11 @@ extend World {
   }
 }
 
+// What it holds is for its `eval` to say.
+extend World:Textable {
+  let .toText():Text { Text { _bytes: 'World()' } }
+}
+
 // Adds to `program` the module that `imp` names, and before it those it
 // uses, but not those in `loaded`: as the compiler does, from its file,
 // which a piece names from the current directory and a module from where

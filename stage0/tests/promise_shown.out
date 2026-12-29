@@ -1,0 +1,3 @@
+Promise(waiting) Promise(resolved) [Promise(waiting), Promise(resolved)]
+Promise(resolved) Job(name: 'a', done: Promise(resolved))
+Random() Random(stream)

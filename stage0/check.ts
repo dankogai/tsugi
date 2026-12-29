@@ -10435,10 +10435,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             want.params.length === e.params.length
           ? want
           : undefined;
+        // One of several values where one of a tuple of as many is wanted is
+        // refused where it is given. Until then they are the tuple's, so that
+        // it is that which is said, and not that the body is of no type.
+        const only = want?.k === "fn" && want.params.length === 1
+          ? opened(want.params[0])
+          : undefined;
+        const n = e.params.length;
+        const parts = n > 1 && only?.k === "adt" &&
+            only.name === "core.Tuple" + n
+          ? only.args
+          : undefined;
         const params = e.params.map((p, i) => {
           if (p.ann !== undefined) {
             return resolveType(info, mod, sig.tparams, p.ann);
           }
+          if (parts !== undefined) return parts[i];
           // An unwritten parameter is `var` where one is wanted.
           if (known?.vars?.[i] === true) p.mut = true;
           return known === undefined ? fresh() : known.params[i];

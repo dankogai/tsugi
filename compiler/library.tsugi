@@ -23994,6 +23994,7 @@ called) {
     var knownParams:[ast.Type] = []
     var knownRet:ast.Type? = nil
     var knownVars:[Bool] = []
+    var parts:[ast.Type] = []
     if let want = hint {
       match ast.opened(want) {
         .fnTy(ps, r, vs) => {
@@ -24012,6 +24013,15 @@ called) {
             knownParams = ps
             knownRet = .some(r)
             knownVars = vs
+          } else if ps.count == 1 && written.count > 1 {
+            // One of several values where one of a tuple of as many is
+            // wanted is refused where it is given. Until then they are the
+            // tuple\'s, so that it is that which is said, and not that the
+            // body is of no type.
+            let several = \'core.Tuple\' ++ written.count.toText().bytes
+            if let .adtTy(tuple, args, _) = ast.opened(ps[0]) {
+              if tuple == several { parts = args }
+            }
           }
         }
         .metaTy(_) => {}
@@ -24031,6 +24041,8 @@ called) {
     for i in 0 ..< written.count {
       if let ann = written[i].ann {
         params.push(resolveType(.info, .mod, .sig.tparams, ann))
+      } else if parts.count > 0 {
+        params.push(parts[i])
       } else if present(knownRet) {
         // An unwritten parameter is `var` where one is wanted.
         if knownVars.count > 0 && knownVars[i] { written[i].mut = true }
@@ -32280,6 +32292,11 @@ extend World {
   }
 }
 
+// What it holds is for its `eval` to say.
+extend World:Textable {
+  let .toText():Text { Text { _bytes: \'World()\' } }
+}
+
 // Adds to `program` the module that `imp` names, and before it those it
 // uses, but not those in `loaded`: as the compiler does, from its file,
 // which a piece names from the current directory and a module from where
@@ -32984,6 +33001,11 @@ extend World {
   let .eval(source:Text):Result<Value, Text> {
     .err(Text { _bytes: \'only the interpreter evaluates\' })
   }
+}
+
+// What it holds is for its `eval` to say.
+extend World:Textable {
+  let .toText():Text { Text { _bytes: \'World()\' } }
 }
 
 // The World this program is.

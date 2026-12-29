@@ -178,12 +178,13 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `xs.push(x, ...ys)` and `xs.pop()`; changed anywhere with
   `xs.splice(i, n, ys...)`, `xs.unshift(ys...)` and `xs.shift()`, and searched with `xs.indexOf(x)`,
   `xs.lastIndexOf(x)`, `xs.includes(x)`, `xs.find(f)`, `xs.findIndex(f)`,
-  `xs.findLast(f)` and `xs.findLastIndex(f)`, as JavaScript's are
+  `xs.findLast(f)` and `xs.findLastIndex(f)`, as JavaScript's are, and as every
+  `Collection` can be
 - dictionaries: `[K:V]` (or `Dict<K, V>`, which `Map<K, V>`,
   `Dictionary<K, V>` and `Hash<K, V>` are other names of), written
   `["a": 1, "b": 2]` or `[:]` when empty. `m[k]` is an `V?`, `m[k] = v`
   sets a key, and there are `m.count`, `m.has(k)`, `m.remove(k)`,
-  `m.keys()` and `m.values()`. Keys stay in the order they were first
+  `m.keys()`, `m.values()` and `m.mapValues { $0 * 2 }`. Keys stay in the order they were first
   set, and may be of any type with the
   standard trait `Hashable`, which refines `Equatable`: integers, floats,
   `Bool`, `Bytes`, `Text`, arrays and tuples of those, or your own. A
@@ -474,7 +475,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   elements has `splitted`, one of `Joinable` elements `joined`:
   `["a":, "b":].joined(separator: ",")`, and one of `Comparable`
   elements `sorted()`, `min` and `max`. Elements of any kind are put in order
-  by a closure: `people.sorted { $0.age < $1.age }`
+  by a closure: `people.sorted { $0.age < $1.age }`; and in groups by one too:
+  `words.grouped { $0.count }` is a map of arrays, and
+  `xs.partitioned { $0 > 0 }` those it is `true` of and the others
 - a `Collection` is a sequence with a `count` and the element at any place,
   `xs.at(-1)`, which is `nil` where there is none: arrays, maps, sets, ranges
   and `Bytes` are, and a walk is not

@@ -57,6 +57,8 @@ let main() {
 | `s.reversed()`       | `[Element]`   | the elements, the last first                   |
 | `s.sorted(by: f)`    | `[Element]`   | the elements in the order `f` says, [below](#in-order) |
 | `s.min(by: f)` `s.max(by: f)` | `Element?` | the least and the greatest in that order |
+| `s.grouped(by: f)`   | `[K:[Element]]` | the elements in groups, [by what `f` gives](#in-groups) |
+| `s.partitioned(by: f)` | `([Element], [Element])` | those `f` is `true` of, and [the others](#in-groups) |
 | `s.lazy`             | `Lazy<Element>` | the same elements, [worked on lazily](#lazy) |
 | `s.iterator()`       | `Iterator<Element>` | a new walk over the elements             |
 
@@ -128,6 +130,34 @@ let main() {
 5: [-2, 3, -3, 4]
 6: [3: 1, 1: 2, 4: 1, 5: 1]
 7: 14
+```
+
+## In groups
+
+`s.grouped(by: f)` is a map of arrays: `f` gives a key for each element, of any
+`Hashable` type, and under each key are the elements it was given for. Keys and
+elements stay in the order they came. `s.partitioned(by: f)` is for two groups,
+as a tuple: the elements that `f` is `true` of, and the others. The name `by` may
+be left out of both.
+
+```typescript
+let main() {
+  let words = ["to", "be", "or", "not", "a", "bee"]
+  let byLength = words.grouped { $0.count }
+  say("0: ", byLength)
+  say("1: ", byLength[2] ?? [], " ", byLength[9] ?? [])
+  // How many there are of each.
+  say("2: ", byLength.mapValues { $0.count })
+  let (even, odd) = (1 ... 9).partitioned { $0 % 2 == 0 }
+  say("3: ", even, " ", odd)
+}
+```
+
+```text
+0: [2: ["to", "be", "or"], 3: ["not", "bee"], 1: ["a"]]
+1: ["to", "be", "or"] []
+2: [2: 3, 3: 2, 1: 1]
+3: [2, 4, 6, 8] [1, 3, 5, 7, 9]
 ```
 
 ## In order
@@ -372,6 +402,11 @@ let main() {
   the places they had, until the map next grows.
 - Every Collection has all that a sequence has, and `last`, `isEmpty` and
   `picked` of its own that neither walk nor make an array.
+- It can be searched for a place, as an array is: `c.indexOf(x)` and
+  `c.lastIndexOf(x)` of `Equatable` elements, and `c.findIndex(f)`,
+  `c.findLast(f)` and `c.findLastIndex(f)` of any, each `nil` if there is none.
+  Of a range `indexOf` is worked out and not walked for:
+  `(1 ... 1000000000000).indexOf(999999999999)` is `some(999999999998)`.
 - A type of your own is one with a `count` and an `at`, and an extension for
   [`Sequence`](#a-sequence-of-your-own) as well, of the same `Element`. A
   Collection [refines](trait.md#refining-a-trait) it, and a function that

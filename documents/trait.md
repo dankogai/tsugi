@@ -1426,7 +1426,7 @@ library is `Textable`. What each type is of them is this table:
 | `T^`                           | yes         |              |            |             |
 | `Stride<I>`                    |             |              |            | if `I` is   |
 | `Bits<N>`, `CodePoints`, `Any`, the other errors |  |       |            | yes         |
-| `Buffer<T>`, `File`            |             |              |            | yes         |
+| `Buffer<T>`, `File`, `Promise<T>`, `Random`, `World` | |   |            | yes         |
 | `Lazy<Element>`, `Iterator<Element>` | |         |            |             |
 
 - The arrows between traits are the declarations:

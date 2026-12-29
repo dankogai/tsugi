@@ -1,0 +1,61 @@
+// `indexOf`, `findIndex`, `findLast` and the rest, of every Collection.
+struct Ring { .xs:[I64], .count:I64 }
+extend Ring:Collection<I64> {
+  let .at(i:I64):I64? {
+    let n = if i < 0 { i + .count } else { i }
+    if n < 0 || n >= .count { nil } else { .some(.xs[n % .xs.count]) }
+  }
+}
+extend Ring:Sequence<I64> {
+  let .iterator():Iterator<I64> {
+    let ring = self
+    var i = -1
+    Iterator({
+      i += 1
+      ring.at(i)
+    })
+  }
+}
+
+let ends<C:Collection<I64>>(c:C, x:I64) {
+  say(c.indexOf(x), ' ', c.lastIndexOf(x), ' ', c.findIndex { $0 > x }, ' ',
+    c.findLast { $0 < x }, ' ', c.findLastIndex { $0 < x })
+}
+
+let main() {
+  ends([5, 7, 5, 9], 5)
+  ends([5, 7, 5, 9], 9)
+  ends(3 ... 9, 5)
+  ends(3 ..< 9, 9)
+  ends((0 ..< 20).stride(by: 3), 6)
+  ends((0 ... 20).stride(by: -5), 10)
+  ends([5:, 7:, 6:], 6)
+  ends(Ring([1, 2, 3], 8), 2)
+  ends(Ring([1], 0), 1)
+  let b = Buffer<I64>(4)
+  b[...] = [5, 7, 5, 9]
+  ends(b, 5)
+  ends(b, 8)
+  // A range knows without a walk, as far as an Int64 says.
+  say((1 ... 1000000000000).indexOf(999999999999), ' ',
+    (1 ... 1000000000000).lastIndexOf(0), ' ', (0...).indexOf(I64::max), ' ',
+    (I64::min ... I64::max).indexOf(I64::max), ' ',
+    (I64::min ... I64::max).indexOf(I64::min), ' ',
+    ('a'[0] ... 'z'[0]).indexOf('c'[0]))
+  say(I8(20).bits.indexOf(true), ' ', I8(20).bits.lastIndexOf(true))
+  // The places of a map and a set are of the keys that are there.
+  var m = ['a': 1, 'b': 2, 'c': 3, 'd': 2]
+  m.remove('a')
+  say(m.findIndex { $0.value == 2 }, ' ', m.findLastIndex { $0.value == 2 },
+    ' ', m.findLast { $0.value == 3 }, ' ', m.findLast { $0.value == 1 })
+  say(m.indexOf((key: 'c', value: 3)), ' ', m.lastIndexOf((key: 'd', value: 2)),
+    ' ', m.indexOf((key: 'c', value: 4)))
+  var s = [4:, 6:, 8:]
+  s.remove(4)
+  say(s.indexOf(8), ' ', s.lastIndexOf(6), ' ', s.indexOf(4), ' ',
+    s.findLast { $0 < 8 }, ' ', s.findLastIndex { $0 > 9 })
+  // One of many, of which some were taken out, in no more than a walk.
+  var many = Dict(...(0 ..< 100000).map { ($0, $0) })
+  many.remove(5)
+  say(many.findLast { $0.value < 0 }, ' ', many.findLastIndex { $0.key == 0 })
+}

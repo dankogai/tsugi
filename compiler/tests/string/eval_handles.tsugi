@@ -1,0 +1,16 @@
+// What a World, a Promise and a Random are shown as, by `eval` and by `say`.
+let main() {
+  var w = World()
+  say(w, " ", [World()])
+  for text in [
+    "World()", "Promise<I64>()", "Promise::resolved(1)", "Random()",
+    "Random::stream(seed: 1)", "let v = World()", "v.eval(\"World()\")",
+    "[1, 2, 3].grouped { $0 % 2 }", "(1 ... 5).indexOf(3)",
+    "['a': 1].map { (k, v) in v.hex }",
+  ] {
+    match w.eval(text) {
+      .ok(v) => say(`${text} is ${v}`),
+      .err(why) => say(`${text}: ${why}`),
+    }
+  }
+}

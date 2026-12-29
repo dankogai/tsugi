@@ -2248,6 +2248,8 @@ order its keys were first set, `[T:]` a `Sequence<T>`, `Range<I>` a
 | `s.reversed()`       |                                 | `[Element]` | the elements, the last first                 |
 | `s.sorted(by: f)`    | `(Element, Element):Bool`       | `[Element]` | the elements in the order `f` says: `f(a, b)` is whether `a` goes before `b`; the sort is stable |
 | `s.min(by: f)` `s.max(by: f)` | `(Element, Element):Bool` | `Element?` | the first of the least or the greatest elements in the order `f` says; the functions `minBy` and `maxBy` |
+| `s.grouped(by: f)`   | `(Element):K`, `K:Hashable`     | `[K:[Element]]` | the elements that `f` gives each key for, under that key, both in the order they came |
+| `s.partitioned(by: f)` | `(Element):Bool`              | `([Element], [Element])` | the elements that `f` is `true` of, and the others |
 | `s.lazy`             | a property                      | `Lazy<Element>` | the same elements, as a lazy sequence    |
 
 Each asks the sequence for a new iterator and walks it to its end, but
@@ -2294,10 +2296,10 @@ of `Equatable`, of `Joinable` or of `Comparable` elements more, from extensions 
 | `parts.joined(separator: sep)` | `Sequence<T>`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two; nothing, if it is left out and the parts are `Bytes`, `Text`s or arrays |
 | `xs.splice(start, n, items...)` | `[T]`      |             | takes `n` elements from `start` out and puts `items` in their place, in place; traps as `xs.sliced(start, start + n)` does |
 | `xs.unshift(items...)`  | `[T]`              |             | puts `items` before the first element, in place |
-| `xs.indexOf(x)` `xs.lastIndexOf(x)` | `[T]`, `T:Equatable` | `Int64?` | the index of the first or the last element equal to `x`; `nil` if none is |
-| `xs.includes(x)`        | `[T]`, `T:Equatable` | `Bool`    | whether an element is equal to `x`         |
-| `xs.find(f)` `xs.findLast(f)` | `[T]`        | `T?`        | the first or the last element of which `f` is true; `nil` if there is none |
-| `xs.findIndex(f)` `xs.findLastIndex(f)` | `[T]` | `Int64?` | the index of that element                  |
+| `xs.indexOf(x)` `xs.lastIndexOf(x)` | `Collection<T>`, `T:Equatable` | `Int64?` | the index of the first or the last element equal to `x`; `nil` if none is |
+| `xs.includes(x)`        | `Sequence<T>`, `T:Equatable` | `Bool`    | whether an element is equal to `x`         |
+| `xs.find(f)` `xs.findLast(f)` | `Sequence<T>`, `Collection<T>` | `T?`        | the first or the last element of which `f` is true; `nil` if there is none |
+| `xs.findIndex(f)` `xs.findLastIndex(f)` | `Collection<T>` | `Int64?` | the index of that element                  |
 
 `s.sorted(by: f)` is the function `sortedBy` and `s.sort(by: f)` is
 `sortBy`, which are of any sequence and any array. The name `by` may be left
@@ -2565,6 +2567,7 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
 | `m.pick()`         | `(key:K, value:V)?` | takes an entry out, chosen at random, and gives it    |
 | `m.keys()`         | `[K:]`   | a new set of the keys, in their order                       |
 | `m.values()`       | `[V]`    | a new array of the values, in the order of their keys       |
+| `m.mapValues(f)`   | `[K:U]`  | a new map of the same keys, each with `f(v)` for its value `v` |
 | `m <\| n`, `m \|> n` | `[K:V]` | a new map of the entries of both; a key of both has the value of `n`, or of `m` |
 | `m.merged(n, resolver)` | `[K:V]` | the same, where `resolver(k, v, w)` makes the value of a key of both; without one, `m <\| n` |
 | `m.merge(n, resolver)` |    | the same, changing `m`                                      |

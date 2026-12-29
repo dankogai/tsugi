@@ -1,0 +1,24 @@
+// What a Buffer has of its own of what every sequence has.
+let main() {
+  let w = Buffer<I32>(5)
+  w[...] = [5, 7, 5, 9, 2]
+  say(w.map { $0 * 2 }, ' ', w.filter { $0 > 5 }, ' ', w.toArray())
+  say(w.reduce(I32(1)) { $0 * $1 }, ' ', w.reduce(0) { n, x in n + I64(x) },
+    ' ', w.reduce(into: 0) { (var n, x) in n += I64(x) })
+  say(w.enumerated(), ' ', w.every { $0 > 1 }, ' ', w.every { $0 > 2 }, ' ',
+    w.some { $0 > 8 }, ' ', w.some { $0 > 9 })
+  say(w.min, ' ', w.max, ' ', w.min { $0 > $1 }, ' ', w.max(by: { $0 > $1 }))
+  say(w.find { $0 > 5 }, ' ', w.find { $0 > 9 }, ' ', w.findIndex { $0 > 5 },
+    ' ', w.findIndex { $0 > 9 }, ' ', w.includes(9), ' ', w.includes(8))
+  say(w.sorted(), ' ', w.reversed(), ' ', w.zip([1, 2]), ' ', w.prefix(2))
+  // The first of equals, and what is not in an order.
+  let f = Buffer<F64>(3)
+  f[...] = [0.0, -0.0, 1.0]
+  say(f.min, ' ', f.max, ' ', f.indexOf(-0.0), ' ', f.includes(0.0 / 0.0))
+  f[0] = 0.0 / 0.0
+  say(f.min, ' ', f.toArray().min, ' ', f.indexOf(f[0]))
+  // One without elements.
+  w.free()
+  say(w.map { $0 }, ' ', w.toArray(), ' ', w.min, ' ', w.max, ' ',
+    w.indexOf(0), ' ', w.every { $0 > 9 }, ' ', w.reduce(1) { n, _ in n + 1 })
+}

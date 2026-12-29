@@ -3378,6 +3378,16 @@ extend Random {
   }
 }
 
+// Which of the two it is; the words of a stream are its own.
+extend Random:Textable {
+  let .toText():Text {
+    textOf(match ._state {
+      .some(_) => 'Random(stream)',
+      nil => 'Random()',
+    })
+  }
+}
+
 // What xoshiro256** gives of the four words `r` links to, which it turns
 // over for the next.
 let xoshiroNext(r:RandomState^):I64 {
@@ -4942,6 +4952,13 @@ extend Promise<T> {
   }
 }
 
+// Whether it has its value; not which, that may be nothing to write.
+extend Promise<T>:Textable {
+  let .toText():Text {
+    textOf(if .isResolved { 'Promise(resolved)' } else { 'Promise(waiting)' })
+  }
+}
+
 // What a server answered to `fetch`: the status it gave, and the body.
 struct Response { .status:I64, .body:Bytes }
 
@@ -5679,6 +5696,26 @@ extend Dict<K:Hashable, V> {
     if let x = e { .remove(x.key) }
     e
   }
+
+  // The same keys, each with what `f` makes of its value. Where no key was
+  // taken out, the map's own table serves, and none is hashed again.
+  let .mapValues<U>(f:(V):U):[K:U] {
+    if .count < ._allKeys.count {
+      var out:[K:U] = [:]
+      for i in 0 ..< ._allKeys.count {
+        if ._live[i] { mapSet(var out, ._allKeys[i], f(._allValues[i])) }
+      }
+      return out
+    }
+    Dict {
+      _allKeys: ._allKeys,
+      _allValues: ._allValues.map(f),
+      _live: ._live,
+      _slots: ._slots,
+      count: .count,
+      _hashes: ._hashes,
+    }
+  }
 }
 
 extend Dict<K, V> {
@@ -5813,6 +5850,57 @@ extend Collection {
   let .picked(using:Random = Random()):Element? {
     if .count == 0 { return nil }
     .at(randomUpTo(U64::fromI64(.count - 1), using).i64)
+  }
+
+  // `findIndex(f)`: the place of the first element for which `f` is true, or
+  // nil if there is none. `findLast(f)` and `findLastIndex(f)` look from the
+  // end.
+  let .findIndex(f:(Element):Bool):I64? {
+    var i = 0
+    let it = .iterator()
+    while let x = it.next() {
+      if f(x) { return .some(i) }
+      i += 1
+    }
+    nil
+  }
+  let .findLast(f:(Element):Bool):Element? {
+    var i = .count - 1
+    while i >= 0 {
+      if let x = .at(i) { if f(x) { return .some(x) } }
+      i -= 1
+    }
+    nil
+  }
+  let .findLastIndex(f:(Element):Bool):I64? {
+    var i = .count - 1
+    while i >= 0 {
+      if let x = .at(i) { if f(x) { return .some(i) } }
+      i -= 1
+    }
+    nil
+  }
+}
+
+// As JavaScript's: the place of the first element that is `x`, or nil if none
+// is; `lastIndexOf(x)` that of the last.
+extend Collection<Element:Equatable> {
+  let .indexOf(x:Element):I64? {
+    var i = 0
+    let it = .iterator()
+    while let y = it.next() {
+      if y == x { return .some(i) }
+      i += 1
+    }
+    nil
+  }
+  let .lastIndexOf(x:Element):I64? {
+    var i = .count - 1
+    while i >= 0 {
+      if let y = .at(i) { if y == x { return .some(i) } }
+      i -= 1
+    }
+    nil
   }
 }
 
@@ -6181,6 +6269,33 @@ extend Sequence {
       }
     }
     most
+  }
+
+  // The elements in groups, an array of those that `by` gives the same key
+  // for under that key, in the order the keys first came.
+  let .grouped<K:Hashable>(by:(Element):K):[K:[Element]] {
+    var places:[K:I64] = [:]
+    var groups:[[Element]] = []
+    let it = .iterator()
+    while let x = it.next() {
+      let key = by(x)
+      if let i = places[key] {
+        groups[i].push(x)
+      } else {
+        places[key] = groups.count
+        groups.push([x])
+      }
+    }
+    places.mapValues { groups[$0] }
+  }
+
+  // The elements that `by` says yes to, and the others.
+  let .partitioned(by:(Element):Bool):([Element], [Element]) {
+    var yes:[Element] = []
+    var no:[Element] = []
+    let it = .iterator()
+    while let x = it.next() { if by(x) { yes.push(x) } else { no.push(x) } }
+    (yes, no)
   }
 
   // The same elements, with `map`, `filter` and `prefix` that do their
@@ -6844,6 +6959,20 @@ extend Dict<K, V>:Collection<(key:K, value:V)> {
   }
 }
 
+// From the end, one after another: `at` would pass over the places of those
+// taken out once for each. An entry is in a map once, as `x` is in a set.
+extend Dict<K, V> {
+  let .findLast(f:((key:K, value:V)):Bool):(key:K, value:V)? {
+    .toArray().findLast(f)
+  }
+  let .findLastIndex(f:((key:K, value:V)):Bool):I64? {
+    .toArray().findLastIndex(f)
+  }
+}
+extend Dict<K:Equatable, V:Equatable> {
+  let .lastIndexOf(x:(key:K, value:V)):I64? { .indexOf(x) }
+}
+
 extend Dict<K, V>:Sequence<(key:K, value:V)> {
   let .iterator():Iterator<(key:K, value:V)> {
     let m = self
@@ -6912,6 +7041,15 @@ extend Range<I:Strideable> {
     if n < 0 || .closed && n == I64::max { return I64::max }
     if .closed { n + 1 } else { n }
   }
+
+  // The place of `x`, which is once in it if it is, and needs no walk. There
+  // is none where an Int64 does not say it.
+  let .indexOf(x:I):I64? {
+    if !.has(x) { return nil }
+    let n = .lowerBound.distance(to: x)
+    if n < 0 { nil } else { .some(n) }
+  }
+  let .lastIndexOf(x:I):I64? { .indexOf(x) }
 }
 
 extend Range<I:Strideable>:Collection<I> {
@@ -7541,7 +7679,6 @@ extend Buffer<T:Storable> {
     if to < from { trap('slice out of range') }
     self[from ..< to]
   }
-  let .toArray():[T] { self[0...] }
 
   // Makes each of the elements at `part` `x`.
   let .fill(x:T, part:Range<I64> = 0...) {
@@ -7600,6 +7737,113 @@ extend Buffer<T:Storable>:Sequence<T> {
       at += 1
       .some(xs[at - 1])
     })
+  }
+}
+
+// These, which every sequence has, are its own, as an array's are: they count
+// along it in place of walking it, and so are quicker.
+extend Buffer<T:Storable> {
+  let .toArray():[T] {
+    var out:[T] = []
+    for x in self { out.push(x) }
+    out
+  }
+
+  let .map<U>(f:(T):U):[U] {
+    var out:[U] = []
+    for x in self { out.push(f(x)) }
+    out
+  }
+
+  let .filter(keep:(T):Bool):[T] {
+    var out:[T] = []
+    for x in self {
+      if keep(x) { out.push(x) }
+    }
+    out
+  }
+
+  let .reduce<A>(start:A, f:(A, T):A):A {
+    var acc = start
+    for x in self { acc = f(acc, x) }
+    acc
+  }
+
+  let .reduceInto<A>(start:A, f:(var A, T):()):A {
+    var acc = start
+    for x in self { f(var acc, x) }
+    acc
+  }
+
+  let .enumerated():[(offset:I64, element:T)] {
+    var out:[(offset:I64, element:T)] = []
+    for x in self { out.push((offset: out.count, element: x)) }
+    out
+  }
+
+  let .every(cond:(T):Bool):Bool {
+    for x in self {
+      if !cond(x) { return false }
+    }
+    true
+  }
+
+  let .some(cond:(T):Bool):Bool {
+    for x in self {
+      if cond(x) { return true }
+    }
+    false
+  }
+
+  let .minBy(by:(T, T):Bool):T? {
+    if .count == 0 { return nil }
+    var least = self[0]
+    for x in self {
+      if by(x, least) { least = x }
+    }
+    .some(least)
+  }
+
+  let .maxBy(by:(T, T):Bool):T? {
+    if .count == 0 { return nil }
+    var most = self[0]
+    for x in self {
+      if by(most, x) { most = x }
+    }
+    .some(most)
+  }
+
+  let .find(f:(T):Bool):T? {
+    for x in self {
+      if f(x) { return .some(x) }
+    }
+    nil
+  }
+  let .findIndex(f:(T):Bool):I64? {
+    for i in 0 ..< .count {
+      if f(self[i]) { return .some(i) }
+    }
+    nil
+  }
+}
+
+extend Buffer<T:Storable & Comparable> {
+  get .min:T? { .minBy { $0 < $1 } }
+  get .max:T? { .maxBy { $0 < $1 } }
+}
+
+extend Buffer<T:Storable & Equatable> {
+  let .indexOf(x:T):I64? {
+    for i in 0 ..< .count {
+      if self[i] == x { return .some(i) }
+    }
+    nil
+  }
+  let .includes(x:T):Bool {
+    for y in self {
+      if y == x { return true }
+    }
+    false
   }
 }
 
@@ -7753,6 +7997,14 @@ extend Set<T:Hashable> {
 
 extend Set<T>:Collection<T> {
   let .at(i:I64):T? { .index.at(i)?.key }
+}
+
+extend Set<T> {
+  let .findLast(f:(T):Bool):T? { .index._keys().findLast(f) }
+  let .findLastIndex(f:(T):Bool):I64? { .index._keys().findLastIndex(f) }
+}
+extend Set<T:Equatable> {
+  let .lastIndexOf(x:T):I64? { .indexOf(x) }
 }
 
 extend Set<T>:Sequence<T> {

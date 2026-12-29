@@ -3248,3 +3248,6 @@ removed, and so was a `Text` asked for its graphemes one by one. Others could no
 be said: a function that adds up numbers of any kind had to be given a zero. "Fix
 all seven", said Dan. `T(0)` is a zero of any kind now, `try m[k].ok(or: .missing)`
 says why there is nothing, and a map forgets what was removed.
+
+"Release 0.7.11", said Dan. A function of numbers makes its own, a text keeps
+its place, and an optional can say why it is empty.

@@ -212,11 +212,12 @@ native code of them where they run. So wasm stays what tsugi makes, and this
 would be an extra, made only when it is asked for: a program as one native file
 that runs where there is no wasmtime, the compiler too.
 
-`tsugi build --native` translates the finished `.wasm` to C and has the C
-compiler of the machine, `cc`, make a program of it. The optimizing is left to
-`cc`, and nothing but the program is needed to run it. Both compilers make the
-same module already, so the translator is written once, in tsugi, and stage0
-needs none.
+It is to be a project of its own, apart from tsugi: a translator, written in
+tsugi, that takes a finished `.wasm`, writes C and has the C compiler of the
+machine, `cc`, make a program of it. The C is only a step on the way. The
+optimizing is left to `cc`, and nothing but the program is needed to run it.
+tsugi itself does not change: both compilers make the same module already, and
+wasm is all that they emit.
 
 Tried on 2026-12-30 with a prototype of some 500 lines, not made to be kept, on
 a Mac with an Apple chip, against wasmtime 52 with its modules compiled ahead:
@@ -233,8 +234,15 @@ All of them printed the same as under wasmtime, and the native compiler made
 `bootstrap/tsugi.wasm` byte for byte. The compiler is 24 MB of C, which takes
 `clang -O2` 71 seconds in one file.
 
-Not tried: exceptions, vectors, `eval`, `Buffer`, most of `File`, `sleep`, and
-any system but macOS.
+The C is for GCC and clang alike, in the extensions that both have, and not for
+Microsoft's compiler. The tasks print the same with either: GCC 15 makes
+programs that take 0.95 of the time of clang's, and takes over three times as
+long to make them. A closure asks nothing of either, neither GCC's trampolines
+nor clang's blocks: in the wasm it is a struct with a function reference
+already, and to call it is to call by a pointer.
+
+Not tried: exceptions, vectors, `eval`, `Buffer`, most of `File`, `sleep`, the
+compiler by GCC, and any system but macOS.
 
 The other ways looked at:
 
@@ -249,14 +257,16 @@ The other ways looked at:
 
 ### 1. The translator, and exceptions
 
-- It reads a `.wasm` and writes C, for the instructions that tsugi uses and no
-  others.
+- It begins with the instructions that tsugi uses, and refuses a `.wasm` with
+  any other by its name. It goes by the specification of wasm and not by the
+  habits of tsugi's compilers, so that it can grow to take the modules of other
+  languages.
 - Exceptions come first, being the largest thing not tried: `eval` wants them.
   They have one form in tsugi, which `setjmp` and `longjmp` can stand for.
 
 ### 2. The rest of what a program uses
 
-- Vectors, by the vector types of clang and GCC; a `Buffer`, in memory set aside
+- Vectors, by the vector types of GCC and clang; a `Buffer`, in memory set aside
   by `mmap`; and the rest of WASI's calls, for `File`, `Sys` and `sleep`.
 - `async` is closures by the time it is wasm, and wants nothing of its own.
 - What needs `--js` stays with the JavaScript engines, `fetch` too.
@@ -268,16 +278,17 @@ The other ways looked at:
 - Memory given back to the system, and a message when calls nest too deeply,
   where the prototype ended with a bare signal.
 
-### 4. `tsugi build --native`
+### 4. For others to use
 
-- The C in several files, compiled side by side, and a way to have the C itself.
-- Linux, on both kinds of chip, and then the native compiler as a download.
+- The C in several files, compiled side by side.
+- Linux, on both kinds of chip, and then the translator, made native by itself,
+  and the native compiler of tsugi as downloads.
 
 ### To be decided
 
 - A small collector of our own, or one that exists, such as Whippet or Boehm's.
-- The translator as a program of its own, or a part of the compiler, whose
-  module then grows for everyone.
+- Its name: `wasm2c` is a tool of [WABT](https://github.com/WebAssembly/wabt)'s
+  already, which knows no garbage collection.
 - A native program may do all that its user may: there is no sandbox around it,
   as there is under wasmtime.
 
@@ -286,7 +297,6 @@ The other ways looked at:
 - The golden tests print the same natively as under wasmtime, also when made to
   collect all the time.
 - The native compiler makes `bootstrap/tsugi.wasm`, byte for byte.
-- A `.wasm` is the same as before each step: nothing in the emitters changes.
 
 ## A library for JavaScript
 

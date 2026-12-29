@@ -529,7 +529,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `Result<(), FileError>` says whether it worked, and why not),
   `File::open(path)` and `File::create(path)` for a [`File`](File.md) of any
   size, read and written in pieces, `f.read(at: i, count: n)`,
-  `f.write(data, at: i)` and `for page in f.chunks(size: n) { ... }`,
+  `f.write(data, at: i)`, `for page in f.chunks(size: n) { ... }` and
+  `for line in f.lines() { ... }`,
   and right into a `Buffer`, `f.read(at: i, into: w)`,
   `exit(n)` to end the program with a status, and
   `die(status: n, message: m)` to say where and why first, `die(m)` and
@@ -538,6 +539,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   no array holds: `let w = Buffer<F32>(1_000_000_000)`, `w[i] = 0.5`,
   `w.fill(x)`, `w.copy(from: v)`, `w.vector(at: i)` and `w.free()`; it is
   shared, not copied, and a `Collection<T>`
+- numbers out of Bytes and into them, as the head of a file has them:
+  `U32(bytes: b, at: 4)`, `n.toBytes(bigEndian: true)`
 - `()`, the type of nothing and its value, where a type is wanted:
   `Result<(), E>`, `[()]`, a closure that returns nothing passed where
   `(A):B` is expected, `.ok(())`

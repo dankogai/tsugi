@@ -5881,6 +5881,10 @@ let sortValues<T>(var xs:[T], by:(T, T):Bool) {
   xs = from
 }
 
+let chunkSize(size:I64) {
+  if size <= 0 { trap('a chunk has at least one element') }
+}
+
 // What every sequence has for being one.
 extend Sequence {
   // What `f` makes of each element, in order.
@@ -6068,6 +6072,9 @@ extend Sequence {
     }
     out
   }
+
+  // `size` elements at a time, in arrays, and what is left at the end.
+  let .chunks(size:I64):[[Element]] { .toArray().chunks(size) }
 
   // Each element with how many come before it.
   let .enumerated():[(offset:I64, element:Element)] {
@@ -6392,6 +6399,18 @@ extend Array<T> {
     out
   }
 
+  let .chunks(size:I64):[[T]] {
+    chunkSize(size)
+    var out:[[T]] = []
+    var at = 0
+    while at < .count {
+      let end = if .count - at > size { at + size } else { .count }
+      out.push(.sliced(at, end))
+      at = end
+    }
+    out
+  }
+
   let .enumerated():[(offset:I64, element:T)] {
     var out:[(offset:I64, element:T)] = []
     for x in self { out.push((offset: out.count, element: x)) }
@@ -6710,6 +6729,25 @@ extend Lazy<Element> {
           if let y = theirs.next() { return .some((x, y)) }
         }
         nil
+      })
+    })
+  }
+
+  // `size` elements at a time, in arrays, and what is left at the end.
+  let .chunks(size:I64):Lazy<[Element]> {
+    chunkSize(size)
+    let walk = .walk
+    Lazy({
+      let it = walk()
+      Iterator({
+        var part:[Element] = []
+        while part.count < size {
+          match it.next() {
+            .some(x) => part.push(x),
+            nil => break,
+          }
+        }
+        if part.count == 0 { nil } else { .some(part) }
       })
     })
   }
@@ -7141,97 +7179,201 @@ let bytesSlice(bs:Bytes, r:Range<I64>):Bytes {
 // ---- Buffer ----
 
 // What a Buffer can hold: a value of the same few bytes, whatever it is. The
-// type says how many, and reads and keeps one at a place in memory.
+// type says how many, `_width`, and reads and keeps one at a place in memory.
+// `_number` is how many each number in it has: fewer in a vector. `fromBytes`
+// is the one that the bytes from `at` on are, the lowest first, or else the
+// highest of each number.
 trait Storable {
   get ::_width:I64
+  get ::_number:I64
   let ::_load(at:I64):Self
   let ._store(at:I64)
+  let ::fromBytes(bytes:Bytes, at:I64, bigEndian:Bool):Self
+}
+
+// Where one value is put to be read as its bytes, or its bytes to be read as
+// it, once there has been one.
+var numberAt = 0
+let numberRoom():I64 {
+  if numberAt == 0 {
+    let at = bufferTake(16)
+    if at < 0 { trap('no room for a number') }
+    numberAt = at
+  }
+  numberAt
+}
+
+let numberIn<T:Storable>(bytes:Bytes, at:I64, bigEndian:Bool):T {
+  let n = T::_width
+  if at < 0 || at > bytes.count - n { trap('slice out of range') }
+  let room = numberRoom()
+  let turned = if bigEndian { T::_number - 1 } else { 0 }
+  for i in 0 ..< n { storeByte(room + i, bytes[at + (i ~ turned)]) }
+  T::_load(room)
+}
+
+extend Storable {
+  // Its bytes, as `fromBytes` reads them.
+  let .toBytes(bigEndian:Bool = false):Bytes {
+    let room = numberRoom()
+    let turned = if bigEndian { Self::_number - 1 } else { 0 }
+    ._store(room)
+    array(Self::_width) { loadByte(room + ($0 ~ turned)) }
+  }
 }
 
 extend Byte:Storable {
   get ::_width:I64 { 1 }
+  get ::_number:I64 { 1 }
   let ::_load(at:I64):Byte { loadByte(at) }
   let ._store(at:I64) { storeByte(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):Byte {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend I8:Storable {
   get ::_width:I64 { 1 }
+  get ::_number:I64 { 1 }
   let ::_load(at:I64):I8 { loadI8(at) }
   let ._store(at:I64) { storeI8(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):I8 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend I16:Storable {
   get ::_width:I64 { 2 }
+  get ::_number:I64 { 2 }
   let ::_load(at:I64):I16 { loadI16(at) }
   let ._store(at:I64) { storeI16(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):I16 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend I32:Storable {
   get ::_width:I64 { 4 }
+  get ::_number:I64 { 4 }
   let ::_load(at:I64):I32 { loadI32(at) }
   let ._store(at:I64) { storeI32(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):I32 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend I64:Storable {
   get ::_width:I64 { 8 }
+  get ::_number:I64 { 8 }
   let ::_load(at:I64):I64 { loadI64(at) }
   let ._store(at:I64) { storeI64(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):I64 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend U8:Storable {
   get ::_width:I64 { 1 }
+  get ::_number:I64 { 1 }
   let ::_load(at:I64):U8 { loadU8(at) }
   let ._store(at:I64) { storeU8(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):U8 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend U16:Storable {
   get ::_width:I64 { 2 }
+  get ::_number:I64 { 2 }
   let ::_load(at:I64):U16 { loadU16(at) }
   let ._store(at:I64) { storeU16(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):U16 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend U32:Storable {
   get ::_width:I64 { 4 }
+  get ::_number:I64 { 4 }
   let ::_load(at:I64):U32 { loadU32(at) }
   let ._store(at:I64) { storeU32(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):U32 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend U64:Storable {
   get ::_width:I64 { 8 }
+  get ::_number:I64 { 8 }
   let ::_load(at:I64):U64 { loadU64(at) }
   let ._store(at:I64) { storeU64(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):U64 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend F32:Storable {
   get ::_width:I64 { 4 }
+  get ::_number:I64 { 4 }
   let ::_load(at:I64):F32 { loadF32(at) }
   let ._store(at:I64) { storeF32(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):F32 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend F64:Storable {
   get ::_width:I64 { 8 }
+  get ::_number:I64 { 8 }
   let ::_load(at:I64):F64 { loadF64(at) }
   let ._store(at:I64) { storeF64(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):F64 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend VI8x16:Storable {
   get ::_width:I64 { 16 }
+  get ::_number:I64 { 1 }
   let ::_load(at:I64):VI8x16 { loadVI8x16(at) }
   let ._store(at:I64) { storeVI8x16(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):VI8x16 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend VI16x8:Storable {
   get ::_width:I64 { 16 }
+  get ::_number:I64 { 2 }
   let ::_load(at:I64):VI16x8 { loadVI16x8(at) }
   let ._store(at:I64) { storeVI16x8(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):VI16x8 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend VI32x4:Storable {
   get ::_width:I64 { 16 }
+  get ::_number:I64 { 4 }
   let ::_load(at:I64):VI32x4 { loadVI32x4(at) }
   let ._store(at:I64) { storeVI32x4(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):VI32x4 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend VI64x2:Storable {
   get ::_width:I64 { 16 }
+  get ::_number:I64 { 8 }
   let ::_load(at:I64):VI64x2 { loadVI64x2(at) }
   let ._store(at:I64) { storeVI64x2(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):VI64x2 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend VF32x4:Storable {
   get ::_width:I64 { 16 }
+  get ::_number:I64 { 4 }
   let ::_load(at:I64):VF32x4 { loadVF32x4(at) }
   let ._store(at:I64) { storeVF32x4(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):VF32x4 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 extend VF64x2:Storable {
   get ::_width:I64 { 16 }
+  get ::_number:I64 { 8 }
   let ::_load(at:I64):VF64x2 { loadVF64x2(at) }
   let ._store(at:I64) { storeVF64x2(at, self) }
+  let ::fromBytes(bytes:Bytes, at:I64 = 0, bigEndian:Bool = false):VF64x2 {
+    numberIn(bytes, at, bigEndian)
+  }
 }
 
 // A vector whose lanes are each a `Lane`.
@@ -7434,6 +7576,11 @@ extend Buffer<T:Storable> {
     if at < 0 || at > ._count^ - n { trap('slice out of range') }
     ._at + at * T::_width
   }
+}
+
+// How many elements it has, which may be too many to write.
+extend Buffer<T>:Textable {
+  let .toText():Text { textOf('Buffer(' ++ ._count^.toText()._bytes ++ ')') }
 }
 
 extend Buffer<T:Storable>:Collection<T> {
@@ -7739,6 +7886,44 @@ extend File {
     })
   }
 
+  // Its lines from first to last, without their ends, as `lines` of Bytes
+  // gives them: a page of the file is read when a line of it is asked for.
+  // One that cannot be read is the last.
+  let .lines():Lazy<Result<Bytes, FileError>> {
+    let f = self
+    Lazy({
+      let pages = f.chunks().iterator()
+      var page:Bytes = ''
+      var at = 0
+      var over = false
+      Iterator({
+        if over { return nil }
+        // What the pages before this one have of the line.
+        var parts:[Bytes] = []
+        while true {
+          var end = at
+          while end < page.count && page[end].u8 != 10 { end += 1 }
+          if end > at { parts.push(page.sliced(at, end)) }
+          if end < page.count {
+            at = end + 1
+            return .some(.ok(lineOf(parts)))
+          }
+          match pages.next() {
+            .some(.ok(more)) => { page = more; at = 0 }
+            .some(.err(why)) => { over = true; return .some(.err(why)) }
+            nil => {
+              over = true
+              return if parts.count == 0 { nil } else {
+                .some(.ok(lineOf(parts)))
+              }
+            }
+          }
+        }
+        nil
+      })
+    })
+  }
+
   // Writes `data` from the place `at` on, over what is there, or else after
   // all there is.
   let .write(data:Bytes, at:I64? = nil):Result<(), FileError> {
@@ -7763,6 +7948,19 @@ extend File {
     if failed != 0 { return .err(fileError(failed)) }
     .ok(())
   }
+}
+
+// Whether it is open: its number says nothing to a program.
+extend File:Textable {
+  let .toText():Text {
+    textOf(if ._fd^ < 0 { 'File(closed)' } else { 'File(open)' })
+  }
+}
+
+// The line that `parts` make, less the carriage return at its end.
+let lineOf(parts:[Bytes]):Bytes {
+  let line = joinAll(parts, '')
+  if line.endsWith('\r') { line.sliced(0, line.count - 1) } else { line }
 }
 
 // The file at `path`, opened as the runtime's `openFile` says of `how`.

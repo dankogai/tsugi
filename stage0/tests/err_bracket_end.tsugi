@@ -1,0 +1,3 @@
+let main() {
+  let w = [1]
+  w[

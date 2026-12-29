@@ -2229,6 +2229,7 @@ order its keys were first set, `[T:]` a `Sequence<T>`, `Range<I>` a
 | `s.flatMap(f)`       | `(Element):U?`       | `[U]`       | the value of each `f(x)` that is not `nil` |
 | `s.prefix(n)`        | `Int64`                         | `[Element]` | the first `n` elements, all of them if there are fewer, none if `n` is less than 1 |
 | `s.prefix(while: keep)` | `(Element):Bool`             | `[Element]` | the elements before the first that `keep` is `false` of; it is the function `prefixWhile` |
+| `s.chunks(size: n)`  | `Int64`                         | `[[Element]]` | the elements `n` at a time, in arrays, the last of which has what is left; it traps if `n` is less than 1 |
 | `s.first`            | a property                      | `Element?`  | the first element, or `nil`                  |
 | `s.last`             | a property                      | `Element?`  | the last element, or `nil`                   |
 | `s.isEmpty`          | a property                      | `Bool`      | whether there is none                        |
@@ -2325,6 +2326,7 @@ trait:
 | `l.filter(keep)` | `(Element):Bool`     | `Lazy<Element>` | the elements `keep` is `true` of          |
 | `l.prefix(n)`    | `Int64`              | `Lazy<Element>` | the first `n` elements                    |
 | `l.prefix(while: keep)` | `(Element):Bool` | `Lazy<Element>` | the elements before the first `false`  |
+| `l.chunks(size: n)` | `Int64`           | `Lazy<[Element]>` | the elements `n` at a time, and what is left |
 | `l.sliced(a, b)` `l[r]` | `Int64`s, a `Range<Int64>` | `Lazy<Element>` | the elements at those places; it traps when one asked for is not there |
 | `l.zip(other)`   | `S`, `S:Sequence<U>` | `Lazy<(Element, U)>` | each element with one of `other`     |
 | `l.enumerated()` |                      | `Lazy<(offset:I64, element:Element)>` | each element with its place |
@@ -2623,15 +2625,17 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
   tells the reasons apart.
 - A [`File`](File.md) is an open file, which may be larger than what fits in
   memory. `f.count` is the size it has now, an `Int64`. `f.read(at: i,
-  count: n)` is a `Result<Bytes, FileError>` of the `n` bytes from `i`, or of
-  fewer, down to none, if the file ends before that; `i` is 0 and `n` all the
-  rest if left out. `f.write(data, at: i)` is a `Result<(), FileError>`, and
-  writes after all there is without `at:`; past the end, what is skipped is
-  zeros. `f.chunks(size: n)` is a `Lazy<Result<Bytes, FileError>>` of all its
-  bytes in order, `n` at a time, or 1 MiB if that is left out, each read when it
-  is asked for; the first that fails is the last. `f.close()` lets go of it, a
-  second time without effect. A copy of a `File` is the same open file. It traps to use one that is closed, to give a
-  place or a count below zero, to ask for chunks of less than one byte, and to
+  count: n)` is a `Result<Bytes, FileError>` of the `n` bytes from `i`, or of fewer,
+  down to none, if the file ends before that; `i` is 0 and `n` all the rest if
+  left out. `f.write(data, at: i)` is a `Result<(), FileError>`, and writes
+  after all there is without `at:`; past the end, what is skipped is zeros.
+  `f.chunks(size: n)` is a `Lazy<Result<Bytes, FileError>>` of all its bytes in
+  order, `n` at a time, or 1 MiB if that is left out, each read when it is asked
+  for; the first that fails is the last. `f.lines()` is the same of its lines,
+  without their ends, as `s.lines()` has them. `f.close()` lets go of it, a
+  second time without effect. A copy of a `File` is the same open file. Its text
+  is `File(open)` or `File(closed)`. It traps to use one that is closed, to give
+  a place or a count below zero, to ask for chunks of less than one byte, and to
   read more at once than an array may hold.
 - A [`Buffer<T>`](Buffer.md) is a block of elements of a `T:Storable`: an
   integer type of a fixed size, `F32`, `F64`, `Byte` or a vector. It is in the
@@ -2642,8 +2646,9 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
   variable that they change, that `xs` must have as many elements, and that
   every copy of `w` is the same block. `w.fill(x, part: r)` and
   `w.copy(from: v, part: r, at: i)` work on all of it where `part` is left out,
-  and `at` is 0. `w.vector(at: i)` is a vector of any type whose lanes are `T`,
-  and `w.setVector(v, at: i)` puts one there. `w.free()` gives the block back:
+  and `at` is 0. `w.vector(at: i)` is the vector whose lanes are `T`, an error
+  where there is none, and `w.setVector(v, at: i)` puts one there. The text of a
+  Buffer is `Buffer(n)`. `w.free()` gives the block back:
   it has no elements from then on, in any copy, and a second time does nothing.
 - `f.read(at: i, into: w)` fills a `Buffer` from the place `i` of a `File` and
   is a `Result<I64, FileError>` of how many bytes that was, and
@@ -2714,6 +2719,8 @@ here knows about UTF-8 or about upper and lower case.
 | `x.toText(decimals: n, sign: s)` | `Text`    | the float `x` with `n` digits after its point; see [FloatingPoint.md](FloatingPoint.md#so-many-decimals-xtotextdecimals-n) |
 | `x.hex`                 | `Text`         | the `Float64` `x` as hex float text, `x.toText(radix: 16, sign: true, prefix: true, expsign: true)`; see [FloatingPoint.md](FloatingPoint.md) |
 | `x.toBits()`            | `Int64`        | the 64 bits of the `Float64` `x`, read as an integer        |
+| `x.toBytes(bigEndian: b)` | `Bytes`      | the bytes of `x`, of any type that a `Buffer` holds, the lowest first, or the highest if `b`, which is `false` if left out |
+| `T(bytes: s, at: i, bigEndian: b)` `T::fromBytes(s, at: i, bigEndian: b)` | `T` | the value of such a type `T` that the bytes of `s` from `i` on are, 0 if left out; it traps where they are not all there; see [Bytes.md](Bytes.md#numbers) |
 | `x.sqrt()` `x.abs()` `x.ceil()` `x.floor()` `x.trunc()` `x.round()` `x.roundEven()` | as `x` | of a float: the square root, the number without its sign, and the whole number above, below, toward zero and nearest; see [FloatingPoint.md](FloatingPoint.md#math) |
 | `x.min(y)` `x.max(y)` `x.copysign(y)` | as `x` | of two floats: the lesser, the greater, and `x` with the sign of `y` |
 | `F64::sin(x)` `F32::sin(x)` and so on | as `x` | the functions of JavaScript's `Math`: `sin` `cos` `tan` `asin` `acos` `atan` `atan2` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `exp` `expm1` `log` `log1p` `log2` `log10` `pow` `sqrt` `cbrt` `hypot` `abs` `sign` `ceil` `floor` `trunc` `round` `min` `max`, and `random()`; `min(x, y)` and `max(x, y)` are of anything `Comparable`; see [FloatingPoint.md](FloatingPoint.md#the-functions-of-math) |

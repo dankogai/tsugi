@@ -5833,7 +5833,11 @@ extend Parser {
     .toks[.i - 1]
   }
 
-  let .peek(n:I64):lexer.Tok { .toks[.i + n] }
+  // The token `n` after it: past the end of the file, the end.
+  let .peek(n:I64):lexer.Tok {
+    let j = .i + n
+    if j < .toks.count { .toks[j] } else { .toks[.toks.count - 1] }
+  }
 
   let .isOp(text:Bytes):Bool {
     .tok().kind == .op && .tok().text == text
@@ -11879,6 +11883,7 @@ let mathTwo = [\'min\', \'max\', \'copysign\']
 
 // The type that is a block of memory: see core.tsugi.
 let bufferName = \'core.Buffer\'
+let vectorOf = \'core.VectorOf\'
 
 // What a Buffer keeps its elements by: `loadI16(at)` is the Int16 at a place
 // in memory, and `storeI16(at, x)` puts one there. Each is an instruction of
@@ -17005,7 +17010,11 @@ extend Checker {
       var n = 0
       while n < .open.count {
         let d = .open[n]
-        let t = ast.opened(d.ty)
+        var t = ast.opened(d.ty)
+        if d.forTrait == vectorOf && ast.kind(t) == \'meta\' {
+          if let one = .vectorFor(d) { unify(t, one) }
+          t = ast.opened(t)
+        }
         if ast.kind(t) == \'meta\' {
           n += 1
           continue
@@ -17017,6 +17026,21 @@ extend Checker {
         }
       }
     }
+  }
+
+  // The vector whose lanes are what `d` asks of a type that is not known yet:
+  // there is just one, once it is known what they are.
+  let .vectorFor(d:Duty):ast.Type? {
+    let lane = ast.opened(d.args[0])
+    if ast.has([\'meta\', \'param\'], ast.kind(lane)) { return nil }
+    let shown = ast.showType(lane)
+    for one in inMemory {
+      if ast.kind(one.ty) != \'vec\' { continue }
+      let of = ast.sure(.traitArgsOf(vectorOf, one.ty))[0]
+      if ast.showType(of) == shown { return one.ty }
+    }
+    ast.fail(d.pos, \'no vector has lanes of \' ++ shown)
+    nil
   }
 
   // The trait\'s arguments must be what the type makes them.
@@ -22077,8 +22101,16 @@ also)
     }
     if found.count == 0 { return nil }
     if found.count == 1 { return .some(found[0]) }
-    let at = ast.opened(.infer(var i))
+    let at = .settled(.infer(var i))
     if ast.kind(at) == \'meta\' {
+      // What could be of any type is a place, as in an array.
+      for n in found {
+        let takes = ast.opened(ast.sure(.subscriptSig(on, n)).params[1])
+        if ast.kind(takes) == ast.kind(.intTy) {
+          unify(at, .intTy)
+          return .some(n)
+        }
+      }
       ast.fail(
         i.pos,
         \'`\' ++ ast.showType(on) ++ \'` has more than one subscript, and \' ++
@@ -24498,6 +24530,7 @@ called) {
       \'core.Range\' => { return makes(\'a...b\') }
       \'core.Link\' => { return makes(\'x^\') }
       \'core.Promise\' => { return makes(\'async { ... }\') }
+      \'core.File\' => { return makes(\'File::open(path)\') }
       \'core.Grapheme\' => { return makes(shown ++ \'("a")\') }
       \'core.CodePoints\' => { return .some(\'`text.codePoints` is one\') }
       // The first choice of these is an error.
@@ -24556,6 +24589,17 @@ called) {
         \'no constructor of `\' ++ name ++ \'` takes this: `\' ++ name ++
           (plain ? \'(x)\' : \'()\') ++ \'` makes one\',
       )
+    }
+    // What makes one of a value may be given another number of them.
+    if let from = .info.fns[full ++ \'::from\'] {
+      if from.names.count > 0 {
+        ast.fail(
+          pos,
+          \'no constructor of `\' ++ name ++ \'` takes this: `\' ++ name ++ \'(\
+\' ++
+            from.names[0] ++ \')` makes one\',
+        )
+      }
     }
     let how = .howMade(name, q, pos, name) ?? \'\'
     let told = how != \'\' && !present(how.indexOf(\'(...)\'))
@@ -25134,7 +25178,7 @@ called) {
       }
     }
     if labels.count > 0 && !std && !present(of) && !present(q) {
-      if let number = numberNamed(name) {
+      if let number = numberNamed(name) ?? ast.vecNamed(name) {
         // `I64(hex: s)` is `I64::fromHex(s)` where there is one, as it is of
         // any type. An integer has no names otherwise.
         let from = if labels[0] == \'\' { \'\' } else { fromOf(labels[0]) }
@@ -25143,7 +25187,7 @@ called) {
           e.node = fromNamed(e.pos, name, q, from, given, labels, written)
           return .inner(var e, hint, drop)
         }
-        if !isFloat(number) {
+        if !isFloat(number) && ast.kind(number) != \'vec\' {
           ast.fail(
             e.pos,
             noMaker(name) ++ (labels.includes(\'radix\')

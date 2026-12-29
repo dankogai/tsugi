@@ -1,0 +1,4 @@
+let main() {
+  let w = Buffer<U8>(16)
+  let v = w.vector(at: 0)
+}

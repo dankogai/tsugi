@@ -1426,7 +1426,8 @@ library is `Textable`. What each type is of them is this table:
 | `T^`                           | yes         |              |            |             |
 | `Stride<I>`                    |             |              |            | if `I` is   |
 | `Bits<N>`, `CodePoints`, `Any`, the other errors |  |       |            | yes         |
-| `Lazy<Element>`, `Iterator<Element>`, `Buffer<T>` | | |           |             |
+| `Buffer<T>`, `File`            |             |              |            | yes         |
+| `Lazy<Element>`, `Iterator<Element>` | |         |            |             |
 
 - The arrows between traits are the declarations:
   `trait FixedWidthInteger: Integer & Strideable` draws two of them.
@@ -1449,9 +1450,9 @@ library is `Textable`. What each type is of them is this table:
   [`fetch`](Promise.md#in-a-javascript-engine---js-and-fetch) is given; and
   `Elapsing` is what `sleep` takes, a [`Duration`](Duration.md) or
   seconds as a `Float64`.
-- `Storable` is what a [`Buffer`](Buffer.md) holds, and a `VectorOf<F32>` a
-  vector whose lanes are of that type. Both are for the types drawn, and not for
-  one of your own.
+- `Storable` is what a [`Buffer`](Buffer.md) holds and what is [read out of
+  Bytes](Bytes.md#numbers), and a `VectorOf<F32>` a vector whose lanes are of
+  that type. Both are for the types drawn, and not for one of your own.
 - A program built with `--js` has one more, which is not drawn:
   `JSConvertible`, what [`JSValue(x)`](JavaScript.md#jsvalue) takes. A
   `Float64`, a `Bool`, a `Text`, `Bytes` and a `BigInt` are of it.
@@ -1459,13 +1460,12 @@ library is `Textable`. What each type is of them is this table:
   looked for: `BytesPart`, in `Bytes`, is of `Bytes` and a `Byte`, and
   `TextPart`, in a `Text`, of a `Text` and a `RegExp`.
 - A type that is of the gray traits only is in the table and not drawn:
-  `Grapheme`, `Date`, `nil`, `()`, an optional, a `Result`, a tuple, a
-  `RegExp`, a `GaussianInt<I>`, the [vectors](Vector.md), the enums and
-  the errors of the standard library, a link `T^` and an
-  [`Any`](Any.md). An `enum` of the program's is of all four as the
-  standard library's are; a struct and a union are of `Equatable`,
-  `Hashable` and `Textable` where their fields are, and of `Comparable`
-  once the program says how.
+  `Grapheme`, `Date`, `nil`, `()`, an optional, a `Result`, a tuple, a `RegExp`,
+  a `GaussianInt<I>`, a [`File`](File.md), the [vectors](Vector.md), the enums
+  and the errors of the standard library, a link `T^` and an [`Any`](Any.md). An
+  `enum` of the program's is of all four as the standard library's are; a struct
+  and a union are of `Equatable`, `Hashable` and `Textable` where their fields
+  are, and of `Comparable` once the program says how.
 - A type of the program's joins the tree with an
   [`extend`](#what-the-type-already-has), and a trait of the program's
   with what it [refines](#refining-a-trait).

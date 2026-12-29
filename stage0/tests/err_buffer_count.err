@@ -1,0 +1,1 @@
+err_buffer_count.tsugi:2:11: error: no constructor of `Buffer` takes this: `Buffer(count)` makes one

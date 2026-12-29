@@ -1,1 +1,1 @@
-err_buffer_vector.tsugi:3:18: error: `VI32x4` is a `VectorOf<Int32>`, not a `VectorOf<Float32>`
+err_buffer_vector.tsugi:3:18: error: `v` is declared VI32x4 but initialized with VF32x4

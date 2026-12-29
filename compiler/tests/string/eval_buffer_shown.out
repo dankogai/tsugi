@@ -1,0 +1,17 @@
+Buffer<I32>(3) is Buffer(3)
+let b = Buffer<F32>(4) is ()
+[b] is [Buffer(4)]
+b.vector(at: 0) is VF32x4(0.0, 0.0, 0.0, 0.0)
+[0, 1].map { b[$0] } is [0.0, 0.0]
+File::create('eval_shown.bin') is ok(File(open))
+let f = File::create('eval_shown.bin').value! is ()
+f is File(open)
+f.write('one\ntwo\n') is ok(())
+f.lines().map { $0.value! }.toArray() is ['one', 'two']
+f.close() is ok(())
+f is File(closed)
+[1, 2, 3].chunks(size: 2) is [[1, 2], [3]]
+U32(bytes: 'abcd', bigEndian: true).hex is 0x61626364
+U16(258).toBytes().toHex() is 0201
+Buffer(1, 2): 1:1: no constructor of `Buffer` takes this: `Buffer(count)` makes one
+File('x'): 1:1: `File` has no constructor: `File::open(path)` makes one

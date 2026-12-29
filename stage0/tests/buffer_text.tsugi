@@ -1,0 +1,28 @@
+// What a Buffer and a File are written as, and the types that a Buffer says.
+struct Image { .name:Bytes, .pixels:Buffer<U8> }
+
+let main() {
+  let w = Buffer<F32>(8)
+  for i in 0 ..< w.count { w[i] = F32(i) }
+  say(w)
+  say([w, Buffer(0)])
+  say(Image('sky', Buffer(12)))
+  // The vector is the one of four `F32`.
+  let v = w.vector(at: 4)
+  say(v)
+  say(v * v)
+  say(w.vector(at: 0) + v)
+  w.setVector(w.vector(at: 0) * w.vector(at: 0), at: 0)
+  say(w.toArray())
+  say(Buffer<I8>(16).vector(at: 0), Buffer<I16>(8).vector(at: 0))
+  say(Buffer<I32>(4).vector(at: 0), Buffer<I64>(2).vector(at: 0))
+  say(Buffer<F64>(2).vector(at: 0))
+  // What is in `[]` is a place, as in an array.
+  let f = { w[$0] }
+  say(f(3), [0, 2].map { w[$0] })
+  let put = { i in w[i] = 0.5 }
+  put(1)
+  say(w[1])
+  w.free()
+  say(w)
+}

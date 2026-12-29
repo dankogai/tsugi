@@ -1,0 +1,1 @@
+err_file_new.tsugi:2:11: error: `File` has no constructor: `File::open(path)` makes one

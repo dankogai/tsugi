@@ -101,8 +101,9 @@ let main() {
 ```
 
 To have two, copy one: `let c = Buffer<I32>(a.count)`, then `c.copy(from: a)`.
-Two Buffers are not compared by `==`, and one is not printed by `say`; their
-arrays are.
+Two Buffers are not compared by `==`; their arrays are. `say(a)` writes how many
+elements it has, `Buffer(3)`, as they may be a thousand million, and
+`say(a.toArray())` writes them. So a struct that holds a Buffer can be printed.
 
 ## Giving it back
 
@@ -191,15 +192,15 @@ weights or samples (little-endian).
 `w.vector(at: i)` takes the elements from `i` on in one [vector](Vector.md), 4
 of a `Buffer<F32>`, and `w.setVector(v, at: i)` puts one there. Each is one
 instruction and the check that all of its lanes are in the Buffer. `i` may be
-any place, and counts from the start. The vector's type is said where it is not
-known already.
+any place, and counts from the start. The vector is the one whose lanes are of
+the Buffer's type, and there is none for unsigned numbers or a `Byte`.
 
 ```typescript
 let dot(a:Buffer<F32>, b:Buffer<F32>):F32 {
   var four = VF32x4(repeating: 0.0)
   var i = 0
   while i + 4 <= a.count {
-    let x:VF32x4 = a.vector(at: i)
+    let x = a.vector(at: i)
     four += x * b.vector(at: i)
     i += 4
   }

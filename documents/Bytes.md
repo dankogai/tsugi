@@ -423,6 +423,48 @@ let main() {
   gives `nil`: an odd number of digits, a byte that is not a hex
   digit, white space among them, and a `0x` in front.
 
+## Numbers
+
+The head of an `.iso`, a sound or a picture has numbers in it, each some bytes
+long. `T(bytes: b, at: i)`, the same as `T::fromBytes(b, at: i)`, is the number
+that the bytes from the place `i` on are, and `n.toBytes()` is the bytes of a
+number:
+
+```typescript
+let main() {
+  let head = 'RIFF\x24\x08\0\0WAVE'
+  say("0: ", U32(bytes: head, at: 4))
+  say("1: ", U32::fromBytes(head, at: 4, bigEndian: true))
+  say("2: ", U16(2084).toBytes().toHex())
+  say("2: ", U16(2084).toBytes(bigEndian: true).toHex())
+  say("3: ", F32(bytes: '\0\0\xc0\x3f'))
+  let data = 'WAVE' ++ U32(16).toBytes() ++ I16(-2).toBytes()
+  say("4: ", data.count, " ", I16(bytes: data, at: 8))
+}
+```
+
+```text
+0: 2084
+1: 604504064
+2: 2408
+2: 0824
+3: 1.5
+4: 10 -2
+```
+
+- `T` is a type that a [`Buffer`](Buffer.md#making-one) can hold: `I8` to `I64`,
+  `U8` to `U64`, `F32`, `F64`, `Byte` or a vector. It takes the bytes that its
+  name says, 4 for a `U32`, and those after them are left alone.
+- The lowest byte comes first, as most files and nearly every machine have it.
+  With `bigEndian: true` the highest does, as in what goes over a network, a
+  PNG or a Java class. In a vector that is so of each lane.
+- `at:` is 0 if it is left out. A place where not all of the bytes are there
+  [traps](#traps).
+- In a function of a `T:Storable`, which is any such type, write `n.toBytes()`
+  and `T::fromBytes(b, at: i, bigEndian: false)`, with every argument.
+- For many numbers of one type, [read the file into a
+  `Buffer`](Buffer.md#from-a-file), which copies nothing one by one.
+
 ## Percent-encoding
 
 ```typescript
@@ -549,4 +591,5 @@ let main() {
 | --------------- | ------------------------------------------ |
 | `s[i]`          | not `-s.count <= i < s.count`              |
 | `s.sliced(a, b)`, `s[a ..< b]` | not `0 <= a <= b <= s.count`, with `s.count` added to a `b` below 0 |
+| `U32(bytes: s, at: i)` and the like | `i` is below 0, or `s` has not all of the bytes from `i` on |
 | `say(s)`, `s.toText()`, `Text(s)` | a byte of `s` is past `~`, 0x7e            |

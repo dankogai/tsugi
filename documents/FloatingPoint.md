@@ -742,7 +742,9 @@ let main() {
   back as the `Float32` in decimal.
 
 `x.toBits()` is the same 64 bits as an `Int64`: `(1.0).toBits()` is
-`4607182418800017408`, which is `0x3ff0000000000000`.
+`4607182418800017408`, which is `0x3ff0000000000000`. As the 8 bytes that a file
+has of it they are `x.toBytes()`, and `F64(bytes: b, at: i)` reads one:
+see [Bytes.md](Bytes.md#numbers).
 
 ### So many decimals: `x.toText(decimals: n)`
 

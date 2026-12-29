@@ -37,6 +37,7 @@ let main() {
 | `s.flatMap(f)`       | `[U]`         | the elements of every sequence `f` makes, or what is in every optional |
 | `s.prefix(n)`        | `[Element]`   | the first `n` elements, or all if fewer        |
 | `s.prefix(while: keep)` | `[Element]` | the elements before the first that `keep` says `false` to |
+| `s.chunks(size: n)`  | `[[Element]]` | the elements `n` at a time, and what is left   |
 | `s.first`            | `Element?`    | the first element, `nil` if there is none      |
 | `s.last`             | `Element?`    | the last element, `nil` if there is none       |
 | `s.isEmpty`          | `Bool`        | whether there is none                          |
@@ -549,6 +550,7 @@ nothing yet
 | `l.filter(keep)`     | `Lazy<Element>`   | the elements `keep` says `true` to        |
 | `l.prefix(n)`        | `Lazy<Element>`   | the first `n` elements                    |
 | `l.prefix(while: keep)` | `Lazy<Element>` | the elements before the first `false`    |
+| `l.chunks(size: n)`  | `Lazy<[Element]>` | the elements `n` at a time, and what is left |
 | `l[n...]`            | `Lazy<Element>`   | every element but the first `n`           |
 | `l[a ..< b]` `l.sliced(a, b)` | `Lazy<Element>` | the elements at those places       |
 | `l.zip(other)`       | `Lazy<(Element, U)>` | each element with one of `other`       |
@@ -587,8 +589,7 @@ nothing yet
 
 ## What a sequence does not have
 
-- No lazy `flatMap` yet, and no `last` or `pop` of a sequence that is not
-  an array.
+- No lazy `flatMap` yet, and no `pop` of a sequence that is not an array.
 
 The rules are stated in full in the
 [reference](reference.md#sequences).

@@ -54,6 +54,7 @@ Each is a `Result<File, FileError>`, as `readFile` is a `Result`:
 | `f.count`                  | `I64`                      | how many bytes it has now   |
 | `f.read(at: i, count: n)`  | `Result<Bytes, FileError>` | the `n` bytes from the place `i`, or fewer if it ends before that |
 | `f.chunks(size: n)`        | `Lazy<Result<Bytes, FileError>>` | all of it in order, [`n` bytes at a time](#piece-by-piece) |
+| `f.lines()`                | `Lazy<Result<Bytes, FileError>>` | [its lines](#line-by-line), without their ends |
 | `f.read(at: i, into: w)`   | `Result<I64, FileError>`   | how many bytes went into a [`Buffer`](Buffer.md#from-a-file), which is faster |
 | `f.write(data)`            | `Result<(), FileError>`    | `data`, after all there is  |
 | `f.write(data, at: i)`     | `Result<(), FileError>`    | `data` from the place `i`, over what is there |
@@ -70,6 +71,7 @@ Each is a `Result<File, FileError>`, as `readFile` is a `Result`:
 - To write to a file that was opened only to be read is `.err(.denied)`.
 - A copy of a `File` is the same open file: `let g = f` opens nothing, and once
   `g` is closed `f` is too.
+- `say(f)` writes `File(open)` or `File(closed)`.
 - A program that ends closes its files. One that opens many closes each when it
   is done with it, for a host lets a program have only so many open at once.
 
@@ -111,6 +113,40 @@ let main() { say("2: ", work()) }
   may be left out: `f.chunks(0x10_0000)`.
 - It is a [`Lazy`](Sequence.md), so `map`, `filter` and the rest work, and each
   walk begins at the start of the file.
+
+### Line by line
+
+`f.lines()` is the lines of a text file, as `s.lines()` is [those of
+Bytes](Bytes.md#text): each without the newline at its end, or the carriage
+return and the newline.
+
+```typescript
+let work():Result<(), FileError> {
+  let f = try File::create('log.txt')
+  try f.write('start\nerror: no disk\r\nerror: no paper\nend')
+  for line in f.lines() {
+    if (try line).startsWith('error') { say("0: ", try line) }
+  }
+  say("1: ", f.lines().prefix(1).toArray())
+  f.close()
+}
+
+let main() { say("2: ", work()) }
+```
+
+```text
+0: error: no disk
+0: error: no paper
+1: [ok('start')]
+2: ok(())
+```
+
+- The file is read 1 MiB at a time, as the loop comes to it, so a log of any
+  size takes no more memory than that and its longest line.
+- What is said above of the pieces holds for the lines: each is a `Result`, one
+  that failed is the last, and each walk begins at the start of the file.
+
+### By places
 
 What goes by places, or not in order, takes `read`. This is the same walk with a
 place for each piece:

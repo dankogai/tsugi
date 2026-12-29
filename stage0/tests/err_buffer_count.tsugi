@@ -1,0 +1,4 @@
+let main() {
+  let w = Buffer<I32>(count: 3)
+  say(w)
+}

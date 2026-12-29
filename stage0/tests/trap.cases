@@ -70,3 +70,7 @@ trap/main.tsugi line 150: slice out of range
 trap/main.tsugi line 151: slice out of range
 trap/main.tsugi line 152: cannot make a Buffer of that size
 trap/main.tsugi line 153: no room for a Buffer of 1099511627776 elements of 8 bytes
+trap/main.tsugi line 155: slice out of range
+trap/main.tsugi line 156: slice out of range
+trap/main.tsugi line 157: slice out of range
+trap/main.tsugi line 158: a chunk has at least one element

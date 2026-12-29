@@ -1,0 +1,19 @@
+// A few elements at a time.
+let main() {
+  let xs = [1, 2, 3, 4, 5]
+  for part in xs.chunks(size: 2) { say(part) }
+  say(xs.chunks(5), xs.chunks(size: 1), xs.chunks(size: Int64::max))
+  say('abcde'.chunks(size: 2), ''.chunks(size: 2))
+  say((1 ... 5).chunks(size: 3), Set(1, 2, 3).chunks(size: 2))
+  say([1: 2, 3: 4, 5: 6].chunks(size: 2))
+  say(Text('abc').chunks(size: 2))
+  let w = Buffer<I32>(5)
+  w[1] = 7
+  say(w.chunks(size: 2))
+  var asked = 0
+  let l = xs.lazy.map { (x:I64):I64 in asked += 1; x * x }.chunks(size: 2)
+  say(l.prefix(1).toArray(), asked)
+  say(l.toArray())
+  say(sequence(first: 1, next: { $0 * 2 }).lazy.chunks(size: 3).prefix(2)
+    .toArray())
+}

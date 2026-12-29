@@ -1,0 +1,30 @@
+// The lines of a file, one at a time.
+let path = 'file_lines.bin'
+
+let count(line:Result<Bytes, FileError>):I64 { line.value!.count }
+
+let main() {
+  let page = 1048576
+  let all = [
+    '', '\n', 'a', 'a\n', 'a\nb', 'a\r\nb\r\n\r\n', '\n\n', 'x\r',
+    // An end that lies on two pages, and lines longer than one.
+    array(page - 1) { Byte(120) } ++ '\r\nq\n',
+    array(2 * page) { Byte(121) } ++ '\nz',
+  ]
+  for data in all {
+    writeFile(path, data)
+    let f = File::open(path).value!
+    let lines = f.lines()
+    say(lines.map(count).toArray(), lines.map { $0.value! }.toArray() ==
+      data.lines())
+    f.close()
+  }
+  writeFile(path, 'one\ntwo\nthree')
+  let f = File::open(path).value!
+  say(f)
+  for line in f.lines() { say(line) }
+  for line in f.lines() { say(line); break }
+  f.close()
+  say(f)
+  writeFile(path, '')
+}

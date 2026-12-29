@@ -151,6 +151,11 @@ let cases:[():Unit] = [
   { Buffer<I32>(4).fill(1, part: 2 ..< 5) },
   { say(Buffer<I32>(-1).count) },
   { say(Buffer<F64>(1 << 40).count) },
+  // A number is of all of its bytes, and a chunk of one element or more.
+  { say(U32(bytes: 'abc')) },
+  { say(U32(bytes: 'abcd', at: 1)) },
+  { say(U16::fromBytes('abcd', at: -1)) },
+  { say([1, 2].chunks(size: 0)) },
 ]
 
 let main() {

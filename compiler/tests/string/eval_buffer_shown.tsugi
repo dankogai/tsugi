@@ -1,0 +1,18 @@
+// What a Buffer, a File and the rest are shown as by `eval`.
+let main() {
+  var w = World()
+  for text in [
+    "Buffer<I32>(3)", "let b = Buffer<F32>(4)", "[b]", "b.vector(at: 0)",
+    "[0, 1].map { b[$0] }", "File::create('eval_shown.bin')",
+    "let f = File::create('eval_shown.bin').value!", "f",
+    "f.write('one\\ntwo\\n')", "f.lines().map { $0.value! }.toArray()",
+    "f.close()", "f", "[1, 2, 3].chunks(size: 2)",
+    "U32(bytes: 'abcd', bigEndian: true).hex", "U16(258).toBytes().toHex()",
+    "Buffer(1, 2)", "File('x')",
+  ] {
+    match w.eval(text) {
+      .ok(v) => say(`${text} is ${v}`),
+      .err(why) => say(`${text}: ${why}`),
+    }
+  }
+}

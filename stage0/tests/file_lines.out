@@ -1,0 +1,16 @@
+[]true
+[0]true
+[1]true
+[1]true
+[1, 1]true
+[1, 1, 0]true
+[0, 0]true
+[1]true
+[1048575, 1]true
+[2097152, 1]true
+File(open)
+ok('one')
+ok('two')
+ok('three')
+ok('one')
+File(closed)

@@ -89,6 +89,7 @@ const STD_CHOICES: Record<string, string> = {
 };
 // The type that is a block of memory: see core.tsugi.
 const BUFFER = "core.Buffer";
+const VECTOR_OF = "core.VectorOf";
 // The functions by which a type's name makes a value of one that is no field:
 // `T(x)`.
 const CONVERSIONS = [
@@ -4338,7 +4339,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       again = false;
       for (let n = 0; n < open.length; n++) {
         const d = open[n];
-        const t = opened(d.ty);
+        let t = opened(d.ty);
+        if (t.k === "meta" && d.trait === VECTOR_OF) {
+          const one = vectorOf(d);
+          if (one !== undefined) unify(t, one);
+          t = opened(t);
+        }
         if (t.k === "meta") continue;
         open.splice(n--, 1);
         const have = traitArgsOf(d.trait, t);
@@ -4347,6 +4353,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         again = true;
       }
     }
+  }
+
+  // The vector whose lanes are what `d` asks of a type that is not known yet:
+  // there is just one, once it is known what they are.
+  function vectorOf(d: Duty): Type | undefined {
+    const lane = opened(d.args[0]);
+    if (lane.k === "meta" || lane.k === "param") return undefined;
+    const one = Object.values(IN_MEMORY).find(({ ty }) =>
+      ty.k === "vec" &&
+      showType(traitArgsOf(VECTOR_OF, ty)![0]) === showType(lane)
+    );
+    if (one === undefined) {
+      fail(d.pos, "no vector has lanes of " + showType(lane));
+    }
+    return one.ty;
   }
 
   // Fails unless type `t` implements `trait`, given this function's bounds.
@@ -5336,7 +5357,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (found.length === 0) return undefined;
     if (found.length === 1) return found[0];
     const taken = (n: string) => onValue(on, n)!.params[1];
-    const at = opened(expr(i));
+    const at = settled(expr(i));
+    // What could be of any type is a place, as in an array.
+    const place = found.find((n) => opened(taken(n)).k === INT.k);
+    if (at.k === "meta" && place !== undefined) {
+      unify(at, INT);
+      return place;
+    }
     if (at.k === "meta") {
       fail(
         i.pos,
@@ -6626,6 +6653,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (full === "core.Range") return makes("a...b");
     if (full === "core.Link") return makes("x^");
     if (full === "core.Promise") return makes("async { ... }");
+    if (full === "core.File") return makes("File::open(path)");
     if (full === GRAPHEME) return makes(name + '("a")');
     if (full === "core.CodePoints") return "`text.codePoints` is one";
     // By an alias, a choice is written with its dot alone.
@@ -6697,6 +6725,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         e.pos,
         "no constructor of `" + e.name + "` takes this: `" + e.name +
           (plain ? "(x)" : "()") + "` makes one",
+      );
+    }
+    // What makes one of a value may be given another number of them.
+    const takes = info.fns.get(full + "::from")?.names?.[0];
+    if (takes !== undefined) {
+      fail(
+        e.pos,
+        "no constructor of `" + e.name + "` takes this: `" + e.name + "(" +
+          takes + ")` makes one",
       );
     }
     const how = howMade(e, e.name);
@@ -10486,7 +10523,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               ? FLOAT
               : FLOAT32_NAMES.includes(e.name)
               ? FLOAT32
-              : undefined);
+              : vecNamed(e.name));
         if (e.labels !== undefined && number !== undefined) {
           // `I64(hex: s)` is `I64::fromHex(s)` where there is one, as it is
           // of any type. An integer has no names otherwise.
@@ -10495,7 +10532,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (from !== "" && info.fns.has(head + "::" + from)) {
             return exprInner(fromNamed(e, from), hint, drop);
           }
-          if (!isFloat(number)) {
+          if (!isFloat(number) && number.k !== "vec") {
             fail(
               e.pos,
               noMaker(e.name) +

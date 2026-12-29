@@ -1173,7 +1173,11 @@ extend Parser {
     .toks[.i - 1]
   }
 
-  let .peek(n:I64):lexer.Tok { .toks[.i + n] }
+  // The token `n` after it: past the end of the file, the end.
+  let .peek(n:I64):lexer.Tok {
+    let j = .i + n
+    if j < .toks.count { .toks[j] } else { .toks[.toks.count - 1] }
+  }
 
   let .isOp(text:Bytes):Bool {
     .tok().kind == .op && .tok().text == text

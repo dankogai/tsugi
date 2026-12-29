@@ -5,6 +5,39 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- Numbers out of `Bytes` and into them: `U32(bytes: b, at: 4)`, the same as
+  `U32::fromBytes(b, at: 4)`, and `n.toBytes()`, of every integer type of a
+  fixed size, `F32`, `F64`, `Byte` and the vectors. The lowest byte comes first,
+  or the highest with `bigEndian: true`. See
+  [Bytes.md](documents/Bytes.md#numbers).
+- `f.lines()` of a `File`, its lines one by one, however large it is. See
+  [File.md](documents/File.md#line-by-line).
+- `xs.chunks(size: n)` of every sequence, its elements `n` at a time in arrays;
+  of a `Lazy` it is a `Lazy`.
+- A `Buffer` and a `File` are `Textable`, `Buffer(3)` and `File(open)`, and so
+  is a struct that holds one. `eval` shows them so too, and not what they are
+  made of.
+- `w.vector(at: i)` of a `Buffer` needs no type beside it, as only one vector
+  has such lanes. `{ w[$0] }` needs none either: what is in `[]` is an `I64`
+  where nothing else says what it is, if the type has a subscript of one.
+
+### Fixed
+
+- `Buffer<I32>(count: 3)` and `Buffer<I32>(3, 4)` were told that a `Buffer` has
+  no constructor. The message says what makes one, `Buffer(count)`, and that of
+  `File(path)` says `File::open(path)`.
+- A file that ends right after the `[` of an `xs[` stopped the compiler with
+  "index out of range". It says that the `[` is not closed.
+
+### Changed
+
+- A program that adds a `chunks` of its own to every array or sequence, or a
+  `lines` to `File`, is told that there is one, and needs another name for it.
+
 ## 0.7.8, 2026-12-29
 
 ### Added

@@ -3212,3 +3212,11 @@ has a `.uint` now, for the numbers that no `I64` holds.
 
 "Release 0.7.8", said Dan. A `File` is read in pieces, a `Buffer` holds up to
 4 GiB of numbers, and `eval` knows how large a `U64` is.
+
+What was left to do after that came from trying the new types on real work. The
+first four bytes of nearly every file say what it is, and the next four how
+long, and there was no way to read those four as a number. A log too large for
+memory could be had in pieces of a million bytes, but not by its lines. "Fix all
+seven", said Dan of the list. `U32(bytes: b, at: 4)` is written as
+`Bytes(hex: s)` is, and `f.lines()` and `xs.chunks(size: n)` have names that
+were there already, for Bytes and for files.

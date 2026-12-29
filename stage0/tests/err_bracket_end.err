@@ -1,0 +1,1 @@
+err_bracket_end.tsugi:4:1: error: expected an expression, found end of file: the `[` of line 3 is not closed

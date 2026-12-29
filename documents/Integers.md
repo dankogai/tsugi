@@ -145,7 +145,9 @@ let main() {
   them.
 - A [`BigInt`](BigInt.md#one-by-one) has them too. A
   [`Byte`](Bytes.md#byte) is no integer and has none; its number has,
-  `b.u8.bits`. A float has `x.toBits()`,
+  `b.u8.bits`. The bytes of an integer are `n.toBytes()`, and
+  `U32(bytes: b, at: i)` reads one: see [Bytes.md](Bytes.md#numbers).
+  A float has `x.toBits()`,
   which is its pattern as an `Int64`: see
   [FloatingPoint.md](FloatingPoint.md).
 

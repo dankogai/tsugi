@@ -209,16 +209,84 @@ memory. The source is the same, since counts and indices are `I64` already.
 An ambition, for later. A `.wasm` file already does well as a "universal
 binary": the same bytes run on every system and processor, and wasmtime makes
 native code of them where they run. So wasm stays what tsugi makes, and this
-would be an extra, made only when it is asked for.
+would be an extra, made only when it is asked for: a program as one native file
+that runs where there is no wasmtime, the compiler too.
 
-- A program as one native file that runs where there is no wasmtime, the
-  compiler too. The first way to look at is a small launcher that holds
-  wasmtime's runtime and the program compiled ahead of time by
-  `wasmtime compile`, which takes tsugi's modules as they are. Such a file is
-  for one system and one kind of processor.
+`tsugi build --native` translates the finished `.wasm` to C and has the C
+compiler of the machine, `cc`, make a program of it. The optimizing is left to
+`cc`, and nothing but the program is needed to run it. Both compilers make the
+same module already, so the translator is written once, in tsugi, and stage0
+needs none.
+
+Tried on 2026-12-30 with a prototype of some 500 lines, not made to be kept, on
+a Mac with an Apple chip, against wasmtime 52 with its modules compiled ahead:
+
+|                                         | Native  | wasmtime             |
+| --------------------------------------- | ------- | -------------------- |
+| 12 tasks of `benchmark/general`, C is 1 | 1.3     | 2.3                  |
+| The compiler, building itself           | 3.3 s   | 5.3 s                |
+| The compiler, building a hello          | 0.28 s  | 0.44 s               |
+| A hello, from start to end              | 3.7 ms  | 6.8 ms               |
+| The size of a hello                     | 52 KB   | 52 KB + 60 MB engine |
+
+All of them printed the same as under wasmtime, and the native compiler made
+`bootstrap/tsugi.wasm` byte for byte. The compiler is 24 MB of C, which takes
+`clang -O2` 71 seconds in one file.
+
+Not tried: exceptions, vectors, `eval`, `Buffer`, most of `File`, `sleep`, and
+any system but macOS.
+
+The other ways looked at:
+
+- A launcher that holds wasmtime's runtime and the program compiled ahead of
+  time needs no `cc`, but is no faster than wasmtime, and has to be made again
+  for each system and each version of wasmtime.
 - [wasm2go](https://github.com/goccy/wasm2go), which makes Go of wasm, does not
   read tsugi's modules: it knows no garbage collection, no typed function
   references and no `try_table`.
+- LLVM, or C right from the source, is a second emitter in both compilers, and
+  wants a collector all the same.
+
+### 1. The translator, and exceptions
+
+- It reads a `.wasm` and writes C, for the instructions that tsugi uses and no
+  others.
+- Exceptions come first, being the largest thing not tried: `eval` wants them.
+  They have one form in tsugi, which `setjmp` and `longjmp` can stand for.
+
+### 2. The rest of what a program uses
+
+- Vectors, by the vector types of clang and GCC; a `Buffer`, in memory set aside
+  by `mmap`; and the rest of WASI's calls, for `File`, `Sys` and `sleep`.
+- `async` is closures by the time it is wasm, and wants nothing of its own.
+- What needs `--js` stays with the JavaScript engines, `fetch` too.
+
+### 3. The collector
+
+- When to collect: the compiler built itself in 6.7 seconds rather than 3.3 with
+  a collection at every 256 MB instead of every 1.5 GB.
+- Memory given back to the system, and a message when calls nest too deeply,
+  where the prototype ended with a bare signal.
+
+### 4. `tsugi build --native`
+
+- The C in several files, compiled side by side, and a way to have the C itself.
+- Linux, on both kinds of chip, and then the native compiler as a download.
+
+### To be decided
+
+- A small collector of our own, or one that exists, such as Whippet or Boehm's.
+- The translator as a program of its own, or a part of the compiler, whose
+  module then grows for everyone.
+- A native program may do all that its user may: there is no sandbox around it,
+  as there is under wasmtime.
+
+### How it is known to be right
+
+- The golden tests print the same natively as under wasmtime, also when made to
+  collect all the time.
+- The native compiler makes `bootstrap/tsugi.wasm`, byte for byte.
+- A `.wasm` is the same as before each step: nothing in the emitters changes.
 
 ## A library for JavaScript
 

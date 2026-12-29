@@ -1,0 +1,36 @@
+// What `eval` makes of `N(n)`, a closure after a type's name, the bits of a
+// number, and maps whose first is removed.
+let main() {
+  var w = World()
+  let run = { (code:Text) in
+    match w.eval(code) { .ok(_) => (), .err(e) => say(e) }
+  }
+  run("""
+    let mean<N:Numeric>(xs:[N]):N { xs.reduce(N(0)) { $0 + $1 } / N(xs.count) }
+    say(mean([1.0, 2.0]), " ", mean([U8(1), 3]), " ", mean([1n, 3n]))
+    let half<F:FloatingPoint>(x:F):F { x * F(0.5) }
+    say(half(3.0))
+    """)
+  run("""
+    var n = 0
+    say([...Iterator<I64> { n += 1; if n < 4 { n } else { nil } }])
+    """)
+  run("say(I8(-2).popcount(), U32(1).leadingZeros(), 96.trailingZeros())")
+  run("""
+    var m = ["a": 1, "b": 2, "c": 3, "d": 4]
+    m.remove("a"); m.remove("b"); m["e"] = 5; m["a"] = 6
+    say(m, " ", m.first!, " ", [...m.keys()])
+    """)
+  run("""
+    var s = "café"
+    say(s.count, s[3])
+    s ++= "s"
+    say(s.count, s[-1])
+    """)
+  run("""
+    let find(k:Text):Result<I64, Text> { .ok(try ["a": 1][k].ok(or: "no")) }
+    say(find("a"), " ", find("b"), " ", /a(.)/.exec("cab")![1]!)
+    """)
+  run("let f<N:Numeric>(n:I64):N { N(n) }; let u:U8 = f(300)")
+  run("say(zip([1], [2]))")
+}

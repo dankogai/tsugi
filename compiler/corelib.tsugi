@@ -264,9 +264,24 @@ trait Arithmetic {
 }
 
 // What every number has besides: the number without its sign, which for
-// the least of a signed integer type does not fit and traps.
+// the least of a signed integer type does not fit and traps; and `fromI64`, an
+// Int64 as a number of the type, which wraps as arithmetic does where the type
+// has a size: `U8::fromI64(-1)` is 255. `_is` is whether `n` is what one made
+// of it is, which only a type with a size need say.
 trait Numeric: Arithmetic {
   let .abs():Self
+  let ::fromI64(x:I64):Self
+  let ._is(n:I64):Bool
+}
+extend Arithmetic {
+  let ._is(n:I64):Bool { true }
+}
+
+// `N(n)` of a type parameter `N` that is Numeric.
+let numberOf<N:Numeric>(n:I64):N {
+  let x = N::fromI64(n)
+  if !x._is(n) { trap(\'the number does not fit in \' ++ N.name) }
+  x
 }
 
 // What a range is of, the integers of a fixed size and Byte: each has one
@@ -281,14 +296,12 @@ trait Strideable: Comparable {
 }
 
 // Every integer type, of a fixed size or not, BigInt among them. `i64`
-// is the integer as an Int64, and `fromI64` an Int64 as one of the type,
-// both wrapping as arithmetic does where the type has a size:
-// `U8::fromI64(-1)` is 255. `rem` is `%`. `parse` is the integer that all
-// of a text is, or nil if it is none of the type, and `parseRadix` that of
-// digits in another base: `T::parse(s, radix: 16)`.
+// is the integer as an Int64, which wraps as `fromI64` does. `rem` is `%`.
+// `parse` is the integer that all of a text is, or nil if it is none of the
+// type, and `parseRadix` that of digits in another base:
+// `T::parse(s, radix: 16)`.
 trait Integer: Numeric & Comparable & Textable {
   get .i64:I64
-  let ::fromI64(x:I64):Self
   let .rem(y:Self):Self
   let ::parse(s:Bytes):Self?
   let ::parseRadix(s:Bytes, radix:I64):Self?
@@ -394,6 +407,8 @@ extend Bool:Arithmetic {
 }
 extend Bool:Numeric {
   let .abs():Bool { self }
+  let ::fromI64(x:I64):Bool { x & 1 == 1 }
+  let ._is(n:I64):Bool { .i64 == n }
 }
 
 extend Bool {
@@ -452,6 +467,26 @@ extend FixedWidthInteger {
     if let why = quotientCheck(self, y) { return .err(why) }
     .ok(self.rem(y))
   }
+}
+
+// How many bits of an integer are 1, and how many are 0 above the highest of
+// those and below the lowest: all that the type has, if none is 1.
+extend FixedWidthInteger {
+  let .popcount():I64 { bitsOn(widthMask(self) & .i64) }
+  let .leadingZeros():I64 {
+    let mask = widthMask(self)
+    bitsLeading(mask & .i64) - bitsLeading(mask)
+  }
+  let .trailingZeros():I64 {
+    let mask = widthMask(self)
+    if .i64 == 0 { bitsOn(mask) } else { bitsTrailing(.i64) }
+  }
+}
+
+// An `I64` with as many bits set as the type of `n` has, the lowest.
+let widthMask<I:FixedWidthInteger>(n:I):I64 {
+  let max = I::max.i64
+  if I::min.i64 < 0 { max << 1 | 1 } else { max }
 }
 
 // `a ** b` is `a` to the power `b`, which traps where the result does
@@ -734,6 +769,8 @@ extend I8:Arithmetic {
   let .unaryPlus():I8 { self }
 }
 extend I8:Numeric {
+  let ::fromI64(x:I64):I8 { I8((x << 56) >> 56) }
+  let ._is(n:I64):Bool { I64(self) == n }
   let .abs():I8 { if self < 0 { -self } else { self } }
 }
 extend I16:Arithmetic {
@@ -744,6 +781,8 @@ extend I16:Arithmetic {
   let .unaryPlus():I16 { self }
 }
 extend I16:Numeric {
+  let ::fromI64(x:I64):I16 { I16((x << 48) >> 48) }
+  let ._is(n:I64):Bool { I64(self) == n }
   let .abs():I16 { if self < 0 { -self } else { self } }
 }
 extend I32:Arithmetic {
@@ -754,6 +793,8 @@ extend I32:Arithmetic {
   let .unaryPlus():I32 { self }
 }
 extend I32:Numeric {
+  let ::fromI64(x:I64):I32 { I32((x << 32) >> 32) }
+  let ._is(n:I64):Bool { I64(self) == n }
   let .abs():I32 { if self < 0 { -self } else { self } }
 }
 extend I64:Arithmetic {
@@ -764,6 +805,7 @@ extend I64:Arithmetic {
   let .unaryPlus():I64 { self }
 }
 extend I64:Numeric {
+  let ::fromI64(x:I64):I64 { x }
   let .abs():I64 { if self < 0 { -self } else { self } }
 }
 extend U8:Arithmetic {
@@ -774,6 +816,8 @@ extend U8:Arithmetic {
   let .unaryPlus():U8 { self }
 }
 extend U8:Numeric {
+  let ::fromI64(x:I64):U8 { U8(x & 0xff) }
+  let ._is(n:I64):Bool { I64(self) == n }
   let .abs():U8 { self }
 }
 extend U16:Arithmetic {
@@ -784,6 +828,8 @@ extend U16:Arithmetic {
   let .unaryPlus():U16 { self }
 }
 extend U16:Numeric {
+  let ::fromI64(x:I64):U16 { U16(x & 0xffff) }
+  let ._is(n:I64):Bool { I64(self) == n }
   let .abs():U16 { self }
 }
 extend U32:Arithmetic {
@@ -794,6 +840,8 @@ extend U32:Arithmetic {
   let .unaryPlus():U32 { self }
 }
 extend U32:Numeric {
+  let ::fromI64(x:I64):U32 { U32(x & 0xffffffff) }
+  let ._is(n:I64):Bool { I64(self) == n }
   let .abs():U32 { self }
 }
 extend U64:Arithmetic {
@@ -804,6 +852,14 @@ extend U64:Arithmetic {
   let .unaryPlus():U64 { self }
 }
 extend U64:Numeric {
+  let ::fromI64(x:I64):U64 {
+    if x >= 0 {
+      U64(x)
+    } else {
+      U64(x & 9223372036854775807) + U64(9223372036854775807) + U64(1)
+    }
+  }
+  let ._is(n:I64):Bool { n >= 0 }
   let .abs():U64 { self }
 }
 extend F64:Arithmetic {
@@ -814,6 +870,7 @@ extend F64:Arithmetic {
   let .unaryPlus():F64 { self }
 }
 extend F64:Numeric {
+  let ::fromI64(x:I64):F64 { F64(x) }
   let .abs():F64 { abs64(self) }
 }
 extend F32:Arithmetic {
@@ -824,6 +881,7 @@ extend F32:Arithmetic {
   let .unaryPlus():F32 { self }
 }
 extend F32:Numeric {
+  let ::fromI64(x:I64):F32 { F32(x) }
   let .abs():F32 { abs32(self) }
 }
 
@@ -836,7 +894,6 @@ extend I8:Strideable {
 extend I8:Integer {
   let .rem(y:I8):I8 { self % y }
   get .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):I8 { I8((x << 56) >> 56) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):I8? { integerRead(s) }
 }
@@ -864,7 +921,6 @@ extend I16:Strideable {
 extend I16:Integer {
   let .rem(y:I16):I16 { self % y }
   get .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):I16 { I16((x << 48) >> 48) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):I16? { integerRead(s) }
 }
@@ -892,7 +948,6 @@ extend I32:Strideable {
 extend I32:Integer {
   let .rem(y:I32):I32 { self % y }
   get .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):I32 { I32((x << 32) >> 32) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):I32? { integerRead(s) }
 }
@@ -920,7 +975,6 @@ extend I64:Strideable {
 extend I64:Integer {
   let .rem(y:I64):I64 { self % y }
   get .i64:I64 { self }
-  let ::fromI64(x:I64):I64 { x }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):I64? { integerRead(s) }
 }
@@ -948,7 +1002,6 @@ extend U8:Strideable {
 extend U8:Integer {
   let .rem(y:U8):U8 { self % y }
   get .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):U8 { U8(x & 0xff) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):U8? { integerRead(s) }
 }
@@ -976,7 +1029,6 @@ extend U16:Strideable {
 extend U16:Integer {
   let .rem(y:U16):U16 { self % y }
   get .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):U16 { U16(x & 0xffff) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):U16? { integerRead(s) }
 }
@@ -1004,7 +1056,6 @@ extend U32:Strideable {
 extend U32:Integer {
   let .rem(y:U32):U32 { self % y }
   get .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):U32 { U32(x & 0xffffffff) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):U32? { integerRead(s) }
 }
@@ -1041,13 +1092,6 @@ extend U64:Integer {
       I64(self)
     } else {
       I64(self - U64(9223372036854775807) - U64(1)) - 9223372036854775807 - 1
-    }
-  }
-  let ::fromI64(x:I64):U64 {
-    if x >= 0 {
-      U64(x)
-    } else {
-      U64(x & 9223372036854775807) + U64(9223372036854775807) + U64(1)
     }
   }
   // The integer that all of `s` is, or nil if it is none of this type.
@@ -5141,6 +5185,12 @@ extend Option<T> {
   let .flatMap<U>(f:(T):U?):U? {
     match self { .some(x) => f(x), nil => nil }
   }
+
+  // The value as a Result, which is `.err(or)` where there is none:
+  // `try m[k].ok(or: .notFound)`.
+  let .ok<E>(or:E):Result<T, E> {
+    match self { .some(x) => .ok(x), nil => .err(or) }
+  }
 }
 
 // `nil`, the value that stands for nothing, is the one value of `Nil`.
@@ -5394,6 +5444,10 @@ extend Array<T:Hashable>:Hashable {
 // slots are ever taken, so there is always an empty one. Removed entries
 // keep their slots until the table is next rebuilt. A map of `mapSmall`
 // entries or fewer has no table: a key is looked for among the hashes.
+//
+// The first and the last of a run of removed entries have in place of their
+// hashes how many the run is of, so that a walk from either end passes over
+// all of them at once.
 struct Dict<K, V> {
   ._allKeys:[K],
   ._allValues:[V],
@@ -5439,6 +5493,13 @@ let mapSlot(h:I64, n:I64):I64 {
 // different arrays that hold NaNs, if their hashes happen to be the same.
 let mapSame<K:Equatable>(a:K, b:K):Bool {
   a == b || a != a && b != b
+}
+
+// The first entry that is there, from `e` on, where `e` is one that is or the
+// first of a run of removed ones; or the number of entries, if none is.
+let mapNext<K, V>(m:[K:V], e:I64):I64 {
+  if e >= m._live.count || m._live[e] { return e }
+  e + m._hashes[e]
 }
 
 // The entry holding `k`, or -1.
@@ -5699,7 +5760,18 @@ extend Dict<K:Hashable, V> {
   var .remove(k:K) {
     let e = mapFind(self, k)
     if e < 0 { return }
+    // One run is made of it and those beside it that are taken out already.
+    // The map is given to no function here, which would have it copied.
+    let n = ._live.count
+    let from = if e > 0 && !._live[e - 1] { e - ._hashes[e - 1] } else { e }
+    let to = if e + 1 < n && !._live[e + 1] {
+      e + 1 + ._hashes[e + 1]
+    } else {
+      e + 1
+    }
     ._live[e] = false
+    ._hashes[from] = to - from
+    ._hashes[to - 1] = to - from
     .count = .count - 1
   }
 
@@ -5741,18 +5813,13 @@ extend Dict<K:Hashable, V> {
 
 extend Dict<K, V> {
   // The keys, a set in the order they were first set. It is made of the
-  // map\'s own table, and no key is hashed again.
+  // map\'s own table, and no key is hashed again. What is `true` of each entry
+  // that is there serves as the values.
   let .keys():[K:] {
-    var marks:[Bool] = []
-    var i = 0
-    while i < ._allKeys.count {
-      marks.push(true)
-      i = i + 1
-    }
     Set {
       index: Dict {
         _allKeys: ._allKeys,
-        _allValues: marks,
+        _allValues: ._live,
         _live: ._live,
         _slots: ._slots,
         count: .count,
@@ -6973,7 +7040,8 @@ extend Dict<K, V>:Collection<(key:K, value:V)> {
       e = if i < 0 { n } else { -1 }
       while left > 0 {
         e += step
-        if ._live[e] { left -= 1 }
+        if !._live[e] { e += step * ._hashes[e] }
+        left -= 1
       }
     }
     .some((key: ._allKeys[e], value: ._allValues[e]))
@@ -6983,6 +7051,9 @@ extend Dict<K, V>:Collection<(key:K, value:V)> {
 // From the end, one after another: `at` would pass over the places of those
 // taken out once for each. An entry is in a map once, as `x` is in a set.
 extend Dict<K, V> {
+  // The first entry, or nil. With no iterator to keep the map, `m.remove` of
+  // what it gives copies nothing.
+  get .first:(key:K, value:V)? { .at(0) }
   let .findLast(f:((key:K, value:V)):Bool):(key:K, value:V)? {
     .toArray().findLast(f)
   }
@@ -6999,10 +7070,10 @@ extend Dict<K, V>:Sequence<(key:K, value:V)> {
     let m = self
     var at = [0]
     Iterator({
-      while at[0] < m._allKeys.count && !m._live[at[0]] { at[0] += 1 }
-      if at[0] >= m._allKeys.count { return nil }
-      at[0] += 1
-      .some((key: m._allKeys[at[0] - 1], value: m._allValues[at[0] - 1]))
+      let e = mapNext(m, at[0])
+      if e >= m._allKeys.count { return nil }
+      at[0] = e + 1
+      .some((key: m._allKeys[e], value: m._allValues[e]))
     })
   }
 }
@@ -8022,6 +8093,7 @@ extend Set<T>:Collection<T> {
 }
 
 extend Set<T> {
+  get .first:T? { .index.first?.key }
   let .findLast(f:(T):Bool):T? { .index._keys().findLast(f) }
   let .findLastIndex(f:(T):Bool):I64? { .index._keys().findLastIndex(f) }
 }
@@ -10718,8 +10790,25 @@ extend Tuple8<
 // `_bytes` is that UTF-8, here and in a Grapheme and a CodePoints, and is
 // for this file alone: changing it would change the Text. `s.bytes` is a
 // copy of it.
+//
+// A Text keeps what a walk over it has found, so that the next need not begin
+// at its start. `_counted` is how many graphemes it has, times 2^32, plus how
+// many bytes it had then: `s ++= t` adds bytes to it, and the count is taken u\
+p
+// where it ended. `_placed` is the place of one of them, times 2^32, plus the
+// byte it begins at. As both are 0, nothing is known. `textNoted` puts them in\
+.
 
-struct Text { ._bytes:Bytes }
+struct Text { ._bytes:Bytes, ._counted:I64 = 0, ._placed:I64 = 0 }
+
+extend Text {
+  // Makes this Text what `s` is.
+  var ._become(s:Text) {
+    ._bytes = s._bytes
+    ._counted = s._counted
+    ._placed = s._placed
+  }
+}
 
 // The same type by the name that other languages have for it.
 typealias String = Text
@@ -10843,18 +10932,77 @@ let graphemesJoined<S:Sequence<Grapheme>>(
   xs.toArray().map({ c in c.string }).joined(separator: separator)
 }
 
-// Where in the UTF-8 `bs` the grapheme `n` graphemes after the one at
-// `from` begins: the end, if those `n` are the last. With fewer left, or
-// `n` negative, it traps.
-let stringStep(bs:Bytes, from:I64, n:I64):I64 {
-  if n < 0 { trap(\'index out of range\') }
-  var i = from
-  var left = n
-  while left > 0 {
-    if i >= bs.count { trap(\'index out of range\') }
-    i = graphemeEnd(bs, i)
-    left -= 1
+// The two numbers that `_counted` and `_placed` are each made of.
+let textNote(n:I64, i:I64):I64 { n << 32 | i }
+let noteCount(note:I64):I64 { note >> 32 }
+let noteByte(note:I64):I64 { note & 0xffffffff }
+
+// How many graphemes `s` has. They are counted once.
+let textCount(s:Text):I64 {
+  let bs = s._bytes
+  let size = bs.count
+  let was = noteByte(s._counted)
+  var n = noteCount(s._counted)
+  if was == size { return n }
+  // Every byte was one, or a walk goes on from the place it knows.
+  var i = was - 1
+  if n == was && n > 0 { n -= 1 } else {
+    n = noteCount(s._placed)
+    i = noteByte(s._placed)
   }
+  var last = textNote(n, i)
+  while i < size {
+    // Where a byte that is ASCII, and no CR, comes before another that is, it
+    // is a grapheme.
+    var b = I64(bs[i])
+    while b < 0x80 && b != 13 && i + 1 < size {
+      let c = I64(bs[i + 1])
+      if c >= 0x80 { break }
+      b = c
+      i += 1
+      n += 1
+    }
+    last = textNote(n, i)
+    i = graphemeEnd(bs, i)
+    n += 1
+  }
+  textNoted(s, textNote(n, size), last)
+  n
+}
+
+// Where in the UTF-8 of `s` the grapheme `n` begins: the end, if there are
+// `n`. With fewer, or `n` negative, it traps.
+let textStep(s:Text, n:I64):I64 {
+  let bs = s._bytes
+  let size = bs.count
+  if n < 0 { trap(\'index out of range\') }
+  if noteByte(s._counted) == size {
+    let count = noteCount(s._counted)
+    if n > count { trap(\'index out of range\') }
+    if n == count { return size }
+    if count == size { return n }
+  }
+  var k = noteCount(s._placed)
+  var i = noteByte(s._placed)
+  if n < k {
+    k = 0
+    i = 0
+  }
+  // Far from a place that is known, it is worth knowing how many there are,
+  // and with that whether each is one byte. That takes no longer than the
+  // Text took to make.
+  if n - k > 32 && s._counted == 0 {
+    let count = textCount(s)
+    if n > count { trap(\'index out of range\') }
+    if n == count { return size }
+    if count == size { return n }
+  }
+  while k < n {
+    if i >= size { trap(\'index out of range\') }
+    i = graphemeEnd(bs, i)
+    k += 1
+  }
+  if i < size { textNoted(s, s._counted, textNote(n, i)) }
   i
 }
 
@@ -10934,7 +11082,7 @@ extend Text:TextPart {
 // from the end where `n` is below it: `s[-1]` is the last.
 let stringAt(s:Text, n:I64):Grapheme {
   let bs = s._bytes
-  let i = stringStep(bs, 0, if n < 0 { n + s.count } else { n })
+  let i = textStep(s, if n < 0 { n + s.count } else { n })
   if i >= bs.count { trap(\'index out of range\') }
   Grapheme { _bytes: bs.sliced(i, graphemeEnd(bs, i)) }
 }
@@ -10943,11 +11091,15 @@ let stringAt(s:Text, n:I64):Grapheme {
 let stringSlice(s:Text, r:Range<I64>):Text {
   let bs = s._bytes
   let from = sliceStart(r)
-  let i = stringStep(bs, 0, from)
+  let i = textStep(s, from)
   if sliceToLast(r) { return Text { _bytes: bs.sliced(i, bs.count) } }
   let count = if r.upperBound < 0 { s.count } else { 0 }
-  let n = sliceEnd(r, from, count) - from
-  Text { _bytes: bs.sliced(i, stringStep(bs, i, n)) }
+  let to = sliceEnd(r, from, count)
+  if to < from { trap(\'index out of range\') }
+  let j = textStep(s, to)
+  // The next slice is as likely to begin inside this one as after it.
+  if i < bs.count { textNoted(s, s._counted, textNote(from, i)) }
+  Text { _bytes: bs.sliced(i, j), _counted: textNote(to - from, j - i) }
 }
 
 // What a Text literal is: the compiler has seen that it is UTF-8.
@@ -10980,16 +11132,8 @@ extend Text {
 
   get .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
 
-  // How many graphemes it has; they are counted each time.
-  get .count:I64 {
-    var n = 0
-    var i = 0
-    while i < ._bytes.count {
-      i = graphemeEnd(._bytes, i)
-      n += 1
-    }
-    n
-  }
+  // How many graphemes it has; they are counted the first time.
+  get .count:I64 { textCount(self) }
 
   get .isEmpty:Bool { ._bytes.count == 0 }
 
@@ -12177,31 +12321,31 @@ extend Text {
 
   // The same in place: each makes of the Text what the one named by what
   // it gives, `trimmed` of `trim`, makes anew.
-  var .slice(from:I64, to:I64) { ._bytes = .sliced(from, to)._bytes }
+  var .slice(from:I64, to:I64) { ._become(.sliced(from, to)) }
   var .normalize(form:NormalForm = .nfc) {
-    ._bytes = .normalized(form)._bytes
+    ._become(.normalized(form))
   }
   var .uppercase(language:Bytes = \'\') {
-    ._bytes = .uppercased(language)._bytes
+    ._become(.uppercased(language))
   }
   var .lowercase(language:Bytes = \'\') {
-    ._bytes = .lowercased(language)._bytes
+    ._become(.lowercased(language))
   }
-  var .fold(language:Bytes = \'\') { ._bytes = .folded(language)._bytes }
-  var .title(language:Bytes = \'\') { ._bytes = .titled(language)._bytes }
-  var .ucfirst(language:Bytes = \'\') { ._bytes = .ucfirsted(language)._bytes }
-  var .lcfirst(language:Bytes = \'\') { ._bytes = .lcfirsted(language)._bytes }
-  var .trim() { ._bytes = .trimmed()._bytes }
-  var .trimStart() { ._bytes = .trimmedStart()._bytes }
-  var .trimEnd() { ._bytes = .trimmedEnd()._bytes }
+  var .fold(language:Bytes = \'\') { ._become(.folded(language)) }
+  var .title(language:Bytes = \'\') { ._become(.titled(language)) }
+  var .ucfirst(language:Bytes = \'\') { ._become(.ucfirsted(language)) }
+  var .lcfirst(language:Bytes = \'\') { ._become(.lcfirsted(language)) }
+  var .trim() { ._become(.trimmed()) }
+  var .trimStart() { ._become(.trimmedStart()) }
+  var .trimEnd() { ._become(.trimmedEnd()) }
   var .padStart(length:I64, with:Text = Text(\' \')) {
-    ._bytes = .paddedStart(length, with: with)._bytes
+    ._become(.paddedStart(length, with: with))
   }
   var .padEnd(length:I64, with:Text = Text(\' \')) {
-    ._bytes = .paddedEnd(length, with: with)._bytes
+    ._become(.paddedEnd(length, with: with))
   }
-  var .repeat(count:I64) { ._bytes = .repeated(count)._bytes }
-  var .escape() { ._bytes = .escaped()._bytes }
+  var .repeat(count:I64) { ._become(.repeated(count)) }
+  var .escape() { ._become(.escaped()) }
 
   // As JavaScript\'s, but for whole graphemes: an `e` is not found in one
   // with an accent on it. Whether `part` is at the start, at the end, and
@@ -19228,6 +19372,16 @@ struct Match<T> {
   .mark:Bytes?,
 }
 
+// `m[1]` is what group 1 matched, and `m[0]` all of it; and `m["year"]` what
+// the group of that name did. Either is nil if the group took no part. There i\
+s
+// no `m[i]` where the pattern has no group `i`, which traps.
+extend Match<T> {
+  get ([i:I64]):T? { .captures[i] }
+  get ([name:Bytes]):T? { .named[name] }
+  get ([name:Text]):T? { .named[name._bytes] }
+}
+
 // The kinds of instruction. Each has three numbers, `x`, `y` and `z`:
 //
 //   rxLit      unit `lits[x]`; `y` 1 for any case of ASCII letters, or
@@ -23618,10 +23772,10 @@ extend Text {
     part._replacing(self, with, true)
   }
   var .replace<P:TextPart>(part:P, with:Text) {
-    ._bytes = .replaced(part, with)._bytes
+    ._become(.replaced(part, with))
   }
   var .replaceAll<P:TextPart>(part:P, with:Text) {
-    ._bytes = .replacedAll(part, with)._bytes
+    ._become(.replacedAll(part, with))
   }
 }
 

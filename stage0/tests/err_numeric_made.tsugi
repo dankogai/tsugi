@@ -1,0 +1,1 @@
+let half<N:Numeric>(x:N):N { x * N(0.5) }

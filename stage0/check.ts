@@ -1752,6 +1752,14 @@ export const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   // what `joined` makes its result in, at once. Nothing else is let change
   // Bytes, and these only Bytes that nothing else has seen.
   bytesNew: { params: [INT], ret: BYTES },
+  // What a walk over a Text has found, put into it, though it is a `let`.
+  textNoted: {
+    params: [{ k: "adt", name: "core.Text", args: [] }, INT, INT],
+    ret: UNIT,
+  },
+  bitsLeading: { params: [INT], ret: INT },
+  bitsTrailing: { params: [INT], ret: INT },
+  bitsOn: { params: [INT], ret: INT },
   bytesFill: { params: [INT, BYTE], ret: BYTES },
   decimalBelow: { params: [INT], ret: BYTES },
   bytesCopy: { params: [BYTES, INT, BYTES], ret: UNIT },
@@ -1787,6 +1795,10 @@ function pickedBy(info: Info, full: string | undefined): string[] {
   return found.sort();
 }
 
+// The name of a field as it is written: the first of a tuple, `_0`, is `0`.
+function asNumber(name: string): string {
+  return /^_[0-9]+$/.test(name) ? name.slice(1) : name;
+}
 // What a message says of the parameters a function has, where it is given
 // another: `names`, of which those that begin with `_` cannot be given.
 function itHas(names: string[]): string {
@@ -1831,6 +1843,14 @@ const KNOWN_AS: Record<string, string[]> = {
   join: ["joined"],
   substring: ["sliced"],
   firstIndex: ["findIndex"],
+  subtracting: ["difference"],
+};
+// What is a RegExp's and not of what it looks through.
+const OF_REGEXPS: Record<string, string> = {
+  matchAll: "re.matchAll(s)",
+  match: "re.exec(s)",
+  test: "re.test(s)",
+  search: "re.exec(s)?.index",
 };
 // The same of a variable and of a function that belongs to no type.
 const VALUES_KNOWN_AS: Record<string, string> = {
@@ -1841,6 +1861,7 @@ const VALUES_KNOWN_AS: Record<string, string> = {
   printf: "say",
   puts: "say",
   loop: "while true { ... }",
+  zip: "xs.zip(ys)",
 };
 // The same of a type.
 const TYPES_KNOWN_AS: Record<string, string> = {
@@ -4075,6 +4096,9 @@ export function check(program: Program): Info {
             written + "`",
         );
       }
+      // What core has of its own comes with a trait that this one refines,
+      // which the type has not: it is that which is said, below.
+      if (name.startsWith("_") && r.trait.startsWith("core.")) continue;
       fail(
         r.pos,
         "this extension lacks `" +
@@ -4412,7 +4436,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       // The trait of what is looked for in Bytes is core's own, and so is
       // that of what is looked for in a Text.
       const lacks = trait === "core.BytesPart"
-        ? "is neither Bytes nor a Byte"
+        ? "is neither Bytes nor a Byte" +
+          (isNamed(t, "core.RegExp")
+            ? ": `re.exec(s)` and `re.test(s)` look for one"
+            : "")
         : trait === "core.TextPart"
         ? "is neither a Text nor a RegExp"
         : trait === "core.Strideable" && isNamed(t, GRAPHEME)
@@ -6565,7 +6592,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function plainly(e: Expr & { k: "ctor" }) {
     if (isSelf(e)) {
       // Of any type that has the trait, what the trait asks for makes one.
-      if (selfType?.k === "param" && makerOf(e) !== undefined) return;
+      if (
+        selfType?.k === "param" && (makerOf(e) !== undefined || ofNumeric(e))
+      ) return;
       const t = ownType(e.pos);
       if (t.k !== "adt") {
         e.name = t.k === "array" ? typeHead(t)! : showType(t);
@@ -6637,7 +6666,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const makes = (how: string) => "`" + how + "` makes one";
     const called = makes(name + "(...)");
     if (e.mod === undefined && sig.tparams.includes(e.name)) {
-      return makersOf(e).length > 0 ? called : undefined;
+      const number = sig.bounds[sig.tparams.indexOf(e.name)]
+        .includes("core.Numeric");
+      return makersOf(e).length > 0 || number ? called : undefined;
     }
     const named = typeMade(e);
     const alias = info.aliases.get(named);
@@ -6655,7 +6686,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (full === "core.Promise") return makes("async { ... }");
     if (full === "core.File") return makes("File::open(path)");
     if (full === GRAPHEME) return makes(name + '("a")');
-    if (full === "core.CodePoints") return "`text.codePoints` is one";
+    if (full === "core.CodePoints") return "`text.codepoints` is one";
     // By an alias, a choice is written with its dot alone.
     const head = alias === undefined ? name : "";
     // The first choice of these is an error.
@@ -6756,6 +6787,37 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const head = headMade(e);
     return head === undefined ? [] : info.makers.get(head) ?? [];
+  }
+
+  // In `T(name: x) { ... }` the closure is the last of what a `T` is made of,
+  // as it is a function's last argument: gives it the name of that.
+  function lastNamed(e: Expr & { k: "ctor" }) {
+    const labels = e.labels;
+    if (
+      labels === undefined || labels.length !== e.args.length - 1 ||
+      e.args[labels.length].k !== "lambda"
+    ) return;
+    const ways = makersOf(e).map((m) => info.fns.get(m)!.names ?? []);
+    const head = headMade(e);
+    const fields = head === undefined ? undefined : info.adts.get(head)?.fields;
+    if (fields !== undefined && fields.at(-1)?.variadic !== true) {
+      ways.push(fields.map((f) => f.name));
+    }
+    for (const names of ways) {
+      const last = names.at(-1) ?? "";
+      if (
+        last !== "" && !labels.includes(last) &&
+        labels.every((l) => l === "" || names.includes(l))
+      ) {
+        labels.push(last);
+        return;
+      }
+    }
+    // None has all of the names: what is said is said of the last. What a
+    // function `from...` is given goes on to it.
+    if (info.fns.has(head + "::" + fromOf(labels[0]))) return;
+    const last = ways.at(-1)?.at(-1) ?? "";
+    if (last !== "" && !labels.includes(last)) labels.push(last);
   }
 
   // The constructors of what `e` is to be, by the names they are given:
@@ -6891,6 +6953,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (field) return adt!.instead;
     const first = asks.findIndex((a) => a.all.includes(labels[0]));
     return first < 0 ? undefined : all[first];
+  }
+
+  // Whether `e` is `N(x)`, of a type parameter that is Numeric.
+  function ofNumeric(e: Expr & { k: "ctor" }): boolean {
+    if (
+      e.std || e.of !== undefined || e.mod !== undefined ||
+      e.labels !== undefined || e.args.length !== 1
+    ) return false;
+    const i = sig.tparams.indexOf(e.name);
+    return i >= 0 && sig.bounds[i].includes("core.Numeric");
   }
 
   // Makes `e` a call of the constructor `maker`.
@@ -7427,6 +7499,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         what === "assigned value" && filling !== undefined &&
         isInteger(opened(want)) && isFloat(stripped(found))
       ) also = beginFloat(filling.text, filling.name);
+      if (also === "") also = otherwise(what, want, found);
       fail(
         e.pos,
         what + " must be " + showType(want) + ", found " + showType(found) +
@@ -7434,6 +7507,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           (also === "" ? hinted(e, want, found) : asFloat(e, want, found)),
       );
     }
+  }
+
+  // What a message says of a `found` given to a function of core that takes a
+  // `want`, `what`, where what is meant is written another way.
+  function otherwise(what: string, want: Type, found: Type): string {
+    if (
+      what === "argument 2 of `array`" && opened(want).k === "fn" &&
+      opened(found).k !== "fn"
+    ) return "; `array(n) { x }` makes `n` items, each an `x`";
+    if (
+      !isNamed(opened(want), STRING) || !isNamed(opened(found), "core.RegExp")
+    ) return "";
+    return what === "argument 1 of `indexOf`"
+      ? "; `re.exec(s)?.index` is where it first matches"
+      : /^argument 1 of `(includes|startsWith|endsWith)`$/.test(what)
+      ? "; `re.test(s)` asks whether it matches"
+      : "";
   }
 
   // The variable that is being assigned to, if it is a `var` that begins
@@ -8284,7 +8374,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         pos,
         t.k === "fn"
           ? "a value of type " + showType(t) + " has no fields" + also
-          : "`" + showType(t) + "` has no field `" + name + "`" +
+          : "`" + showType(t) + "` has no field `" + asNumber(name) + "`" +
             (also || nearMember(t, name)),
       );
     }
@@ -8296,7 +8386,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (f === undefined) {
       fail(
         pos,
-        "`" + showType(t) + "` has no field `" + name + "`" +
+        "`" + showType(t) + "` has no field `" + asNumber(name) + "`" +
           (also || nearMember(t, name)),
       );
     }
@@ -8475,6 +8565,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : head === STRING && OF_ARRAYS.includes(m)
             ? ": it is not an array, and `.toArray()` makes one of its " +
               "graphemes"
+            : (head === STRING || isBytes(t)) && Object.hasOwn(OF_REGEXPS, m)
+            ? "; it is `" + OF_REGEXPS[m] + "`, of a RegExp `re`"
             : renamed(m, (n) =>
               hasMember(t, n) || head !== undefined &&
                 (fnOf(info, head, n) !== undefined ||
@@ -10518,12 +10610,42 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "ctor": {
         if (e.bare && e.of === undefined && !e.std) typeAlone(e);
+        lastNamed(e);
         if (e.of === undefined && !e.std) plainly(e);
         // `Self(x)` is wanted to be a `Self`, type arguments and all.
         if (isSelf(e)) hint = selfType;
         // A constructor of the type makes one: `Complex(arg: t, abs: r)`.
         const maker = makerOf(e);
         if (maker !== undefined) return makes(e, maker, hint, drop);
+        if (ofNumeric(e)) {
+          // And of any number, `N(n)`: the work of `numberOf` in core.tsugi.
+          // A float is made of an `F64` too.
+          const want: Type = { k: "param", name: e.name };
+          const [n] = e.args;
+          const t = expr(n, INT);
+          const float = opened(t).k === FLOAT.k &&
+            sig.bounds[sig.tparams.indexOf(e.name)]
+              .includes("core.FloatingPoint");
+          const callee: Expr = float
+            ? {
+              k: "static",
+              pos: e.pos,
+              tyName: e.name,
+              name: "fromF64",
+              namePos: e.pos,
+            }
+            : { k: "var", pos: e.pos, name: "core.numberOf" };
+          Object.assign(e, { k: "call", callee, args: e.args });
+          if (!float && !unify(t, INT)) {
+            fail(
+              n.pos,
+              "`" + want.name + "(n)` is of an Int64, found " + showType(t) +
+                (opened(t).k === "sized" ? "; `I64(...)` makes one" : ""),
+            );
+          }
+          unify(exprInner(e, want, drop), want);
+          return want;
+        }
         // Only a type that is made of one value takes one with no name
         // before others that have theirs: `BigFloat(x, precision: 64)`.
         const number = e.mod !== undefined || e.std || e.of !== undefined
@@ -12560,7 +12682,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               t.name === "core.Option")
             ? t.name
             : undefined;
-        const t = opened(expr(e.e));
         // In an `async` function a failure is what its Promise is
         // resolved with, and so that is the type it is to be.
         const to: Expr | undefined = e.to === undefined
@@ -12570,6 +12691,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const ret = promised?.k === "adt"
           ? opened(promised.args[0])
           : opened(rets[rets.length - 1]);
+        // What it fails with is what the function does: `.ok(or: .no)`.
+        const asked: Type | undefined = ret.k === "adt" &&
+            ret.name === "core.Result"
+          ? { ...ret, args: [fresh(), ret.args[1]] }
+          : undefined;
+        const t = opened(expr(e.e, asked));
         // If the operand does not say which it is, the function does.
         const which = standardOf(t) ??
           (t.k === "meta" ? standardOf(ret) : undefined);
@@ -12585,7 +12712,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             pos,
             "`try` on " + (result ? "a Result" : "a `T?`") +
               " needs a function that returns one, but this one returns " +
-              showType(ret),
+              showType(ret) +
+              (asked === undefined
+                ? ""
+                : "; `.ok(or: e)` makes a Result of it"),
           );
         }
         const ctor = (name: string, args: Pattern[]): Pattern => ({

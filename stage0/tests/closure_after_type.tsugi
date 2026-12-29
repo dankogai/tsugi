@@ -1,0 +1,40 @@
+// A closure after the name of a type, or after what it is given, is the last
+// of what makes a value of the type, as it is of a function.
+struct Button { .title:Bytes, .act:():I64 }
+extend Button {
+  let ::(n:I64, act:():I64):Button { Button(n.toText().bytes, act) }
+  let ::fromWord(word:Bytes, act:():I64):Button { Button(word, act) }
+}
+struct Box<T> { .f:(T):T }
+struct Both<T> { .n:T, .f:(T):T }
+struct Point { .x:I64, .y:I64 }
+
+let press(b:Button) { say(b.title, ' ', (b.act)()) }
+
+let main() {
+  var n = 0
+  let three = Iterator<I64> {
+    n += 1
+    if n < 4 { n } else { nil }
+  }
+  say([...three])
+  let one:Iterator<I64> = Iterator { nil }
+  say([...one].count)
+  press(Button('plain') { 1 })
+  press(Button('called', { 2 }))
+  press(Button(title: 'named') { 3 })
+  press(Button(title: 'both', act: { 4 }))
+  press(Button(n: 7) { 5 })
+  press(Button(word: 'from') { 6 })
+  let b = Box<I64> { $0 * 2 }
+  say((b.f)(4))
+  let c = Box { (x:F64) in x + 1.0 }
+  say((c.f)(4.0))
+  let d = Both(n: 1.5) { $0 + 1.0 }
+  say((d.f)(d.n))
+  // Braces with names in them are still the fields, and those of an `if` or a
+  // `for` its body.
+  let p = Point { x: 1, y: 2 }
+  if p == Point(1, 2) { say('same') }
+  for i in 0 ..< Point(2, 3).x { say(i) }
+}

@@ -1,0 +1,10 @@
+1.5 2 2n
+1.5
+[1, 2, 3]
+7315
+["c": 3, "d": 4, "e": 5, "a": 6] ("c", 3) ["c", "d", "e", "a"]
+4é
+5s
+ok(1) err("no") b
+1:29: the number does not fit in UInt8
+1:5: unknown function `zip`; it is `xs.zip(ys)`

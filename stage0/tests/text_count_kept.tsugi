@@ -1,0 +1,41 @@
+// A Text keeps how many graphemes it has and where one was found, which must
+// never outlive the text it is of.
+let main() {
+  let e = Text::fromCodePoints(101, 769)!
+  var s = Text('caf') ++ e
+  say(s.count, ' ', s.bytes.count)
+  // An accent joins what is before it.
+  s ++= Text('s')
+  say(s.count, ' ', s[3] == e[0], ' ', s[4])
+  s ++= Text::fromCodePoints(807)!
+  say(s.count, ' ', s[-1].codepoints.count)
+  let whole = s
+  s.uppercase()
+  say(s.count, ' ', s[0], ' ', whole[0], ' ', whole.count)
+  s.slice(1, 3)
+  say(s, ' ', s.count, ' ', s[1])
+  s = whole.sliced(3, 5)
+  say(s.count, ' ', s[0] == e[0])
+  // To and fro, and by way of the bytes.
+  let long = (Text('ab') ++ e ++ Text('c')).repeated(300)
+  var wrong = 0
+  let all = long.toArray()
+  if long.count != all.count { wrong += 1 }
+  var i = 0
+  for _ in 0 ..< 2000 {
+    i = (i * 7 + 331) % long.count
+    if long[i] != all[i] { wrong += 1 }
+    if long[i - long.count] != all[i] { wrong += 1 }
+  }
+  for i in 0 ..< long.count - 3 {
+    if long[i ..< i + 3].count != 3 { wrong += 1 }
+  }
+  say(long.count, ' ', wrong)
+  var grown = Text('')
+  for i in 0 ..< 50 {
+    grown ++= if i % 5 == 4 { Text::fromCodePoints(769)! } else { Text('x') }
+    if grown.count != grown.toArray().count { wrong += 1 }
+    if grown[-1] != grown.toArray()[-1] { wrong += 1 }
+  }
+  say(grown.count, ' ', wrong)
+}

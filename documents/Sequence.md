@@ -394,9 +394,9 @@ let main() {
 ```
 
 - An array, `Bytes`, a `Buffer`, a map, a set, a range, a stride of one and the
-  `bits` of an integer are Collections. What `iterator()` and `lazy` give are not, as
-  they are walks, nor is a `Text`, whose graphemes are of many lengths: its
-  `s[n]` walks.
+  `bits` of an integer are Collections. What `iterator()` and `lazy` give are
+  not, as they are walks, nor is a `Text`, whose graphemes are of many lengths:
+  its `s[n]` [walks to the place](Text.md#places-and-slices).
 - The places of a map are those its keys were first set in, and its `m[k]` is
   still by the key. After keys have been [removed](Dict.md), `at` passes over
   the places they had, until the map next grows.

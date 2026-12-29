@@ -1,0 +1,12 @@
+// `m["year"]` of what matched a Text, and `ok(or:)` with a Text that says why.
+let year(s:Text):Result<I64, Text> {
+  let m = try /(?<year>\d{4})(-(?<month>\d+))?/.exec(s).ok(or: "no year")
+  if let month = m["month"] { say("month ", month) }
+  I64::parse(m["year"]!).ok(or: "too long")
+}
+
+let main() {
+  say(year("in 2026-12"), " ", year("in 1984"), " ", year("never"))
+  let s = "né à Genève"
+  say(s.count, " ", s[1], " ", s[-3], " ", s.count)
+}

@@ -540,7 +540,8 @@ operator    = binaryOp ;
   parentheses there, `(...b)`. `...` with nothing after it is a range.
 - A closure after a call is the call's last argument: `array(5) { $0 * 2 }`,
   and `xs.map { $0 * 2 }` when there are no others. Only one is, and only
-  after a call, a name, a member or `$`. After the head of an `if`, `while`,
+  after a call, a name, a member, `$` or a type, `Iterator<I64> { ... }`, where
+  `{ name:` begins the fields of a struct instead. After the head of an `if`, `while`,
   `for` or `match` a `{` begins the body, so a closure there is put in
   parentheses.
 - An `if`, `match`, `while`, `for` or block takes no suffix unless it is in

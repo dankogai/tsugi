@@ -1,0 +1,1 @@
+err_array_of_value.tsugi:1:14: error: argument 2 of `array` must be (Int64):_, found Float64; `array(n) { x }` makes `n` items, each an `x`

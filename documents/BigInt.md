@@ -371,16 +371,16 @@ let main() {
 so a function of any of those takes one:
 
 ```typescript
-let sum<T:Numeric>(xs:[T], zero:T):T {
-  var total = zero
+let sum<T:Numeric>(xs:[T]):T {
+  var total = T(0)
   for x in xs { total = total + x }
   total
 }
 
-let odd<T:Integer>(x:T):Bool { x % T::fromI64(2) != T::fromI64(0) }
+let odd<T:Integer>(x:T):Bool { x % T(2) != T(0) }
 
 let main() {
-  say("0: ", sum([1n, 2n ** 64n, 3n], 0n))
+  say("0: ", sum([1n, 2n ** 64n, 3n]))
   var seen:[BigInt:Text] = [:]
   seen[2n ** 80n] = "large"
   say("1: ", seen[1208925819614629174706176n] ?? "none")

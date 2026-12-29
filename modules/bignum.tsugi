@@ -331,6 +331,7 @@ extend BigFloat:Arithmetic {
 }
 
 extend BigFloat:Numeric {
+  let ::fromI64(x:I64):BigFloat { BigFloat(x) }
   let .abs():BigFloat { BigFloat(.scale, .mantissa.abs()) }
 }
 

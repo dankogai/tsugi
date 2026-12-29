@@ -1,0 +1,2 @@
+let first:(I64, I64)? = (1, 2)
+say(first.0)

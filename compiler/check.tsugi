@@ -1228,6 +1228,14 @@ export let intrinsics:[Bytes:Intrinsic] = [
   // what `joined` makes its result in, at once. Nothing else is let change
   // Bytes, and these only Bytes that nothing else has seen.
   'bytesNew': Intrinsic { params: [.intTy], ret: ast.bytesType },
+  // What a walk over a Text has found, put into it, though it is a `let`.
+  'textNoted': Intrinsic {
+    params: [.adtTy(name: 'core.Text', args: []), .intTy, .intTy],
+    ret: .unitTy,
+  },
+  'bitsLeading': Intrinsic { params: [.intTy], ret: .intTy },
+  'bitsTrailing': Intrinsic { params: [.intTy], ret: .intTy },
+  'bitsOn': Intrinsic { params: [.intTy], ret: .intTy },
   'bytesFill': Intrinsic { params: [.intTy, .byteTy], ret: ast.bytesType },
   'decimalBelow': Intrinsic { params: [.intTy], ret: ast.bytesType },
   'bytesCopy': Intrinsic {
@@ -1437,6 +1445,14 @@ let knownAs:[Bytes:[Bytes]] = [
   'join': ['joined'],
   'substring': ['sliced'],
   'firstIndex': ['findIndex'],
+  'subtracting': ['difference'],
+]
+// What is a RegExp's and not of what it looks through.
+let ofRegExps:[Bytes:Bytes] = [
+  'matchAll': 're.matchAll(s)',
+  'match': 're.exec(s)',
+  'test': 're.test(s)',
+  'search': 're.exec(s)?.index',
 ]
 // The same of a variable and of a function that belongs to no type.
 let valuesKnownAs:[Bytes:Bytes] = [
@@ -1447,6 +1463,7 @@ let valuesKnownAs:[Bytes:Bytes] = [
   'printf': 'say',
   'puts': 'say',
   'loop': 'while true { ... }',
+  'zip': 'xs.zip(ys)',
 ]
 // The same of a type.
 let typesKnownAs:[Bytes:Bytes] = [
@@ -1462,6 +1479,24 @@ let typesKnownAs:[Bytes:Bytes] = [
   'Optional': 'T?',
   'Maybe': 'T?',
 ]
+// What a message says of a `found` given to a function of core that takes a
+// `want`, `what`, where what is meant is written another way.
+let otherwise(what:Bytes, want:ast.Type, found:ast.Type):Bytes {
+  let w = ast.opened(want)
+  let f = ast.opened(found)
+  if what == 'argument 2 of `array`' && ast.kind(w) == 'fn' &&
+    ast.kind(f) != 'fn' {
+    return '; `array(n) { x }` makes `n` items, each an `x`'
+  }
+  if !isNamed(w, stringName) || !isNamed(f, 'core.RegExp') { return '' }
+  if what == 'argument 1 of `indexOf`' {
+    '; `re.exec(s)?.index` is where it first matches'
+  } else if /^argument 1 of `(includes|startsWith|endsWith)`$/.test(what) {
+    '; `re.test(s)` asks whether it matches'
+  } else {
+    ''
+  }
+}
 // Whether `a` is `b` but for one slip: a letter more, a letter less, another
 // letter, or two side by side in the other order.
 let slip(a:Bytes, b:Bytes):Bool {
@@ -1505,6 +1540,10 @@ let pickedBy(info:Info, full:Bytes):[Bytes] {
     if ast.has(f.names, label) { found.push(label) }
   }
   found.sorted()
+}
+// The name of a field as it is written: the first of a tuple, `_0`, is `0`.
+let asNumber(name:Bytes):Bytes {
+  if /^_[0-9]+$/.test(name) { name.sliced(1, name.count) } else { name }
 }
 // What a message says of the parameters a function has, where it is given
 // another: `names`, of which those that begin with `_` cannot be given.
@@ -4521,6 +4560,9 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           r.written ++ '`',
       )
     }
+    // What core has of its own comes with a trait that this one refines, which
+    // the type has not: it is that which is said, after this.
+    if name.startsWith('_') && r.forTrait.startsWith('core.') { continue }
     let lacks = if subscript || ast.isMaker(name) {
       asked(name, w, wantParams, wantRet)
     } else {
@@ -6604,7 +6646,12 @@ extend Checker {
       '`' ++ ast.showType(t) ++ '` ' ++ if forTrait == 'core.BytesPart' {
         // The trait of what is looked for in Bytes is core's own, and so is
         // that of what is looked for in a Text.
-        'is neither Bytes nor a Byte'
+        'is neither Bytes nor a Byte' ++
+          (if isNamed(t, 'core.RegExp') {
+            ': `re.exec(s)` and `re.test(s)` look for one'
+          } else {
+            ''
+          })
       } else if forTrait == 'core.TextPart' {
         'is neither a Text nor a RegExp'
       } else if forTrait == 'core.Strideable' && isNamed(t, graphemeName) {
@@ -7755,6 +7802,7 @@ extend Checker {
         if what == 'assigned value' && ast.isInteger(ast.opened(want)) &&
           isFloat(stripped(found)) { more = beginFloat(text, name) }
       }
+      if more == '' { more = otherwise(what, want, found) }
       ast.fail(
         e.pos,
         what ++ ' must be ' ++ ast.showType(want) ++ ', found ' ++
@@ -9323,8 +9371,8 @@ extend Checker {
         .fnTy => {
           'a value of type ' ++ ast.showType(t) ++ ' has no fields' ++ also
         }
-        _ => '`' ++ ast.showType(t) ++ '` has no field `' ++ name ++ '`' ++
-          orElseSay(also, .nearMember(t, name)),
+        _ => '`' ++ ast.showType(t) ++ '` has no field `' ++
+          asNumber(name) ++ '`' ++ orElseSay(also, .nearMember(t, name)),
       },
     )
     let args = match t {
@@ -9347,7 +9395,7 @@ extend Checker {
     }
     ast.failAs(
       pos,
-      '`' ++ ast.showType(t) ++ '` has no field `' ++ name ++ '`' ++
+      '`' ++ ast.showType(t) ++ '` has no field `' ++ asNumber(name) ++ '`' ++
         orElseSay(also, .nearMember(t, name)),
     )
   }
@@ -9551,6 +9599,9 @@ extend Checker {
       joins(t)
     } else if head == .some(stringName) && ast.has(ofArrays, m) {
       ': it is not an array, and `.toArray()` makes one of its graphemes'
+    } else if (head == .some(stringName) || ast.showType(t) == 'Bytes') &&
+      ofRegExps.has(m) {
+      '; it is `' ++ (ofRegExps[m] ?? '') ++ '`, of a RegExp `re`'
     } else {
       let now = renamed(m, { n in
         if .hasMember(t, n) { return true }
@@ -13502,7 +13553,6 @@ extend Checker {
     if (atTop || .atGlobal) && .rets.count == 1 {
       ast.fail(pos, '`try` outside of a function')
     }
-    let t = ast.opened(.expr(var operand, nil, false))
     var ret = ast.opened(.rets[.rets.count - 1])
     // In an `async` function a failure is what its Promise is resolved
     // with, and so that is the type it is to be.
@@ -13513,6 +13563,16 @@ extend Checker {
         _ => {}
       }
     }
+    // What it fails with is what the function does: `.ok(or: .no)`.
+    let asked = if standardOf(ret) == 'core.Result' {
+      ast.Type.adtTy(
+        name: 'core.Result',
+        args: [fresh(), argsOf(.some(ret))[1]],
+      )
+    } else {
+      nil
+    }
+    let t = ast.opened(.expr(var operand, asked, false))
     // If the operand does not say which it is, the function does.
     var which = standardOf(t)
     if which == '' && ast.isMeta(t) { which = standardOf(ret) }
@@ -13528,7 +13588,8 @@ extend Checker {
         pos,
         '`try` on ' ++ (if result { 'a Result' } else { 'a `T?`' }) ++
           ' needs a function that returns one, but this one returns ' ++
-          ast.showType(ret),
+          ast.showType(ret) ++
+          (present(asked) ? '; `.ok(or: e)` makes a Result of it' : ''),
       )
     }
     let value = ast.pattern(pos: pos, node: .bindPat(name: '%value'))
@@ -13853,7 +13914,13 @@ extend Checker {
     let makes = { (how:Bytes):Bytes in '`' ++ how ++ '` makes one' }
     let called = makes(shown ++ '(...)')
     if !present(q) && ast.has(.sig.tparams, name) {
-      return if .makersOf(name, q, pos).count > 0 { called } else { nil }
+      let i = ast.indexOf(.sig.tparams, name)
+      return if .makersOf(name, q, pos).count > 0 ||
+        ast.has(.sig.bounds[i], 'core.Numeric') {
+        called
+      } else {
+        nil
+      }
     }
     let info = .info
     var full = .typeMade(name, q, pos)
@@ -13879,7 +13946,7 @@ extend Checker {
       'core.Promise' => { return makes('async { ... }') }
       'core.File' => { return makes('File::open(path)') }
       'core.Grapheme' => { return makes(shown ++ '("a")') }
-      'core.CodePoints' => { return .some('`text.codePoints` is one') }
+      'core.CodePoints' => { return .some('`text.codepoints` is one') }
       // The first choice of these is an error.
       'core.JSON' => { return makes(head ++ '.number(...)') }
       'core.SION' => { return makes(head ++ '.int(...)') }
@@ -13973,6 +14040,47 @@ extend Checker {
     }
     let head = .headMade(name, q, pos) ?? return []
     info.makers[head] ?? []
+  }
+
+  // In `T(name: x) { ... }` the closure is the last of what a `T` is made of,
+  // as it is a function's last argument: `labels`, with the name of that.
+  let .lastNamed(
+    name:Bytes,
+    q:Bytes?,
+    given:[ast.Expr],
+    labels:[Bytes],
+    pos:ast.Pos,
+  ):[Bytes] {
+    if labels.count == 0 || labels.count != given.count - 1 { return labels }
+    match given[labels.count].node {
+      .lambdaExpr => {}
+      _ => { return labels }
+    }
+    let info = .info
+    var ways = .makersOf(name, q, pos).map { ast.sure(info.fns[$0]).names }
+    if let head = .headMade(name, q, pos) {
+      if let adt = info.adts[head] {
+        let fields = adt.fields
+        if fields.count > 0 && !fields[-1].variadic {
+          ways.push(fields.map { $0.name })
+        }
+      }
+    }
+    for names in ways {
+      let last = names.last ?? ''
+      if last != '' && !ast.has(labels, last) &&
+        labels.every({ $0 == '' || ast.has(names, $0) }) {
+        return labels ++ [last]
+      }
+    }
+    // None has all of the names: what is said is said of the last. What a
+    // function `from...` is given goes on to it.
+    let head = .headMade(name, q, pos) ?? ''
+    if ways.isEmpty || info.fns.has(head ++ '::' ++ fromOf(labels[0])) {
+      return labels
+    }
+    let last = ways[-1].last ?? ''
+    if last == '' || ast.has(labels, last) { labels } else { labels ++ [last] }
   }
 
   // The constructors of what `name(...)` is to be, by the names they are
@@ -14451,6 +14559,18 @@ extend Checker {
     nil
   }
 
+  // Whether it is `N(x)`, of a type parameter that is Numeric.
+  let .ofNumeric(
+    name:Bytes,
+    q:Bytes?,
+    given:[ast.Expr],
+    labels:[Bytes],
+  ):Bool {
+    if present(q) || labels.count > 0 || given.count != 1 { return false }
+    let i = ast.indexOf(.sig.tparams, name)
+    i >= 0 && ast.has(.sig.bounds[i], 'core.Numeric')
+  }
+
   // Makes `e` a call of the constructor `maker`.
   var .makes(
     var e:ast.Expr,
@@ -14489,10 +14609,16 @@ extend Checker {
     hint:ast.Type?,
     drop:Bool,
   ):ast.Type {
+    let labels = if std || present(of) {
+      labels
+    } else {
+      .lastNamed(name, q, given, labels, e.pos)
+    }
     if !std && !present(of) {
       // Of any type that has the trait, what the trait asks for makes one.
       let asked = isSelf(name, q) && ast.has(.sig.tparams, name) &&
-        present(.makerOf(name, q, given, labels, e.pos))
+        (present(.makerOf(name, q, given, labels, e.pos)) ||
+          .ofNumeric(name, q, given, labels))
       let plain = if asked { nil } else { .plain(name, q, e.pos) }
       if let plain = plain {
         return .ctor(
@@ -14516,6 +14642,40 @@ extend Checker {
     if !std && !present(of) {
       if let maker = .makerOf(name, q, given, labels, e.pos) {
         return .makes(var e, maker, name, q, given, labels, written, hint, drop)
+      }
+      if .ofNumeric(name, q, given, labels) {
+        // And of any number, `N(n)`: the work of `numberOf` in core.tsugi.
+        // A float is made of an `F64` too.
+        let want:ast.Type = .paramTy(name: name)
+        let t = .expr(var given[0], .some(.intTy), false)
+        let i = ast.indexOf(.sig.tparams, name)
+        let float = ast.kind(ast.opened(t)) == 'float' &&
+          ast.has(.sig.bounds[i], 'core.FloatingPoint')
+        if !float && !unify(t, .intTy) {
+          ast.fail(
+            given[0].pos,
+            '`' ++ name ++ '(n)` is of an Int64, found ' ++ ast.showType(t) ++
+              (ast.kind(ast.opened(t)) == 'sized'
+                ? '; `I64(...)` makes one'
+                : ''),
+          )
+        }
+        let callee = if float {
+          ast.expr(
+            pos: e.pos,
+            node: .staticExpr(
+              tyName: name,
+              mod: nil,
+              name: 'fromF64',
+              namePos: e.pos,
+            ),
+          )
+        } else {
+          variable(e.pos, 'core.numberOf')
+        }
+        e.node = .callExpr(callee: callee, args: given)
+        unify(.inner(var e, .some(want), drop), want)
+        return want
       }
     }
     if labels.count > 0 && !std && !present(of) && !present(q) {

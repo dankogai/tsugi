@@ -1304,13 +1304,15 @@ trait Arithmetic {
   let .plus(y:Self):Self; let .minus(y:Self):Self
   let .times(y:Self):Self; let .div(y:Self):Self; let .unaryPlus():Self
 }
-trait Numeric: Arithmetic { let .abs():Self }
+trait Numeric: Arithmetic {
+  let .abs():Self; let ::fromI64(x:Int64):Self
+}
 trait Strideable: Comparable {
   get ::max:Self; get ::min:Self
   let .advanced(by:Int64):Self; let .distance(to:Self):Int64
 }
 trait Integer: Numeric & Comparable & Textable {
-  get .i64:Int64; let ::fromI64(x:Int64):Self
+  get .i64:Int64
   let .rem(y:Self):Self
   let ::parse(s:Bytes):Self?
   let ::parseRadix(s:Bytes, radix:Int64):Self?  // T::parse(s, radix: r)
@@ -1368,7 +1370,10 @@ too: `acos`, `acosh`, `asin`, `asinh`, `atan`, `atanh`, `cos`, `cosh`,
 `exp`, `log`, `pow`, `sin`, `sinh`, `sqrt`, `tan` and `tanh`.
 `Complex<F>` implements it as well. `x.i64` and `T::fromI64(n)` carry an
 integer to an Int64 and back, wrapping; `x.f64` and `T::fromF64(x)` do
-the same for a float, rounding. `x.abs()` of the least value
+the same for a float, rounding. `T(n)`, where `T` is a type parameter that
+is `Numeric`, is `T::fromI64(n)` of an Int64 `n`, and traps if that is not
+`n`; and `T(x)`, where it is `FloatingPoint`, `T::fromF64(x)` of a Float64.
+`x.abs()` of the least value
 of a signed integer type traps. Arithmetic on a type parameter bound by
 a number trait calls the functions it asks for, which are the
 operators': `a.plus(b)` is `a + b` and `a.plusNocheck(b)` is `a &+ b`.
@@ -1984,7 +1989,9 @@ A function value is written in braces, a closure:
   line where the call ends: `array(5) { i in i * i }` is
   `array(5, { i in i * i })`. With no other argument the parentheses may
   be left out, `xs.each { say($0) }`, when what is called is a name, a
-  member `a.b` or `T::b`, or `$`. Only one closure follows a call. In the
+  member `a.b` or `T::b`, `$`, or a type: `Iterator<I64> { ... }` is
+  `Iterator<I64>({ ... })`, unless what follows the `{` is `name:`, as in
+  `Point { x: 1 }`. Only one closure follows a call. In the
   condition of an `if` or `while`, and in what a `for` or `match` goes
   over, a `{` begins the body instead, unless the call is inside
   parentheses or brackets.
@@ -2198,6 +2205,7 @@ passes the failure of either to the caller.
 | ------------------- | -------------------- | -------------- | ----------------------------------------- |
 | `o.map(f)`          | `(T):U`              | `U?`           | `f` of the value, or `nil` if there is none |
 | `o.flatMap(f)`      | `(T):U?`             | `U?`           | the same, of an `f` that gives an optional |
+| `o.ok(or: e)`       | `E`                  | `Result<T, E>` | `.ok` of the value, or `.err(e)` if there is none |
 | `r.value`           | a property           | `T?`           | the value of an `.ok(x)`, and `nil` of an `.err(e)` |
 | `r.map(f)`          | `(T):U`              | `Result<U, E>` | `f` of the value in `.ok(...)`, or the `.err(e)` |
 | `r.flatMap(f)`      | `(T):Result<U, E>`   | `Result<U, E>` | `f` of the value, or the `.err(e)`        |
@@ -2382,7 +2390,7 @@ where `"` and a backtick are errors:
 | `Text(x)`                        | `Text`       | of a `Textable` `x`, `x.toText()`, which traps for Bytes past ASCII; of a `Sequence<Grapheme>`, the graphemes joined |
 | `Text::fromUTF8(utf8)`           | `Text?`      | the Text of those Bytes, `nil` unless they are well-formed UTF-8 |
 | `Text::fromCodePoints(u, v, ...)` | `Text?`     | of any number of `U32`, or of one `Sequence<U32>`; `nil` if one is a surrogate or past 0x10FFFF |
-| `s.count`                        | `Int64`      | how many graphemes; counted at each call        |
+| `s.count`                        | `Int64`      | how many graphemes; counted once                |
 | `s.isEmpty`                      | `Bool`       | whether it has none                             |
 | `s.codepoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count`, and `bytes`, a copy of its UTF-8 |
 | `s.bytes`                        | `Bytes`      | a copy of its UTF-8                             |
@@ -2413,8 +2421,9 @@ where `"` and a backtick are errors:
   so is a sequence of graphemes `joined`.
 - `a ++ b` on a value of any type that has a function `concat` is
   `a.concat(b)`.
-- A place is counted in graphemes from zero, and found by walking
-  from the start of the Text. `s[n]` and `s[r]` are not assigned to.
+- A place is counted in graphemes from zero, and found by walking from the
+  place last asked for, or from the start if that is past it. `s[n]` and
+  `s[r]` are not assigned to.
 
 ### Ranges
 
@@ -2715,6 +2724,7 @@ here knows about UTF-8 or about upper and lower case.
 | `U8::parse(s)` and each other integer type | that type, optional | the same, and `nil` too if the integer does not fit the type |
 | `F64::parse(s)` `F32::parse(s)` | `F64?`, `F32?` | the float that all of `s` is, `inf` and `nan` too; `nil` if it is none; see [FloatingPoint.md](FloatingPoint.md#or-nil-f64parsetext) |
 | `n.bits`                | `Bits<Int64>`, or of the type of `n` | the bits of the integer `n` as a [sequence](#sequences) of `Bool`, the lowest first, with `count`; `n.bits[i]` is read, and set in a `var` `n`; a `BigInt` has it too; see [Integers.md](Integers.md#one-by-one) |
+| `n.popcount()` `n.leadingZeros()` `n.trailingZeros()` | `Int64` | how many bits are on, and how many are off above the highest and below the lowest that is; of every integer type of a fixed size |
 | `b.flip()`              |         | turns the `Bool` `b` over where it is, a `var`, an element or a field: `n.bits[i].flip()` |
 | `n.toText(radix: r, sign: s, prefix: p)` | `Text`         | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
 | `n.hex` `n.oct` `n.bin` | `Text`         | `n.toText(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |
@@ -2826,7 +2836,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `re.callout(f)`, where `s` is a `Text` or `Bytes` and the text that
   comes back is of its type. A `Match<T>` has `.text`, `.index`, `.range`,
   `.captures`, `.named`, `.mark` and `.input`, its places counted in
-  units.
+  units; `m[1]` is `m.captures[1]`, and `m["year"]` `m.named["year"]`.
 - By the Text, `s.replaced(re, with: t)` and `s.replacedAll(re, with: t)` are
   the first two, and `s.replace` and `s.replaceAll` give a `var` that;
   `s.splitted(re)` is `re.splitted(s)`. A `Text` may stand for `re`: it is

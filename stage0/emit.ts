@@ -148,6 +148,13 @@ function wide(t: Type): boolean {
   return t.k === "int" || t.k === "sized" || t.k === "byte";
 }
 
+// The instructions that count the bits of an integer.
+const BITS: Record<string, string> = {
+  "%bitsLeading": "clz",
+  "%bitsTrailing": "ctz",
+  "%bitsOn": "popcnt",
+};
+
 // How `%loadI16` and `%storeI16` begin, the instructions that an element of a
 // Buffer is read and kept by, and nothing for any other name.
 function inMemory(name: string | undefined): string | undefined {
@@ -760,7 +767,7 @@ export function emit(program: Program, info: Info): string {
           "(func " + name + " (result (ref " + h + "))",
           "(if (ref.is_null (global.get " + name + "))",
           "  (then (global.set " + name + " (struct.new " + h + " " + bytes +
-          " (i32.const 1)))))",
+          " (i64.const 0) (i64.const 0) (i32.const 1)))))",
           "(ref.as_non_null (global.get " + name + ")))",
         ].join("\n    "),
       );
@@ -2820,6 +2827,14 @@ export function emit(program: Program, info: Info): string {
       }
       const kept = inMemory(e.direct);
       if (kept !== undefined) return kept + args + ")";
+      const bits = BITS[e.direct];
+      if (bits !== undefined) return "(i64." + bits + args + ")";
+      if (e.direct === "%textNoted") {
+        const h = heapType(typeOf(e.args[0]));
+        const [text, counted, placed] = e.args.map((a) => expr(a));
+        return "(block (struct.set " + h + " 1 " + text + " " + counted +
+          ") (struct.set " + h + " 2 " + text + " " + placed + "))";
+      }
       if (e.direct === "%floatBits32") {
         return "(i64.extend_i32_u (i32.reinterpret_f32" + args + "))";
       }

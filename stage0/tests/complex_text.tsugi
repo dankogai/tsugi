@@ -12,7 +12,10 @@ extend Own:Arithmetic {
   let .div(y:Own):Own { Own(x: .x / y.x) }
   let .unaryPlus():Own { self }
 }
-extend Own:Numeric { let .abs():Own { Own(x: abs(.x)) } }
+extend Own:Numeric {
+  let .abs():Own { Own(x: abs(.x)) }
+  let ::fromI64(x:I64):Own { Own(x: F64(x)) }
+}
 extend Own:ElementaryFunctions {
   let .sqrt():Own { Own(x: sqrt(.x)) }
   let ::acos(a:Own):Own { Own(x: F64::acos(a.x)) }

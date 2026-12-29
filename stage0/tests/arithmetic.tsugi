@@ -20,6 +20,7 @@ extend Money:Arithmetic {
 // And is a Numeric once it has `abs` too.
 extend Money:Numeric {
   let .abs():Money { Money(.cents.abs()) }
+  let ::fromI64(x:I64):Money { Money(x * 100) }
 }
 
 // A trait that refines Arithmetic has the arithmetic.

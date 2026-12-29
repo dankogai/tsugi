@@ -1,0 +1,1 @@
+err_subtracting.tsugi:1:14: error: `[Int64:]` has no function `subtracting`; it is `difference`

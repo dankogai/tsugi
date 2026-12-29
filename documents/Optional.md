@@ -65,6 +65,7 @@ let main() {
 | `while let name = e { ... }`    | runs again and again while `e` is a `.some`            |
 | `match e { .some(p) => ..., nil => ... }` | one arm or the other                         |
 | `try e`                         | the `x` of `.some(x)`; a `nil` is returned from the function instead |
+| `e.ok(or: x)`                   | [a `Result`](#with-a-reason-okor): `.ok` of the value, or `.err(x)` |
 | `e.map(f)` `e.flatMap(f)`       | [what `f` makes](#map-and-flatmap) of the `x` of `.some(x)`, as an optional; `nil` if `e` is |
 
 - `??` works out its right side only when the left is `nil`, and groups
@@ -331,6 +332,39 @@ let main() {
   the `name` is an optional, and `try e` is a `flatMap` whose `f` is the
   rest of the function.
 - A [`Result`](Result.md#map-and-flatmap) has both too.
+
+## With a reason: `ok(or:)`
+
+`e.ok(or: x)` is the value of `e` as a [`Result`](Result.md), `.ok` of it, or
+`.err(x)` if it is `nil`. With `try` it takes a value that may not be there into
+a function that says why it failed:
+
+```typescript
+enum Problem { .noSuchName, .tooYoung }
+
+let ages = ["ada": 36, "bob": 12]
+
+let age(name:Text):Result<I64, Problem> {
+  let n = try ages[name].ok(or: .noSuchName)
+  if n < 18 { return .err(.tooYoung) }
+  .ok(n)
+}
+
+let main() {
+  say("0: ", age("ada"))
+  say("1: ", age("bob"))
+  say("2: ", age("eve"))
+}
+```
+
+```text
+0: ok(36)
+1: err(tooYoung)
+2: err(noSuchName)
+```
+
+- `x` is worked out whether it is needed or not, as any argument is.
+- The way back is [`r.value`](Result.md#as-an-optional).
 
 ## The value for certain: `e!`
 

@@ -1,0 +1,22 @@
+// `x.ok(or: e)` is the value of `x` as a Result, and `.err(e)` if it has none.
+union Fault { .missing(Bytes), .low }
+
+let ages = ['ann': 41, 'bob': -1]
+
+let age(name:Bytes):Result<I64, Fault> {
+  let n = try ages[name].ok(or: .missing(name))
+  if n < 0 { return .err(.low) }
+  .ok(n)
+}
+
+let main() {
+  for name in ['ann', 'bob', 'cy'] { say(age(name)) }
+  say(ages['ann'].ok(or: 'none'), ' ', ages['cy'].ok(or: 'none'))
+  let none:I64? = nil
+  let r:Result<I64, I64> = none.ok(or: 3)
+  say(r)
+  say([1, 2].first.ok(or: ()).value ?? 0)
+  // An option of an option loses one of the two.
+  let twice:I64?? = .some(nil)
+  say(twice.ok(or: 'none'))
+}

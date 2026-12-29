@@ -1560,8 +1560,9 @@ extend Parser {
     if .opAt(.i + 1, '>') { return false }
     let end = .typeEnd(.i - 1, false)
     if end < 0 || .toks[end].kind != .op { return false }
-    // `Name<A> { field: ...` is a record, as `Name { field: ...` is.
-    if .toks[end].text == '{' { return .recordAt(end) }
+    // `Name<A> { field: ...` is a record, as `Name { field: ...` is, and any
+    // other `{` begins a closure that is given to it.
+    if .toks[end].text == '{' { return .recordAt(end) || !.bare }
     lexer.has(['.', ']', ':', ',', ')', '(', '::'], .toks[end].text)
   }
 
@@ -4983,7 +4984,8 @@ extend Parser {
     var written:[ast.TypeExpr] = []
     if .atTypeArgs() {
       written = .list('<', '>', .typeExpr)
-      if !.isOp('(') && !.isOp('::') && !.recordAt(.i) && !.caretCall() {
+      if !.isOp('(') && !.isOp('::') && !.recordAt(.i) && !.caretCall() &&
+        (!.isOp('{') || .bare || .newline()) {
         let t:ast.TypeExpr = .namedType(
           pos: pos,
           name: name,
@@ -5024,7 +5026,7 @@ extend Parser {
     var labels:[Bytes] = []
     var bare:[Bool] = []
     let called = .isOp('(')
-    let args:[ast.Expr] = if called {
+    var args:[ast.Expr] = if called {
       .list('(', ')', {
         let label = .fieldLabel()
         let named = if let _ = label { true } else { false }
@@ -5039,13 +5041,16 @@ extend Parser {
     } else {
       []
     }
+    // `Iterator { ... }` is `Iterator({ ... })`, as of a function.
+    let trailed = .isOp('{') && !.bare && !.newline()
+    if trailed { args.push(.closure()) }
     let made = expression(pos, .ctorExpr(
       name: name,
       mod: q,
       args: args,
       labels: labels,
       written: written,
-      bare: !called,
+      bare: !called && !trailed,
     ))
     if boxed { expression(pos, .caretExpr(e: made)) } else { made }
   }

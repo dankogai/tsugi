@@ -140,6 +140,11 @@ let main() {
 - It is a view, a value of the type `Bits<Int64>` here, that holds the
   number as `of`: one kept in a variable changes by itself, and `n.bits =
   view` puts its number in `n`.
+- `n.popcount()` is how many of the bits are on, and `n.leadingZeros()` and
+  `n.trailingZeros()` how many are off above the highest that is on and below
+  the lowest: `12.popcount()` is 2, `U8(12).leadingZeros()` 4 and
+  `12.trailingZeros()` 2. Of 0 both are as many as the type is wide. Each is one
+  instruction of the machine, and every integer type of a fixed size has them.
 - What has `bits` is a `BinaryInteger`, the trait of every integer type
   and of `BigInt`: `let ones<N:BinaryInteger>(n:N):I64` takes any of
   them.
@@ -431,8 +436,10 @@ let main() {
 - `Numeric` refines `Arithmetic`, which asks for the arithmetic, so a
   generic function of `T:Arithmetic`, `T:Numeric`, `T:Integer` or
   `T:FloatingPoint` can add and multiply:
-  `let sum<T:Numeric>(xs:[T], zero:T):T` may do `s = s + x`. One of
+  `let sum<T:Numeric>(xs:[T]):T` may do `s = s + x`. One of
   `T:Arithmetic` takes [complex numbers](Complex.md#arithmetic) too.
+- `T(0)` in such a function is 0 of the type, whichever it is, and `T(n)` any
+  `Int64`: see [trait.md](trait.md#the-number-traits).
 
 ```typescript
 let main() {
@@ -459,7 +466,7 @@ let main() {
 
 - `x.i64` is an integer of any type as an `Int64`, and `T::fromI64(n)` an
   `Int64` as one of type `T`. Both keep the bits and wrap around, as `&+`
-  does, where `I64(x)` and `U8(n)` trap: a `U64` past `I64::max` is
+  does, where `I64(x)`, `U8(n)` and `T(n)` trap: a `U64` past `I64::max` is
   negative, and `U8::fromI64(-1)` is 255.
 - `n.i` is the [Gaussian integer](Complex.md#gaussian-integers) 0 + ni,
   so `1 + 2.i` is 1 + 2i.

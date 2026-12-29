@@ -55,8 +55,6 @@ golden tests there. What is left before stage0 can go:
   extension for one instance of a generic type, `[Bytes]`, as there is for
   `[Byte]`.
 - Trait values, where the extension is chosen at run time.
-- More of `Text`: a way of keeping where a grapheme is, so that `s[n]` need
-  not walk.
 - A struct's pattern for what a link leads to, and patterns for arrays,
   `[first, ...rest]`.
 - An `await` in the guard of an arm, `n if await f(n) => ...`.

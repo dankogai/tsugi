@@ -156,7 +156,16 @@ let cases:[():Unit] = [
   { say(U32(bytes: 'abcd', at: 1)) },
   { say(U16::fromBytes('abcd', at: -1)) },
   { say([1, 2].chunks(size: 0)) },
+  // `N(n)` of a type parameter, where the number is none of the type.
+  { say(ofNumber(300, U8(0))) },
+  { say(ofNumber(-1, U64(0))) },
+  { say(ofNumber(2, true)) },
+  { say(ofNumber(-129, I8(0))) },
+  // There is no group 1.
+  { say(/a/.exec('a')![1]) },
 ]
+
+let ofNumber<N:Numeric>(n:I64, like:N):N { N(n) + like }
 
 let main() {
   if args().count == 0 {

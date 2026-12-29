@@ -851,12 +851,14 @@ export struct Callee {
 // The extensions of a trait's function found so far, by type head.
 export struct Impls { .found:[Bytes:check.ImplInfo] = [:] }
 
-// What `native` is for core's `mapFind`, `mapPlace`, `mapGet` and
-// `mapSet`.
+// What `native` is for core's `mapFind`, `mapPlace`, `mapGet`, `mapSet`,
+// `textCount` and `textStep`.
 let findEntry = 1
 let placeEntry = 2
 let getEntry = 3
 let setEntry = 4
+let countText = 5
+let stepText = 6
 
 // The fields of core's `Dict`, in order.
 let keysField = 0
@@ -1387,6 +1389,10 @@ export extend Machine {
       c.native = getEntry
     } else if name == 'core.mapSet' {
       c.native = setEntry
+    } else if name == 'core.textCount' {
+      c.native = countText
+    } else if name == 'core.textStep' {
+      c.native = stepText
     }
     if !ofTrait {
       let decl = .decls[name] ?? bad('the body of ' ++ name)
@@ -1429,6 +1435,18 @@ export extend Machine {
   // whether it did. Each array of the map that is changed is changed where
   // it is, unless something else may hold it.
   var .carryOut(what:I64, targs:[ast.Type], args:[Value]):Bool {
+    if what == countText || what == stepText {
+      let s = Text { _bytes: bytesOf(fieldsOf(args[0])[0]) }
+      let count = s.count
+      if what == countText {
+        .give(.int(count))
+        return true
+      }
+      let n = intOf(args[1])
+      if n < 0 || n > count { raise('index out of range') }
+      .give(.int(s[0 ..< n].bytes.count))
+      return true
+    }
     let h = if what == placeEntry {
       intOf(args[1])
     } else {
@@ -2358,6 +2376,11 @@ export extend Machine {
       raise('exit(' ++ intOf(a).toText().bytes ++ ')')
     }
     if d == '%trap' { raise(bytesOf(a)) }
+    // What a walk over a Text has found is not kept: see `carryOut`.
+    if d == '%textNoted' { return .unit }
+    if d == '%bitsLeading' { return .int(intOf(a).leadingZeros()) }
+    if d == '%bitsTrailing' { return .int(intOf(a).trailingZeros()) }
+    if d == '%bitsOn' { return .int(intOf(a).popcount()) }
     if d == '%floatBits' { return .int(floatBits(floatOf(a))) }
     if d == '%floatBits32' { return .int(floatBits32(float32Of(a))) }
     if d == '%floatFromBits' { return .float(floatFromBits(intOf(a))) }
@@ -3178,7 +3201,9 @@ let inward(v:Value):Inward {
   Inward(v, inside)
 }
 
-let stringValue(b:Bytes):Value { .record('core.Text', [.bytes(b)]) }
+let stringValue(b:Bytes):Value {
+  .record('core.Text', [.bytes(b), .int(0), .int(0)])
+}
 
 // The program's own `Value` for `v`: the choice of the same name, whose
 // fields hold what `v` does as the program holds it. It is made without

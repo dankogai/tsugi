@@ -1,0 +1,32 @@
+// How many bits are on, how many are off before the first that is on, and how
+// many after the last.
+let show<N:FixedWidthInteger & Textable>(x:N) {
+  say(
+    N.name, ' ', x, ': ', x.popcount(), ' ', x.leadingZeros(), ' ',
+    x.trailingZeros(),
+  )
+}
+
+let main() {
+  show(I8(0)); show(I8(-1)); show(I8::min); show(I8::max); show(I8(4))
+  show(U8(0)); show(U8(255)); show(U8(128)); show(U8(6))
+  show(I16(0)); show(I16(-2)); show(I16::min)
+  show(U16(256)); show(U16::max)
+  show(I32(0)); show(I32(-1)); show(I32::min)
+  show(U32(1)); show(U32::max)
+  show(0); show(-1); show(I64::min); show(I64::max); show(4096)
+  show(U64(0)); show(U64::max); show(U64(1) << 63); show(U64(1) << 40)
+  // Of every byte they are what the bits say one by one.
+  var wrong = 0
+  for i in -128 ... 127 {
+    let x = I8(i)
+    let bits = x.bits.toArray()
+    let last = bits.findLastIndex { $0 } ?? -1
+    let first = bits.findIndex { $0 } ?? 8
+    let on = bits.filter { $0 }.count
+    if x.popcount() != on { wrong += 1 }
+    if x.leadingZeros() != 7 - last { wrong += 1 }
+    if x.trailingZeros() != first { wrong += 1 }
+  }
+  say(wrong)
+}

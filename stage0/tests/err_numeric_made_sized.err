@@ -1,0 +1,1 @@
+err_numeric_made_sized.tsugi:1:39: error: `N(n)` is of an Int64, found UInt8; `I64(...)` makes one

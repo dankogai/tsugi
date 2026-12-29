@@ -5,6 +5,49 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- `T(0)` in a function of a `T:Numeric`: `T(n)` is the `Int64` `n` as a number of
+  the type, whichever it is, and traps where the type has no such number.
+  `T(0.5)` of a `T:FloatingPoint` is a `Float64` as one. So
+  `let sum<T:Numeric>(xs:[T]):T { xs.reduce(T(0)) { $0 + $1 } }` needs no zero
+  given. See [trait.md](documents/trait.md#the-number-traits).
+- `e.ok(or: x)` of every optional, its value as a `Result`, or `.err(x)`:
+  `try m[k].ok(or: .notFound)`. See
+  [Optional.md](documents/Optional.md#with-a-reason-okor).
+- `m[1]` and `m["year"]` of a `Match`, what the group of that number or name
+  matched.
+- `n.popcount()`, `n.leadingZeros()` and `n.trailingZeros()` of every integer of a
+  fixed size.
+- A closure after a type, `Iterator<I64> { ... }` or `Button(title: "OK") { ... }`,
+  is the last of what makes a value of it, as it is a function's last argument.
+- What `try` is given is told how the function fails, so that `.ok(or: .notFound)`
+  after it needs no name of the type.
+- More of what is written another way is pointed to: `zip(xs, ys)`,
+  `s.matchAll(re)`, `s.match(re)`, `s.test(re)`, `s.search(re)`, `s.indexOf(re)`,
+  `a.subtracting(b)`, `array(4, 0.0)`, and `try` on a `T?` in a function that
+  returns a `Result`.
+
+### Fixed
+
+- The message for `x.0` where `x` may be `nil` called the member `_0`, and that for
+  `CodePoints` named a property that there is not, `text.codePoints`.
+
+### Changed
+
+- **A type of your own that is `Numeric` needs `fromI64`** besides `abs`: `extend
+  Money:Numeric` has `let ::fromI64(x:I64):Money { ... }` too, the number `x` as
+  one of the type. An `Integer` had to have it already, and has it in its
+  extension for `Numeric` now.
+- The first entry of a map or a set is found at once, however many were removed
+  before it: a map of 50,000 entries that is emptied from the front took half a
+  minute, and takes a hundredth of a second.
+- A `Text` counts its graphemes once, and keeps the place it was last asked for:
+  `s.count` again costs nothing, and a loop over `s[i]` or `s[i ..< i + 3]` goes
+  through `s` once.
+
 ## 0.7.10, 2026-12-30
 
 ### Added

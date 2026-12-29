@@ -1,0 +1,1 @@
+err_match_all_bytes.tsugi:1:11: error: `Bytes` has no function `matchAll`; it is `re.matchAll(s)`, of a RegExp `re`

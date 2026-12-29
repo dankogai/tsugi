@@ -1,0 +1,2 @@
+struct Button { .title:Bytes, .act:():I64 }
+let b = Button(titel: 'x') { 3 }

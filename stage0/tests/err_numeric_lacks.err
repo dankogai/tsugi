@@ -1,0 +1,1 @@
+err_numeric_lacks.tsugi:9:1: error: this extension lacks `fromI64`, which `Numeric` asks for

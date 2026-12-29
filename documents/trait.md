@@ -1159,9 +1159,9 @@ Ten more traits say what kind of number a type is.
 | Trait             | Types                               | Asks for                      |
 | ----------------- | ----------------------------------- | ----------------------------- |
 | `Arithmetic`      | every integer and float type, `Bool`, `BigInt`, `Complex<F>` | `a.plus(b)`, `a.minus(b)`, `a.times(b)`, `a.div(b)` and `a.unaryPlus()`, which are `+`, `-`, `*`, `/` and `+a` |
-| `Numeric`         | every integer and float type, `Bool`, `BigInt` | `x.abs()`; and `Arithmetic` |
+| `Numeric`         | every integer and float type, `Bool`, `BigInt` | `x.abs()`, and `T::fromI64(n)`, which `T(n)` is made by; and `Arithmetic` |
 | `Strideable`      | `I8` to `I64`, `U8` to `U64`, `Byte` | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`: what a [range](Range.md) is of; and `Comparable` |
-| `Integer`         | `I8` to `I64`, `U8` to `U64`, `BigInt` | `x.i64`, `T::fromI64(n)`, `T::parse(s)`, `T::parse(s, radix: r)`, which is its `parseRadix`, and `a.rem(b)`, which is `%`; and `Numeric`, `Comparable` and `Textable` |
+| `Integer`         | `I8` to `I64`, `U8` to `U64`, `BigInt` | `x.i64`, `T::parse(s)`, `T::parse(s, radix: r)`, which is its `parseRadix`, and `a.rem(b)`, which is `%`; and `Numeric`, `Comparable` and `Textable` |
 | `FixedWidthInteger` | `I8` to `I64`, `U8` to `U64`      | `x.hex`, `T::pow(base, exponent, mod)`, `T::random(range, using)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Integer` and `Strideable` |
 | `SignedInteger`   | `I8`, `I16`, `I32`, `I64`, `BigInt` | `a.unaryMinus()`, which is `-a`; and `Integer` |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing but `Integer`         |
@@ -1176,11 +1176,13 @@ let span<T:FixedWidthInteger>(x:T):Text {
 
 let size<T:Numeric>(x:T):T { x.abs() }
 
-let total<T:Numeric>(xs:[T], zero:T):T {
-  var s = zero
+let total<T:Numeric>(xs:[T]):T {
+  var s = T(0)
   for x in xs { s = s + x }
   s
 }
+
+let mean<T:FloatingPoint>(xs:[T]):T { total(xs) / T(xs.count) }
 
 let twice<T:Arithmetic>(x:T):T { x + x }
 
@@ -1193,8 +1195,8 @@ let main() {
   say("3: ", span(0))
   say("4: ", size(-3))
   say("5: ", size(-3.5))
-  say("6: ", total([1, 2, 3], 0))
-  say("7: ", total([0.5, 0.25], 0.0))
+  say("6: ", total([1, 2, 3]))
+  say("7: ", mean([0.5, 0.25]))
   say("8: ", twice(21))
   say("9: ", twice(Complex(1.5, -2.0)))
   say("10: ", I8(100).plusChecked(28))
@@ -1211,7 +1213,7 @@ let main() {
 4: 3
 5: 3.5
 6: 6
-7: 0.75
+7: 0.375
 8: 42
 9: (3.0-4.0.i)
 10: err(overflow)
@@ -1256,7 +1258,13 @@ let main() {
   only adds and multiplies takes a `T:Arithmetic`, and has numbers and
   complex numbers alike.
 - A type of your own is `Arithmetic` with the five functions, in an
-  `extend Money:Arithmetic { ... }`, and `Numeric` with `abs` besides.
+  `extend Money:Arithmetic { ... }`, and `Numeric` with `abs` and `fromI64`
+  besides.
+- A number written out, such as `0`, is an `Int64` or a `Float64` and not a
+  `T`. `T(n)` is the `Int64` `n` as a `T` that is `Numeric`, and traps where the
+  type has no such number: `T(300)` where `T` is a `U8`. `T::fromI64(n)` wraps
+  around there. Where `T` is `FloatingPoint`, `T(0.5)` is a `Float64` as a `T`.
+  In an [extension of the trait](#extending-a-trait) it is `Self(0)`.
 
 ## The trait tree
 

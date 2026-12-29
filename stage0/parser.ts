@@ -796,8 +796,9 @@ export function parse(
     if (toks[i + 1].k === "op" && toks[i + 1].text === ">") return false;
     const end = typeEnd(i - 1);
     if (end < 0 || toks[end].k !== "op") return false;
-    // `Name<A> { field: ...` is a record, as `Name { field: ...` is.
-    if (toks[end].text === "{") return recordAt(end);
+    // `Name<A> { field: ...` is a record, as `Name { field: ...` is, and any
+    // other `{` begins a closure that is given to it.
+    if (toks[end].text === "{") return recordAt(end) || !bare;
     return [".", "]", ":", ",", ")", "(", "::"].includes(toks[end].text);
   }
 
@@ -4137,7 +4138,10 @@ export function parse(
         !newline();
       if (atTypeArgs()) {
         written = list("<", ">", () => typeExpr());
-        if (!at("op", "(") && !at("op", "::") && !recordAt(i) && !caret()) {
+        if (
+          !at("op", "(") && !at("op", "::") && !recordAt(i) && !caret() &&
+          (!at("op", "{") || bare || newline())
+        ) {
           const t: TypeExpr = { k: "name", pos, name, mod: q, args: written };
           return { k: "type", pos, t };
         }
@@ -4169,24 +4173,27 @@ export function parse(
       // field; or the first ones have none, as in
       // `BigFloat(x, precision: 64)`.
       const labels: string[] = [];
-      let bare = 0;
+      let plain = 0;
       const called = at("op", "(");
       const args = called
         ? list("(", ")", () => {
           const l = fieldLabel();
           if (l !== undefined && labels.length === 0) {
-            for (let n = 0; n < bare; n++) labels.push("");
+            for (let n = 0; n < plain; n++) labels.push("");
           }
           if (
-            l === undefined ? labels[0] === "" : bare > 0 && labels[0] !== ""
+            l === undefined ? labels[0] === "" : plain > 0 && labels[0] !== ""
           ) {
             fail(pos, "name every field of `" + name + "` or none");
           }
-          if (l === undefined) bare++;
+          if (l === undefined) plain++;
           else labels.push(l);
           return l === undefined ? spreadable() : expr();
         })
         : [];
+      // `Iterator { ... }` is `Iterator({ ... })`, as of a function.
+      const trailed = at("op", "{") && !bare && !newline();
+      if (trailed) args.push(closure());
       const made: Expr = {
         k: "ctor",
         pos,
@@ -4195,7 +4202,7 @@ export function parse(
         args,
         labels: labels.length > 0 ? labels : undefined,
         written,
-        bare: !called,
+        bare: !called && !trailed,
       };
       return boxed ? { k: "caret", pos, e: made } : made;
     }

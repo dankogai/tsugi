@@ -1,0 +1,1 @@
+err_numeric_made.tsugi:1:36: error: `N(n)` is of an Int64, found Float64

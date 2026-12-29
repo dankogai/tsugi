@@ -1,0 +1,1 @@
+err_zip_called.tsugi:1:5: error: unknown function `zip`; it is `xs.zip(ys)`

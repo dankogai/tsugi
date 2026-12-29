@@ -11,7 +11,7 @@ let main() {
   say("0: ", /caf./.test(s))
   if let m = /(\X) (\w+)$/.exec(s) {
     say("1: ", m.text)
-    say("2: ", m.captures[1] ?? "")
+    say("2: ", m[1] ?? "")
   }
   for m in /./.matchAll("né🇯🇵") { say("3: ", `${m.index}: ${m.text}`) }
   say("4: ", /\s+/.splitted(s))
@@ -772,6 +772,11 @@ let main() {
 | `.mark`     | `Bytes?`       | the name of the last mark it passed; see [Verbs](#verbs)   |
 | `.input`    | `T`            | the text that was searched                                 |
 
+`m[1]` is `m.captures[1]`, what the first group matched, and `m["year"]` is
+`m.named["year"]`, what the group of that name did. Both are a `T?`, `nil` if
+the group took no part. `m[n]` traps where the pattern has no group `n`, and
+`m["none"]` is `nil`.
+
 Places count units: graphemes in Unicode mode, so that `s[m.range]` of a
 `Text` is the match, and bytes in bytes mode.
 
@@ -782,7 +787,7 @@ let main() {
     say("0: ", m.index)
     say("1: ", m.range)
     say("2: ", s[m.range])
-    say("3: ", m.named['y'] ?? "")
+    say("3: ", m["y"]! ++ "/" ++ m[2]!)
     say("4: ", m.captures)
   }
 }
@@ -792,7 +797,7 @@ let main() {
 0: 4
 1: 4..<14
 2: 2026-12-07
-3: 2026
+3: 2026/12
 4: [some("2026-12-07"), some("2026"), some("12"), some("07")]
 ```
 
@@ -844,7 +849,7 @@ as it is, with no `$` in it read.
 let main() {
   let prices = "tea $3, cake $12"
   say("0: ", /\$(\d+)/.replaceAllWith(prices, { m in
-    let n = Int64::parse((m.captures[1] ?? "0").bytes) ?? 0
+    let n = Int64::parse((m[1] ?? "0").bytes) ?? 0
     "$" ++ (n * 2).toText()
   }))
   say("1: ", /\w+/.replaceWith("hello world", { m in "<" ++ m.text ++ ">" }))

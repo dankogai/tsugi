@@ -1,0 +1,1 @@
+err_match_text.tsugi:1:17: error: `Text` has no function `match`; it is `re.exec(s)`, of a RegExp `re`

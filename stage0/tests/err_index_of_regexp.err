@@ -1,0 +1,1 @@
+err_index_of_regexp.tsugi:1:25: error: argument 1 of `indexOf` must be Text, found RegExp; `re.exec(s)?.index` is where it first matches

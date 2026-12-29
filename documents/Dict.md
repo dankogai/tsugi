@@ -226,6 +226,12 @@ the same order, where `f` is given each value alone. It is a [`Collection`](Sequ
 too: `m.at(0)` is the first of them, by its place and not by a key, and
 `m.last` the last.
 
+`m.first` is the entry whose key was set first, found at once however many were
+removed before it. So a map is a queue whose entries can be found by key as
+well: `if m.count > 1000 { m.remove(m.first!.key) }` drops the oldest, and
+`m.remove(k)` before `m[k] = v` makes `k` the newest. `m.keys()` makes a set, so
+`m.first?.key` is a better way to the first key than `m.keys().first`.
+
 ```typescript
 let main() {
   let stock = ["apples": 3, "pears": 0, "plums": 12]

@@ -1,0 +1,51 @@
+// What is first in a map or a set is found and removed at once, however many
+// were removed before it.
+let main() {
+  var m = [0: 0]
+  for i in 1 ..< 50000 { m[i] = i * 2 }
+  var sum = 0
+  while let e = m.first {
+    sum += e.1 - e.0
+    m.remove(e.0)
+  }
+  say(sum, ' ', m.count, ' ', m.first == nil)
+  // One is used, and so goes last; the first is dropped.
+  var cache = ['a': 1, 'b': 2, 'c': 3]
+  for k in ['a', 'd', 'b', 'e', 'a', 'f'] {
+    let v = cache[k] ?? cache.count * 10
+    cache.remove(k)
+    cache[k] = v
+    if cache.count > 3 { if let e = cache.first { cache.remove(e.0) } }
+  }
+  say(cache, ' ', cache.first!)
+  // Removed at both ends, from the middle, and put back, against an array.
+  var keys:[I64] = []
+  var t:[I64:I64] = [:]
+  var seed = 7
+  var wrong = 0
+  for step in 0 ..< 3000 {
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    let k = seed / 65536 % 40
+    if step % 3 == 0 {
+      if let at = keys.indexOf(k) { keys.splice(at, 1) }
+      t.remove(k)
+    } else if step % 7 == 0 && !keys.isEmpty {
+      t.remove(keys[0])
+      keys.shift()
+    } else {
+      if !keys.includes(k) { keys.push(k) }
+      t[k] = step
+    }
+    if t.count != keys.count || [...t.keys()] != keys { wrong += 1 }
+    if t.first?.0 != keys.first { wrong += 1 }
+    if !keys.isEmpty && t.at(keys.count / 2)!.0 != keys[keys.count / 2] {
+      wrong += 1
+    }
+  }
+  say(wrong)
+  var s = [3:, 1:, 2:]
+  s.remove(3)
+  say(s, ' ', s.first, ' ', s.count)
+  s.remove(1); s.remove(2)
+  say(s.first, ' ', s.count)
+}

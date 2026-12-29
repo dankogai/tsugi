@@ -1,0 +1,1 @@
+err_bytes_index_of_regexp.tsugi:1:5: error: `RegExp` is neither Bytes nor a Byte: `re.exec(s)` and `re.test(s)` look for one

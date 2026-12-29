@@ -200,6 +200,9 @@ let main() {
   whole call is put in parentheses.
 - What is called is a name, `f { }`, a function of a value or of a
   type, `xs.each { }`, `Box::of(3) { }`, or `$`.
+- So is a type: `Iterator<I64> { ... }` makes an iterator of the closure, and
+  `Button(title: "OK") { ... }` a struct whose last field the closure is. After
+  `Point { x: 1, y: 2 }` there are names, and those are the fields.
 
 ## An operator as a function
 

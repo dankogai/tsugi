@@ -18,7 +18,10 @@ extend Fix:Arithmetic {
   let .div(y:Fix):Fix { Fix(n: .n / y.n) }
   let .unaryPlus():Fix { self }
 }
-extend Fix:Numeric { let .abs():Fix { Fix(n: .n.abs()) } }
+extend Fix:Numeric {
+  let .abs():Fix { Fix(n: .n.abs()) }
+  let ::fromI64(n:I64):Fix { Fix(n: n) }
+}
 extend Fix:Precise {
   let .sqrtPrecision(p:I64):Fix { Fix(n: .n * 100 + p) }
   let .powPrecision(y:Fix, p:I64):Fix { Fix(n: .n * 10000 + y.n * 100 + p) }

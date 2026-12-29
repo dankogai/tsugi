@@ -1,0 +1,1 @@
+err_closure_after_nil.tsugi:1:13: error: expected `;` or a new line, found `{`

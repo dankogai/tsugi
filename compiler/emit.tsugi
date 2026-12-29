@@ -1355,7 +1355,7 @@ extend Emitter {
         '(func ' ++ name ++ ' (result (ref ' ++ h ++ '))',
         '(if (ref.is_null (global.get ' ++ name ++ '))',
         '  (then (global.set ' ++ name ++ ' (struct.new ' ++ h ++ ' ' ++
-          bytes ++ ' (i32.const 1)))))',
+          bytes ++ ' (i64.const 0) (i64.const 0) (i32.const 1)))))',
         '(ref.as_non_null (global.get ' ++ name ++ ')))',
       ].joined(separator: '\n    ')
     }
@@ -3783,6 +3783,16 @@ extend Code {
     }
     let kept = inMemory(d)
     if kept != '' { return kept ++ given ++ ')' }
+    if d == '%bitsLeading' { return '(i64.clz' ++ given ++ ')' }
+    if d == '%bitsTrailing' { return '(i64.ctz' ++ given ++ ')' }
+    if d == '%bitsOn' { return '(i64.popcnt' ++ given ++ ')' }
+    if d == '%textNoted' {
+      let h = .em^.heapType(.typeOf(args[0]))
+      let parts = args.map { .expr($0) }
+      return '(block (struct.set ' ++ h ++ ' 1 ' ++ parts[0] ++ ' ' ++
+        parts[1] ++ ') (struct.set ' ++ h ++ ' 2 ' ++ parts[0] ++ ' ' ++
+        parts[2] ++ '))'
+    }
     if d == '%floatBits32' {
       return '(i64.extend_i32_u (i32.reinterpret_f32' ++ given ++ '))'
     }

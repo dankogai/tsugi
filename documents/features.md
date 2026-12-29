@@ -33,7 +33,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - names and operators past ASCII, as Swift has them: `café`, `次`, `±`
 - the number traits: every number, and every complex number, is
   `Arithmetic`, so generic code can add; every number is `Numeric`,
-  with `x.abs()`; the
+  with `x.abs()`, and `T(0)` is 0 of any `T:Numeric`; the
   integers are `Integer`, as a `BigInt` is, and `SignedInteger` or
   `UnsignedInteger`; those of a fixed size are `FixedWidthInteger`, with
   `T::max` and `T::min`; the floats are `FloatingPoint`,
@@ -141,7 +141,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - `n.bits` is the bits of an integer of any size or of a
   `BigInt`, as a sequence of `Bool`, the lowest first: `n.bits[i]` is
   read, set with `n.bits[i] = true` and turned over with
-  `n.bits[i].flip()`
+  `n.bits[i].flip()`; and `n.popcount()`, `n.leadingZeros()` and
+  `n.trailingZeros()` count them
 - `Bytes`, a sequence of bytes, quoted with `'`: `'bytes'`, or
   `'''bytes'''` over several lines. Only printable ASCII is written as it
   is; anything else is an escape, `\t` or `\xNN`, so `次` is
@@ -416,7 +417,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   type is written `(I64, I64):Bool`, and `(A):()` when it returns
   nothing. A closure that is the last argument may follow the call,
   `array(5) { i in i * i }`, and alone needs no parentheses,
-  `xs.each { say($0) }`.
+  `xs.each { say($0) }`; it may follow a type as well,
+  `Iterator<I64> { ... }`.
 - an operator is a function where one is wanted: `xs.reduce(0, +)`,
   `xs.sorted(by: >)`, `let add:(I64, I64):I64 = +`
 - names in any script, `let 値段 = 300`, `let π = F64::pi`, `let 🍣 = 1`, and
@@ -504,7 +506,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   another, for a failure that says why, and `try parse(text)` gives the
   value of either or else returns the failure from the function it is in.
   Both have `map` and `flatMap`, `half(12).flatMap(half)`, and a `Result`
-  `mapError` and `flatMapError`.
+  `mapError` and `flatMapError`. `try m[k].ok(or: .missing)` makes of a
+  `nil` the failure that says why.
   A `FileError` is `.notFound`, `.denied`, `.isDirectory`, `.noSpace` or
   `.other(n)`, and prints as the reason. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
 - waiting: `async let f():T { ... }` is a function that can `await` a

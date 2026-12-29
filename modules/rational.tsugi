@@ -308,6 +308,9 @@ extend Rational<I:Integer>:Arithmetic {
 }
 
 extend Rational<I:Integer>:Numeric {
+  let ::fromI64(x:I64):Rational<I> {
+    Rational(num: I::fromI64(x), den: I::fromI64(1))
+  }
   let .abs():Rational<I> {
     let x = upright(self)
     if x.num < I::fromI64(0) { x.unaryMinus() } else { x }

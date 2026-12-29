@@ -274,9 +274,9 @@ let main() {
 5: [110, 97, 195, 175]
 ```
 
-- `s.count` counts graphemes, and walks the Text to do it, every
-  time. `s.codepoints.count` and `s.bytes.count` are cheaper, and
-  `s.isEmpty` costs nothing.
+- `s.count` counts graphemes, and walks the Text to do it once: a Text
+  keeps how many it has. `s.bytes.count` costs nothing even then, nor does
+  `s.isEmpty`.
 - `s.codepoints` is a [sequence](Sequence.md) of `U32`, worked out as it
   is walked; `.toArray()` makes an array of it.
 - `s.bytes` is a copy. Changing it does not change the Text, which
@@ -510,10 +510,13 @@ let main() {
   from place `n` on, and `s[..<n]` the first `n` graphemes.
 - An end below zero counts from the last place, as an index does:
   `s[..< -1]` is all but the last grapheme.
-- Finding a place means walking from the start: a grapheme is as many
-  bytes as it is. `s[n]` costs as much as `n` graphemes do, so a loop
-  over `s[i]` for every `i` is slow where `for ch in s` is not. One from
-  the end costs as much as all of `s` does.
+- A grapheme is as many bytes as it is, so finding a place means walking
+  to it. A Text keeps the place it was last asked for, and walks on from
+  there: a loop over `s[i]` for every `i`, or over `s[i ..< i + 3]`, goes
+  through `s` once. A place before that is walked to from the start, so
+  going backward is slow in a long Text, and `s.toArray()` is what to go
+  about in at random. Where every grapheme is one byte, as in ASCII, any
+  place is found at once.
 - A Text is not changed: `s[0] = c` is an error.
 - The views are not indexed. `s.bytes` is `Bytes`, which is, by byte:
   `s.bytes[0]`.

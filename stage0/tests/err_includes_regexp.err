@@ -1,0 +1,1 @@
+err_includes_regexp.tsugi:1:28: error: argument 1 of `startsWith` must be Text, found RegExp; `re.test(s)` asks whether it matches

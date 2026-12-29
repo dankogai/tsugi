@@ -3240,3 +3240,11 @@ compiled so gives the same bytes. "Mark this ambition to TODO.md", said Dan,
 
 "Release 0.7.10", said Dan. Sequences come apart in groups, and what an array
 could be asked for its places, a `Buffer`, a range, a map and a set can too.
+
+After that some hundred and thirty small programs were written, of the kind that
+people write in an afternoon, and none gave a wrong answer. Some were slow. A map
+used as a cache was, since its first key was looked for among all that had been
+removed, and so was a `Text` asked for its graphemes one by one. Others could not
+be said: a function that adds up numbers of any kind had to be given a zero. "Fix
+all seven", said Dan. `T(0)` is a zero of any kind now, `try m[k].ok(or: .missing)`
+says why there is nothing, and a map forgets what was removed.

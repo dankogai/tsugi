@@ -1,0 +1,41 @@
+// `N(n)` is an Int64 as a number of the type `N` that is Numeric, and `F(x)`
+// a Float64 as one that is a FloatingPoint.
+let total<N:Numeric>(xs:[N]):N { xs.reduce(N(0)) { $0 + $1 } }
+let mean<N:Numeric>(xs:[N]):N { total(xs) / N(xs.count) }
+let isEven<I:Integer>(x:I):Bool { x % I(2) == I(0) }
+let halved<F:FloatingPoint>(x:F):F { x * F(0.5) + F(1) }
+let ofAll<N:Numeric>(ns:[I64]):[N] { ns.map { N($0) } }
+
+extend Numeric { let .doubled():Self { self * Self(2) } }
+
+// A type of the program's says what an Int64 is of it.
+struct Money { .cents:I64 }
+extend Money:Arithmetic {
+  let .plus(y:Money):Money { Money(.cents + y.cents) }
+  let .minus(y:Money):Money { Money(.cents - y.cents) }
+  let .times(y:Money):Money { Money(.cents * y.cents / 100) }
+  let .div(y:Money):Money { Money(.cents * 100 / y.cents) }
+  let .unaryPlus():Money { self }
+}
+extend Money:Numeric {
+  let .abs():Money { Money(.cents.abs()) }
+  let ::fromI64(x:I64):Money { Money(x * 100) }
+}
+
+let main() {
+  say(mean([1.0, 2.0]), ' ', mean([F32(1.5), 2.5]))
+  say(mean([1, 3]), ' ', mean([U8(1), 3]), ' ', mean([1n, 3n]))
+  say(mean([true]), ' ', total([0][0 ..< 0]))
+  say(mean([Money(250), Money(350)]).cents)
+  say(isEven(3), isEven(4n), isEven(U8(200)), isEven(I16(-1)))
+  say(halved(3.0), ' ', halved(F32(5)))
+  let bytes:[U8] = ofAll([0, 255])
+  let floats:[F64] = ofAll([-1, 9007199254740993])
+  let bigs:[BigInt] = ofAll([I64::min])
+  let tops:[U64] = ofAll([I64::max])
+  let bits:[Bool] = ofAll([1, 0])
+  say(bytes, floats, bigs, tops, bits)
+  say(7.doubled(), ' ', (1.5).doubled(), ' ', Money(5).doubled().cents)
+  // It is of `fromI64`, which wraps around where `N(n)` does not.
+  say(U8::fromI64(-1), ' ', F64::fromI64(3), ' ', Bool::fromI64(3))
+}

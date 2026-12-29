@@ -1,0 +1,12 @@
+// `m[1]` is what group 1 matched, and `m['year']` what the group of that name
+// did: nil if it took no part.
+let main() {
+  let re = /(?<year>\d+)-(?<month>\d+)(-(?<day>\d+))?/
+  let m = re.exec('on 2026-12')!
+  say(m[0], m[1], m[2], m[3], m['year'], m['day'], m['none'])
+  say(m[-4], ' ', m[1]! ++ '/' ++ m['month']!)
+  if let year = m['year'] { say(I64::parse(year)! + 1) }
+  let t = re.exec(Text('2026-12-30'))!
+  say(t[1]!, ' ', t['day']!, ' ', t[Text('month')]!, ' ', t[3]!)
+  for m in /(\w)=(\d)/.matchAll('a=1 b=2') { say(m[1]!, m[2]!) }
+}

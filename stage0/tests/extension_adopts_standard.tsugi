@@ -7,6 +7,7 @@ extend Money {
   let .div(y:Money):Money { Money(.cents * 100 / y.cents) }
   let .unaryPlus():Money { self }
   let .abs():Money { Money(.cents.abs()) }
+  let ::fromI64(x:I64):Money { Money(x * 100) }
   let .equals(b:Money):Bool { .cents == b.cents }
   let .less(b:Money):Bool { .cents < b.cents }
   get .hashValue:I64 { .cents }

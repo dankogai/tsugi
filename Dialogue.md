@@ -3237,3 +3237,6 @@ no garbage collection, and there is hardly a type in a module of tsugi's without
 it. But wasmtime makes native code of the same module already, and the compiler
 compiled so gives the same bytes. "Mark this ambition to TODO.md", said Dan,
 "but *.wasm is already doing good jobs as a 'universal binary'."
+
+"Release 0.7.10", said Dan. Sequences come apart in groups, and what an array
+could be asked for its places, a `Buffer`, a range, a map and a set can too.

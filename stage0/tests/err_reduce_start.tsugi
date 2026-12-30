@@ -1,0 +1,4 @@
+let main() {
+  let start = 0
+  say([1].reduce(start))
+}

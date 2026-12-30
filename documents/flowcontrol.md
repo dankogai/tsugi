@@ -218,7 +218,7 @@ let main() {
 | `42` `true` `"yes"` `'yes'`  | that value                                       |
 | `1...9` `10...` `"a"..."z"`  | what is in that [range](Range.md): an integer, a `Byte` or a `Grapheme` |
 | `nil` `.some(p)`             | an [optional](Optional.md)                       |
-| `.choice` `.choice(p, q)`    | that choice of a [union](union.md#taking-one-apart) |
+| `.choice` `.choice(p, q)`    | that choice of a [union](union.md#taking-one-apart), whatever is in it, or with fields that fit |
 | `Point(p, q)` `Point(x: p)`  | a [struct](struct.md#taking-one-apart) whose fields fit |
 | `(p, q)`                     | a [tuple](Tuple.md) whose members fit            |
 | `p \| q`                     | what either fits                                 |

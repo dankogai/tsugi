@@ -114,6 +114,6 @@ Of a list of `n` elements:
 | `pop()`                                     | `n`, to find the last but one; and so does the `push` after it |
 
 [The benchmark](../benchmark/arrayvslinkedlist.md) has the times. A `[T]` is
-walked 6 to 10 times as fast, finds any place at once, and takes a small part of
-the memory. A list is for elements that come and go at the front, a stack or a
-queue, and for many versions of one that differ there.
+walked 5 to 10 times as fast, finds any place at once, and takes a small part of
+the memory, and is as good a stack or queue. A list is for many versions of one
+that differ at the front.

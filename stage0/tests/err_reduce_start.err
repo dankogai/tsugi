@@ -1,0 +1,1 @@
+err_reduce_start.tsugi:3:18: error: argument 1 of `reduce` must be (Int64, Int64):Int64, found Int64

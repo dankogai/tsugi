@@ -1,0 +1,29 @@
+// The places of a Collection, and a range that is in a variable.
+let main() {
+  var xs = [7, 8, 9]
+  for i in xs.indices { xs[i] *= i }
+  say(xs, ' ', xs.indices, ' ', xs.indices.reversed())
+  say('abc'.indices, ' ', (3 ... 9).indices, ' ', ['a': 1].indices)
+  say(xs[..<0].indices.isEmpty, ' ', xs.indices.map { xs[$0] - $0 })
+
+  let r = 2 ... 5
+  outer: for i in r {
+    for j in r {
+      if j > i { continue outer }
+      if i == 4 { break outer }
+      say(i, ' ', j)
+    }
+  }
+  for i in 5 ..< 2 { say(i) }
+  let none = 5 ..< 2
+  for i in none { say(i) }
+  let top = (I64::max - 1) ... I64::max
+  for i in top { say(i) }
+  let low = I64::min...
+  for i in low {
+    say(i)
+    if i > I64::min { break }
+  }
+  let bytes = U8(253) ... 255
+  for i in bytes { say(i) }
+}

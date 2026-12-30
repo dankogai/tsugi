@@ -5887,7 +5887,12 @@ extend Parser {
       .stray()
       ast.fail(
         .tok().pos,
-        \'expected \' ++ what ++ \', found \' ++ .describe(.tok()),
+        \'expected \' ++ what ++ \', found \' ++ .describe(.tok()) ++
+          if kind == .upper && .tok().kind == .lower {
+            \': such a name begins with a capital\'
+          } else {
+            \'\'
+          },
       )
     }
     .next()
@@ -10770,7 +10775,12 @@ export struct Info {
   .makers:[Bytes:[Bytes]] = [:],
   // It is of what a World evaluates.
   .evaluated:Bool = false,
+  // The types of the arrays that `shift` is called on: see `emit`.
+  .shifted:Shifted^ = Shifted()^,
 }
+
+// One for all copies of an `Info`, of which each function checked has its own.
+export struct Shifted { .all:[ast.Type] = [] }
 
 export let implKey(forTrait:Bytes, head:Bytes):Bytes {
   forTrait ++ \' for \' ++ head
@@ -11000,6 +11010,8 @@ let isEnum(info:Info, head:Bytes):Bool {
 
 // Operators on the bits of an Int64.
 let bitwise = [\'&\', \'|\', \'~\', \'<<\', \'>>\', \'&<<\', \'&>>\']
+
+let shifts = [\'<<\', \'>>\', \'&<<\', \'&>>\']
 let rangeName = \'core.Range\'
 // The functions of core.tsugi that write values out, each of which takes
 // one value or several.
@@ -14758,7 +14770,7 @@ let builtIn(t:ast.Type, name:Bytes):FnSig? {
       if name == \'sliced\' {
         return .some(built([t, .intTy, .intTy], t, false, false))
       }
-      if name == \'push\' {
+      if name == \'push\' || name == \'_front\' {
         return .some(built([t, elem], .unitTy, false, true))
       }
       if name == \'pop\' || name == \'shift\' {
@@ -16173,6 +16185,25 @@ let bitNumeral(e:ast.Expr):Bool {
     .binaryExpr(op, l, r) => {
       (ast.has(bitwise, op) || ast.has([\'+\', \'-\', \'*\', \'/\'], op)) &&
         bitNumeral(l) && bitNumeral(r)
+    }
+    _ => false,
+  }
+}
+
+// Whether `e` is made of numbers written out, one of them shifted by what is
+// not: `1 << n`, `~(1 << n)`, `(1 << n) - 1`. It is of the integer type that
+// is wanted, as a number is.
+let shifted(e:ast.Expr):Bool {
+  match e.node {
+    .unaryExpr(op, operand) => op == \'~\' && shifted(operand),
+    .binaryExpr(op, l, r) => {
+      if ast.has(shifts, op) { return bitNumeral(l) && !bitNumeral(r) }
+      if !ast.has(bitwise, op) && !ast.has([\'+\', \'-\', \'*\'], op) {
+        return false
+      }
+      if shifted(l) { shifted(r) || bitNumeral(r) } else {
+        bitNumeral(l) && shifted(r)
+      }
     }
     _ => false,
   }
@@ -19153,6 +19184,15 @@ extend Checker {
   // An expression checked with nothing known of what is wanted of it.
   var .infer(var e:ast.Expr):ast.Type { .expr(var e, nil, false) }
 
+  // The type of `e`, an operand, of which `want` is told if it is `shifted`.
+  var .aimed(var e:ast.Expr, want:ast.Type?):ast.Type {
+    var to:ast.Type? = nil
+    if let t = want, shifted(e) {
+      if ast.kind(ast.opened(t)) == \'sized\' { to = .some(ast.opened(t)) }
+    }
+    ast.opened(.expr(var e, to, false))
+  }
+
   // The type of a parameter that is given `e` where its closure is written:
   // that of `e` if it has one of its own, and otherwise an open one that
   // leans to what `e` is where nothing else is wanted of it.
@@ -20293,7 +20333,7 @@ e),
       }
       _ => {}
     }
-    if k == \'array\' && ast.has(builtinMethods, m) { return \'%\' ++ m }
+    if k == \'array\' && .ofArrays(m) { return \'%\' ++ m }
     let head = ast.typeHead(t)
     var found:FnSig? = nil
     var full = \'\'
@@ -20442,10 +20482,18 @@ n \'\' }
     false
   }
 
+  // Whether `m` is built into arrays: `_front`, which puts one before the
+  // first, is so for core alone.
+  let .ofArrays(m:Bytes):Bool { ast.has(builtinMethods, m) || .fronted(m) }
+
+  let .fronted(m:Bytes):Bool { m == \'_front\' && .mod.name == \'core\' }
+
   // Whether the function `m` of a value of type `t` changes the value.
   let .changesOn(t:ast.Type, m:Bytes):Bool {
     match t {
-      .arrayTy => { if ast.has(changingMethods, m) { return true } }
+      .arrayTy => {
+        if ast.has(changingMethods, m) || .fronted(m) { return true }
+      }
       .paramTy(name) => {
         for b in .boundsFor(name) {
           if let f = .info.fns[b ++ \'::\' ++ m] {
@@ -20473,7 +20521,7 @@ n \'\' }
       _ => {}
     }
     let k = ast.kind(t)
-    if k == \'array\' && ast.has(builtinMethods, m) { return builtinArity(m) }
+    if k == \'array\' && .ofArrays(m) { return builtinArity(m) }
     if let h = ast.typeHead(t) {
       if let f = .onValue(.named(h, m)) { return f.params.count - 1 }
     }
@@ -21446,7 +21494,7 @@ also)
       _ => {}
     }
     let k = ast.kind(of)
-    if k == \'array\' && ast.has(builtinMethods, m) { return true }
+    if k == \'array\' && .ofArrays(m) { return true }
     if let h = ast.typeHead(of) {
       return present(fnOf(.info, h, m)) || present(inherited(.info, h, m)) ||
         fields.some({ $0.name == m })
@@ -23596,6 +23644,16 @@ a
               var one = given[0]
               if .givesFunction(var one) { m = \'_mappedBy\' }
             }
+            if let f = .function(t, \'reduce\'), m == \'reduce\' &&
+              given.count == 1 && f.params.count == 3 &&
+              .isFunction(t, \'_reduceFirst\') {
+              // `xs.reduce { f }`, with nothing to start from, begins with
+              // the first element: core.tsugi\'s `_reduceFirst`.
+              if !literal(given[0]) {
+                spelled = \'reduce\'
+                m = \'_reduceFirst\'
+              }
+            }
             if m == \'joined\' && ast.kind(t) != \'param\' {
               if let of = .traitArgsOf(\'core.Sequence\', t) {
                 if isNamed(ast.opened(of[0]), graphemeName) {
@@ -23702,7 +23760,8 @@ a
         false,
         anew(.info, called),
       )
-      if short != \'push\' { return elem }
+      if short == \'shift\' { .info.shifted^.all.push(t) }
+      if n == 0 { return elem }
       .expect(var args[1], elem, \'argument 1 of `push`\')
       return .unitTy
     }
@@ -23881,6 +23940,9 @@ a
           \'which `\' ++ shown ++ \'` changes\'
         }
         .changed(given[0], how, false, anew(.info, called))
+      }
+      if called == \'Array::unshift\' {
+        .info.shifted^.all.push(.arrayTy(targs[0]))
       }
       .direct(var e, callee, given, called, targs, reads)
       let ret = ast.subst(f.ret, env)
@@ -26340,9 +26402,11 @@ e type `T`
       var onBig = false
       var onBit = false
       var bounded = false
+      var mine:ast.Type? = nil
       // A `.name` may be a field, if nothing beside it says otherwise.
       if !bitNumeral(l) && (!literal(l) || shift || literal(r)) {
-        let t = ast.opened(.infer(var l))
+        let t = .aimed(var l, hint)
+        mine = .some(t)
         onBig = isBig(t)
         // And of a type parameter that has bits, a `T:BinaryInteger`.
         bounded = .ofBits(t, op, e.pos)
@@ -26368,7 +26432,7 @@ e type `T`
         }
       }
       if !onBig && !shift && !literalBeside(r, l) && !bitNumeral(r) {
-        let t = ast.opened(.infer(var r))
+        let t = .aimed(var r, present(mine) ? mine : hint)
         onBig = isBig(t)
         onBit = onBit || isBit(t)
       }
@@ -26419,14 +26483,24 @@ e type `T`
         if ast.kind(ast.opened(want)) == \'sized\' { wanted = hint }
       }
       let beside = literal(l) && !literalBeside(r, l) || bitNumeral(l)
-      let left = if beside && !bitNumeral(r) {
+      let its = beside && !bitNumeral(r)
+      var left = if its {
         ast.opened(.expr(var r, wanted, false))
       } else {
         ast.opened(.expr(var l, wanted, false))
       }
+      // Any integer is shifted by an Int64, as by one of its own type:
+      // `1 << n` is then of the type it is to be of.
+      let counted = ast.has(shifts, op)
+      if let want = wanted, counted && its && ast.kind(left) == \'int\' {
+        left = ast.opened(want)
+      }
       if ast.kind(left) == \'sized\' {
         .expect(var l, left, what)
-        .expect(var r, left, what)
+        let by = if counted { ast.opened(.expr(var r, left, false)) } else {
+          left
+        }
+        if ast.kind(by) != \'int\' { .expect(var r, left, what) }
         return left
       }
       let shape = ast.vecShape(left)
@@ -26474,7 +26548,7 @@ e type `T`
       // worked out first, as it would be for numbers.
       var lt:ast.Type? = nil
       if !literal(l) {
-        lt = .some(ast.opened(.expr(var l, nil, false)))
+        lt = .some(.aimed(var l, hint))
       } else if literal(r) && !numeral(l) {
         lt = .some(ast.opened(.expr(var l, numberHint(hint), false)))
       }
@@ -26496,7 +26570,7 @@ e type `T`
       }
       var rt:ast.Type? = nil
       if !literalBeside(r, l) {
-        rt = .some(ast.opened(.expr(var r, nil, false)))
+        rt = .some(.aimed(var r, present(lt) ? lt : hint))
       }
       if let a = lt {
         if let b = rt {
@@ -27221,12 +27295,15 @@ t))
       if k == \'meta\' {
         ast.fail(iter.pos, \'cannot infer the type of what `for` loops over\')
       }
-      // A stride of Int64 is counted through too, as an array is.
-      let stride = match t {
-        .adtTy(name, args, _) =>
-          name == \'core.Stride\' && ast.kind(ast.opened(args[0])) == \'int\',
+      // A stride of Int64 is counted through too, as an array is, and so is a
+      // range of them that is not written here, by 1.
+      let ofInts = match t {
+        .adtTy(_, args, _) =>
+          args.count == 1 && ast.kind(ast.opened(args[0])) == \'int\',
         _ => false,
       }
+      let range = ofInts && isNamed(t, \'core.Range\')
+      let stride = range || ofInts && isNamed(t, \'core.Stride\')
       let set = isNamed(t, \'core.Set\')
       if isMap(t) || set {
         return .forMap(var e, name, namePos, mut, iter, body, label, set)
@@ -27255,16 +27332,21 @@ t))
       if stride {
         // `%v` is the integer it is at, from its first on by its step
         // each time: the step past the last wraps, and is not used.
-        let by = ast.expr(
-          pos: pos,
-          node: .fieldExpr(e: variable(pos, \'%s\'), name: \'step\', namePos: p\
-os),
-        )
+        let by = if range { one } else {
+          ast.expr(
+            pos: pos,
+            node: .fieldExpr(
+              e: variable(pos, \'%s\'),
+              name: \'step\',
+              namePos: pos,
+            ),
+          )
+        }
         let first = ast.expr(
           pos: pos,
           node: .fieldExpr(
             e: variable(pos, \'%s\'),
-            name: \'_first\',
+            name: if range { \'lowerBound\' } else { \'_first\' },
             namePos: pos,
           ),
         )
@@ -27953,8 +28035,9 @@ n \' ++
         if c.names.count == 0 && labels.count > 0 {
           ast.fail(p.pos, \'the fields of `\' ++ shown ++ \'` have no names\')
         }
-        var args = if c.names.count > 0 && given.count == 0 {
-          anything(c.names.count, p.pos)
+        // Its name alone looks at none of its fields.
+        var args = if given.count == 0 {
+          anything(c.fields.count, p.pos)
         } else {
           let defaults = array(c.fields.count) { n in
             n < c.defaults.count && present(c.defaults[n])
@@ -28675,7 +28758,7 @@ let writtenKey(e:ast.Expr):Bool {
 let builtinArity(m:Bytes):I64 {
   if m == \'sliced\' {
     2
-  } else if m == \'push\' {
+  } else if m == \'push\' || m == \'_front\' {
     1
   } else {
     0
@@ -29333,6 +29416,9 @@ let smallInts = array(1280, { i in Value.int(i - 256) })
 let yes = Value.bool(true)
 let no = Value.bool(false)
 let nothing = Value.unit
+
+// What is built into arrays that changes them.
+let changers = [\'%push\', \'%pop\', \'%shift\', \'%_front\']
 
 let intValue(n:I64):Value {
   if n >= -256 && n < 1024 { smallInts[n + 256] } else { .int(n) }
@@ -30051,6 +30137,22 @@ export extend Machine {
     w^.own = true
   }
 
+  // An element is about to be put before the first of the array at the place
+  // `p`, and each comes to be one place later.
+  var .putFirst(p:Place) {
+    let way = .resolved(p)
+    for w in .working {
+      let ways = w^.ways
+      if !sameVariable(w^.root, p.root) || ways.count == way.count ||
+        !leads(way, ways) {
+        continue
+      }
+      if let .element(n) = ways[way.count] {
+        w^.ways[way.count] = .element(n + 1)
+      }
+    }
+  }
+
   // An element is about to be taken off the array at the place `p`, the last
   // or the `first`, and those after the first come to be one place nearer.
   var .takenOff(p:Place, first:Bool, count:I64) {
@@ -30451,7 +30553,7 @@ export extend Machine {
         }
         let r = .quick(right, f) ?? return nil
         .here = e
-        .operate(left, f, op, l, r)
+        .operate(left, right, f, op, l, r)
       }
       .indexExpr(inner, i) => {
         let whole = .quick(inner, f) ?? return nil
@@ -30611,7 +30713,7 @@ export extend Machine {
     if f.given(parts[i]) { return !ast.stillFrom(parts, i + 1) }
     let fns = .info.fns
     let changing = { (d:Bytes):Bool in
-      if d == \'%push\' || d == \'%pop\' || d == \'%shift\' { return true }
+      if ast.has(changers, d) { return true }
       if let sig = fns[d] { sig.changes } else { false }
     }
     !ast.quietFrom(parts, i + 1, changing)
@@ -30646,7 +30748,7 @@ export extend Machine {
             var next = 0
             let p = .placeOf(args[0], f, given, var next)
             let rest = given.sliced(next, given.count)
-            if d == \'%push\' {
+            if d == \'%push\' || d == \'%_front\' {
               owned(args[1], rest[0])
             } else {
               .lendAll(lending(f, args, 1, rest))
@@ -31263,7 +31365,7 @@ export extend Machine {
     let r = .vals.pop()
     let l = .vals.pop()
     if .disturbed([left, right], 0, f) { lend(l, -1) }
-    if let v = .operate(left, f, op, l, r) {
+    if let v = .operate(left, right, f, op, l, r) {
       .give(v)
       return
     }
@@ -31287,6 +31389,7 @@ export extend Machine {
   // type\'s own extension makes.
   let .operate(
     left:ast.Expr,
+    right:ast.Expr,
     f:Frame,
     op:Bytes,
     l:Value,
@@ -31300,7 +31403,12 @@ export extend Machine {
         if op.count == 3 && op[2] == Byte(61) && op[1] == Byte(61) {
           return .some(boolValue((a == intOf(r)) == (op == \'===\')))
         }
-        return .some(intBinary(op, .typeOf(left, f), a, intOf(r)))
+        let b = intOf(r)
+        let t = .typeOf(left, f)
+        if b < 0 && isShift(op) {
+          return .some(intShift(op, t, a, b, .typeOf(right, f)))
+        }
+        return .some(intBinary(op, t, a, b))
       }
       _ => {}
     }
@@ -31512,7 +31620,7 @@ export extend Machine {
   // `push` and `pop` of an array, and a function declared `var .name`.
   var .changes(e:ast.Expr, d:Bytes):Bool {
     if d.startsWith(\'%\') { 
-      return d == \'%push\' || d == \'%pop\' || d == \'%shift\'
+      return ast.has(changers, d)
     }
     if d == \'array\' { return false }
     .calleeOf(e, d).sig.changes
@@ -31529,12 +31637,16 @@ export extend Machine {
     targs:[ast.Type],
   ) {
     let mine = .uniqueAt(p)
+    if .working.count > 0 && d == \'%_front\' { .putFirst(p) }
     if .working.count > 0 && (d == \'%pop\' || d == \'%shift\') {
       let n = listIn(mine)^.xs.count
       if n > 0 { .takenOff(p, d == \'%shift\', n) }
     }
     if d == \'%push\' {
       listIn(mine)^.xs.push(given[0])
+      .give(nothing)
+    } else if d == \'%_front\' {
+      listIn(mine)^.xs.unshift(given[0])
       .give(nothing)
     } else if d == \'%pop\' {
       let l = listIn(mine)
@@ -32047,6 +32159,22 @@ let logical(op:Bytes):Bool {
   if op.count != 2 { return false }
   let c = op[0]
   (c == Byte(38) || c == Byte(124)) && op[1] == c
+}
+
+let isShift(op:Bytes):Bool { op == \'<<\' || op == \'>>\' }
+
+// A shift of an integer of type `t` by `b`, which is below zero, or is above
+// all an Int64 can be if `by`, its type, is unsigned. An unsigned one is
+// shifted the other way by what is signed.
+let intShift(op:Bytes, t:ast.Type, a:I64, b:I64, by:ast.Type):Value {
+  let signed = { (t:ast.Type):Bool in
+    match t {
+      .sizedTy(_, sign) => sign,
+      _ => true,
+    }
+  }
+  if signed(t) || !signed(by) { return intBinary(op, t, a, b) }
+  intBinary(if op == \'<<\' { \'>>\' } else { \'<<\' }, t, a, 0 &- b)
 }
 
 // Arithmetic and comparison of two integers of type `t`. The operator is

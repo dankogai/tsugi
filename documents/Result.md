@@ -162,7 +162,8 @@ let main() {
 ## Nothing to return
 
 What may fail but has nothing to give back returns `Result<(), E>`, and
-succeeds with `.ok(())`. As a statement, `try` keeps nothing of a success.
+succeeds with `.ok(())`. As a statement, `try` keeps nothing of a success, and
+in a pattern `.ok` alone is enough.
 
 ```typescript
 let check(n:I64):Result<(), Text> {
@@ -179,12 +180,17 @@ let both(a:I64, b:I64):Result<(), Text> {
 let main() {
   say("0: ", both(1, 2))
   say("1: ", both(1, -2))
+  match both(-1, 2) {
+    .ok => say("2: fine")
+    .err(why) => say("2: ", why)
+  }
 }
 ```
 
 ```text
 0: ok(())
 1: err("negative")
+2: negative
 ```
 
 ## Files

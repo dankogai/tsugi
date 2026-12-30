@@ -71,8 +71,8 @@ let main() {
   `xs.reversed()` and `xs.sorted(by: f)` are new arrays, and
   `xs.sorted()`, `xs.min`, `xs.max`, `xs.splitted(separator: x)` and
   `parts.joined(separator: sep)` are [there too](Sequence.md#in-order).
-  So are `xs.first` and `xs.last`, each `nil` if there is none, and
-  `xs.isEmpty`.
+  So are `xs.first` and `xs.last`, each `nil` if there is none, `xs.isEmpty`,
+  and `xs.indices`, the places in it: `for i in xs.indices { xs[i] *= 2 }`.
 - A name that is a command changes the array, and one that says what it
   gives makes a new one and leaves the array as it is: `push` and
   `pushed`, `slice` and `sliced`, `sort` and `sorted`. So it is for
@@ -157,8 +157,10 @@ let main() {
   asked before.
 - `xs.unshift(ys...)` puts the `ys` before the first element, in their
   order, and `xs.shift()` takes the first out and gives it, as `xs.pop()`
-  does the last. Either traps if there is none. `shift` moves the rest a place
-  down, at once but all of them, so of a very long array `pop` is quicker.
+  does the last. Either traps if there is none. All four of `push`, `pop`,
+  `unshift` and `shift` take as long of a long array as of a short one, so an
+  array is a queue: `queue.push(x)`, then `queue.shift()`. What `splice` does
+  in the middle moves the elements after it.
 - `xs.spliced(i, n, ys...)`, `xs.unshifted(ys...)` and `xs.pushed(ys...)`
   are what the array would then be, as a new one. `pop` and `shift` have no
   such name: the element is `xs.last` or `xs.first`, and the rest

@@ -1,0 +1,5 @@
+let main() {
+  let a:U32 = 1
+  let b:U8 = 2
+  say(a << b)
+}

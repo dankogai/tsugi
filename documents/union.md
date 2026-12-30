@@ -112,7 +112,8 @@ are of one type; beside an arm that is `nil`, the others are made
 [optionals](Optional.md#one-or-nil). In a pattern
 a choice is always written with the dot alone, since the type of what is
 matched is known; a name without a dot binds whatever is there, and `_`
-fits anything.
+fits anything. `.add` alone, with no parentheses, is an `.add` of whatever
+fields.
 
 ```typescript
 recursive union Expr {

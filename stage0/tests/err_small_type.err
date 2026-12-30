@@ -1,0 +1,1 @@
+err_small_type.tsugi:1:8: error: expected a type name, found `point`: such a name begins with a capital

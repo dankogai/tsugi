@@ -242,9 +242,14 @@ function intBinary(
   l: string,
   r: string,
   at: string,
+  by: Type = t,
 ): string {
   const bits = t.k === "sized" ? t.bits : 64;
   const signed = t.k !== "sized" || t.signed;
+  // Whether the count of a shift may be below zero. A UInt64 has shifts of
+  // its own for that; the other types are numbers an Int64 holds.
+  const either = signed || by.k !== "sized" || by.signed;
+  const own = either && !signed && bits === 64 ? "by" : "";
   const word = bits === 64;
   const of = (code: string) => "(" + code + " " + l + " " + r + ")";
   const call = (name: string, ...more: string[]) =>
@@ -277,13 +282,13 @@ function intBinary(
       return call("rem", " (i64.const " + intRange(t)[0] + ")", at);
     case "<<":
       if (shiftCount(r, bits) >= 0) return wrapped(t, of("i64.shl"));
-      return wrapped(t, call(signed ? "shl" : "shlu", width));
+      return wrapped(t, call(either ? "shl" + own : "shlu", width));
     case ">>":
       if (shiftCount(r, bits) >= 0) {
         return of(signed ? "i64.shr_s" : "i64.shr_u");
       }
-      if (!signed) return call("shru", width);
-      return wrapped(t, call("shr", width));
+      if (!either) return call("shru", width);
+      return wrapped(t, call("shr" + own, width));
     case "&<<":
     case "&>>": {
       const by = word
@@ -516,7 +521,46 @@ function constant(e: Expr): boolean {
   }
 }
 
+const ZERO = "(i32.const 0)";
+
+// Whether every part of `t` is known: it is of no type parameter.
+function concrete(t: Type): boolean {
+  t = opened(t);
+  return t.k === "array"
+    ? concrete(t.elem)
+    : t.k === "adt"
+    ? t.args.every(concrete)
+    : t.k === "fn"
+    ? t.params.every(concrete) && concrete(t.ret)
+    : t.k !== "param" && t.k !== "meta";
+}
+
+// The arrays that `shift` or `unshift` is called on begin anywhere in their
+// GC array, so that no element has to move. That is one field more, and one
+// sum for each index, and other arrays do without: `begins` has the names of
+// the types that have it. Those that the checker has seen shifted are known
+// before. One that only a generic function shifts is known when all is
+// written, and then it is all written again.
 export function emit(program: Program, info: Info): string {
+  const begins = new Set(
+    info.shifted.map((t) => opened(subst(t, new Map()))).filter(concrete).map(
+      mangle,
+    ),
+  );
+  while (true) {
+    const more = new Set<string>();
+    const wat = emitOnce(program, info, begins, more);
+    if (more.size === 0) return wat;
+    for (const t of more) begins.add(t);
+  }
+}
+
+function emitOnce(
+  program: Program,
+  info: Info,
+  begins: Set<string>,
+  more: Set<string>,
+): string {
   // Work lists: entries are appended as they are first referred to.
   const work: Work[] = [];
   const fnSeen = new Set<string>();
@@ -741,7 +785,8 @@ export function emit(program: Program, info: Info): string {
           "(func " + name + " (result (ref " + h + "))",
           "(if (ref.is_null (global.get " + name + "))",
           "  (then (global.set " + name + " (struct.new " + h + " " + bytes +
-          " (i32.const " + s.len + ") (i32.const 1)))))",
+          " (i32.const " + s.len + ") (i32.const 1)" +
+          (moves(BYTES) ? " " + ZERO : "") + "))))",
           "(ref.as_non_null (global.get " + name + ")))",
         ].join("\n    "),
       );
@@ -1130,11 +1175,11 @@ export function emit(program: Program, info: Info): string {
         "(local $r (ref null " + d + ")) (local $n i32) (local $i i32)",
         "(local.set $n (struct.get " + h + " 1 " + a + "))",
         "(if (i32.eqz (local.get $n)) (then (return (struct.new " + h +
-          " (array.new_fixed " + d + " 0) (i32.const 0) (i32.const 0)))))",
-        "(local.set $r (array.new " + d + " " + elem(data(a), "(i32.const 0)") +
+          " (array.new_fixed " + d + " 0) (i32.const 0)" + newEnd(t) + "))))",
+        "(local.set $r (array.new " + d + " " + elem(data(a), startOf(t, a)) +
           " (local.get $n)))",
         "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
-          data(a) + " (i32.const 0) (local.get $n))",
+          data(a) + " " + startOf(t, a) + " (local.get $n))",
       );
       if (cow(t.elem)) {
         lines.push(
@@ -1148,7 +1193,7 @@ export function emit(program: Program, info: Info): string {
       }
       lines.push(
         "(struct.new " + h +
-          " (ref.as_non_null (local.get $r)) (local.get $n) (i32.const 0)))",
+          " (ref.as_non_null (local.get $r)) (local.get $n)" + newEnd(t) + "))",
       );
     } else if (isOption(t)) {
       const value = "(struct.get " + some + " 1 (ref.cast (ref " + some +
@@ -1178,6 +1223,16 @@ export function emit(program: Program, info: Info): string {
   function dataType(t: Type): string {
     return isBytes(t) ? "$Bytes" : heapType(t) + ".data";
   }
+
+  // Whether the array `t` begins anywhere in its GC array; where `arr`, one
+  // of it, does, its place `i` there, and the end of what makes one that
+  // begins at the start and that nothing else holds.
+  const moves = (t: Type) => begins.has(mangle(t));
+  const startOf = (t: Type, arr: string) =>
+    moves(t) ? "(struct.get " + heapType(t) + " 3 " + arr + ")" : ZERO;
+  const placeOf = (t: Type, arr: string, i: string) =>
+    moves(t) ? "(i32.add " + startOf(t, arr) + " " + i + ")" : i;
+  const newEnd = (t: Type) => moves(t) ? " " + ZERO + " " + ZERO : " " + ZERO;
 
   // Operations on each array type are wasm functions written out on first
   // use, named like `$Array<Int64>.concat`.
@@ -1226,14 +1281,19 @@ export function emit(program: Program, info: Info): string {
     const data = (x: string) => "(struct.get " + h + " 0 " + x + ")";
     const size = (x: string) => "(struct.get " + h + " 1 " + x + ")";
     const whole = (x: string) =>
-      "(struct.new " + h + " " + x + " (array.len " + x + ") (i32.const 0))";
+      "(struct.new " + h + " " + x + " (array.len " + x + ")" + newEnd(t) + ")";
     const empty = whole("(array.new_fixed " + d + " 0)");
     const elemOf: Type = t.k === "array" ? t.elem : UNIT;
+    // Where the array begins in its GC array, and its place `i` there.
+    const start = (x: string) => startOf(t, x);
+    const place = (x: string, i: string) =>
+      i === ZERO ? start(x) : placeOf(t, x, i);
     // An element as it is kept, to be put into an array of the same type.
-    const at = (arr: string, i: string) => moveElem(elemOf, d, data(arr), i);
+    const at = (arr: string, i: string) =>
+      moveElem(elemOf, d, data(arr), place(arr, i));
     // An element as a value of its type.
     const valueAt = (arr: string, i: string) =>
-      readElem(elemOf, d, data(arr), i);
+      readElem(elemOf, d, data(arr), place(arr, i));
     // A value of the element type as the array keeps it, and how it
     // travels outside it.
     const keep = (code: string) => storeElem(elemOf, code);
@@ -1285,7 +1345,8 @@ export function emit(program: Program, info: Info): string {
         "(func " + name + " (param $a " + ref + ") (param $i i64) (param $v " +
           stored + ")" + given,
         inside(size(a)),
-        "(array.set " + d + " " + data(a) + " (i32.wrap_i64 (local.get $i)) " +
+        "(array.set " + d + " " + data(a) + " " +
+          place(a, "(i32.wrap_i64 (local.get $i))") + " " +
           keep("(local.get $v)") + "))",
       );
     } else if (op === "uniqueAt") {
@@ -1306,7 +1367,8 @@ export function emit(program: Program, info: Info): string {
         "(if (i32.and (struct.get " + he + " " + flagField(e) + " " + v +
           ") (i32.const -65535)) (then (local.set $v (call " +
           cowHelper(e, "copy") + " " + v + ")) (array.set " + d + " " +
-          data(a) + " (i32.wrap_i64 (local.get $i)) " + v + ")))",
+          data(a) + " " + place(a, "(i32.wrap_i64 (local.get $i))") + " " + v +
+          ")))",
         v + ")",
       );
     } else if (op === "get") {
@@ -1335,7 +1397,7 @@ export function emit(program: Program, info: Info): string {
         "(local.set $r (array.new " + d + " " + at(a, "(local.get $i)") +
           " (local.get $n)))",
         "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
-          data(a) + " (local.get $i) (local.get $n))",
+          data(a) + " " + place(a, "(local.get $i)") + " (local.get $n))",
         ...(cow(elemOf) ? ["(local.set $i (i32.const 0))"] : []),
         ...sharing("(local.get $r)", "(local.get $n)"),
         whole("(ref.as_non_null (local.get $r))") + ")",
@@ -1358,9 +1420,9 @@ export function emit(program: Program, info: Info): string {
           at(b, "(i32.const 0)") + "))" +
           " (i32.add (local.get $n) (local.get $m))))",
         "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
-          data(a) + " (i32.const 0) (local.get $n))",
+          data(a) + " " + start(a) + " (local.get $n))",
         "(array.copy " + d + " " + d + " (local.get $r) (local.get $n) " +
-          data(b) + " (i32.const 0) (local.get $m))",
+          data(b) + " " + start(b) + " (local.get $m))",
         ...sharing(
           "(local.get $r)",
           "(i32.add (local.get $n) (local.get $m))",
@@ -1385,20 +1447,24 @@ export function emit(program: Program, info: Info): string {
         "(local.set $n " + size(a) + ")",
         "(local.set $size (i32.add " + n + " " + m + "))",
         ...(roomy ? [] : [atMost(all)]),
-        "(if (i32.gt_u " + all + " (array.len " + data(a) + ")) (then",
+        "(if (i32.gt_u " + place(a, all) + " (array.len " + data(a) +
+          ")) (then",
         "  (local.set $r (array.new " + d + " " + at(b, "(i32.const 0)") +
           " (select (i32.shl " + all + " (i32.const 1)) " + all +
           " (i32.lt_u " + all + " (i32.const " + (most(elemOf) >>> 1) + ")))))",
         "  (array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
-          data(a) + " (i32.const 0) " + n + ")",
+          data(a) + " " + start(a) + " " + n + ")",
         "  (array.copy " + d + " " + d + " (local.get $r) " + n + " " +
-          data(b) + " (i32.const 0) " + m + ")",
+          data(b) + " " + start(b) + " " + m + ")",
+        ...(moves(t)
+          ? ["  (struct.set " + h + " 3 " + a + " " + ZERO + ")"]
+          : []),
         "  (struct.set " + h + " 0 " + a +
           " (ref.as_non_null (local.get $r))))",
-        " (else (array.copy " + d + " " + d + " " + data(a) + " " + n + " " +
-          data(b) + " (i32.const 0) " + m + ")))",
-        ...(cow(elemOf) ? ["(local.set $i " + n + ")"] : []),
-        ...sharing(data(a), all),
+        " (else (array.copy " + d + " " + d + " " + data(a) + " " +
+          place(a, n) + " " + data(b) + " " + start(b) + " " + m + ")))",
+        ...(cow(elemOf) ? ["(local.set $i " + place(a, n) + ")"] : []),
+        ...sharing(data(a), place(a, all)),
         "(struct.set " + h + " 1 " + a + " " + all + "))",
       );
     } else if (op === "raw") {
@@ -1411,7 +1477,10 @@ export function emit(program: Program, info: Info): string {
           ") (then (return " + data(a) + ")))",
         "(local.set $r (array.new_default " + d + " " + size(a) + "))",
         "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
-          data(a) + " (i32.const 0) " + size(a) + ")",
+          data(a) + " " + start(a) + " " + size(a) + ")",
+        ...(moves(t)
+          ? ["(struct.set " + h + " 3 " + a + " " + ZERO + ")"]
+          : []),
         "(struct.set " + h + " 0 " + a + " (ref.as_non_null (local.get $r)))",
         "(ref.as_non_null (local.get $r)))",
       );
@@ -1457,6 +1526,42 @@ export function emit(program: Program, info: Info): string {
         "  (br $next)))",
         whole("(ref.as_non_null (local.get $r))") + ")",
       );
+    } else if (op === "push" && moves(t)) {
+      // `$e` is where the elements end in the GC array. If there is no room
+      // after them, they are put at its start where at least as much is free
+      // there, or it can be no longer; else in one of twice the length,
+      // where they begin at the same place.
+      const n = "(local.get $n)";
+      const e = "(local.get $e)";
+      const max = "(i32.const " + most(elemOf) + ")";
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (param $v " + stored + ")" +
+          given,
+        "(local $n i32) (local $e i32) (local $r (ref null " + d + "))",
+        "(local.set $n " + size(a) + ")",
+        "(local.set $e " + place(a, n) + ")",
+        "(if (i32.eq " + e + " (array.len " + data(a) + ")) (then",
+        "  " + atMost("(i32.add " + n + " (i32.const 1))"),
+        "  (if (i32.gt_u " + start(a) + " (select (i32.const 0) " + n +
+          " (i32.ge_u " + e + " " + max + "))) (then",
+        "    (array.copy " + d + " " + d + " " + data(a) + " (i32.const 0) " +
+          data(a) + " " + start(a) + " " + n + ")",
+        "    (struct.set " + h + " 3 " + a + " (i32.const 0))",
+        "    (local.set $e " + n + "))",
+        "  (else",
+        "    (local.set $r (array.new " + d + " " + keep("(local.get $v)") +
+          " (select (i32.const 4) (select (i32.shl " + e + " (i32.const 1)) " +
+          max + " (i32.lt_u " + e + " (i32.const " + (most(elemOf) >>> 1) +
+          "))) (i32.lt_u " + e + " (i32.const 2)))))",
+        "    (array.copy " + d + " " + d + " (local.get $r) " + start(a) +
+          " " + data(a) + " " + start(a) + " " + n + ")",
+        "    (struct.set " + h + " 0 " + a +
+          " (ref.as_non_null (local.get $r)))))))",
+        "(array.set " + d + " " + data(a) + " " + e + " " +
+          keep("(local.get $v)") + ")",
+        "(struct.set " + h + " 1 " + a + " (i32.add " + n +
+          " (i32.const 1))))",
+      );
     } else if (op === "push") {
       // Room is made by doubling, filled with the new element until used.
       lines.push(
@@ -1493,18 +1598,65 @@ export function emit(program: Program, info: Info): string {
         valueAt(a, "(local.get $n)") + ")",
       );
     } else if (op === "shift") {
-      // The first is given back, and the rest are moved a place down.
+      // The first is given back, and the array begins one place later. What
+      // is left there would keep what it holds: the next goes there too.
+      if (!moves(t)) more.add(mangle(t));
+      const n = "(local.get $n)";
+      const s = "(local.get $s)";
+      const next = "(i32.add " + s + " (i32.const 1))";
       lines.push(
         "(func " + name + " (param $a " + ref + ")" + given + " (result " +
           stored + ")",
-        "(local $n i32)",
+        "(local $n i32) (local $s i32)",
         "(local.set $n " + size(a) + ")",
-        "(if (i32.eqz (local.get $n))" + trap("shift from an empty array"),
-        "(local.set $n (i32.sub (local.get $n) (i32.const 1)))",
-        valueAt(a, "(i32.const 0)"),
-        "(array.copy " + d + " " + d + " " + data(a) + " (i32.const 0) " +
-          data(a) + " (i32.const 1) (local.get $n))",
-        "(struct.set " + h + " 1 " + a + " (local.get $n)))",
+        "(if (i32.eqz " + n + ")" + trap("shift from an empty array"),
+        "(local.set $n (i32.sub " + n + " (i32.const 1)))",
+        "(local.set $s " + start(a) + ")",
+        readElem(elemOf, d, data(a), s),
+        ...(isRef(opened(elemOf))
+          ? [
+            "(if " + n + " (then (array.set " + d + " " + data(a) + " " + s +
+            " " + moveElem(elemOf, d, data(a), next) + ")))",
+          ]
+          : []),
+        "(struct.set " + h + " 3 " + a + " (select " + next +
+          " (i32.const 0) " +
+          n + "))",
+        "(struct.set " + h + " 1 " + a + " " + n + "))",
+      );
+    } else if (op === "_front") {
+      // `$v` is put before the first. If there is no room there, they all go
+      // in the middle of a GC array of three times the length, and `$m` is
+      // how many can be put before them.
+      if (!moves(t)) more.add(mangle(t));
+      const n = "(local.get $n)";
+      const m = "(local.get $m)";
+      const max = "(i32.const " + most(elemOf) + ")";
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (param $v " + stored + ")" +
+          given,
+        "(local $n i32) (local $m i32) (local $r (ref null " + d + "))",
+        "(local.set $n " + size(a) + ")",
+        "(if (i32.eqz " + start(a) + ") (then",
+        "  " + atMost("(i32.add " + n + " (i32.const 1))"),
+        "  (local.set $m (i32.shr_u (i32.add (i32.sub " + max + " " + n +
+          ") (i32.const 1)) (i32.const 1)))",
+        "  (if (i32.gt_u " + m + " (i32.add " + n + " (i32.const 4))) (then " +
+          "(local.set $m (i32.add " + n + " (i32.const 4)))))",
+        "  (local.set $r (array.new " + d + " " + keep("(local.get $v)") +
+          " (i32.sub (i32.add " + n + " (i32.shl " + m +
+          " (i32.const 1))) (i32.const 1))))",
+        "  (array.copy " + d + " " + d + " (local.get $r) " + m + " " +
+          data(a) + " (i32.const 0) " + n + ")",
+        "  (struct.set " + h + " 0 " + a +
+          " (ref.as_non_null (local.get $r)))",
+        "  (struct.set " + h + " 3 " + a + " " + m + ")))",
+        "(struct.set " + h + " 3 " + a + " (i32.sub " + start(a) +
+          " (i32.const 1)))",
+        "(array.set " + d + " " + data(a) + " " + start(a) + " " +
+          keep("(local.get $v)") + ")",
+        "(struct.set " + h + " 1 " + a + " (i32.add " + n +
+          " (i32.const 1))))",
       );
     } else if (op === "eq") {
       // Only of Bytes.
@@ -1940,7 +2092,7 @@ export function emit(program: Program, info: Info): string {
       const whole = "(ref.as_non_null (local.get " + xs + "))";
       return "(block (result (ref " + h + ")) (local.set " + xs +
         " (struct.new " + h + " (array.new " + d + " " + kept[0] + " " +
-        count + ") " + count + " (i32.const 0)))" +
+        count + ") " + count + newEnd(ty) + "))" +
         kept.slice(1).map((x, i) =>
           " (array.set " + d + " (struct.get " + h + " 0 " + whole +
           ") (i32.const " + (i + 1) + ") " + x + ")"
@@ -1983,7 +2135,7 @@ export function emit(program: Program, info: Info): string {
     // work on.
     function changing(direct?: string): boolean {
       return direct === "%push" || direct === "%pop" ||
-        direct === "%shift" ||
+        direct === "%shift" || direct === "%_front" ||
         (direct !== undefined && info.fns.get(direct)?.changes === true);
     }
 
@@ -2223,15 +2375,16 @@ export function emit(program: Program, info: Info): string {
       const val = get(v, e);
       const n = "(i32.wrap_i64 (local.get " + k + "))";
       const data = "(struct.get " + h + " 0 " + arr + ")";
+      const to = placeOf(t, arr, n);
       return "(block (result (ref " + he + ")) (local.set " + c + " " + from +
         ") (local.set " + k + " " + i + ") " +
         inside(k, "(struct.get " + h + " 1 " + arr + ")", pos) +
         " (local.set " + v + " (array.get " +
-        dataType(t) + " " + data + " " + n + ")) (if (i32.and (struct.get " +
+        dataType(t) + " " + data + " " + to + ")) (if (i32.and (struct.get " +
         he +
         " " + flagField(e) + " " + val + ") (i32.const -65535)) (then " +
         "(local.set " + v + " (call " + cowHelper(e, "copy") + " " + val +
-        ")) (array.set " + dataType(t) + " " + data + " " + n + " " + val +
+        ")) (array.set " + dataType(t) + " " + data + " " + to + " " + val +
         "))) " +
         val + ")";
     }
@@ -2601,7 +2754,7 @@ export function emit(program: Program, info: Info): string {
         t.elem,
         dataType(t),
         "(struct.get " + h + " 0 " + arr + ")",
-        n,
+        placeOf(t, arr, n),
       );
       const out = valType(t.elem);
       return "(block (result " + out + ") (local.set " + c + " " + from +
@@ -2630,8 +2783,9 @@ export function emit(program: Program, info: Info): string {
         i + ") (local.set " + x + " " + v + ") " +
         inside(k, "(struct.get " + h + " 1 " + arr + ")", pos) +
         " (array.set " + dataType(t) +
-        " (struct.get " + h + " 0 " + arr + ") (i32.wrap_i64 (local.get " +
-        k + ")) " + storeElem(elem, get(x, elem)) + "))";
+        " (struct.get " + h + " 0 " + arr + ") " +
+        placeOf(t, arr, "(i32.wrap_i64 (local.get " + k + "))") + " " +
+        storeElem(elem, get(x, elem)) + "))";
     }
 
     // Puts in place of what the optional of `e`, which is `a!`, holds what
@@ -2805,11 +2959,11 @@ export function emit(program: Program, info: Info): string {
         return "(i64.extend_i32_u (struct.get " +
           heapType(typeOf(e.args[0])) + " 1" + args + "))";
       }
-      if (["%push", "%pop", "%shift"].includes(e.direct)) {
+      if (["%push", "%pop", "%shift", "%_front"].includes(e.direct)) {
         const code = "(call " +
           helper(typeOf(e.args[0]), e.direct.slice(1)) + args + at(e.pos) +
           ")";
-        return e.direct !== "%push" && ty.k === "unit"
+        return ["%pop", "%shift"].includes(e.direct) && ty.k === "unit"
           ? "(drop " + code + ")"
           : code;
       }
@@ -2992,7 +3146,7 @@ export function emit(program: Program, info: Info): string {
         (e.op === "+" || e.op === "-" || e.op === "*") &&
         (lt.k !== "sized" || (lt.bits === 64 && lt.signed))
       ) return checkedHere(e.op, l, r, at(e.pos));
-      return intBinary(e.op, lt, l, r, at(e.pos));
+      return intBinary(e.op, lt, l, r, at(e.pos), typeOf(e.r));
     }
 
     // `l op r` of two Int64s, for `op` one of `+`, `-` and `*`, checked
@@ -3146,7 +3300,9 @@ export function emit(program: Program, info: Info): string {
               } else {
                 code = [mutable(a), ""];
               }
-            } else if (i === 1 && e.direct === "%push") {
+            } else if (
+              i === 1 && (e.direct === "%push" || e.direct === "%_front")
+            ) {
               code = [owned(a), ""];
             } else {
               code = given(e.args, i, e.direct);
@@ -3368,7 +3524,7 @@ export function emit(program: Program, info: Info): string {
             e.elems.map((x) =>
               " " + storeElem((ty as Type & { k: "array" }).elem, owned(x))
             ).join("") + ") (i32.const " +
-            e.elems.length + ") (i32.const 0))";
+            e.elems.length + ")" + newEnd(ty) + ")";
         case "map":
           throw new Error("the checker replaces a map literal");
         case "index": {
@@ -3625,12 +3781,18 @@ export function emit(program: Program, info: Info): string {
         const h = heapType(t);
         const v = temp(t);
         const own = temp(t);
-        const n = t.k === "array" ? 2 : recordFields(t).length;
+        // Of an array all but the flag: what holds its elements, how many
+        // they are and, if it may be shifted, where they start.
+        const fields = t.k !== "array"
+          ? recordFields(t).map((_, i) => i)
+          : moves(t)
+          ? [0, 1, 3]
+          : [0, 1];
         let code = "(local.set " + v + " (call " + cowHelper(t, "unique") +
           " " + value(given) + ")) (local.set " + own + " " +
           mutable({ ...target, ty: given.ty } as Expr) +
           ")";
-        for (let i = 0; i < n; i++) {
+        for (const i of fields) {
           code += " (struct.set " + h + " " + i + " " +
             get(own, t) + " (struct.get " + h + " " + i +
             " " + get(v, t) + "))";
@@ -4269,7 +4431,8 @@ export function emit(program: Program, info: Info): string {
           "(type " + name + ".data (array (mut " + storeType(t.elem) + ")))",
         ]),
         "(type " + name + " (struct (field (mut (ref " + dataType(t) +
-          "))) (field (mut i32)) (field (mut i32))))",
+          "))) (field (mut i32)) (field (mut i32))" +
+          (moves(t) ? " (field (mut i32))" : "") + "))",
       );
     } else if (t.k === "fn") {
       const params = passed(t).map((p) => " (param " + valType(p) + ")").join(

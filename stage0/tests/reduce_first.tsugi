@@ -1,0 +1,21 @@
+// `reduce` with nothing to start from begins with the first element.
+struct Upto { .n:I64 }
+
+extend Upto: Sequence<I64> {
+  let .iterator():Iterator<I64> { (0 ..< .n).iterator() }
+}
+
+let total<S:Sequence<I64>>(s:S):I64? { s.reduce(+) }
+
+let main() {
+  let xs = [3, 1, 2]
+  say(xs.reduce { $0 * 10 + $1 }, ' ', xs.reduce(+), ' ', xs.reduce(max))
+  say([9].reduce(-), ' ', xs[..<0].reduce(+), ' ', xs.reduce(0, -))
+  say(Upto(5).reduce(+), ' ', Upto(0).reduce(+), ' ', (1 ... 5).reduce(*))
+  say(['a': 1, 'b': 2].reduce { a, b in a.value > b.value ? a : b })
+  say(total(xs), ' ', total(Upto(1)), ' ', Set(...xs).reduce(+))
+  say(['a', 'b', 'c'].reduce(++) ?? '', ' ', xs.lazy.map { $0 * 2 }.reduce(+))
+  if let longest = ['a', 'abc', 'ab'].reduce({ (a, b) in
+    a.count < b.count ? b : a
+  }) { say(longest) }
+}

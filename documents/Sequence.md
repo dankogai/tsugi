@@ -33,6 +33,7 @@ let main() {
 | `s.map(f)`           | `[U]`         | what `f` makes of each element, in order       |
 | `s.filter(keep)`     | `[Element]`   | the elements `keep` says `true` to, in order   |
 | `s.reduce(start, f)` | `A`           | `f(f(f(start, a), b), c)` for `a`, `b`, `c`    |
+| `s.reduce(f)`        | `Element?`    | `f(f(a, b), c)`, from the first element on, and `nil` if there is none |
 | `s.reduce(into: start, f)` | `A`     | `start` after `f` has changed it for each element |
 | `s.flatMap(f)`       | `[U]`         | the elements of every sequence `f` makes, or what is in every optional |
 | `s.prefix(n)`        | `[Element]`   | the first `n` elements, or all if fewer        |
@@ -65,6 +66,9 @@ let main() {
 - `map`, `filter` and `flatMap` always give an array, and `reduce`
   whatever `start` is, never a map or a set. Its `f` may be an
   [operator](Function.md#an-operator-as-a-function): `xs.reduce(0, +)`.
+- `reduce(f)`, with no `start`, begins with the first element, and so gives a
+  value of the elements' type, or `nil` for no elements: `xs.reduce(+)`, and
+  `xs.reduce { $0.count < $1.count ? $1 : $0 }` for the longest.
 - `reduce(into:)` is for what would be costly to make anew for each
   element, an array or a map: its `f` is given what has been made so far
   as a [`var` parameter](Function.md#var-parameters), changes it, and
@@ -402,6 +406,8 @@ let main() {
   the places they had, until the map next grows.
 - Every Collection has all that a sequence has, and `last`, `isEmpty` and
   `picked` of its own that neither walk nor make an array.
+- `c.indices` is its places, the range `0 ..< c.count`: `for i in xs.indices`
+  counts through them.
 - It can be searched for a place, as an array is: `c.indexOf(x)` and
   `c.lastIndexOf(x)` of `Equatable` elements, and `c.findIndex(f)`,
   `c.findLast(f)` and `c.findLastIndex(f)` of any, each `nil` if there is none.

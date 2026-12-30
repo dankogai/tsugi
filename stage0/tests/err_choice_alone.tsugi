@@ -1,0 +1,3 @@
+union U { .a(I64, I64), .c }
+
+let main() { match U.c { .a(x) => say('a'), .c => say('c') } }

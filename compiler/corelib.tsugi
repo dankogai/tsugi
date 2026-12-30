@@ -5996,6 +5996,10 @@ trait Collection<Element>: Sequence<Element> {
 extend Collection {
   get .last:Element? { .at(-1) }
   get .isEmpty:Bool { .count == 0 }
+
+  // The place of each element: `0 ..< xs.count`.
+  get .indices:Range<I64> { 0 ..< .count }
+
   let .picked(using:Random = Random()):Element? {
     if .count == 0 { return nil }
     .at(randomUpTo(U64::fromI64(.count - 1), using).i64)
@@ -6184,6 +6188,20 @@ extend Sequence {
       }
     }
     acc
+  }
+
+  // `xs.reduce(f)`: the elements combined from the first on, for `[a, b, c]`
+  // `f(f(a, b), c)`, or nil if there are none.
+  let ._reduceFirst(f:(Element, Element):Element):Element? {
+    let it = .iterator()
+    var acc = it.next() ?? return nil
+    while true {
+      match it.next() {
+        .some(x) => { acc = f(acc, x) }
+        nil => break,
+      }
+    }
+    .some(acc)
   }
 
   // The same, where `f` changes what it is given in place of giving a
@@ -6624,6 +6642,13 @@ extend Array<T> {
     acc
   }
 
+  let ._reduceFirst(f:(T, T):T):T? {
+    if .count == 0 { return nil }
+    var acc = self[0]
+    for i in 1 ..< .count { acc = f(acc, self[i]) }
+    .some(acc)
+  }
+
   let .reduceInto<A>(start:A, f:(var A, T):()):A {
     var acc = start
     for x in self { f(var acc, x) }
@@ -6772,7 +6797,11 @@ extend Array<T> {
 
   // Puts `items` before the first element, in their order.
   var .unshift(items:T...) {
-    spliceValues(var self, 0, 0, items)
+    var i = items.count
+    while i > 0 {
+      i -= 1
+      ._front(items[i])
+    }
   }
 
   // `find(f)`: the first element for which `f` is true, or nil if there is

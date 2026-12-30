@@ -1228,7 +1228,12 @@ extend Parser {
       .stray()
       ast.fail(
         .tok().pos,
-        'expected ' ++ what ++ ', found ' ++ .describe(.tok()),
+        'expected ' ++ what ++ ', found ' ++ .describe(.tok()) ++
+          if kind == .upper && .tok().kind == .lower {
+            ': such a name begins with a capital'
+          } else {
+            ''
+          },
       )
     }
     .next()

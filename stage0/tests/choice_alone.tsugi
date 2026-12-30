@@ -1,0 +1,30 @@
+// A choice alone, whatever is in it.
+union U { .a(I64), .b(x:I64, y:I64), .c }
+
+let check(n:I64):Result<(), Bytes> { if n > 0 { .ok(()) } else { .err('low') } }
+
+let main() {
+  for n in [0, 1] {
+    match check(n) {
+      .ok => say('ok')
+      .err(why) => say(why)
+    }
+    if let .ok = check(n) { say('yes') }
+  }
+  for u in [U.a(1), .b(1, 2), .c] {
+    say(match u { .a => 1, .b => 2, .c => 3 })
+    match u {
+      .a | .b => say('a or b')
+      _ => say('c')
+    }
+  }
+  let n:I64? = 3
+  match n {
+    .some => say('some')
+    nil => say('nil')
+  }
+  match (check(1), n) {
+    (.ok, .some(x)) => say(x)
+    _ => say('other')
+  }
+}

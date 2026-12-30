@@ -248,6 +248,8 @@ export type Info = {
   local: Map<string, string>;
   // The constructors of each type, by the type's head: their full names.
   makers: Map<string, string[]>;
+  // The types of the arrays that `shift` is called on: see `emit`.
+  shifted: Type[];
 };
 
 export function implKey(trait: string, head: string): string {
@@ -380,6 +382,7 @@ const CHANGING = ["push", "pop", "shift"];
 
 // Operators on the bits of an Int64.
 const BITWISE = ["&", "|", "~", "<<", ">>", "&<<", "&>>"];
+const SHIFTS = ["<<", ">>", "&<<", "&>>"];
 const RANGE = "core.Range";
 // What an `enum` has from the start, and no extension gives it.
 const OF_ENUMS = ["equals", "less", "hashValue", "toText"];
@@ -2670,6 +2673,7 @@ export function check(program: Program): Info {
     conforms: new Map(),
     local: new Map(),
     makers: new Map(),
+    shifted: [],
   };
   // The functions of a JavaScript module are the host's to call, which a
   // program built for a JavaScript engine has one that can.
@@ -6435,6 +6439,24 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       bitNumeral(e.l) && bitNumeral(e.r);
   }
 
+  // Whether `e` is made of numbers written out, one of them shifted by what is
+  // not: `1 << n`, `~(1 << n)`, `(1 << n) - 1`. It is of the integer type that
+  // is wanted, as a number is.
+  function shifted(e: Expr): boolean {
+    if (e.k === "unary") return e.op === "~" && shifted(e.e);
+    if (e.k !== "binary") return false;
+    if (SHIFTS.includes(e.op)) return bitNumeral(e.l) && !bitNumeral(e.r);
+    return (BITWISE.includes(e.op) || ["+", "-", "*"].includes(e.op)) &&
+      (shifted(e.l) ? shifted(e.r) || bitNumeral(e.r) : bitNumeral(e.l) &&
+        shifted(e.r));
+  }
+
+  // The type of `e`, an operand, of which `want` is told if it is `shifted`.
+  function aimed(e: Expr, want: Type | undefined): Type {
+    const to = want !== undefined && shifted(e) ? opened(want) : undefined;
+    return opened(expr(e, to?.k === "sized" ? to : undefined));
+  }
+
   // Whether `op`, an operator of bits, is that of the type parameter `t`: if
   // it is a `BinaryInteger`. Fails for another `Integer`.
   function ofBits(t: Type & { k: "param" }, op: string, pos: Pos): boolean {
@@ -8587,7 +8609,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ) || "; give it a trait that does"),
       );
     }
-    if (t.k === "array" && BUILTIN_METHODS.includes(m)) return "%" + m;
+    if (t.k === "array" && ofArrays(m)) return "%" + m;
     const head = typeHead(t);
     const full = fnOf(info, head, m);
     const f = full === undefined ? undefined : info.fns.get(full);
@@ -8688,7 +8710,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // Whether the function `m` of a value of type `t` changes the value.
   function changesOn(t: Type, m: string): boolean {
-    if (t.k === "array" && CHANGING.includes(m)) return true;
+    if (t.k === "array" && (CHANGING.includes(m) || ofArrays(m, true))) {
+      return true;
+    }
     if (t.k === "param") {
       const i = sig.tparams.indexOf(t.name);
       for (const trait of i >= 0 ? sig.bounds[i] : []) {
@@ -8698,6 +8722,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return false;
     }
     return onValue(t, m)?.changes === true;
+  }
+
+  // Whether `m` is built into arrays: `_front`, which puts one before the
+  // first, is so for core alone.
+  function ofArrays(m: string, hidden = false): boolean {
+    return !hidden && BUILTIN_METHODS.includes(m) ||
+      m === "_front" && mod.name === "core";
   }
 
   // How many arguments the function `m` of a value of type `t` takes after
@@ -8712,9 +8743,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return -1;
     }
     if (
-      t.k === "array" && BUILTIN_METHODS.includes(m)
+      t.k === "array" && ofArrays(m)
     ) {
-      return m === "sliced" ? 2 : m === "push" ? 1 : 0;
+      return m === "sliced" ? 2 : m === "push" || m === "_front" ? 1 : 0;
     }
     const f = onValue(t, m);
     return f?.self ? f.params.length - 1 : -1;
@@ -9485,7 +9516,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return i >= 0 &&
         sig.bounds[i].some((b) => info.fns.has(b + "::" + m));
     }
-    if (of.k === "array" && BUILTIN_METHODS.includes(m)) return true;
+    if (of.k === "array" && ofArrays(m)) return true;
     const head = typeHead(of);
     if (head === undefined) return true;
     return fnOf(info, head, m) !== undefined ||
@@ -10198,6 +10229,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               // `_mappedBy`; `s.mapped(v)` gives each element the value `v`.
               callee.name = "_mappedBy";
             }
+            if (
+              callee.name === "reduce" && e.args.length === 1 &&
+              onValue(t, "reduce")?.params.length === 3 &&
+              onValue(t, "_reduceFirst") !== undefined &&
+              !literal(e.args[0])
+            ) {
+              // `xs.reduce { f }`, with nothing to start from, begins with
+              // the first element: core.tsugi's `_reduceFirst`.
+              spelled = "reduce";
+              callee.name = "_reduceFirst";
+            }
             if (callee.name === "joined" && t.k !== "param") {
               const of = traitArgsOf(SEQUENCES, t);
               if (of !== undefined && isNamed(opened(of[0]), GRAPHEME)) {
@@ -10268,7 +10310,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (name !== undefined && name.startsWith("%")) {
           // Built into Bytes and arrays; `method` has checked which.
           const short = name.slice(1);
-          const n = short === "sliced" ? 2 : short === "push" ? 1 : 0;
+          const n = short === "sliced"
+            ? 2
+            : short === "push" || short === "_front"
+            ? 1
+            : 0;
           if (e.args.length !== n + 1) {
             fail(
               e.pos,
@@ -10311,7 +10357,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             false,
             anew(info, name),
           );
-          if (short !== "push") return t.elem;
+          if (short === "shift") info.shifted.push(t);
+          if (n === 0) return t.elem;
           expect(e.args[1], t.elem, "argument 1 of `push`");
           return UNIT;
         }
@@ -10484,6 +10531,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               false,
               anew(info, name),
             );
+          }
+          if (name === "Array::unshift") {
+            info.shifted.push({ k: "array", elem: targs[0] });
           }
           e.direct = name;
           e.targs = targs;
@@ -11816,7 +11866,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // A `.name` may be a field, if nothing beside it says otherwise.
           const alone = !bitNumeral(e.l) &&
             (!literal(e.l) || shift || literal(e.r));
-          const lt = alone ? opened(expr(e.l)) : undefined;
+          const lt = alone ? aimed(e.l, hint) : undefined;
           if (lt?.k === "vec") {
             // Of a vector of integers, `v << n` is `v.shiftLeft(n)`: each
             // lane shifted as its number is, by `n` of the lanes' type.
@@ -11840,7 +11890,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const rt = shift || isBig(lt) || literalBeside(e.r, e.l) ||
               bitNumeral(e.r)
             ? undefined
-            : opened(expr(e.r));
+            : aimed(e.r, lt ?? hint);
           // And of a Bool, the integer of one bit, with a 0 or a 1
           // written beside it the bit that it is. It has no shifts.
           const bit = !shift && (lt?.k === "bool" || rt?.k === "bool");
@@ -11892,13 +11942,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const wanted = hint !== undefined && opened(hint).k === "sized"
             ? hint
             : undefined;
-          const left = literal(e.l) && !literalBeside(e.r, e.l) &&
-                !bitNumeral(e.r) || bitNumeral(e.l) && !bitNumeral(e.r)
-            ? opened(expr(e.r, wanted))
-            : opened(expr(e.l, wanted));
+          const beside = literal(e.l) && !literalBeside(e.r, e.l) &&
+              !bitNumeral(e.r) || bitNumeral(e.l) && !bitNumeral(e.r);
+          let left = opened(expr(beside ? e.r : e.l, wanted));
+          // Any integer is shifted by an Int64, as by one of its own type:
+          // `1 << n` is then of the type it is to be of.
+          const counted = SHIFTS.includes(e.op);
+          if (counted && beside && wanted !== undefined && left.k === "int") {
+            left = opened(wanted);
+          }
           if (left.k === "sized") {
             expect(e.l, left, what);
-            expect(e.r, left, what);
+            if (!counted || opened(expr(e.r, left)).k !== "int") {
+              expect(e.r, left, what);
+            }
             return left;
           }
           if (left.k === "vec") {
@@ -11952,7 +12009,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // If neither side says its type, as in `.re * .re`, the left one
           // is worked out first, as it would be for numbers.
           let lt = !literal(e.l)
-            ? opened(expr(e.l))
+            ? aimed(e.l, hint)
             : literal(e.r) && !numeral(e.l)
             ? opened(expr(e.l, numberHint(hint)))
             : undefined;
@@ -11966,7 +12023,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(e.pos, "`" + e.op + "` is not defined for " + showType(lt));
           }
           let rt: Type | undefined = undefined;
-          if (!literalBeside(e.r, e.l)) rt = opened(expr(e.r));
+          if (!literalBeside(e.r, e.l)) rt = aimed(e.r, lt ?? hint);
           if (
             lt?.k === "meta" && rt?.k === "meta" &&
             hint !== undefined && isBig(opened(hint)) &&
@@ -12401,9 +12458,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (t.k === "meta") {
             fail(e.iter.pos, "cannot infer the type of what `for` loops over");
           }
-          // A stride of Int64 is counted through too, as an array is.
-          const stride = t.k === "adt" && t.name === "core.Stride" &&
+          // A stride of Int64 is counted through too, as an array is, and so
+          // is a range of them that is not written here, by 1.
+          const range = t.k === "adt" && t.name === "core.Range" &&
             opened(t.args[0]).k === "int";
+          const stride = range || t.k === "adt" && t.name === "core.Stride" &&
+              opened(t.args[0]).k === "int";
           const set = t.k === "adt" && t.name === "core.Set";
           if (isMap(t) || set) {
             // A map is walked through its entries by number, past those
@@ -12664,14 +12724,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               k: "let",
               pos,
               name: "%d",
-              init: of("step"),
+              init: range ? one : of("step"),
               mut: false,
             });
             stmts.push({
               k: "let",
               pos,
               name: "%v",
-              init: of("_first"),
+              init: of(range ? "lowerBound" : "_first"),
               mut: true,
             });
             item = name("%v");
@@ -13428,8 +13488,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               : "`" + shown + "` cannot match " + showType(ty),
           );
         }
-        if (c.names !== undefined && p.args.length === 0) {
-          p.args = c.names.map(() => ({ k: "wild", pos: p.pos }));
+        if (p.args.length === 0) {
+          // Its name alone looks at none of its fields.
+          p.args = c.fields.map(() => ({ k: "wild", pos: p.pos }));
         } else if (c.names === undefined && p.labels !== undefined) {
           fail(p.pos, "the fields of `" + shown + "` have no names");
         }

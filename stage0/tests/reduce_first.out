@@ -1,0 +1,7 @@
+some(312) some(6) some(3)
+some(9) nil -6
+some(10) nil some(120)
+some(('b', 2))
+some(6) some(0) some(6)
+abc some(12)
+abc

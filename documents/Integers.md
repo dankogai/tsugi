@@ -50,7 +50,8 @@ let main() {
   `>>` keeps the sign: `-1024 >> 3` is `-128`. A shift of 64 or more
   leaves 0, or -1 for a negative number shifted right, and a negative
   amount shifts the other way: Swift's smart shifts. `&<<` and `&>>`
-  shift by the amount modulo 64.
+  shift by the amount modulo 64. An integer of another type is shifted by an
+  `Int64` too, and stays of its type.
 - The smallest integer is written `-9223372036854775808`, though
   `9223372036854775808` alone is too large. It is `I64::min` too.
 
@@ -83,7 +84,9 @@ let main() {
   is `(x & 1) == 0`.
 - `>>` fills with the sign bit. There is no shift that fills with zeros.
 - A number written out is of the type of what is beside it, on either side:
-  `1 | u` and `u | 1 << 3` of a `U8` are a `U8`.
+  `1 | u` and `u | 1 << 3` of a `U8` are a `U8`. So is `u | 1 << n`, though
+  `n` is an `Int64`: `flags |= 1 << n` sets a bit of a `U32`, and
+  `flags &= ~(1 << n)` clears it.
 - `1 << 64` is 0 and `1 << -1` is `1 >> 1`, 0; `1 &<< 65` is 2.
 
 ### One by one

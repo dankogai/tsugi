@@ -74,8 +74,12 @@ trap/main.tsugi line 155: slice out of range
 trap/main.tsugi line 156: slice out of range
 trap/main.tsugi line 157: slice out of range
 trap/main.tsugi line 158: a chunk has at least one element
-trap/main.tsugi line 168: the number does not fit in UInt8
-trap/main.tsugi line 168: the number does not fit in UInt64
-trap/main.tsugi line 168: the number does not fit in Bool
-trap/main.tsugi line 168: the number does not fit in Int8
+trap/main.tsugi line 180: the number does not fit in UInt8
+trap/main.tsugi line 180: the number does not fit in UInt64
+trap/main.tsugi line 180: the number does not fit in Bool
+trap/main.tsugi line 180: the number does not fit in Int8
 trap/main.tsugi line 165: index out of range
+3
+trap/main.tsugi line 170: shift from an empty array
+2
+trap/main.tsugi line 176: index out of range

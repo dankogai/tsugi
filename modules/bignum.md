@@ -190,7 +190,7 @@ say("1: ", BigFloat(text: "0.1") * 3, " ", 0.1 * 3.0)
   `BigFloat::precision` bits.
 - `x.toText(radix: 16)` is `x.hex` without its `+`, its `0x` and the `+` of its
   exponent, which `sign: true`, `prefix: true` and `expsign: true` put there, as
-  [those of a `Float64`](../documents/FloatingPoint.md#choosing-the-form-xtext)
+  [those of a `Float64`](../documents/FloatingPoint.md#choosing-the-form-xtotext)
   do. `sign: true` alone writes `+0.1`.
 - `x.toText(decimals: 30)` has 30 digits after the point, as [that of a
   `Float64`](../documents/FloatingPoint.md#so-many-decimals-xtotextdecimals-n)

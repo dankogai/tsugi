@@ -1,0 +1,1 @@
+err_reduce_other.tsugi:1:29: error: function body must be Int64, found Text

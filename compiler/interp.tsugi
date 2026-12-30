@@ -614,6 +614,9 @@ let yes = Value.bool(true)
 let no = Value.bool(false)
 let nothing = Value.unit
 
+// What is built into arrays that changes them.
+let changers = ['%push', '%pop', '%shift', '%_front']
+
 let intValue(n:I64):Value {
   if n >= -256 && n < 1024 { smallInts[n + 256] } else { .int(n) }
 }
@@ -1329,6 +1332,22 @@ export extend Machine {
     w^.own = true
   }
 
+  // An element is about to be put before the first of the array at the place
+  // `p`, and each comes to be one place later.
+  var .putFirst(p:Place) {
+    let way = .resolved(p)
+    for w in .working {
+      let ways = w^.ways
+      if !sameVariable(w^.root, p.root) || ways.count == way.count ||
+        !leads(way, ways) {
+        continue
+      }
+      if let .element(n) = ways[way.count] {
+        w^.ways[way.count] = .element(n + 1)
+      }
+    }
+  }
+
   // An element is about to be taken off the array at the place `p`, the last
   // or the `first`, and those after the first come to be one place nearer.
   var .takenOff(p:Place, first:Bool, count:I64) {
@@ -1729,7 +1748,7 @@ export extend Machine {
         }
         let r = .quick(right, f) ?? return nil
         .here = e
-        .operate(left, f, op, l, r)
+        .operate(left, right, f, op, l, r)
       }
       .indexExpr(inner, i) => {
         let whole = .quick(inner, f) ?? return nil
@@ -1889,7 +1908,7 @@ export extend Machine {
     if f.given(parts[i]) { return !ast.stillFrom(parts, i + 1) }
     let fns = .info.fns
     let changing = { (d:Bytes):Bool in
-      if d == '%push' || d == '%pop' || d == '%shift' { return true }
+      if ast.has(changers, d) { return true }
       if let sig = fns[d] { sig.changes } else { false }
     }
     !ast.quietFrom(parts, i + 1, changing)
@@ -1924,7 +1943,7 @@ export extend Machine {
             var next = 0
             let p = .placeOf(args[0], f, given, var next)
             let rest = given.sliced(next, given.count)
-            if d == '%push' {
+            if d == '%push' || d == '%_front' {
               owned(args[1], rest[0])
             } else {
               .lendAll(lending(f, args, 1, rest))
@@ -2539,7 +2558,7 @@ export extend Machine {
     let r = .vals.pop()
     let l = .vals.pop()
     if .disturbed([left, right], 0, f) { lend(l, -1) }
-    if let v = .operate(left, f, op, l, r) {
+    if let v = .operate(left, right, f, op, l, r) {
       .give(v)
       return
     }
@@ -2563,6 +2582,7 @@ export extend Machine {
   // type's own extension makes.
   let .operate(
     left:ast.Expr,
+    right:ast.Expr,
     f:Frame,
     op:Bytes,
     l:Value,
@@ -2576,7 +2596,12 @@ export extend Machine {
         if op.count == 3 && op[2] == Byte(61) && op[1] == Byte(61) {
           return .some(boolValue((a == intOf(r)) == (op == '===')))
         }
-        return .some(intBinary(op, .typeOf(left, f), a, intOf(r)))
+        let b = intOf(r)
+        let t = .typeOf(left, f)
+        if b < 0 && isShift(op) {
+          return .some(intShift(op, t, a, b, .typeOf(right, f)))
+        }
+        return .some(intBinary(op, t, a, b))
       }
       _ => {}
     }
@@ -2787,7 +2812,7 @@ export extend Machine {
   // `push` and `pop` of an array, and a function declared `var .name`.
   var .changes(e:ast.Expr, d:Bytes):Bool {
     if d.startsWith('%') { 
-      return d == '%push' || d == '%pop' || d == '%shift'
+      return ast.has(changers, d)
     }
     if d == 'array' { return false }
     .calleeOf(e, d).sig.changes
@@ -2804,12 +2829,16 @@ export extend Machine {
     targs:[ast.Type],
   ) {
     let mine = .uniqueAt(p)
+    if .working.count > 0 && d == '%_front' { .putFirst(p) }
     if .working.count > 0 && (d == '%pop' || d == '%shift') {
       let n = listIn(mine)^.xs.count
       if n > 0 { .takenOff(p, d == '%shift', n) }
     }
     if d == '%push' {
       listIn(mine)^.xs.push(given[0])
+      .give(nothing)
+    } else if d == '%_front' {
+      listIn(mine)^.xs.unshift(given[0])
       .give(nothing)
     } else if d == '%pop' {
       let l = listIn(mine)
@@ -3322,6 +3351,22 @@ let logical(op:Bytes):Bool {
   if op.count != 2 { return false }
   let c = op[0]
   (c == Byte(38) || c == Byte(124)) && op[1] == c
+}
+
+let isShift(op:Bytes):Bool { op == '<<' || op == '>>' }
+
+// A shift of an integer of type `t` by `b`, which is below zero, or is above
+// all an Int64 can be if `by`, its type, is unsigned. An unsigned one is
+// shifted the other way by what is signed.
+let intShift(op:Bytes, t:ast.Type, a:I64, b:I64, by:ast.Type):Value {
+  let signed = { (t:ast.Type):Bool in
+    match t {
+      .sizedTy(_, sign) => sign,
+      _ => true,
+    }
+  }
+  if signed(t) || !signed(by) { return intBinary(op, t, a, b) }
+  intBinary(if op == '<<' { '>>' } else { '<<' }, t, a, 0 &- b)
 }
 
 // Arithmetic and comparison of two integers of type `t`. The operator is

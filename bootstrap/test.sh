@@ -599,6 +599,12 @@ if [ "$got" != "$want" ]; then
 fi
 echo "ok   Sys::version and the environment: $got"
 
+# A small function calls itself a million times under wasmtime.
+echo 'let deep(n:I64):I64 { n == 0 ? 0 : 1 + deep(n - 1) }
+say(deep(1000000))' >million.tsugi
+says "0 1000000" "$root/bin/tsugi" run million.tsugi
+echo "ok   a million nested calls"
+
 # Calls that nest deeper than the stack: what stops them says no more than
 # that, and tsugi what it comes to, with the same status in either host.
 echo 'let deep(n:I64):I64 { 1 + deep(n + 1) }

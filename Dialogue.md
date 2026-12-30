@@ -3261,3 +3261,12 @@ itself now, and `lines.next()!` says in one sign that there has to be one.
 
 "Release 0.7.12", said Dan. A pattern looks into what may be missing, a number
 takes its type from either side, and any integer gives up its bits.
+
+A hundred and fifty more small programs gave no wrong answer either, and what
+was left was a list of six: a `U32` that would not be shifted by an `Int64`, a queue
+that moved all of itself for each that left it, calls that nested ten thousand
+deep and no deeper, `.ok(_)` where there was nothing to look at, a `reduce` that
+had to be told where to begin, and a message that called `struct 点` a mistake
+and did not say which. "Fix all six", said Dan. An array that is shifted keeps
+where it begins now, and is a quicker queue than the linked list that was made
+for the front.

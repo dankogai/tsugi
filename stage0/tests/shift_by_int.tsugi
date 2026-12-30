@@ -1,0 +1,43 @@
+// Any integer is shifted by an Int64, and stays of its type.
+let shifts(n:I64) {
+  let a:U8 = 200
+  let b:I8 = -100
+  let c:U16 = 50000
+  let d:U32 = 4000000000
+  let e:U64 = 18000000000000000000
+  let i:I32 = -2000000000
+  say(n, ': ', a << n, ' ', b << n, ' ', c << n, ' ', d << n, ' ', i << n)
+  say('  ', a >> n, ' ', b >> n, ' ', c >> n, ' ', d >> n, ' ', i >> n)
+  say('  ', a &<< n, ' ', b &<< n, ' ', c &>> n, ' ', d &>> n, ' ', i &>> n)
+  say('  ', e << n, ' ', e >> n, ' ', e &<< n, ' ', e &>> n)
+  // As a function of any T:BinaryInteger has it.
+  if (a << n) != a.shiftLeft(n) || (b >> n) != b.shiftRight(n) { say('8') }
+  if (d << n) != d.shiftLeft(n) || (i >> n) != i.shiftRight(n) { say('32') }
+  if (e << n) != e.shiftLeft(n) || (e >> n) != e.shiftRight(n) { say('64') }
+}
+
+// By a count of its own type, which is never below zero in an unsigned one.
+let own(x:U64, n:U64):U64 { (x << n) ~ (x >> n) }
+
+let main() {
+  for n in [0, 1, 7, 33, 64, -1, -7, -64, I64::max, I64::min] { shifts(n) }
+  say(own(5, 1), ' ', own(5, 18446744073709551615))
+  // What is written out takes the type that is wanted, shifted or not.
+  let n = 5
+  let m = 3
+  let one:U32 = 1 << n
+  var flags:U32 = 1
+  flags |= 1 << n
+  flags |= 1 << m | 1 << (m + 1)
+  say(one, ' ', U32.name, ' ', flags, ' ', flags & ~(1 << n))
+  flags &= ~(1 << m)
+  flags <<= n
+  flags >>= n - 1
+  say(flags, ' ', flags & ((1 << n) - 1), ' ', (flags >> m) & 1 == 0)
+  let mask:U64 = (1 << n) - 1
+  let bytes:[U8] = [1 << n, 1 + (1 << m) * 2]
+  say(mask, ' ', bytes, ' ', flags == 1 << n)
+  // With none wanted it is of the type of the count.
+  let k:U8 = 3
+  say(1 << n, ' ', 1 << k, ' ', k << k)
+}

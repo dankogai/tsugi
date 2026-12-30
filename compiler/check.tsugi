@@ -243,7 +243,12 @@ export struct Info {
   .makers:[Bytes:[Bytes]] = [:],
   // It is of what a World evaluates.
   .evaluated:Bool = false,
+  // The types of the arrays that `shift` is called on: see `emit`.
+  .shifted:Shifted^ = Shifted()^,
 }
+
+// One for all copies of an `Info`, of which each function checked has its own.
+export struct Shifted { .all:[ast.Type] = [] }
 
 export let implKey(forTrait:Bytes, head:Bytes):Bytes {
   forTrait ++ ' for ' ++ head
@@ -469,6 +474,8 @@ let isEnum(info:Info, head:Bytes):Bool {
 
 // Operators on the bits of an Int64.
 let bitwise = ['&', '|', '~', '<<', '>>', '&<<', '&>>']
+
+let shifts = ['<<', '>>', '&<<', '&>>']
 let rangeName = 'core.Range'
 // The functions of core.tsugi that write values out, each of which takes
 // one value or several.
@@ -4171,7 +4178,7 @@ let builtIn(t:ast.Type, name:Bytes):FnSig? {
       if name == 'sliced' {
         return .some(built([t, .intTy, .intTy], t, false, false))
       }
-      if name == 'push' {
+      if name == 'push' || name == '_front' {
         return .some(built([t, elem], .unitTy, false, true))
       }
       if name == 'pop' || name == 'shift' {
@@ -5578,6 +5585,25 @@ let bitNumeral(e:ast.Expr):Bool {
     .binaryExpr(op, l, r) => {
       (ast.has(bitwise, op) || ast.has(['+', '-', '*', '/'], op)) &&
         bitNumeral(l) && bitNumeral(r)
+    }
+    _ => false,
+  }
+}
+
+// Whether `e` is made of numbers written out, one of them shifted by what is
+// not: `1 << n`, `~(1 << n)`, `(1 << n) - 1`. It is of the integer type that
+// is wanted, as a number is.
+let shifted(e:ast.Expr):Bool {
+  match e.node {
+    .unaryExpr(op, operand) => op == '~' && shifted(operand),
+    .binaryExpr(op, l, r) => {
+      if ast.has(shifts, op) { return bitNumeral(l) && !bitNumeral(r) }
+      if !ast.has(bitwise, op) && !ast.has(['+', '-', '*'], op) {
+        return false
+      }
+      if shifted(l) { shifted(r) || bitNumeral(r) } else {
+        bitNumeral(l) && shifted(r)
+      }
     }
     _ => false,
   }
@@ -8536,6 +8562,15 @@ extend Checker {
   // An expression checked with nothing known of what is wanted of it.
   var .infer(var e:ast.Expr):ast.Type { .expr(var e, nil, false) }
 
+  // The type of `e`, an operand, of which `want` is told if it is `shifted`.
+  var .aimed(var e:ast.Expr, want:ast.Type?):ast.Type {
+    var to:ast.Type? = nil
+    if let t = want, shifted(e) {
+      if ast.kind(ast.opened(t)) == 'sized' { to = .some(ast.opened(t)) }
+    }
+    ast.opened(.expr(var e, to, false))
+  }
+
   // The type of a parameter that is given `e` where its closure is written:
   // that of `e` if it has one of its own, and otherwise an open one that
   // leans to what `e` is where nothing else is wanted of it.
@@ -9668,7 +9703,7 @@ extend Checker {
       }
       _ => {}
     }
-    if k == 'array' && ast.has(builtinMethods, m) { return '%' ++ m }
+    if k == 'array' && .ofArrays(m) { return '%' ++ m }
     let head = ast.typeHead(t)
     var found:FnSig? = nil
     var full = ''
@@ -9814,10 +9849,18 @@ extend Checker {
     false
   }
 
+  // Whether `m` is built into arrays: `_front`, which puts one before the
+  // first, is so for core alone.
+  let .ofArrays(m:Bytes):Bool { ast.has(builtinMethods, m) || .fronted(m) }
+
+  let .fronted(m:Bytes):Bool { m == '_front' && .mod.name == 'core' }
+
   // Whether the function `m` of a value of type `t` changes the value.
   let .changesOn(t:ast.Type, m:Bytes):Bool {
     match t {
-      .arrayTy => { if ast.has(changingMethods, m) { return true } }
+      .arrayTy => {
+        if ast.has(changingMethods, m) || .fronted(m) { return true }
+      }
       .paramTy(name) => {
         for b in .boundsFor(name) {
           if let f = .info.fns[b ++ '::' ++ m] {
@@ -9845,7 +9888,7 @@ extend Checker {
       _ => {}
     }
     let k = ast.kind(t)
-    if k == 'array' && ast.has(builtinMethods, m) { return builtinArity(m) }
+    if k == 'array' && .ofArrays(m) { return builtinArity(m) }
     if let h = ast.typeHead(t) {
       if let f = .onValue(.named(h, m)) { return f.params.count - 1 }
     }
@@ -10811,7 +10854,7 @@ extend Checker {
       _ => {}
     }
     let k = ast.kind(of)
-    if k == 'array' && ast.has(builtinMethods, m) { return true }
+    if k == 'array' && .ofArrays(m) { return true }
     if let h = ast.typeHead(of) {
       return present(fnOf(.info, h, m)) || present(inherited(.info, h, m)) ||
         fields.some({ $0.name == m })
@@ -12946,6 +12989,16 @@ extend Checker {
               var one = given[0]
               if .givesFunction(var one) { m = '_mappedBy' }
             }
+            if let f = .function(t, 'reduce'), m == 'reduce' &&
+              given.count == 1 && f.params.count == 3 &&
+              .isFunction(t, '_reduceFirst') {
+              // `xs.reduce { f }`, with nothing to start from, begins with
+              // the first element: core.tsugi's `_reduceFirst`.
+              if !literal(given[0]) {
+                spelled = 'reduce'
+                m = '_reduceFirst'
+              }
+            }
             if m == 'joined' && ast.kind(t) != 'param' {
               if let of = .traitArgsOf('core.Sequence', t) {
                 if isNamed(ast.opened(of[0]), graphemeName) {
@@ -13049,7 +13102,8 @@ extend Checker {
         false,
         anew(.info, called),
       )
-      if short != 'push' { return elem }
+      if short == 'shift' { .info.shifted^.all.push(t) }
+      if n == 0 { return elem }
       .expect(var args[1], elem, 'argument 1 of `push`')
       return .unitTy
     }
@@ -13227,6 +13281,9 @@ extend Checker {
           'which `' ++ shown ++ '` changes'
         }
         .changed(given[0], how, false, anew(.info, called))
+      }
+      if called == 'Array::unshift' {
+        .info.shifted^.all.push(.arrayTy(targs[0]))
       }
       .direct(var e, callee, given, called, targs, reads)
       let ret = ast.subst(f.ret, env)
@@ -15664,9 +15721,11 @@ extend Checker {
       var onBig = false
       var onBit = false
       var bounded = false
+      var mine:ast.Type? = nil
       // A `.name` may be a field, if nothing beside it says otherwise.
       if !bitNumeral(l) && (!literal(l) || shift || literal(r)) {
-        let t = ast.opened(.infer(var l))
+        let t = .aimed(var l, hint)
+        mine = .some(t)
         onBig = isBig(t)
         // And of a type parameter that has bits, a `T:BinaryInteger`.
         bounded = .ofBits(t, op, e.pos)
@@ -15692,7 +15751,7 @@ extend Checker {
         }
       }
       if !onBig && !shift && !literalBeside(r, l) && !bitNumeral(r) {
-        let t = ast.opened(.infer(var r))
+        let t = .aimed(var r, present(mine) ? mine : hint)
         onBig = isBig(t)
         onBit = onBit || isBit(t)
       }
@@ -15743,14 +15802,24 @@ extend Checker {
         if ast.kind(ast.opened(want)) == 'sized' { wanted = hint }
       }
       let beside = literal(l) && !literalBeside(r, l) || bitNumeral(l)
-      let left = if beside && !bitNumeral(r) {
+      let its = beside && !bitNumeral(r)
+      var left = if its {
         ast.opened(.expr(var r, wanted, false))
       } else {
         ast.opened(.expr(var l, wanted, false))
       }
+      // Any integer is shifted by an Int64, as by one of its own type:
+      // `1 << n` is then of the type it is to be of.
+      let counted = ast.has(shifts, op)
+      if let want = wanted, counted && its && ast.kind(left) == 'int' {
+        left = ast.opened(want)
+      }
       if ast.kind(left) == 'sized' {
         .expect(var l, left, what)
-        .expect(var r, left, what)
+        let by = if counted { ast.opened(.expr(var r, left, false)) } else {
+          left
+        }
+        if ast.kind(by) != 'int' { .expect(var r, left, what) }
         return left
       }
       let shape = ast.vecShape(left)
@@ -15798,7 +15867,7 @@ extend Checker {
       // worked out first, as it would be for numbers.
       var lt:ast.Type? = nil
       if !literal(l) {
-        lt = .some(ast.opened(.expr(var l, nil, false)))
+        lt = .some(.aimed(var l, hint))
       } else if literal(r) && !numeral(l) {
         lt = .some(ast.opened(.expr(var l, numberHint(hint), false)))
       }
@@ -15820,7 +15889,7 @@ extend Checker {
       }
       var rt:ast.Type? = nil
       if !literalBeside(r, l) {
-        rt = .some(ast.opened(.expr(var r, nil, false)))
+        rt = .some(.aimed(var r, present(lt) ? lt : hint))
       }
       if let a = lt {
         if let b = rt {
@@ -16543,12 +16612,15 @@ extend Checker {
       if k == 'meta' {
         ast.fail(iter.pos, 'cannot infer the type of what `for` loops over')
       }
-      // A stride of Int64 is counted through too, as an array is.
-      let stride = match t {
-        .adtTy(name, args, _) =>
-          name == 'core.Stride' && ast.kind(ast.opened(args[0])) == 'int',
+      // A stride of Int64 is counted through too, as an array is, and so is a
+      // range of them that is not written here, by 1.
+      let ofInts = match t {
+        .adtTy(_, args, _) =>
+          args.count == 1 && ast.kind(ast.opened(args[0])) == 'int',
         _ => false,
       }
+      let range = ofInts && isNamed(t, 'core.Range')
+      let stride = range || ofInts && isNamed(t, 'core.Stride')
       let set = isNamed(t, 'core.Set')
       if isMap(t) || set {
         return .forMap(var e, name, namePos, mut, iter, body, label, set)
@@ -16577,15 +16649,21 @@ extend Checker {
       if stride {
         // `%v` is the integer it is at, from its first on by its step
         // each time: the step past the last wraps, and is not used.
-        let by = ast.expr(
-          pos: pos,
-          node: .fieldExpr(e: variable(pos, '%s'), name: 'step', namePos: pos),
-        )
+        let by = if range { one } else {
+          ast.expr(
+            pos: pos,
+            node: .fieldExpr(
+              e: variable(pos, '%s'),
+              name: 'step',
+              namePos: pos,
+            ),
+          )
+        }
         let first = ast.expr(
           pos: pos,
           node: .fieldExpr(
             e: variable(pos, '%s'),
-            name: '_first',
+            name: if range { 'lowerBound' } else { '_first' },
             namePos: pos,
           ),
         )
@@ -17264,8 +17342,9 @@ extend Checker {
         if c.names.count == 0 && labels.count > 0 {
           ast.fail(p.pos, 'the fields of `' ++ shown ++ '` have no names')
         }
-        var args = if c.names.count > 0 && given.count == 0 {
-          anything(c.names.count, p.pos)
+        // Its name alone looks at none of its fields.
+        var args = if given.count == 0 {
+          anything(c.fields.count, p.pos)
         } else {
           let defaults = array(c.fields.count) { n in
             n < c.defaults.count && present(c.defaults[n])
@@ -17982,7 +18061,7 @@ let writtenKey(e:ast.Expr):Bool {
 let builtinArity(m:Bytes):I64 {
   if m == 'sliced' {
     2
-  } else if m == 'push' {
+  } else if m == 'push' || m == '_front' {
     1
   } else {
     0

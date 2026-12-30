@@ -601,7 +601,12 @@ export function parse(
   function expect(k: TokKind, text: string | undefined, what: string): Tok {
     if (!at(k, text)) {
       stray();
-      fail(toks[i].pos, "expected " + what + ", found " + describe(toks[i]));
+      const small = k === "upper" && at("lower");
+      fail(
+        toks[i].pos,
+        "expected " + what + ", found " + describe(toks[i]) +
+          (small ? ": such a name begins with a capital" : ""),
+      );
     }
     return toks[i++];
   }

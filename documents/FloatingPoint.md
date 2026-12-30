@@ -701,7 +701,7 @@ the digits are the bits.
 `.hex` binds tighter than a minus sign, so write `(-1.0).hex`, not
 `-1.0.hex`.
 
-### Choosing the form: `x.text(...)`
+### Choosing the form: `x.toText(...)`
 
 `x.hex` is short for `x.toText(radix: 16, sign: true, prefix: true,
 expsign: true)`, and `x.toText()` with no arguments is the decimal form.

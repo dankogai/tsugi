@@ -22,7 +22,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 |                                | `%`                              | numbers, any type with `rem` | remainder                      |
 |                                | `&*` `&/`                        | integers, any type with `timesNocheck`, `divNocheck` | the same, wrapping around |
 |                                | `&`                              | `Int64`, sets         | bitwise and                           |
-| `BitwiseShiftPrecedence`       | `<<` `>>` `&<<` `&>>`            | `Int64`               | shifts                                |
+| `BitwiseShiftPrecedence`       | `<<` `>>` `&<<` `&>>`            | integers              | shifts                                |
 | `ExponentiationPrecedence`     | `**`                             | numbers, complex numbers | a power                            |
 |                                | `&**`                            | integers              | the same, wrapping around             |
 |                                | unary `-` `+` `!` `~` and `try`  |                       | negate, keep, not, flip bits, pass up |
@@ -333,7 +333,8 @@ smart shifts: a shift by the number of bits or more leaves 0, or -1 for a
 negative number shifted right, and a negative amount shifts the other way.
 `&<<` and `&>>` shift by their right operand modulo the number of bits, as the
 machine does. `>>` fills with the sign bit; there is no shift that fills with
-zeros. `<<` and `>>` are written with nothing between their two signs.
+zeros. `<<` and `>>` are written with nothing between their two signs. An
+integer of any type is shifted by an `Int64`, or by one of its own type.
 
 On a value that is not an integer, `a | b` is `a.union(b)`, `a & b` is
 `a.intersection(b)` and `a ~ b` is `a.symmetricDifference(b)`, the

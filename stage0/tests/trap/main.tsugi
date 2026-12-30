@@ -163,6 +163,18 @@ let cases:[():Unit] = [
   { say(ofNumber(-129, I8(0))) },
   // There is no group 1.
   { say(/a/.exec('a')![1]) },
+  // One that elements have been taken from at the front, and no more are.
+  {
+    var xs = [1, 2]
+    say(xs.shift() + xs.shift())
+    say(xs.shift())
+  },
+  {
+    var xs = [1, 2, 3]
+    xs.shift()
+    say(xs[-2])
+    say(xs[2])
+  },
 ]
 
 let ofNumber<N:Numeric>(n:I64, like:N):N { N(n) + like }

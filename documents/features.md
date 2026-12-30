@@ -472,7 +472,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `lines.flatMap { I64::parse($0) }` without the `nil`s,
   `m.reduce(0) { sum, each in sum + each.value }`, and
   `xs.reduce(into: 0) { (var sum, x) in sum += x }` where the function
-  changes what it is given. `s.iterator()` is one
+  changes what it is given; `xs.reduce(+)` begins with the first element and is
+  `nil` where there is none. `s.iterator()` is one
   walk, whose `next()` is the next element or `nil`. One of `Equatable`
   elements has `splitted`, one of `Joinable` elements `joined`:
   `["a":, "b":].joined(separator: ",")`, and one of `Comparable`
@@ -480,9 +481,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   by a closure: `people.sorted { $0.age < $1.age }`; and in groups by one too:
   `words.grouped { $0.count }` is a map of arrays, and
   `xs.partitioned { $0 > 0 }` those it is `true` of and the others
-- a `Collection` is a sequence with a `count` and the element at any place,
-  `xs.at(-1)`, which is `nil` where there is none: arrays, maps, sets, ranges
-  and `Bytes` are, and a walk is not
+- a `Collection` is a sequence with a `count`, its places, `xs.indices`, and the
+  element at any place, `xs.at(-1)`, which is `nil` where there is none: arrays,
+  maps, sets, ranges and `Bytes` are, and a walk is not
 - `trait Collection<Element>: Sequence<Element>`: a trait may refine one that
   has type parameters
 - a word of the language can be a name after a `.` or `::`:

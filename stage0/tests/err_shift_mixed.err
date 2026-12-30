@@ -1,0 +1,1 @@
+err_shift_mixed.tsugi:4:12: error: operand of `<<` must be UInt32, found UInt8; `U32(b)` makes a UInt32 of it

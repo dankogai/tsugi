@@ -54,6 +54,10 @@ compiler=${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}
 # so unasked, and this asks it of any. The program is not kept: it is made
 # anew each time.
 options="-O gc-heap-initial-size=1610612736 -C cache=y"
+# The stack that calls nest on, the compiler's and the program's: 64 MiB, on
+# which a small function calls itself a million times. wasmtime's own 512 KiB
+# end after some ten thousand. Only what is used of it takes memory.
+stack="-W max-wasm-stack=67108864"
 
 # What to type, and what it does.
 help() {
@@ -123,7 +127,7 @@ done
 
 compile() {
   # shellcheck disable=SC2086
-  wasmtime run $options $dirs "$compiler" "$@"
+  wasmtime run $options $stack $dirs "$compiler" "$@"
 }
 
 # Fetches what the program of the file $1 uses by URL and has not got, and
@@ -246,7 +250,7 @@ esac
 if [ "$1" != run ]; then
   needs_wasmtime
   # shellcheck disable=SC2086
-  exec wasmtime run $options $dirs "$compiler" "$@"
+  exec wasmtime run $options $stack $dirs "$compiler" "$@"
 fi
 shift
 if [ "${1:-}" = --lib ]; then
@@ -285,7 +289,7 @@ fetching "$file" "$work/errors" build "$file" "$work/program.wasm" || exit $?
 # than its stack; its list of them says nothing of the program, and is cut.
 status=0
 # shellcheck disable=SC2086
-wasmtime run -O gc-heap-initial-size=1073741824 -D max-backtrace=1 \
+wasmtime run -O gc-heap-initial-size=1073741824 -D max-backtrace=1 $stack \
   -S inherit-env $dirs "$work/program.wasm" "$@" ||
   status=$?
 if [ "$status" -eq 134 ]; then

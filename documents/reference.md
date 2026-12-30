@@ -1590,8 +1590,8 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `%`                         | numbers, or a type with `rem`        | remainder, with the sign of the left side; of floats it is C's [`fmod`](FloatingPoint.md#the-remainder); level of `*` |
 | `&*` `&/`                   | integers, or a type with `timesNocheck`, `divNocheck` | wrapping around; level of `*` |
 | `&`                         | integers, a `Bool`, or a type with `intersection` | bitwise and; level of `*`   |
-| `<<` `>>`                   | `Int64`                              | smart shifts; `>>` keeps the sign; they do not chain |
-| `&<<` `&>>`                 | `Int64`                              | shifts by the amount modulo the bits |
+| `<<` `>>`                   | integers, the right one an `Int64` or as the left | smart shifts; `>>` keeps the sign; they do not chain |
+| `&<<` `&>>`                 | the same                             | shifts by the amount modulo the bits |
 | `**`                        | numbers, complex numbers, or a type with its function | a power; groups right to left |
 | `&**`                       | integers, or a type with its function | wrapping around; level of `**` |
 | unary `-` `+`               | numbers, or a type with `unaryMinus`, `unaryPlus` |                  |
@@ -1698,6 +1698,12 @@ the other way. `&<<` and `&>>` shift by the amount modulo the number of
 bits, so `1 &<< 64` is 1. `>>` fills with the sign bit;
 there is no shift that fills with zeros. `<<` and `>>` must be written
 without a space inside.
+
+An integer of any type is shifted by an `Int64`, or by one of its own type, and
+the result is of its type. A number written out that is shifted is of the type
+wanted, as one that is not shifted is: `flags |= 1 << n` and
+`flags & ~(1 << n)` are of the type of `flags`, whatever `n` is. Where none is
+wanted, `1 << n` is of the type of `n`.
 
 Operands, arguments and elements are evaluated left to right, and each stays
 what it was when it was evaluated: `f(xs, xs.pop())` is given the `xs` from
@@ -1925,8 +1931,9 @@ guard after them is for them all. Each must bind the same names, of the same
 types and as `var` or not alike. One that the patterns before it leave nothing
 is an error, as an arm is.
 
-A choice with named fields can also be matched with a pattern for each
-field in the order declared, or as `.choice` alone, which looks at none.
+A choice can also be matched as `.choice` alone, which looks at none of its
+fields: `.some`, or the `.ok` of a `Result<(), E>`. One with named fields can be
+matched with a pattern for each field in the order declared.
 Fields at the end that have defaults may be left out of such a pattern,
 and are not looked at: `.record(of, fields)` fits a `Value.record`, whose
 `names` has one. A field added with a default so keeps the patterns
@@ -2249,6 +2256,7 @@ order its keys were first set, `[T:]` a `Sequence<T>`, `Range<I>` a
 | `s.map(f)`           | `(Element):U`                   | `[U]`       | `f` of each element, in order                |
 | `s.filter(keep)`     | `(Element):Bool`                | `[Element]` | the elements `keep` is `true` of             |
 | `s.reduce(start, f)` | `A`, `(A, Element):A`           | `A`         | `start` combined with each element in turn   |
+| `s.reduce(f)`        | `(Element, Element):Element`    | `Element?`  | the elements combined from the first on, or `nil` if there is none |
 | `s.reduce(into: start, f)` | `A`, `(var A, Element):()` | `A`       | `start` as `f` has changed it for each element in turn; it is the function `reduceInto` |
 | `s.flatMap(f)`       | `(Element):S`, `S:Sequence<U>`  | `[U]`       | the elements of each `f(x)`, one after another |
 | `s.flatMap(f)`       | `(Element):U?`       | `[U]`       | the value of each `f(x)` that is not `nil` |
@@ -2294,7 +2302,8 @@ trait Collection<Element>: Sequence<Element> {
 A `Collection` gives the element at any place without a walk: `c.at(0)` is the
 first, `c.at(-1)` the last, and it is `nil` where there is none. Arrays,
 `Bytes`, maps, sets, ranges, their strides and the bits of an integer are
-Collections; `Text`, `Iterator`, `Lazy`, `JSON` and `SION` are not.
+Collections; `Text`, `Iterator`, `Lazy`, `JSON` and `SION` are not. Its places
+are `c.indices`, the `Range<Int64>` `0 ..< c.count`.
 
 A name in the past tense gives a new value; the same name in the present
 tense, a command, changes what it is asked of, in place, and is called only
@@ -2745,7 +2754,7 @@ here knows about UTF-8 or about upper and lower case.
 | `b.flip()`              |         | turns the `Bool` `b` over where it is, a `var`, an element or a field: `n.bits[i].flip()` |
 | `n.toText(radix: r, sign: s, prefix: p)` | `Text`         | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
 | `n.hex` `n.oct` `n.bin` | `Text`         | `n.toText(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |
-| `x.toText(radix: r, sign: s, prefix: p, expsign: e)` | `Text`         | the float `x` in decimal, as `say` writes it, or with `radix: 16` a hex float; see [FloatingPoint.md](FloatingPoint.md#choosing-the-form-xtext) |
+| `x.toText(radix: r, sign: s, prefix: p, expsign: e)` | `Text`         | the float `x` in decimal, as `say` writes it, or with `radix: 16` a hex float; see [FloatingPoint.md](FloatingPoint.md#choosing-the-form-xtotext) |
 | `x.toText(decimals: n, sign: s)` | `Text`    | the float `x` with `n` digits after its point; see [FloatingPoint.md](FloatingPoint.md#so-many-decimals-xtotextdecimals-n) |
 | `x.hex`                 | `Text`         | the `Float64` `x` as hex float text, `x.toText(radix: 16, sign: true, prefix: true, expsign: true)`; see [FloatingPoint.md](FloatingPoint.md) |
 | `x.toBits()`            | `Int64`        | the 64 bits of the `Float64` `x`, read as an integer        |
@@ -3059,10 +3068,12 @@ that called it. Where that is not known, as of a function of the library that
 was passed as a value, the message stands alone.
 
 Two things are stopped by the host and not by the program, which then cannot
-say where. Calls nested deeper than the host's stack, some ten thousand or
-more of them, end it with the status 134: `tsugi run` says that they `nest too
-deeply`, under wasmtime after what wasmtime says. And more memory than there
-is ends it in the host's own words.
+say where. Calls nested deeper than the host's stack end it with the status
+134. `tsugi run` gives a program a stack of 64 MiB, on which a small function
+calls itself a million times; a JavaScript engine has its own, for some ten
+thousand calls. Either way `tsugi run` says that they `nest too deeply`, under
+wasmtime after what wasmtime says. And more memory than there is ends it in the
+host's own words.
 
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |

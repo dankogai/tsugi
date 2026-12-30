@@ -1163,6 +1163,22 @@ export const RUNTIME_FUNCS = `
       (then (i64.shr_u (local.get $x) (local.get $n)))
       (else (i64.const 0))))
 
+  ;; The same of a UInt64 by a signed count: a negative one shifts the other
+  ;; way.
+  (func $%rt.shlby (param $x i64) (param $n i64) (param $bits i64)
+    (result i64)
+    (if (result i64) (i64.lt_s (local.get $n) (i64.const 0))
+      (then (call $%rt.shru (local.get $x)
+        (i64.sub (i64.const 0) (local.get $n)) (local.get $bits)))
+      (else (call $%rt.shlu (local.get $x) (local.get $n) (local.get $bits)))))
+
+  (func $%rt.shrby (param $x i64) (param $n i64) (param $bits i64)
+    (result i64)
+    (if (result i64) (i64.lt_s (local.get $n) (i64.const 0))
+      (then (call $%rt.shlu (local.get $x)
+        (i64.sub (i64.const 0) (local.get $n)) (local.get $bits)))
+      (else (call $%rt.shru (local.get $x) (local.get $n) (local.get $bits)))))
+
   ;; Digits are produced from a non-positive value so that the most negative
   ;; Int needs no special case.
   (func $%rt.print_int (param $n i64)

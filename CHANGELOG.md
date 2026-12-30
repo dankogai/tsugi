@@ -5,6 +5,32 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- `x << n` and `x <<= n` of any integer by an `Int64`, and `flags |= 1 << n`,
+  where the `1` takes the type of `flags`. See
+  [Integers.md](documents/Integers.md#bits).
+- `xs.reduce(f)` with nothing to start from: it begins with the first element,
+  and is `nil` where there is none. `xs.reduce(+)`, `names.reduce { ... }`.
+- `xs.indices`, the range `0 ..< xs.count`, of any `Collection`.
+- `.ok` alone in a pattern, for a choice whatever is in it: `match save() { .ok
+  => ..., .err(e) => ... }`, `.some => ...`.
+
+### Changed
+
+- `xs.shift()` and `xs.unshift(x)` no longer move the other elements, so an
+  array is a queue: 200,000 elements are taken off the front in 5 ms, which took
+  3 seconds. An array type that a program never shifts is as it was.
+- Calls nest a million deep under `tsugi run`, where they stopped after some ten
+  thousand, and the compiler reads expressions that nest much deeper. In a
+  JavaScript engine the depth is the engine's.
+- `for i in r` of a range of `Int64` in a variable is counted through, some ten
+  times as fast as before.
+- A type named with a small letter, as in `struct point`, is told that such a
+  name begins with a capital.
+
 ## 0.7.12, 2026-12-30
 
 ### Added

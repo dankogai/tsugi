@@ -61,7 +61,8 @@ What a name begins with says what it can be the name of.
 | any other letter, or `_`: `a`, `é`, `δ`, `次` | a variable, a function, a parameter, a field, a choice, a module |
 
 Many scripts have no capitals, so that all their names are of the second kind.
-A type named in one has a capital before it, and its `.name` is a `Text` like
+A type named in one has a capital before it, as the compiler says of
+`struct 犬`, and its `.name` is a `Text` like
 any other:
 
 ```typescript

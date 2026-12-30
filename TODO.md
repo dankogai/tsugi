@@ -210,10 +210,12 @@ native code of them where they run. So wasm stays what tsugi makes, and this
 would be an extra, made only when it is asked for: a program as one native file
 that runs where there is no wasmtime, the compiler too.
 
-It is to be a project of its own, apart from tsugi: a translator, written in
-tsugi, that takes a finished `.wasm`, writes C and has the C compiler of the
-machine, `cc`, make a program of it. The C is only a step on the way. The
-optimizing is left to `cc`, and nothing but the program is needed to run it.
+It is a project of its own, apart from tsugi:
+[tsugi-native](https://github.com/dankogai/tsugi-native), which has no code yet.
+It is to be a translator, written in tsugi, that takes a finished `.wasm` of
+tsugi's, writes C and has the C compiler of the machine, `cc`, make a program of
+it. The C is only a step on the way. The optimizing is left to `cc`, and nothing
+but the program is needed to run it.
 tsugi itself does not change: both compilers make the same module already, and
 wasm is all that they emit.
 
@@ -255,10 +257,8 @@ The other ways looked at:
 
 ### 1. The translator, and exceptions
 
-- It begins with the instructions that tsugi uses, and refuses a `.wasm` with
-  any other by its name. It goes by the specification of wasm and not by the
-  habits of tsugi's compilers, so that it can grow to take the modules of other
-  languages.
+- It is for tsugi's modules only, not for any `.wasm`: it knows the instructions
+  that tsugi's compilers use, and stops at any other, saying which.
 - Exceptions come first, being the largest thing not tried: `eval` wants them.
   They have one form in tsugi, which `setjmp` and `longjmp` can stand for.
 
@@ -285,8 +285,6 @@ The other ways looked at:
 ### To be decided
 
 - A small collector of our own, or one that exists, such as Whippet or Boehm's.
-- Its name: `wasm2c` is a tool of [WABT](https://github.com/WebAssembly/wabt)'s
-  already, which knows no garbage collection.
 - A native program may do all that its user may: there is no sandbox around it,
   as there is under wasmtime.
 

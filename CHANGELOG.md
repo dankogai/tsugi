@@ -29,6 +29,10 @@ that a program has to be changed too; this file will say how.
   `xs.length` does, and one in the name of a trait the trait that is meant.
 - A bound of a type's parameter, `struct Heap<T:Comparable>`, is told where it
   goes: `extend Heap<T:Comparable> { ... }`.
+- An index that is known not to be below zero, as the `i` of `for i in 0 ..< n`
+  and `i + 1` are, is no longer asked whether it counts from the end. `nbody`
+  takes two thirds of the time, what it took before `xs[-1]` came with 0.5.3,
+  and `fannkuch` 6% less.
 
 ### Fixed
 

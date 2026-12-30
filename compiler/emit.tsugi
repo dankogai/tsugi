@@ -1690,13 +1690,17 @@ extend Emitter {
   // Makes the local `k` a place among `n` elements, an i64: one below zero
   // counts from the end, and any other outside of them traps at `at`. The
   // sum is here, and not in a function, as a call that comes back would
-  // have every loop that indexes keep what it holds out of its way.
-  var .placed(k:Bytes, n:Bytes, at:Bytes):Bytes {
+  // have every loop that indexes keep what it holds out of its way. One
+  // that is `up`, known not to be below zero, is asked once and stays as it
+  // is: a loop can then keep what it has found at that place.
+  var .placed(k:Bytes, n:Bytes, at:Bytes, up:Bool = false):Bytes {
     let i = '(local.get ' ++ k ++ ')'
     let beyond = '(if (i64.ge_u ' ++ i ++ ' ' ++ n ++ ') (then '
+    let stop = beyond ++ '(call $%rt.trap (i32.const ' ++
+      .texts.of(outside).toText().bytes ++ ') ' ++ at ++ ') (unreachable)))'
+    if up { return stop }
     beyond ++ '(local.set ' ++ k ++ ' (i64.add ' ++ i ++ ' ' ++ n ++ ')) ' ++
-      beyond ++ '(call $%rt.trap (i32.const ' ++
-      .texts.of(outside).toText().bytes ++ ') ' ++ at ++ ') (unreachable)))))'
+      stop ++ '))'
   }
 
   // Makes `$i` a place among `n` elements, an i32.
@@ -2142,6 +2146,8 @@ struct Code {
   // the Array's key and the index's: `a[k].f = v` changes them without
   // asking.
   .ownElems:[Bytes:Bool] = [:],
+  // The locals of an Int64 that is not below zero: see `.notBelow`.
+  .above:[Bytes:Bool] = [:],
   // The locals that keep what holds the place a call is to change, as
   // `.holder` has found them.
   .watched:[ast.Capture] = [],
@@ -3086,7 +3092,13 @@ extend Code {
   // What `$T.uniqueAt` does, where it is: the element at `i` of `from`, an
   // Array `t`, made one that nothing else holds, a copy of it put in its
   // place if need be.
-  var .uniqueAtHere(t:ast.Type, from:Bytes, i:Bytes, pos:ast.Pos):Bytes {
+  var .uniqueAtHere(
+    t:ast.Type,
+    from:Bytes,
+    i:Bytes,
+    pos:ast.Pos,
+    up:Bool,
+  ):Bytes {
     let e = ast.opened(elemOf(t))
     let he = .em^.heapType(e)
     let h = .em^.heapType(t)
@@ -3100,7 +3112,7 @@ extend Code {
     let to = .em^.seq(t, h).place(arr, n)
     '(block (result (ref ' ++ he ++ ')) (local.set ' ++ c ++ ' ' ++ from ++
       ') (local.set ' ++ k ++ ' ' ++ i ++ ') ' ++
-      .inside(k, '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ ')', pos) ++
+      .inside(k, '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ ')', pos, up) ++
       ' (local.set ' ++ v ++ ' (array.get ' ++ .em^.dataType(t) ++ ' ' ++
       data ++ ' ' ++ to ++ ')) (if (i32.and (struct.get ' ++ he ++ ' ' ++
       .em^.flagField(e).toText().bytes ++ ' ' ++ val ++
@@ -3172,8 +3184,9 @@ extend Code {
         }
         let c = .holder(inner, watch)
         let n = .expr(i)
-        if mine { return .element(ct, c, n, e.pos) }
-        .uniqueAtHere(ct, c, n, e.pos)
+        let up = .notBelow(i)
+        if mine { return .element(ct, c, n, e.pos, up) }
+        .uniqueAtHere(ct, c, n, e.pos, up)
       }
       _ => .uniqueHere(t, .expr(e)),
     }
@@ -3191,14 +3204,46 @@ extend Code {
   }
 
   // The same as `.placed`, of `n` elements, an i32, for what is at `pos`.
-  var .inside(k:Bytes, n:Bytes, pos:ast.Pos):Bytes {
-    .em^.placed(k, '(i64.extend_i32_u ' ++ n ++ ')', .at(pos))
+  var .inside(k:Bytes, n:Bytes, pos:ast.Pos, up:Bool):Bytes {
+    .em^.placed(k, '(i64.extend_i32_u ' ++ n ++ ')', .at(pos), up)
+  }
+
+  // Whether `e` is an Int64 that is known not to be below zero: a number
+  // written out, a count, an unsigned integer converted, a local made of
+  // such, or what is worked out of them. What would pass the greatest stops
+  // the program.
+  let .notBelow(e:ast.Expr):Bool {
+    if ast.kind(.typeOf(e)) != 'int' { return false }
+    match e.node {
+      .intExpr(_) => true,
+      .varExpr(local: .some(l)) => .above.has(l),
+      .callExpr(direct: .some(d)) => d == '%len',
+      .ctorExpr(args: args, conv: conv) => {
+        if conv == '' { return false }
+        match .typeOf(args[0]) {
+          .byteTy => true,
+          .sizedTy(_, signed) => !signed,
+          _ => .notBelow(args[0]),
+        }
+      }
+      .binaryExpr(op, l, r) => {
+        (op == '+' || op == '*' || op == '/' || op == '%') &&
+          .notBelow(l) && .notBelow(r)
+      }
+      _ => false,
+    }
   }
 
   // The element at `i` of `from`, an array `t`, read where it is
   // rather than by a call of `$T.get`, which wasmtime does not put in
   // place: the same bounds checked, the same trap.
-  var .element(t:ast.Type, from:Bytes, i:Bytes, pos:ast.Pos):Bytes {
+  var .element(
+    t:ast.Type,
+    from:Bytes,
+    i:Bytes,
+    pos:ast.Pos,
+    up:Bool,
+  ):Bytes {
     let c = .temp(t)
     let k = .temp(.intTy)
     let arr = localGet(c, t)
@@ -3208,14 +3253,21 @@ extend Code {
     let elem = .em^.seq(t, h).valueAt(arr, n)
     let out = .em^.valType(elemOf(t))
     '(block (result ' ++ out ++ ') (local.set ' ++ c ++ ' ' ++ from ++
-      ') (local.set ' ++ k ++ ' ' ++ i ++ ') ' ++ .inside(k, size, pos) ++
+      ') (local.set ' ++ k ++ ' ' ++ i ++ ') ' ++ .inside(k, size, pos, up) ++
       ' ' ++ elem ++ ')'
   }
 
   // `a[i] = v`, for `a` an array, put in place rather than by a call of
   // `$T.set`, which wasmtime does not put in place: `a`, `i` and `v` worked
   // out in that order, then the same bounds checked, the same trap.
-  var .putElement(t:ast.Type, to:Bytes, i:Bytes, v:Bytes, pos:ast.Pos):Bytes {
+  var .putElement(
+    t:ast.Type,
+    to:Bytes,
+    i:Bytes,
+    v:Bytes,
+    pos:ast.Pos,
+    up:Bool,
+  ):Bytes {
     let c = .temp(t)
     let k = .temp(.intTy)
     let elem = elemOf(t)
@@ -3225,7 +3277,7 @@ extend Code {
     let s = .em^.seq(t, h)
     '(block (local.set ' ++ c ++ ' ' ++ to ++ ') (local.set ' ++ k ++ ' ' ++
       i ++ ') (local.set ' ++ x ++ ' ' ++ v ++ ') ' ++
-      .inside(k, '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ ')', pos) ++
+      .inside(k, '(struct.get ' ++ h ++ ' 1 ' ++ arr ++ ')', pos, up) ++
       ' (array.set ' ++ s.d ++ ' ' ++ s.data(arr) ++ ' ' ++
       s.place(arr, '(i32.wrap_i64 (local.get ' ++ k ++ '))') ++ ' ' ++
       storeElem(elem, localGet(x, elem)) ++ '))'
@@ -3533,7 +3585,7 @@ extend Code {
           return .followed(ty, code, after)
         }
         let n = .expr(i)
-        let code = read(.element(t, target, n, e.pos))
+        let code = read(.element(t, target, n, e.pos, .notBelow(i)))
         .followed(ty, code, after)
       }
       .unaryExpr(op, inner) => {
@@ -4519,11 +4571,12 @@ extend Code {
             '(local.get ' ++ n ++ ')',
             localGet(v, vt),
             target.pos,
+            .notBelow(i),
           ) ++ ')'
         }
         let whole = .mutable(inner)
         let at = .expr(i)
-        .putElement(t, whole, at, stored, target.pos)
+        .putElement(t, whole, at, stored, target.pos, .notBelow(i))
       }
       .varExpr(local: local, global: glob) => {
         if let g = glob {
@@ -4815,7 +4868,14 @@ extend Code {
       changed = now
       if again { .ownElems[ast.sure(now)] = true }
       match s.node {
-        .letStmt(init: init, local: local, unique: unique, global: g) => {
+        .letStmt(
+          name: called,
+          init: init,
+          mut: mut,
+          local: local,
+          unique: unique,
+          global: g,
+        ) => {
           // A copy given to a parameter declared `var`, `unique`, is the
           // value of its place made its own, as that is put back after.
           let code = if unique && .em^.cow(.typeOf(init)) {
@@ -4835,6 +4895,13 @@ extend Code {
             // A top-level variable made after an `await`.
             out.push('(global.set $' ++ g ++ ' ' ++ code ++ ')')
           } else {
+            // A local that is never below zero: one that is not changed, or
+            // the counter of a `for`, which only goes up, and as far as its
+            // end.
+            if !unique && !.w.boxed.has(local) && (!mut || called == '%i') &&
+              .notBelow(init) {
+              .above[local] = true
+            }
             out.push(.bindLocal(local, .typeOf(init), code))
           }
         }

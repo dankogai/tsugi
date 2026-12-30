@@ -1,0 +1,9 @@
+// An index that is known not to be below zero is asked once, and stops the
+// program all the same.
+let main() {
+  var xs = [1, 2, 3]
+  for i in 0 ... xs.count {
+    xs[i] += 1
+    say(xs[i])
+  }
+}

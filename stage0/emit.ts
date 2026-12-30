@@ -48,6 +48,7 @@ import {
   type Program,
   selfNamed,
   showType,
+  type Stmt,
   subst,
   type Type,
   typeHead,
@@ -1241,13 +1242,17 @@ function emitOnce(
   // Makes the local `k` a place among `n` elements, an i64: one below zero
   // counts from the end, and any other outside of them traps at `at`. The
   // sum is here, and not in a function, as a call that comes back would
-  // have every loop that indexes keep what it holds out of its way.
-  function placed(k: string, n: string, at: string): string {
+  // have every loop that indexes keep what it holds out of its way. One
+  // that is `up`, known not to be below zero, is asked once and stays as it
+  // is: a loop can then keep what it has found at that place.
+  function placed(k: string, n: string, at: string, up = false): string {
     const i = "(local.get " + k + ")";
     const beyond = "(if (i64.ge_u " + i + " " + n + ") (then ";
+    const stop = beyond + "(call $%rt.trap (i32.const " + text(OUTSIDE) +
+      ") " + at + ") (unreachable)))";
+    if (up) return stop;
     return beyond + "(local.set " + k + " (i64.add " + i + " " + n + ")) " +
-      beyond + "(call $%rt.trap (i32.const " + text(OUTSIDE) + ") " + at +
-      ") (unreachable)))))";
+      stop + "))";
   }
 
   // How many elements an array of `elem` may have. The array of the engine
@@ -1736,6 +1741,8 @@ function emitOnce(
     // by the Array's key and the index's: `a[k].f = v` changes them
     // without asking.
     const ownElems = new Set<string>();
+    // The locals of an Int64 that is not below zero: see `notBelow`.
+    const above = new Set<string>();
     // The locals that keep what holds the place a call is to change, as
     // `holder` has found them.
     let watched: [string, Type][] = [];
@@ -2357,14 +2364,57 @@ function emitOnce(
     }
 
     // The same as `placed`, of `n` elements, an i32, for what is at `pos`.
-    function inside(k: string, n: string, pos: Pos): string {
-      return placed(k, "(i64.extend_i32_u " + n + ")", at(pos));
+    function inside(k: string, n: string, pos: Pos, up: boolean): string {
+      return placed(k, "(i64.extend_i32_u " + n + ")", at(pos), up);
+    }
+
+    // Whether `e` is an Int64 that is known not to be below zero: a number
+    // written out, a count, an unsigned integer converted, a local made of
+    // such, or what is worked out of them. What would pass the greatest
+    // stops the program.
+    function notBelow(e: Expr): boolean {
+      if (typeOf(e).k !== "int") return false;
+      switch (e.k) {
+        case "int":
+          return true;
+        case "var":
+          return e.local !== undefined && above.has(e.local);
+        case "call":
+          return e.direct === "%len";
+        case "ctor": {
+          if (e.conv === undefined) return false;
+          const from = typeOf(e.args[0]);
+          return from.k === "byte" || from.k === "sized" && !from.signed ||
+            notBelow(e.args[0]);
+        }
+        case "binary":
+          return ["+", "*", "/", "%"].includes(e.op) && notBelow(e.l) &&
+            notBelow(e.r);
+        default:
+          return false;
+      }
+    }
+
+    // Notes the local that `s` makes if it is never below zero: one that is
+    // not changed, or the counter of a `for`, which only goes up, and as
+    // far as its end.
+    function noteAbove(s: Stmt & { k: "let" }): void {
+      if (
+        s.local !== undefined && !s.unique && !w.boxed.has(s.local) &&
+        (!s.mut || s.name === "%i") && notBelow(s.init)
+      ) above.add(s.local);
     }
 
     // What `$T.uniqueAt` does, where it is: the element at `i` of `from`,
     // an array `t`, made one that nothing else holds, a copy of it put in
     // its place if need be.
-    function uniqueAtHere(t: Type, from: string, i: string, pos: Pos): string {
+    function uniqueAtHere(
+      t: Type,
+      from: string,
+      i: string,
+      pos: Pos,
+      up: boolean,
+    ): string {
       const e = opened((t as Type & { k: "array" }).elem);
       const he = heapType(e);
       const h = heapType(t);
@@ -2378,7 +2428,7 @@ function emitOnce(
       const to = placeOf(t, arr, n);
       return "(block (result (ref " + he + ")) (local.set " + c + " " + from +
         ") (local.set " + k + " " + i + ") " +
-        inside(k, "(struct.get " + h + " 1 " + arr + ")", pos) +
+        inside(k, "(struct.get " + h + " 1 " + arr + ")", pos, up) +
         " (local.set " + v + " (array.get " +
         dataType(t) + " " + data + " " + to + ")) (if (i32.and (struct.get " +
         he +
@@ -2717,8 +2767,9 @@ function emitOnce(
         const mine = k !== undefined && ownElems.has(o!.key + "[" + k + "]");
         const c = holder(e.e, watch);
         const i = expr(e.i);
-        if (mine) return element(ct, c, i, e.pos);
-        return uniqueAtHere(ct, c, i, e.pos);
+        const up = notBelow(e.i);
+        if (mine) return element(ct, c, i, e.pos, up);
+        return uniqueAtHere(ct, c, i, e.pos, up);
       }
       return unique(expr(e));
     }
@@ -2742,7 +2793,13 @@ function emitOnce(
     // The element at `i` of `from`, an array `t`, read where it
     // is rather than by a call of `$T.get`, which wasmtime does not put in
     // place: the same bounds checked, the same trap.
-    function element(t: Type, from: string, i: string, pos: Pos): string {
+    function element(
+      t: Type,
+      from: string,
+      i: string,
+      pos: Pos,
+      up: boolean,
+    ): string {
       if (t.k !== "array") throw new Error("not an array");
       const c = temp(t);
       const k = temp({ k: "int" });
@@ -2758,8 +2815,8 @@ function emitOnce(
       );
       const out = valType(t.elem);
       return "(block (result " + out + ") (local.set " + c + " " + from +
-        ") (local.set " + k + " " + i + ") " + inside(k, size, pos) + " " +
-        elem + ")";
+        ") (local.set " + k + " " + i + ") " + inside(k, size, pos, up) +
+        " " + elem + ")";
     }
 
     // `a[i] = v`, for `a` an array, put in place rather than by a call of
@@ -2772,6 +2829,7 @@ function emitOnce(
       i: string,
       v: string,
       pos: Pos,
+      up: boolean,
     ): string {
       const c = temp(t);
       const k = temp({ k: "int" });
@@ -2781,7 +2839,7 @@ function emitOnce(
       const h = heapType(t);
       return "(block (local.set " + c + " " + to + ") (local.set " + k + " " +
         i + ") (local.set " + x + " " + v + ") " +
-        inside(k, "(struct.get " + h + " 1 " + arr + ")", pos) +
+        inside(k, "(struct.get " + h + " 1 " + arr + ")", pos, up) +
         " (array.set " + dataType(t) +
         " (struct.get " + h + " 0 " + arr + ") " +
         placeOf(t, arr, "(i32.wrap_i64 (local.get " + k + "))") + " " +
@@ -3538,7 +3596,8 @@ function emitOnce(
               after,
             );
           }
-          return followed(ty, read(element(t, from, expr(e.i), e.pos)), after);
+          const found = element(t, from, expr(e.i), e.pos, notBelow(e.i));
+          return followed(ty, read(found), after);
         }
         case "unary":
           if (e.op === "+") return expr(e.e);
@@ -3744,6 +3803,7 @@ function emitOnce(
               "(local.get " + i + ")",
               get(v, typeOf(given)),
               target.pos,
+              notBelow(target.i),
             ) + ")";
         }
         return putElement(
@@ -3752,6 +3812,7 @@ function emitOnce(
           expr(target.i),
           stored,
           target.pos,
+          notBelow(target.i),
         );
       }
       if (
@@ -3968,6 +4029,7 @@ function emitOnce(
           } else {
             init = s.unique ? mutable(s.init) : owned(s.init);
           }
+          noteAbove(s);
           out.push(bindLocal(s.local!, typeOf(s.init), init));
         } else if (typeOf(s.e).k === "unit") {
           out.push(expr(s.e));

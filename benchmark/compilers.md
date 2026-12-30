@@ -50,6 +50,14 @@ has changed between them the two cannot be laid side by side: `nbody` took
 wasmtime 3.7 times C's time in that run and 5.7 in this, `wordcount` 7.4 and 8.7
 and `fannkuch` 2.4 and 2.9. The others are within 0.3.
 
+The first and the last of these came with 0.5.3, where `xs[-1]` began to count
+from the end: an index past the end was then moved, and wasmtime no longer knew
+`bodies[i]` for the same place each time. Since the version after 0.7.13 one
+that cannot be below zero, as that of a `for` from 0, is left as it is. Under
+wasmtime 52, `nbody` took 188 ms with 0.5.2, 292 with 0.7.13 and 186 with that,
+and `fannkuch`, most of whose indices are `var`s, 383, 451 and 426. `wordcount`
+took longer from 0.5.4 on, where `Bytes` became a `[Byte]`.
+
 V8 is warm there: it runs each task again and again in one process, and the
 quickest counts. In a process of its own each time, start and all, two of the
 tasks took this many times native's time, once each and on a busy machine:

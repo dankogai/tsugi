@@ -3281,3 +3281,9 @@ solid. The rest was missing: `try` where no function was there to return from, a
 way to remove a file, a range from 18.5 to 25. "Fix all seven", said Dan. A
 trait may answer its own question now and a type may answer otherwise, and a
 `main` that fails can say why.
+
+The benchmarks of the native programs had one number that did not fit: `nbody`
+took wasmtime half as long again as it had a week before. "Run the comparison",
+said Dan, and it was neither wasmtime nor the weather but `xs[-1]`, which had
+made every index one that might count from the end. "Build the fix." The planets
+are where they were, and get there in 186 milliseconds again.

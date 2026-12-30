@@ -1,0 +1,43 @@
+// Indices that are known not to be below zero, beside those that are, or may be,
+// which count from the end.
+let less(var i:I64) { i -= 1 }
+let at<T>(xs:[T], i:I64):T { xs[i] }
+let main() {
+  var xs = [10, 20, 30]
+  for i in 0 ..< 3 { print(xs[i], ' ', xs[i - 1], ' ') }
+  say('')
+  for i in -3 ..< 3 { print(xs[i], ' ') }
+  say('')
+  for var i in 0 ..< 3 { i -= 1; print(xs[i], ' ') }
+  say('')
+  var k = 0
+  k -= 1
+  let m = k
+  say(xs[k], ' ', xs[m], ' ', at(xs, -2))
+  var c = 1
+  less(var c)
+  less(var c)
+  say(xs[c])
+  for i in 0 ... 2 { let j = 2 - i; let h = -i; print(xs[j], ' ', xs[h], ' ') }
+  say('')
+  for i in 0 ..< 2 { xs[i + 1] += xs[i] }
+  say(xs)
+  for i in 1 ... 3 { xs[-i] = i }
+  say(xs)
+  let f = { (i:I64) in xs[i] }
+  say(f(-1), f(0))
+  for i in 0 ..< 2 { let g = { xs[i - 2] }; print(g(), ' ') }
+  say('')
+  let b = 'ab'[1]
+  let t = array(256, { i in i })
+  say(t[I64(b)], ' ', t[I64(b) % 7], ' ', t[I64(b) / 2], ' ', t[I64(U8(3)) * 2])
+  let s:I8 = -2
+  say(t[I64(s)], ' ', xs[(-5) / 2], ' ', xs[(-5) % 3])
+  for (i, x) in xs.enumerated() { print(xs[i] == x, ' ') }
+  say('')
+  var d = [[1, 2], [3, 4]]
+  for i in 0 ..< 2 { for j in i ..< 2 { d[i][j] *= 10; d[j][i - 1] += 1 } }
+  say(d)
+  let n = xs.count
+  say(xs[n - 1], ' ', xs[n - 4])
+}

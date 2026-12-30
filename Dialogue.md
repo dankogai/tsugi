@@ -3258,3 +3258,6 @@ said was small and in the way: `while let .num(x) = tokens.at(i)`, since what
 `at` gives may be missing; `1 | flags`, where `flags | 1` was fine;
 `"+" => sum += n` without braces. "Fix all eight", said Dan. A pattern reaches into an optional by
 itself now, and `lines.next()!` says in one sign that there has to be one.
+
+"Release 0.7.12", said Dan. A pattern looks into what may be missing, a number
+takes its type from either side, and any integer gives up its bits.

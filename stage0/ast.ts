@@ -513,6 +513,9 @@ export type TypeExpr =
     vars?: boolean[];
   };
 
+// An end of a range of floats in a pattern: a literal, which has its sign.
+export type FloatEnd = Expr & { k: "float" };
+
 // Fields marked "set by the checker" are absent after parsing.
 export type Pattern =
   | { k: "wild"; pos: Pos }
@@ -535,6 +538,16 @@ export type Pattern =
     hi?: string;
     closed: boolean;
     byte?: boolean;
+  }
+  // `lo...hi` of float literals, either of which may be left out, and `18.5`,
+  // which is both ends. `text` is how it is written.
+  | {
+    k: "float";
+    pos: Pos;
+    lo?: FloatEnd;
+    hi?: FloatEnd;
+    closed: boolean;
+    text: string;
   }
   | { k: "bool"; pos: Pos; value: boolean }
   // `(p, q)`: a tuple whose members fit the patterns.

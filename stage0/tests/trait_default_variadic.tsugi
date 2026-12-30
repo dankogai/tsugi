@@ -1,0 +1,7 @@
+// And of a function of any number of values.
+trait A { let .f(xs:I64...):I64 }
+extend A { let .f(xs:I64...):I64 { xs.count } }
+struct S { .x:I64 }
+extend S:A {}
+let main() { say(S(1).f(1, 2), S(1).f(), g(S(2))) }
+let g<T:A>(x:T):I64 { x.f(4, 5, ...[6, 7]) }

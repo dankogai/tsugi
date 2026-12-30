@@ -1,0 +1,3 @@
+// And in that of one of the file's own.
+trait Shape { let .area():I64 }
+let f<T:Shap>(x:T):I64 { x.area() }

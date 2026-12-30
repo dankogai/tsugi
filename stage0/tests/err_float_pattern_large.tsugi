@@ -1,0 +1,2 @@
+// A literal is a float of the type.
+let f = { (x:F32):I64 in match x { -1e39 => 0, _ => 2 } }

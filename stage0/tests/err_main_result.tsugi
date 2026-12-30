@@ -1,0 +1,2 @@
+// `main` gives nothing, or a Result of nothing.
+let main():Result<I64, Bytes> { .ok(1) }

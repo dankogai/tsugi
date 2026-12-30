@@ -1,0 +1,9 @@
+// `try` at the top of a file: an error ends the program with it.
+let f(n:I64):Result<I64, Bytes> { if n > 0 { .ok(n) } else { .err('not above 0') } }
+let a = try f(3)
+say(a)
+try f(2)
+let g = { (n:I64):Result<I64, Bytes> in .ok((try f(n)) + 1) }
+say(g(1), g(0))
+if a == 3 { let b = try f(0); say(b) }
+say('never')

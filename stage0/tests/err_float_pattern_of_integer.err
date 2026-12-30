@@ -1,0 +1,1 @@
+err_float_pattern_of_integer.tsugi:2:36: error: float pattern cannot match Int64

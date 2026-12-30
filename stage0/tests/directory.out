@@ -1,0 +1,13 @@
+['inner', 'one.txt', 'two.txt']
+['three.txt']
+true false 2
+false true 0
+true false
+err(no such file or directory)
+err(no such file or directory)
+err(no such file or directory)
+err(is a directory)
+err(directory not empty)
+err(no such file or directory)
+err(no such file or directory)
+ok(())

@@ -18,7 +18,8 @@
 #      with `--lib`, are called by the JavaScript beside each, and those
 #      that begin with `libjs`, built with `--js` too, by way of the file
 #      that is made beside the module;
-#   5. a program reads files by paths that begin with `..` and with `/`;
+#   5. a program reads files by paths that begin with `..` and with `/`, and
+#      lists, asks about and removes what is in a directory, by each engine;
 #   6. each of the mistakes that stop a program says why and where;
 #      `bin/tsugi run` builds a program and runs it, with the environment,
 #      also by a link to it,
@@ -368,6 +369,58 @@ for engine in wasmtime deno node bun; do
   fi
 done
 echo "ok   a file of 5 GiB"
+
+# What is in a directory, what is at a path, and removing it: more names than
+# are read at once, one that is not ASCII, and what is told of each mistake.
+mkdir "$work/directory"
+cat >"$work/directory/directory.tsugi" <<'END'
+let work():Result<(), FileError> {
+  try makeDirectory('t/a/b')
+  try writeFile('t/one.txt', '1')
+  try writeFile("t/日本.txt".bytes, '123')
+  say((try readDirectory('t')).map { Text::fromUTF8($0) ?? "?" })
+  let info = try fileInfo("t/日本.txt".bytes)
+  let age = Date::now().since(info.modified).seconds
+  say(info.isFile, " ", info.count, " ", (-60.0 ... 60.0).has(age))
+  let inner = try fileInfo('t/a')
+  say(inner.isDirectory, " ", inner.count, " ", fileInfo('t/one.txt/x'))
+  say(removeFile('t/a'), removeDirectory('t'), removeDirectory('t/one.txt'))
+  say(readDirectory('t/none'), readDirectory('t/one.txt'))
+  try removeDirectory('t/a/b')
+  try removeDirectory('t/a')
+  for name in try readDirectory('t') { try removeFile('t/' ++ name) }
+  say(try readDirectory('t'))
+  try removeDirectory('t')
+  for i in 0 ..< 1000 {
+    try makeDirectory(`many/a name so long that few fit ${i}`.bytes)
+  }
+  let many = try readDirectory('many')
+  say(many.count, many == many.sorted(), Set(...many).count)
+  for name in many { try removeDirectory('many/' ++ name) }
+  removeDirectory('many')
+}
+say(work())
+END
+cd "$work/directory"
+tsugi build directory.tsugi directory.wasm
+want='["a", "one.txt", "日本.txt"]
+true 3 true
+true 0 err(no such file or directory)
+err(is a directory)err(directory not empty)err(no such file or directory)
+err(no such file or directory)err(no such file or directory)
+[]
+1000true1000
+ok(())'
+for engine in wasmtime deno node bun; do
+  command -v "$engine" >/dev/null 2>&1 || continue
+  got=$(printed directory)
+  if [ "$got" != "$want" ]; then
+    echo "FAIL what is in a directory, by $engine: $got" >&2
+    exit 1
+  fi
+done
+echo "ok   what is in a directory"
+cd "$work/large"
 
 # A Buffer of nearly all that a memory of 32 bits has, and a part of such a
 # file read into its end. It is touched here and there, and takes no room for

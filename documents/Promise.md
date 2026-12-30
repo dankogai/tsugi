@@ -148,7 +148,7 @@ show()
 - A file without statements runs its `main`, and still does: once its
   variables are made, awaited ones too. So `let settings = await load()`
   can stand above `async let main()`.
-- `return` and `try` have no function to leave there, as in any statement
+- `return` has no function to leave there, as in any statement
   at the top of a file.
 
 A module has no statements at its top, but it can wait in what its

@@ -2414,6 +2414,14 @@ export extend Machine {
     if d == '%close' { return .int(close(intOf(a))) }
     if d == '%create' { return .int(create(bytesOf(a))) }
     if d == '%makeDir' { return .int(makeDir(bytesOf(a))) }
+    if d == '%removeAt' {
+      return .int(removeAt(bytesOf(a), intOf(given[1])))
+    }
+    if d == '%infoAt' { return .bytes(infoAt(bytesOf(a))) }
+    if d == '%openDir' { return .int(openDir(bytesOf(a))) }
+    if d == '%readDir' {
+      return .bytes(readDir(intOf(a), intOf(given[1])))
+    }
     if d == '%openFile' {
       return .int(openFile(bytesOf(a), intOf(given[1])))
     }
@@ -3135,6 +3143,25 @@ export extend Machine {
           let end = literal(b)
           if closed { return !less(end, n) }
           return less(n, end)
+        }
+        true
+      }
+      .floatPat(lo, hi, closed, _) => {
+        let single = ast.kind(t) == 'float32'
+        let n = if single { F64(float32Of(v)) } else { floatOf(v) }
+        let at = { (end:ast.Expr):F64 in
+          match end.node {
+            .floatExpr(bits, bits32) => if single {
+              F64(float32Bits(literal(bits32)))
+            } else {
+              floatFromBits(literal(bits))
+            },
+            _ => bad('a float literal'),
+          }
+        }
+        if let a = lo { if !(n >= at(a)) { return false } }
+        if let b = hi {
+          return if closed { n <= at(b) } else { n < at(b) }
         }
         true
       }

@@ -40,6 +40,13 @@
  *             for the whole file at every piece
  *   makeDirectory makes a directory in one that is there: 0, or WASI's
  *             number for why not, which is 20 if something is there
+ *   remove    removes a file, or an empty directory if `directory` is true: 0,
+ *             or WASI's number for why not
+ *   list      the names of what a directory has in it, or WASI's number for
+ *             why it cannot be listed
+ *   info      what is at a path, symbolic links followed, or WASI's number
+ *             for why it cannot be told. A program is told that a host without
+ *             one of these three does not support it
  *   load      the JavaScript module that the program uses by `name`, which
  *             is its path from the program's own file, `./lib/clock.js`:
  *             what `import()` gives of it. A host without it runs only
@@ -62,12 +69,25 @@
  *   writeFile: (path: string, data: Uint8Array) => number,
  *   open?: (path: string, how: number) => OpenFile | number,
  *   makeDirectory: (path: string) => number,
+ *   remove?: (path: string, directory: boolean) => number,
+ *   list?: (path: string) => string[] | number,
+ *   info?: (path: string) => PathInfo | number,
  *   load?: (name: string) => Promise<Record<string, unknown>>,
  *   fetch?: typeof fetch,
  *   env?: Record<string, string>,
  *   terminal?: (fd: number) => boolean,
  *   about?: About,
  * }} Host
+ */
+
+/**
+ * What is at a path. `size` is in bytes, and `modified` in milliseconds since
+ * the start of 1970.
+ * @typedef {{
+ *   kind: "file" | "directory" | "other",
+ *   size: number,
+ *   modified: number,
+ * }} PathInfo
  */
 
 /**
@@ -644,6 +664,16 @@ function prepare(host) {
   const open = new Map();
   const openFile = host.open?.bind(host) ?? wholly(host);
   const DIRS = new Map([[3, "."], [4, "/"]]);
+  // The path that a program gives as those bytes of its memory, found in the
+  // directory `dir`.
+  /** @type {(dir: number, path: number, length: number) => string} */
+  const pathAt = (dir, path, length) =>
+    (dir === 4 ? "/" : "") + new TextDecoder().decode(
+      new Uint8Array(memory.buffer, path, length),
+    );
+  // The directories that are being listed: the names that each has.
+  /** @type {Map<number, Uint8Array[]>} */
+  const listing = new Map();
   let nextFd = 5;
   // Thrown by proc_exit to unwind out of the program.
   /** @type {{ status: number }[]} */
@@ -781,7 +811,7 @@ function prepare(host) {
         }
         return host.writeFile(out.path, data);
       }
-      return files.delete(fd) ? 0 : BADF;
+      return files.delete(fd) || listing.delete(fd) ? 0 : BADF;
     },
     // Only the kind is asked for: 4, a regular file, which is all that
     // `readFile` hands over.
@@ -831,9 +861,16 @@ function prepare(host) {
       opened,
     ) {
       if (!DIRS.has(dir)) return BADF;
-      const name = (dir === 4 ? "/" : "") + new TextDecoder().decode(
-        new Uint8Array(memory.buffer, path, pathLen),
-      );
+      const name = pathAt(dir, path, pathLen);
+      // Flag 2 is for a directory, which is opened to be listed.
+      if ((oflags & 2) !== 0) {
+        const names = host.list?.(name) ?? 52;
+        if (typeof names === "number") return names;
+        listing.set(nextFd, names.map((n) => encoder.encode(n)));
+        new DataView(memory.buffer).setUint32(opened, nextFd, true);
+        nextFd++;
+        return 0;
+      }
       // The right to ask how large it is, bit 21, is what `File` asks for,
       // and bit 6 that to write.
       if ((rights & 0x200000n) !== 0n) {
@@ -862,10 +899,50 @@ function prepare(host) {
     },
     path_create_directory(dir, path, pathLen) {
       if (!DIRS.has(dir)) return BADF;
-      const name = (dir === 4 ? "/" : "") + new TextDecoder().decode(
-        new Uint8Array(memory.buffer, path, pathLen),
+      return host.makeDirectory(pathAt(dir, path, pathLen));
+    },
+    // 52 is WASI's number for what is not supported.
+    path_unlink_file(dir, path, pathLen) {
+      if (!DIRS.has(dir)) return BADF;
+      return host.remove?.(pathAt(dir, path, pathLen), false) ?? 52;
+    },
+    path_remove_directory(dir, path, pathLen) {
+      if (!DIRS.has(dir)) return BADF;
+      return host.remove?.(pathAt(dir, path, pathLen), true) ?? 52;
+    },
+    // Only what it is, its size and when it was changed are asked for.
+    path_filestat_get(dir, _flags, path, pathLen, into) {
+      if (!DIRS.has(dir)) return BADF;
+      const info = host.info?.(pathAt(dir, path, pathLen)) ?? 52;
+      if (typeof info === "number") return info;
+      new Uint8Array(memory.buffer, into, 64).fill(0)[16] =
+        info.kind === "directory" ? 3 : info.kind === "file" ? 4 : 0;
+      const view = new DataView(memory.buffer);
+      view.setBigUint64(into + 32, BigInt(info.size), true);
+      view.setBigUint64(
+        into + 48,
+        BigInt(Math.round(info.modified * 1000)) * 1000n,
+        true,
       );
-      return host.makeDirectory(name);
+      return 0;
+    },
+    // The place of an entry is how many come before the next.
+    fd_readdir(fd, into, room, from, used) {
+      const names = listing.get(fd);
+      if (names === undefined) return BADF;
+      const memoryNow = new Uint8Array(memory.buffer, into, room);
+      let at = 0;
+      for (let i = Number(from); i < names.length && at < room; i++) {
+        const entry = new Uint8Array(24 + names[i].length);
+        const view = new DataView(entry.buffer);
+        view.setBigUint64(0, BigInt(i + 1), true);
+        view.setUint32(16, names[i].length, true);
+        entry.set(names[i], 24);
+        memoryNow.set(entry.subarray(0, room - at), at);
+        at = Math.min(room, at + entry.length);
+      }
+      new DataView(memory.buffer).setUint32(used, at, true);
+      return 0;
     },
     args_sizes_get(count, size) {
       const view = new DataView(memory.buffer);
@@ -1172,6 +1249,64 @@ function wholly(host) {
   };
 }
 
+// `remove`, `list` and `info` of a Host whose files are `files`, by their
+// whole paths. A directory is there if a file is in it, and cannot be removed.
+/** @param {Map<string, Uint8Array>} files */
+export function inMemory(files) {
+  // The path without what says nothing: `./a//b/` is `a/b`, and `.` is ``.
+  /** @param {string} path */
+  const plain = (path) =>
+    (path[0] === "/" ? "/" : "") +
+    path.split("/").filter((part) => part !== "" && part !== ".").join("/");
+  /** @param {string} path */
+  const found = (path) => {
+    for (const [name, data] of files) {
+      if (plain(name) === plain(path)) return { name, data };
+    }
+  };
+  /** @param {string} path */
+  const within = (path) => {
+    const base = plain(path);
+    const head = base === "" || base === "/" ? base : base + "/";
+    /** @type {Set<string>} */
+    const names = new Set();
+    for (const name of files.keys()) {
+      const whole = plain(name);
+      if (whole[0] === "/" && head === "") continue;
+      if (whole.startsWith(head) && whole !== head) {
+        names.add(whole.slice(head.length).split("/")[0]);
+      }
+    }
+    return [...names];
+  };
+  return {
+    // 44 is not there, 54 no directory, 31 a directory and 55 not empty.
+    /** @type {(path: string, directory: boolean) => number} */
+    remove: (path, directory) => {
+      const file = found(path);
+      if (file === undefined) {
+        return within(path).length === 0 ? 44 : directory ? 55 : 31;
+      }
+      if (directory) return 54;
+      files.delete(file.name);
+      return 0;
+    },
+    /** @type {(path: string) => string[] | number} */
+    list: (path) => {
+      if (found(path) !== undefined) return 54;
+      const names = within(path);
+      return names.length === 0 && plain(path) !== "" ? 44 : names;
+    },
+    /** @type {(path: string) => PathInfo | number} */
+    info: (path) => {
+      const size = found(path)?.data.length;
+      if (size !== undefined) return { kind: "file", size, modified: 0 };
+      if (within(path).length === 0 && plain(path) !== "") return 44;
+      return { kind: "directory", size: 0, modified: 0 };
+    },
+  };
+}
+
 /**
  * A world that is all in memory: `files` by their paths, which the program
  * reads from and writes to, `input` as its standard input, and what it
@@ -1214,6 +1349,7 @@ export function memoryHost(given = {}) {
     },
     // A file here is its whole path, and there is no directory to make.
     makeDirectory: () => 0,
+    ...inMemory(files),
     load: given.load,
     fetch: given.fetch,
     env: given.env,

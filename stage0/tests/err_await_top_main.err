@@ -1,1 +1,1 @@
-err_await_top_main.tsugi:6:5: error: `main` must take no parameters and return nothing
+err_await_top_main.tsugi:6:5: error: `main` must take no parameters, and return nothing or a `Result<(), E>`

@@ -1,0 +1,1 @@
+err_float_range_count.tsugi:2:10: error: `Float64` has no next one: a range of them is asked `has(x)`, and not walked

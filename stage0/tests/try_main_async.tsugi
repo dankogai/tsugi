@@ -1,0 +1,7 @@
+// An `async` one gives the Promise of a Result.
+async let f(n:I64):Result<I64, Bytes> { await sleep(0.01); if n > 0 { .ok(n) } else { .err('low') } }
+async let main():Result<(), Bytes> {
+  say(try await f(1))
+  say(try await f(0))
+  .ok(())
+}

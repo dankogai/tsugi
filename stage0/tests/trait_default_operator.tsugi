@@ -1,0 +1,11 @@
+// And of `+`, for a type with parameters too.
+trait P { let ::(infix +)(a:Self, b:Self):Self; let .n():I64 }
+extend P { let ::(infix +)(a:Self, b:Self):Self { say('given'); if a.n() > b.n() { a } else { b } } }
+struct S { .x:I64 }
+extend S:P { let .n():I64 { .x } }
+struct U<T> { .x:T }
+extend U<T>:P { let .n():I64 { 4 } }
+struct V { .x:I64 }
+extend V:P { let .n():I64 { .x } let ::(infix +)(a:Self, b:Self):Self { say('own'); V(a.x + b.x) } }
+let add<T:P>(a:T, b:T):I64 { (a + b).n() }
+let main() { say(add(S(1), S(2)), add(U('a'), U('b')), add(V(1), V(2)), (S(5) + S(4)).x, (V(5) + V(4)).x) }

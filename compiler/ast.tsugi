@@ -834,6 +834,9 @@ export recursive union PatternNode {
   // out, as in `lo...` and `..<hi`.
   // `byte` for `'a'...'z'`: the ends are the numbers of Bytes.
   .rangePat(lo:Bytes?, hi:Bytes?, closed:Bool, byte:Bool = false),
+  // `lo...hi` of float literals, each with its sign, either of which may be
+  // left out, and `18.5`, which is both ends. `text` is how it is written.
+  .floatPat(lo:Expr?, hi:Expr?, closed:Bool, text:Bytes),
   // `"a"..."z"`: the Graphemes between these. The checker keeps the one that
   // is matched in `local`, and `test` is whether it is one of them.
   .graphemesPat(

@@ -112,8 +112,11 @@ const status = run(wasm, memoryHost({
   and `readFile`, `writeFile` and `makeDirectory` are its files and
   directories. `open`, if it has one, opens a file to be read and written in
   pieces, for [`File`](../documents/File.md); without it, the whole file is
-  asked for at each piece. `env`, `terminal` and `about`, if it has them, are its
-  environment, which of its standard streams are terminals, and what
+  asked for at each piece. `remove`, `list` and `info` are for `removeFile`,
+  `removeDirectory`, `readDirectory` and `fileInfo`, which give an `.err` in a
+  host without them; `inMemory(files)` makes the three for files in a map, as
+  those of `memoryHost` are. `env`, `terminal` and `about`, if it has them, are
+  its environment, which of its standard streams are terminals, and what
   [`Sys`](../documents/Sys.md) says of where it runs. `memoryHost` makes
   one that is all in memory; `shellHost` of `deno.js` and of `node.js` is
   the shell's.

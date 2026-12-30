@@ -163,6 +163,9 @@ function maybe(pos: Pos): Pattern {
   return { k: "ctor", pos, name: "some", args: [bound], std: true };
 }
 
+// The `to` of a `try` at the top of a file, where a failure ends the program.
+export const TOP = "%top";
+
 // The body of an `async` function, as the body of one that returns a
 // Promise. `ret` is the type the function is declared to give, which an
 // `async` closure need not say, and `params` the names of what it takes,
@@ -368,8 +371,7 @@ export function rewriteAsync(
           )),
         ]);
       case "try":
-        if (top) fail(e.pos, "`try` outside of a function");
-        return { ...e, e: plain(e.e), to: promise };
+        return { ...e, e: plain(e.e), to: top ? TOP : promise };
       case "break":
       case "continue": {
         const loop = target(e.label);
@@ -821,8 +823,7 @@ export function rewriteAsync(
       case "field":
         return one((v) => ({ ...e, e: v }), true);
       case "try":
-        if (top) fail(e.pos, "`try` outside of a function");
-        return one((v) => ({ ...e, e: v, to: promise }));
+        return one((v) => ({ ...e, e: v, to: top ? TOP : promise }));
       case "call": {
         const c = e.callee;
         const marks = e.args.map((a) => a.k === "inout");
@@ -1144,13 +1145,43 @@ export function rewriteAsync(
 // value, with a `let` that names it. A file without statements runs its
 // `main` when its variables are made, so here the last statement calls
 // it: `main` is that function, if the program has one.
+//
+// A `main` that says what it returns gives a Result, or an `async` one the
+// Promise of it. It is run by a statement, `try main()`.
 export function gatherTop(
   globals: GlobalDecl[],
   main: FnDecl | undefined,
 ): GlobalDecl[] {
+  if (main?.ret !== undefined && !globals.some((g) => g.stmt)) {
+    // Where in the file it failed is not known: a line of 0 says so.
+    const pos = { ...main.pos, line: 0 };
+    let run: Expr = {
+      k: "call",
+      pos,
+      callee: { k: "var", pos, name: "main" },
+      args: [],
+    };
+    if (main.ret.k === "name" && main.ret.name === "Promise") {
+      run = { k: "unary", pos, op: "await", e: run };
+    }
+    const e: Expr = { k: "try", pos, e: run };
+    const name = "%main";
+    globals = [...globals, {
+      name,
+      short: name,
+      mod: main.mod,
+      pos,
+      init: { k: "block", pos, stmts: [{ k: "expr", pos, e, semi: true }] },
+      mut: false,
+      stmt: true,
+      callsMain: true,
+    }];
+    main = undefined;
+  }
   const first = globals.findIndex((g) => waits(g.init));
   if (first < 0) return globals;
   const callsMain = main !== undefined && !globals.some((g) => g.stmt);
+  const tries = globals.some((g) => g.callsMain);
   // What each file has from there on: those of one file are together.
   const runs: GlobalDecl[][] = [];
   for (const g of globals.slice(first)) {
@@ -1224,7 +1255,7 @@ export function gatherTop(
       mut: false,
       stmt: true,
       late: true,
-      callsMain,
+      callsMain: callsMain || tries,
     });
     for (const g of run) {
       if (g.stmt) continue;

@@ -215,8 +215,8 @@ let main() {
 | ---------------------------- | ------------------------------------------------ |
 | `_`                          | anything                                         |
 | `name` `var name`            | anything, and gives it the name                  |
-| `42` `true` `"yes"` `'yes'`  | that value                                       |
-| `1...9` `10...` `"a"..."z"`  | what is in that [range](Range.md): an integer, a `Byte` or a `Grapheme` |
+| `42` `1.5` `true` `"yes"` `'yes'` | that value                                  |
+| `1...9` `10...` `..<0.5` `"a"..."z"` | what is in that [range](Range.md): an integer, a float, a `Byte` or a `Grapheme` |
 | `nil` `.some(p)`             | an [optional](Optional.md)                       |
 | `.choice` `.choice(p, q)`    | that choice of a [union](union.md#taking-one-apart), whatever is in it, or with fields that fit |
 | `Point(p, q)` `Point(x: p)`  | a [struct](struct.md#taking-one-apart) whose fields fit |
@@ -224,7 +224,7 @@ let main() {
 | `p \| q`                     | what either fits                                 |
 
 - They nest: `.some((0, name))` is a pattern.
-- There are none of floats or arrays. Use a guard, `x if x == 1.5`.
+- There are none of arrays. Use a guard, `xs if xs.count == 2`.
 - The [reference](reference.md#patterns) has every rule.
 
 ### Every value has an arm
@@ -520,6 +520,10 @@ let main() {
 1: nil
 2: cannot read it
 ```
+
+Outside of a function there is nothing to return from. There a `try` that fails
+[ends the program](Toplevel.md#try-at-the-top) and says why, and so does a
+`main` that returns an `.err`.
 
 A mistake in the program, as an index out of range or a division by zero, is no
 such failure. It [stops the program](reference.md#traps), and nothing catches

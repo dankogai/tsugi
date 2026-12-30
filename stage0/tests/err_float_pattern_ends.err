@@ -1,0 +1,1 @@
+err_float_pattern_ends.tsugi:2:44: error: expected a number with a point in it, found `2`

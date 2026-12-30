@@ -4111,6 +4111,19 @@ function emitOnce(
           }
           return out;
         }
+        case "float": {
+          // A `nan` fits none: it is not equal to it, below it or above.
+          const op = t.k === "float32" ? "f32." : "f64.";
+          const tests = !p.text.includes("..")
+            ? [["eq", p.lo] as const]
+            : [["ge", p.lo] as const, [p.closed ? "le" : "lt", p.hi] as const];
+          return tests.flatMap(([test, end]) =>
+            end === undefined ? [] : [
+              "(br_if " + next + " (i32.eqz (" + op + test + " " + get(v, t) +
+              " " + expr(end) + ")))",
+            ]
+          );
+        }
         case "bool":
           return [
             "(br_if " + next + " (i32.ne " + get(v, t) + " (i32.const " +

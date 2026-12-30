@@ -275,7 +275,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - no `main` needed: the statements at the top of the file being compiled
   are the program, run in order among its variables. A file that only
   declares starts at `let main() { ... }` instead, and with statements
-  `main` is a function like any other
+  `main` is a function like any other. A `main` may give a `Result`, and `try`
+  goes at the top of a file: an error is written and the program
+  [ends with it](Toplevel.md#try-at-the-top)
 - top-level variables: `let limit = 100` or `var count = 0` outside any
   function is one value for the whole program, made before `main` runs, in
   the order written. Every function can use it, function values included,
@@ -341,6 +343,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   a `Result<JSValue, Text>`; `v.number`, `v.text` and the like are what the
   value is, `f.call([1, "a"])` calls a function, and `await p.promise()`
   waits for a Promise
+- `readDirectory(path)`, `fileInfo(path)`, `removeFile(path)` and
+  `removeDirectory(path)`: what is in a directory, what is at a path, and
+  [removing it](Toplevel.md#directories-and-what-is-at-a-path)
 - `makeDirectory(path)`, beside `readFile` and `writeFile`: the directory
   and those above it that are missing. Only the main file's statements, or else its `main`, run.
   `import geometry` is the older spelling of `use geometry`, kept for now
@@ -599,7 +604,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `"[Point]"`, and inside a generic function `T.name` is the name of what
   `T` is there
 - unions with positional fields; nested, literal and wildcard patterns,
-  and ranges as patterns: `match n { ..<0 => ..., 1...9 => ... }`
+  and ranges as patterns: `match n { ..<0 => ..., 1...9 => ... }`,
+  of [floats](Range.md#floats) too: `match bmi { ..<18.5 => ..., _ => ... }`
 - several patterns for an arm: `match c { .red | .green => ..., _ => ... }`
 - a guard for an arm: `match n { x if x % 2 == 0 => ..., _ => ... }`
 - a struct in a pattern as it is made, `match p { Point(x: 0) => ... }`,

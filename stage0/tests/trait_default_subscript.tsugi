@@ -1,0 +1,10 @@
+// The same of subscripts and operators.
+infix operator <>: ComparisonPrecedence
+trait Grid<E> { get .count:I64; get ([i:I64]):E; set ([i:I64])=v:E; let .first():E; let ::(infix <>)(a:Self, b:Self):Bool }
+extend Grid<X> { get ([k:I64]):X { .first() } set ([k:I64])=v:X { say('no set') } let ::(infix <>)(a:Self, b:Self):Bool { a.count != b.count } }
+struct One { .x:I64 }
+extend One:Grid<I64> { get .count:I64 { 1 } let .first():I64 { .x } }
+struct Two { .xs:[I64] }
+extend Two:Grid<I64> { get .count:I64 { 2 } let .first():I64 { .xs[0] } get ([i:I64]):I64 { .xs[i] } set ([i:I64])=v:I64 { .xs[i] = v } let ::(infix <>)(a:Self, b:Self):Bool { say('own'); true } }
+let f<T:Grid<I64>>(x:T) { var y = x; y[1] = 9; say(y[1], y <> x) }
+let main() { f(One(5)); f(Two([1, 2])); say(One(3)[7], Two([4, 5])[1]) }

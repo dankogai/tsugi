@@ -1,0 +1,5 @@
+// And in other patterns, and as the type that is matched says.
+let f = { (p:F64?):I64 in match p { .some(0.0 ... 3.0) => 1, .some(x) => 2, nil => 3 } }
+say(f(1.0), f(nil), f(4.0))
+let xs:[F64] = [0.1, 0.7]
+say(xs.filter { (0.5...).has($0) }, xs.map { match $0 { ..<0.5 => 0, _ => 1 } })

@@ -1,0 +1,12 @@
+// What a type declares is what a function of a `T:Solid` calls, where
+// `Solid` gives the function that `Shape` asks for.
+trait Shape { let .area():I64 }
+trait Solid: Shape { let .side():I64 }
+extend Solid { let .area():I64 { 6 * .side() * .side() } }
+struct Ball { .r:I64 }
+extend Ball: Solid & Shape { let .side():I64 { .r } let .area():I64 { 100 } }
+struct Cube { .r:I64 }
+extend Cube: Solid & Shape { let .side():I64 { .r } }
+let a<T:Shape>(x:T):I64 { x.area() }
+let b<T:Solid>(x:T):I64 { x.area() }
+let main() { say(Ball(1).area(), a(Ball(1)), b(Ball(1)), Cube(1).area(), a(Cube(1)), b(Cube(1))) }

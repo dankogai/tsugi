@@ -773,8 +773,10 @@ Running a program runs the file that was compiled:
   body and declares nothing: a call, an assignment, an `if`, `for`,
   `while` or `match`.
 - If it has no statement at its top and declares a function `main`, that
-  is then called. Such a `main` has no parameters, no type parameters and
-  no return type.
+  is then called. Such a `main` has no parameters and no type parameters, and
+  returns nothing or a `Result<(), E>` where `E` is `Textable`. If it returns
+  `.err(e)`, the file's name, `: ` and `e.toText()` are written to standard
+  error, and the program ends with status 1. An `async` one is waited for.
 - If it has statements, `main` is a function like any other, and runs only
   if they call it.
 - A file with neither is a program that does nothing.
@@ -1164,6 +1166,11 @@ to with `var`, and only in a file that can see the extension.
   `trait Name<E>: Sequence<E>`, and a type implements it with those same
   types. What an extension of `Name` gives comes before what one of `A` gives
   by the same name.
+- An extension of a trait may give what that trait asks for, or what one that it
+  refines asks for, with the signature that is asked. A type that has none of
+  its own has that one. In a function of a `T:Name`, a function that `Name` or a
+  trait it refines asks for is always the type's, whoever gave it; one that none
+  of them asks for is that of the extension.
 - A function a trait asks for may have type parameters of its own,
   `let .name<U:Bound>(u:U):R`, which come after `Self` and the trait's
   and are named as none of those. Each call settles them. The function
@@ -1226,7 +1233,7 @@ and `<S:Sequence<I64>>` or `<E, S:Sequence<E>>` for a trait with
 parameters, whose arguments must be what the type makes them. Inside, the
 traits' functions may be used on `T`. At each use of the function the type
 that `T` turns out to be must implement them, or it is an error. Type
-parameters of a `type` cannot have bounds.
+parameters of a `type` cannot have bounds: those of its extensions can.
 
 On a value whose type is a type parameter, `x.name()` means the function
 of that name in one of the parameter's traits, and `T::name()` likewise for
@@ -1769,6 +1776,9 @@ About `try`:
   `E`; what its `T` is does not matter. On a `T?` it is `match e { .some(x)
   => x, nil => return nil }`, and the function must return an `Option`.
   The two do not mix, and nothing is converted.
+- At the top of a file, and in what a variable there is made of, there is no
+  function to return from. There `e` is a `Result<T, E>` with an `E` that is
+  `Textable`, and an `.err(e)` ends the program as `die(e.toText())` does.
 - It applies to what follows it as a unary operator does: `try f(x) + 1`
   is `(try f(x)) + 1`, and each call that may fail gets its own `try`.
 
@@ -1848,6 +1858,8 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | `42n` `-1n`           | that `BigInt`; where one is matched, `42` is `42n`        |
 | `1...9` `0..<10`      | an integer of the type matched in that range              |
 | `1...` `...9` `..<10` | likewise, with one end                                    |
+| `1.5` `-0.5`          | the floats equal to it                                    |
+| `0.0...1.0` `0.0..<1.0` `0.5...` `..<0.5` | a float in that range                 |
 | `true` `false`        | that `Bool`                                               |
 | `'yes'` `''`          | the `Bytes` equal to it                                   |
 | `"yes"` `""`          | the `Text` equal to it. Not read by stage0                |
@@ -1867,6 +1879,12 @@ An integer in a pattern, and an end of a range pattern, is a literal, `-`
 before it or not, of the type matched: neither `300` nor `0...300` can match
 a `U8`. A range that has no integer in it, as `5...1` and `0..<0` have not,
 is an error, and there is none of `BigInt`s.
+
+A float literal, `-` before it or not, matches the floats that are `==` to it,
+so `0.0` matches `-0.0`, and a range of two or one what is between them, as
+[`has`](#ranges) says. An integer literal does not match a float, nor a float
+literal an integer. A `nan` fits none, and a `match` on a float needs a
+catch-all arm.
 
 A `Bytes` literal in a pattern is what the type matched makes it. On
 `Bytes`, and where nothing says what is matched, it matches the `Bytes`
@@ -2460,8 +2478,9 @@ struct Range<I> { .lowerBound:I, .upperBound:I, .closed:Bool }
 `a ..< b` is `Range(a, b, false)` and `a ... b` is `Range(a, b, true)`,
 where `a` and `b` are of one integer type: that of the `Range` the
 expression is wanted as, or else that of the end that is not a literal,
-or else `Int64`. Anything else at an end is an error. The operators bind
-tighter than comparisons and looser than `+`, and do not chain.
+or else `Int64`. They may be `Byte`s, `Grapheme`s or floats of one type as well;
+those of the last two are not walked. Anything else at an end is an error. The
+operators bind tighter than comparisons and looser than `+`, and do not chain.
 
 A range may be written with one end. With `I` the type of the end that
 is written:
@@ -2471,6 +2490,9 @@ is written:
 | `a...`    | `Range(a, I::max, true)`   |
 | `...b`    | `Range(I::min, b, true)`   |
 | `..<b`    | `Range(I::min, b, false)`  |
+
+Of floats, `I::infinity` is there in place of `I::max` and `-I::infinity` in
+place of `I::min`.
 
 `a...` is that where what follows `...` is `)`, `]`, `}`, `,`, `;`, `{`,
 the end of a template's `${`, or a new line; anywhere else `...` goes on
@@ -2486,8 +2508,10 @@ to the other end. There is no `a..<`.
   `Strideable`: an integer type or `Byte`. The elements are those from
   `a` up, each `x.advanced(by: 1)` of the one before; none past the last
   is worked out.
-- A range is of integers, of Bytes or of Graphemes. An end written as a
-  `Bytes` literal makes it a `Range<Byte>`, and each end is then a `Byte`:
+- A range of floats has every float between its ends, by `<` and `<=`: a `nan`
+  is in none, and one with a `nan` for an end is empty. It is no `Sequence`.
+- A range is of integers, of floats, of Bytes or of Graphemes. An end written as
+  a `Bytes` literal makes it a `Range<Byte>`, and each end is then a `Byte`:
   `'a'...'z'`, `s[0]..<'z'`, `'x'...`. One written as a `Text` literal makes
   it a `Range<Grapheme>`, `"a"..."z"`, which has both of its ends, and has
   every `Grapheme` ordered between them. It is no `Sequence`.
@@ -2626,6 +2650,10 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
 | `readFile(path)` | `Result<Bytes, FileError>` | the whole file at `path`, or why it cannot be read |
 | `writeFile(path, data)` | `Result<(), FileError>` | makes the file at `path` hold exactly `data`, creating or replacing it, or says why it cannot |
 | `makeDirectory(path)` | `Result<(), FileError>` | makes the directory at `path`, and those it is to be in that are not there; one that is there is left as it is |
+| `readDirectory(path)` | `Result<[Bytes], FileError>` | the names of what the directory at `path` has in it, sorted, without `.` and `..` |
+| `removeFile(path)` | `Result<(), FileError>` | removes the file at `path`, or the symbolic link; of a directory it is `.err(.isDirectory)` |
+| `removeDirectory(path)` | `Result<(), FileError>` | removes the directory at `path`, if nothing is in it |
+| `fileInfo(path)` | `Result<FileInfo, FileError>` | what is at `path`, links followed: its `isFile`, `isDirectory`, `count` of bytes, 0 but for a file, and `modified`, a `Date` |
 | `File::open(path, writing: false)` | `Result<File, FileError>` | opens the file at `path`, to be read, and written too if `writing` is `true` |
 | `File::create(path)` | `Result<File, FileError>` | makes the file at `path` empty, creating or replacing it, and opens it to be written and read |
 | `print(x)`        | nothing          | writes `x.toText()` to standard output                            |
@@ -3393,7 +3421,8 @@ stops at the first one. The compiled module exports `_start` and `memory`, and
 has in it only what `_start` leads to. Of `wasi_snapshot_preview1` it imports
 what it uses of these: `fd_write`, `fd_read`, `fd_pread`, `fd_pwrite`,
 `fd_filestat_get`, `fd_close`, `path_open`,
-`path_create_directory`, `fd_fdstat_get`, `fd_prestat_get`,
+`path_create_directory`, `path_unlink_file`, `path_remove_directory`,
+`path_filestat_get`, `fd_readdir`, `fd_fdstat_get`, `fd_prestat_get`,
 `fd_prestat_dir_name`, `proc_exit`, `args_sizes_get`, `args_get`, `random_get`,
 `clock_time_get`, `poll_oneoff`, `environ_sizes_get` and `environ_get`. It needs
 a runtime with the WebAssembly garbage collection proposal; a program that uses

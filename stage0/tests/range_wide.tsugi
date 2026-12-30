@@ -1,0 +1,17 @@
+// A range of more integers than an Int64 counts to says `Int64::max`.
+let main() {
+  say((U64(0) ..< U64::max).count)
+  say((U64(0) ... U64::max).count)
+  say((U64::max - U64(3) ... U64::max).count)
+  say((U64(0) ... U64::max).stride(by: 2).count)
+  say((U64(0) ... U64::max).stride(by: 2 ** 62).toArray())
+  say((U64(0) ... U64::max).stride(by: -(2 ** 62)).toArray())
+  say((U64(0) ... U64::max).stride(by: I64::min).toArray())
+  say((U64(0) ... U64::max).indexOf(U64::max))
+  say((U64(0) ... U64::max).indexOf(U64(77)))
+  say(U64(5).distance(to: U64(2)))
+  say(U64::max.distance(to: U64::max - U64(2)))
+  say((U64(0) ... U64::max).at(-1))
+  say((U64(0) ... U64::max).last)
+  say((I64::min ... I64::max).stride(by: I64::min).toArray())
+}

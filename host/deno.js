@@ -24,6 +24,7 @@ export function errno(e) {
   if (e instanceof Deno.errors.IsADirectory) return 31;
   if (e instanceof Deno.errors.NotADirectory) return 54;
   const code = /** @type {{ code?: string }} */ (e).code;
+  if (code === "ENOTEMPTY") return 55;
   if (code === "ENOSPC") return 51;
   if (code === "EROFS") return 69;
   return 29;
@@ -150,6 +151,37 @@ export function shellHost(args) {
       } catch (e) {
         // 20 is WASI's number for what is there already.
         return e instanceof Deno.errors.AlreadyExists ? 20 : errno(e);
+      }
+    },
+    remove: (path, directory) => {
+      try {
+        // Deno removes either, and 31 and 54 are WASI's numbers for a
+        // directory and for what is none.
+        const is = Deno.lstatSync(path).isDirectory;
+        if (is !== directory) return is ? 31 : 54;
+        Deno.removeSync(path);
+        return 0;
+      } catch (e) {
+        return errno(e);
+      }
+    },
+    list: (path) => {
+      try {
+        return Array.from(Deno.readDirSync(path), (entry) => entry.name);
+      } catch (e) {
+        return errno(e);
+      }
+    },
+    info: (path) => {
+      try {
+        const is = Deno.statSync(path);
+        return {
+          kind: is.isDirectory ? "directory" : is.isFile ? "file" : "other",
+          size: is.size,
+          modified: is.mtime?.getTime() ?? 0,
+        };
+      } catch (e) {
+        return errno(e);
       }
     },
     args,

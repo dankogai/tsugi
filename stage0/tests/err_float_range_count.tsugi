@@ -1,0 +1,2 @@
+// Between two floats there are no steps.
+say((0.0 ... 1.0).count)

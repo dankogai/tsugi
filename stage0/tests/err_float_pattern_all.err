@@ -1,0 +1,1 @@
+err_float_pattern_all.tsugi:2:26: error: `match` on Float64 needs a catch-all arm

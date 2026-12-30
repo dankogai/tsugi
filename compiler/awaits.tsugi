@@ -109,6 +109,9 @@ struct State {
 
 // `promise` is the name of the function's own Promise. `top` is for what
 // a file has at its top, where there is nothing to return from.
+// The `to` of a `try` at the top of a file, where a failure ends the program.
+export let top = '%top'
+
 struct Rewriter {
   .promise:Bytes,
   .inMethod:Bool,
@@ -458,6 +461,9 @@ let askedAgain(links:[Link], body:ast.Expr):ast.Expr {
 }
 
 extend Rewriter {
+  // The `to` of a `try` here.
+  let .failing():Bytes { if .top { top } else { .promise } }
+
   let .fresh():Bytes {
     let n = ._state^.count
     ._state^.count = n + 1
@@ -546,8 +552,7 @@ extend Rewriter {
         return e
       }
       .tryExpr(e: inner) => {
-        if .top { ast.fail(e.pos, '`try` outside of a function') }
-        put(e, .tryExpr(e: .plain(inner), to: .promise))
+        put(e, .tryExpr(e: .plain(inner), to: .failing()))
         return e
       }
       .breakExpr(label) => {
@@ -1026,9 +1031,8 @@ extend Rewriter {
       .inoutExpr(e: inner) => .operands(e, [inner], [true], then),
       .fieldExpr(e: inner) => .operands(e, [inner], [true], then),
       .tryExpr(e: inner) => {
-        if .top { ast.fail(e.pos, '`try` outside of a function') }
         .seq([inner], [false], {
-          put(e, .tryExpr(e: inner, to: .promise))
+          put(e, .tryExpr(e: inner, to: .failing()))
           then.gen(.some(e))
         })
       }
@@ -1377,14 +1381,26 @@ export let rewrite(
 // value, with a `let` that names it. A file without statements runs its
 // `main` when its variables are made, so here the last statement calls
 // it: `main` is that function, if the program has one.
+//
+// A `main` that says what it returns gives a Result, or an `async` one the
+// Promise of it. It is run by a statement, `try main()`.
 export let gatherTop(
   globals:[ast.GlobalDecl],
   main:ast.FnDecl?,
 ):[ast.GlobalDecl] {
+  if let f = main {
+    if let ret = f.ret {
+      if !globals.some({ $0.stmt }) {
+        return gatherTop(globals ++ [running(f, ret)], nil)
+      }
+    }
+  }
   var first = -1
   var scripted = false
+  var tries = false
   for at in 0 ..< globals.count {
     if globals[at].stmt { scripted = true }
+    if globals[at].callsMain { tries = true }
     if first < 0 && waits(globals[at].init) { first = at }
   }
   if first < 0 { return globals }
@@ -1402,12 +1418,37 @@ export let gatherTop(
     var end = at + 1
     while end < globals.count && globals[end].mod.name == last { end += 1 }
     let ends = callsMain && end == globals.count && last == ''
-    topRun(var out, globals, at, end, if ends { main } else { nil }, callsMain)
+    let runs = if ends { main } else { nil }
+    topRun(var out, globals, at, end, runs, callsMain || tries)
     at = end
   }
   // The file being compiled comes last, with or without variables.
   if callsMain && last != '' { topRun(var out, globals, at, at, main, true) }
   out
+}
+
+// The statement `try main()`, or `try await main()`, where `f` is `main` and
+// `ret` what it returns.
+let running(f:ast.FnDecl, ret:ast.TypeExpr):ast.GlobalDecl {
+  // Where in the file it failed is not known: a line of 0 says so.
+  var pos = f.pos
+  pos.line = 0
+  var run = callOf(named('main', pos), [])
+  if let .namedType(name: 'Promise') = ret {
+    run = ast.expr(pos: pos, node: .unaryExpr(op: 'await', e: run))
+  }
+  let tried = ast.expr(pos: pos, node: .tryExpr(e: run))
+  ast.globalDecl(
+    name: '%main',
+    short: '%main',
+    mod: f.mod,
+    pos: pos,
+    ann: nil,
+    init: blockOf(pos, [statement(tried)]),
+    mut: false,
+    stmt: true,
+    callsMain: true,
+  )
 }
 
 // The statement that is what one file has at its top, `globals[from]` up

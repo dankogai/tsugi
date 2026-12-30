@@ -9,6 +9,7 @@ import {
   fail,
   type FieldDecl,
   type FieldInit,
+  type FloatEnd,
   type FnDecl,
   type GlobalDecl,
   type ImplDecl,
@@ -4535,6 +4536,24 @@ export function parse(
     return undefined;
   }
 
+  // The same of a float literal, with how it is written.
+  function patternFloat(): { end: FloatEnd; text: string } | undefined {
+    const minus = at("op", "-");
+    const t = toks[i + (minus ? 1 : 0)];
+    if (t.k !== "float") return undefined;
+    const pos = toks[i].pos;
+    i += minus ? 2 : 1;
+    let [bits, bits32] = t.text.split(" ");
+    if (minus) {
+      bits = BigInt.asIntN(64, BigInt(bits) + (1n << 63n)).toString();
+      bits32 = BigInt.asIntN(32, BigInt(bits32) + (1n << 31n)).toString();
+    }
+    return {
+      end: { k: "float", pos, bits, bits32 },
+      text: (minus ? "-" : "") + t.raw,
+    };
+  }
+
   // `'a'` in a pattern: the number of the one Byte that a literal of one
   // byte is.
   function patternByte(): string | undefined {
@@ -4634,6 +4653,11 @@ export function parse(
         if (byte !== undefined) {
           return { k: "range", pos, hi: byte, closed, byte: true };
         }
+        const { end, text } = patternFloat() ?? {};
+        if (end !== undefined) {
+          const dots = closed ? "..." : "..<";
+          return { k: "float", pos, hi: end, closed, text: dots + text };
+        }
         return fail(
           toks[i].pos,
           "expected an integer, found " + describe(toks[i]),
@@ -4671,6 +4695,26 @@ export function parse(
         );
       }
       return { k: "range", pos, lo, hi, closed };
+    }
+    const low = patternFloat();
+    if (low !== undefined) {
+      const { end: lo, text } = low;
+      noSignedRange(toks[i]);
+      if (!at("op", "...") && !at("op", "..<")) {
+        return { k: "float", pos, lo, hi: lo, closed: true, text };
+      }
+      // `lo...hi`, `lo..<hi`, or `lo...` with no end of its own.
+      const dots = toks[i++].text;
+      const closed = dots === "...";
+      const high = patternFloat();
+      if (high === undefined && !(closed && endless())) {
+        fail(
+          toks[i].pos,
+          "expected a number with a point in it, found " + describe(toks[i]),
+        );
+      }
+      const all = text + dots + (high?.text ?? "");
+      return { k: "float", pos, lo, hi: high?.end, closed, text: all };
     }
     if (at("kw", "true") || at("kw", "false")) {
       i++;

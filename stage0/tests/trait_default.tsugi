@@ -1,0 +1,15 @@
+// A trait asks for a function and gives one: a type has its own instead,
+// in whatever way the function is reached.
+trait Animal { get .name:Bytes; let .speak():Bytes; var .grow(by:I64); let .pick<U>(a:U, b:U):U }
+extend Animal {
+  let .speak():Bytes { .name ++ ' speaks' }
+  let .twice():Bytes { .speak() ++ .speak() }
+  var .grow(by:I64) { }
+  let .pick<V>(a:V, b:V):V { a }
+}
+struct Dog { .name:Bytes }
+extend Dog:Animal {}
+struct Cat { .name:Bytes, .n:I64 }
+extend Cat:Animal { let .speak():Bytes { 'meow' } var .grow(by:I64) { .n += by } let .pick<V>(a:V, b:V):V { b } }
+let hear<T:Animal>(x:T) { var y = x; y.grow(3); say(x.speak(), y.twice(), y.name, y.pick(1, 2)) }
+let main() { hear(Dog('rex')); hear(Cat('tom', 0)); say(Dog('a').speak(), Cat('b', 1).speak()); var c = Cat('c', 1); c.grow(4); say(c.n) }

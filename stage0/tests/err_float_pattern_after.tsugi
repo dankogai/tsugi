@@ -1,0 +1,2 @@
+// A range takes all that is within it.
+let f = { (x:F64):I64 in match x { ...5.0 => 0, 1.0 ... 2.0 => 1, _ => 2 } }

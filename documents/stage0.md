@@ -255,7 +255,10 @@ A statement at the top of the file being compiled is kept among those
 variables, as a hidden one named `%stmt0`, `%stmt1` and so on whose
 function returns nothing: `_start` calls it in its place and sets no
 global. When there is any, `_start` does not call `main`; when there is
-none, it calls `main` if the file has one. The parser refuses a statement
+none, it calls `main` if the file has one. A `main` that says what it returns is
+called by such a statement, `try main()`, which `gatherTop` of `awaits.ts`
+adds. A `try` there, where there is no function to return from, becomes a
+`match` whose other arm is a `die`. The parser refuses a statement
 at the top of any other file.
 
 A function declared in a body with `let` carries its name on its lambda.
@@ -880,7 +883,11 @@ the longest if several do. `.` and `./` at the front of a name count for
 nothing, so `.` is the directory of every path that does not begin with
 `/`. The rest of the path goes to `path_open` with that descriptor, or
 for `makeDirectory` to `path_create_directory`, one directory at a time:
-core makes the one above when the host says it is missing. The
+core makes the one above when the host says it is missing. `removeFile`,
+`removeDirectory` and `fileInfo` hand it to `path_unlink_file`,
+`path_remove_directory` and `path_filestat_get` in the same way, and
+`readDirectory` opens the directory and reads its entries with `fd_readdir`,
+32768 bytes at a time, which core takes apart. The
 host in [`host/`](../host/README.md) has two directories, `.` and `/`, and hands
 `readFile` and `writeFile` the path as the program wrote it.
 

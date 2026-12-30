@@ -441,7 +441,10 @@ let dieTakes = '`die` takes `status:`, `message:`, or both in that order'
 // writes: `door.tsugi line 42: `, a literal of the bytes of that.
 let located(pos:ast.Pos):ast.Expr {
   let file = if pos.file == '' { ast.mainFile } else { pos.file }
-  let where = file ++ ' line ' ++ pos.line.toText().bytes ++ ': '
+  let line = if pos.line == 0 { '' } else {
+    ' line ' ++ pos.line.toText().bytes
+  }
+  let where = file ++ line ++ ': '
   ast.expr(pos: pos, node: .strExpr(value: where))
 }
 
@@ -1176,7 +1179,8 @@ let signed(info:Info, short:Bytes, pos:ast.Pos, full:Bytes) {
 // with the functions of core's traits.
 let standardFns = [
   'bytes', 'say', 'input', 'readLine', 'args', 'readFile', 'writeFile',
-  'warn', 'print', 'eprint', 'makeDirectory',
+  'warn', 'print', 'eprint', 'makeDirectory', 'readDirectory', 'removeFile',
+  'removeDirectory', 'fileInfo',
   // The functions of JavaScript's `Math`, for any float type.
   'abs', 'acos', 'acosh', 'asin', 'asinh', 'atan', 'atan2', 'atanh', 'cbrt',
   'ceil', 'cos', 'cosh', 'exp', 'expm1', 'floor', 'hypot', 'log', 'log10',
@@ -1218,6 +1222,10 @@ export let intrinsics:[Bytes:Intrinsic] = [
   'close': Intrinsic { params: [.intTy], ret: .intTy },
   'create': Intrinsic { params: [ast.bytesType], ret: .intTy },
   'makeDir': Intrinsic { params: [ast.bytesType], ret: .intTy },
+  'removeAt': Intrinsic { params: [ast.bytesType, .intTy], ret: .intTy },
+  'infoAt': Intrinsic { params: [ast.bytesType], ret: ast.bytesType },
+  'openDir': Intrinsic { params: [ast.bytesType], ret: .intTy },
+  'readDir': Intrinsic { params: [.intTy, .intTy], ret: ast.bytesType },
   'openFile': Intrinsic { params: [ast.bytesType, .intTy], ret: .intTy },
   'fileSize': Intrinsic { params: [.intTy], ret: .intTy },
   'readAt': Intrinsic {
@@ -1656,6 +1664,17 @@ let renamed(m:Bytes, has:(Bytes):Bool):Bytes {
   ''
 }
 
+// The same of a name that `m` is nearly.
+let nearlyRenamed(m:Bytes, has:(Bytes):Bool):Bytes {
+  if m.count < 3 { return '' }
+  for k in ['forEach', ...knownAs.keys()] {
+    if !slip(m, k) { continue }
+    let now = renamed(k, has)
+    if now != '' { return now }
+  }
+  ''
+}
+
 // What makes anew what a function that changes its value makes of it:
 // where a type has it, a message says so.
 let anewOf:[Bytes:Bytes] = [
@@ -1881,13 +1900,28 @@ let unused(info:Info, called:Bytes, on:ast.Type):Bytes? {
   nil
 }
 
+// What `near` says of a trait: one of this file's, or one of core's.
+let nearTrait(info:Info, mod:ast.Module, name:Bytes):Bytes {
+  var all:[Bytes] = []
+  for full in [...info.traits.keys(), ...info.traitAliases.keys()] {
+    let short = afterDot(full)
+    if full == ast.bare(mod, short) || full == 'core.' ++ short {
+      all.push(short)
+    }
+  }
+  near(name, all)
+}
+
 let traitName(info:Info, mod:ast.Module, ref:ast.TraitRef):Bytes {
   let named = standard(info, mod, ref.mod, ref.name, ref.pos, { n in
     info.traits.has(n) || info.traitAliases.has(n)
   })
   let full = info.traitAliases[named] ?? named
   if !info.traits.has(full) {
-    ast.fail(ref.pos, 'unknown trait `' ++ ref.name ++ '`')
+    let near = if present(ref.mod) { '' } else {
+      nearTrait(info, mod, ref.name)
+    }
+    ast.fail(ref.pos, 'unknown trait `' ++ ref.name ++ '`' ++ near)
   }
   full
 }
@@ -2113,6 +2147,36 @@ let inherited(info:Info, head:Bytes, m:Bytes):Bytes? {
     if let full = ast.sure(info.traits[t]).defaults[m] { return .some(full) }
   }
   nil
+}
+
+// Fails unless `name`, which an extension of the trait `t` gives, is what `t`
+// asks for as `full`, its `short`. Both are generic in `Self` and in the
+// trait's parameters, which the extension names as `mine`.
+let fitsAsked(
+  info:Info,
+  t:TraitInfo,
+  full:Bytes,
+  short:Bytes,
+  name:Bytes,
+  mine:[Bytes],
+  m:ast.FnDecl,
+) {
+  let w = ast.sure(info.fns[full])
+  let got = ast.sure(info.fns[name])
+  let k = mine.count
+  let own = w.tparams.sliced(0, k)
+  let same = own.map({ (name:Bytes) in ast.Type.paramTy(name: name) })
+  let env = ast.bind(own, same)
+  if !sameFn(got, k, ast.bind(mine, same), w, k, env) ||
+    got.takesSelf != w.takesSelf || got.changes != w.changes ||
+    got.variadic != w.variadic || got.prop != w.prop {
+    ast.fail(
+      m.pos,
+      '`' ++ m.short ++ '` must be `' ++
+        asked(short, w, w.params, w.ret, generics(info, w, k, env)) ++
+        '`, which `' ++ t.short ++ '` asks for',
+    )
+  }
 }
 
 // `Trait<A, B>` as it is shown in an error.
@@ -3046,11 +3110,10 @@ export let checkMore(
     if g.callsMain {
       // It ends by calling `main`, which must be one that can be.
       let main = ast.sure(info.fns['main'])
-      if main.tparams.count != 0 || main.params.count != 0 {
+      if main.tparams.count != 0 || main.params.count != 0 ||
+        !endsMain(main.ret) {
         for f in program.fns {
-          if f.name == 'main' {
-            ast.fail(f.pos, '`main` must take no parameters and return nothing')
-          }
+          if f.name == 'main' { ast.fail(f.pos, mainTakes) }
         }
       }
     }
@@ -3118,15 +3181,26 @@ export let checkMore(
   for g in program.globals { if g.stmt && !g.callsMain { scripted = true } }
   if let main = info.fns['main'] {
     if !scripted && (main.tparams.count != 0 || main.params.count != 0 ||
-      !ast.isUnit(main.ret)) {
+      !endsMain(main.ret)) {
       for f in program.fns {
-        if f.name == 'main' {
-          ast.fail(f.pos, '`main` must take no parameters and return nothing')
-        }
+        if f.name == 'main' { ast.fail(f.pos, mainTakes) }
       }
     }
   }
   info
+}
+
+let mainTakes = '`main` must take no parameters, and return nothing or a ' ++
+  '`Result<(), E>`'
+// Whether `t` is what a `main` may return: nothing, a `Result<(), E>`, or, of
+// an `async` one, the Promise of either.
+let endsMain(t:ast.Type):Bool {
+  match ast.opened(t) {
+    .adtTy(name: name, args: args) =>
+      name == 'core.Promise' && endsMain(args[0]) ||
+        name == 'core.Result' && ast.isUnit(ast.opened(args[0])),
+    t => ast.isUnit(t),
+  }
 }
 
 // Every type name is declared first so that constructors can refer to any
@@ -3268,7 +3342,23 @@ let declareTypes(program:ast.Program, var info:Info):[Bytes:ast.Type] {
   for d in program.types {
     for p in d.tparams {
       if p.bounds.count > 0 {
-        ast.fail(p.bounds[0].pos, 'a type\'s parameters cannot have bounds')
+        let asked = d.tparams.map { p in
+          let of = p.bounds.map { $0.name }
+          p.name ++ (if of.count > 0 { ':' } else { '' }) ++ of.joined(' & ')
+        }
+        let plain = d.tparams.every { p in
+          p.bounds.every { $0.args.count == 0 && !present($0.mod) }
+        }
+        ast.fail(
+          p.bounds[0].pos,
+          'a type\'s parameters cannot have bounds; the extension that ' ++
+            'needs one has it' ++ (if plain {
+              ': `extend ' ++ d.short ++ '<' ++ asked.joined(', ') ++
+                '> { ... }`'
+            } else {
+              ''
+            }),
+        )
       }
     }
     var adt = ast.sure(info.adts[d.name])
@@ -3651,7 +3741,25 @@ let declareDefaults(
         'the function of an operator that a trait gives takes a `Self`',
       )
     }
-    let name = full ++ '::' ++ m.short
+    let takes:ast.Type? = if m.short.startsWith('[') {
+      .some(resolveType(info, d.mod, scope, m.params[1].ty))
+    } else {
+      nil
+    }
+    // What the trait asks for may be given as well: a default, for the types
+    // that have none of their own. It has a name of its own, for the one that
+    // is called is the one asked for.
+    let asks = t.methods.find({ n in
+      if let taken = takes {
+        n.startsWith('[') && n.endsWith('=') == setter &&
+          subscriptHead(ast.sure(info.fns[full ++ '::' ++ n]).params[1]) ==
+            subscriptHead(taken)
+      } else {
+        n == m.short
+      }
+    })
+    let whose = full ++ (if present(asks) { '%' } else { '' }) ++ '::'
+    let name = whose ++ m.short
     if info.fns.has(name) {
       ast.fail(
         m.pos,
@@ -3659,21 +3767,20 @@ let declareDefaults(
           memberKind(m.short, ast.sure(info.fns[name]).prop),
       )
     }
-    if m.short.startsWith('[') && !m.short.endsWith('=') {
+    if let took = takes {
       // The subscripts of a trait, asked for or given, are told apart
       // by what they take, as a type's are.
-      let takes = resolveType(info, d.mod, scope, m.params[1].ty)
       for other in info.fns.keys() {
-        if !other.startsWith(full ++ '::[') || !other.endsWith(']') {
+        if setter || !other.startsWith(whose ++ '[') || !other.endsWith(']') {
           continue
         }
         let theirs = ast.sure(info.fns[other]).params[1]
-        if subscriptHead(theirs) == subscriptHead(takes) {
+        if subscriptHead(theirs) == subscriptHead(took) {
           ast.fail(
             m.pos,
             '`' ++ t.short ++ '` already has a subscript that takes ' ++
-              taken(takes) ++ ': `' ++
-              other.sliced(full.count + 2, other.count) ++ '`',
+              taken(took) ++ ': `' ++
+              other.sliced(whose.count, other.count) ++ '`',
           )
         }
       }
@@ -3717,6 +3824,7 @@ let declareDefaults(
       names: ast.names(m.params),
       prop: m.prop,
     }
+    if let n = asks { fitsAsked(info, t, full ++ '::' ++ n, n, name, scope, m) }
     m.name = name
     m.tparams = all
     m.selfTy = .some(me)
@@ -4524,7 +4632,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
       let found = gift(info, r, mine, wantParams[1], sets)
       giving = found.0
       if giving != '' { theirs = found.1 }
-    } else if !present(own) && w.takesSelf {
+    } else if !present(own) {
       for t in traitsOf(info, r.head) {
         if giving == '' && ast.sure(info.traits[t]).defaults.has(name) {
           giving = t
@@ -4538,7 +4646,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
       let from = ast.sure(implOf(info, giving, r.head))
       var reach = true
       if let home = info.local[given] { reach = home == r.d.mod.name }
-      if reach && !g.variadic {
+      if reach {
         // It is generic in `Self` and in the trait's own parameters, which
         // the type's extension for that trait settles: any after those
         // are the function's own.
@@ -4871,12 +4979,16 @@ let forward(
   // variable to change.
   let subscript = name.startsWith('[')
   let setter = subscript && name.endsWith('=')
+  // The function of an operator is of the type.
+  let operator = !w.takesSelf && !setter
   var params:[ast.Param] = []
   for i in 0 ..< wantParams.count {
     let mut = if i == 0 { w.changes || setter } else {
       i < w.vars.count && w.vars[i]
     }
-    let called = if i == 0 { 'self' } else { '%a' ++ i.toText().bytes }
+    let called = if i == 0 && !operator { 'self' } else {
+      '%a' ++ i.toText().bytes
+    }
     params.push(ast.Param { name: called, pos: pos, ty: own, mut: mut })
   }
   let place = ast.expr(pos, .fieldExpr(
@@ -4885,9 +4997,16 @@ let forward(
     namePos: pos,
   ))
   var passed:[ast.Expr] = []
-  for i in 1 ..< params.count {
+  for i in (if operator { 0 } else { 1 }) ..< params.count {
     let e = ast.expr(pos, .varExpr(name: params[i].name))
-    passed.push(if params[i].mut { ast.expr(pos, .inoutExpr(e: e)) } else { e })
+    // What a variadic one took is an array here.
+    passed.push(if w.variadic && i == params.count - 1 {
+      ast.expr(pos, .unaryExpr(op: 'spread', e: e))
+    } else if params[i].mut {
+      ast.expr(pos, .inoutExpr(e: e))
+    } else {
+      e
+    })
   }
   var body = ast.expr(pos, .blockExpr(stmts: [], tail: .some(place)))
   if subscript {
@@ -4911,7 +5030,17 @@ let forward(
       tail: nil,
     ))
   } else if !w.prop {
-    let call = ast.expr(pos, .callExpr(callee: place, args: passed))
+    let callee = if operator {
+      ast.expr(pos, .staticExpr(
+        tyName: 'Self',
+        mod: nil,
+        name: name,
+        namePos: pos,
+      ))
+    } else {
+      place
+    }
+    let call = ast.expr(pos, .callExpr(callee: callee, args: passed))
     body = ast.expr(pos, .blockExpr(stmts: [], tail: .some(call)))
   }
   // It has the type parameters of its own that the trait's has, each
@@ -4938,8 +5067,8 @@ let forward(
     boundArgs: boundArgs,
     params: ast.substAll(w.params, ours),
     ret: ast.subst(w.ret, ours),
-    takesSelf: !setter,
-    vars: ast.varsOf(params, !setter),
+    takesSelf: w.takesSelf,
+    vars: ast.varsOf(params, w.takesSelf),
     changes: w.changes,
     variadic: false,
     defaults: ast.defaults(params),
@@ -4957,7 +5086,7 @@ let forward(
     params: params,
     ret: nil,
     body: body,
-    takesSelf: !setter,
+    takesSelf: w.takesSelf,
     selfTy: .some(r.target),
     prop: w.prop,
   ))
@@ -5728,10 +5857,12 @@ let lettered(e:ast.Expr):Bool {
 
 // Whether a range can be of `t`: an integer type or Byte.
 let stepped(t:ast.Type):Bool {
-  ast.isInteger(t) || ast.kind(t) == 'byte' || isNamed(t, graphemeName)
+  ast.isInteger(t) || isFloat(t) || ast.kind(t) == 'byte' ||
+    isNamed(t, graphemeName)
 }
 
-let noRange = 'a range is of integers, `Byte`s or `Grapheme`s, not of '
+let noRange = 'a range is of integers, floats, `Byte`s or `Grapheme`s, ' ++
+  'not of '
 
 // Whether `t` is Bool, the integer of one bit.
 let isBit(t:ast.Type):Bool { ast.kind(ast.opened(t)) == 'bool' }
@@ -5866,8 +5997,8 @@ let anything(n:I64, pos:ast.Pos):[ast.Pattern] {
   array(n) { _ in ast.pattern(pos: pos, node: .wildPat) }
 }
 
-// Whether the literal `a`, of Bytes, a Text or a BigInt, fits all that `b`
-// does: it is the same, or a range of Graphemes that has it.
+// Whether the literal `a`, of Bytes, a Text, a BigInt or a float, fits all that
+// `b` does: it is the same, or a range of Graphemes or of floats that has it.
 let sameLiteral(a:ast.Pattern, b:ast.Pattern):Bool {
   if let .graphemesPat(lo: lo, hi: hi, closed: closed) = a.node {
     let (from, to, last) = match b.node {
@@ -5883,9 +6014,35 @@ let sameLiteral(a:ast.Pattern, b:ast.Pattern):Bool {
   match (a.node, b.node) {
     (.strPat(value: x), .strPat(value: y)) => x == y,
     (.bigPat(text: x), .bigPat(text: y)) => x == y,
+    (.floatPat(lo, hi, closed, _), .floatPat(l, h, c, _)) => {
+      // A literal of a Float32 is looked at as that of a Float64 is.
+      if let from = lo {
+        let mine = l ?? return false
+        if floatOf(mine) < floatOf(from) { return false }
+      }
+      let end = hi ?? return true
+      let mine = floatOf(h ?? return false)
+      let to = floatOf(end)
+      mine < to || mine == to && (closed || !c)
+    }
     _ => false,
   }
 }
+
+// A number that orders the float literal `e` among others: its bits, as a
+// Float32 if it is `single`, turned about below zero.
+let floatOf(e:ast.Expr, single:Bool = false):I64 {
+  let (text, least) = match e.node {
+    .floatExpr(bits, bits32) =>
+      single ? (bits32, -2147483648) : (bits, I64::min),
+    _ => ('0', 0),
+  }
+  let n = I64::parse(text) ?? 0
+  if n < 0 { least - n } else { n }
+}
+
+// Both of two, if both are there.
+let both<A, B>(a:A?, b:B?):(A, B)? { (try a, try b) }
 
 // The rows of patterns that look at `n` parts of the first value, `parts`
 // of each, in place of it; one that does not fit has none.
@@ -6751,8 +6908,9 @@ extend Checker {
           })
       } else if forTrait == 'core.TextPart' {
         'is neither a Text nor a RegExp'
-      } else if forTrait == 'core.Strideable' && isNamed(t, graphemeName) {
-        'has no next one: a range of them is asked `has(c)`, and not walked'
+      } else if forTrait == 'core.Strideable' &&
+        (isNamed(t, graphemeName) || isFloat(t)) {
+        'has no next one: a range of them is asked `has(x)`, and not walked'
       } else {
         'does not implement `' ++ shown ++ '`' ++
           (ast.isInteger(t) &&
@@ -8236,7 +8394,7 @@ extend Checker {
     for t in ts {
       match t {
         .paramTy(p) => {
-          for b in .boundsFor(p) {
+          for b in .asking(p, name) {
             if .info.fns.has(b ++ '::' ++ name) && !ast.has(tys, p) {
               tys.push(p)
               fns.push(b ++ '::' ++ name)
@@ -8947,6 +9105,7 @@ extend Checker {
             .wildPat => true,
             .intPat => true,
             .rangePat => true,
+            .floatPat => true,
             .boolPat => true,
             .strPat => true,
             _ => false,
@@ -9608,6 +9767,24 @@ extend Checker {
     let i = ast.indexOf(.sig.tparams, name)
     if i >= 0 { .sig.bounds[i] } else { [] }
   }
+  // The same with those that ask for `m` first: what a type has of its own is
+  // called, before what an extension of one of the traits gives every type.
+  let .asking(name:Bytes, m:Bytes):[Bytes] {
+    let all = .boundsFor(name)
+    if all.count < 2 { return all }
+    var asks:[Bytes] = []
+    var rest:[Bytes] = []
+    for b in all {
+      if let f = .info.fns[b ++ '::' ++ m] {
+        if present(f.method) {
+          asks.push(b)
+          continue
+        }
+      }
+      rest.push(b)
+    }
+    asks ++ rest
+  }
 
   // What a message says after that there is no variable or function `name`.
   var .nearValue(name:Bytes):Bytes {
@@ -9652,7 +9829,10 @@ extend Checker {
     if let head = ast.typeHead(t) { all = .nearIn(head, m, true) }
     if ast.kind(t) == 'array' { all ++= [count] ++ builtinMethods }
     if let adt = .structOf(t) { for f in adt.fields { all.push(f.name) } }
-    near(m, all)
+    let found = near(m, all)
+    if found != '' { found } else {
+      nearlyRenamed(m, { n in .hasMember(t, n) })
+    }
   }
   let .nearStatic(head:Bytes, m:Bytes):Bytes {
     var all = .nearIn(head, m, false)
@@ -9688,7 +9868,7 @@ extend Checker {
     match t {
       .paramTy(name) => {
         // Only its bounds say what a type parameter can do.
-        for b in .boundsFor(name) {
+        for b in .asking(name, m) {
           if present(.onValue(b ++ '::' ++ m)) { return b ++ '::' ++ m }
         }
         let bounds = .boundsFor(name)
@@ -9779,7 +9959,7 @@ extend Checker {
   let .function(t:ast.Type, m:Bytes):FnSig? {
     match t {
       .paramTy(name) => {
-        for b in .boundsFor(name) {
+        for b in .asking(name, m) {
           if let f = .onValue(b ++ '::' ++ m) { return .some(f) }
         }
         return nil
@@ -9835,7 +10015,7 @@ extend Checker {
   let .isProperty(t:ast.Type, m:Bytes):Bool {
     match t {
       .paramTy(name) => {
-        for b in .boundsFor(name) {
+        for b in .asking(name, m) {
           if let f = .onValue(b ++ '::' ++ m) { return f.prop }
         }
         return false
@@ -9862,7 +10042,7 @@ extend Checker {
         if ast.has(changingMethods, m) || .fronted(m) { return true }
       }
       .paramTy(name) => {
-        for b in .boundsFor(name) {
+        for b in .asking(name, m) {
           if let f = .info.fns[b ++ '::' ++ m] {
             if f.takesSelf { return f.changes }
           }
@@ -9880,7 +10060,7 @@ extend Checker {
   let .methodArity(t:ast.Type, m:Bytes):I64 {
     match t {
       .paramTy(name) => {
-        for b in .boundsFor(name) {
+        for b in .asking(name, m) {
           if let f = .onValue(b ++ '::' ++ m) { return f.params.count - 1 }
         }
         return -1
@@ -10012,7 +10192,7 @@ extend Checker {
     // What an alias stands for, whose arguments are then the type's.
     var owner:ast.Type? = nil
     if bare && ast.has(.sig.tparams, tyName) {
-      for b in .boundsFor(tyName) {
+      for b in .asking(tyName, name) {
         if .info.fns.has(b ++ '::' ++ name) {
           if !operator { .ofType(b ++ '::' ++ name, tyName, name, namePos) }
           return Member {
@@ -10962,7 +11142,7 @@ extend Checker {
         // Float64 when nothing says.
         if let want = hint {
           if ast.kind(ast.opened(want)) == 'float32' {
-            if bits32 == '2139095040' {
+            if bits32 == '2139095040' || bits32 == '-8388608' {
               ast.fail(e.pos, 'float literal is out of range for Float32')
             }
             return .float32Ty
@@ -11622,7 +11802,7 @@ extend Checker {
   let .subscriptSig(on:ast.Type, name:Bytes):FnSig? {
     match on {
       .paramTy(of) => {
-        for b in .boundsFor(of) {
+        for b in .asking(of, name) {
           if let f = .onValue(b ++ '::' ++ name) { return .some(f) }
         }
         nil
@@ -13694,6 +13874,56 @@ extend Checker {
     made
   }
 
+  // `try e` where no function is there to return from, at the top of a file:
+  // `match e { .ok(v) => v, .err(x) => die(x.toText()) }`.
+  var .tryAtTop(
+    var e:ast.Expr,
+    var operand:ast.Expr,
+    hint:ast.Type?,
+    drop:Bool,
+  ):ast.Type {
+    let pos = e.pos
+    let t = ast.opened(.expr(var operand, nil, false))
+    let of = standardOf(t)
+    if of != 'core.Result' {
+      ast.fail(
+        operand.pos,
+        '`try` outside of a function needs a Result, found ' ++
+          ast.showType(t) ++
+          (if of == 'core.Option' { '; `.ok(or: e)` makes one of it' } else {
+            ''
+          }),
+      )
+    }
+    let why = ast.opened(argsOf(.some(t))[1])
+    if !ast.isMeta(why) && !present(.traitArgsOf('core.Textable', why)) {
+      ast.fail(
+        operand.pos,
+        '`try` outside of a function ends the program with the error, and `' ++
+          ast.showType(why) ++ '` does not implement `Textable`',
+      )
+    }
+    let arm = { (choice:Bytes, to:ast.PatternNode, body:ast.Expr) in
+      let args = [ast.pattern(pos: pos, node: to)]
+      let node = ast.PatternNode.ctorPat(name: choice, args: args, std: true)
+      ast.Arm { pat: ast.pattern(pos: pos, node: node), body: body }
+    }
+    let said = called(pos, variable(pos, '%error'), 'toText')
+    let die = ast.expr(
+      pos,
+      .fieldExpr(e: variable(pos, 'STD'), name: 'die', namePos: pos),
+    )
+    let died = ast.expr(pos, .callExpr(callee: die, args: [said]))
+    // As a statement, `try` keeps nothing of a success.
+    let nothing = ast.expr(pos, .blockExpr(stmts: [], tail: nil))
+    let good = if drop { arm('ok', .wildPat, nothing) } else {
+      arm('ok', .bindPat(name: '%value'), variable(pos, '%value'))
+    }
+    let bad = arm('err', .bindPat(name: '%error'), died)
+    e.node = .matchExpr(scrut: operand, arms: [good, bad])
+    .inner(var e, hint, drop)
+  }
+
   // `try e` is `match e { .ok(v) => v, .err(x) => return .err(x) }`, or for an
   // Option `match e { .some(v) => v, nil => return nil }`.
   var .passUp(
@@ -13704,8 +13934,8 @@ extend Checker {
     drop:Bool,
   ):ast.Type {
     let pos = e.pos
-    if (atTop || .atGlobal) && .rets.count == 1 {
-      ast.fail(pos, '`try` outside of a function')
+    if to == awaits.top || (atTop || .atGlobal) && .rets.count == 1 {
+      return .tryAtTop(var e, var operand, hint, drop)
     }
     var ret = ast.opened(.rets[.rets.count - 1])
     // In an `async` function a failure is what its Promise is resolved
@@ -13743,7 +13973,15 @@ extend Checker {
         '`try` on ' ++ (if result { 'a Result' } else { 'a `T?`' }) ++
           ' needs a function that returns one, but this one returns ' ++
           ast.showType(ret) ++
-          (present(asked) ? '; `.ok(or: e)` makes a Result of it' : ''),
+          (if present(asked) {
+            '; `.ok(or: e)` makes a Result of it'
+          } else if result && .f.name == 'main' {
+            let of = [ast.Type.unitTy, argsOf(.some(t))[1]]
+            '; `let main():' ++
+              ast.showType(.adtTy(name: 'core.Result', args: of)) ++ '` does'
+          } else {
+            ''
+          }),
       )
     }
     let value = ast.pattern(pos: pos, node: .bindPat(name: '%value'))
@@ -13878,11 +14116,16 @@ extend Checker {
           'or last one',
       )
     }
-    unify(.instantiate(f, e.pos)[0], targs[0])
+    // Where a range of floats has no end of its own, it goes on for ever.
+    let made = if !whole && isFloat(ast.opened(of)) { name ++ 'Float' } else {
+      name
+    }
+    let maker = ast.sure(.info.fns['core.' ++ made])
+    unify(.instantiate(maker, e.pos)[0], targs[0])
     e.node = .callExpr(
-      callee: variable(e.pos, name),
+      callee: variable(e.pos, made),
       args: ends,
-      direct: .some('core.' ++ name),
+      direct: .some('core.' ++ made),
       targs: targs,
     )
     .adtTy(name: rangeName, args: [targs[0]])
@@ -16510,7 +16753,7 @@ extend Checker {
       first.push(letStmt(namePos, name, ast.expr(pos: pos, node: pair), mut))
     }
     first.push(exprStmt(body.pos, inner))
-    let next = ast.Node.binaryExpr(op: '+', l: variable(pos, '%i'), r: one)
+    let next = ast.Node.binaryExpr(op: '&+', l: variable(pos, '%i'), r: one)
     let step = ast.Node.assignExpr(
       target: variable(pos, '%i'),
       value: ast.expr(pos: pos, node: next),
@@ -16580,6 +16823,7 @@ extend Checker {
     var limit = variable(pos, '%n')
     var whole = iter
     var counted = false
+    var more = false
     var moved:ast.Expr? = nil
     if var end = to {
       // A range of Int64 is counted through. Of another integer it is
@@ -16597,6 +16841,14 @@ extend Checker {
         counted = true
         stmts.push(letStmt(pos, '%i', iter, true))
         stmts.push(letStmt(pos, '%n', end, false))
+        // The last of `a ... b` may be the greatest Int64, past which the
+        // counter would wrap: whether there is more is then asked before it is
+        // moved on. An end that is written out is less, unless it is as long
+        // as that one.
+        more = through && !(match end.node {
+          .intExpr(text) => text.count < 18,
+          _ => false,
+        })
       } else {
         let dots = if through { '...' } else { '..<' }
         whole = ast.expr(
@@ -16690,25 +16942,32 @@ extend Checker {
         limit = size
       }
     }
-    let next = ast.Node.binaryExpr(op: '+', l: variable(pos, '%i'), r: one)
+    let next = ast.Node.binaryExpr(op: '&+', l: variable(pos, '%i'), r: one)
     let step = ast.Node.assignExpr(
       target: variable(pos, '%i'),
       value: ast.expr(pos: pos, node: next),
     )
-    var turns = [
-      letStmt(namePos, name, item, mut),
-      exprStmt(pos, ast.expr(pos: pos, node: step)),
-    ]
+    let within = { (op:Bytes) in
+      let node = ast.Node.binaryExpr(op: op, l: variable(pos, '%i'), r: limit)
+      ast.expr(pos: pos, node: node)
+    }
+    var turns = [letStmt(namePos, name, item, mut)]
+    if more {
+      stmts.push(letStmt(pos, '%m', within('<='), true))
+      let ask = ast.Node.assignExpr(
+        target: variable(pos, '%m'),
+        value: within('<'),
+      )
+      turns.push(exprStmt(pos, ast.expr(pos: pos, node: ask)))
+    }
+    turns.push(exprStmt(pos, ast.expr(pos: pos, node: step)))
     if let m = moved { turns.push(exprStmt(pos, m)) }
     turns.push(exprStmt(body.pos, body))
     let turn = ast.Node.blockExpr(stmts: turns, tail: nil)
-    let cond = ast.Node.binaryExpr(
-      op: if through { '<=' } else { '<' },
-      l: variable(pos, '%i'),
-      r: limit,
-    )
     let loop = ast.Node.whileExpr(
-      cond: ast.expr(pos: pos, node: cond),
+      cond: if more { variable(pos, '%m') } else {
+        within(if through { '<=' } else { '<' })
+      },
       body: ast.expr(pos: pos, node: turn),
       label: label,
     )
@@ -16853,7 +17112,7 @@ extend Checker {
           // for.
           match on {
             .paramTy(name) => {
-              for t in .boundsFor(name) {
+              for t in .asking(name, setter) {
                 if from == '' && .info.fns.has(t ++ '::' ++ setter) {
                   from = t
                   ty = name
@@ -17156,10 +17415,31 @@ extend Checker {
           return
         }
         if ast.kind(ast.opened(ty)) != 'sized' && !unify(ty, .intTy) {
-          ast.fail(p.pos, 'integer pattern cannot match ' ++ ast.showType(ty))
+          ast.fail(
+            p.pos,
+            'integer pattern cannot match ' ++ ast.showType(ty) ++
+              (isFloat(ast.opened(ty)) ? '; write `' ++ text ++ '.0`' : ''),
+          )
         }
         // It must be of the type.
         let _ = patternEnd(p.pos, .some(text), ast.opened(ty))
+      }
+      .floatPat(lo, hi, closed, text) => {
+        let t = ast.opened(ty)
+        if !isFloat(t) && !unify(ty, .floatTy) {
+          ast.fail(p.pos, 'float pattern cannot match ' ++ ast.showType(ty))
+        }
+        for end in [lo, hi] {
+          if var one = end { let _ = .expr(var one, .some(ty), false) }
+        }
+        if let (a, b) = both(lo, hi) {
+          let single = ast.kind(t) == 'float32'
+          let from = floatOf(a, single)
+          let to = floatOf(b, single)
+          if (if closed { from > to } else { from >= to }) {
+            ast.fail(p.pos, 'the range `' ++ text ++ '` matches nothing')
+          }
+        }
       }
       .rangePat(lo, hi, closed, byte) => {
         if byte {

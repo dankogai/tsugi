@@ -46,7 +46,7 @@ import {
   run,
   runAsync,
 } from "./compile.ts";
-import { memoryHost } from "../host/tsugi.js";
+import { inMemory, memoryHost } from "../host/tsugi.js";
 import { lead, mine } from "./shard.ts";
 
 const tests = new URL("./tests/", import.meta.url);
@@ -223,6 +223,7 @@ for (const { name, from, js } of runs.filter((_, at) => mine(at))) {
       },
       // Files are kept by their whole paths, in no directories.
       makeDirectory: () => 0,
+      ...inMemory(written),
       write: (bytes) => chunks.push(decoder.decode(bytes, { stream: true })),
       args: [name].concat(
         (read(base + ".args") ?? "").split("\n").slice(0, -1),

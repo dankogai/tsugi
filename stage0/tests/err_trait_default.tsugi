@@ -1,0 +1,4 @@
+// What a trait gives of a function it asks for is as it asks.
+trait A { let .f(x:I64):I64 }
+extend A { let .f(x:F64):I64 { 1 } }
+let main() { }

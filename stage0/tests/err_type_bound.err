@@ -1,0 +1,1 @@
+err_type_bound.tsugi:2:15: error: a type's parameters cannot have bounds; the extension that needs one has it: `extend Heap<T:Comparable> { ... }`

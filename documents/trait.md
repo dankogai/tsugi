@@ -558,9 +558,62 @@ let main() {
   variables.
 - A trait may be extended in any file, any number of times, but with
   each name once.
+- What the trait asks for may be given too: that is a
+  [default](#a-default-for-what-is-asked-for).
 - An extension may ask something of the trait's parameters,
   `extend Sequence<Element:Comparable>`:
   [below](#extensions-with-bounds).
+
+### A default for what is asked for
+
+A trait may ask for a function and give it as well. A type then has the one that
+is given, or declares its own, and its own is what runs wherever the function is
+called, in a function of a `T:Shape` too:
+
+```typescript
+trait Shape {
+  get .name:Text
+  let .area():F64
+  let .describe():Text
+}
+
+extend Shape {
+  let .describe():Text { .name ++ " of " ++ .area().toText() }
+}
+
+struct Square { .side:F64 }
+extend Square:Shape {
+  get .name:Text { "a square" }
+  let .area():F64 { .side * .side }
+}
+
+struct Nothing { }
+extend Nothing:Shape {
+  get .name:Text { "nothing" }
+  let .area():F64 { 0.0 }
+  let .describe():Text { "nothing at all" }
+}
+
+let tell<S:Shape>(x:S) { say("0: ", x.describe()) }
+
+let main() {
+  tell(Square(2.0))
+  tell(Nothing())
+}
+```
+
+```text
+0: a square of 4.0
+0: nothing at all
+```
+
+- That is the difference to `greeting` above, which `Named` does not ask for: of
+  an `x:T` it is the trait's, whatever the type has.
+- The default is as the trait asks, with the same types.
+- A trait that refines another may give what the other asks for:
+  `trait Solid: Shape { }` with `extend Solid { let .area():F64 { ... } }`. A
+  type's own `area` still comes before it.
+- Properties, with their `set`, subscripts and operators have defaults as well.
 
 ## Traits with parameters
 

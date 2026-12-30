@@ -1,0 +1,2 @@
+// No list of floats has every one: a `nan` is in no range.
+let f = { (x:F64):I64 in match x { ...0.0 => 0, 0.0... => 1 } }

@@ -26,7 +26,8 @@ first to the last. `say` writes a value and a newline, or several values
 one after another. Comments run from `//` to the end of the line.
 
 A file that only declares things, with no statement at its top, starts at
-its function `main` instead, which takes nothing and returns nothing:
+its function `main` instead, which takes nothing and returns nothing, or a
+[`Result`](Toplevel.md#try-at-the-top):
 
 ```typescript
 let main() {

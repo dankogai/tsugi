@@ -61,6 +61,12 @@ The operators are `+ - * /`, [`%`](#the-remainder), the comparisons, and
 `-inf` or `nan` where the mathematics has no finite answer. `nan` is not
 equal to anything, itself included, which makes `x != x` the test for it.
 
+### In a range and in a `match`
+
+`(0.0 ... 1.0).has(x)` asks whether `x` is between the two, and
+`match x { ..<0.5 => ..., 0.5 => ..., _ => ... }` takes an arm by it. See
+[Range.md](Range.md#floats).
+
 ### Constants
 
 `Float64` has constants of its own, reached with `::` by either of its

@@ -1,0 +1,7 @@
+// Floats and ranges of floats as patterns: a `nan` is in none.
+let of = { (b:F64):Bytes in match b { ..<18.5 => 'thin', 18.5 ..< 25.0 => 'fit', 25.0... => 'more', _ => 'nan' } }
+say(of(18.4), of(18.5), of(24.999), of(25.0), of(F64::infinity), of(-F64::infinity), of(F64::nan))
+let small = { (b:F32):Bytes in match b { -0.1 ... 0.1 => 'small', 0.5 => 'half', -0.5 => 'minus half', ..< -0.1 => 'below', _ => 'else' } }
+say(small(0.1), small(-0.1), small(0.5), small(-0.5), small(-0.2), small(3.0), small(F32::nan))
+let f = { (x:F64):I64 in match x { 0.0 => 0, 1e3 | 2.5 => 1, 0x1.8p1 => 2, x if x > 100.0 => 3, _ => 4 } }
+say(f(0.0), f(-0.0), f(1000.0), f(2.5), f(3.0), f(101.0), f(99.0), f(F64::nan))

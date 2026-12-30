@@ -3,7 +3,7 @@
 A `Range<I>` is the integers from one to another, as a value. It is a type
 of its own: a range is kept in a variable, handed to a function, walked,
 and asked what is in it. A range may be of [`Byte`s](#bytes) too,
-`'a'...'z'`.
+`'a'...'z'`, and of [floats](#floats), `0.0 ... 1.0`, which is not walked.
 
 ```typescript
 let main() {
@@ -560,8 +560,47 @@ let main() {
 - As a pattern it matches a `Grapheme` only, with one end or two. No arms
   have every `Grapheme` in them, so a `match` needs a `_`.
 
+## Floats
+
+A range may be of floats, and has every one that is between its ends. It is for
+asking, as a value and as a pattern:
+
+```typescript
+let kind(bmi:F64):Text {
+  match bmi {
+    ..<18.5 => "thin",
+    18.5 ..< 25.0 => "fit",
+    25.0... => "heavy",
+    _ => "no number",
+  }
+}
+
+let main() {
+  let share = 0.0 ... 1.0
+  say("0: ", share.has(0.25), " ", share.has(1.0), " ", share.has(1.5))
+  say("1: ", [17.0, 18.5, 30.0, F64::nan].map(kind))
+  say("2: ", [0.2, 0.7, 0.9].filter { (0.5...).has($0) })
+}
+```
+
+```text
+0: true true false
+1: ["thin", "fit", "heavy", "no number"]
+2: [0.7, 0.9]
+```
+
+- There is no step from one float to the next. So the range has `has(x)`,
+  `includes(x)`, `isEmpty`, `closed` and its bounds, but no `count`, and a `for`
+  over it is an error. To walk by tenths, walk integers:
+  `for i in 0 ... 10 { let x = F64(i) / 10.0 }`.
+- `a...` ends with the infinity, which is in it, and `...b` and `..<b` begin
+  with the one below zero.
+- A `nan` is in no range, and a range with one for an end is empty.
+- The ends of a pattern are float literals, `-` before them or not. Since a
+  `nan` fits no range, a `match` on a float always needs a `_`, or a name.
+
 ## What a range does not have
 
-- Ends that are not integers, Bytes or Graphemes, as floats.
+- Ends of other types: of `BigInt`s, Texts or dates.
 
 The rules are stated in full in the [reference](reference.md#ranges).

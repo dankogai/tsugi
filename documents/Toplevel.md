@@ -35,6 +35,10 @@ let main() {
 | `readFile(path)`              | `Result<Bytes, FileError>` | the whole file                           |
 | `writeFile(path, data)`       | `Result<(), FileError>`  | makes the file hold `data`               |
 | `makeDirectory(path)`         | `Result<(), FileError>`  | makes the directory, and those above it  |
+| `readDirectory(path)`         | `Result<[Bytes], FileError>` | the names of what is in it, in order |
+| `removeFile(path)`            | `Result<(), FileError>`  | removes the file                         |
+| `removeDirectory(path)`       | `Result<(), FileError>`  | removes the directory, which must be empty |
+| `fileInfo(path)`              | `Result<FileInfo, FileError>` | [what is there](#directories-and-what-is-at-a-path): `isFile`, `isDirectory`, `count`, `modified` |
 | `exit(n)`                     | never returns              | ends the program with status `n`         |
 | `die(status: n, message: m)`  | never returns              | [as `warn(m)`, then as `exit(n)`](#warn-and-die) |
 | `sleep(seconds)`              | `Promise<()>`            | [resolved](Promise.md) that much later; `seconds` a `Float64` or a [`Duration`](Duration.md) |
@@ -183,6 +187,47 @@ Both take a file whole. One that is too large for that is opened, and read and
 written in pieces: `File::open(path)` and `File::create(path)`, in
 [File.md](File.md).
 
+### Directories, and what is at a path
+
+```typescript
+let work():Result<(), FileError> {
+  try makeDirectory('notes')
+  try writeFile('notes/b.txt', 'second')
+  try writeFile('notes/a.txt', 'first')
+  for name in try readDirectory('notes') {
+    let info = try fileInfo('notes/' ++ name)
+    if info.isFile { say("0: ", name, " ", info.count) }
+    try removeFile('notes/' ++ name)
+  }
+  removeDirectory('notes')
+}
+
+let main() {
+  say("1: ", work())
+  say("2: ", removeFile('notes/a.txt'))
+}
+```
+
+```text
+0: a.txt 5
+0: b.txt 6
+1: ok(())
+2: err(no such file or directory)
+```
+
+- `readDirectory` gives the names alone, sorted, without `.` and `..`, and
+  nothing of what is in the directories among them. They are `Bytes`, as a path
+  and an argument are, since a system may allow any. `Text::fromUTF8(name)` is a
+  `Text?` of one, to write names that are not ASCII.
+- `fileInfo` gives a `FileInfo`. `isFile` and `isDirectory` are both `false` of
+  what is neither, as a device. `count` is how many bytes a file has, and 0 for
+  the others; `modified` is the [`Date`](Date.md) it was last changed.
+- `fileInfo` and `readDirectory` follow a symbolic link, and `removeFile`
+  removes the link.
+- `removeDirectory` removes only an empty one; `say` of what it gives otherwise
+  is `err(directory not empty)`.
+- Nothing asks first, and what is removed is gone.
+
 Under WASI a program sees only the directories its host opens for it;
 the [reference](reference.md#standard-library) says how a path finds
 its directory.
@@ -206,6 +251,51 @@ let main() {
 ```
 
 A program that reaches its end ends with status 0.
+
+## `try` at the top
+
+[`try`](Result.md#try) returns a failure from the function it is in. At the top
+of a file there is none, so there an `.err(e)` ends the program: it writes `e`
+as `die` does, and the status is 1.
+
+```typescript
+let half(n:I64):Result<I64, Text> {
+  if n % 2 == 0 { .ok(n / 2) } else { .err(`${n} is odd`) }
+}
+let a = try half(42)
+say("0: ", a)
+let b = try half(a)
+say("1: ", b)
+```
+
+```text
+0: 21
+```
+
+Run as `halves.tsugi`, it then writes `halves.tsugi line 6: 21 is odd` to
+standard error.
+
+A `main` may give a `Result<(), E>`, and then `try` in it is as in any other
+function. An `.err(e)` that it returns ends the program in the same way, without
+a line, as `copy.tsugi: permission denied`:
+
+```typescript
+let main():Result<(), FileError> {
+  try writeFile('copy.txt', 'one')
+  say("0: ", try readFile('copy.txt'))
+  removeFile('copy.txt')
+}
+```
+
+```text
+0: one
+```
+
+- The error has to be `Textable`, as every union is from the start.
+- Of a `T?`, `.ok(or: "why")` makes a `Result`: at the top `try` takes no other.
+- An `async` `main` may give one too, `async let main():Result<(), E>`, and
+  `try await` goes at the top of a file as `try` does.
+- To end with another status, `match` it and call `exit(n)` or `die`.
 
 ## `warn` and `die`
 

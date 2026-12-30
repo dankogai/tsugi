@@ -1,0 +1,4 @@
+// An `async` `main` that gives a Result, after an `await` at the top.
+async let f(n:I64):Result<I64, Bytes> { await sleep(0.01); if n > 0 { .ok(n) } else { .err('low') } }
+let k = try await f(5)
+async let main():Result<(), Bytes> { say(k); say(try await f(1)); .ok(()) }

@@ -1,0 +1,1 @@
+err_trait_near_own.tsugi:3:9: error: unknown trait `Shap`; did you mean `Shape`?

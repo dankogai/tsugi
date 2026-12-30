@@ -1,0 +1,29 @@
+// What is in a directory, what is at a path, and removing it.
+let work():Result<(), FileError> {
+  try makeDirectory('shelf/inner')
+  try writeFile('shelf/two.txt', '22')
+  try writeFile('shelf/one.txt', '1')
+  try writeFile('shelf/inner/three.txt', '333')
+  say(try readDirectory('shelf'))
+  say(try readDirectory('./shelf//inner/'))
+  let file = try fileInfo('shelf/two.txt')
+  say(file.isFile, ' ', file.isDirectory, ' ', file.count)
+  let inner = try fileInfo('shelf/inner')
+  say(inner.isFile, ' ', inner.isDirectory, ' ', inner.count)
+  say(file == file, ' ', file == inner)
+  say(fileInfo('shelf/none').map { $0.count })
+  say(readDirectory('shelf/none'))
+  say(removeFile('shelf/none'))
+  say(removeFile('shelf/inner'))
+  say(removeDirectory('shelf/inner'))
+  for name in try readDirectory('shelf/inner') {
+    try removeFile('shelf/inner/' ++ name)
+  }
+  for name in ['one.txt', 'two.txt'] { try removeFile('shelf/' ++ name) }
+  say(fileInfo('shelf/one.txt').map { $0.count })
+  // Where there are directories, two are left.
+  let gone = [removeDirectory('shelf/inner'), removeDirectory('shelf')]
+  say(readDirectory('shelf'))
+  .ok(())
+}
+let main() { say(work()) }

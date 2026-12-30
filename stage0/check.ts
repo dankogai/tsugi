@@ -69,6 +69,7 @@ import {
   vecName,
   vecNamed,
 } from "./ast.ts";
+import { TOP } from "./awaits.ts";
 import {
   BUILTIN_INFIX,
   NO_DOT,
@@ -368,7 +369,8 @@ const DIE = "`die` takes `status:`, `message:`, or both in that order";
 // Where a call of `warn` or `die` is, as it writes it in front of what it
 // writes: `door.tsugi line 42: `, a literal of the bytes of that.
 function located(pos: Pos): Expr {
-  const where = (pos.file ?? "") + " line " + pos.line + ": ";
+  const line = pos.line === 0 ? "" : " line " + pos.line;
+  const where = (pos.file ?? "") + line + ": ";
   let value = "";
   for (const b of new TextEncoder().encode(where)) {
     value += String.fromCharCode(b);
@@ -393,7 +395,8 @@ const OF_ENUM = ["Equatable", "Comparable", "Hashable", "Textable"].map((t) =>
 // one value or several.
 const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
 const NO_ELSE = "this `if` has no `else`, so it gives no value";
-const NO_RANGE = "a range is of integers, `Byte`s or `Grapheme`s, not of ";
+const NO_RANGE = "a range is of integers, floats, `Byte`s or `Grapheme`s, " +
+  "not of ";
 const STRING = "core.Text";
 const GRAPHEME = "core.Grapheme";
 const FROM_CODE_POINTS = "core.Text::fromCodePoints";
@@ -1550,6 +1553,10 @@ const STANDARD_FNS = [
   "readFile",
   "writeFile",
   "makeDirectory",
+  "readDirectory",
+  "removeFile",
+  "removeDirectory",
+  "fileInfo",
   "warn",
   "print",
   "eprint",
@@ -1738,6 +1745,10 @@ export const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   close: { params: [INT], ret: INT },
   create: { params: [BYTES], ret: INT },
   makeDir: { params: [BYTES], ret: INT },
+  removeAt: { params: [BYTES, INT], ret: INT },
+  infoAt: { params: [BYTES], ret: BYTES },
+  openDir: { params: [BYTES], ret: INT },
+  readDir: { params: [INT, INT], ret: BYTES },
   openFile: { params: [BYTES, INT], ret: INT },
   fileSize: { params: [INT], ret: INT },
   readAt: { params: [INT, INT, INT], ret: BYTES },
@@ -1967,6 +1978,45 @@ function near(name: string, all: Iterable<string>): string {
   );
   return found.length === 0 ? "" : "; did you mean `" + found.sort()[0] + "`?";
 }
+// Whether the float pattern `a` fits nothing that `b` does not. A literal of a
+// Float32 is looked at as that of a Float64 is.
+function floatsWithin(
+  a: Pattern & { k: "float" },
+  b: Pattern & { k: "float" },
+): boolean {
+  if (b.lo !== undefined) {
+    if (a.lo === undefined || floatOf(a.lo) < floatOf(b.lo)) return false;
+  }
+  if (b.hi === undefined) return true;
+  if (a.hi === undefined) return false;
+  const [mine, theirs] = [floatOf(a.hi), floatOf(b.hi)];
+  return mine < theirs || mine === theirs && (b.closed || !a.closed);
+}
+// A number that orders the float literal `e` among others: its bits, as a
+// Float32 if it is to be one, turned about below zero.
+function floatOf(e: Expr & { k: "float" }, t?: Type): bigint {
+  const single = t?.k === "float32";
+  const n = BigInt(single ? e.bits32 : e.bits);
+  return n < 0n ? -(1n << (single ? 31n : 63n)) - n : n;
+}
+// The same as `renamed` says of a name that `m` is nearly.
+function nearlyRenamed(m: string, has: (now: string) => boolean): string {
+  for (const k of ["forEach", ...Object.keys(KNOWN_AS)]) {
+    if (m.length < 3 || !slip(m, k)) continue;
+    const now = renamed(k, has);
+    if (now !== "") return now;
+  }
+  return "";
+}
+// The same of a trait: one of this file's, or one of core's.
+function nearTrait(info: Info, mod: Module, name: string): string {
+  const all: string[] = [];
+  for (const full of [...info.traits.keys(), ...info.traitAliases.keys()]) {
+    const short = full.slice(full.lastIndexOf(".") + 1);
+    if (full === bare(mod, short) || full === "core." + short) all.push(short);
+  }
+  return near(name, all);
+}
 function renamed(m: string, has: (now: string) => boolean): string {
   if (m === "forEach" && has("map")) {
     return "; it is a loop, `for x in xs { ... }`";
@@ -2098,7 +2148,8 @@ function traitName(info: Info, mod: Module, ref: TraitRef): string {
   );
   const full = info.traitAliases.get(named) ?? named;
   if (!info.traits.has(full)) {
-    fail(ref.pos, "unknown trait `" + ref.name + "`");
+    const near = ref.mod === undefined ? nearTrait(info, mod, ref.name) : "";
+    fail(ref.pos, "unknown trait `" + ref.name + "`" + near);
   }
   return full;
 }
@@ -2232,6 +2283,15 @@ export function refined(info: Info, trait: string): string[] {
   };
   visit(trait);
   return out;
+}
+
+// `bounds`, the traits of a type parameter, with those that ask for `m`
+// first: what a type has of its own is called, before what an extension of
+// one of the traits gives every type.
+function asking(info: Info, bounds: string[], m: string): string[] {
+  if (bounds.length < 2) return bounds;
+  const asks = (b: string) => info.fns.get(b + "::" + m)?.method !== undefined;
+  return [...bounds.filter(asks), ...bounds.filter((b) => !asks(b))];
 }
 
 // The types a trait is given where it is named, `Sequence<E>`; `names` are
@@ -2820,7 +2880,21 @@ export function check(program: Program): Info {
   for (const d of program.types) {
     for (const p of d.tparams) {
       if (p.bounds.length > 0) {
-        fail(p.bounds[0].pos, "a type's parameters cannot have bounds");
+        const asked = d.tparams.map((p) =>
+          p.name + (p.bounds.length === 0 ? "" : ":") +
+          p.bounds.map((b) => b.name).join(" & ")
+        );
+        const plain = d.tparams.every((p) =>
+          p.bounds.every((b) => b.args.length === 0 && b.mod === undefined)
+        );
+        fail(
+          p.bounds[0].pos,
+          "a type's parameters cannot have bounds; the extension that needs " +
+            "one has it" + (plain
+              ? ": `extend " + d.short + "<" + asked.join(", ") +
+                "> { ... }`"
+              : ""),
+        );
       }
     }
     info.adts.get(d.name)!.params = typeParams(d.tparams, info, d.mod);
@@ -3172,7 +3246,7 @@ export function check(program: Program): Info {
     const mine = ["Self"].concat(
       named ? typeParams(d.tparams, info, d.mod) : trait.params,
     );
-    const asked = named
+    const bounds = named
       ? boundsOf(d.tparams, info, d.mod)
       : trait.params.map((): string[] => []);
     const askedArgs = named
@@ -3209,7 +3283,21 @@ export function check(program: Program): Info {
           "the function of an operator that a trait gives takes a `Self`",
         );
       }
-      const name = full + "::" + m.short;
+      const takes = m.short.startsWith("[")
+        ? resolveType(info, d.mod, mine, m.params[1].ty)
+        : undefined;
+      // What the trait asks for may be given as well: a default, for the
+      // types that have none of their own. It has a name of its own, for the
+      // one that is called is the one asked for.
+      const asks = trait.methods.find((n) =>
+        takes === undefined
+          ? n === m.short
+          : n.startsWith("[") && n.endsWith("=") === setter &&
+            subscriptHead(info.fns.get(full + "::" + n)!.params[1]) ===
+              subscriptHead(takes)
+      );
+      const whose = full + (asks === undefined ? "" : "%") + "::";
+      const name = whose + m.short;
       if (info.fns.has(name)) {
         fail(
           m.pos,
@@ -3217,19 +3305,18 @@ export function check(program: Program): Info {
             memberKind(m.short, info.fns.get(name)!.prop),
         );
       }
-      if (m.short.startsWith("[") && !m.short.endsWith("=")) {
+      if (takes !== undefined && !setter) {
         // The subscripts of a trait, asked for or given, are told apart
         // by what they take, as a type's are.
-        const takes = resolveType(info, d.mod, mine, m.params[1].ty);
         for (const [other, f] of info.fns) {
           if (
-            other.startsWith(full + "::[") && other.endsWith("]") &&
+            other.startsWith(whose + "[") && other.endsWith("]") &&
             subscriptHead(f.params[1]) === subscriptHead(takes)
           ) {
             fail(
               m.pos,
               "`" + trait.short + "` already has a subscript that takes " +
-                taken(takes) + ": `" + other.slice(full.length + 2) + "`",
+                taken(takes) + ": `" + other.slice(whose.length) + "`",
             );
           }
         }
@@ -3252,7 +3339,7 @@ export function check(program: Program): Info {
       if (m.local && keeps(d.mod)) info.local.set(name, d.mod.name);
       info.fns.set(name, {
         tparams: names,
-        bounds: [[full, ...supers], ...asked].concat(
+        bounds: [[full, ...supers], ...bounds].concat(
           boundsOf(m.tparams, info, d.mod),
         ),
         boundArgs: [
@@ -3269,6 +3356,42 @@ export function check(program: Program): Info {
         names: m.params.map((p) => p.name),
         prop: m.prop,
       });
+      if (asks !== undefined) {
+        const wanted = info.fns.get(full + "::" + asks)!;
+        const got = info.fns.get(name)!;
+        // Both are generic in `Self` and in the trait's parameters, which
+        // the extension may name in its own way.
+        const own = wanted.tparams.slice(0, mine.length);
+        const same = own.map((name): Type => ({ k: "param", name }));
+        const env = bind(own, same);
+        if (
+          !sameFn(
+            got,
+            mine.length,
+            bind(mine, same),
+            wanted,
+            mine.length,
+            env,
+          ) ||
+          (got.self === true) !== (wanted.self === true) ||
+          (got.changes === true) !== (wanted.changes === true) ||
+          (got.variadic === true) !== (wanted.variadic === true) ||
+          (got.prop === true) !== (wanted.prop === true)
+        ) {
+          const want: Type = {
+            k: "fn",
+            params: wanted.params,
+            ret: wanted.ret,
+            vars: wanted.vars,
+          };
+          const its = generics(info, wanted, mine.length, env);
+          fail(
+            m.pos,
+            "`" + m.short + "` must be `" + asked(asks, wanted, want, its) +
+              "`, which `" + trait.short + "` asks for",
+          );
+        }
+      }
       m.name = name;
       m.tparams = all;
       m.selfTy = self;
@@ -3725,8 +3848,13 @@ export function check(program: Program): Info {
         // The `set` of a subscript is a function of the type, given the
         // variable to change.
         const setter = subscript && sets;
+        const ofValue = wanted.self === true;
+        // The function of an operator is of the type.
+        const operator: Expr | undefined = ofValue || setter
+          ? undefined
+          : { k: "static", pos, tyName: "Self", name, namePos: pos };
         const params: Param[] = want.params.map((_, i) => ({
-          name: i === 0 ? "self" : "%a" + i,
+          name: i === 0 && !operator ? "self" : "%a" + i,
           pos,
           ty: self,
           mut: i === 0
@@ -3740,8 +3868,13 @@ export function check(program: Program): Info {
           name: read,
           namePos: pos,
         };
-        const passed = params.slice(1).map((p): Expr => {
+        const given = operator ? params : params.slice(1);
+        const passed = given.map((p, n): Expr => {
           const e: Expr = { k: "var", pos, name: p.name };
+          // What a variadic one took is an array here.
+          if (wanted.variadic && n === given.length - 1) {
+            return { k: "unary", pos, op: SPREAD, e };
+          }
           return p.mut ? { k: "inout", pos, e } : e;
         });
         // `self[i]`, of the `[]` built into the type.
@@ -3772,7 +3905,7 @@ export function check(program: Program): Info {
             stmts: [],
             tail: wanted.prop
               ? place
-              : { k: "call", pos, callee: place, args: passed },
+              : { k: "call", pos, callee: operator ?? place, args: passed },
           };
         // It has the type parameters of its own that the trait's has,
         // each named by its place.
@@ -3788,8 +3921,8 @@ export function check(program: Program): Info {
           ),
           params: wanted.params.map((t) => subst(t, ours)),
           ret: subst(wanted.ret, ours),
-          self: !setter,
-          vars: varsOf(params, !setter),
+          self: ofValue,
+          vars: varsOf(params, ofValue),
           changes: wanted.changes === true,
           variadic: undefined,
           defaults: undefined,
@@ -3809,7 +3942,7 @@ export function check(program: Program): Info {
           ),
           params,
           body,
-          self: setter ? undefined : true,
+          self: ofValue ? true : undefined,
           prop: wanted.prop,
           selfTy: r.target,
         });
@@ -4049,7 +4182,7 @@ export function check(program: Program): Info {
       let giving: string | undefined = undefined;
       if (own === undefined && subscript) {
         [giving, theirs] = gift(sets) ?? [undefined, name];
-      } else if (own === undefined && wanted.self === true) {
+      } else if (own === undefined) {
         giving = traitsOf(info, r.head).find((t) =>
           info.traits.get(t)!.defaults.has(name)
         );
@@ -4059,9 +4192,7 @@ export function check(program: Program): Info {
         const g = info.fns.get(given)!;
         const { gives, from, renamed, settled } = settle(giving, g);
         const reach = info.local.get(given);
-        if (
-          (reach === undefined || reach === r.d.mod.name) && !g.variadic
-        ) {
+        if (reach === undefined || reach === r.d.mod.name) {
           // It is generic in `Self` and in the trait's own parameters:
           // any after those are the function's own.
           if (subscript) has = theirs;
@@ -4260,9 +4391,12 @@ export function check(program: Program): Info {
     if (g.callsMain) {
       // It ends by calling `main`, which must be one that can be.
       const main = info.fns.get("main")!;
-      if (main.tparams.length !== 0 || main.params.length !== 0) {
+      if (
+        main.tparams.length !== 0 || main.params.length !== 0 ||
+        !endsMain(main.ret)
+      ) {
         const pos = program.fns.find((f) => f.name === "main")!.pos;
-        fail(pos, "`main` must take no parameters and return nothing");
+        fail(pos, MAIN_TAKES);
       }
     }
     if (g.stmt) {
@@ -4305,13 +4439,24 @@ export function check(program: Program): Info {
     main !== undefined &&
     !program.globals.some((g) => g.stmt && !g.callsMain) && (
       main.tparams.length !== 0 || main.params.length !== 0 ||
-      main.ret.k !== "unit"
+      !endsMain(main.ret)
     )
   ) {
     const pos = program.fns.find((f) => f.name === "main")!.pos;
-    fail(pos, "`main` must take no parameters and return nothing");
+    fail(pos, MAIN_TAKES);
   }
   return info;
+}
+
+const MAIN_TAKES = "`main` must take no parameters, and return nothing or a " +
+  "`Result<(), E>`";
+// Whether `t` is what a `main` may return: nothing, a `Result<(), E>`, or, of
+// an `async` one, the Promise of either.
+function endsMain(t: Type): boolean {
+  t = opened(t);
+  if (t.k !== "adt") return t.k === "unit";
+  if (t.name === "core.Promise") return endsMain(t.args[0]);
+  return t.name === "core.Result" && opened(t.args[0]).k === "unit";
 }
 
 // Set while a statement at the top of a file is checked.
@@ -4457,8 +4602,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : "")
         : trait === "core.TextPart"
         ? "is neither a Text nor a RegExp"
-        : trait === "core.Strideable" && isNamed(t, GRAPHEME)
-        ? "has no next one: a range of them is asked `has(c)`, and not walked"
+        : trait === "core.Strideable" && (isNamed(t, GRAPHEME) || isFloat(t))
+        ? "has no next one: a range of them is asked `has(x)`, and not walked"
         : "does not implement `" + shown + "`" +
           (isInteger(t) &&
               ["core.FloatingPoint", "core.ElementaryFunctions"].includes(trait)
@@ -6554,7 +6699,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }[] = [];
     for (const t of ts) {
       if (t.k === "param" && sig.tparams.includes(t.name)) {
-        const trait = sig.bounds[sig.tparams.indexOf(t.name)]
+        const bounds = sig.bounds[sig.tparams.indexOf(t.name)];
+        const trait = asking(info, bounds, name)
           .find((b) => info.fns.has(b + "::" + name));
         if (
           trait !== undefined && !found.some((c) => c.ty === t.name)
@@ -6634,6 +6780,58 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function made1(name: string, e: Expr): Expr {
     return { k: "ctor", pos: e.pos, name, args: [e] };
   }
+  // `try e` where no function is there to return from, at the top of a file:
+  // `match e { Ok(v) => v, Err(x) => die(x.toText()) }`.
+  function tryAtTop(
+    e: Expr & { k: "try" },
+    hint: Type | undefined,
+    drop: boolean,
+  ): Type {
+    const pos = e.pos;
+    const t = opened(expr(e.e));
+    if (t.k !== "adt" || t.name !== "core.Result") {
+      fail(
+        e.e.pos,
+        "`try` outside of a function needs a Result, found " + showType(t) +
+          (t.k === "adt" && t.name === "core.Option"
+            ? "; `.ok(or: e)` makes one of it"
+            : ""),
+      );
+    }
+    const why = opened(t.args[1]);
+    if (why.k !== "meta" && traitArgsOf("core.Textable", why) === undefined) {
+      fail(
+        e.e.pos,
+        "`try` outside of a function ends the program with the error, and `" +
+          showType(why) + "` does not implement `Textable`",
+      );
+    }
+    const name = (name: string): Expr => ({ k: "var", pos, name });
+    const arm = (choice: string, to: Pattern, body: Expr): Arm => ({
+      pat: { k: "ctor", pos, name: choice, args: [to], std: true },
+      body,
+    });
+    const said: Expr = {
+      k: "call",
+      pos,
+      callee: reading(name("%error"), "toText"),
+      args: [],
+    };
+    const died: Expr = {
+      k: "call",
+      pos,
+      callee: reading(name("STD"), "die"),
+      args: [said],
+    };
+    // As a statement, `try` keeps nothing of a success.
+    const good = drop
+      ? arm("ok", { k: "wild", pos }, { k: "block", pos, stmts: [] })
+      : arm("ok", { k: "bind", pos, name: "%value" }, name("%value"));
+    const bad = arm("err", { k: "bind", pos, name: "%error" }, died);
+    Object.assign(e, { k: "match", scrut: e.e, arms: [good, bad] });
+    return exprInner(e, hint, drop);
+  }
+
   // `e.name`.
   function reading(e: Expr, name: string): Expr {
     return { k: "field", pos: e.pos, e, name, namePos: e.pos };
@@ -7479,7 +7677,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const whole = ends.length === 2;
     const end = name === "rangeFrom" ? "start" : "end";
     const stepped = (t: Type) =>
-      isInteger(t) || t.k === "byte" || isNamed(t, GRAPHEME);
+      isInteger(t) || isFloat(t) || t.k === "byte" || isNamed(t, GRAPHEME);
     const hinted = want !== undefined && want.k === "adt" &&
       want.name === RANGE;
     if (hinted) {
@@ -7519,7 +7717,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           "or last one",
       );
     }
-    unify(instantiate(f, e.pos)[0], targs[0]);
+    // Where a range of floats has no end of its own, it goes on for ever.
+    if (!whole && isFloat(opened(of))) name += "Float";
+    const made = info.fns.get("core." + name)!;
+    unify(instantiate(made, e.pos)[0], targs[0]);
     Object.assign(e, {
       k: "call",
       callee: { k: "var", pos: e.pos, name },
@@ -8030,7 +8231,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return;
       case "match":
         for (const { pat, body } of e.arms) {
-          if (["wild", "int", "range", "bool", "str"].includes(pat.k)) {
+          if (
+            ["wild", "int", "range", "float", "bool", "str"].includes(pat.k)
+          ) {
             both(body);
           }
         }
@@ -8568,7 +8771,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (t.k === "array") all.push(COUNT, ...BUILTIN_METHODS);
     const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
     for (const f of adt?.fields ?? []) all.push(f.name);
-    return near(m, all);
+    return near(m, all) || nearlyRenamed(m, (n) => hasMember(t, n));
   }
   // And of what the type of the head `head` itself has.
   function nearStatic(head: string | undefined, m: string): string {
@@ -8594,7 +8797,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (t.k === "param") {
       // Only its bounds say what a type parameter can do.
       const i = sig.tparams.indexOf(t.name);
-      for (const trait of i >= 0 ? sig.bounds[i] : []) {
+      for (const trait of asking(info, i >= 0 ? sig.bounds[i] : [], m)) {
         if (info.fns.get(trait + "::" + m)?.self) return trait + "::" + m;
       }
       fail(
@@ -8693,7 +8896,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function onValue(t: Type, m: string): FnSig | undefined {
     if (t.k === "param") {
       const i = sig.tparams.indexOf(t.name);
-      for (const trait of i >= 0 ? sig.bounds[i] : []) {
+      for (const trait of asking(info, i >= 0 ? sig.bounds[i] : [], m)) {
         const f = info.fns.get(trait + "::" + m);
         if (f?.self) return f;
       }
@@ -8715,7 +8918,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     if (t.k === "param") {
       const i = sig.tparams.indexOf(t.name);
-      for (const trait of i >= 0 ? sig.bounds[i] : []) {
+      for (const trait of asking(info, i >= 0 ? sig.bounds[i] : [], m)) {
         const f = info.fns.get(trait + "::" + m);
         if (f?.self) return f.changes === true;
       }
@@ -8736,7 +8939,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function methodArity(t: Type, m: string): number {
     if (t.k === "param") {
       const i = sig.tparams.indexOf(t.name);
-      for (const trait of i >= 0 ? sig.bounds[i] : []) {
+      for (const trait of asking(info, i >= 0 ? sig.bounds[i] : [], m)) {
         const f = info.fns.get(trait + "::" + m);
         if (f?.self) return f.params.length - 1;
       }
@@ -8878,7 +9081,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     let owner: Type | undefined = undefined;
     if (e.mod === undefined && sig.tparams.includes(e.tyName)) {
       const i = sig.tparams.indexOf(e.tyName);
-      for (const trait of sig.bounds[i]) {
+      for (const trait of asking(info, sig.bounds[i], e.name)) {
         if (info.fns.has(trait + "::" + e.name)) {
           if (!operator) ofType(e, trait + "::" + e.name);
           return {
@@ -9625,7 +9828,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // A float literal is the float that is wanted of it, and a
         // Float64 when nothing says.
         if (hint !== undefined && opened(hint).k === "float32") {
-          if (e.bits32 === "2139095040") {
+          if (e.bits32 === "2139095040" || e.bits32 === "-8388608") {
             fail(e.pos, "float literal is out of range for Float32");
           }
           return FLOAT32;
@@ -12428,6 +12631,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         let item: Expr;
         let limit: Expr;
         let moved: Expr | undefined;
+        let more = false;
         if (e.to !== undefined) {
           // A range of Int64 is counted through. Of another integer it
           // is made, and walked as any sequence is; and so is one with an
@@ -12453,6 +12657,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           stmts.push({ k: "let", pos, name: "%n", init: e.to, mut: false });
           item = name("%i");
           limit = name("%n");
+          // The last of `a ... b` may be the greatest Int64, past which the
+          // counter would wrap: whether there is more is then asked before it
+          // is moved on. An end that is written out is less, unless it is as
+          // long as that one.
+          more = e.through === true &&
+            !(e.to.k === "int" && e.to.text.length < 18);
         } else {
           const t = settled(expr(e.iter));
           if (t.k === "meta") {
@@ -12538,7 +12748,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                     k: "assign",
                     pos,
                     target: name("%i"),
-                    value: { k: "binary", pos, op: "+", l: name("%i"), r: one },
+                    value: {
+                      k: "binary",
+                      pos,
+                      op: "&+",
+                      l: name("%i"),
+                      r: one,
+                    },
                   },
                 },
                 {
@@ -12753,6 +12969,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             limit = count;
           }
         }
+        const within = (op: string): Expr => ({
+          k: "binary",
+          pos,
+          op,
+          l: name("%i"),
+          r: limit,
+        });
+        const asked: Stmt[] = more
+          ? [{
+            k: "expr",
+            pos,
+            semi: true,
+            e: { k: "assign", pos, target: name("%m"), value: within("<") },
+          }]
+          : [];
+        if (more) {
+          const init = within("<=");
+          stmts.push({ k: "let", pos, name: "%m", init, mut: true });
+        }
         const body: Expr = {
           k: "block",
           pos,
@@ -12764,6 +12999,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               init: item,
               mut: e.mut ?? false,
             },
+            ...asked,
             {
               k: "expr",
               pos,
@@ -12772,7 +13008,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 k: "assign",
                 pos,
                 target: name("%i"),
-                value: { k: "binary", pos, op: "+", l: name("%i"), r: one },
+                value: { k: "binary", pos, op: "&+", l: name("%i"), r: one },
               },
             },
             ...(moved === undefined
@@ -12788,13 +13024,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           e: {
             k: "while",
             pos,
-            cond: {
-              k: "binary",
-              pos,
-              op: e.through ? "<=" : "<",
-              l: name("%i"),
-              r: limit,
-            },
+            cond: more ? name("%m") : within(e.through ? "<=" : "<"),
             body,
             label: e.label,
           },
@@ -12806,8 +13036,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // `try e` is `match e { Ok(v) => v, Err(x) => return Err(x) }`, or
         // for a `T?` `match e { Some(v) => v, None => return None }`.
         const pos = e.pos;
-        if ((atTop || isGlobal) && rets.length === 1) {
-          fail(pos, "`try` outside of a function");
+        if (e.to === TOP || (atTop || isGlobal) && rets.length === 1) {
+          return tryAtTop(e, hint, drop);
         }
         const standardOf = (t: Type) =>
           t.k === "adt" && (t.name === "core.Result" ||
@@ -12845,9 +13075,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             "`try` on " + (result ? "a Result" : "a `T?`") +
               " needs a function that returns one, but this one returns " +
               showType(ret) +
-              (asked === undefined
-                ? ""
-                : "; `.ok(or: e)` makes a Result of it"),
+              (asked !== undefined
+                ? "; `.ok(or: e)` makes a Result of it"
+                : result && f.name === "main"
+                ? "; `let main():" + showType({
+                  k: "adt",
+                  name: "core.Result",
+                  args: [UNIT, (t as Type & { k: "adt" }).args[1]],
+                }) + "` does"
+                : ""),
           );
         }
         const ctor = (name: string, args: Pattern[]): Pattern => ({
@@ -13059,9 +13295,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // A type parameter has the `set` that one of its traits
             // asks for.
             const n = on.k === "param" ? sig.tparams.indexOf(on.name) : -1;
-            const asks = (n >= 0 ? sig.bounds[n] : []).find((t) =>
-              info.fns.has(t + "::" + sub + "=")
-            );
+            const setter = sub + "=";
+            const asks = asking(info, n >= 0 ? sig.bounds[n] : [], setter)
+              .find((t) => info.fns.has(t + "::" + setter));
             if (
               asks === undefined &&
               (head === undefined || (!own && given === undefined))
@@ -13358,10 +13594,28 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return;
         }
         if (opened(ty).k !== "sized" && !unify(ty, INT)) {
-          fail(p.pos, "integer pattern cannot match " + showType(ty));
+          fail(
+            p.pos,
+            "integer pattern cannot match " + showType(ty) +
+              (isFloat(opened(ty)) ? "; write `" + p.text + ".0`" : ""),
+          );
         }
         patternEnd(p.pos, p.text, opened(ty));
         return;
+      case "float": {
+        const t = opened(ty);
+        if (!isFloat(t) && !unify(ty, FLOAT)) {
+          fail(p.pos, "float pattern cannot match " + showType(ty));
+        }
+        for (const end of [p.lo, p.hi]) if (end !== undefined) expr(end, ty);
+        if (p.lo === undefined || p.hi === undefined) return;
+        const lo = floatOf(p.lo, t);
+        const hi = floatOf(p.hi, t);
+        if (p.closed ? lo > hi : lo >= hi) {
+          fail(p.pos, "the range `" + p.text + "` matches nothing");
+        }
+        return;
+      }
       case "range": {
         if (p.byte) {
           if (!unify(ty, BYTE)) {
@@ -13676,12 +13930,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const all = [...types, ...rest];
       return missing(rows.flatMap(inside), all, mine, pos, steps);
     };
-    if (head === undefined || head.k === "str" || head.k === "big") {
+    if (
+      head === undefined || head.k === "str" || head.k === "big" ||
+      head.k === "float"
+    ) {
       // No list of literals has every Text, all Bytes or every BigInt in
       // it: one that is none of them is looked for, unless `of` is one.
       const same = (p: Pattern) =>
         p.k === "str"
           ? of[0].k === "str" && p.value === of[0].value
+          : p.k === "float"
+          ? of[0].k === "float" && floatsWithin(of[0], p)
           : p.k === "big" && of[0].k === "big" && p.text === of[0].text;
       const found = within([], (p) => same(p) ? [] : undefined);
       return found && ["_", ...found];

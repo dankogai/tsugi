@@ -29,6 +29,7 @@ export function errno(e) {
   if (code === "EACCES" || code === "EPERM") return 2;
   if (code === "EISDIR") return 31;
   if (code === "ENOTDIR") return 54;
+  if (code === "ENOTEMPTY") return 55;
   if (code === "ENOSPC") return 51;
   if (code === "EROFS") return 69;
   return 29;
@@ -126,6 +127,34 @@ export function shellHost(args) {
         const code = /** @type {{ code?: string }} */ (e).code;
         // 20 is WASI's number for what is there already.
         return code === "EEXIST" ? 20 : errno(e);
+      }
+    },
+    remove: (path, directory) => {
+      try {
+        if (directory) fs.rmdirSync(path);
+        else fs.unlinkSync(path);
+        return 0;
+      } catch (e) {
+        return errno(e);
+      }
+    },
+    list: (path) => {
+      try {
+        return fs.readdirSync(path);
+      } catch (e) {
+        return errno(e);
+      }
+    },
+    info: (path) => {
+      try {
+        const is = fs.statSync(path);
+        return {
+          kind: is.isDirectory() ? "directory" : is.isFile() ? "file" : "other",
+          size: is.size,
+          modified: is.mtimeMs,
+        };
+      } catch (e) {
+        return errno(e);
       }
     },
     args,

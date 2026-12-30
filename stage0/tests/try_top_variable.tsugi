@@ -1,0 +1,5 @@
+// And in the value of a variable, before `main` runs.
+union Bad { .low(I64), .high }
+let f(n:I64):Result<I64, Bad> { if n > 0 { .ok(n) } else { .err(.low(n)) } }
+let x = 1 + (try f(-1))
+let main() { say(x) }

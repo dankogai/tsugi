@@ -1,0 +1,16 @@
+// The nearest trait's is the one that is given.
+trait A { let .f():I64 }
+trait B: A { }
+trait C: B { }
+extend A { let .f():I64 { 1 } }
+extend B { let .f():I64 { 2 } }
+extend C { let .f():I64 { 3 } }
+struct X { .x:I64 }
+extend X: A {}
+struct Y { .x:I64 }
+extend Y: A & B {}
+struct Z { .x:I64 }
+extend Z: C & B & A {}
+let f<T:A>(x:T):I64 { x.f() }
+let g<T:B>(x:T):I64 { x.f() }
+let main() { say(X(1).f(), Y(1).f(), Z(1).f(), f(X(1)), f(Y(1)), f(Z(1)), g(Y(1)), g(Z(1))) }

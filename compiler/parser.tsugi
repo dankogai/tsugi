@@ -5258,6 +5258,26 @@ extend Parser {
     nil
   }
 
+  // The same of a float literal, with how it is written.
+  var .patternFloat():(end:ast.Expr, text:Bytes)? {
+    let minus = .isOp('-')
+    let t = .peek(if minus { 1 } else { 0 })
+    if t.kind != .floatLit { return nil }
+    let pos = .tok().pos
+    .i += if minus { 2 } else { 1 }
+    let at = t.text.indexOf(' ') ?? t.text.count
+    var bits = t.text.sliced(0, at)
+    var bits32 = t.text.sliced(at + 1, t.text.count)
+    if minus {
+      let most = I64::parse(bits) ?? 0
+      let least = I64::parse(bits32) ?? 0
+      bits = (most + I64::min).toText().bytes
+      bits32 = (least - 2147483648).toText().bytes
+    }
+    let end = expression(pos, .floatExpr(bits: bits, bits32: bits32))
+    (end: end, text: if minus { '-' ++ t.raw } else { t.raw })
+  }
+
   // `'a'` in a pattern: the number of the one Byte that a literal of one
   // byte is.
   var .patternByte():Bytes? {
@@ -5371,6 +5391,18 @@ extend Parser {
           node: .graphemesPat(lo: nil, hi: .some(hi), closed: closed),
         )
       }
+      if let (end, text) = .patternFloat() {
+        let dots = if closed { '...' } else { '..<' }
+        return ast.pattern(
+          pos: pos,
+          node: .floatPat(
+            lo: nil,
+            hi: .some(end),
+            closed: closed,
+            text: dots ++ text,
+          ),
+        )
+      }
       ast.fail(.tok().pos, 'expected an integer, found ' ++ .describe(.tok()))
     }
     if t.kind == .textLit {
@@ -5444,6 +5476,39 @@ extend Parser {
       return ast.pattern(
         pos: pos,
         node: .rangePat(lo: .some(lo), hi: hi, closed: closed),
+      )
+    }
+    if let (lo, text) = .patternFloat() {
+      noSignedRange(.tok())
+      if !.isOp('...') && !.isOp('..<') {
+        return ast.pattern(
+          pos: pos,
+          node: .floatPat(
+            lo: .some(lo),
+            hi: .some(lo),
+            closed: true,
+            text: text,
+          ),
+        )
+      }
+      // `lo...hi`, `lo..<hi`, or `lo...` with no end of its own.
+      let dots = .next().text
+      let closed = dots == '...'
+      var hi:ast.Expr? = nil
+      var all = text ++ dots
+      if let (end, more) = .patternFloat() {
+        hi = .some(end)
+        all ++= more
+      } else if !closed || !.endless() {
+        ast.fail(
+          .tok().pos,
+          'expected a number with a point in it, found ' ++
+            .describe(.tok()),
+        )
+      }
+      return ast.pattern(
+        pos: pos,
+        node: .floatPat(lo: .some(lo), hi: hi, closed: closed, text: all),
       )
     }
     if .isKw('true') || .isKw('false') {

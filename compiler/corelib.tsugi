@@ -1087,11 +1087,9 @@ extend U64:Strideable {
   get ::max { 18446744073709551615 }
   get ::min { 0 }
   let .advanced(by:I64):U64 {
-    if by < 0 { self - U64(0 - by) } else { self + U64(by) }
+    if by < 0 { self - U64::fromI64(0 &- by) } else { self + U64(by) }
   }
-  let .distance(to:U64):I64 {
-    if self <= to { I64(to - self) } else { 0 - I64(self - to) }
-  }
+  let .distance(to:U64):I64 { (to &- self).i64 }
 }
 extend U64:Integer {
   let .rem(y:U64):U64 { self % y }
@@ -5398,6 +5396,8 @@ extend FileError:Textable {
       .denied => \'permission denied\',
       .isDirectory => \'is a directory\',
       .noSpace => \'no space left\',
+      .other(52) => \'not supported here\',
+      .other(55) => \'directory not empty\',
       .other(n) => \'error \' ++ n.toText()._bytes,
     })
   }
@@ -7175,7 +7175,8 @@ extend Dict<K, V>:Sequence<(key:K, value:V)> {
 // The integers from `lowerBound` up to `upperBound`, which is one of them
 // if the range is `closed`: `a ..< b` is not, and `a ... b` is. One whose
 // end comes before its start is empty. One of Graphemes has every Grapheme
-// that is ordered between the two, and no steps to walk it by.
+// that is ordered between the two, and one of floats every float; they have
+// no steps to walk them by.
 struct Range<I> { .lowerBound:I, .upperBound:I, .closed:Bool }
 
 // `a ..< b` and `a ... b`.
@@ -7201,10 +7202,24 @@ let rangeEndingUpTo<I:Strideable>(upper:I):Range<I> {
   Range(I::min, upper, false)
 }
 
+// The same of floats, which go on for ever.
+let rangeFromFloat<F:FloatingPoint>(lower:F):Range<F> {
+  Range(lower, F::infinity, true)
+}
+
+let rangeEndingThroughFloat<F:FloatingPoint>(upper:F):Range<F> {
+  Range(-F::infinity, upper, true)
+}
+
+let rangeEndingUpToFloat<F:FloatingPoint>(upper:F):Range<F> {
+  Range(-F::infinity, upper, false)
+}
+
 extend Range<I:Comparable> {
   get .isEmpty:Bool {
-    if .closed { .upperBound < .lowerBound } else {
-      .upperBound <= .lowerBound
+    // So written, one with a `nan` for an end is empty.
+    if .closed { !(.lowerBound <= .upperBound) } else {
+      !(.lowerBound < .upperBound)
     }
   }
 
@@ -8253,6 +8268,103 @@ let makeDirectory(path:Bytes):Result<(), FileError> {
   let again = makeDir(path)
   if again == 0 || again == 20 { return .ok(()) }
   .err(fileError(again))
+}
+
+// Removes the file at `path`, or a symbolic link but not what it leads to.
+let removeFile(path:Bytes):Result<(), FileError> {
+  let failed = removeAt(path, 0)
+  if failed == 0 { return .ok(()) }
+  // Not every system says that it is a directory.
+  if let .ok(info) = fileInfo(path) {
+    if info.isDirectory { return .err(.isDirectory) }
+  }
+  .err(fileError(failed))
+}
+
+// Removes the directory at `path`, which must have nothing in it.
+let removeDirectory(path:Bytes):Result<(), FileError> {
+  let failed = removeAt(path, 1)
+  if failed == 0 { .ok(()) } else { .err(fileError(failed)) }
+}
+
+// What is at a path, symbolic links followed: a file, a directory, or if it
+// is neither, something else, such as a device. `count` is how many bytes a
+// file has, and 0 for anything else.
+struct FileInfo {
+  .isFile:Bool,
+  .isDirectory:Bool,
+  .count:I64,
+  .modified:Date,
+}
+
+extend FileInfo:Equatable {
+  let .equals(b:FileInfo):Bool {
+    .isFile == b.isFile && .isDirectory == b.isDirectory &&
+      .count == b.count && .modified == b.modified
+  }
+}
+
+extend FileInfo:Textable {
+  let .toText():Text {
+    textOf(\'FileInfo(isFile: \' ++ .isFile.toText()._bytes ++
+      \', isDirectory: \' ++ .isDirectory.toText()._bytes ++
+      \', count: \' ++ .count.toText()._bytes ++
+      \', modified: \' ++ .modified.toText()._bytes ++ \')\')
+  }
+}
+
+let fileInfo(path:Bytes):Result<FileInfo, FileError> {
+  let data = infoAt(path)
+  let failed = readError()
+  if failed != 0 { return .err(fileError(failed)) }
+  // WASI\'s numbers for what it is: 3 is a directory and 4 a file.
+  let what = data[16].u8
+  .ok(FileInfo {
+    isFile: what == 4,
+    isDirectory: what == 3,
+    count: if what == 4 { littleAt(data, 32, 8) } else { 0 },
+    modified: Date(F64(littleAt(data, 48, 8) / 1000) / 1e6),
+  })
+}
+
+// The integer that the `n` bytes from the place `at` are, the lowest first.
+let littleAt(data:Bytes, at:I64, n:I64):I64 {
+  var out = 0
+  for i in 0 ..< n { out |= data[at + i].u8.i64 << (8 * i) }
+  out
+}
+
+// The names of what the directory at `path` has in it, in order, without `.`
+// and `..`.
+let readDirectory(path:Bytes):Result<[Bytes], FileError> {
+  let fd = openDir(path)
+  if fd < 0 { return .err(fileError(-fd)) }
+  var names:[Bytes] = []
+  var from = 0
+  var more = true
+  while more {
+    let data = readDir(fd, from)
+    let failed = readError()
+    if failed != 0 {
+      let closed = close(fd)
+      return .err(fileError(failed))
+    }
+    // An entry is where the next begins, 8 bytes, a number for the file,
+    // another 8, the length of its name and what it is, 4 each, and then the
+    // name. The last may have been cut short, if there was no room for more.
+    var at = 0
+    while at + 24 <= data.count {
+      let end = at + 24 + littleAt(data, at + 16, 4)
+      if end > data.count { break }
+      from = littleAt(data, at, 8)
+      let name = data.sliced(at + 24, end)
+      if name != \'.\' && name != \'..\' { names.push(name) }
+      at = end
+    }
+    more = data.count == 32768 && at > 0
+  }
+  let closed = close(fd)
+  .ok(names.sorted())
 }
 
 // An open file, which is read and written in pieces, so that it may be larger

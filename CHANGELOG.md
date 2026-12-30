@@ -5,6 +5,40 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- `try` at the top of a file, and a `main` that gives a `Result<(), E>`: an
+  error is written and the program ends with the status 1. See
+  [Toplevel.md](documents/Toplevel.md#try-at-the-top).
+- `readDirectory(path)`, `fileInfo(path)`, `removeFile(path)` and
+  `removeDirectory(path)`. See
+  [Toplevel.md](documents/Toplevel.md#directories-and-what-is-at-a-path). A
+  `Host` of one's own has `remove`, `list` and `info` for them, if it likes.
+- Ranges of floats, `(0.0 ... 1.0).has(x)`, and floats in patterns:
+  `match bmi { ..<18.5 => ..., 18.5 ..< 25.0 => ..., _ => ... }`. See
+  [Range.md](documents/Range.md#floats).
+- A default for what a trait asks for: the trait's extension may give a function
+  that the trait has, and a type may have its own instead. See
+  [trait.md](documents/trait.md#a-default-for-what-is-asked-for).
+
+### Changed
+
+- A slip in what other languages call a thing gets its name here, `xs.lenght` as
+  `xs.length` does, and one in the name of a trait the trait that is meant.
+- A bound of a type's parameter, `struct Heap<T:Comparable>`, is told where it
+  goes: `extend Heap<T:Comparable> { ... }`.
+
+### Fixed
+
+- `for i in a ... b` where `b` is `I64::max` stopped the program after its
+  second last element.
+- `count` of a range or a stride of more `U64`s than an `Int64` counts to
+  stopped the program. It is `Int64::max`, as of an `Int64`'s.
+- In a function of a `T:Solid`, where `Solid` refines `Shape` and gives the
+  `area` that `Shape` asks for, a type's own `area` was passed over.
+
 ## 0.7.13, 2026-12-30
 
 ### Added

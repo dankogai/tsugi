@@ -1,0 +1,2 @@
+// An integer literal is no float.
+let f = { (x:F64):I64 in match x { 1 => 0, _ => 2 } }

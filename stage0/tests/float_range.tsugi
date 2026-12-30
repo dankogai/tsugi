@@ -1,0 +1,9 @@
+// A range of floats is asked what it has.
+let f = { (x:F64) in if let 0.0 ..< 1.0 = x { say('in') } else { say('out') } }
+f(0.5); f(1.0); f(-0.0)
+let r = 0.0 ... 1.0
+say(r, r.has(0.5), r.has(1.0), r.has(1.1), r.includes(F64::nan), r.isEmpty, (1.0 ..< 1.0).isEmpty, (1.0 ... F64::nan).isEmpty)
+say(r == 0.0 ... 1.0, r == 0.0 ..< 1.0, (0.5...).has(1e300), (...0.5).has(0.6), (..<0.5).has(0.5), (0.5...).upperBound, Set(r, r).count)
+let s:Range<F32> = 0.1 ..< 0.2
+say(s, s.has(0.1), s.has(0.2))
+say(match (0.5, true) { (0.0 ... 1.0, true) => 1, (_, _) => 2 })

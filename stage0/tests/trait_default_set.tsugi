@@ -1,0 +1,9 @@
+// And of a property with a `set`: a field is the type's own.
+trait P { get .w:I64; set .w=v:I64; let .z():I64 }
+extend P { get .w:I64 { .z() } set .w=v:I64 { say('set', v) } }
+struct S { .x:I64 }
+extend S:P { let .z():I64 { .x } }
+struct F { .w:I64 }
+extend F:P { let .z():I64 { 1 } }
+let put<T:P>(x:T):I64 { var y = x; y.w = 7; y.w += 1; y.w }
+let main() { say(put(S(3)), put(F(3))); var s = S(2); s.w = 5; say(s.w) }

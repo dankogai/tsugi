@@ -206,6 +206,11 @@ let main() { say("2: ", work()) }
 2: ok(())
 ```
 
+## Beside a file
+
+`readDirectory`, `fileInfo`, `removeFile`, `makeDirectory` and `removeDirectory`
+take a path and no `File`: they are in [Toplevel.md](Toplevel.md#files).
+
 ## Where it runs
 
 - Under WASI, and in Deno, Node and Bun by [`bin/tsugi-js`](../host/README.md),

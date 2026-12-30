@@ -1,0 +1,3 @@
+// A slip in what other languages call it.
+let xs = [1,2]
+say(xs.lenght)

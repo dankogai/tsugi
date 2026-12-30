@@ -1,0 +1,2 @@
+// A range of floats that has nothing.
+let f = { (x:F64):I64 in match x { 1.0 ..< 1.0 => 0, _ => 2 } }

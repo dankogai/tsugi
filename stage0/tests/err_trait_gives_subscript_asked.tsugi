@@ -1,6 +1,0 @@
-trait Cells<E> { get ([i:I64]):E }
-extend Cells {
-  get ([at:Int64]):E { self[at] }
-  set ([at:Int64])=v:E {}
-}
-let main() {}

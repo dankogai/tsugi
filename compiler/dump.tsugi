@@ -133,6 +133,9 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
       let kind = if text { ' text' } else { '' }
       line(depth, label ++ 'str' ++ pos ++ ' ' ++ hex(value) ++ kind)
     }
+    .floatPat(text: text) => {
+      line(depth, label ++ 'float' ++ pos ++ ' ' ++ text)
+    }
     .rangePat(lo, hi, closed, byte) => {
       let text = ast.rangeText(lo, hi, closed, byte)
       line(depth, label ++ 'range' ++ pos ++ ' ' ++ text)

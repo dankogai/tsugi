@@ -1,0 +1,3 @@
+// A slip in the name of a trait.
+struct A { .x:I64 }
+extend A:Textabel { let .toText():Text { Text('x') } }

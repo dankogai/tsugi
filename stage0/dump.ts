@@ -102,6 +102,8 @@ export function dump(program: Program): string {
         return line(depth, head + " " + p.text);
       case "str":
         return line(depth, head + " " + hex(p.value));
+      case "float":
+        return line(depth, head + " " + p.text);
       case "range":
         return line(depth, head + " " + rangeText(p));
       case "bool":

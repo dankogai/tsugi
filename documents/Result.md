@@ -85,6 +85,8 @@ let main() {
   what its `T` is does not matter. Nothing is converted. A
   [`T?`](Optional.md#with-a-reason-okor) becomes one that fits with
   `try e.ok(or: .empty)`.
+- At the top of a file, in no function, `try` is of a `Result` whose `E` can be
+  written, and an `.err` [ends the program](Toplevel.md#try-at-the-top).
 - It applies to what follows it as a unary operator does: `try f(x) + 1`
   is `(try f(x)) + 1`, and each call that may fail gets its own `try`.
 - An `enum` implements `Equatable` and `Textable` from the start, which

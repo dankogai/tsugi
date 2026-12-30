@@ -1,0 +1,5 @@
+// A function is given once.
+trait A { let .f():I64 }
+extend A { let .f():I64 { 1 } }
+extend A { let .f():I64 { 2 } }
+let main() { }

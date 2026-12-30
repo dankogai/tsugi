@@ -4920,6 +4920,20 @@ extend Code {
             localGet(v, t) ++ ' (i64.const ' ++ b ++ ')))')
         }
       }
+      .floatPat(lo, hi, closed, text) => {
+        // A `nan` fits none: it is not equal to it, below it or above.
+        let op = if ast.kind(t) == 'float32' { 'f32.' } else { 'f64.' }
+        let test = { (name:Bytes, end:ast.Expr) in
+          out.push('(br_if ' ++ next ++ ' (i32.eqz (' ++ op ++ name ++ ' ' ++
+            localGet(v, t) ++ ' ' ++ .expr(end) ++ ')))')
+        }
+        if !text.includes('..') {
+          test('eq', ast.sure(lo))
+        } else {
+          if let end = lo { test('ge', end) }
+          if let end = hi { test(if closed { 'le' } else { 'lt' }, end) }
+        }
+      }
       .graphemesPat(local: local, test: test) => {
         out.push(.bindLocal(local, t, .shared(t, localGet(v, t))))
         out.push('(br_if ' ++ next ++ ' (i32.eqz ' ++

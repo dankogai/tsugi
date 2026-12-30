@@ -1,0 +1,1 @@
+err_try_top_error.tsugi:3:13: error: `try` outside of a function ends the program with the error, and `():()` does not implement `Textable`

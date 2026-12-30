@@ -1,0 +1,3 @@
+// The same of a function.
+let xs = [1,2]
+say(xs.foreach { $0 })

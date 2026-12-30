@@ -1,0 +1,1 @@
+err_main_result.tsugi:2:5: error: `main` must take no parameters, and return nothing or a `Result<(), E>`

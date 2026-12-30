@@ -3273,3 +3273,11 @@ for the front.
 
 "Release 0.7.13", said Dan. An array is a queue, and a function may call itself
 a million times.
+
+Two hundred and sixty small programs later there were wrong answers again,
+though few: a loop up to the greatest integer that never reached it, a range too
+wide to be counted, and a ball whose own area was passed over for that of any
+solid. The rest was missing: `try` where no function was there to return from, a
+way to remove a file, a range from 18.5 to 25. "Fix all seven", said Dan. A
+trait may answer its own question now and a type may answer otherwise, and a
+`main` that fails can say why.

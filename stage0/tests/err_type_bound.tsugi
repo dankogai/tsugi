@@ -1,0 +1,2 @@
+// A bound of a type's parameter goes where it is needed.
+struct Heap<T:Comparable> { .xs:[T] }

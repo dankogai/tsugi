@@ -1,0 +1,1 @@
+err_float_pattern_empty.tsugi:2:36: error: the range `1.0..<1.0` matches nothing

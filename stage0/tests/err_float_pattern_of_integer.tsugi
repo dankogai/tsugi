@@ -1,0 +1,2 @@
+// Nor is a float an integer.
+let f = { (x:I64):I64 in match x { 1.0 => 0, _ => 2 } }

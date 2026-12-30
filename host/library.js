@@ -208,6 +208,10 @@ const wasi = {
   fd_prestat_dir_name: () => 8,
   path_open: (_dir, _flags, _path, _length, how) => (how & 1) === 0 ? 44 : 2,
   path_create_directory: () => 2,
+  path_unlink_file: () => 44,
+  path_remove_directory: () => 44,
+  path_filestat_get: () => 44,
+  fd_readdir: () => 8,
   proc_exit: (status) => {
     throw new Error("the library ended with the status " + status);
   },

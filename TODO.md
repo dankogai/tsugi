@@ -23,7 +23,6 @@ golden tests there. What is left before stage0 can go:
 - The compiler itself still stops at the first error with `exit`, where it
   could hand a `Result` up to `main`.
 - More of sequences: a lazy `flatMap`.
-- More of `Range`: ends that are not integers.
 - More of `JSON` and `SION`: several items one after another in
   MessagePack and CBOR, and CBOR's keys in its fixed order;
   several documents in one text of YAML, and its comments kept; and a
@@ -72,8 +71,6 @@ golden tests there. What is left before stage0 can go:
 - For modules by URL: a way to take a module anew without editing
   `tsugi.lock` by hand, fetching in the browser's host, a URL with `?` or
   `%` in it, and a `fetch` for the Worlds of evaluated code.
-- More for files beside `makeDirectory`: listing a directory, removing a
-  file, and asking what a path is.
 - A path from `/` in `use`, and a path with anything else in it.
 
 ## Promise

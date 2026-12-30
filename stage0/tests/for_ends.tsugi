@@ -1,0 +1,17 @@
+// A loop ends at the last integer there is, and one that ends before it
+// as it always did.
+let g(n:I64):I64 { n }
+let main() {
+  for i in (I64::max - 1) ... I64::max { say(i) }
+  for i in (I64::max - 2) ... g(I64::max) { if i % 2 == 0 { continue }; say(i) }
+  for i in I64::max ... 9223372036854775807 { say(i) }
+  for i in 9223372036854775806 ... 0x7fffffffffffffff { say(i) }
+  for i in 3 ... g(2) { say(i) }
+  for i in 3 ... g(3) { say(i) }
+  for i in -2 ... -1 { say(i) }
+  out: for i in 1 ... g(3) { for j in 1 ... i { if j == 2 { continue out }; if i == 3 { break out }; say(i, j) } }
+  for var i in g(1) ... g(3) { i *= 2; say(i) }
+  var fs:[():I64] = []
+  for i in 1 ... g(3) { fs.push({ i }) }
+  say(fs.map({ $0() }))
+}

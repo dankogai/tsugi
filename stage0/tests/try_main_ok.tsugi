@@ -1,0 +1,6 @@
+// And `.ok` ends it as nothing does.
+let f(n:I64):Result<I64, Bytes> { if n > 0 { .ok(n) } else { .err('low') } }
+let main():Result<(), Bytes> {
+  say(try f(1))
+  .ok(())
+}

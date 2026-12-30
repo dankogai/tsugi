@@ -1,0 +1,2 @@
+// `try` at the top of a file is of a Result.
+let n = try [1].first

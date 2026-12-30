@@ -271,8 +271,6 @@ The other ways looked at:
 
 - Memory given back to the system: what large objects took is, and what small
   ones took is not.
-- An object that the C refers to only by an address past its end, which `cc` may
-  bring about, would be taken back. No test has met that.
 - The C in several files, compiled side by side.
 - A Mac with an Intel chip, which has not been tried.
 - For others to use: the native translator, and the native compiler of tsugi, as

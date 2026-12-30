@@ -13,6 +13,8 @@ How fast tsugi is at something, measured against something else.
 | [general/](general/)         | twelve general tasks, each in tsugi, C, Swift, Go, Rust, JavaScript, Python, Ruby and Perl: `TASK.tsugi`, `TASK.c`, `TASK.swift`, `TASK.go`, `TASK.rs`, `TASK.js`, `TASK.py`, `TASK.rb` and `TASK.pl`, and `empty.*`, which does nothing |
 | [general.ts](general.ts)     | builds and runs them all, checks that they say the same, and prints the table of [general.md](general.md) |
 | [general.md](general.md)     | how tsugi does at [general tasks](#general-tasks) against those languages |
+| [compilers.ts](compilers.ts) | builds those tasks and tsugi's compiler once and runs them in wasmtime, in V8 and as native programs, and prints how long each took, its memory, and what it took to make |
+| [compilers.md](compilers.md) | how [wasmtime, V8 and native](#wasmtime-v8-and-native) do against each other |
 | [dictandset.tsugi](dictandset.tsugi) | work for the maps and sets of [critBitTree](../modules/critBitTree.md) and [hashTrie](../modules/hashTrie.md) and the built-in ones: `dictandset.wasm N RUNS [memory]` |
 | [dictandset.ts](dictandset.ts) | builds it, runs it in wasmtime and V8, checks that every kind says the same, and prints the tables of [dictandset.md](dictandset.md) |
 | [arrayvslinkedlist.tsugi](arrayvslinkedlist.tsugi) | work for the [`LinkedList<T>`](../modules/linkedlist.md) and the built-in `[T]`: `arrayvslinkedlist.wasm RUNS N...` |
@@ -118,11 +120,26 @@ deno run --config ../stage0/deno.json --allow-read --allow-write \
 Twelve tasks that programs do every day, `fib`, `nbody`, `binarytrees`,
 `sort`, `wordcount`, `json`, `sieve`, `spectralnorm`, `mandelbrot`,
 `fannkuch`, `stringbuild` and `regex`, each written in tsugi, C, Swift,
-Go, Rust, JavaScript, Python, Ruby and Perl, and tsugi run both in
-wasmtime and in V8. It takes about sixteen minutes.
+Go, Rust, JavaScript, Python, Ruby and Perl, and tsugi run in
+wasmtime, in V8 and as a native program. It takes about sixteen minutes.
 [general.md](general.md) has the table, the machine, and what the
 numbers say: in V8, tsugi takes as long as C at calls, 1.6 times C's
 time at sorting, less than C at making trees and at regular
 expressions, 1.1 to 1.7 at floats in loops, 1.2 at JSON, 1.4 at
 building a string, 1.7 at a sieve, 1.8 at floats in structs and 7.5 at
-words; wasmtime takes 1 to 4 times as long as V8.
+words; wasmtime takes 1 to 4 times as long as V8. Made native, tsugi takes
+1.3 times C's time in the mean.
+
+## wasmtime, V8 and native
+
+```sh
+cd benchmark
+deno run --config ../stage0/deno.json --allow-read --allow-write \
+  --allow-run --allow-env compilers.ts
+```
+
+The same wasm in wasmtime, in V8 and made a native program by
+[tsugi-native](https://github.com/dankogai/tsugi-native): the twelve general
+tasks and tsugi's own compiler. [compilers.md](compilers.md) has the tables:
+native is 1.8 times as fast as wasmtime and about as fast as V8 once that is
+warm, and wants a C compiler to make it.

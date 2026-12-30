@@ -7,11 +7,14 @@
 // Each task is a program in general/ for each language, TASK.c,
 // TASK.tsugi and so on, which makes its own input from a fixed generator
 // and prints a small answer. Each is built, if it is built, into
-// ../.build/general/, and run ten ways:
+// ../.build/general/, and run eleven ways:
 //
 //   c         TASK.c built by `clang -O2`
 //   wasmtime  TASK.tsugi built by `bin/tsugi build`, in `wasmtime run`
 //   v8        that wasm in this process, which is V8, with host/tsugi.js
+//   native    that wasm made a program by tsugi-native, a project of its own,
+//             and `cc`: the command that TSUGI_NATIVE names, or the one in a
+//             checkout beside tsugi's. Without it this way is left out
 //   swift     TASK.swift built by `swiftc -O`
 //   go        TASK.go built by `go build`
 //   rust      TASK.rs built by `rustc -C opt-level=3`, as `cargo build
@@ -102,6 +105,18 @@ const wasmOf = (task: string) =>
 // is small, and a program that makes much waits while it grows.
 const wasmtimeOptions = ["-O", "gc-heap-initial-size=1073741824"];
 
+// tsugi-native, and which it is: the commit of its checkout.
+const native = Deno.env.get("TSUGI_NATIVE") ??
+  here + "../../tsugi-native/bin/tsugi-native";
+const nativeVersion = () =>
+  "tsugi-native " + firstLine(output("git", [
+    "-C",
+    native.slice(0, native.lastIndexOf("/")),
+    "describe",
+    "--always",
+    "--dirty",
+  ])) + ", " + firstLine(output(Deno.env.get("CC") ?? "cc", ["--version"]));
+
 const python = firstLine(output("uv", [
   "run",
   "--no-project",
@@ -154,6 +169,17 @@ const WAYS: Way[] = [
         }
         return out.map((b) => decoder.decode(b)).join("");
       };
+    },
+  },
+  {
+    name: "tsugi native",
+    extension: "tsugi",
+    version: nativeVersion,
+    prepare: (task) => {
+      const out = built + task + "_native";
+      const wasm = wasmOf(task);
+      build(wasm, out, () => output(native, [wasm, out]));
+      return command(out);
     },
   },
   {
@@ -219,11 +245,22 @@ const WAYS: Way[] = [
   {
     name: "Perl",
     extension: "pl",
-    version: () =>
-      "Perl " + firstLine(output("perl", ["-e", 'print "$^V\n"'])),
+    version: () => "Perl " + firstLine(output("perl", ["-e", 'print "$^V\n"'])),
     prepare: (task) => command("perl", sources + task + ".pl"),
   },
 ];
+
+const there = (path: string) => {
+  try {
+    return Deno.statSync(path).isFile;
+  } catch {
+    return false;
+  }
+};
+if (!there(native)) {
+  console.error("no tsugi-native at", native + ": it is left out");
+  WAYS.splice(WAYS.findIndex((w) => w.name === "tsugi native"), 1);
+}
 
 // The command line: how many runs, which ways and which tasks.
 let runs = 5;

@@ -17,10 +17,13 @@ deno run --config ../stage0/deno.json --allow-read --allow-write \
 
 It needs `deno`, `wasmtime`, `clang`, `swiftc`, `go`, `rustc`, `node`,
 `uv` with a CPython, `ruby` and `perl`, and takes about sixteen minutes,
-most of it Perl's, Ruby's and Python's. What it builds goes in
+most of it Perl's, Ruby's and Python's. It takes
+[tsugi-native](https://github.com/dankogai/tsugi-native) from a checkout
+beside tsugi's, or the command that `TSUGI_NATIVE` names, and leaves it out
+if there is none. What it builds goes in
 `../.build/general/`. Names of tasks after it run those alone,
-`--ways=c,wasmtime,v8` those ways alone (`swift`, `go`, `rust`, `js`,
-`python`, `ruby` and `perl` are the others), and `--runs=1` each once.
+`--ways=c,wasmtime,v8` those ways alone (`native`, `swift`, `go`, `rust`,
+`js`, `python`, `ruby` and `perl` are the others), and `--runs=1` each once.
 
 ## The tasks
 
@@ -127,13 +130,14 @@ Each task, what it works at, what it does and what it prints:
 
 ## How it is measured
 
-Each task is run ten ways:
+Each task is run eleven ways:
 
 | Way | Is |
 | --- | --- |
 | C | `TASK.c` built by `clang -O2` |
 | tsugi in wasmtime | `TASK.tsugi` built by `bin/tsugi build`, in `wasmtime run -O gc-heap-initial-size=1073741824`, as `bin/tsugi run` runs a program |
 | tsugi in V8 | the same wasm in the process of `general.ts`, which is Deno's V8, with [host/tsugi.js](../host/tsugi.js) |
+| tsugi native | the same wasm made a program by [tsugi-native](https://github.com/dankogai/tsugi-native), by way of C and `clang -O2` |
 | Swift | `TASK.swift` built by `swiftc -O` |
 | Go | `TASK.go` built by `go build` |
 | Rust | `TASK.rs` built by `rustc --edition=2024 -C opt-level=3`, as `cargo build --release` builds |
@@ -148,30 +152,31 @@ nothing, `empty.*`, run the same way: what starting a program costs. C's
 column is its time, and each other column how many times C's time that
 way took.
 
-| Task | C | tsugi in wasmtime | tsugi in V8 | Swift | Go | Rust | JS | Python | Ruby | Perl |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| fib | 120 ms | 2.3x | 1.0x | 1.3x | 1.1x | 1.0x | 3.2x | 25x | 28x | 121x |
-| nbody | 48 ms | 3.7x | 1.8x | 2.3x | 1.1x | 0.6x | 1.5x | 75x | 128x | 154x |
-| binarytrees | 289 ms | 0.4x | 0.1x | 1.8x | 0.6x | 1.2x | 0.4x | 7.3x | 6.5x | 14x |
-| sort | 91 ms | 3.1x | 1.5x | 1.2x | 0.8x | 0.2x | 4.2x | 6.1x | 2.6x | 4.3x |
-| wordcount | 46 ms | 7.4x | 7.2x | 9.6x | 2.0x | 1.3x | 8.7x | 36x | 32x | 32x |
-| json | 224 ms | 2.2x | 1.2x | 4.3x | 1.7x | 0.7x | 0.4x | 3.7x | 1.6x | 36x |
-| sieve | 208 ms | 2.2x | 1.6x | 1.8x | 1.1x | 1.0x | 1.3x | 0.9x | 24x | 64x |
-| spectralnorm | 49 ms | 3.5x | 1.6x | 1.0x | 1.0x | 0.8x | 1.5x | 79x | 94x | 166x |
-| mandelbrot | 58 ms | 1.1x | 1.1x | 1.0x | 1.0x | 1.0x | 1.1x | 100x | 52x | 65x |
-| fannkuch | 149 ms | 2.4x | 1.4x | 1.2x | 1.1x | 1.1x | 1.4x | 22x | 52x | 62x |
-| stringbuild | 51 ms | 1.7x | 1.4x | 1.0x | 0.5x | 0.3x | 2.2x | 3.9x | 3.6x | 3.0x |
-| regex | 74 ms | 1.4x | 0.7x | 3.4x | 1.3x | 1.0x | 0.3x | 2.3x | 1.7x | 1.9x |
+| Task | C | tsugi in wasmtime | tsugi in V8 | tsugi native | Swift | Go | Rust | JS | Python | Ruby | Perl |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| fib | 120 ms | 2.3x | 1.0x | 1.3x | 1.3x | 1.1x | 1.0x | 3.2x | 25x | 28x | 121x |
+| nbody | 48 ms | 3.7x | 1.8x | 3.4x | 2.3x | 1.1x | 0.6x | 1.5x | 75x | 128x | 154x |
+| binarytrees | 289 ms | 0.4x | 0.1x | 0.2x | 1.8x | 0.6x | 1.2x | 0.4x | 7.3x | 6.5x | 14x |
+| sort | 91 ms | 3.1x | 1.5x | 1.3x | 1.2x | 0.8x | 0.2x | 4.2x | 6.1x | 2.6x | 4.3x |
+| wordcount | 46 ms | 7.4x | 7.2x | 5.2x | 9.6x | 2.0x | 1.3x | 8.7x | 36x | 32x | 32x |
+| json | 224 ms | 2.2x | 1.2x | 1.1x | 4.3x | 1.7x | 0.7x | 0.4x | 3.7x | 1.6x | 36x |
+| sieve | 208 ms | 2.2x | 1.6x | 1.3x | 1.8x | 1.1x | 1.0x | 1.3x | 0.9x | 24x | 64x |
+| spectralnorm | 49 ms | 3.5x | 1.6x | 1.8x | 1.0x | 1.0x | 0.8x | 1.5x | 79x | 94x | 166x |
+| mandelbrot | 58 ms | 1.1x | 1.1x | 1.0x | 1.0x | 1.0x | 1.0x | 1.1x | 100x | 52x | 65x |
+| fannkuch | 149 ms | 2.4x | 1.4x | 1.5x | 1.2x | 1.1x | 1.1x | 1.4x | 22x | 52x | 62x |
+| stringbuild | 51 ms | 1.7x | 1.4x | 0.9x | 1.0x | 0.5x | 0.3x | 2.2x | 3.9x | 3.6x | 3.0x |
+| regex | 74 ms | 1.4x | 0.7x | 0.6x | 3.4x | 1.3x | 1.0x | 0.3x | 2.3x | 1.7x | 1.9x |
 
 Starting a program that does nothing: 1.88 ms C, 4.52 ms tsugi in
-wasmtime, 0.12 ms tsugi in V8, 1.94 ms Swift, 2.63 ms Go, 2.42 ms Rust,
-29 ms JS, 13 ms Python, 33 ms Ruby, 48 ms Perl.
+wasmtime, 0.12 ms tsugi in V8, 3.0 ms tsugi native, 1.94 ms Swift, 2.63 ms
+Go, 2.42 ms Rust, 29 ms JS, 13 ms Python, 33 ms Ruby, 48 ms Perl.
 
 Measured on an Apple M1 with:
 
 - C: Apple clang version 21.0.0 (clang-2100.5.3.3)
 - tsugi in wasmtime: tsugi 0.5.0, just before its release, wasmtime 51.0.0
 - tsugi in V8: Deno 2.9.9 (V8 15.8.62.23-rusty)
+- tsugi native: tsugi-native f0ea475 with the same clang, and tsugi 0.7
 - Swift: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
 - Go: go version go1.27.5 darwin/arm64
 - Rust: rustc 1.100.1 (20ddd0171 2026-11-25) (built from a source tarball)
@@ -181,8 +186,11 @@ Measured on an Apple M1 with:
   [arm64-darwin25]
 - Perl: Perl v5.44.0
 
-All of them were timed in one run. The table before it was put together from
-several, with tsugi 0.4.2, and no number of tsugi's is more than 0.3 from what
+All of them were timed in one run, but for tsugi native, which was timed on
+2026-12-30 in another, against C's time in that. The wasm there was of a later
+tsugi: [compilers.md](compilers.md) has what wasmtime took with it, and more
+of how wasmtime, V8 and native compare. The table before it was put together
+from several, with tsugi 0.4.2, and no number of tsugi's is more than 0.3 from what
 it was there.
 
 Times of one run and the next differ by as much as a fifth: an earlier
@@ -200,6 +208,10 @@ runs between them, and 2.6 otherwise.
   collector, `-C collector=copying`, changes nothing: it is not the
   garbage collector. Nor does its own inlining, `-C inlining=y`, help:
   `nbody` takes twice as long with it.
+- Made native, tsugi takes 1.3 times C's time in the mean of the tasks,
+  where it takes 2.1 in wasmtime and 1.2 in V8. A C compiler puts small functions in place
+  as V8 does. V8 is the fastest of the three at `fib`, `nbody`,
+  `binarytrees`, `spectralnorm` and `fannkuch`, and native at the others.
 - `+`, `-` and `*` of Int64s, which trap where the result does not fit,
   were each a call of a function of the runtime's, until they were
   worked out where they are written: a sum with a number that is written

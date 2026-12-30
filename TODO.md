@@ -204,45 +204,57 @@ memory. The source is the same, since counts and indices are `I64` already.
 
 ## Native programs
 
-An ambition, for later. A `.wasm` file already does well as a "universal
-binary": the same bytes run on every system and processor, and wasmtime makes
-native code of them where they run. So wasm stays what tsugi makes, and this
-would be an extra, made only when it is asked for: a program as one native file
-that runs where there is no wasmtime, the compiler too.
+A `.wasm` file already does well as a "universal binary": the same bytes run on
+every system and processor, and wasmtime makes native code of them where they
+run. So wasm stays what tsugi makes, and this is an extra, made only when it is
+asked for: a program as one native file that runs where there is no wasmtime,
+the compiler too.
 
 It is a project of its own, apart from tsugi:
-[tsugi-native](https://github.com/dankogai/tsugi-native), which has no code yet.
-It is to be a translator, written in tsugi, that takes a finished `.wasm` of
-tsugi's, writes C and has the C compiler of the machine, `cc`, make a program of
-it. The C is only a step on the way. The optimizing is left to `cc`, and nothing
-but the program is needed to run it.
+[tsugi-native](https://github.com/dankogai/tsugi-native). It is a translator,
+written in tsugi, that takes a finished `.wasm` of tsugi's, writes C and has the
+C compiler of the machine, `cc`, make a program of it. The C is only a step on
+the way. The optimizing is left to `cc`, and nothing but the program is needed
+to run it. It is for tsugi's modules only, not for any `.wasm`: it knows the
+instructions that tsugi's compilers use, and stops at any other, saying which.
 tsugi itself does not change: both compilers make the same module already, and
 wasm is all that they emit.
 
-Tried on 2026-12-30 with a prototype of some 500 lines, not made to be kept, on
-a Mac with an Apple chip, against wasmtime 52 with its modules compiled ahead:
+It works, since 2026-12-30, on Linux, on x86-64 and arm64, and on macOS on an
+Apple chip:
 
-|                                         | Native  | wasmtime             |
-| --------------------------------------- | ------- | -------------------- |
-| 12 tasks of `benchmark/general`, C is 1 | 1.3     | 2.3                  |
-| The compiler, building itself           | 3.3 s   | 5.3 s                |
-| The compiler, building a hello          | 0.28 s  | 0.44 s               |
-| A hello, from start to end              | 3.7 ms  | 6.8 ms               |
-| The size of a hello                     | 52 KB   | 52 KB + 60 MB engine |
+- 561 golden tests and examples print the same natively as under wasmtime, also
+  when made to collect all the time. Exceptions, vectors, `eval`, `Buffer`,
+  `File`, `async` and `sleep` are among what they use. What needs `--js` stays
+  with the JavaScript engines, `fetch` too.
+- The native compiler makes `bootstrap/tsugi.wasm`, byte for byte.
+- The translator translates itself, and is a native program.
+- Its CI does all of that on Linux for each push, by GCC and by clang.
 
-All of them printed the same as under wasmtime, and the native compiler made
-`bootstrap/tsugi.wasm` byte for byte. The compiler is 24 MB of C, which takes
-`clang -O2` 71 seconds in one file.
+Measured that day on a Mac with an M1, by clang, against wasmtime 52 with its
+modules compiled ahead:
+
+|                                         | Native | wasmtime             |
+| --------------------------------------- | ------ | -------------------- |
+| 12 tasks of `benchmark/general`, C is 1 | 1.25   | 2.3                  |
+| The compiler, building itself           | 3.1 s  | 4.5 s                |
+| The compiler, building a hello          | 0.37 s | 0.42 s               |
+| A hello, from start to end              | 2.5 ms | 5.2 ms               |
+| The size of a hello                     | 36 KB  | 52 KB + 60 MB engine |
+
+The compiler is 14 MB of C, which takes `clang -O2` 40 seconds in one file. With
+GCC 15 the 12 tasks take 1.17.
 
 The C is for GCC and clang alike, in the extensions that both have, and not for
-Microsoft's compiler. The tasks print the same with either: GCC 15 makes
-programs that take 0.95 of the time of clang's, and takes over three times as
-long to make them. A closure asks nothing of either, neither GCC's trampolines
-nor clang's blocks: in the wasm it is a struct with a function reference
-already, and to call it is to call by a pointer.
+Microsoft's compiler. A closure asks nothing of either, neither GCC's
+trampolines nor clang's blocks: in the wasm it is a struct with a function
+reference already, and to call it is to call by a pointer. The collector is a
+small one of its own, which marks and sweeps, each time that a program has made
+six times what it kept the last time, between 32 MB and 1 GB. So one that keeps
+little takes some 40 MB, and the compiler, building itself, 1.6 GB.
 
-Not tried: exceptions, vectors, `eval`, `Buffer`, most of `File`, `sleep`, the
-compiler by GCC, and any system but macOS.
+A native program may do all that its user may: there is no sandbox around it, as
+there is under wasmtime.
 
 The other ways looked at:
 
@@ -255,44 +267,16 @@ The other ways looked at:
 - LLVM, or C right from the source, is a second emitter in both compilers, and
   wants a collector all the same.
 
-### 1. The translator, and exceptions
+### What is left of it
 
-- It is for tsugi's modules only, not for any `.wasm`: it knows the instructions
-  that tsugi's compilers use, and stops at any other, saying which.
-- Exceptions come first, being the largest thing not tried: `eval` wants them.
-  They have one form in tsugi, which `setjmp` and `longjmp` can stand for.
-
-### 2. The rest of what a program uses
-
-- Vectors, by the vector types of GCC and clang; a `Buffer`, in memory set aside
-  by `mmap`; and the rest of WASI's calls, for `File`, `Sys` and `sleep`.
-- `async` is closures by the time it is wasm, and wants nothing of its own.
-- What needs `--js` stays with the JavaScript engines, `fetch` too.
-
-### 3. The collector
-
-- When to collect: the compiler built itself in 6.7 seconds rather than 3.3 with
-  a collection at every 256 MB instead of every 1.5 GB.
-- Memory given back to the system, and a message when calls nest too deeply,
-  where the prototype ended with a bare signal.
-
-### 4. For others to use
-
+- Memory given back to the system: what large objects took is, and what small
+  ones took is not.
+- An object that the C refers to only by an address past its end, which `cc` may
+  bring about, would be taken back. No test has met that.
 - The C in several files, compiled side by side.
-- Linux, on both kinds of chip, and then the translator, made native by itself,
-  and the native compiler of tsugi as downloads.
-
-### To be decided
-
-- A small collector of our own, or one that exists, such as Whippet or Boehm's.
-- A native program may do all that its user may: there is no sandbox around it,
-  as there is under wasmtime.
-
-### How it is known to be right
-
-- The golden tests print the same natively as under wasmtime, also when made to
-  collect all the time.
-- The native compiler makes `bootstrap/tsugi.wasm`, byte for byte.
+- A Mac with an Intel chip, which has not been tried.
+- For others to use: the native translator, and the native compiler of tsugi, as
+  downloads.
 
 ## A library for JavaScript
 

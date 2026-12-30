@@ -1,0 +1,2 @@
+let low<T:Integer>(x:T):T { ~x }
+let main() { say(low(1)) }

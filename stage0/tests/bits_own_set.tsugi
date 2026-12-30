@@ -1,0 +1,11 @@
+// `&` of a type with an `intersection` of its own.
+struct Own { .v:I64 }
+extend Own { let .intersection(o:Own):Own { Own(.v & o.v) } }
+trait Meet { let .intersection(o:Self):Self }
+extend Own: Meet {}
+let m<T:Meet>(a:T, b:T):T { a & b }
+let main() {
+  say(m(Own(6), Own(3)))
+  say(Own(6) & Own(3))
+  say(Set(1, 2) & Set(2, 3))
+}

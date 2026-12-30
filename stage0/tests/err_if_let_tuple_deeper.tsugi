@@ -1,3 +1,0 @@
-// Only one optional is looked into.
-let x:(I64, I64)?? = .some((1, 2))
-if let (a, b) = x { say(a + b) }

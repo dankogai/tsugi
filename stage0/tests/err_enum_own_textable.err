@@ -1,0 +1,1 @@
+err_enum_own_textable.tsugi:2:1: error: `Textable` is already implemented for `C`, as for every `enum`: a `union` can be given its own

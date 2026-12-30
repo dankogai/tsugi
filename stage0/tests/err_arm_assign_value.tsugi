@@ -1,0 +1,1 @@
+let main() { var i = 0; let k = match i { 0 => i = 1, _ => 3 }; say(k) }

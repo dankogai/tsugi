@@ -2425,7 +2425,16 @@ extend Parser {
         o.pos,
         '`' ++ o.text ++ '` is built in: of those, only `+` `-` `*` `/` ' ++
           '`%` `&+` `&-` `&*` `&/` `++`, and `-` and `+` before a value, ' ++
-          'are given functions',
+          'are given functions' ++
+          if lexer.has(['<', '<=', '>', '>='], o.text) {
+            '; a type that is `Comparable`, by `let .less(b:Self):Bool`, ' ++
+              'has `' ++ o.text ++ '`'
+          } else if o.text == '==' || o.text == '!=' {
+            '; a type that is `Equatable`, by `let .equals(b:Self):Bool`, ' ++
+              'has `' ++ o.text ++ '`'
+          } else {
+            ''
+          },
       )
     }
     if method == '' && !declared {
@@ -4948,11 +4957,12 @@ extend Parser {
           )
         }
         .op('=>')
-        // After `=>` braces are a block, unless they name parameters.
+        // After `=>` braces are a block, unless they name parameters; and an
+        // assignment needs none.
         let body = if .isOp('{') && .closureHead(.i + 1) < 0 {
           .block()
         } else {
-          .expr()
+          .exprStmt()
         }
         arms.push(ast.Arm { pat: pat, body: body, guard: guard, own: true })
         // An arm ends at a comma, at the end of its line, or with its block.
@@ -5210,7 +5220,7 @@ extend Parser {
         p = some(p)
       }
       .wildPat => { p = some(p) }
-      _ => { fitsValue(var p) }
+      _ => {}
     }
     .op('=')
     Asked(comma, p, .plain())
@@ -5715,25 +5725,6 @@ let varPattern(var p:ast.Pattern) {
     .orPat(args) => { for var a in args { varPattern(var a) } }
     .recordPat(args: args) => { for var a in args { varPattern(var a) } }
     .ctorPat(args: args) => { for var a in args { varPattern(var a) } }
-    _ => {}
-  }
-}
-
-// Says of the pattern of an `if let`, or of each of several, that it fits the
-// value of an optional too, if it takes a tuple or a struct apart.
-let fitsValue(var p:ast.Pattern) {
-  match p.node {
-    .tuplePat(args) => { p.node = .tuplePat(args: args, asked: true) }
-    .recordPat(name, mod, args, labels) => {
-      p.node = .recordPat(
-        name: name,
-        mod: mod,
-        args: args,
-        labels: labels,
-        asked: true,
-      )
-    }
-    .orPat(args) => { for var a in args { fitsValue(var a) } }
     _ => {}
   }
 }

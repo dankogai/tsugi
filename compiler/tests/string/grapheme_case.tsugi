@@ -1,0 +1,7 @@
+// The upper and the lower case of a Grapheme are a Text.
+let main() {
+  let s = "hello wörld"
+  say(s[0].uppercased() ++ s[1...])
+  say("ß"[0].uppercased(), "Σ"[0].lowercased())
+  say("a\nb\r\n\nc".lines())
+}

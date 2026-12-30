@@ -549,7 +549,7 @@ A struct, and a union that is not an `enum`, implements `Equatable`,
 `Hashable` and `Textable` without an `extend`, each where all of its
 fields do, unless the program gives the type that trait itself, or a
 function of the name the trait asks for (`equals`, `hashValue`,
-`text`). A type of the standard library is not given them so: it has
+`toText`). A type of the standard library is not given them so: it has
 what it has.
 
 - `a == b` is true when the fields are equal, in the order declared; of
@@ -1317,7 +1317,7 @@ trait Integer: Numeric & Comparable & Textable {
   let ::parse(s:Bytes):Self?
   let ::parseRadix(s:Bytes, radix:Int64):Self?  // T::parse(s, radix: r)
 }
-trait FixedWidthInteger: Integer & Strideable {
+trait FixedWidthInteger: BinaryInteger & Strideable {
   get .hex:Text
   let .plusNocheck(y:Self):Self; let .minusNocheck(y:Self):Self
   let .timesNocheck(y:Self):Self; let .divNocheck(y:Self):Self
@@ -1325,7 +1325,11 @@ trait FixedWidthInteger: Integer & Strideable {
 }
 trait SignedInteger: Integer { let .unaryMinus():Self }
 trait UnsignedInteger: Integer {}
-trait BinaryInteger: Integer {}  // what has `.bits`
+trait BinaryInteger: Integer {  // what has `.bits`
+  let .bitAnd(b:Self):Self; let .bitOr(b:Self):Self
+  let .bitXor(b:Self):Self; let .bitNot():Self
+  let .shiftLeft(n:Int64):Self; let .shiftRight(n:Int64):Self
+}
 trait ElementaryFunctions {
   let ::exp(x:Self):Self; let ::log(x:Self):Self
   let ::pow(x:Self, y:Self):Self; let .sqrt():Self
@@ -1359,7 +1363,8 @@ every `Numeric` type, and `Complex<F>`, which is not `Numeric` since its
 `Numeric` is every integer and float type, `BigInt`, and `Bool`, the
 integer of one bit; `Integer` every integer type and `BigInt`, each of
 which is also `SignedInteger` or `UnsignedInteger`, and a
-`BinaryInteger`, which gives them [`bits`](Integers.md#one-by-one);
+`BinaryInteger`, which gives them [`bits`](Integers.md#one-by-one)
+and asks for what `&`, `|`, `~`, `<<` and `>>` do;
 `FixedWidthInteger` is the integer types of a fixed size, `I8` to
 `U64`, which have a greatest and a least and arithmetic that wraps
 around; and
@@ -1430,7 +1435,8 @@ between its braces, optionally followed by a final expression.
   there need not give its branches one type.
 - An expression that only computes a value (a literal, a name, a field, an
   index, an operator, a function value) is an error where its value is
-  dropped. A call, an assignment, `if` and `match` are not.
+  dropped. A call, an assignment, `if` and `match` are not, nor is `f()!`, a
+  `!` after what a call gives: it stops the program where there is no value.
 - `return` followed by the end of the line returns nothing.
 - Wherever items are separated by commas, a comma may follow the last one:
   parameters, arguments, type parameters and arguments, fields, choices,
@@ -1682,7 +1688,10 @@ type, and never calls `equals`:
   object until one of the two is changed, which copies it.
 
 The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0`
-is `(x & 1) == 0`, and `1 + 2 << 3` is `1 + (2 << 3)`. `<<` and `>>` are
+is `(x & 1) == 0`, and `1 + 2 << 3` is `1 + (2 << 3)`. A number written out
+is of the type beside it, on either side: `1 | u` of a `U8` is a `U8`. In a
+function of a `T:BinaryInteger` they are of a `T`, but for `&<<` and `&>>`.
+`<<` and `>>` are
 Swift's smart shifts: by the number of bits or more, every bit is shifted
 out, so `1 << 64` is 0 and `-1 >> 64` is -1, and a negative amount shifts
 the other way. `&<<` and `&>>` shift by the amount modulo the number of
@@ -1867,6 +1876,14 @@ end is one `Grapheme`, and a `match` on one needs a catch-all arm too.
 A choice in a pattern is one of the union that is matched, so the union
 is not named, whichever module declares it; the type of what is matched
 must be known by then. A name with no dot always binds.
+
+A pattern for a `T` fits a `T?` as well, and a `T??`: on an `I64?`, `5` is
+`.some(5)` and `1...9` is `.some(1...9)`; `(a, b)` is `.some((a, b))` on an
+optional tuple, and `.red` is `.some(.red)` on an optional union, since `.some`
+and `nil` are all the choices an optional has. So it is with a pattern inside of
+another. A name and `_` take the whole optional, unless one stands alone after
+`if let` or `while let`. A `let Point(x, y) = p` takes no optional apart, since
+it has to fit.
 
 A `match` must be exhaustive: every value of the type must fit an arm. Arms
 are tried in order. The check looks as deep as the patterns do, into choices

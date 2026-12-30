@@ -1,0 +1,1 @@
+err_infix_equals.tsugi:2:25: error: `==` is built in: of those, only `+` `-` `*` `/` `%` `&+` `&-` `&*` `&/` `++`, and `-` and `+` before a value, are given functions; a type that is `Equatable`, by `let .equals(b:Self):Bool`, has `==`

@@ -2083,7 +2083,13 @@ export function parse(
         o.pos,
         "`" + o.text + "` is built in: of those, only `+` `-` `*` `/` `%` " +
           "`&+` `&-` `&*` `&/` `++`, and `-` and `+` before a value, are " +
-          "given functions",
+          "given functions" + (["<", "<=", ">", ">="].includes(o.text)
+            ? "; a type that is `Comparable`, by `let .less(b:Self):Bool`, " +
+              "has `" + o.text + "`"
+            : ["==", "!="].includes(o.text)
+            ? "; a type that is `Equatable`, by `let .equals(b:Self):Bool`, " +
+              "has `" + o.text + "`"
+            : ""),
       );
     }
     if (method === undefined && !declared) {
@@ -3394,9 +3400,7 @@ export function parse(
   }
   // One of them. In `let pattern = value` a bare name stands for
   // `.some(name)`, as in Swift, and so does a bare `_`, which asks only
-  // whether a value is there; and `let x` alone is `let x = x`. A tuple or
-  // a struct taken apart is `.some(...)` of it where an optional is asked,
-  // which the checker knows. With `var` for `let`, each name the pattern
+  // whether a value is there; and `let x` alone is `let x = x`. With `var` for `let`, each name the pattern
   // binds is a `var`.
   function condition(): Asked {
     const comma = toks[i - 1].pos;
@@ -3421,9 +3425,6 @@ export function parse(
       return { comma, pat: some(pat), e: { k: "var", pos, name: pat.name } };
     }
     op("=");
-    for (const p of pat.k === "or" ? pat.args : [pat]) {
-      if (p.k === "tuple" || p.k === "record") p.asked = true;
-    }
     const whole = pat.k === "bind" || pat.k === "wild" ? some(pat) : pat;
     return { comma, pat: whole, e: plain() };
   }
@@ -4494,8 +4495,11 @@ export function parse(
           );
         }
         op("=>");
-        // After `=>` braces are a block, unless they name parameters.
-        const body = at("op", "{") && closureHead(i + 1) < 0 ? block() : expr();
+        // After `=>` braces are a block, unless they name parameters; and an
+        // assignment needs none.
+        const body = at("op", "{") && closureHead(i + 1) < 0
+          ? block()
+          : exprStmt();
         arms.push({ pat, guard, body, own: true });
         // An arm ends at a comma, at the end of its line, or with its block.
         if (!accept(",") && !newline() && body.k !== "block") break;

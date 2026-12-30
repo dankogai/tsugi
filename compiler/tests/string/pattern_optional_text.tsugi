@@ -1,0 +1,42 @@
+// A Text and a Grapheme that may not be there, in patterns.
+let first() {
+  match "a".first { "a" => say("yes"), _ => say("no") }
+  match "ß".first {
+    "a"..."z" => say(1),
+    "ß" => say(2),
+    nil => say(3),
+    _ => say(4),
+  }
+}
+let second() {
+  let t:Text? = "hey"
+  match t {
+    "hey" | "ho" => say("greeting"),
+    nil => say("nil"),
+    _ => say("other"),
+  }
+  if let "hey" = t { say("yes") }
+}
+union Token { .num(F64), .op(Grapheme), .open, .close }
+struct Parser { .ts:[Token], .at:I64 = 0 }
+extend Parser {
+  var .next():Token? { let t = try .ts.at(.at); .at += 1; t }
+  let .kind():Text {
+    match .ts.at(.at) {
+      .op("+" | "-") => "sum",
+      .op(c) => `op ${c}`,
+      .num(_) => "num",
+      .open | .close => "paren",
+      nil => "end",
+    }
+  }
+}
+let third() {
+  var p = Parser([.op("-"), .op("*"), .num(1.0), .close])
+  for _ in 0 ..< 5 { say(p.kind()); p.next() }
+}
+let main() {
+  first()
+  second()
+  third()
+}

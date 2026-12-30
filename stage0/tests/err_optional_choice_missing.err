@@ -1,0 +1,1 @@
+err_optional_choice_missing.tsugi:2:29: error: `match` does not cover `.some(.b)`

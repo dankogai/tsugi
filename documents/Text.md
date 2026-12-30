@@ -577,6 +577,7 @@ let main() {
 | `s.ucfirsted()`             | its first code point in title case, as Perl's `ucfirst`     |
 | `s.lcfirsted()`             | its first code point in the lower case, as Perl's `lcfirst` |
 | `s.uppercased(language: l)` | in the language `l`: `'tr'`, `'az'` or `'lt'` change it; so with the others above |
+| `c.uppercased()` `c.lowercased()` | of a `Grapheme`, a `Text`: `"ß"` gives `"SS"`          |
 | `s.graphemes`               | its graphemes in an array, a `[Grapheme]`                   |
 
 - The forms are those of
@@ -660,11 +661,15 @@ let main() {
 | `s.indexOf(t, from: n)`     | the same, of those at the place `n` or later             |
 | `s.lastIndexOf(t)`          | the place of the last                                    |
 | `s.splitted(separator: sep)` | the pieces of `s` between each `sep`, a `Text` or a `RegExp`: a `[Text]` |
+| `s.lines()`                 | the lines of `s`, without their line ends: a `[Text]`    |
 | `parts.joined(separator: sep)` | the Texts `parts` with `sep` between each two, or with nothing if it is left out |
 | `s.sliced(a, b)`            | the graphemes at `a ..< b`, as `s[a ..< b]`              |
 
 - The names are JavaScript's, in the past tense, since each gives a new
   Text and leaves `s` as it is.
+- A line ends in a line feed, with or without a carriage return before it, and
+  one at the end begins no line after it, as with [`Bytes`](Bytes.md#text).
+- `s[0].uppercased() ++ s[1...]` puts the first grapheme in capitals.
 - White space is a grapheme whose code points are all White_Space: the
   space, the tab, the line ends, the no-break space U+00A0, the
   ideographic space U+3000 and the rest. A space with an accent on it is

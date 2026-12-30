@@ -1,0 +1,3 @@
+enum C { .red, .green }
+extend C: Textable { let .toText():Text { Text('x') } }
+let main() { say(C.red) }

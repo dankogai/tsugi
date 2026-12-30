@@ -1,0 +1,2 @@
+enum E { .a, .b }
+let main() { let n:E? = .a; match n { .c => say(1), _ => say(0) } }

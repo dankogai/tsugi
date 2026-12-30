@@ -1,0 +1,1 @@
+err_infix_less.tsugi:2:25: error: `<` is built in: of those, only `+` `-` `*` `/` `%` `&+` `&-` `&*` `&/` `++`, and `-` and `+` before a value, are given functions; a type that is `Comparable`, by `let .less(b:Self):Bool`, has `<`

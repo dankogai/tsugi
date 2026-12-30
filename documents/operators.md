@@ -341,7 +341,9 @@ elements of one but not both: the operators of a [set](Set.md), and of
 any type that has those functions. A set's `a - b` is its difference and
 `a + b` its union, as `plus` and `minus` are of any type. On a
 [`BigInt`](BigInt.md#bits) they are of its bits, as on an integer, and
-`<<` and `>>` shift it by an `Int64`; it has no `&<<` or `&>>`. `^` is no
+`<<` and `>>` shift it by an `Int64`; it has no `&<<` or `&>>`. So it is
+with a type parameter that is a [`BinaryInteger`](trait.md#the-number-traits):
+`x & T(1)` of a `T`. `^` is no
 operator on numbers: it makes and follows [links](Link.md).
 
 ## Joining and falling back

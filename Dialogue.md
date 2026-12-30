@@ -3251,3 +3251,10 @@ says why there is nothing, and a map forgets what was removed.
 
 "Release 0.7.11", said Dan. A function of numbers makes its own, a text keeps
 its place, and an optional can say why it is empty.
+
+Once more small programs were written, a tokenizer, a tally, a header to skip,
+and once more they were right where they could be said at all. What could not be
+said was small and in the way: `while let .num(x) = tokens.at(i)`, since what
+`at` gives may be missing; `1 | flags`, where `flags | 1` was fine;
+`"+" => sum += n` without braces. "Fix all eight", said Dan. A pattern reaches into an optional by
+itself now, and `lines.next()!` says in one sign that there has to be one.

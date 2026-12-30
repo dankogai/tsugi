@@ -1,0 +1,61 @@
+// A pattern of what an optional holds fits the optional too.
+union T { .num(F64), .pair(I64, I64), .open }
+enum E { .a, .b }
+struct P { .x:I64, .y:I64 }
+let f(t:T?):I64 {
+  match t {
+    .num(_) => 1,
+    .pair(1 | 2, y) => y,
+    .pair(..<0, _) => 5,
+    .pair(_, _) => 6,
+    .open => 2,
+    nil => 3,
+  }
+}
+let g(n:I64?):Bytes {
+  match n {
+    0 => 'zero',
+    1...9 => 'few',
+    -1 | -2 => 'neg',
+    nil => 'nil',
+    _ => 'many',
+  }
+}
+let h(e:E?):I64 { match e { .a => 1, .b => 2, nil => 3 } }
+let k(b:Bytes?):I64 { match b { 'x' | 'y' => 1, '' => 2, nil => 3, _ => 4 } }
+let b(b:Bool?):I64 { match b { true => 1, false => 2, nil => 3 } }
+let t(p:(I64?, P?)):I64 {
+  match p { (1, P(x, _)) => x, (nil, nil) => 0, (_, P(y: 3)) => 33, _ => 9 }
+}
+let d(n:I64??):I64 { match n { 1 => 1, .some(nil) => 2, nil => 3, _ => 4 } }
+let y(b:Byte?):I64 { match b { 'a'...'z' => 1, '0' => 2, _ => 3 } }
+let z(b:BigInt?):I64 { match b { 1 => 1, 2n => 2, _ => 3 } }
+let main() {
+  say(
+    [
+      f(.some(.num(1.0))), f(.some(.pair(1, 7))), f(.some(.pair(-1, 7))),
+      f(.some(.pair(9, 9))), f(.some(.open)), f(nil),
+    ]
+  )
+  say([g(0), g(5), g(-2), g(nil), g(77)])
+  say(
+    [
+      h(.a), h(.b), h(nil), k('x'), k(''), k(nil), k('q'), b(true), b(false),
+      b(nil),
+    ]
+  )
+  say([t((1, P(4, 5))), t((nil, nil)), t((2, P(1, 3))), t((2, P(1, 4)))])
+  say(
+    [
+      d(1), d(.some(nil)), d(nil), d(5), y(Byte(98)), y(Byte(48)), y(nil),
+      z(1n), z(2n), z(nil),
+    ]
+  )
+  let ts:[T] = [.num(1.0), .num(2.0), .open]
+  var i = 0
+  while let .num(x) = ts.at(i) { say(x); i += 1 }
+  let deep:(I64, I64)?? = .some((1, 2))
+  if let (a, b) = deep { say(a + b) }
+  match deep { (a, 3) => say(a), (a, b) => say(b - a), _ => say(0) }
+  if let 5 | 6 = Option.some(6) { say('six') }
+}

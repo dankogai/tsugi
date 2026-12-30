@@ -5,6 +5,42 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- A pattern for a `T` fits a `T?` everywhere: `match s.first { "a" => ...,
+  nil => ..., _ => ... }`, `while let .num(x) = tokens.at(i)`, `(1, b)` on an
+  `(I64?, I64)`. A name and `_` still take the whole optional. See
+  [Optional.md](documents/Optional.md#taking-apart-what-is-in-it).
+- `f()!` as a statement, where what `f` gives has to be there and is not looked
+  at: `lines.next()!`, `writeFile(path, data).value!`.
+- An assignment as an arm of a `match`, with no braces: `"+" => sum += n`.
+- `&`, `|`, `~`, `<<` and `>>` in a function of a `T:BinaryInteger`, as in
+  `n & T(1)`. A `FixedWidthInteger` is a `BinaryInteger` now. See
+  [trait.md](documents/trait.md#the-number-traits).
+- `s.lines()` of a `Text`, a `[Text]`.
+- `c.uppercased()` and `c.lowercased()` of a `Grapheme`, a `Text`:
+  `s[0].uppercased() ++ s[1...]`.
+
+### Changed
+
+- A type of a program's own that is a `FixedWidthInteger` has to be a
+  `BinaryInteger` too, which asks for `bitAnd`, `bitOr`, `bitXor`, `bitNot`,
+  `shiftLeft` and `shiftRight`.
+- A program that extends `Text` with a `lines` of its own, or `Grapheme` with an
+  `uppercased` or a `lowercased`, has to do without: they are there.
+
+### Fixed
+
+- A number written out on the left of `&`, `|` and `~` is of the type on the
+  right, as it was the other way round: `1 | u`, and `u | 1 << 3`, of a `U8`.
+  So is one before a field that is named alone, `1 + .count`.
+- What is wrong is said better: `Color::red` names `Color.red`; a `<` of one's
+  own names `Comparable` and `less`, and `==` `Equatable` and `equals`; a
+  `toText` for an `enum` says that a `union` can have its own; and `!` after a
+  `Result` names its `.value`.
+
 ## 0.7.11, 2026-12-30
 
 ### Added

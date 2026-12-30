@@ -1,0 +1,14 @@
+// What was waited for is forced in a statement, and assigned in an arm.
+async let f():I64? { await sleep(0.001); 3 }
+async let r():Result<(), Bytes> { await sleep(0.001); .ok(()) }
+async let main() {
+  (await f())!
+  let n = await f()
+  match n { 3 => say('three'), _ => say('no') }
+  var k = 0
+  match await f() { 3 => k += await f() ?? 0, _ => () }
+  say(k)
+  while let 3 = await f() { say('loop'); break }
+  (await r()).value!
+  say(9)
+}

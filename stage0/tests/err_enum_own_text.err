@@ -1,0 +1,1 @@
+err_enum_own_text.tsugi:2:17: error: `C` already has a function `toText`, as every `enum` has: a `union` can be given its own

@@ -1,0 +1,3 @@
+struct V { .a:I64 }
+extend V { let ::(infix <)(a:Self, b:Self):Bool { a.a < b.a } }
+let main() { }

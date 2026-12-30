@@ -1,0 +1,1 @@
+err_bits_integer.tsugi:1:31: error: `&` is not defined for every `Integer`: `T:BinaryInteger` has it

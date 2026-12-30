@@ -1,1 +1,1 @@
-err_enum_extend.tsugi:2:1: error: `Textable` is already implemented for `Signal`
+err_enum_extend.tsugi:2:1: error: `Textable` is already implemented for `Signal`, as for every `enum`: a `union` can be given its own

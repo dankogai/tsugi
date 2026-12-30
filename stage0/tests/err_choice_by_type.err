@@ -1,0 +1,1 @@
+err_choice_by_type.tsugi:2:21: error: `C` has no `red`; the choice is `C.red`

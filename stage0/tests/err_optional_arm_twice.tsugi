@@ -1,0 +1,1 @@
+let main() { let n:I64? = 1; match n { 1 => say(1), .some(1) => say(2), _ => say(0) } }

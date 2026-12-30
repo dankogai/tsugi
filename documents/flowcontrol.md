@@ -255,6 +255,10 @@ main.tsugi:4:3: error: `match` does not cover `.yellow`
 - An arm with a guard, `p if c => ...`, is taken if `c` holds as well. It covers
   nothing for certain, so another has to come after it.
 - An arm that is to do nothing is `_ => {}`.
+- An arm may be an assignment, with no braces: `"+" => sum += n`.
+- What may be missing is matched as it is: `match words.first { "a" => ...,
+  nil => ..., _ => ... }`. See
+  [Optional.md](Optional.md#taking-apart-what-is-in-it).
 
 ## `for`
 

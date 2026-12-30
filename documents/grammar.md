@@ -604,7 +604,7 @@ conditions  = condition { "," condition } ;
 condition   = ( "let" | "var" ) ( pattern "=" expr | lowerName ) | expr ;
 for         = "for" [ "var" ] names "in" expr block ;
 match       = "match" expr "{" { arm [ "," ] } "}" ;
-arm         = pattern [ "if" expr ] "=>" ( block | expr ) ;
+arm         = pattern [ "if" expr ] "=>" ( block | expr [ assignOp expr ] ) ;
 ```
 
 - All the [conditions](Optional.md#more-than-one-condition) have to hold, and

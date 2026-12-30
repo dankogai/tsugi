@@ -1,1 +1,0 @@
-err_match_optional_tuple.tsugi:4:3: error: a pattern of 2 members cannot match (Int64, Int64)?

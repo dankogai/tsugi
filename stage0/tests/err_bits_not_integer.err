@@ -1,0 +1,1 @@
+err_bits_not_integer.tsugi:1:29: error: `~` is not defined for every `Integer`: `T:BinaryInteger` has it

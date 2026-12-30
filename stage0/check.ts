@@ -381,6 +381,11 @@ const CHANGING = ["push", "pop", "shift"];
 // Operators on the bits of an Int64.
 const BITWISE = ["&", "|", "~", "<<", ">>", "&<<", "&>>"];
 const RANGE = "core.Range";
+// What an `enum` has from the start, and no extension gives it.
+const OF_ENUMS = ["equals", "less", "hashValue", "toText"];
+const OF_ENUM = ["Equatable", "Comparable", "Hashable", "Textable"].map((t) =>
+  "core." + t
+);
 // The functions of core.tsugi that write values out, each of which takes
 // one value or several.
 const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
@@ -3374,7 +3379,10 @@ export function check(program: Program): Info {
       if (info.impls.has(key)) {
         fail(
           d.pos,
-          "`" + d.trait.name + "` is already implemented for `" + shown + "`",
+          "`" + d.trait.name + "` is already implemented for `" + shown + "`" +
+            (info.adts.get(head!)?.isEnum && OF_ENUM.includes(trait)
+              ? ", as for every `enum`: a `union` can be given its own"
+              : ""),
         );
       }
       impl = {
@@ -3427,7 +3435,10 @@ export function check(program: Program): Info {
         fail(
           m.pos,
           "`" + shown + "` already has a " +
-            memberKind(m.short, info.fns.get(full)!.prop),
+            memberKind(m.short, info.fns.get(full)!.prop) +
+            (info.adts.get(head)?.isEnum && OF_ENUMS.includes(m.short)
+              ? ", as every `enum` has: a `union` can be given its own"
+              : ""),
         );
       }
       // A property is not named as a field is: the field would hide it.
@@ -4643,7 +4654,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   function notOptional(t: Type): string {
     return "this must be a value that may be missing, a `T?`, but is " +
-      showType(t);
+      showType(t) +
+      (isNamed(opened(t), "core.Result") ? "; its `.value` is one" : "");
   }
 
   // Whether `p` is what the parser writes for `?.`: see `suffixed` there.
@@ -6414,6 +6426,36 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       numeral(e.l) && numeral(e.r);
   }
 
+  // The same with the operators of bits in it: `1 << 3 | 1`.
+  function bitNumeral(e: Expr): boolean {
+    if (numeral(e)) return true;
+    if (e.k === "unary") return e.op === "~" && bitNumeral(e.e);
+    return e.k === "binary" &&
+      (BITWISE.includes(e.op) || ["+", "-", "*", "/"].includes(e.op)) &&
+      bitNumeral(e.l) && bitNumeral(e.r);
+  }
+
+  // Whether `op`, an operator of bits, is that of the type parameter `t`: if
+  // it is a `BinaryInteger`. Fails for another `Integer`.
+  function ofBits(t: Type & { k: "param" }, op: string, pos: Pos): boolean {
+    const bounds = sig.bounds[sig.tparams.indexOf(t.name)] ?? [];
+    if (bounds.includes("core.BinaryInteger")) return true;
+    if (bounds.includes("core.Integer")) {
+      fail(
+        pos,
+        "`" + op + "` is not defined for every `Integer`: `" + t.name +
+          ":BinaryInteger` has it",
+      );
+    }
+    return false;
+  }
+
+  // Whether `e`, beside `other`, is a literal that takes its type from there.
+  // A `.name` beside a number is no choice, but a field: `1 + .count`.
+  function literalBeside(e: Expr, other: Expr): boolean {
+    return literal(e) && (e.k === "ctor" || numeral(e) || !numeral(other));
+  }
+
   // Whether `e` is a BigInt written out: `1n`, `-2n`, `1n + 2n`.
   function bigNumeral(e: Expr): boolean {
     if (e.k === "call") {
@@ -7395,7 +7437,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Float literals on the left take theirs from the right.
   function sides(l: Expr, r: Expr, what: string): Type {
     // A literal of one byte may be a Byte, if the other side is one.
-    if ((literal(l) || oneByte(l)) && !literal(r) && !oneByte(r)) {
+    if ((literal(l) || oneByte(l)) && !literalBeside(r, l) && !oneByte(r)) {
       const t = expr(r);
       settled(t);
       expect(l, t, what);
@@ -8891,7 +8933,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     return fail(
       e.namePos,
-      "`" + e.tyName + "` has no `" + e.name + "`" + nearStatic(head, e.name),
+      "`" + e.tyName + "` has no `" + e.name + "`" +
+        (choiceOf(self, e.name) !== undefined
+          ? "; the choice is `" + e.tyName + "." + e.name + "`"
+          : nearStatic(head, e.name)),
     );
   }
 
@@ -8978,6 +9023,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     "unary",
     "binary",
   ];
+  // Whether `e` is `x!` of what a call gives, or of a part of that:
+  // `f()!`, `f().value!`. What was waited for is in a variable, `%a1`.
+  function forced(e: Expr): boolean {
+    if (e.k !== "field" || e.name !== SOME) return false;
+    let from: Expr = e;
+    while (from.k === "field" && from.dot !== true) from = from.e;
+    if (from.k === "var") return /^%a[0-9]/.test(from.name);
+    return !IDLE.includes(from.k) && !isText(from);
+  }
+
   function expr(e: Expr, hint?: Type, drop = false): Type {
     // The value a function is called on is looked at first, to find the
     // function, and then again as its first argument.
@@ -8989,7 +9044,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // An expression that only computes a value, where no value is wanted,
     // does nothing. Most often it is the second line of an expression that
     // was meant to go on, which begins with `+`, `-`, `(`, `[` or `.`.
-    if (drop && (IDLE.includes(e.k) || isText(e))) {
+    // `f()!` calls, and stops the program where there is no value.
+    if (drop && (IDLE.includes(e.k) || isText(e)) && !forced(e)) {
       if (endsAt(silent.at(-1), e.pos)) {
         const t = e.k === "lambda" ? undefined : expr(e);
         fail(e.pos, "this value is not used; to return it, " + sayResult(t));
@@ -9002,9 +9058,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const before = trips.length;
     const ty = exprInner(e, hint, drop);
-    if (drop && e.k === "call" && e.direct !== undefined) {
-      const on = e.args[0]?.ty ?? UNIT;
-      const why = unused(info, e.direct, opened(on));
+    let called = e;
+    while (called.k === "field" && called.name === SOME) called = called.e;
+    if (drop && called.k === "call" && called.direct !== undefined) {
+      const on = called.args[0]?.ty ?? UNIT;
+      const why = unused(info, called.direct, opened(on));
       if (why !== undefined) fail(e.pos, why);
     }
     if (trips.length > before) roundTrip(e, ty, trips.splice(before));
@@ -11622,8 +11680,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             }
             return t;
           }
-          if (isBig(t) || t.k === "bool") {
-            // `~x` of a BigInt is `x.bitNot()`, and so it is of a Bool.
+          if (
+            isBig(t) || t.k === "bool" ||
+            t.k === "param" && ofBits(t, e.op, e.pos)
+          ) {
+            // `~x` of a BigInt is `x.bitNot()`, and so it is of a Bool and
+            // of a type parameter that has bits.
             const callee: Expr = {
               k: "field",
               pos: e.pos,
@@ -11752,8 +11814,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // `a.shiftLeft(n)`, with `n` an Int64.
           const shift = e.op === "<<" || e.op === ">>";
           // A `.name` may be a field, if nothing beside it says otherwise.
-          const alone = !literal(e.l) ||
-            !numeral(e.l) && (shift || literal(e.r));
+          const alone = !bitNumeral(e.l) &&
+            (!literal(e.l) || shift || literal(e.r));
           const lt = alone ? opened(expr(e.l)) : undefined;
           if (lt?.k === "vec") {
             // Of a vector of integers, `v << n` is `v.shiftLeft(n)`: each
@@ -11773,19 +11835,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               return exprInner(e, hint, drop);
             }
           }
-          const rt = shift || isBig(lt) || literal(e.r)
+          // And of a type parameter that has bits, a `T:BinaryInteger`.
+          const bounded = lt?.k === "param" && ofBits(lt, e.op, e.pos);
+          const rt = shift || isBig(lt) || literalBeside(e.r, e.l) ||
+              bitNumeral(e.r)
             ? undefined
             : opened(expr(e.r));
           // And of a Bool, the integer of one bit, with a 0 or a 1
           // written beside it the bit that it is. It has no shifts.
           const bit = !shift && (lt?.k === "bool" || rt?.k === "bool");
-          if (isBig(lt) || isBig(rt) || bit) {
+          if (isBig(lt) || isBig(rt) || bit || bounded) {
             const made = (x: Expr) => {
               if (bit) {
                 if (literal(x)) expect(x, BOOL, what);
                 return x;
               }
-              return !shift && numeral(x) ? fromReal(x, BIG) : x;
+              return !shift && !bounded && numeral(x) ? fromReal(x, BIG) : x;
             };
             const callee: Expr = {
               k: "field",
@@ -11800,7 +11865,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         if (BITWISE.includes(e.op)) {
           const named = SET_OPS[e.op];
-          const t = named === undefined ? undefined : opened(expr(e.l));
+          const t = named === undefined || bitNumeral(e.l)
+            ? undefined
+            : opened(expr(e.l));
           if (t !== undefined && (t.k === "adt" || t.k === "param")) {
             if (isMap(t) && e.op === "|" && !onValue(t, named)?.self) {
               fail(
@@ -11825,7 +11892,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const wanted = hint !== undefined && opened(hint).k === "sized"
             ? hint
             : undefined;
-          const left = literal(e.l) && !literal(e.r)
+          const left = literal(e.l) && !literalBeside(e.r, e.l) &&
+                !bitNumeral(e.r) || bitNumeral(e.l) && !bitNumeral(e.r)
             ? opened(expr(e.r, wanted))
             : opened(expr(e.l, wanted));
           if (left.k === "sized") {
@@ -11898,7 +11966,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(e.pos, "`" + e.op + "` is not defined for " + showType(lt));
           }
           let rt: Type | undefined = undefined;
-          if (!literal(e.r)) rt = opened(expr(e.r));
+          if (!literalBeside(e.r, e.l)) rt = opened(expr(e.r));
           if (
             lt?.k === "meta" && rt?.k === "meta" &&
             hint !== undefined && isBig(opened(hint)) &&
@@ -11957,7 +12025,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // that from the other operand.
         const wanted = numberHint(hint);
         let l: Type;
-        if (wanted === undefined && literal(e.l) && !literal(e.r)) {
+        if (
+          wanted === undefined && literal(e.l) && !literalBeside(e.r, e.l)
+        ) {
           l = settled(expr(e.r));
           if (isFloat(l) || l.k === "sized") {
             expect(e.l, l, what);
@@ -12069,7 +12139,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const dones: Type[] = [];
         for (const arm of result === undefined ? e.arms : []) {
           pushScope();
+          always = e.arms.length === 1 && !arm.own;
           pattern(arm.pat, scrut, new Set());
+          always = false;
           guarded(arm);
           if (drop || e.quiet) {
             if (!drop && hint?.k !== "unit") valued(e.pos, arm.body);
@@ -13092,6 +13164,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
 
+  // Whether `p`, of a `ty` that is an optional, is a pattern for the value
+  // there may be. That of `let Point(x, y) = p` is not: it always fits.
+  let always = false;
+  function valued_(p: Pattern, ty: Type): boolean {
+    const t = opened(ty);
+    if (always || t.k !== "adt" || t.name !== "core.Option") return false;
+    if (["wild", "bind", "or"].includes(p.k)) return false;
+    if (p.k !== "ctor") return true;
+    return !p.std && choiceOf(t, p.name) === undefined &&
+      choiceOf(stripped(t), p.name) !== undefined;
+  }
+
   // `seen`: the names the whole pattern has bound so far. `again`: what the
   // first of several patterns has bound, which this one, after it, binds
   // too, in the same variables.
@@ -13101,21 +13185,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     seen: Set<string>,
     again?: Map<string, Binding>,
   ) {
-    if ((p.k === "tuple" || p.k === "record") && p.asked) {
-      // `if let (a, b) = x` of an optional is `if let .some((a, b)) = x`.
-      delete p.asked;
-      const t = opened(ty);
-      if (t.k === "adt" && t.name === "core.Option") {
-        const pos = p.pos;
-        const inner = { ...p };
-        for (const key of Object.keys(p)) {
-          delete (p as Record<string, unknown>)[key];
-        }
-        Object.assign(
-          p,
-          { k: "ctor", pos, name: "some", args: [inner], std: true },
-        );
+    if (valued_(p, ty)) {
+      // `(a, b)` of an optional is `.some((a, b))`, and so is a literal, a
+      // struct, and a choice that the value has and the optional has not.
+      const pos = p.pos;
+      const inner = { ...p };
+      for (const key of Object.keys(p)) {
+        delete (p as Record<string, unknown>)[key];
       }
+      Object.assign(
+        p,
+        { k: "ctor", pos, name: "some", args: [inner], std: true },
+      );
     }
     switch (p.k) {
       case "wild":

@@ -82,6 +82,8 @@ let main() {
 - The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0`
   is `(x & 1) == 0`.
 - `>>` fills with the sign bit. There is no shift that fills with zeros.
+- A number written out is of the type of what is beside it, on either side:
+  `1 | u` and `u | 1 << 3` of a `U8` are a `U8`.
 - `1 << 64` is 0 and `1 << -1` is `1 >> 1`, 0; `1 &<< 65` is 2.
 
 ### One by one
@@ -147,7 +149,8 @@ let main() {
   instruction of the machine, and every integer type of a fixed size has them.
 - What has `bits` is a `BinaryInteger`, the trait of every integer type
   and of `BigInt`: `let ones<N:BinaryInteger>(n:N):I64` takes any of
-  them.
+  them. It has the operators too, all but `&<<` and `&>>`:
+  `let isOdd<N:BinaryInteger>(n:N):Bool { n & N(1) == N(1) }`.
 - A [`BigInt`](BigInt.md#one-by-one) has them too. A
   [`Byte`](Bytes.md#byte) is no integer and has none; its number has,
   `b.u8.bits`. The bytes of an integer are `n.toBytes()`, and
@@ -425,7 +428,8 @@ let main() {
   and are `FixedWidthInteger` as well, with `T::max` and `T::min`, the
   greatest and the least value the type holds, and with `&+` and
   `plusChecked`: a generic function that needs those asks for a
-  `T:FixedWidthInteger`. It is `Strideable`, as a
+  `T:FixedWidthInteger`. It is a `BinaryInteger`, with `&`, `|`, `~`, `<<`
+  and `>>`, and `Strideable`, as a
   [`Byte`](Range.md#bytes) is: it has `x.advanced(by: n)`, the integer
   `n` steps on, and `x.distance(to: y)`, how many steps away `y` is, an
   `Int64`: what a [range](Range.md) is walked and counted with.

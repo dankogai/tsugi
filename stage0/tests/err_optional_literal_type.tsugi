@@ -1,0 +1,1 @@
+let main() { let n:Bytes? = 'a'; match n { 1 => say(1), _ => say(0) } }

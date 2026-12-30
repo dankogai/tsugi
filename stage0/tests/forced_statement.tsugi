@@ -1,0 +1,18 @@
+// `x!` of what a call gives is a statement: it stops where there is nothing.
+var n = 0
+let f(k:I64):()? { n += 1; if k > 0 { .some(()) } else { nil } }
+let g(k:I64):I64? { n += k; .some(k) }
+let r(k:I64):Result<(), Bytes> {
+  n += 10
+  if k > 0 { .ok(()) } else { .err('no') }
+}
+let main() {
+  f(1)!
+  g(2)!
+  r(1).value!
+  (g(3))!
+  say(n)
+  if n > 3 { g(1)! }
+  for i in 0 ..< 2 { g(i)! }
+  f(1)!
+}

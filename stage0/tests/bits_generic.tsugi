@@ -1,0 +1,33 @@
+// The operators of bits in a function of any `BinaryInteger`.
+let low<T:BinaryInteger>(x:T):T { x & T(1) | x << 1 ~ x >> 1 }
+let not<T:FixedWidthInteger>(x:T):T { ~x }
+let bits<T:BinaryInteger>(x:T):I64 {
+  var n = 0
+  var x = x
+  while x != T(0) { x = x & (x - T(1)); n += 1 }
+  n
+}
+let sh<T:FixedWidthInteger>(x:T, n:I64):(T, T) { (x << n, x >> n) }
+let main() {
+  say((low(U8(200)), low(7), low(-7n), low(I8(-7))))
+  say((not(U8(1)), not(5), not(U64(0)), not(I16(3))))
+  say((bits(U8(200)), bits(1000n), bits(U64::max)))
+  say(
+    (
+      sh(U8(200), 1), sh(U8(200), 9), sh(U8(200), -1), sh(I8(-100), 1),
+      sh(I8(-100), 99), sh(I8(-100), -99),
+    )
+  )
+  say(
+    (
+      sh(U64::max, 1), sh(U64::max, 70), sh(U64::max, -3),
+      sh(U64::max, I64::min), sh(-5, I64::min), sh(-5, 3),
+    )
+  )
+  say(
+    (
+      U8(200) << 1, U8(200) >> 9, I8(-100) >> 99, U64::max << 1,
+      U64::max >> 70, -5 >> 3,
+    )
+  )
+}

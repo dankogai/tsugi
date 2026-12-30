@@ -1,6 +1,0 @@
-// A pattern of a `match` is of what is matched, and nothing is added.
-let x:(I64, I64)? = (1, 2)
-match x {
-  (a, b) => say(a + b),
-  _ => say(0),
-}

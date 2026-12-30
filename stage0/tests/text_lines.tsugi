@@ -1,0 +1,10 @@
+// The lines of a Text, and the case of a Grapheme.
+let main() {
+  say(Text('a\r\nb\n\nc').lines())
+  say(Text('').lines())
+  say(Text('a\n').lines())
+  say(
+    Text('abc')[0].uppercased(), Text('ABC')[1].lowercased(),
+    Text('i')[0].uppercased('tr').codepoints.first,
+  )
+}

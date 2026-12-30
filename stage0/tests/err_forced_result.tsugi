@@ -1,0 +1,2 @@
+let r(k:I64):Result<(), Bytes> { .ok(()) }
+let main() { r(1)!; say(1) }

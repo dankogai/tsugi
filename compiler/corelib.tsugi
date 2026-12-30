@@ -315,7 +315,7 @@ trait Integer: Numeric & Comparable & Textable {
 // `random(range)` is one of the integers of `range`, every one alike to
 // come, from the host\'s random bytes or from `using`: of the whole type if
 // no range is given. An empty range traps.
-trait FixedWidthInteger: Integer & Strideable {
+trait FixedWidthInteger: BinaryInteger & Strideable {
   get .hex:Text
   let ::random(range:Range<Self>, using:Random):Self
   let .plusNocheck(y:Self):Self
@@ -334,8 +334,17 @@ trait UnsignedInteger: Integer {}
 // What has bits that `n.bits` shows one by one: the integer types and
 // BigInt. `_bitCount` is how many there are to show, `_bit(i)` whether
 // the one worth 2^i is set, and `_withBit(i, on)` the number with that
-// one set or cleared.
+// one set or cleared. `bitAnd`, `bitOr`, `bitXor` and `bitNot` are `&`, `|`,
+// `~` between two and `~` before one, and `shiftLeft` and `shiftRight` are
+// `<<` and `>>`, by an Int64: what the operators are in a function of an
+// `N:BinaryInteger`.
 trait BinaryInteger: Integer {
+  let .bitAnd(y:Self):Self
+  let .bitOr(y:Self):Self
+  let .bitXor(y:Self):Self
+  let .bitNot():Self
+  let .shiftLeft(n:I64):Self
+  let .shiftRight(n:I64):Self
   get ._bitCount:I64
   let ._bit(i:I64):Bool
   let ._withBit(i:I64, on:Bool):Self
@@ -4400,41 +4409,93 @@ extend BigInt:Textable {
 }
 
 extend I8:BinaryInteger {
+  let .bitAnd(y:I8):I8 { self & y }
+  let .bitOr(y:I8):I8 { self | y }
+  let .bitXor(y:I8):I8 { self ~ y }
+  let .bitNot():I8 { ~self }
+  let .shiftLeft(n:I64):I8 { I8::fromI64(.i64 << n) }
+  let .shiftRight(n:I64):I8 { I8::fromI64(.i64 >> n) }
   get ._bitCount:I64 { 8 }
   let ._bit(i:I64):Bool { bitAt(self, i, 8) }
   let ._withBit(i:I64, on:Bool):I8 { bitPut(self, i, on, 8) }
 }
 extend I16:BinaryInteger {
+  let .bitAnd(y:I16):I16 { self & y }
+  let .bitOr(y:I16):I16 { self | y }
+  let .bitXor(y:I16):I16 { self ~ y }
+  let .bitNot():I16 { ~self }
+  let .shiftLeft(n:I64):I16 { I16::fromI64(.i64 << n) }
+  let .shiftRight(n:I64):I16 { I16::fromI64(.i64 >> n) }
   get ._bitCount:I64 { 16 }
   let ._bit(i:I64):Bool { bitAt(self, i, 16) }
   let ._withBit(i:I64, on:Bool):I16 { bitPut(self, i, on, 16) }
 }
 extend I32:BinaryInteger {
+  let .bitAnd(y:I32):I32 { self & y }
+  let .bitOr(y:I32):I32 { self | y }
+  let .bitXor(y:I32):I32 { self ~ y }
+  let .bitNot():I32 { ~self }
+  let .shiftLeft(n:I64):I32 { I32::fromI64(.i64 << n) }
+  let .shiftRight(n:I64):I32 { I32::fromI64(.i64 >> n) }
   get ._bitCount:I64 { 32 }
   let ._bit(i:I64):Bool { bitAt(self, i, 32) }
   let ._withBit(i:I64, on:Bool):I32 { bitPut(self, i, on, 32) }
 }
 extend I64:BinaryInteger {
+  let .bitAnd(y:I64):I64 { self & y }
+  let .bitOr(y:I64):I64 { self | y }
+  let .bitXor(y:I64):I64 { self ~ y }
+  let .bitNot():I64 { ~self }
+  let .shiftLeft(n:I64):I64 { self << n }
+  let .shiftRight(n:I64):I64 { self >> n }
   get ._bitCount:I64 { 64 }
   let ._bit(i:I64):Bool { bitAt(self, i, 64) }
   let ._withBit(i:I64, on:Bool):I64 { bitPut(self, i, on, 64) }
 }
 extend U8:BinaryInteger {
+  let .bitAnd(y:U8):U8 { self & y }
+  let .bitOr(y:U8):U8 { self | y }
+  let .bitXor(y:U8):U8 { self ~ y }
+  let .bitNot():U8 { ~self }
+  let .shiftLeft(n:I64):U8 { U8::fromI64(.i64 << n) }
+  let .shiftRight(n:I64):U8 { U8::fromI64(.i64 >> n) }
   get ._bitCount:I64 { 8 }
   let ._bit(i:I64):Bool { bitAt(self, i, 8) }
   let ._withBit(i:I64, on:Bool):U8 { bitPut(self, i, on, 8) }
 }
 extend U16:BinaryInteger {
+  let .bitAnd(y:U16):U16 { self & y }
+  let .bitOr(y:U16):U16 { self | y }
+  let .bitXor(y:U16):U16 { self ~ y }
+  let .bitNot():U16 { ~self }
+  let .shiftLeft(n:I64):U16 { U16::fromI64(.i64 << n) }
+  let .shiftRight(n:I64):U16 { U16::fromI64(.i64 >> n) }
   get ._bitCount:I64 { 16 }
   let ._bit(i:I64):Bool { bitAt(self, i, 16) }
   let ._withBit(i:I64, on:Bool):U16 { bitPut(self, i, on, 16) }
 }
 extend U32:BinaryInteger {
+  let .bitAnd(y:U32):U32 { self & y }
+  let .bitOr(y:U32):U32 { self | y }
+  let .bitXor(y:U32):U32 { self ~ y }
+  let .bitNot():U32 { ~self }
+  let .shiftLeft(n:I64):U32 { U32::fromI64(.i64 << n) }
+  let .shiftRight(n:I64):U32 { U32::fromI64(.i64 >> n) }
   get ._bitCount:I64 { 32 }
   let ._bit(i:I64):Bool { bitAt(self, i, 32) }
   let ._withBit(i:I64, on:Bool):U32 { bitPut(self, i, on, 32) }
 }
 extend U64:BinaryInteger {
+  let .bitAnd(y:U64):U64 { self & y }
+  let .bitOr(y:U64):U64 { self | y }
+  let .bitXor(y:U64):U64 { self ~ y }
+  let .bitNot():U64 { ~self }
+  let .shiftLeft(n:I64):U64 {
+    if n < 0 { self >> U64::fromI64(0 &- n) } else { self << U64(n) }
+  }
+  let .shiftRight(n:I64):U64 {
+    if n < 0 { self << U64::fromI64(0 &- n) } else { self >> U64(n) }
+  }
   get ._bitCount:I64 { 64 }
   let ._bit(i:I64):Bool { bitAt(self, i, 64) }
   let ._withBit(i:I64, on:Bool):U64 { bitPut(self, i, on, 64) }
@@ -11290,6 +11351,12 @@ extend Grapheme {
     Grapheme { _bytes: text._bytes }
   }
 }
+// Its upper and its lower case are a Text, since they may be of more than
+// one Grapheme: a sharp s is `SS`.
+extend Grapheme {
+  let .uppercased(language:Bytes = \'\'):Text { .string.uppercased(language) }
+  let .lowercased(language:Bytes = \'\'):Text { .string.lowercased(language) }
+}
 extend Grapheme:TextPart {
   let ._splitting(s:Text):[Text] { .string._splitting(s) }
   let ._replacing(s:Text, with:Text, all:Bool):Text {
@@ -12245,6 +12312,10 @@ let ucUnlessSame(cps:[I64], cp:I64):Text {
 }
 
 extend Text {
+  // The lines of the Text, without the ends of them: a newline, or a
+  // carriage return and one. The last need not have one.
+  let .lines():[Text] { ._bytes.lines().map { Text { _bytes: $0 } } }
+
   // The Text in normal form `form`, `.nfc` unless it says.
   let .normalized(form:NormalForm = .nfc):Text {
     Text { _bytes: ucNormalize(._bytes, form) }

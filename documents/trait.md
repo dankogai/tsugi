@@ -1162,10 +1162,10 @@ Ten more traits say what kind of number a type is.
 | `Numeric`         | every integer and float type, `Bool`, `BigInt` | `x.abs()`, and `T::fromI64(n)`, which `T(n)` is made by; and `Arithmetic` |
 | `Strideable`      | `I8` to `I64`, `U8` to `U64`, `Byte` | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`: what a [range](Range.md) is of; and `Comparable` |
 | `Integer`         | `I8` to `I64`, `U8` to `U64`, `BigInt` | `x.i64`, `T::parse(s)`, `T::parse(s, radix: r)`, which is its `parseRadix`, and `a.rem(b)`, which is `%`; and `Numeric`, `Comparable` and `Textable` |
-| `FixedWidthInteger` | `I8` to `I64`, `U8` to `U64`      | `x.hex`, `T::pow(base, exponent, mod)`, `T::random(range, using)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Integer` and `Strideable` |
+| `FixedWidthInteger` | `I8` to `I64`, `U8` to `U64`      | `x.hex`, `T::pow(base, exponent, mod)`, `T::random(range, using)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `BinaryInteger` and `Strideable` |
 | `SignedInteger`   | `I8`, `I16`, `I32`, `I64`, `BigInt` | `a.unaryMinus()`, which is `-a`; and `Integer` |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing but `Integer`         |
-| `BinaryInteger`   | `I8` to `I64`, `U8` to `U64`, `BigInt` | what [`n.bits`](Integers.md#bits) shows; and `Integer` |
+| `BinaryInteger`   | `I8` to `I64`, `U8` to `U64`, `BigInt` | what [`n.bits`](Integers.md#bits) shows, and `a.bitAnd(b)`, `bitOr`, `bitXor`, `a.bitNot()`, `a.shiftLeft(n)` and `shiftRight`, which are `&`, `\|`, `~`, `~a`, `<<` and `>>`; and `Integer` |
 | `ElementaryFunctions` | `F64`, `F32`, `Complex<F>`      | `T::exp(x)`, `T::log(x)`, `T::pow(x, y)`, `x.sqrt()`, and the trigonometric and hyperbolic functions and their inverses: `T::sin(x)` to `T::atanh(x)` |
 | `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`, `T::random(from, to, using)`, `a.unaryMinus()`, `a.rem(b)`; and `Numeric`, `ElementaryFunctions` and `Textable` |
 
@@ -1233,7 +1233,8 @@ let main() {
   a fixed size, and every other integer trait refines it: a
   `T:SignedInteger` has `%` and `T::fromI64` beside `-a`. What only a
   fixed size has, a greatest and a least and arithmetic that wraps
-  around, is asked of a `FixedWidthInteger`.
+  around, is asked of a `FixedWidthInteger`; and what has bits, `&` and
+  `<<`, of a `BinaryInteger`, which those of a fixed size and `BigInt` are.
 - Every `FixedWidthInteger` has `a.plusChecked(b)`, `minusChecked`,
   `timesChecked`, `divChecked`, `remChecked` and `powChecked` too, given
   by an extension of the trait: each is a `Result<T, ArithmeticError>`,
@@ -1310,7 +1311,7 @@ graph LR
   Numeric --> Integer
   Comparable --> Integer
   Textable --> Integer
-  Integer --> FixedWidthInteger
+  BinaryInteger --> FixedWidthInteger
   Strideable --> FixedWidthInteger
   Integer --> SignedInteger
   Integer --> UnsignedInteger
@@ -1345,10 +1346,8 @@ graph LR
 
   FixedWidthInteger --> Signed
   SignedInteger --> Signed
-  BinaryInteger --> Signed
   FixedWidthInteger --> Unsigned
   UnsignedInteger --> Unsigned
-  BinaryInteger --> Unsigned
   SignedInteger --> BigInt
   BinaryInteger --> BigInt
   Numeric --> Bool
@@ -1438,7 +1437,7 @@ library is `Textable`. What each type is of them is this table:
 | `Lazy<Element>`, `Iterator<Element>` | |         |            |             |
 
 - The arrows between traits are the declarations:
-  `trait FixedWidthInteger: Integer & Strideable` draws two of them.
+  `trait FixedWidthInteger: BinaryInteger & Strideable` draws two of them.
 - Every integer trait is under `Integer`. A `BigInt` is a
   `SignedInteger` and a `BinaryInteger`, and no `FixedWidthInteger`: it
   has no greatest. A `Byte` is no integer at all: it only steps, which

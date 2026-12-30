@@ -155,6 +155,9 @@ let main() {
 2: 3
 ```
 
+- `r.value!` is the value for certain, and stops the program where there is
+  none. As a statement, `writeFile('log.txt', data).value!` is for what may not
+  fail unnoticed.
 
 ## Nothing to return
 

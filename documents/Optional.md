@@ -289,10 +289,41 @@ let main() {
 ```
 
 - The `else` is for a `nil` and for a value that does not fit alike.
-- One optional is looked into, not a `T??`, and a pattern inside of another is
-  written out: `if let (.some(a), b) = pair`.
-- In a `match` too `.some((a, b))` is written out: its arms say what each is of,
-  and one of them has to be for `nil`.
+- So it is in a `match`, where one arm has to be for `nil`, and with every
+  pattern but a name and `_`: a number, a range, a Text, a choice.
+
+  ```typescript
+  enum Light { .red, .green }
+
+  let word(n:I64?):Text {
+    match n { 0 => "zero", 1...9 => "a digit", nil => "none", _ => "more" }
+  }
+
+  let main() {
+    say("0: ", [word(0), word(7), word(nil), word(42)])
+    let lights:[Light] = [.green, .green, .red]
+    var i = 0
+    while let .green = lights.at(i) { i += 1 }
+    say("1: ", i)
+    match "tsugi".first {
+      "a"..."m" => say("2: ", "the first half")
+      "n"..."z" => say("2: ", "the second half")
+      _ => say("2: ", "no letter")
+    }
+  }
+  ```
+
+  ```text
+  0: ["zero", "a digit", "none", "more"]
+  1: 2
+  2: the second half
+  ```
+
+- A name takes the whole optional in a `match`, `nil` too: `.some(n)` is for the
+  value alone. After `if let` and `while let` a name is for the value.
+- A pattern inside of another looks into an optional as well:
+  `if let (1, b) = pair` of an `(I64?, I64)`. There a name is again for the
+  whole: `(.some(a), b)` has the value.
 
 ## `map` and `flatMap`
 
@@ -390,6 +421,11 @@ main.tsugi line 6: `!` found nil
 
 - It binds as `.name` does, so `-ages["ann"]!` is `-(ages["ann"]!)`, and it
   can stand in a `?.`: `ann?.city!.name`.
+- After a call it can be a statement, for what has to be there and is not
+  looked at: `lines.next()!` of an iterator passes over one, and stops the
+  program where there is none.
+- It is for a `T?`. The value of a [`Result`](Result.md#as-an-optional) for
+  certain is `r.value!`.
 - It touches what is before it. An operator after it has a space before it,
   as after any operator: `n! + 1`, since `!+` would be an operator of its own.
 - `x != y` is not equal, as ever.

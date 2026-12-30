@@ -855,21 +855,19 @@ export recursive union PatternNode {
     test:Expr? = nil,
   ),
   .boolPat(value:Bool),
-  // `(p, q)`: a tuple whose members fit the patterns. `asked` is for the
-  // whole pattern of an `if let`, which fits the value of an optional too.
-  .tuplePat(args:[Pattern], asked:Bool = false),
+  // `(p, q)`: a tuple whose members fit the patterns.
+  .tuplePat(args:[Pattern]),
   // `p | q`: what fits any of the patterns, none of which is an `.orPat`,
   // and each of which binds the same names.
   .orPat(args:[Pattern]),
   // `Point(p, q)` and `Point(x: p)`: a struct whose fields fit the patterns,
-  // `labels` and `mod` as below, `asked` as above. The checker makes a
-  // `.tuplePat` of it, with a pattern for every field, in the order declared.
+  // `labels` and `mod` as below. The checker makes a `.tuplePat` of it, with a\
+ pattern for every field, in the order declared.
   .recordPat(
     name:Bytes,
     mod:Bytes?,
     args:[Pattern],
     labels:[Bytes],
-    asked:Bool = false,
   ),
   // `labels` is empty, or names the field each argument is for, as in
   // `.choice(name: pattern)`. `std` marks the standard `.some`, whatever the
@@ -7102,7 +7100,17 @@ of
         \'`\' ++ o.text ++ \'` is built in: of those, only `+` `-` `*` `/` \' +\
 +
           \'`%` `&+` `&-` `&*` `&/` `++`, and `-` and `+` before a value, \' ++
-          \'are given functions\',
+          \'are given functions\' ++
+          if lexer.has([\'<\', \'<=\', \'>\', \'>=\'], o.text) {
+            \'; a type that is `Comparable`, by `let .less(b:Self):Bool`, \' ++
+              \'has `\' ++ o.text ++ \'`\'
+          } else if o.text == \'==\' || o.text == \'!=\' {
+            \'; a type that is `Equatable`, by `let .equals(b:Self):Bool`, \' +\
++
+              \'has `\' ++ o.text ++ \'`\'
+          } else {
+            \'\'
+          },
       )
     }
     if method == \'\' && !declared {
@@ -9656,11 +9664,12 @@ ne
           )
         }
         .op(\'=>\')
-        // After `=>` braces are a block, unless they name parameters.
+        // After `=>` braces are a block, unless they name parameters; and an
+        // assignment needs none.
         let body = if .isOp(\'{\') && .closureHead(.i + 1) < 0 {
           .block()
         } else {
-          .expr()
+          .exprStmt()
         }
         arms.push(ast.Arm { pat: pat, body: body, guard: guard, own: true })
         // An arm ends at a comma, at the end of its line, or with its block.
@@ -9919,7 +9928,7 @@ ne
         p = some(p)
       }
       .wildPat => { p = some(p) }
-      _ => { fitsValue(var p) }
+      _ => {}
     }
     .op(\'=\')
     Asked(comma, p, .plain())
@@ -10433,25 +10442,6 @@ let varPattern(var p:ast.Pattern) {
     .orPat(args) => { for var a in args { varPattern(var a) } }
     .recordPat(args: args) => { for var a in args { varPattern(var a) } }
     .ctorPat(args: args) => { for var a in args { varPattern(var a) } }
-    _ => {}
-  }
-}
-
-// Says of the pattern of an `if let`, or of each of several, that it fits the
-// value of an optional too, if it takes a tuple or a struct apart.
-let fitsValue(var p:ast.Pattern) {
-  match p.node {
-    .tuplePat(args) => { p.node = .tuplePat(args: args, asked: true) }
-    .recordPat(name, mod, args, labels) => {
-      p.node = .recordPat(
-        name: name,
-        mod: mod,
-        args: args,
-        labels: labels,
-        asked: true,
-      )
-    }
-    .orPat(args) => { for var a in args { fitsValue(var a) } }
     _ => {}
   }
 }
@@ -10996,6 +10986,18 @@ let standardOf(t:ast.Type):Bytes {
   }
 }
 
+// What an `enum` has from the start, and no extension gives it.
+let ofEnums = [\'equals\', \'less\', \'hashValue\', \'toText\']
+let ofEnum = [
+  \'core.Equatable\',
+  \'core.Comparable\',
+  \'core.Hashable\',
+  \'core.Textable\',
+]
+let isEnum(info:Info, head:Bytes):Bool {
+  if let adt = info.adts[head] { adt.isEnum } else { false }
+}
+
 // Operators on the bits of an Int64.
 let bitwise = [\'&\', \'|\', \'~\', \'<<\', \'>>\', \'&<<\', \'&>>\']
 let rangeName = \'core.Range\'
@@ -11117,6 +11119,11 @@ let unaryOps = [\'-\': \'unaryMinus\', \'+\': \'unaryPlus\']
 // `x.count`, how many items a Bytes or an array holds, is read like a field:
 // it is kept, not worked out.
 let count = \'count\'
+let needsOptional(t:ast.Type):Bytes {
+  mustBeOptional ++ ast.showType(t) ++
+    (isNamed(ast.opened(t), \'core.Result\') ? \'; its `.value` is one\' : \'\'\
+)
+}
 let mustBeOptional = \'this must be a value that may be missing, a `T?`, \' ++
   \'but is \'
 let notValue = \'this is a type, not a value: only its `.name` can be asked for\
@@ -14344,7 +14351,12 @@ let declareImpl(
       ast.fail(
         d.pos,
         \'`\' ++ written ++ \'` is already implemented for `\' ++ shown ++ \'`\
-\',
+\' ++
+          if ast.has(ofEnum, full) && isEnum(info, head) {
+            \', as for every `enum`: a `union` can be given its own\'
+          } else {
+            \'\'
+          },
       )
     }
     // The type\'s arguments are the extension\'s type parameters, in order.
@@ -14394,7 +14406,12 @@ let declareImpl(
       ast.fail(
         m.pos,
         \'`\' ++ shown ++ \'` already has a \' ++
-          memberKind(m.short, ast.sure(info.fns[full]).prop),
+          memberKind(m.short, ast.sure(info.fns[full]).prop) ++
+          if ast.has(ofEnums, m.short) && isEnum(info, head) {
+            \', as every `enum` has: a `union` can be given its own\'
+          } else {
+            \'\'
+          },
       )
     }
     // A property is not named as a field is: the field would hide it.
@@ -16148,6 +16165,48 @@ let numeral(e:ast.Expr):Bool {
   }
 }
 
+// The same with the operators of bits in it: `1 << 3 | 1`.
+let bitNumeral(e:ast.Expr):Bool {
+  if numeral(e) { return true }
+  match e.node {
+    .unaryExpr(op, operand) => op == \'~\' && bitNumeral(operand),
+    .binaryExpr(op, l, r) => {
+      (ast.has(bitwise, op) || ast.has([\'+\', \'-\', \'*\', \'/\'], op)) &&
+        bitNumeral(l) && bitNumeral(r)
+    }
+    _ => false,
+  }
+}
+
+// Whether `e`, beside `other`, is a literal that takes its type from there.
+// A `.name` beside a number is no choice, but a field: `1 + .count`.
+let literalBeside(e:ast.Expr, other:ast.Expr):Bool {
+  let choice = match e.node {
+    .ctorExpr => true,
+    _ => false,
+  }
+  literal(e) && (choice || numeral(e) || !numeral(other))
+}
+
+// Whether `e` is `x!` of what a call gives, or of a part of that: `f()!`,
+// `f().value!`. What was waited for is in a variable, `%a1`.
+let forced(e:ast.Expr):Bool {
+  var from = match e.node {
+    .fieldExpr(e: of, name: name) => {
+      if name != someName { return false }
+      of
+    }
+    _ => { return false }
+  }
+  while let .fieldExpr(e: of, dot: false) = from.node { from = of }
+  match from.node {
+    .varExpr(name: name) => {
+      name.startsWith(\'%a\') && name.count > 2 && name[2] <= \'9\'
+    }
+    _ => !idle(from.node) && !isText(from),
+  }
+}
+
 // Whether `e` is a BigInt written out: `1n`, `-2n`, `1n + 2n`.
 let bigNumeral(e:ast.Expr):Bool {
   match e.node {
@@ -16981,6 +17040,9 @@ struct Checker {
   .asked:[ast.Expr] = [],
   .hows:[Bytes:Bytes] = [:],
   .wholes:[Bytes] = [],
+  // Whether the pattern being checked is that of `let Point(x, y) = p`,
+  // which always fits.
+  .always:Bool = false,
   // What the expression being checked changes in what properties give.
   .trips:[Trip] = [],
   // What goes before each expression that is being checked: what its
@@ -19077,7 +19139,7 @@ extend Checker {
   // Float literals on the left take theirs from the right.
   var .sides(var l:ast.Expr, var r:ast.Expr, what:Bytes):ast.Type {
     // A literal of one byte may be a Byte, if the other side is one.
-    if (literal(l) || oneByte(l)) && !literal(r) && !oneByte(r) {
+    if (literal(l) || oneByte(l)) && !literalBeside(r, l) && !oneByte(r) {
       let t = .infer(var r)
       .settled(t)
       .expect(var l, t, what)
@@ -20112,6 +20174,23 @@ e),
     fnOf(.info, h, m) ?? inherited(.info, h, m) ?? h ++ \'::\' ++ m
   }
 
+  // Whether `op`, an operator of bits, is that of `t`, a type parameter: if
+  // it is a `BinaryInteger`. Fails for another `Integer`.
+  let .ofBits(t:ast.Type, op:Bytes, pos:ast.Pos):Bool {
+    if let .paramTy(name) = t {
+      let bounds = .boundsFor(name)
+      if ast.has(bounds, \'core.BinaryInteger\') { return true }
+      if ast.has(bounds, \'core.Integer\') {
+        ast.fail(
+          pos,
+          \'`\' ++ op ++ \'` is not defined for every `Integer`: `\' ++ name ++
+            \':BinaryInteger` has it\',
+        )
+      }
+    }
+    false
+  }
+
   // The traits that the type parameter `name` is bound by.
   let .boundsFor(name:Bytes):[Bytes] {
     let i = ast.indexOf(.sig.tparams, name)
@@ -20595,8 +20674,12 @@ e) {
     }
     ast.failAs(
       namePos,
-      \'`\' ++ tyName ++ \'` has no `\' ++ name ++ \'`\' ++ .nearStatic(head, n\
-ame),
+      \'`\' ++ tyName ++ \'` has no `\' ++ name ++ \'`\' ++
+        if present(.choiceOf(itself, name)) {
+          \'; the choice is `\' ++ tyName ++ \'.\' ++ name ++ \'`\'
+        } else {
+          .nearStatic(head, name)
+        },
     )
   }
 
@@ -20638,7 +20721,8 @@ ame),
     // An expression that only computes a value, where no value is wanted,
     // does nothing. Most often it is the second line of an expression that
     // was meant to go on, which begins with `+`, `-`, `(`, `[` or `.`.
-    if drop && (idle(e.node) || isText(e)) {
+    // `f()!` calls, and stops the program where there is no value.
+    if drop && (idle(e.node) || isText(e)) && !forced(e) {
       if let body = .silent[.silent.count - 1] {
         if endsAt(body, e.pos) {
           let known = match e.node {
@@ -20661,7 +20745,10 @@ ame),
     let led = .leading.count
     let ty = .inner(var e, hint, drop)
     if drop {
-      match e.node {
+      var called = e
+      while let .fieldExpr(e: of, name: \'%some\') = called.node { called = of \
+}
+      match called.node {
         .callExpr(direct: .some(d), args: args) => {
           let on = if args.count > 0 { args[0].ty ?? .unitTy } else { .unitTy }
           if let why = unused(.info, d, ast.opened(on)) { ast.fail(e.pos, why) \
@@ -21845,8 +21932,9 @@ also)
             }
             return t
           }
-          if isBig(t) || isBit(t) {
-            // `~x` of a BigInt is `x.bitNot()`, and so it is of a Bool.
+          if isBig(t) || isBit(t) || .ofBits(t, op, e.pos) {
+            // `~x` of a BigInt is `x.bitNot()`, and so it is of a Bool and
+            // of a type parameter that has bits.
             let callee = ast.Node.fieldExpr(
               e: operand,
               name: \'bitNot\',
@@ -22955,7 +23043,7 @@ a
       if let held = optionOf(t) { return held }
       let held = fresh()
       if !unify(t, .adtTy(name: \'core.Option\', args: [held])) {
-        ast.fail(namePos, mustBeOptional ++ ast.showType(t))
+        ast.fail(namePos, needsOptional(t))
       }
       return held
     }
@@ -26251,10 +26339,13 @@ e type `T`
       // beside it the bit that it is. It has no shifts.
       var onBig = false
       var onBit = false
+      var bounded = false
       // A `.name` may be a field, if nothing beside it says otherwise.
-      if !literal(l) || !numeral(l) && (shift || literal(r)) {
+      if !bitNumeral(l) && (!literal(l) || shift || literal(r)) {
         let t = ast.opened(.infer(var l))
         onBig = isBig(t)
+        // And of a type parameter that has bits, a `T:BinaryInteger`.
+        bounded = .ofBits(t, op, e.pos)
         onBit = !shift && isBit(t)
         let shape = ast.vecShape(t)
         if shape != \'\' {
@@ -26276,18 +26367,18 @@ e type `T`
           }
         }
       }
-      if !onBig && !shift && !literal(r) {
+      if !onBig && !shift && !literalBeside(r, l) && !bitNumeral(r) {
         let t = ast.opened(.infer(var r))
         onBig = isBig(t)
         onBit = onBit || isBit(t)
       }
-      if onBig || onBit {
+      if onBig || onBit || bounded {
         var a = l
         var b = r
         if onBit {
           if literal(a) { .expect(var a, .boolTy, what) }
           if literal(b) { .expect(var b, .boolTy, what) }
-        } else if !shift {
+        } else if !shift && !bounded {
           if numeral(a) { a = .fromReal(var a, bigType(), \'core.BigInt\') }
           if numeral(b) { b = .fromReal(var b, bigType(), \'core.BigInt\') }
         }
@@ -26302,7 +26393,7 @@ e type `T`
     if ast.has(bitwise, op) {
       // On anything but integers `a | b` is `a.union(b)`, and so on: a
       // set\'s, or those of a type of the program\'s.
-      if let named = setOps[op] {
+      if let named = setOps[op], !bitNumeral(l) {
         let on = ast.opened(.expr(var l, nil, false))
         if owned(on) {
           if isMap(on) && op == \'|\' && !.isFunction(on, named) {
@@ -26327,7 +26418,8 @@ e type `T`
       if let want = hint {
         if ast.kind(ast.opened(want)) == \'sized\' { wanted = hint }
       }
-      let left = if literal(l) && !literal(r) {
+      let beside = literal(l) && !literalBeside(r, l) || bitNumeral(l)
+      let left = if beside && !bitNumeral(r) {
         ast.opened(.expr(var r, wanted, false))
       } else {
         ast.opened(.expr(var l, wanted, false))
@@ -26403,7 +26495,7 @@ e type `T`
         false
       }
       var rt:ast.Type? = nil
-      if !literal(r) {
+      if !literalBeside(r, l) {
         rt = .some(ast.opened(.expr(var r, nil, false)))
       }
       if let a = lt {
@@ -26489,7 +26581,7 @@ e type `T`
     // A float literal takes its type from what is wanted, and failing
     // that from the other operand.
     let wanted = numberHint(hint)
-    if !present(wanted) && literal(l) && !literal(r) {
+    if !present(wanted) && literal(l) && !literalBeside(r, l) {
       let right = .settled(.infer(var r))
       if isFloat(right) || ast.kind(right) == \'sized\' {
         .expect(var l, right, what)
@@ -26614,7 +26706,9 @@ t))
     for var arm in rest {
       .pushScope()
       var seen:[Bytes] = []
+      .always = arms.count == 1 && !arm.own
       .pattern(var arm.pat, scrutTy, var seen)
+      .always = false
       .guarded(arm)
       if quiet {
         if wanted { valued(e.pos, arm.body) }
@@ -27549,6 +27643,23 @@ os),
     first.local
   }
 
+  // Whether `p`, of a `ty` that is an optional, is a pattern for the value
+  // there may be. That of `let Point(x, y) = p` is not: it always fits.
+  let .valued(p:ast.Pattern, ty:ast.Type):Bool {
+    let t = ast.opened(ty)
+    if .always || !isNamed(t, \'core.Option\') { return false }
+    match p.node {
+      .wildPat => false,
+      .bindPat => false,
+      .orPat => false,
+      .ctorPat(name: name, std: std) => {
+        !std && !present(.choiceOf(.some(t), name)) &&
+          present(.choiceOf(.some(stripped(t)), name))
+      }
+      _ => true,
+    }
+  }
+
   // `seen`: the names the whole pattern has bound so far. `again`: what the
   // first of several patterns has bound, which this one, after it, binds
   // too, in the same variables.
@@ -27558,19 +27669,9 @@ os),
     var seen:[Bytes],
     again:[Bytes:Binding]? = nil,
   ) {
-    let asked = match p.node {
-      .tuplePat(args, true) => {
-        p.node = .tuplePat(args: args)
-        true
-      }
-      .recordPat(name, mod, args, labels, true) => {
-        p.node = .recordPat(name: name, mod: mod, args: args, labels: labels)
-        true
-      }
-      _ => false,
-    }
-    if asked && isNamed(ast.opened(ty), \'core.Option\') {
-      // `if let (a, b) = x` of an optional is `if let .some((a, b)) = x`.
+    if .valued(p, ty) {
+      // `(a, b)` of an optional is `.some((a, b))`, and so is a literal, a
+      // struct, and a choice that the value has and the optional has not.
       // The pattern itself changes, which others hold too.
       let whole = ast.pattern(pos: p.pos, node: p.node)
       p.node = .ctorPat(name: \'some\', args: [whole], std: true)
@@ -27841,7 +27942,7 @@ n \' ++
           if std {
             ast.fail(
               p.pos,
-              mustBeOptional ++ ast.showType(ty),
+              needsOptional(ty),
             )
           }
           ast.fail(

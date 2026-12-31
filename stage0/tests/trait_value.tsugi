@@ -1,0 +1,53 @@
+// `[Shape]` holds values of any types that have the trait, each with its
+// own functions; what is of the trait becomes a `Shape` where one is wanted.
+trait Shape { let .area():F64; get .name:Bytes; var .grow(by:F64) }
+extend Shape { let .twice():F64 { .area() * 2.0 } }
+struct Circle { .r:F64 }
+struct Square { .side:F64 }
+extend Circle:Shape {
+  let .area():F64 { 3.0 * .r * .r }
+  get .name:Bytes { 'circle' }
+  var .grow(by:F64) { .r *= by }
+}
+extend Square:Shape {
+  let .area():F64 { .side * .side }
+  get .name:Bytes { 'square' }
+  var .grow(by:F64) { .side *= by }
+}
+let report<S:Shape>(s:S):Bytes { s.name ++ ' ' ++ s.twice().toText().bytes }
+let plain(s:Shape):F64 { s.area() }
+let make(n:I64):Shape { if n > 0 { Circle(1.0) } else { Square(2.0) } }
+let maybe(n:I64):Shape? { if n > 0 { Circle(1.0) } else { nil } }
+let kind(n:I64):Shape {
+  match n { 0 => Circle(1.0), 1 => Square(2.0), _ => make(n) }
+}
+struct Group { .parts:[Shape] }
+extend Group:Shape {
+  let .area():F64 { .parts.reduce(0.0) { $0 + $1.area() } }
+  get .name:Bytes { 'group' }
+  var .grow(by:F64) { for i in 0 ..< .parts.count { .parts[i].grow(by) } }
+}
+let main() {
+  var xs:[Shape] = [Circle(1.0), Square(3.0)]
+  say(xs.map { $0.area() })
+  let before = xs
+  xs[0].grow(2.0)
+  say(xs.map(report), before.map(report))
+  say(xs[0] as Circle, xs[0] as Square, xs[0].typeName)
+  say(xs)
+  xs.push(Circle(5.0))
+  say(plain(Circle(2.0)), ' ', plain(xs[1]), ' ', make(1), make(0))
+  say(maybe(1), maybe(0), kind(0), kind(1), kind(2))
+  var g = Group([Circle(1.0), Group([Square(2.0)])])
+  var h:Shape = g
+  h.grow(2.0)
+  say(h.area(), ' ', g.area(), ' ', h)
+  g.grow(3.0)
+  say(g.area(), ' ', Shape(g).name, ' ', Any(h) as Group)
+  let cs = [Circle(1.0), Circle(2.0)]
+  say(cs.map { Shape($0) }.count, ' ', cs.map { (c):Shape in c })
+  let m:[Bytes:Shape] = ['a': Circle(1.0), 'b': Square(1.0)]
+  say(m, m['a']?.area())
+  say(if xs.count > 9 { xs[0] } else { Circle(9.0) })
+  say([Circle(7.0), xs[0]].map { $0.area() })
+}

@@ -28,6 +28,8 @@ import {
   type FnDecl,
   givenOut,
   type GlobalDecl,
+  HELD,
+  heldBy,
   type ImplDecl,
   INT,
   INT_TYPES,
@@ -55,6 +57,7 @@ import {
   subst,
   type Takes,
   takesOf,
+  type TraitDecl,
   type TraitRef,
   type Type,
   type TypeDecl,
@@ -240,7 +243,11 @@ export type Info = {
   // `typealias Textable = Textable`: the trait each other name is of.
   traitAliases: Map<string, string>;
   // Every trait declared, which is known before what each one asks for.
-  traitNames: Set<string>;
+  traitNames: Map<string, TraitDecl>;
+  // The traits used as types, and where each first is; and whether what
+  // each trait asks for is known: see `heldType`.
+  held: { trait: string; pos: Pos }[];
+  holds: boolean;
   impls: Map<string, ImplInfo>;
   // The traits each type implements, by the type's head, in order.
   conforms: Map<string, string[]>;
@@ -447,6 +454,12 @@ const PARSES =
   /^(U?Int(8|16|32|64)|Float(32|64)|core\.(BigInt|Integer))::parse(Radix)?$/;
 // A value of any type with its type: `Any(x)`.
 const ANY = "core.Any";
+// What `holder` calls: `x` as an `Any` keeps it, that as an `x` again, and the
+// table of a type, which is made once. What is taken out is not held twice
+// for that, and `%put` puts it back, as it is after a function changed it.
+// `%own` puts back one that nothing else holds, before a function changes it:
+// what else changes it meanwhile changes the same one.
+const HOLDING = ["%hold", "%put", "%own", "%unhold", "%table"];
 const LINK = "core.Link";
 const SEQUENCES = "core.Sequence";
 // The field that `a!` is of the optional `a`, and what `a?.b` calls the
@@ -873,7 +886,8 @@ function moduleNamed(mod: Module, name: string): string | undefined {
 // it, `STD::name`.
 function shownName(full: string): string {
   // A trait's default is named `Trait%::name`.
-  full = full.replace("%::", "::");
+  full = heldBy(full.replace("%::", "::").replace(HELD + "::", "::")) ??
+    full.replace("%::", "::").replace(HELD + "::", "::");
   return full.startsWith("core.") ? "STD::" + full.slice(5) : full;
 }
 
@@ -1494,6 +1508,27 @@ function standard(
   }
   if (q !== undefined) reach(info, mod, full, pos);
   return full;
+}
+
+// The trait that `t`, or what makes a value, names, where a trait can be a
+// type: not one with parameters, nor where it is extended.
+function traitMeant(
+  info: Info,
+  mod: Module,
+  t: { mod?: string; name: string; pos: Pos },
+): string | undefined {
+  if (t === targeted) return undefined;
+  const named = standard(
+    info,
+    mod,
+    t.mod,
+    t.name,
+    t.pos,
+    (n) => info.traitNames.has(n) || info.traitAliases.has(n),
+  );
+  const full = info.traitAliases.get(named) ?? named;
+  const d = info.traitNames.get(full);
+  return d === undefined || d.tparams.length > 0 ? undefined : full;
 }
 
 // Fails if `name`, written where a type is asked for, is a trait or another
@@ -2550,6 +2585,418 @@ function aliasType(info: Info, a: AliasInfo): Type {
   return a.ty;
 }
 
+// The type of the values of `trait`, whatever type each is of, as `pos` names
+// it: a struct of what is held, kept as an `Any` keeps it, and of a table of
+// functions that do with it what the trait asks for. It is of the trait too.
+function heldType(info: Info, trait: string, pos: Pos): Type {
+  const name = trait + HELD;
+  if (!info.adts.has(name)) {
+    const { mod } = info.traitNames.get(trait)!;
+    const made = (name: string): AdtInfo => ({
+      name,
+      pos,
+      params: [],
+      ctors: [],
+      fields: [],
+      home: mod.name,
+    });
+    info.adts.set(name, made(name));
+    info.adts.set(trait + "%table", made(trait + "%table"));
+    // As an `Any`, it can be written whatever it holds.
+    isOf(info, name, "core.Textable", []);
+    const home = info.local.get(trait);
+    if (home !== undefined) info.local.set(name, home);
+    info.held.push({ trait, pos });
+    if (info.holds) holding(info, trait, pos);
+  }
+  return { k: "adt", name, args: [] };
+}
+
+// Makes the type `head`, one without parameters, of `trait`.
+function isOf(info: Info, head: string, trait: string, traitArgs: Type[]) {
+  info.impls.set(implKey(trait, head), {
+    trait,
+    head,
+    tparams: [],
+    bounds: [],
+    boundArgs: [],
+    args: [],
+    traitArgs,
+    methods: new Map(),
+  });
+  info.conforms.set(head, [...(info.conforms.get(head) ?? []), trait]);
+}
+
+// Whether `t` has a `Self` in it.
+function hasSelf(t: Type): boolean {
+  t = prune(t);
+  return t.k === "param"
+    ? t.name === "Self"
+    : t.k === "array"
+    ? hasSelf(t.elem)
+    : t.k === "adt"
+    ? t.args.some(hasSelf)
+    : t.k === "fn" && (t.params.some(hasSelf) || hasSelf(t.ret));
+}
+
+// What `trait` and those that it refines ask for, each once, by its short
+// name, with the function that stands for it.
+//
+// But not the `toText` of Textable, which it has as an `Any` has it: that
+// writes a Text between quotes in a collection.
+function wants(info: Info, trait: string): Map<string, FnSig> {
+  const out = new Map<string, FnSig>();
+  const all = [trait, ...refined(info, trait)];
+  const written = all.includes("core.Textable");
+  for (const t of all) {
+    for (const m of info.traits.get(t)!.methods) {
+      if (out.has(m) || written && m === "toText") continue;
+      out.set(m, info.fns.get(t + "::" + m)!);
+    }
+  }
+  return out;
+}
+
+const HELD_ANY: Type = { k: "adt", name: "core.AnyHeld", args: [] };
+
+// Settles what the type of the values of `trait` holds and has, or fails if
+// what the trait asks for cannot be asked of a value of an unknown type.
+function holding(info: Info, trait: string, pos: Pos) {
+  const { short } = info.traits.get(trait)!;
+  const self: Type = { k: "adt", name: trait + HELD, args: [] };
+  const table = info.adts.get(trait + "%table")!;
+  const add = (m: string, params: Type[], ret: Type, vars?: boolean[]) =>
+    table.fields!.push({ name: m, ty: { k: "fn", params, ret, vars } });
+  for (const [m, f] of wants(info, trait)) {
+    const set = m.startsWith("[") && m.endsWith("=");
+    const no = !f.self && !set
+      ? "is asked of a type, and not of a value"
+      : f.tparams.length > 1 + info.traits.get(f.method!.trait)!.params.length
+      ? "has type parameters of its own"
+      : f.params.slice(1).some(hasSelf)
+      ? "takes another `Self`, which may be of another type"
+      : hasSelf(f.ret) && prune(f.ret).k !== "param"
+      ? "gives a `Self` within another type"
+      : m === "toText" && (f.params.length > 1 || f.prop || f.changes ||
+          showType(f.ret) !== "Text")
+      ? "is not as that of `Textable`"
+      : undefined;
+    if (no !== undefined) {
+      fail(
+        pos,
+        "`" + short + "` cannot be a type: its `" +
+          (f.self || set ? "" : "::") +
+          (isMaker(m) ? m.slice(m.indexOf("(")) : m) + "` " + no,
+      );
+    }
+    const of = f.method!.trait;
+    const given = refinedArgs(info, trait, [], of);
+    const env = bind(["Self", ...info.traits.get(of)!.params], [
+      self,
+      ...given,
+    ]);
+    const params = f.params.map((t) => subst(t, env));
+    const ret = subst(f.ret, env);
+    const mut = f.changes === true || set;
+    const rest = params.slice(1);
+    const others = rest.map((_, i) => f.vars?.[i + 1] === true);
+    const vars = mut || others.includes(true) ? [mut, ...others] : undefined;
+    add(m, [HELD_ANY, ...rest], ret, vars);
+    info.fns.set(self.name + "::" + m, {
+      tparams: [],
+      bounds: [],
+      params,
+      ret,
+      self: f.self,
+      vars: f.vars,
+      changes: f.changes,
+      variadic: f.variadic,
+      defaults: f.defaults,
+      names: f.names,
+      prop: f.prop,
+      owner: self,
+    });
+  }
+  const any: Type = { k: "adt", name: ANY, args: [] };
+  add("%any", [HELD_ANY], any);
+  add("%twice", [HELD_ANY], HELD_ANY);
+  add("%own", [HELD_ANY], HELD_ANY);
+  info.adts.get(self.name)!.fields!.push(
+    { name: "%table", ty: { k: "adt", name: table.name, args: [] } },
+    { name: "%held", ty: HELD_ANY },
+  );
+  const supers = refined(info, trait);
+  const param: Type = { k: "param", name: "%T" };
+  const bounds = [[trait, ...supers]];
+  const boundArgs = [[
+    [],
+    ...supers.map((s) => refinedArgs(info, trait, [], s)),
+  ]];
+  const tparams = ["%T"];
+  info.fns.set(trait + "%table", {
+    tparams,
+    bounds,
+    boundArgs,
+    params: [],
+    ret: { k: "adt", name: table.name, args: [] },
+  });
+  info.fns.set(trait + "%of", {
+    tparams,
+    bounds,
+    boundArgs,
+    params: [param],
+    ret: self,
+  });
+  const plain = (name: string, params: Type[], ret: Type, prop = false) =>
+    info.fns.set(name, {
+      tparams: [],
+      bounds: [],
+      params,
+      ret,
+      self: name.includes("::"),
+      prop,
+      names: params.map(() => "self"),
+      owner: name.includes("::") ? self : undefined,
+    });
+  plain(trait + "%any", [self], any);
+  const its: Type = { k: "adt", name: table.name, args: [] };
+  plain(trait + "%twice", [its, HELD_ANY], HELD_ANY);
+  const text = self.name + "::toText";
+  if (!info.fns.has(text)) {
+    plain(text, [self], { k: "adt", name: STRING, args: [] });
+  }
+  const typeName = self.name + "::typeName";
+  const all = [trait, ...supers];
+  if (
+    !info.fns.has(typeName) &&
+    !all.some((t) => info.traits.get(t)!.defaults.has("typeName"))
+  ) plain(typeName, [self], { k: "adt", name: STRING, args: [] }, true);
+  const was = info.conforms.get(self.name)!;
+  info.conforms.set(self.name, []);
+  for (const t of all) {
+    isOf(info, self.name, t, refinedArgs(info, trait, [], t));
+    const { methods } = info.impls.get(implKey(t, self.name))!;
+    for (const m of info.traits.get(t)!.methods) {
+      methods.set(m, self.name + "::" + m);
+    }
+  }
+  if (!all.includes("core.Textable")) {
+    info.conforms.get(self.name)!.push(...was);
+    info.impls.get(implKey("core.Textable", self.name))!.methods
+      .set("toText", text);
+  }
+}
+
+// The functions of the type of the values of `trait`, whose signatures
+// `holding` settled. The checker goes by those, not by what types are
+// written here.
+function holder(info: Info, trait: string): FnDecl[] {
+  const { mod, pos } = info.traitNames.get(trait)!;
+  const own: TypeExpr = { k: "name", pos, name: "%T", args: [] };
+  const v = (name: string): Expr => ({ k: "var", pos, name });
+  const at = (e: Expr, name: string): Expr => ({
+    k: "field",
+    pos,
+    e,
+    name,
+    namePos: pos,
+  });
+  const call = (callee: Expr, ...args: Expr[]): Expr => ({
+    k: "call",
+    pos,
+    callee,
+    args,
+  });
+  const lets = (
+    name: string,
+    init: Expr,
+    mut = false,
+    ann?: TypeExpr,
+  ): Stmt => ({ k: "let", pos, name, init, mut, ann });
+  const does = (e: Expr): Stmt => ({ k: "expr", pos, e, semi: true });
+  const block = (stmts: Stmt[], tail?: Expr): Expr => ({
+    k: "block",
+    pos,
+    stmts,
+    tail,
+  });
+  const param = (name: string, mut = false): Param => ({
+    name,
+    pos,
+    ty: own,
+    mut,
+  });
+  const by = (e: Expr, mut?: boolean): Expr => mut ? { k: "inout", pos, e } : e;
+  const fn = (
+    name: string,
+    short: string,
+    params: Param[],
+    body: Expr,
+    more: Partial<FnDecl> = {},
+  ): FnDecl => ({ name, short, mod, pos, tparams: [], params, body, ...more });
+  const generic = { tparams: [{ name: "%T", pos, bounds: [] }] };
+  const type = trait + HELD;
+  const out: FnDecl[] = [];
+  const fields: FieldInit[] = [];
+  const taken = () => call(v("%unhold"), v("%h"));
+  for (const [m, f] of wants(info, trait)) {
+    const set = m.endsWith("=");
+    const subscript = m.startsWith("[");
+    const mut = f.changes === true || subscript && set;
+    const names = f.params.slice(1).map((_, i) => "%p" + (i + 1));
+    const vars = names.map((_, i) => f.vars?.[i + 1] === true);
+    // `s.area(x)` is `s.%table.area(s.%held, x)`.
+    out.push(fn(
+      type + "::" + m,
+      m,
+      [param("self", mut), ...names.map((n, i) => param(n, vars[i]))],
+      block(
+        [
+          ...mut
+            ? [
+              lets("%mine", at(at(v("self"), "%table"), "%own")),
+              does({
+                k: "assign",
+                pos,
+                target: at(v("self"), "%held"),
+                value: call(v("%mine"), at(v("self"), "%held")),
+              }),
+            ]
+            : [],
+          lets("%do", at(at(v("self"), "%table"), m)),
+        ],
+        call(
+          v("%do"),
+          by(at(v("self"), "%held"), mut),
+          ...names.map((n, i) => by(v(n), vars[i])),
+        ),
+      ),
+      {
+        self: f.self,
+        prop: f.prop,
+        selfTy: { k: "adt", name: type, args: [] },
+      },
+    ));
+    // And that of the table does it with what is held, as a `T`.
+    const last = names.length - 1;
+    const place = subscript
+      ? { k: "index", pos, e: v("%x"), i: v("%p1") } as Expr
+      : at(v("%x"), set ? m.slice(0, -1) : m);
+    const does1: Expr = set
+      ? { k: "assign", pos, target: place, value: v(names[last]) }
+      : subscript || f.prop
+      ? place
+      : call(
+        place,
+        ...names.map((n, i) =>
+          f.variadic && i === last
+            ? { k: "unary", pos, op: SPREAD, e: v(n) } as Expr
+            : by(v(n), vars[i])
+        ),
+      );
+    const stmts = [lets("%x", taken(), mut, own)];
+    const back = does({
+      k: "assign",
+      pos,
+      target: v("%h"),
+      value: call(v("%put"), v("%x")),
+    });
+    const nothing = prune(f.ret).k === "unit";
+    if (nothing) stmts.push(does(does1));
+    else if (mut) stmts.push(lets("%r", does1));
+    if (mut) stmts.push(back);
+    fields.push({
+      name: m,
+      pos,
+      value: {
+        k: "lambda",
+        pos,
+        params: [
+          { name: "%h", pos, mut },
+          ...names.map((name, i) => ({ name, pos, mut: vars[i] })),
+        ],
+        body: block(stmts, nothing ? undefined : mut ? v("%r") : does1),
+      },
+    });
+  }
+  for (
+    const [name, make] of [
+      ["%any", { k: "ctor", pos, name: "Any", mod: "STD", args: [v("%x")] }],
+      ["%twice", call(v("%hold"), v("%x"))],
+      ["%own", call(v("%own"), v("%x"))],
+    ] as [string, Expr][]
+  ) {
+    fields.push({
+      name,
+      pos,
+      value: {
+        k: "lambda",
+        pos,
+        params: [{ name: "%h", pos, mut: false }],
+        body: block([lets("%x", taken(), false, own)], make),
+      },
+    });
+  }
+  const short = info.traits.get(trait)!.short;
+  const record = (name: string, fields: FieldInit[]): Expr => ({
+    k: "record",
+    pos,
+    name,
+    fields,
+  });
+  const asAny = block(
+    [lets("%do", at(at(v("self"), "%table"), "%any"))],
+    call(v("%do"), at(v("self"), "%held")),
+  );
+  out.push(
+    fn(
+      trait + "%table",
+      "%table",
+      [],
+      block([], record(short + "%table", fields)),
+      generic,
+    ),
+    fn(
+      trait + "%of",
+      "%of",
+      [param("%x")],
+      block(
+        [],
+        record(short + HELD, [
+          { name: "%table", pos, value: call(v("%table")) },
+          { name: "%held", pos, value: call(v("%hold"), v("%x")) },
+        ]),
+      ),
+      generic,
+    ),
+    fn(trait + "%any", "%any", [param("self")], asAny),
+    // What a copy of the value has: what is held is then held twice.
+    fn(
+      trait + "%twice",
+      "%twice",
+      [param("%t"), param("%h")],
+      block(
+        [lets("%do", at(v("%t"), "%twice"))],
+        call(v("%do"), v("%h")),
+      ),
+    ),
+  );
+  // And what it has as an `Any` has it.
+  for (const m of ["toText", "typeName"]) {
+    const f = info.fns.get(type + "::" + m);
+    if (f === undefined || wants(info, trait).has(m)) continue;
+    const place = at(call(v(trait + "%any"), v("self")), m);
+    out.push(fn(
+      type + "::" + m,
+      m,
+      [param("self")],
+      block([], f.prop ? place : call(place)),
+      { self: true, prop: f.prop, selfTy: { k: "adt", name: type, args: [] } },
+    ));
+  }
+  return out;
+}
+
 function resolveType(
   info: Info,
   mod: Module,
@@ -2597,6 +3044,8 @@ function resolveType(
   if (t.mod !== undefined || t.std) {
     const adt = info.adts.get(full);
     if (adt === undefined) {
+      const trait = t.std ? undefined : traitMeant(info, mod, t);
+      if (trait !== undefined) return heldType(info, trait, t.pos);
       if (!t.std) notTrait(info, mod, t.mod, t.name, t.pos);
       fail(t.pos, "unknown type `" + shownName(full) + "`");
     }
@@ -2621,6 +3070,8 @@ function resolveType(
   } else {
     const adt = info.adts.get(full);
     if (adt === undefined) {
+      const trait = traitMeant(info, mod, t);
+      if (trait !== undefined) return heldType(info, trait, t.pos);
       notTrait(info, mod, t.mod, t.name, t.pos);
       unknownType(info, mod, t.pos, t.name);
     }
@@ -2830,7 +3281,9 @@ export function check(program: Program): Info {
     globals: new Map(),
     traits: new Map(),
     traitAliases: new Map(),
-    traitNames: new Set(program.traits.map((d) => d.name)),
+    traitNames: new Map(program.traits.map((d) => [d.name, d])),
+    held: [],
+    holds: false,
     impls: new Map(),
     conforms: new Map(),
     local: new Map(),
@@ -4403,6 +4856,9 @@ export function check(program: Program): Info {
       }
     });
   }
+  // What each trait used as a type asks for is known, and what refines what.
+  info.holds = true;
+  for (const h of [...info.held]) holding(info, h.trait, h.pos);
   // What is exported is declared with nothing its file keeps.
   for (const d of program.types) {
     if (!d.exported) continue;
@@ -4547,6 +5003,14 @@ export function check(program: Program): Info {
   }
   // A function of a JavaScript module has no body to look at.
   for (const f of program.fns) if (f.js === undefined) checkFn(f, info);
+  // And of the traits used as types, some of them in these functions.
+  for (let n = 0; n < info.held.length; n++) {
+    const { trait } = info.held[n];
+    for (const f of holder(info, trait)) {
+      checkFn(f, info);
+      program.fns.push(f);
+    }
+  }
   program.fns.push(...inits);
 
   // A file with statements at its top is its own program. One without
@@ -4763,9 +5227,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // of `trait`, one that a type is of if all it holds is.
   function because(trait: string, t: Type): string {
     const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
-    if (adt === undefined || t.k !== "adt" || t.name.startsWith("core.")) {
-      return "";
-    }
+    if (
+      adt === undefined || t.k !== "adt" || t.name.startsWith("core.") ||
+      holds(t) !== undefined
+    ) return "";
     if (
       !["core.Equatable", "core.Hashable", "core.Textable"].includes(trait)
     ) return "";
@@ -7019,6 +7484,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return standard(info, mod, e.mod, e.name, e.pos, (n) => isType(info, n));
   }
 
+  // The trait that `e` makes a value of, if it names one and no type.
+  function shapeOf(e: Expr & { k: "ctor" }): string | undefined {
+    if (e.std || e.of !== undefined || !/^[A-Z]/.test(e.name)) {
+      return undefined;
+    }
+    const known = e.mod === undefined &&
+      (sig.tparams.includes(e.name) || BUILTIN_TYPES.includes(e.name) ||
+        e.name === "Self");
+    return known || isType(info, typeMade(e))
+      ? undefined
+      : traitMeant(info, mod, e);
+  }
+
   // What `Self` is here, where a value of it is made.
   function ownType(pos: Pos): Type {
     const none = { k: "name", pos, name: "Self", args: [] } as TypeExpr;
@@ -7993,6 +8471,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (g.k === "adt" && g.name === "core.Promise" && would(g.args[0])) {
       return "; it is still to come: `await` waits for it";
     }
+    const trait = holds(stripped(w));
+    if (trait !== undefined && holds(stripped(g)) !== trait) {
+      return "; it does not implement `" + info.traits.get(trait)!.short + "`";
+    }
+    // An array of what is of the trait is not made over by itself.
+    if (w.k === "array" && g.k === "array") {
+      const each = opened(w.elem);
+      const of = holds(each);
+      if (of !== undefined && traitArgsOf(of, opened(g.elem)) !== undefined) {
+        return "; `.map { " + showType(each) + "($0) }` makes one of it";
+      }
+    }
     const t = stripped(w);
     const whole = isInteger(g) || isBig(g);
     const name = e.k === "var" && /^[a-z]/.test(e.name) ? e.name : "...";
@@ -8099,6 +8589,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const w = opened(want);
     const n = depth(w);
+    if (holds(stripped(w)) && !choiceWritten(e, w)) return holdsOne(e, w);
     if (n === 0 || endsNil(e) || choiceWritten(e, w)) {
       let t = expr(e, want);
       if (isNamed(w, STRING) && isNamed(opened(t), GRAPHEME)) t = asText(e);
@@ -8114,6 +8605,80 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     let got: Type = t;
     for (let i = depth(t); i < n; i++) got = inSome(e);
     return [got, t];
+  }
+
+  // The trait whose values a `t` holds, `Shape`, if it is such a type.
+  function holds(t: Type): string | undefined {
+    return t.k === "adt" ? heldBy(t.name) : undefined;
+  }
+
+  // `toward` where a `Shape` is wanted, `w`, or a `Shape?`: what is of the
+  // trait is put in one. What each branch or arm gives is, by itself; and
+  // nothing else is told that a `Shape` is wanted of it, for it is a value of
+  // its own type that it may as well give.
+  function holdsOne(e: Expr, w: Type): [Type, Type] {
+    const base = stripped(w) as Type & { k: "adt" };
+    const parts = ["if", "match", "block"].includes(e.k) || endsNil(e);
+    const t = opened(expr(e, parts ? w : undefined));
+    if (t.k === "meta" && !t.div) {
+      unify(t, base);
+      return [t, t];
+    }
+    let got = heldIn(e, t, base);
+    if (got === undefined) return [t, t];
+    if (t.k === "meta" || opened(got).k === "unit") return [t, t];
+    for (let i = depth(got); i < depth(w); i++) got = inSome(e);
+    return [got, t];
+  }
+
+  // The type of `e`, a `t`, once it is put in a `Shape`, `base`, or nothing
+  // if it is not of the trait.
+  function heldIn(
+    e: Expr,
+    t: Type,
+    base: Type & { k: "adt" },
+  ): Type | undefined {
+    t = opened(t);
+    if (t.k === "meta" || t.k === "unit") return t;
+    if (stripped(t).k === "adt" && showType(stripped(t)) === showType(base)) {
+      return t;
+    }
+    const trait = heldBy(base.name)!;
+    if (traitArgsOf(trait, t) === undefined) return undefined;
+    putIn(e, trait, t, base);
+    return base;
+  }
+  function putIn(e: Expr, trait: string, t: Type, base: Type) {
+    if (e.k === "block" && e.tail !== undefined) {
+      putIn(e.tail, trait, t, base);
+      e.ty = base;
+      return;
+    }
+    const inner = { ...e } as Expr;
+    typed.push(inner);
+    const { pos } = inner;
+    duties.push({ trait, args: [], ty: t, pos });
+    for (const key of Object.keys(e)) {
+      delete (e as Record<string, unknown>)[key];
+    }
+    const name = trait + "%of";
+    Object.assign(e, {
+      k: "call",
+      pos,
+      callee: { k: "var", pos, name },
+      args: [inner],
+      direct: name,
+      targs: [t],
+      ty: base,
+    });
+    typed.push(e);
+  }
+  // `expr` of what a branch, an arm or a block gives: where a `Shape` is
+  // wanted, that is made of it here.
+  function yielded(e: Expr, hint: Type | undefined, drop = false): Type {
+    return drop || hint === undefined || !holds(stripped(opened(hint)))
+      ? expr(e, hint, drop)
+      : toward(e, hint)[0];
   }
 
   // `b` beside `a`, which has been checked and is of type `ta`: the two
@@ -8180,7 +8745,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (hint !== undefined && choiceWritten(b, opened(hint))) {
       noResult(prior[0], t, hint, first);
     }
-    const tb = opened(expr(b, stripped(t)));
+    const base = stripped(t);
+    let tb = opened(expr(b, holds(base) ? undefined : base));
+    if (holds(base)) {
+      tb = opened(heldIn(b, tb, base as Type & { k: "adt" }) ?? tb);
+    } else if (holds(tb) && depth(t) === 0) {
+      // `[circle, shape]`: those before it are put in one too.
+      const into = tb as Type & { k: "adt" };
+      const all = types.every((_, n) => {
+        const was = opened(prior[n].ty!);
+        return was.k === "meta" && was.div === true ||
+          heldIn(prior[n], was, into) !== undefined;
+      });
+      if (all) return [tb, tb];
+    }
     if (hint !== undefined && isNamed(tb, "core.Result")) {
       noResult(prior[0], t, hint, first);
     }
@@ -9471,7 +10049,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       !isType(
         info,
         standard(info, mod, e.mod, e.name, e.pos, (n) => isType(info, n)),
-      )
+      ) && traitMeant(info, mod, e) === undefined
     ) {
       return undefined;
     }
@@ -9825,11 +10403,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       t.k === "adt" && t.name === "core.Option" ? t.args[0] : undefined;
     // The type of side `i`, of which `h` is wanted.
     const side = (i: number, h: Type | undefined): Type => {
-      if (arms === undefined) return expr(sides[i], h);
+      if (arms === undefined) return yielded(sides[i], h);
       pushScope();
       pattern(arms[i].pat, scrut!, new Set());
       guarded(arms[i]);
-      const t = expr(sides[i], h);
+      const t = yielded(sides[i], h);
       scopes.pop();
       return t;
     };
@@ -10211,7 +10789,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (written !== undefined) {
             const of = resolveType(info, mod, sig.tparams, written);
             if (mod.name === "core") {
-              Object.assign(e, { k: "typename", of });
+              Object.assign(e, { k: "typename", of, kind: true });
               return BYTES;
             }
             // Outside core it is a Text, `textOf(T.name)` of core's.
@@ -10434,11 +11012,24 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "call": {
         if (e.callee.k === "var" && e.callee.name === "%as") {
           // `a as T`: what the `Any` `a` holds, if it is a `T`.
-          const t = opened(expr(e.args[0]));
+          let t = opened(expr(e.args[0]));
+          const trait = holds(t);
+          if (trait !== undefined) {
+            const [on] = e.args;
+            const name = trait + "%any";
+            e.args[0] = {
+              k: "call",
+              pos: on.pos,
+              callee: { k: "var", pos: on.pos, name },
+              args: [on],
+            };
+            t = opened(expr(e.args[0]));
+          }
           if (t.k !== "adt" || t.name !== ANY) {
             fail(
               e.pos,
-              "`as` is asked of an `Any`, and this is " + showType(t),
+              "`as` is asked of an `Any` or of a value of a trait, and this " +
+                "is " + showType(t),
             );
           }
           const written = typeWritten(e.args[1])!;
@@ -10447,8 +11038,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (o.k === "adt" && o.name === ANY) {
             fail(e.args[1].pos, "an `Any` never holds an `Any`");
           }
+          if (holds(o)) {
+            fail(
+              e.args[1].pos,
+              "`as` asks for the type of what is held, and `" + showType(o) +
+                "` is a trait",
+            );
+          }
           Object.assign(e, { args: [e.args[0]], direct: "%as", targs: [of] });
           return { k: "adt", name: "core.Option", args: [of] };
+        }
+        if (e.callee.k === "var" && HOLDING.includes(e.callee.name)) {
+          // What `holder` writes: see there.
+          const { name } = e.callee;
+          const holds = name !== "%unhold" && name !== "%table";
+          const t = holds ? expr(e.args[0]) : opened(hint!);
+          if (name === "%unhold") expr(e.args[0]);
+          e.direct = name;
+          e.targs = name === "%table" ? [{ k: "param", name: "%T" }] : [t];
+          return holds ? HELD_ANY : t;
         }
         if (e.args.some((a) => a.k === "inout" && copied(a.e))) {
           copyArgs(e, drop);
@@ -11203,6 +11811,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // A constructor of the type makes one: `Complex(arg: t, abs: r)`.
         const maker = makerOf(e);
         if (maker !== undefined) return makes(e, maker, hint, drop);
+        const trait = shapeOf(e);
+        if (trait !== undefined) {
+          // `Shape(x)`: `x`, of whatever type of the trait, as a `Shape`.
+          const t = heldType(info, trait, e.pos);
+          if (e.args.length !== 1 || e.labels !== undefined || e.bare) {
+            fail(
+              e.pos,
+              "`" + e.name + "` is a trait: `" + e.name +
+                "(x)` makes a value " +
+                "of it of any `x` that has it",
+            );
+          }
+          expect(e.args[0], t, "argument 1 of `" + e.name + "`");
+          // What is said of it is said of where `Shape` is written.
+          const { pos } = e;
+          replace(e, e.args[0]);
+          e.pos = pos;
+          return t;
+        }
         if (ofNumeric(e)) {
           // And of any number, `N(n)`: the work of `numberOf` in core.tsugi.
           // A float is made of an `F64` too.
@@ -12644,7 +13271,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : ["`if` branch", "`else` branch"],
         );
         if (made !== undefined) return made;
-        const then = expr(e.then, hint);
+        const then = yielded(e.then, hint);
         return beside(
           e.then,
           then,
@@ -12708,7 +13335,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             result = UNIT;
           } else {
             const [t, found] = result === undefined
-              ? [expr(arm.body, hint), undefined]
+              ? [yielded(arm.body, hint), undefined]
               : besides(done, dones, result, arm.body, what, hint);
             done.push(arm.body);
             dones.push(found ?? t);
@@ -12847,7 +13474,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
         }
         here.at = e.stmts.length;
-        let t = e.tail === undefined ? UNIT : expr(e.tail, hint, drop);
+        let t = e.tail === undefined ? UNIT : yielded(e.tail, hint, drop);
         blocks.pop();
         readyAll();
         if (drop && e.tail !== undefined) {

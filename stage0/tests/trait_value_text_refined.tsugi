@@ -1,0 +1,8 @@
+// A trait that refines Textable, of a Text and of a type that has it.
+trait Text2: Textable { get .n:I64 }
+struct F { .f:():I64 }
+extend F:Textable { let .toText():Text { Text('F!') } }
+extend F:Text2 { get .n:I64 { 1 } }
+extend Text:Text2 { get .n:I64 { 2 } }
+let xs:[Text2] = [F({ 1 }), Text('q')]
+say(xs, xs[0], xs[1], xs[1].toText())

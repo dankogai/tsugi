@@ -1,0 +1,17 @@
+// A trait that refines another, and what extensions of them give.
+trait Named { get .name:Bytes }
+trait Shape:Named { let .area():I64 }
+struct Sq { .s:I64 }
+extend Sq:Named { get .name:Bytes { 'sq' } }
+extend Sq:Shape { let .area():I64 { .s * .s } }
+extend Named { let .hello():Bytes { 'hello ' ++ .name } }
+extend Shape { let .twice():I64 { .area() * 2 } }
+let s:Shape = Sq(3)
+say(s.name, ' ', s.hello(), ' ', s.twice())
+let n:Named = Sq(4)
+say(n.hello())
+let k:Named = s
+say(k.hello(), ' ', k as Sq, ' ', k)
+let f<T:Shape>(x:T):I64 { x.twice() }
+let g<T:Named>(x:T):Bytes { x.hello() }
+say(f(s), ' ', g(s), ' ', g(n), ' ', f(Sq(1)))

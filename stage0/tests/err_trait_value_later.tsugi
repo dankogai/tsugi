@@ -1,0 +1,3 @@
+trait Shape { let .same(b:Self):Bool }
+// In a body, as in a declaration.
+let main() { let xs:[Shape] = [] }

@@ -1,0 +1,1 @@
+err_trait_value_generic.tsugi:2:15: error: `Shape` cannot be a type: its `f` has type parameters of its own

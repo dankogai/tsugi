@@ -1,0 +1,1 @@
+err_trait_value_constructor.tsugi:2:15: error: `Shape` cannot be a type: its `::(x:)` is asked of a type, and not of a value

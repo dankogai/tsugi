@@ -1,0 +1,1 @@
+err_trait_value_array.tsugi:4:18: error: `xs` is declared [Shape] but initialized with [Int64]; `.map { Shape($0) }` makes one of it

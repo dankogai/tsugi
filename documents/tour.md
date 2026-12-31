@@ -1267,6 +1267,33 @@ let main() {
 0: a square of 9.0
 ```
 
+A trait can be a type as well. A `[Shape]` holds values of different types, all
+of which have the trait:
+
+```typescript
+trait Shape { let .area():F64 }
+
+struct Circle { .r:F64 }
+struct Square { .side:F64 }
+extend Circle:Shape { let .area():F64 { 3.0 * .r * .r } }
+extend Square:Shape { let .area():F64 { .side * .side } }
+
+let main() {
+  let shapes:[Shape] = [Circle(1.0), Square(3.0)]
+  say("0: ", shapes.map { $0.area() })
+  if let c = shapes[0] as Circle { say("1: ", c.r) }
+}
+```
+
+```text
+0: [3.0, 9.0]
+1: 1.0
+```
+
+Not every trait can be one: see
+[trait.md](trait.md#a-trait-as-a-type). Where the kinds are known, a union tells
+more.
+
 ### The standard traits
 
 Three familiar things are written in terms of three traits that come with

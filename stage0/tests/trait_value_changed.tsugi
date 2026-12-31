@@ -1,0 +1,56 @@
+// A closure changes the variable whose function is running.
+trait Stack {
+  var .put(x:I64)
+  get .size:I64
+  var .each(f:(I64):())
+  let .walk(f:(I64):())
+  get .all:[I64]
+  let .me():Self
+}
+struct S { .xs:[I64] }
+extend S:Stack {
+  var .put(x:I64) { .xs.push(x) }
+  get .size:I64 { .xs.count }
+  var .each(f:(I64):()) { for i in 0 ..< .xs.count { .xs[i] += 1; f(.xs[i]) } }
+  let .walk(f:(I64):()) { for x in .xs { f(x) } }
+  get .all:[I64] { .xs }
+  let .me():S { self }
+}
+var s:Stack = S([1, 2, 3])
+let a = s
+s.put(4)
+let b = s
+s.put(5); s.put(6)
+say(a, b, s)
+let c = s.all
+s.put(7)
+say(c, s.all)
+s.walk { (x) in s.put(x * 10) }
+say(s)
+s.each { (x) in s.put(x); say(s.size) }
+say(s, a, b)
+let m = s.me()
+s.put(0)
+say(m, s)
+var inner = S([1])
+var t:Stack = inner
+t.put(2); inner.put(3)
+say(t, inner)
+let u = t as S
+t.put(9)
+say(u, t)
+let w = Any(t)
+t.put(10)
+say(w, t)
+var ts = [t, t]
+ts[0].put(11); ts[1].put(12); ts[0].put(13)
+say(ts, t)
+var us = ts
+us[0].put(14); us[0].put(15); ts[0].put(16)
+say(us, ts)
+let f(var x:Stack) { x.put(100); let y = x; x.put(101); say(y, x) }
+f(var t)
+say(t)
+let k = { t.put(5) }
+k(); let z = t; k()
+say(z, t)

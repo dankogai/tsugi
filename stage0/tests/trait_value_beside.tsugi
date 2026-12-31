@@ -1,0 +1,18 @@
+// Beside a `Shape`, a value of the trait is one: in an array, a map, an
+// `if` and a `match`.
+trait Shape { let .area():I64 }
+struct Sq { .s:I64 }
+extend Sq:Shape { let .area():I64 { .s * .s } }
+let one<T>(x:T):T { x }
+let s:Shape = one(Sq(2))
+let xs = [Shape(Sq(1)), Sq(2)]
+let ys = [Sq(1), Shape(Sq(2))]
+let zs = [nil, Shape(Sq(2)), Sq(3)]
+let ms = ['a': Shape(Sq(1)), 'b': Sq(2)]
+say(s, xs, ys, zs, ms)
+let t = true ? Shape(Sq(4)) : Sq(5)
+let u = match 3 { 1 => Sq(1), 2 => Shape(Sq(2)), _ => Sq(9) }
+say(t.area() + u.area())
+say(zs[1] ?? Sq(1), zs[0] ?? Sq(1))
+let w:Any = Any(s)
+say(w as Sq, w)

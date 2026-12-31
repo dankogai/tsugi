@@ -218,7 +218,7 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       head(e, depth, label, 'bool', ' ' ++ value.toText().bytes),
     .floatExpr(bits, _) => head(e, depth, label, 'float', ' ' ++ bits),
     .strExpr(value) => head(e, depth, label, 'str', ' ' ++ hex(value)),
-    .typeNameExpr(of) => {
+    .typeNameExpr(of, _) => {
       head(e, depth, label, 'typename', ' ' ++ ast.showType(of))
     }
     .varExpr(name, local, function, targs, glob) => {
@@ -519,6 +519,11 @@ let generic(
   '<' ++ shown.joined(separator: ',') ++ '>'
 }
 
+// Whether a type or a function is one of those that a trait has as a type.
+let ofHeld(name:Bytes):Bool {
+  /%(held(::.*)?|table|of|any|twice)$/.test(name)
+}
+
 let sig(f:check.FnSig):Bytes {
   let method = if let m = f.method {
     ' method=' ++ m.forTrait ++ '::' ++ m.short
@@ -533,8 +538,13 @@ let sig(f:check.FnSig):Bytes {
 
 // What the checker learned of a program's declarations, in the order it
 // learned it.
+//
+// Of a trait that is used as a type only that is said: the rest is made of what
+// the trait asks for.
 export let info(info:check.Info) {
+  for (forTrait, _) in info.held^.all { writeLine('held ' ++ forTrait) }
   for a in info.adts.values() {
+    if ofHeld(a.name) { continue }
     let kind = if a.isStruct { ' struct' } else { ' union' }
     let params = a.params.joined(separator: ',')
     writeLine('adt ' ++ a.name ++ ' <' ++ params ++ '>' ++ kind)
@@ -556,6 +566,7 @@ export let info(info:check.Info) {
   }
   for name in info.ctors.keys() { writeLine('ctor ' ++ name) }
   for name in info.fns.keys() {
+    if ofHeld(name) { continue }
     writeLine('sig ' ++ name ++ ' ' ++ sig(ast.sure(info.fns[name])))
   }
   for name in info.globals.keys() {
@@ -589,6 +600,7 @@ export let info(info:check.Info) {
   }
   for key in info.impls.keys() {
     let i = ast.sure(info.impls[key])
+    if ofHeld(i.head) { continue }
     var methods:[Bytes] = []
     for short in i.methods.keys() {
       methods.push(short ++ '=' ++ ast.sure(i.methods[short]))

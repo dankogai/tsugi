@@ -1,0 +1,2 @@
+trait Shape { let ::(x:I64):Self }
+struct S { .s:Shape }

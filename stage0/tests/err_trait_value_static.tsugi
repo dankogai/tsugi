@@ -1,0 +1,2 @@
+trait Shape { let ::unit():Self }
+let f(s:Shape) {}

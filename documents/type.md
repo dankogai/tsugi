@@ -44,7 +44,7 @@ a program declares, and how types are written.
 | `union`     | a type that is one of its choices               | [union.md](union.md)   |
 | `enum`      | a union whose choices are only names            | below                  |
 | `typealias` | another name for a type that exists             | below                  |
-| `trait`     | not a type: what types may promise to have      | [trait.md](trait.md)   |
+| `trait`     | what types may promise to have; [a type too](trait.md#a-trait-as-a-type) | [trait.md](trait.md)   |
 | `let`       | not a type: a value, and a function is one      | [Function.md](Function.md) |
 
 ```typescript

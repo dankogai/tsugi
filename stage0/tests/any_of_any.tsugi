@@ -1,0 +1,9 @@
+// `Any(x)` of an `Any` is that one, where the type of `x` is a parameter too.
+let f<T>(x:T):Any { Any(x) }
+let a = f(Any(1))
+say(a, ' ', a.typeName, ' ', a as I64, ' ', f(a) as I64)
+var x = [Any([1, 2]), Any('c')]
+let ys = x.map(f)
+if var l = ys[0] as [I64] { l.push(3); say(l, ys, x) }
+let ts:[Textable] = [Any(1), Any('c'), 2]
+say(ts, ts.map { $0.typeName }, ts[1] as Bytes)

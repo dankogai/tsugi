@@ -1,0 +1,16 @@
+// `return`, a Result, a closure and a variadic parameter.
+trait Shape { let .area():I64 }
+struct Sq { .s:I64 }
+extend Sq:Shape { let .area():I64 { .s * .s } }
+let make(big:Bool):Shape { if big { return Sq(100) }; Sq(1) }
+let maybe(n:I64):Shape? { if n > 0 { Sq(n) } else { nil } }
+let both(n:I64):Result<Shape, Bytes> { n > 0 ? .ok(Sq(n)) : .err('no') }
+say(make(true).area(), ' ', make(false), ' ', maybe(0), ' ', maybe(3))
+say(both(2), both(0))
+let fs:[():Shape] = [{ Sq(5) }, { make(true) }]
+for f in fs { say(f().area()) }
+let h = { (s:Shape):I64 in s.area() }
+say(h(Sq(6)), ' ', h(make(false)))
+let sum(shapes:Shape...):I64 { shapes.reduce(0) { $0 + $1.area() } }
+say(sum(Sq(1), Sq(2), make(true)))
+say(sum(...[Sq(1), Sq(2)]))

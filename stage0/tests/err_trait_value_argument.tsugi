@@ -1,0 +1,4 @@
+trait Shape { let .area():F64 }
+struct P { .x:I64 }
+let f(s:Shape) {}
+f(P(1))

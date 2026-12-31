@@ -617,6 +617,14 @@ let adtName(t:ast.Type):Bytes {
   }
 }
 
+// The trait whose values a `given` holds, if it is such a type.
+let traitIn(given:ast.Type):Bytes? {
+  match ast.opened(given) {
+    .adtTy(name, _, _) => ast.heldBy(name),
+    _ => nil,
+  }
+}
+
 let adtArgs(t:ast.Type):[ast.Type] {
   match t {
     .adtTy(_, args, _) => args,
@@ -1355,6 +1363,29 @@ extend Emitter {
     '(call ' ++ name ++ ')'
   }
 
+  // The name of `t`. What core asks to know how a collection writes it, a
+  // `kind`, is "Any" of a trait's value, which is written as one.
+  let .nameAsked(t:ast.Type, kind:Bool):Bytes {
+    if kind && traitIn(t) != nil { return 'Any' }
+    ast.showType(t)
+  }
+
+  // What the function `make` gives, a `heap`, which is made once and kept.
+  var .tableOnce(make:Bytes, heap:Bytes):Bytes {
+    let name = '$%once.' ++ make.sliced(1, make.count)
+    if !.helpers.has(name) {
+      .constants.push('  (global ' ++ name ++ ' (mut (ref null ' ++ heap ++
+        ')) (ref.null ' ++ heap ++ '))')
+      .helpers[name] = '  ' ++ [
+        '(func ' ++ name ++ ' (result (ref ' ++ heap ++ '))',
+        '(if (ref.is_null (global.get ' ++ name ++ '))',
+        '  (then (global.set ' ++ name ++ ' (call ' ++ make ++ '))))',
+        '(ref.as_non_null (global.get ' ++ name ++ ')))',
+      ].joined(separator: '\n    ')
+    }
+    '(call ' ++ name ++ ')'
+  }
+
   // Bytes written out, which are made once and kept too. They are flagged
   // as held twice, so that what changes them changes a copy.
   var .bytesOnce(value:Bytes):Bytes {
@@ -1642,10 +1673,24 @@ extend Emitter {
         '.nil (i32.const 0)))))')
     } else {
       var fields = ''
-      let all = .recordFields(t)
-      for i in 0 ..< all.count {
-        fields ++= ' ' ++ .shared(all[i].ty, '(struct.get ' ++ h ++ ' ' ++
-          i.toText().bytes ++ ' ' ++ a ++ ')')
+      let read = { (i:I64) in
+        '(struct.get ' ++ h ++ ' ' ++ i.toText().bytes ++ ' ' ++ a ++ ')'
+      }
+      if let forTrait = traitIn(t) {
+        // What a trait's value holds, the table knows how to say is held
+        // twice.
+        let twice = .fnRef(forTrait ++ '%twice', [], ast.Pos {
+          line: 1,
+          col: 1,
+          file: ast.mainFile,
+        })
+        fields = ' ' ++ read(0) ++ ' (call ' ++ twice ++ ' ' ++ read(0) ++
+          ' ' ++ read(1) ++ ')'
+      } else {
+        let all = .recordFields(t)
+        for i in 0 ..< all.count {
+          fields ++= ' ' ++ .shared(all[i].ty, read(i))
+        }
       }
       lines.push(head)
       lines.push('(struct.new ' ++ h ++ fields ++ ' (i32.const 0)))')
@@ -3417,11 +3462,11 @@ extend Code {
 
   // `code`, a `given`, as an `Any` keeps it: a reference as the host's, and
   // a number or anything else in a box first. What it holds is held twice
-  // from then on.
-  var .hold(given:ast.Type, code:Bytes):Bytes {
+  // from then on, unless it is only `lent`.
+  var .hold(given:ast.Type, code:Bytes, lent:Bool = false):Bytes {
     let t = ast.opened(given)
     let ref = if isRef(t) && !.em^.isHost(t) {
-      .shared(t, code)
+      if lent { code } else { .shared(t, code) }
     } else {
       '(struct.new ' ++ .em^.boxType(t) ++ ' ' ++ code ++ ')'
     }
@@ -3429,12 +3474,12 @@ extend Code {
   }
 
   // What `hold` made of a `given`, as that again.
-  var .unhold(given:ast.Type, code:Bytes):Bytes {
+  var .unhold(given:ast.Type, code:Bytes, lent:Bool = false):Bytes {
     let t = ast.opened(given)
     let any = '(any.convert_extern ' ++ code ++ ')'
     if isRef(t) && !.em^.isHost(t) {
-      return .shared(t, '(ref.cast (ref ' ++ .em^.heapType(t) ++ ') ' ++ any ++
-        ')')
+      let its = '(ref.cast (ref ' ++ .em^.heapType(t) ++ ') ' ++ any ++ ')'
+      return if lent { its } else { .shared(t, its) }
     }
     let box = .em^.boxType(t)
     '(struct.get ' ++ box ++ ' 0 (ref.cast (ref ' ++ box ++ ') ' ++ any ++ '))'
@@ -3466,8 +3511,8 @@ extend Code {
         '(f64.reinterpret_i64 (i64.const ' ++ bits ++ '))'
       }
       .strExpr(value) => .em^.bytesOnce(value),
-      .typeNameExpr(of) => {
-        .em^.bytesOnce(ast.showType(ast.subst(of, .w.env)))
+      .typeNameExpr(of, kind) => {
+        .em^.bytesOnce(.em^.nameAsked(ast.subst(of, .w.env), kind))
       }
       .staticExpr => bug('the checker replaces `Type::name`'),
       .forExpr => bug('the checker replaces `for`'),
@@ -4026,9 +4071,48 @@ extend Code {
     if d == '%trap' {
       return '(unreachable (call $%rt.trapWith' ++ given ++ .at(e.pos) ++ '))'
     }
+    if d == '%hold' || d == '%put' {
+      let t = ast.subst(targs[0], .w.env)
+      return .hold(t, given.sliced(1, given.count), d == '%put')
+    }
+    if d == '%own' {
+      // One that nothing else holds, to be changed.
+      let t = ast.opened(ast.subst(targs[0], .w.env))
+      let x = given.sliced(1, given.count)
+      let own = if .em^.cow(t) {
+        '(call ' ++ .em^.cowHelper(t, 'unique') ++ ' ' ++ x ++ ')'
+      } else {
+        x
+      }
+      return .hold(t, own, true)
+    }
+    if d == '%unhold' {
+      let t = ast.subst(targs[0], .w.env)
+      return .unhold(t, given.sliced(1, given.count), true)
+    }
+    if d == '%table' {
+      // The table of a type for a trait, by the name of the table's type.
+      let t = ast.subst(targs[0], .w.env)
+      let make = .em^.fnRef(adtName(ast.opened(ty)), [t], e.pos)
+      return .em^.tableOnce(make, .em^.heapType(ty))
+    }
+    if d.endsWith('%of') {
+      // What is a `Shape` already is that.
+      let t = ast.opened(ast.subst(targs[0], .w.env))
+      if traitIn(t) == .some(d.sliced(0, d.count - 3)) {
+        return given.sliced(1, given.count)
+      }
+    }
     if d == '%any' {
       // `Any(x)`: `x` with its type, and a way to write it if it can be.
+      // Of a trait's value, `x` is what that holds.
       let t = ast.subst(targs[0], .w.env)
+      // And of an `Any`, it is that.
+      if check.isAnyType(t) { return given.sliced(1, given.count) }
+      if let forTrait = traitIn(t) {
+        return '(call ' ++ .em^.fnRef(forTrait ++ '%any', [], e.pos) ++ given ++
+          ')'
+      }
       let key = .em^.bytesOnce(ast.typeKey(ast.folded(t))) ++ ' ' ++
         .em^.bytesOnce(ast.showType(t))
       var asking:[Bytes] = []

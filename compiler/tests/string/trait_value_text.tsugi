@@ -1,0 +1,22 @@
+// A Text among values of a trait, and what a World hands back of one.
+let xs:[Textable] = ["a", 1, 'b', Any("c"), ["d"]]
+say(xs)
+for x in xs { say(`${x}, a ${x.typeName}`) }
+if let s = xs[0] as Text { say(s.uppercased()) }
+
+var w = World()
+let made = w.eval("""
+trait Shape { let .area():I64 }
+struct Sq { .s:I64 }
+extend Sq:Shape { let .area():I64 { .s * .s } }
+let xs:[Shape] = [Sq(1), Sq(2)]
+xs
+""")
+match made {
+  .ok(.array(vs)) => say(vs.count, " ", vs[1]),
+  .ok(v) => say(v),
+  .err(e) => say(e),
+}
+say(w.eval("[\"a\": xs[0]]"), " ", w.eval("xs[1].area()"))
+let ts:Textable = w.eval("xs[1]").value!
+say(ts)

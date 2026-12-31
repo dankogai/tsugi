@@ -1,0 +1,1 @@
+err_trait_value_branch.tsugi:3:34: error: `else` branch must be Shape, found Text; it does not implement `Shape`

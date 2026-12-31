@@ -397,6 +397,14 @@ let main() {
 1: 2
 ```
 
+## A union or a trait
+
+A union lists its kinds in one place, and a `match` is held to all of them. A
+[trait as a type](trait.md#a-trait-as-a-type), `[Shape]`, lists none: any type
+that has the trait can be in the array, one of another file too, and what can be
+done with a value is what the trait asks for. Take the union where you know the
+kinds, and the trait where others are to add theirs.
+
 ## Functions and traits
 
 A union is extended like any type. It is `Equatable`, `Hashable` and

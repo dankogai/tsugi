@@ -1,0 +1,9 @@
+// Another name of the trait is another name of the type.
+trait Shape { let .area():I64 }
+typealias Form = Shape
+struct Sq { .s:I64 }
+extend Sq:Shape { let .area():I64 { .s * .s } }
+let xs:[Form] = [Sq(1), Form(Sq(2))]
+typealias Forms = [Shape]
+let ys:Forms = xs ++ [Sq(9)]
+say(xs, ys, Form.name, Shape.name, Forms.name)

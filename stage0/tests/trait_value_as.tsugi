@@ -1,0 +1,30 @@
+// `as` asks for the type of what is held.
+trait Shape { let .area():I64 }
+struct Sq { .s:I64 }
+struct Ci { .r:I64 }
+extend Sq:Shape { let .area():I64 { .s * .s } }
+extend Ci:Shape { let .area():I64 { 3 * .r * .r } }
+let xs:[Shape] = [Ci(3), Sq(2), Ci(1)]
+let ys = xs.sorted { $0.area() < $1.area() }
+say(ys, ys.map { $0.typeName })
+for x in xs {
+  if let c = x as Ci {
+    say('ci ', c.r)
+  } else if let s = x as Sq {
+    say('sq ', s.s)
+  }
+}
+say(xs.filter { ($0 as Sq) != nil })
+let (a, b):(Shape, Shape) = (Sq(1), Ci(2))
+say(a, b)
+var v:Shape = Sq(1)
+v = Ci(4)
+v = if v.area() > 10 { Sq(7) } else { Ci(8) }
+say(v)
+var zs:[Shape] = []
+zs.push(Sq(1)); zs.push(v); zs ++= [Ci(1)]
+zs[0] = Ci(9)
+say(zs)
+var d:[Bytes:Shape] = [:]
+d['a'] = Sq(3)
+say(d['a']?.area(), d)

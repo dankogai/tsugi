@@ -1,0 +1,14 @@
+// A group of shapes is a shape; and `Shape`s as defaults.
+trait Shape { let .area():I64 }
+struct Sq { .s:I64 }
+extend Sq:Shape { let .area():I64 { .s * .s } }
+let f(a:Shape, b:Shape = Sq(3)):I64 { a.area() + b.area() }
+say(f(Sq(1)), ' ', f(Sq(1), Sq(1)), ' ', f(b: Sq(2), Sq(2)))
+struct D { .s:Shape = Sq(4), .n:I64 = 0 }
+say(D(), D(s: Sq(1)), D(Sq(2), 3))
+recursive struct Group { .parts:[Shape] }
+extend Group:Shape { let .area():I64 { .parts.reduce(0) { $0 + $1.area() } } }
+let g = Group([Sq(1), Group([Sq(2), Sq(3)])])
+say(g.area(), ' ', g)
+let h = { (s:Shape = Sq(1)):I64 in s.area() }
+say(h(), h(Sq(2)))

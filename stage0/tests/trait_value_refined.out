@@ -1,0 +1,4 @@
+sq hello sq 18
+hello sq
+hello sq some(Sq(s: 3)) Sq(s: 3)
+18 hello sq hello sq 2

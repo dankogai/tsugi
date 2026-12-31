@@ -1,0 +1,9 @@
+[Ci(r: 1), Sq(s: 2), Ci(r: 3)]["Ci", "Sq", "Ci"]
+ci 3
+sq 2
+ci 1
+[Sq(s: 2)]
+Sq(s: 1)Ci(r: 2)
+Sq(s: 7)
+[Ci(r: 9), Sq(s: 7), Ci(r: 1)]
+some(9)['a': Sq(s: 3)]

@@ -1,0 +1,1 @@
+err_trait_value_operator.tsugi:2:9: error: `Equatable` cannot be a type: its `equals` takes another `Self`, which may be of another type

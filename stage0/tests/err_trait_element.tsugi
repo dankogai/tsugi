@@ -1,2 +1,2 @@
-trait Shape { let .area():F64 }
-let main() { let xs:[Shape] = [] }
+trait Shape<E> { let .area():E }
+let main() { let xs:[Shape<F64>] = [] }

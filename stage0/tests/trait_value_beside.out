@@ -1,0 +1,4 @@
+Sq(s: 2)[Sq(s: 1), Sq(s: 2)][Sq(s: 1), Sq(s: 2)][nil, some(Sq(s: 2)), some(Sq(s: 3))]['a': Sq(s: 1), 'b': Sq(s: 2)]
+97
+Sq(s: 2)Sq(s: 1)
+some(Sq(s: 2))Sq(s: 2)

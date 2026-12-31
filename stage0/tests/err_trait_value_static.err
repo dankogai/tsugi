@@ -1,0 +1,1 @@
+err_trait_value_static.tsugi:2:9: error: `Shape` cannot be a type: its `::unit` is asked of a type, and not of a value

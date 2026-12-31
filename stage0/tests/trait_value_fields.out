@@ -1,0 +1,6 @@
+Pair(a: Sq(s: 2), b: some(Sq(s: 3))) 4 some(9)
+Pair(a: Sq(s: 2), b: nil)
+1
+13
+-1
+[one(Sq(s: 1)), many([Sq(s: 2), Sq(s: 3)]), none]

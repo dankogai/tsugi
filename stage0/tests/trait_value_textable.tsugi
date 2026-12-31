@@ -1,0 +1,13 @@
+// A value of a trait is written as what it holds, `[Textable]` too.
+let xs:[Textable] = [1, Text('a'), 'b', 2.5, true, [Text('x')]]
+say(xs)
+for x in xs { say(x, ' ', x.typeName) }
+say(xs[1].toText().count, Textable.name, [Textable].name)
+say(xs[0] as I64, xs[1] as I64)
+let ys = xs.map { Any($0) }
+say(ys, [ys[1]], Any(xs))
+let f = { (x:Textable):Text in x.toText() }
+say(f(1), f(Text('z')))
+say([Text('k'): xs[1]])
+let o:Textable = [1, nil]
+say(o, o.typeName)

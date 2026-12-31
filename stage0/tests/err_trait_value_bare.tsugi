@@ -1,0 +1,2 @@
+trait Shape { let .area():F64 }
+let s = Shape

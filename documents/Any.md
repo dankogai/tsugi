@@ -45,7 +45,8 @@ let main() {
   `Any(a)` of an `Any` is `a` itself; an `Any` never holds another.
 - `a as T` asks for that type and no other: an `Any` that holds an `Int32`
   gives `nil` for `as I64`. It converts nothing; `I64(x)` does that.
-  `a as Any` is an error, and so is `as` of anything but an `Any`.
+  `a as Any` is an error, and so is `as` of anything but an `Any` or a
+  [value of a trait](trait.md#a-trait-as-a-type).
 - `as` binds less tightly than a range and more than `??`:
   `a as I64 ?? 0` is `(a as I64) ?? 0`. A `?` written against the type is
   the type's, `a as I64?`, and one with space around it is not.
@@ -103,11 +104,12 @@ the words "hello"
 yes
 ```
 
-### Values that do the same thing: a trait or a closure
+### Values that do the same thing: a trait
 
 Values of different types that are used the same way share a
-[trait](trait.md), and a generic function takes any of them. Where only
-what they do matters, keep that: a closure of each.
+[trait](trait.md), and a generic function takes any of them. To keep them
+together, use the trait [as a type](trait.md#a-trait-as-a-type): a `[Shape]`
+holds them all, and the checker knows what each can do.
 
 ```typescript
 struct Circle { .r:F64 }
@@ -122,8 +124,8 @@ let report<S:Shape>(name:Text, s:S):Text { `${name}: ${s.area()}` }
 let main() {
   say("0: ", report("circle", Circle(r: 1.0)))
   say("1: ", report("square", Square(side: 2.0)))
-  let areas:[():F64] = [{ Circle(r: 2.0).area() }, { Square(side: 3.0).area() }]
-  say("2: ", areas.map { $0() })
+  let shapes:[Shape] = [Circle(r: 2.0), Square(side: 3.0)]
+  say("2: ", shapes.map { $0.area() })
 }
 ```
 

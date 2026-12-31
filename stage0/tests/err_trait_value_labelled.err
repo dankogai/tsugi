@@ -1,0 +1,1 @@
+err_trait_value_labelled.tsugi:2:9: error: `Shape` is a trait: `Shape(x)` makes a value of it of any `x` that has it

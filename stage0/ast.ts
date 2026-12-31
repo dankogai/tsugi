@@ -363,6 +363,14 @@ export function typeKey(t: Type): string {
   return showType(t);
 }
 
+// A trait used as a type, `[Shape]`, is a type of its own, whose name is the
+// trait's and this.
+export const HELD = "%held";
+// The trait whose values the type of this name holds, if it is such a one.
+export function heldBy(name: string): string | undefined {
+  return name.endsWith(HELD) ? name.slice(0, -HELD.length) : undefined;
+}
+
 // Replaces type parameters by their bindings in `env`.
 export function subst(t: Type, env: Map<string, Type>): Type {
   t = prune(t);
@@ -459,7 +467,8 @@ export function showType(t: Type): string {
       return "()";
     case "adt": {
       // The standard types are known by their bare names.
-      const name = t.name.startsWith("core.") ? t.name.slice(5) : t.name;
+      const named = heldBy(t.name) ?? t.name;
+      const name = named.startsWith("core.") ? named.slice(5) : named;
       // Options, maps and sets are shown the short way, as arrays are.
       if (t.name === "core.Option") {
         const inner = showType(t.args[0]);
@@ -641,7 +650,8 @@ export type Expr =
     | { k: "inout"; e: Expr; local?: string }
     // `Type.name`, made by the checker: the name of the type `of`, which
     // inside a generic function may be one of its type parameters.
-    | { k: "typename"; of: Type }
+    // `kind`: core asks what it is, and is told "Any" of a trait's value.
+    | { k: "typename"; of: Type; kind?: boolean }
     // A variable is either a local or, when `fn` is set by the checker, a
     // top-level function used as a value at type arguments `targs`.
     // When `global` is set instead, it is a top-level `let` or `var`, by its

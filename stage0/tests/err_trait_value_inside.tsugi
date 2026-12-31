@@ -1,0 +1,2 @@
+trait Shape { let .f():Self? }
+struct S { .s:Shape }

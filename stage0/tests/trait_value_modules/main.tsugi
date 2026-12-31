@@ -1,0 +1,10 @@
+// A trait of another module is a type by its name there, and by its own.
+use shapes from './shapes.tsugi'
+use { Shape, Sq } from './shapes.tsugi'
+
+struct Me { .n:I64 }
+extend Me:Shape { let .area():I64 { .n } }
+let xs:[shapes.Shape] = shapes.all() ++ [Me(7)]
+let ys:[Shape] = xs ++ [Sq(3)]
+say(ys, ys.map { $0.area() }, ' ', shapes.secret())
+say(shapes.Shape(Me(1)), ' ', Shape(Me(2)), ' ', Shape.name)

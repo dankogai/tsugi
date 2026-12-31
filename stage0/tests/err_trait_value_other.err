@@ -1,0 +1,1 @@
+err_trait_value_other.tsugi:2:9: error: `Shape` cannot be a type: its `same` takes another `Self`, which may be of another type

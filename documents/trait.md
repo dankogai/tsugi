@@ -2,7 +2,8 @@
 
 A `trait` names what a type may promise to have: functions and
 properties, without bodies. `extend Type:Trait` keeps the promise, and a
-generic function can then ask for it.
+generic function can then ask for it. It can be a type as well, `[Shape]`, of
+[values of any types that have it](#a-trait-as-a-type).
 
 ```typescript
 trait Described {
@@ -1174,6 +1175,140 @@ let main() {
 - These types are still given no subscript of their own: where a trait
   asks for one, their extension for it is empty.
 
+## A trait as a type
+
+A `[Circle]` holds circles and nothing else. A `[Shape]`, of a trait `Shape`,
+holds a value of any type that has the trait beside one of any other:
+
+```typescript
+trait Shape {
+  let .area():F64
+  var .grow(by:F64)
+}
+extend Shape { let .twice():F64 { .area() * 2.0 } }
+
+struct Circle { .r:F64 }
+extend Circle:Shape {
+  let .area():F64 { 3.0 * .r * .r }
+  var .grow(by:F64) { .r *= by }
+}
+
+struct Square { .side:F64 }
+extend Square:Shape {
+  let .area():F64 { .side * .side }
+  var .grow(by:F64) { .side *= by }
+}
+
+var shapes:[Shape] = [Circle(1.0), Square(3.0)]
+say("0: ", shapes.map { $0.area() }, " ", shapes[1].twice())
+
+let before = shapes
+shapes[0].grow(2.0)
+shapes.push(Square(1.0))
+say("1: ", shapes)
+say("2: ", before)
+
+for s in shapes {
+  if let c = s as Circle { say("3: a circle of ", c.r) }
+}
+```
+
+```text
+0: [3.0, 9.0] 18.0
+1: [Circle(r: 2.0), Square(side: 3.0), Square(side: 1.0)]
+2: [Circle(r: 1.0), Square(side: 3.0)]
+3: a circle of 2.0
+```
+
+- `Shape` is a type like any other: of a variable, a parameter, a result, a
+  field, an element, a choice of a union, and with a `?`.
+- It has what the trait asks for and what the traits that this one refines ask
+  for: functions, those declared `var`, properties and subscripts. It has what
+  extensions of them give, too. Each does what it does for the value held.
+- What a function gives as a `Self` is a `Shape` here.
+- It is of the trait itself. So a generic function takes a `Shape`, as
+  `report<S:Shape>(s:S)` does, and a struct that holds a `[Shape]` can be a
+  `Shape`.
+- It is a value: a copy keeps what it has when the other is changed.
+- `s as Circle` is a `Circle?`, `s.typeName` is the name of the type held, and
+  `say(s)` writes what is held, as those of an [`Any`](Any.md) do. `Any(s)`
+  holds the `Circle` itself.
+
+### How one is made
+
+Where a `Shape` is wanted, a value of the trait becomes one, as a `T` becomes a
+`T?`. Where nothing says that one is wanted, `Shape(x)` makes it:
+
+```typescript
+trait Shape { let .area():F64 }
+struct Circle { .r:F64 }
+struct Square { .side:F64 }
+extend Circle:Shape { let .area():F64 { 3.0 * .r * .r } }
+extend Square:Shape { let .area():F64 { .side * .side } }
+
+let made(round:Bool, size:F64):Shape {
+  if round { Circle(size) } else { Square(size) }
+}
+let largest(shapes:Shape...):Shape? { shapes.max { $0.area() < $1.area() } }
+
+say("0: ", made(true, 1.0), " ", made(false, 1.0))
+say("1: ", largest(Circle(1.0), Square(2.0), made(true, 0.5)))
+
+let some = [Shape(Circle(1.0)), Square(2.0)]
+let circles = [Circle(1.0), Circle(2.0)]
+let all = some ++ circles.map { Shape($0) }
+say("2: ", all.count, " of ", all.reduce(0.0) { $0 + $1.area() })
+```
+
+```text
+0: Circle(r: 1.0) Square(side: 1.0)
+1: some(Square(side: 2.0))
+2: 4 of 22.0
+```
+
+- An array of two types is an error where nothing says `[Shape]`: no trait is
+  guessed. One element that is a `Shape` says it for them all.
+- An array that is there already isn't made over by itself, as an `[I64]` is no
+  `[I64?]`: `circles.map { Shape($0) }`.
+
+### Which traits can be one
+
+One whose functions can be called with no more known than that there is a value.
+Used as a type, any other is an error that names the function:
+
+| The trait asks for                     | Why its value can't be asked            |
+| -------------------------------------- | --------------------------------------- |
+| `let ::unit():Self`, `get ::max:Self`, a constructor | it is asked of a type, and there is none to ask |
+| `let .same(b:Self):Bool`               | the other value may be of another type  |
+| `let .pair():[Self]`, `Self?`          | a `Self` within another type; a `Self` alone is fine |
+| `let .with<U>(u:U):U`                  | there would have to be one for every `U` |
+
+Such a trait bounds type parameters as ever. Of the standard ones `Textable` can
+be a type, `[Textable]`; `Equatable`, `Comparable`, `Hashable` and the number
+traits can't. So two `Shape`s aren't compared by `==`, nor is one a key of a
+map: compare what they give, or what `as` finds.
+
+A trait with parameters is no type yet: `Sequence<I64>` is still only a bound,
+and so is `Shape & Named`.
+
+### When to use something else
+
+- Where the kinds are known, a [union](union.md) says so, and `match` is held to
+  all of them. It is faster as well.
+- Where every value is of one type at a time, a generic function,
+  `total<S:Shape>(shapes:[S])`, costs nothing: each call is that of the type.
+
+A call by way of a `Shape` is looked up while the program runs, and what is held
+is kept apart. Of ten million calls of a short `area()`, under wasmtime on a
+Mac, each took
+
+| Of                                | A call |
+| --------------------------------- | ------ |
+| an array of one type              | 4 ns   |
+| an array of a union, by a `match` | 6 ns   |
+| an array of closures              | 13 ns  |
+| a `[Shape]`                       | 16 ns  |
+
 ## The standard traits
 
 Four traits are known to every program, and stand behind operators,
@@ -1602,8 +1737,9 @@ library is `Textable`. What each type is of them is this table:
 
 - A trait's parameters cannot have bounds where it is declared; an
   [extension of it](#extensions-with-bounds) can.
-- A trait is not a type: there is no value "of some `Described`", only
-  generic functions over types that implement it.
+- A trait with parameters is not a type, nor are two joined with `&`; one with
+  none [can be](#a-trait-as-a-type), if what it asks for can be asked of a
+  value.
 - A type has one function of each name, so it implements two traits
   that ask for the same one only if they ask for it the same way.
 - A trait is implemented for a type at most once in a program.

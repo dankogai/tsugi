@@ -39,6 +39,8 @@ import {
   type FnDecl,
   folded,
   givenOut,
+  HELD,
+  heldBy,
   INT,
   intRange,
   isBytes,
@@ -768,6 +770,36 @@ function emitOnce(
     return "(call " + name + ")";
   }
 
+  // The name of `t`. What core asks to know how a collection writes it, a
+  // `kind`, is "Any" of a trait's value, which is written as one.
+  function nameAsked(t: Type, kind?: boolean): string {
+    const o = opened(t);
+    return kind && o.k === "adt" && heldBy(o.name) !== undefined
+      ? "Any"
+      : showType(t);
+  }
+
+  // What the function `make` gives, a `heap`, which is made once and kept.
+  function tableOnce(make: string, heap: string): string {
+    const name = "$%once." + make.slice(1);
+    if (!helpers.has(name)) {
+      constants.push(
+        "  (global " + name + " (mut (ref null " + heap + ")) (ref.null " +
+          heap + "))",
+      );
+      helpers.set(
+        name,
+        "  " + [
+          "(func " + name + " (result (ref " + heap + "))",
+          "(if (ref.is_null (global.get " + name + "))",
+          "  (then (global.set " + name + " (call " + make + "))))",
+          "(ref.as_non_null (global.get " + name + ")))",
+        ].join("\n    "),
+      );
+    }
+    return "(call " + name + ")";
+  }
+
   // Bytes written out, which are made once and kept too. They are flagged
   // as held twice, so that what changes them changes a copy.
   function bytesOnce(value: string): string {
@@ -1207,9 +1239,17 @@ function emitOnce(
           ".nil (i32.const 0)))))",
       );
     } else {
-      const fields = recordFields(t).map((f, i) =>
-        " " + shared(f.ty, "(struct.get " + h + " " + i + " " + a + ")")
-      );
+      const read = (i: number) => " (struct.get " + h + " " + i + " " + a + ")";
+      // What a trait's value holds, the table knows how to say is held twice.
+      const trait = heldBy(typeHead(t as Type) ?? "");
+      const fields = trait === undefined
+        ? recordFields(t).map((f, i) => " " + shared(f.ty, read(i).slice(1)))
+        : [
+          read(0),
+          " (call " + fnRef(trait + "%twice", [], { line: 1, col: 1 }) +
+          read(0) + read(1) +
+          ")",
+        ];
       lines.push(
         head,
         "(struct.new " + h + fields.join("") + " (i32.const 0)))",
@@ -3085,9 +3125,46 @@ function emitOnce(
         return "(unreachable (call $%rt.trapWith" + args + at(e.pos) +
           "))";
       }
+      if (e.direct === "%hold" || e.direct === "%put") {
+        const t = subst(e.targs![0], w.env);
+        return hold(t, args.slice(1), e.direct === "%put");
+      }
+      if (e.direct === "%own") {
+        // One that nothing else holds, to be changed.
+        const t = opened(subst(e.targs![0], w.env));
+        const x = args.slice(1);
+        const own = cow(t)
+          ? "(call " + cowHelper(t, "unique") + " " + x + ")"
+          : x;
+        return hold(t, own, true);
+      }
+      if (e.direct === "%unhold") {
+        return unhold(subst(e.targs![0], w.env), args.slice(1), true);
+      }
+      if (e.direct === "%table") {
+        // The table of a type for a trait, by the name of the table's type.
+        const of = (opened(ty) as Type & { k: "adt" }).name;
+        const t = subst(e.targs![0], w.env);
+        return tableOnce(fnRef(of, [t], e.pos), heapType(ty));
+      }
+      if (e.direct.endsWith("%of")) {
+        // What is a `Shape` already is that.
+        const t = opened(subst(e.targs![0], w.env));
+        if (t.k === "adt" && t.name === e.direct.slice(0, -3) + HELD) {
+          return args.slice(1);
+        }
+      }
       if (e.direct === "%any") {
         // `Any(x)`: `x` with its type, and a way to write it if it can be.
+        // Of a trait's value, `x` is what that holds.
         const t = subst(e.targs![0], w.env);
+        const o = opened(t);
+        // And of an `Any`, it is that.
+        if (o.k === "adt" && o.name === "core.Any") return args.slice(1);
+        const trait = o.k === "adt" ? heldBy(o.name) : undefined;
+        if (trait !== undefined) {
+          return "(call " + fnRef(trait + "%any", [], e.pos) + args + ")";
+        }
         const key = bytesOnce(typeKey(folded(t))) + " " +
           bytesOnce(showType(t));
         if (!implementsTrait("core.Textable", t)) {
@@ -3294,7 +3371,7 @@ function emitOnce(
         case "str":
           return bytesOnce(e.value);
         case "typename":
-          return bytesOnce(showType(subst(e.of, w.env)));
+          return bytesOnce(nameAsked(subst(e.of, w.env), e.kind));
         case "static":
           throw new Error("the checker replaces `Type::name`");
         case "type":
@@ -4071,20 +4148,21 @@ function emitOnce(
 
     // `code`, a `t`, as an `Any` keeps it: a reference as the host's, and
     // a number or anything else in a box first. What it holds is held
-    // twice from then on.
-    function hold(t: Type, code: string): string {
+    // twice from then on, unless it is only `lent`.
+    function hold(t: Type, code: string, lent = false): string {
       t = opened(t);
       const ref = isRef(t) && !isHost(t)
-        ? shared(t, code)
+        ? lent ? code : shared(t, code)
         : "(struct.new " + boxType(t) + " " + code + ")";
       return "(extern.convert_any " + ref + ")";
     }
     // What `hold` made of a `t`, as that again.
-    function unhold(t: Type, code: string): string {
+    function unhold(t: Type, code: string, lent = false): string {
       t = opened(t);
       const any = "(any.convert_extern " + code + ")";
       if (isRef(t) && !isHost(t)) {
-        return shared(t, "(ref.cast (ref " + heapType(t) + ") " + any + ")");
+        const is = "(ref.cast (ref " + heapType(t) + ") " + any + ")";
+        return lent ? is : shared(t, is);
       }
       const box = boxType(t);
       return "(struct.get " + box + " 0 (ref.cast (ref " + box + ") " + any +

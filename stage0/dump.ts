@@ -432,8 +432,16 @@ export function dump(program: Program): string {
   return lines.map((l) => l + "\n").join("");
 }
 
+// Whether a type or a function is one of those that a trait has as a type.
+function ofHeld(name: string): boolean {
+  return /%(held(::.*)?|table|of|any|twice)$/.test(name);
+}
+
 // What the checker learned of a program's declarations, in the order it
 // learned it.
+//
+// Of a trait that is used as a type only that is said: the rest is made of what
+// the trait asks for.
 export function dumpInfo(info: Info): string {
   const lines: string[] = [];
   const made = (name: string | undefined) =>
@@ -461,7 +469,9 @@ export function dumpInfo(info: Info): string {
     ") : " + showType(f.ret) +
     (f.method ? " method=" + f.method.trait + "::" + f.method.short : "") +
     (f.self ? " self" : "") + (f.variadic ? " variadic" : "");
+  for (const { trait } of info.held) lines.push("held " + trait);
   for (const a of info.adts.values()) {
+    if (ofHeld(a.name)) continue;
     lines.push(
       "adt " + a.name + " <" + a.params.join(",") + ">" +
         (a.fields !== undefined ? " struct" : " union"),
@@ -483,7 +493,9 @@ export function dumpInfo(info: Info): string {
     }
   }
   for (const name of info.ctors.keys()) lines.push("ctor " + name);
-  for (const [name, f] of info.fns) lines.push("sig " + name + " " + sig(f));
+  for (const [name, f] of info.fns) {
+    if (!ofHeld(name)) lines.push("sig " + name + " " + sig(f));
+  }
   for (const [name, g] of info.globals) {
     lines.push(
       "var " + name + " : " + showType(g.ty) + (g.mut ? " var" : " let") +
@@ -504,6 +516,7 @@ export function dumpInfo(info: Info): string {
     );
   }
   for (const [key, i] of info.impls) {
+    if (ofHeld(i.head)) continue;
     const methods = [...i.methods].map(([short, full]) => short + "=" + full);
     lines.push(
       "impl " + key + given(i.traitArgs) + " " +

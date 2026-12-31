@@ -1,0 +1,1 @@
+err_trait_value_derived.tsugi:3:29: error: `P` does not implement `Equatable`: its field `s` is of the type `Shape`, which does not

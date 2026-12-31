@@ -1,0 +1,6 @@
+// It has the `toText` that its trait asks for, though it is no Textable.
+trait Has { let .toText():Text }
+struct F { .f:():I64 }
+extend F:Has { let .toText():Text { Text('F!') } }
+let h:Has = F({ 1 })
+say(h, h.toText(), Any(h))

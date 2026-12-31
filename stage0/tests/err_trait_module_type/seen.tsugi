@@ -1,1 +1,1 @@
-export trait Shown { let .shown():Bytes }
+export trait Shown<E> { let .shown():E }

@@ -231,9 +231,14 @@ parameter is the only way generic code can do anything with a value it knows
 nothing else about.
 
 - The word is `trait`, not `protocol`. In the languages that say `protocol`,
-  a protocol is also a type whose values carry their functions with them at
-  run time. tsugi's traits are not types: they only constrain type
-  parameters, and every call is resolved while compiling.
+  a protocol is first a type whose values carry their functions with them at
+  run time. tsugi's traits first constrain type parameters, and every such call
+  is resolved while compiling.
+- A trait can be a type too, since 0.8.0, where a program says so: `[Shape]`. A
+  value of it has a table of functions beside it, made once for each type, and
+  is what `Any` is with something it can do. It is written `Shape` and not
+  `any Shape`, since a trait that can't be one is refused, and `T:Shape` and
+  `x:Shape` are told apart by where they stand.
 - A type takes on a trait with `extend Point:Textable { ... }`, which
   reads as what it does: the type gains something. The type's own parameters
   carry the bounds, `extend List<T:Textable>:Textable`, so there is no

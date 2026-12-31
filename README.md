@@ -176,7 +176,7 @@ lists](modules/linkedlist.md).
   makes a program of it. There are no hand-written arm64/amd64 backends.
 - **WasmGC for memory.** There is no collector or shadow stack in the
   runtime.
-- **Generics by monomorphization.** No value is ever boxed; the price is
+- **Generics by monomorphization.** No value is boxed for them; the price is
   that polymorphic recursion is rejected.
 - **Values, copied on write.** A struct, an array, a map and a set are
   values, as in Swift. What is meant to be shared is held through a

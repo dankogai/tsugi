@@ -1,0 +1,1 @@
+err_trait_value_as.tsugi:4:10: error: `as` asks for the type of what is held, and `Shape` is a trait

@@ -1,0 +1,1 @@
+err_trait_value_returned.tsugi:3:5: error: `f` must return Shape, found Text; it does not implement `Shape`

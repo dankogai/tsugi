@@ -1,0 +1,2 @@
+trait Hidden { let .area():I64 }
+export let f(x:Hidden):I64 { x.area() }

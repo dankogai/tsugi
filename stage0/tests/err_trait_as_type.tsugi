@@ -1,1 +1,1 @@
-let x:Textable = 5
+let x:Sequence = [5]

@@ -1,0 +1,23 @@
+// Generic functions take a `Shape`, and what they give can become one.
+trait Shape { let .area():F64 }
+extend I64:Shape { let .area():F64 { F64(self) } }
+let pick<T:Shape>(a:T, b:T):T { if a.area() > b.area() { a } else { b } }
+let s:Shape = pick(1, 2)
+let t = pick(s, 5)
+let u = pick(5, s)
+say(s, t, u)
+let o:Shape? = 3
+say(o?.area(), o?.area() ?? 1.0)
+let fs:[(I64):Shape] = [{ $0 }, { $0 + 1 }]
+say(fs.map { $0(3) })
+let w<T:Shape>(x:T):Shape { x }
+say(w(4), w(s), w(s) as I64)
+let q:Shape = o ?? 9
+let r = o ?? 9
+say(q, r)
+let e = [1, 2].map { Shape($0) }
+say(e, e.reduce(0.0) { $0 + $1.area() }, e.filter { $0.area() > 1.0 })
+say(Shape.name, Shape(3).area())
+let z:Shape = { let k = 3; k + 1 }()
+say(z)
+for x in e { let y:Shape = x; say(y) }

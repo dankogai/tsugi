@@ -1,0 +1,2 @@
+trait Shape { let .same(b:Self):Bool }
+let xs:[Shape] = []

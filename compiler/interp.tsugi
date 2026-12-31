@@ -101,6 +101,7 @@ extend Part {
       v = match w {
         .element(n) => ast.sure(indexed(v, intValue(n))),
         .slot(n) => fieldsOf(v)[n],
+        .kept => heldOf(v).0,
         _ => bad('a way by where it is'),
       }
     }
@@ -152,6 +153,7 @@ let leads(first:[Way], way:[Way]):Bool {
     let same = match (first[i], way[i]) {
       (.element(a), .element(b)) => a == b,
       (.slot(a), .slot(b)) => a == b,
+      (.kept, .kept) => true,
       _ => false,
     }
     if !same { return false }
@@ -160,10 +162,12 @@ let leads(first:[Way], way:[Way]):Bool {
 }
 
 // Whether a compiled program changes `v` where it is, rather than put a new
-// value in its place: an array or a struct, or an optional one.
+// value in its place: an array or a struct, or an optional one. What a value
+// of a trait holds is changed within that.
 let changesInPlace(v:Value):Bool {
   match v {
     .function(.list(_)) => true,
+    .function(.code(f)) => f.name == keptName,
     .bytes(_) => true,
     .record(name, _) => {
       if let _ = ast.vecNamed(name) { false } else { !ast.isTupleName(name) }
@@ -243,6 +247,7 @@ let copied(l:List^):List^ {
 let share(v:Value) {
   match v {
     .function(.list(l)) => { l^.shared = true }
+    .function(.code(f)) => { if let x = keptIn(f) { share(x) } }
     .record(_, fields) => { for x in fields { share(x) } }
     .choice(of, _, fields) => {
       if of == 'core.Option' { for x in fields { share(x) } }
@@ -255,6 +260,7 @@ let share(v:Value) {
 let hasList(v:Value):Bool {
   match v {
     .function(.list(_)) => true,
+    .function(.code(f)) => if let x = keptIn(f) { hasList(x) } else { false },
     .record(_, fields) => {
       for x in fields { if hasList(x) { return true } }
       false
@@ -270,6 +276,7 @@ let hasList(v:Value):Bool {
 let lend(v:Value, n:I64) {
   match v {
     .function(.list(l)) => { l^.lent += n }
+    .function(.code(f)) => { if let x = keptIn(f) { lend(x, n) } }
     .record(_, fields) => { for x in fields { lend(x, n) } }
     .choice(of, _, fields) => {
       if of == 'core.Option' { for x in fields { lend(x, n) } }
@@ -508,6 +515,14 @@ let substAllWith(ts:[ast.Type], names:[Bytes], args:[ast.Type]):[ast.Type] {
   out
 }
 
+// The `%h` of `var %x = %unhold(%h)`, which `init` is: see `check.holder`.
+let unheld(init:ast.Expr):ast.Expr? {
+  match init.node {
+    .callExpr(args: args, direct: .some('%unhold')) => .some(args[0]),
+    _ => nil,
+  }
+}
+
 // The same in the frame `f`.
 let substIn(t:ast.Type, f:Frame):ast.Type { substWith(t, f.names, f.args) }
 
@@ -543,6 +558,16 @@ export let heldOf(held:Value):(Value, ast.Type) {
     .function(.code(kept)) => (kept.captured['x'] ?? .unit, kept.targs[0]),
     _ => bad('what an Any holds'),
   }
+}
+
+// What a value of a trait holds, `x` of type `t`. Unlike what an `Any` holds,
+// it may be changed where it is.
+let keptWith(x:Value, t:ast.Type):Value {
+  .function(.code(Fn { name: keptName, targs: [t], captured: ['x': x] }))
+}
+let keptName = '%kept'
+let keptIn(f:Fn):Value? {
+  if f.name == keptName { f.captured['x'] } else { nil }
 }
 
 // The same where no value is wanted.
@@ -797,12 +822,13 @@ export union Root {
 // `e` names.
 // `slot` is a field by where it is, or the value of an optional: for a `Part`,
 // and for the machine's own changes of a map. `some` is the value of an
-// optional, for the `a!` that `e` is.
+// optional, for the `a!` that `e` is. `kept` is what a value of a trait holds.
 export union Way {
   .element(at:I64),
   .field(e:ast.Expr, name:Bytes),
   .slot(at:I64),
   .some(e:ast.Expr),
+  .kept,
 }
 
 // Where the working out of `e` has got to: its step `at`. One is made each
@@ -1673,8 +1699,12 @@ export extend Machine {
         .literals[value] = .bytes(value)
         .some(.bytes(value))
       }
-      .typeNameExpr(of) => {
-        .some(.bytes(ast.showType(substIn(of, f))))
+      .typeNameExpr(of, kind) => {
+        let t = substIn(of, f)
+        let head = if kind { ast.typeHead(ast.opened(t)) ?? '' } else { '' }
+        // A collection writes a trait's value as it does an `Any`.
+        if ast.heldBy(head) != nil { return .some(.bytes('Any')) }
+        .some(.bytes(ast.showType(t)))
       }
       .varExpr(
         local: local,
@@ -2108,11 +2138,12 @@ export extend Machine {
   // rather than by way of its task.
   var .block(
     e:ast.Expr,
-    frame:Frame,
+    given:Frame,
     stmts:[ast.Stmt],
     tail:ast.Expr?,
     at:I64,
   ) {
+    var frame = given
     var i = at
     while true {
       if i > 0 {
@@ -2131,6 +2162,18 @@ export extend Machine {
                 frame.bind(local, v)
               } else {
                 frame.share(local, .function(.part(.partAt(p))))
+              }
+            } else if let h = unheld(init) {
+              // What a value of a trait holds, which a function is to change
+              // where it is.
+              let v = .vals.pop()
+              if changesInPlace(v) {
+                var p = .placeTaken(h, frame)
+                p.ways.push(.kept)
+                frame.boxed[local] = true
+                frame.share(local, .function(.part(.partAt(p))))
+              } else {
+                frame.bind(local, v)
               }
             } else {
               frame.bind(local, owned(init, .vals.pop()))
@@ -2315,7 +2358,17 @@ export extend Machine {
       // makes it. Where a compiled program keeps `x` as the host's, this
       // keeps it with its type, for a World to hand it back by: see
       // `heldOf`.
+      // Of a trait's value, `x` is what that holds; and of an `Any`, it is
+      // that.
       let t = substAllIn(targs, f)[0]
+      if check.isAnyType(t) {
+        .give(given[0])
+        return
+      }
+      if let forTrait = ast.heldBy(ast.typeHead(ast.opened(t)) ?? '') {
+        .call(forTrait ++ '%any', [], given)
+        return
+      }
       let key:Value = .bytes(ast.typeKey(ast.folded(t)))
       let name:Value = .bytes(ast.showType(t))
       share(given[0])
@@ -2331,6 +2384,23 @@ export extend Machine {
       } else {
         let c = .callees['core.anyPlain'] ?? .callee('core.anyPlain')
         .callWith(c, [], [held, key, name])
+      }
+    } else if d == '%hold' || d == '%put' || d == '%own' {
+      if d == '%hold' { share(given[0]) }
+      .give(keptWith(given[0], substAllIn(targs, f)[0]))
+    } else if d == '%unhold' {
+      .give(heldOf(given[0]).0)
+    } else if d == '%table' {
+      // The table of a type for a trait, by the name of the table's type.
+      let t = substAllIn(targs, f)[0]
+      let make = ast.typeHead(.typeOf(e, f)) ?? bad('a table')
+      let name = make ++ ' of ' ++ ast.typeKey(ast.folded(t))
+      if let known = .globals[name] {
+        .give(known^)
+      } else {
+        .making.push(name)
+        .todo.push(Task.made(name))
+        .call(make, [t], [])
       }
     } else if d == '%as' {
       // `a as T`: what `a` holds if it is a `T`, or else `nil`.
@@ -2734,6 +2804,14 @@ export extend Machine {
       .give(nothing)
       return
     }
+    if let .callExpr(args: args, direct: .some('%put')) = value.node {
+      // `%h = %put(%x)`, which is so already if `%x` is within `%h`.
+      if .within(f, args[0]) {
+        .vals.pop()
+        .give(nothing)
+        return
+      }
+    }
     // Something else may be changing it.
     if moved { share(.vals[.vals.count - 1]) }
     match target.node {
@@ -2791,6 +2869,14 @@ export extend Machine {
   var .assignCell(cell:Value^, v:Value) {
     .replaced(Place(.box(cell)))
     cell^ = v
+  }
+
+  // Whether `x` is a local that is a part of a variable, as it still is.
+  let .within(f:Frame, x:ast.Expr):Bool {
+    if let .varExpr(local: .some(l)) = x.node {
+      if let .function(.part(p)) = f.held(l) { return !p^.own }
+    }
+    false
   }
 
   // Whether `value`, what a call has made of a place it was given, is there
@@ -3023,6 +3109,7 @@ export extend Machine {
         }
       }
       .slot(n) => fieldsOf(whole)[n],
+      .kept => heldOf(whole).0,
       .some(e) => {
         match whole {
           .choice(_, _, fields) => .sure(e, fields),
@@ -3100,6 +3187,7 @@ export extend Machine {
             _ => wrong('an optional'),
           }
         }
+        .kept => { part = keptWith(part, heldOf(whole).1) }
       }
       i -= 1
     }

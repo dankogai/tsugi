@@ -1,0 +1,19 @@
+// Fields and choices, and an optional one.
+trait Shape { let .area():I64 }
+struct Sq { .s:I64 }
+extend Sq:Shape { let .area():I64 { .s * .s } }
+struct Pair { .a:Shape, .b:Shape? }
+union Item { .one(Shape), .many([Shape]), .none }
+let p = Pair(Sq(2), Sq(3))
+say(p, ' ', p.a.area(), ' ', p.b?.area())
+let q = Pair(Sq(2), nil)
+say(q)
+let is:[Item] = [.one(Sq(1)), .many([Sq(2), Sq(3)]), .none]
+for i in is {
+  say(match i {
+    .one(s) => s.area(),
+    .many(ss) => ss.reduce(0) { $0 + $1.area() },
+    .none => -1,
+  })
+}
+say(is)

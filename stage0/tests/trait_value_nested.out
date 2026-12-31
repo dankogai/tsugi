@@ -1,0 +1,4 @@
+10 2 8
+D(s: Sq(s: 4), n: 0)D(s: Sq(s: 1), n: 0)D(s: Sq(s: 2), n: 3)
+14 Group(parts: [Sq(s: 1), Group(parts: [Sq(s: 2), Sq(s: 3)])])
+14

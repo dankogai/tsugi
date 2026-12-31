@@ -1,0 +1,2 @@
+// `==` takes two of one type.
+let xs:[Equatable] = [1]

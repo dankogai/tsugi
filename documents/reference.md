@@ -1234,6 +1234,33 @@ every type that implements the trait.
 - An extension that names the trait may declare a function that an
   extension of the trait gives; it is then the type's own.
 
+### Traits as types
+
+A trait without parameters, or another name of one, written where a type is, is
+the type of a value of any type that implements it.
+[trait.md](trait.md#a-trait-as-a-type) has examples.
+
+- What the trait asks for, and each that it refines, is of values. An error at
+  the first use as a type names one that is of the type, `::name`; has type
+  parameters of its own; takes a `Self`; or gives one within another type.
+- Where a `Trait` or a `Trait?` is wanted, a value of a type that implements it
+  is made one: an argument, a result, an initial value, what is assigned, an
+  element, a field, and each side of an `if`, a `match` or a `??`. Nothing
+  within a value is made over: an `[I64]` is no `[Trait]`.
+- `Trait(x)` makes one of an `x` of a type that implements it. Of a `Trait` it
+  is that.
+- Beside a `Trait`, in an array or a map that is written out, an `if` or a
+  `match`, a value of the trait is one.
+- It implements the trait, those that it refines, and `Textable`. It has what
+  extensions of those give, and none of its own.
+- `s as T` and `s.typeName` are as those of an [`Any`](#any), and so is what it
+  is written as, unless the trait asks for `toText`. `Any(s)` holds what `s`
+  holds. `as Trait` is an error.
+- It is not `Equatable`, `Comparable` or `Hashable`.
+- A copy is a value of its own: a function declared `var`, a `set` or a
+  subscript's `set` changes what the one holds.
+- `Trait.name` is the name of the trait.
+
 ### Bounds
 
 A type parameter of a function or an extension may be followed by the traits it
@@ -1568,7 +1595,8 @@ examples, and what to use instead, which is nearly always better.
   of an `Any` is `a`.
 - `a as T`, of an `Any` `a`, is a `T?`: what `a` holds if its type is `T`,
   the same type however it is written, and otherwise `nil`. It converts
-  nothing. `as` of anything else, and `as Any`, are errors. A `?` that
+  nothing. `as` of anything else but a [value of a trait](#traits-as-types), and
+  `as Any`, are errors. A `?` that
   touches `T` is part of it, and one with space on both sides is not.
 - `a.typeName` is the name of the type of what it holds, as `T.name`.
 - It is `Textable`, as what it holds is written; a value that cannot be
@@ -1595,7 +1623,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `===` `!==`                 | any type                             | identical, and not; same level |
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
 | `??`                        | `T?` and `T`                         | the left side's value, or else the right; groups right to left |
-| `as`                        | an [`Any`](#any) and a type `T`      | what it holds, as a `T?`; does not chain |
+| `as`                        | an [`Any`](#any) or a [trait's value](#traits-as-types), and a type `T` | what it holds, as a `T?`; does not chain |
 | `..<` `...`                 | two integers of one type             | a [`Range`](#ranges); they do not chain |
 | `+` `-`                     | numbers, a `Bool`, or a type with `plus`, `minus` | see below; a `Bool` is an integer of [one bit](Bool.md#a-bit) in these and in `*` `/` `%` `&+` `&-` `&*` |
 | `&+` `&-`                   | integers, or a type with `plusNocheck`, `minusNocheck` | wrapping around; level of `+` |

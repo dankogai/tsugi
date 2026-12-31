@@ -1,0 +1,3 @@
+use own from './own.tsugi'
+
+let xs:[own.Hidden] = []

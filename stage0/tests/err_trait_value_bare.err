@@ -1,0 +1,1 @@
+err_trait_value_bare.tsugi:2:9: error: `Shape` is a type, not a value: `Shape(...)` makes one

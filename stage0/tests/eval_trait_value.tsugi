@@ -1,0 +1,23 @@
+// A World has values of traits, from one piece to the next; one that failed
+// leaves nothing of its traits.
+let utf8(b:Bytes):Text { Text::fromUTF8(b) ?? Text('') }
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).toText().bytes))
+}
+
+var w = World()
+show(var w, 'trait Shape { let .area():I64; var .grow() }')
+show(var w, 'struct Sq { .s:I64 }')
+show(var w, 'extend Sq:Shape { let .area():I64 { .s * .s }; ' ++
+  'var .grow() { .s += 1 } }')
+show(var w, 'var xs:[Shape] = [Sq(2), Sq(3)]')
+show(var w, 'let ys = xs; xs[0].grow(); xs.push(Sq(9)); xs')
+show(var w, 'ys.map { $0.area() }')
+show(var w, 'xs[0] as Sq')
+show(var w, 'Shape(Sq(1))')
+show(var w, 'let ts:[Textable] = [1, [2], xs[0]]; ts')
+show(var w, 'trait Bad { let ::unit():Self }; let bs:[Bad] = []')
+show(var w, 'let bs:[Bad] = []')
+show(var w, 'trait Bad { let .f():I64 }; extend Sq:Bad { let .f():I64 { 7 } }')
+show(var w, 'let bs:[Bad] = [Sq(1)]; bs[0].f()')
+show(var w, 'let s:Shape = 1')

@@ -420,6 +420,9 @@ let marks(info:check.Info):[I64] {
     info.impls._allKeys.count,
     info.conforms._allKeys.count,
     info.local._allKeys.count,
+    info.traitNames._allKeys.count,
+    info.traitAliases._allKeys.count,
+    info.held^.made,
   ]
 }
 
@@ -433,6 +436,10 @@ let forgetAll(var info:check.Info, at:[I64]) {
   forget(var info.impls, at[6])
   forget(var info.conforms, at[7])
   forget(var info.local, at[8])
+  forget(var info.traitNames, at[9])
+  forget(var info.traitAliases, at[10])
+  // The traits that were used as types have their functions as far as this.
+  info.held^ = check.Held(info.held^.all.sliced(0, at[11]), at[11])
 }
 
 // Takes out of `m` every key it was given after it had had `mark`.
@@ -556,6 +563,10 @@ let exporting(m:interp.Machine, v:Value, given:ast.Type):Export {
       } else if name == 'core.Any' {
         // An `Any` is handed back as what it holds, as `say` shows it.
         let (held, of) = interp.heldOf(interp.fieldsOf(v)[3])
+        return exporting(m, held, of)
+      } else if let _ = ast.heldBy(name) {
+        // And so is a value of a trait.
+        let (held, of) = interp.heldOf(interp.fieldsOf(v)[1])
         return exporting(m, held, of)
       } else if name == 'core.Value' {
         // A Value of the program is the Value it is: what it holds is

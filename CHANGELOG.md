@@ -26,6 +26,15 @@ The compiler finds each and says what to write.
 
 ### Added
 
+- **A trait can be a type.** `var shapes:[Shape] = [Circle(1.0), Square(3.0)]`
+  holds values of any types that have the trait, each with its own functions.
+  A value of the trait becomes a `Shape` where one is wanted, and
+  `Shape(x)` makes one elsewhere. `shapes[0].grow(2.0)` changes that one,
+  `shapes[0] as Circle` is a `Circle?`, and a generic function
+  `f<S:Shape>(s:S)` takes a `Shape` too. A trait that asks for something of a
+  type, for another `Self` or for a function with type parameters of its own
+  can't be one, nor yet one with parameters or two joined with `&`. See
+  [trait.md](documents/trait.md#a-trait-as-a-type).
 - `s.replacedWith(re, f)` and `s.replacedAllWith(re, f)` of a `Text`, and
   `replaceWith` and `replaceAllWith`, which change a `var`. Where `replaced`,
   `replacedAll`, `replace` or `replaceAll` is given a function, of a `Text` or
@@ -40,6 +49,8 @@ The compiler finds each and says what to write.
   does: `both(nil, n)` of an `n:I64?`.
 - `tsugi run` that is killed ends its program too, with `--native` or without.
   The program ran on to its own end.
+- `Any(x)` in a generic function, given an `Any`, made an `Any` that held
+  another, whose `as` found nothing. It is the one given, as it is elsewhere.
 - What is after `??` is called so where its type is wrong, and not a `match`
   arm; and `struct S { var .x:I64 }` is told that a field is written `.x:T`.
 - [flowcontrol.md](documents/flowcontrol.md) said that a condition is a `Bool`

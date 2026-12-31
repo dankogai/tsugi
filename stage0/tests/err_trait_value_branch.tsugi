@@ -1,0 +1,3 @@
+trait Shape { let .area():F64 }
+extend I64:Shape { let .area():F64 { 1.0 } }
+let s:Shape = if true { 1 } else { Text('a') }

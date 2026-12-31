@@ -1,1 +1,1 @@
-err_as_not_any.tsugi:2:9: error: `as` is asked of an `Any`, and this is Int64
+err_as_not_any.tsugi:2:9: error: `as` is asked of an `Any` or of a value of a trait, and this is Int64

@@ -1,0 +1,1 @@
+err_trait_value_lacks.tsugi:3:19: error: array element must be Shape, found P; it does not implement `Shape`

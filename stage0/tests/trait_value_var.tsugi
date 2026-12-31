@@ -1,0 +1,46 @@
+// Changing what is held, wherever the value is; a copy keeps what it has.
+trait Counter {
+  var .up()
+  get .n:I64
+  set .n=v:I64
+  get ([i:I64]):I64
+  set ([i:I64])=v:I64
+}
+struct C { .n:I64, .xs:[I64] }
+extend C:Counter {
+  var .up() { .n += 1 }
+  get ([i:I64]):I64 { .xs[i] }
+  set ([i:I64])=v:I64 { .xs[i] = v }
+}
+var c:Counter = C(1, [1, 2, 3])
+c.up(); c.n += 5; c[1] = 40; c[2] += 2
+let d = c
+c[0] = 7
+say(c, d, c.n, c[1], c[2])
+let g = {
+  var e:Counter = C(1, [5])
+  let l = e^
+  l^.up()
+  say(l^, e)
+}
+g()
+var m:[I64:Counter] = [1: C(1, [1])]
+m[1]?.up()
+m[1]![0] = 9
+say(m)
+var xs:[Counter] = [C(1, [1]), C(2, [2])]
+for var x in xs { x.up() }
+xs[0].up(); xs[1][0] = 5; xs[1].n = 3
+say(xs)
+let bump(var c:Counter) { c.up(); c[0] += 1 }
+bump(var xs[0]); bump(var c)
+say(xs[0], c)
+struct H { .c:Counter, .cs:[Counter] }
+var h = H(C(1, [1]), [C(1, [1])])
+h.c.up(); h.cs[0].up(); bump(var h.c); bump(var h.cs[0])
+var h2 = h
+h2.c.up()
+say(h, h2)
+extend Counter { var .twice() { .up(); .up() } }
+h.c.twice(); xs[0].twice()
+say(h.c, xs[0].n)

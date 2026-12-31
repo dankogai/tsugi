@@ -1,0 +1,1 @@
+err_trait_value_member.tsugi:4:3: error: `Shape` has no function `foo`

@@ -1,0 +1,1 @@
+err_trait_value_exported.tsugi:2:12: error: `f` is exported, but `Hidden` in its type is not

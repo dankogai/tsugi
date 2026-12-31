@@ -3324,3 +3324,16 @@ middle of it. It is not missing but asked for by name, `matchAll` and
 `replacedAll`, since how many matches are wanted is nothing that a pattern
 knows. "Understood but mentioning that in the document is even more welcome."
 It is mentioned.
+
+What is left for 0.8.0 begins with the largest: an array that holds a `Circle`
+beside a `Square`, `[Shape]`. "Write the plan", said Dan. It was made by hand
+first, with a table of closures and an `Any`, to see that it works and what a
+call costs, and then written down, with two things for Dan to decide.
+
+"Start on step 1", said Dan, and with it both were decided: the type is written
+`[Shape]`, with no word before it, and a `Circle` becomes a `Shape` where one is
+wanted. The first try gave the right answers and was slow, since each change of
+what is held made a copy of it first; the second was quick and forgot what a
+closure did meanwhile; the third does as a plain struct does. On the way an
+`Any` turned up that held another `Any`, which the document had always said
+there is none of. Now there is none.

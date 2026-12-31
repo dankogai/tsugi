@@ -1,0 +1,1 @@
+err_trait_value_made.tsugi:2:15: error: argument 1 of `Shape` must be Shape, found Int64; it does not implement `Shape`

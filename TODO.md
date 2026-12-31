@@ -41,7 +41,7 @@ golden tests there. What is left before stage0 can go:
   type than its name.
 - More of [`Any`](documents/Any.md): `==` and a hash of two that hold
   `Equatable` and `Hashable` values, so that one can be compared and be a
-  key, which wants trait values.
+  key, which wants [trait values](#trait-values).
 - A `recursive typealias` with type parameters, `[L<T>]`, and one that is
   an optional, a link or a function where it names itself.
 - A default for a parameter whose type has a trait's own parameter in
@@ -53,7 +53,8 @@ golden tests there. What is left before stage0 can go:
 - More of extensions: `array(n, f)` as a function of its type, and an
   extension for one instance of a generic type, `[Bytes]`, as there is for
   `[Byte]`.
-- Trait values, where the extension is chosen at run time.
+- Trait values, `[Shape]`: begun, and the rest is planned
+  [below](#trait-values).
 - A struct's pattern for what a link leads to, and patterns for arrays,
   `[first, ...rest]`.
 - An `await` in the guard of an arm, `n if await f(n) => ...`.
@@ -72,6 +73,83 @@ golden tests there. What is left before stage0 can go:
   `tsugi.lock` by hand, fetching in the browser's host, a URL with `?` or
   `%` in it, and a `fetch` for the Worlds of evaluated code.
 - A path from `/` in `use`, and a path with anything else in it.
+
+## Trait values
+
+A trait as a type, so that one array holds a `Circle` beside a `Square`. Step 1
+is done, on 2027-01-01, and is described in
+[trait.md](documents/trait.md#a-trait-as-a-type):
+
+```
+trait Shape { let .area():F64; var .grow(by:F64) }
+extend Shape { let .twice():F64 { .area() * 2.0 } }
+
+var shapes:[Shape] = [Circle(1.0), Square(3.0)]
+say(shapes.map { $0.twice() })
+shapes[0].grow(2.0)
+if let c = shapes[0] as Circle { say(c.r) }
+```
+
+### Two things decided
+
+1. **How the type is written.** `[Shape]`, or as Swift has it, `[any Shape]`.
+   It is `Shape`. Swift added the word late, since the cost didn't show. Here a
+   program is refused where the difference matters, and `T:Shape` and `x:Shape`
+   are told apart by where they stand.
+2. **How one is made.** By itself where a `Shape` is wanted, as `T` becomes
+   `T?`, or always written, as `Any(x)` is. It is made by itself, and by
+   `Shape(x)` where nothing says what is wanted. An `Any` is written each
+   time because it gives up what the checker knows; a `Shape` keeps all that the
+   function asked for. An array isn't made over by itself, as an `[I64]` is no
+   `[I64?]`: `circles.map { Shape($0) }`.
+
+An array of two types with nothing that says `[Shape]` stays the error it is:
+no trait is guessed.
+
+### How it is made
+
+- A value of two fields: what it holds, kept as an `Any` keeps it, and a table.
+- A table for each type that is made a `Shape` somewhere: a function for each
+  that the trait asks for, `get` and `set` too, and those that make it an `Any`
+  and copy it. It is made once in a program. A program that makes none has none
+  of it.
+- `s.area()` takes the function from the table and calls it with what is held.
+- `eval` has the same table, and changes what is held where it is.
+- A `var` function changes what is held where it is, too, if nothing else holds
+  it: the copy is made where a value is copied, and not at each call.
+
+Tried on 2026-12-31, with the table and the calls written out in tsugi: all
+that is said above of copies, `var` functions, extensions, generic functions,
+`Group`, `Sequence<I64>` and `==` works so. Ten million calls of `area()`, on
+the same Mac under wasmtime:
+
+|                                                       | A call |
+| ----------------------------------------------------- | ------ |
+| An array of one type                                  | 4 ns   |
+| A union and a `match`                                 | 6 ns   |
+| An array of closures                                  | 13 ns  |
+| A table, its functions written as the compiler would, and a `[Shape]` as it is now | 16 ns |
+| A table, by way of `Any` and `as`                     | 72 ns  |
+
+So it is for where the types aren't known, and a union stays the thing to use
+where they are, as the documents say.
+
+### Steps
+
+Each in both compilers and in `eval`, with its tests and documents.
+
+1. **The type.** Done.
+2. **With parameters**: `Sequence<I64>`, `Collection<Text>`.
+3. **More than one**: `Shape & Named`. A value of a trait that refines `Shape`
+   is given where a `Shape` is wanted already, and `as` finds the `Circle`.
+4. **Equal and as keys**: `==` of two `Shape`s where `Shape: Equatable`, and
+   `[Hashable:Text]`. Values of two types are never equal, `1` and `I32(1)`
+   either. An `Any` could get the same.
+
+Left out: `a as Shape` of an `Any`, which would need a table of every type's
+traits in the program; `match` by the type held, for which `as` does; a trait
+that asks for an `async` function, which none can today; and a `Shape` that
+crosses to JavaScript by `--lib --js`, an error as other types are.
 
 ## Promise
 

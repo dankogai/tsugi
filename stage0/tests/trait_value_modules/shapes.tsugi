@@ -1,0 +1,11 @@
+export trait Shape { let .area():I64 }
+
+// Of this file only, as a type too.
+trait Hidden { let .area():I64 }
+export struct Sq { .s:I64 }
+extend Sq:Shape { let .area():I64 { .s * .s } }
+export let all():[Shape] { [Sq(1), Sq(2)] }
+struct Hid { .n:I64 }
+extend Hid:Hidden { let .area():I64 { .n } }
+
+export let secret():I64 { let h:Hidden = Hid(3); h.area() }

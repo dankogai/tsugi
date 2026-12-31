@@ -1,0 +1,13 @@
+[1, "a", 'b', 2.5, true, ["x"]]
+1 Int64
+a Text
+b Bytes
+2.5 Float64
+true Bool
+["x"] [Text]
+1Textable[Textable]
+some(1)nil
+[1, "a", 'b', 2.5, true, ["x"]]["a"][1, "a", 'b', 2.5, true, ["x"]]
+1z
+["k": "a"]
+[some(1), nil][Int64?]

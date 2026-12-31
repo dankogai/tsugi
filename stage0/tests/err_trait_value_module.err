@@ -1,0 +1,1 @@
+err_trait_value_module/main.tsugi:3:9: error: `own.Hidden` is not exported by its module

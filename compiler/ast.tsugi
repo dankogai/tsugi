@@ -387,6 +387,15 @@ export let qualify(mod:Bytes, name:Bytes):Bytes {
   if mod == '' { name } else { mod ++ '.' ++ name }
 }
 
+// A trait used as a type, `[Shape]`, is a type of its own, whose name is the
+// trait's and this.
+export let heldMark = '%held'
+// The trait whose values the type of this name holds, if it is such a one.
+export let heldBy(name:Bytes):Bytes? {
+  if !name.endsWith(heldMark) { return nil }
+  .some(name.sliced(0, name.count - heldMark.count))
+}
+
 // Resolved types, made by the checker.
 //   .arrayTy  an array; one of Byte is what `Bytes` is another name for,
 //             and what a string literal is: see `bytesType`
@@ -747,7 +756,7 @@ export let showType(t:Type):Bytes {
       if name == 'core.Set' { return '[' ++ showType(args[0]) ++ ':]' }
       if isTupleName(name) { return '(' ++ showTypes(args) ++ ')' }
       // The standard types are known by their bare names.
-      let bare = bareName(name)
+      let bare = bareName(heldBy(name) ?? name)
       if args.count == 0 { bare } else { bare ++ '<' ++ showTypes(args) ++ '>' }
     }
     .fnTy(params, ret, vars) => {
@@ -978,7 +987,8 @@ export recursive union Node {
   .inoutExpr(e:Expr, local:Bytes? = nil),
   // `Type.name`, made by the checker: the name of the type `of`, which
   // inside a generic function may be one of its type parameters.
-  .typeNameExpr(of:Type),
+  // `kind`: core asks what it is, and is told "Any" of a trait's value.
+  .typeNameExpr(of:Type, kind:Bool = false),
   // A variable is a local, by the name `local` that is unique within its
   // function; or a top-level function used as a value, `function`, at the
   // type arguments `targs`; or a top-level `let` or `var`, `global`. The

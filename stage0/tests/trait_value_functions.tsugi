@@ -1,0 +1,38 @@
+// Every kind of function that a trait asks for, asked of its value.
+trait Bag {
+  get ([i:I64]):I64
+  set ([i:I64])=v:I64
+  get .size:I64
+  set .size=v:I64
+  let .sum(xs:I64...):I64
+  let .plus(n:I64, by:I64):I64
+  let .into(var n:I64)
+  let .half():Self
+  var .pop1():I64
+}
+struct A { .xs:[I64], .size:I64 }
+extend A:Bag {
+  get ([i:I64]):I64 { .xs[i] }
+  set ([i:I64])=v:I64 { .xs[i] = v }
+  let .sum(xs:I64...):I64 { xs.reduce(0, +) + .size }
+  let .plus(n:I64, by:I64):I64 { n * by + .size }
+  let .into(var n:I64) { n += .size }
+  let .half():A { A(.xs, .size / 2) }
+  var .pop1():I64 { .xs.pop() }
+}
+var b:Bag = A([1, 2, 3], 8)
+b[0] = 40
+b[1] += 7
+b.size = 6
+b.size += 1
+var n = 1
+b.into(var n)
+let h = b.half()
+say(b[0], ' ', b[1], ' ', b.size, ' ', b.sum(1, 2), ' ', b.sum())
+say(b.plus(2, 5), ' ', b.plus(2, by: 3), ' ', n, ' ', h)
+let c = b
+say(b.pop1(), b.pop1(), b, c)
+var bs = [b, c]
+bs[1][2] = 9
+bs[0].size = 0
+say(bs, b, c)

@@ -1,0 +1,19 @@
+// Functions that give a Promise, and a Promise of a `Shape`.
+trait Waits { let .get():Promise<I64> }
+struct A { .n:I64 }
+struct B { .n:I64 }
+extend A:Waits { async let .get():I64 { .n } }
+extend B:Waits { async let .get():I64 { await after(.n) * 2 } }
+async let after(n:I64):I64 { n + 1 }
+let xs:[Waits] = [A(1), B(2)]
+async let all():I64 { var t = 0; for x in xs { t += await x.get() }; t }
+say(await all())
+let one:Waits = A(5)
+say(await one.get())
+trait Shape { let .area():I64 }
+struct Sq { .s:I64 }
+extend Sq:Shape { let .area():I64 { .s * .s } }
+async let make(n:I64):Shape { if n > 1 { Sq(n) } else { Shape(Sq(0)) } }
+say(await make(1), await make(5))
+let ps:[Promise<Shape>] = [make(2), make(3)]
+for p in ps { say((await p).area()) }

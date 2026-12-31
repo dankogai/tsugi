@@ -1,0 +1,24 @@
+// Where a `Shape` is wanted, a value of the trait is put in one.
+trait Shape { let .area():F64 }
+extend I64:Shape { let .area():F64 { F64(self) } }
+let f():Shape { return 3 }
+let g(n:I64):Result<Shape, Text> {
+  if n > 0 { .ok(n) } else { .err(Text('no')) }
+}
+let h(n:I64):Shape? { if n > 3 { return nil }; if n > 2 { return 5 }; n }
+say(f(), g(1), g(0), h(4), h(3), h(1))
+var s:Shape = 1
+s = 2
+say(s)
+let (a, b):(Shape, Shape) = (1, 2)
+say(a, b)
+struct S { .s:Shape = 7, .n:Shape? = nil }
+var k = S()
+k.n = 3
+k.s = 8
+say(k, S(s: 1, n: 2))
+let id<T>(x:T):T { x }
+let v:Shape = id(6)
+say(v, max(1, 2))
+let mx:Shape = max(1, 2)
+say(mx)

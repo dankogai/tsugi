@@ -1,0 +1,1 @@
+err_trait_value_nil.tsugi:3:15: error: `s` is declared Shape but initialized with Nil; it does not implement `Shape`

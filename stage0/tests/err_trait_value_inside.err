@@ -1,0 +1,1 @@
+err_trait_value_inside.tsugi:2:15: error: `Shape` cannot be a type: its `f` gives a `Self` within another type

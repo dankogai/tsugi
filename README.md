@@ -62,11 +62,6 @@ To have `tsugi` as a command, link to it from a directory of your `PATH`:
 ln -s "$PWD/bin/tsugi" ~/.local/bin/tsugi
 ```
 
-`--native` is for those who have
-[tsugi-native](https://github.com/dankogai/tsugi-native) as well, a project of
-its own that is installed apart from this one: `tsugi` gives it the module, and
-it makes a program that needs no wasmtime.
-
 `--dir .` lets a program see the directory it is run in. To open
 `../notes.txt` it has to be given `--dir ..` as well, and `--dir /` for a
 whole path such as `/etc/hosts`. `bin/tsugi` gives the compiler all three,
@@ -93,6 +88,24 @@ bin/tsugi run --js big.tsugi      # build it in memory and run it
 bin/tsugi build --js big.tsugi    # or write big.wasm
 bin/tsugi-js big.wasm             # and run that
 ```
+
+And a program may be a native one, a single file that runs with no engine at
+all. That is made of its `.wasm` by
+[tsugi-native](https://github.com/dankogai/tsugi-native), a project of its own
+that is installed apart from this one. With `--native`, `bin/tsugi` gives the
+module to the `tsugi-native` in your `PATH`. Its
+[releases](https://github.com/dankogai/tsugi-native/releases) are for Linux,
+on x86-64 and arm64, and for macOS on an Apple chip, and it wants a C
+compiler, GCC or clang:
+
+```bash
+bin/tsugi run --native hello.tsugi     # build it and run it
+bin/tsugi build --native hello.tsugi   # or write hello
+./hello                                # and run that
+```
+
+It goes with neither `--js` nor `--lib`. A native program has no
+sandbox around it, and may do all that its user may.
 
 [`host/index.html`](host/index.html) is a page that builds a program and
 runs it in the browser, and [`editors/vscode`](editors/vscode/README.md)

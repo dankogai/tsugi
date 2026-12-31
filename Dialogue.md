@@ -3307,3 +3307,6 @@ Dan. "And start integrating tsugi-native: Remain separate projects." Five are
 fixed. The sixth, memory that runs out, ends with the same status as a program
 that ends itself, so tsugi can only write that down. And `tsugi build --native`
 gives the module to its neighbor, if there is one.
+
+"Release 0.7.16", said Dan. A program may go out on its own now, with the help of
+the neighbor, and no source is written over on the way.

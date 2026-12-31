@@ -630,7 +630,7 @@ C 1972
 - **A browser**: the same module, by `host/tsugi.js`
 - **JavaScript**: `use { now():Float64 } from './clock.js'`, typed where it is used
 - **`Sys`**: what the program can learn of where it runs
-- **Native code**: `bin/tsugi build --native`, by [tsugi-native](https://github.com/dankogai/tsugi-native)
+- **Native code**: `bin/tsugi build --native`, by tsugi-native
 
 One backend, WebAssembly, so one compiled module runs on all of them.
 
@@ -699,7 +699,7 @@ sh bootstrap/test.sh
 ```
 
 - **Needs**: wasmtime; Deno, Node or Bun for `--js`
-- **Status**: 0.7.15, so anything may still change
+- **Status**: 0.7.16, so anything may still change
 - **To read first**: `documents/tour.md`
 - **In VS Code**: `editors/vscode`, syntax coloring
 - **License**: MIT

@@ -3296,3 +3296,6 @@ heard, since every struct has one already, and two traits that both had an
 answer and let the first in line give it. "Fix all five", said Dan. What was
 written goes before what nobody wrote, two that disagree are asked to settle it,
 and a path may be a `Text`.
+
+"Release 0.7.15", said Dan. What a trait says is heard, and two that say
+different things are asked which.

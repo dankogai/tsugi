@@ -124,7 +124,7 @@ function wantsLibrary(toks: Tok[], parsed: Program): boolean {
 // it, for what is wanted of a module before its user is parsed.
 function usedAt(toks: Tok[], j: number, mod: string): string | undefined {
   if (toks[j].k !== "kw") return undefined;
-  if (toks[j].text !== "use" && toks[j].text !== "import") return undefined;
+  if (toks[j].text !== "use") return undefined;
   const name = toks[j + 1];
   if (name.text === "{" && name.k === "op") {
     // `use { a, b } from 'path'`.

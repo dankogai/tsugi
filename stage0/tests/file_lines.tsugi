@@ -12,19 +12,19 @@ let main() {
     array(2 * page) { Byte(121) } ++ '\nz',
   ]
   for data in all {
-    writeFile(path, data)
+    writeFile(path, data).value!
     let f = File::open(path).value!
     let lines = f.lines()
     say(lines.map(count).toArray(), lines.map { $0.value! }.toArray() ==
       data.lines())
-    f.close()
+    f.close().value!
   }
-  writeFile(path, 'one\ntwo\nthree')
+  writeFile(path, 'one\ntwo\nthree').value!
   let f = File::open(path).value!
   say(f)
   for line in f.lines() { say(line) }
   for line in f.lines() { say(line); break }
-  f.close()
+  f.close().value!
   say(f)
-  writeFile(path, '')
+  writeFile(path, '').value!
 }

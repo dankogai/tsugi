@@ -59,8 +59,8 @@ nil     return  self    struct    trait   true     try      type
 typealias       union   use       var     while
 ```
 
-`fn` and `type` mean nothing: the parser stops at each with a message that
-says what to write instead. `import` is `use`.
+`fn`, `import` and `type` mean nothing: the parser stops at each with a message
+that says what to write instead.
 
 These are names that mean something in one place only, and are names
 anywhere else:
@@ -230,8 +230,8 @@ end         = ";" | (a new line) | (before "}") | (the end of the file) ;
 ### `use`
 
 ```ebnf
-use         = ( "use" | "import" ) lowerName [ "from" bytesLit ] end
-            | ( "use" | "import" ) "{" commas(useName) "}" "from" bytesLit end ;
+use         = "use" lowerName [ "from" bytesLit ] end
+            | "use" "{" commas(useName) "}" "from" bytesLit end ;
 useName     = ( lowerName | upperName ) [ params [ ":" type ] ]
               [ "as" ( lowerName | upperName ) ] ;
 ```

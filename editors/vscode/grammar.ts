@@ -463,7 +463,7 @@ const grammar = {
         {
           name: "meta.import.tsugi",
           match:
-            `${NB}(use|import)\\s+(?!(?:${KW_ALL})${NA})(${LOWER})(?:\\s+(from)${NA})?`,
+            `${NB}(use)\\s+(?!(?:${KW_ALL})${NA})(${LOWER})(?:\\s+(from)${NA})?`,
           captures: {
             1: { name: "keyword.control.import.tsugi" },
             2: { name: "entity.name.namespace.tsugi" },

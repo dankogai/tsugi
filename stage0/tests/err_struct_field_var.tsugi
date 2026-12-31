@@ -1,0 +1,1 @@
+struct S { .y:I64, var .x:I64 }

@@ -56,6 +56,6 @@ let main() {
   say('10: ', laws([-4, -1, 0, 1, 2, 3, 4, 8, 12, 16, 81, 100, 256]))
   var calls = 0
   none.map({ n in calls += n })
-  root(5).map({ n in calls += n })
+  let _ = root(5).map({ n in calls += n })
   say('11: ', calls)
 }

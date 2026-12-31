@@ -335,7 +335,7 @@ let main() {
 ## The standard sequences
 
 A [`Text`](Text.md) is one too, of its graphemes, and its
-`codepoints` another, of `U32`.
+`codePoints` another, of `U32`.
 
 | Type        | Its elements                                              |
 | ----------- | --------------------------------------------------------- |

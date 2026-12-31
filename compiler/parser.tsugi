@@ -3080,8 +3080,21 @@ extend Parser {
   // Fails if a function or a property is next, or is after a `;`: those of
   // the type `name` are declared outside its braces.
   let .noFunction(name:Bytes) {
-    let word = if .isOp(';') { .peek(1) } else { .tok() }
+    let from = if .isOp(';') { 1 } else { 0 }
+    let word = .peek(from)
     if !lexer.has(['let', 'var', 'get', 'set'], word.text) { return }
+    if word.text == 'let' || word.text == 'var' {
+      // `var .x:T`, or `var x:T`, is a field.
+      let n = if .peek(from + 1).text == '.' { from + 2 } else { from + 1 }
+      if .peek(n).kind == .lower && .peek(n + 1).text == ':' {
+        ast.fail(
+          word.pos,
+          'a field is written with no `' ++ word.text ++ '`: `.' ++
+            .peek(n).text ++ ':T`; in a `var` of `' ++ name ++
+            '` it can change',
+        )
+      }
+    }
     ast.fail(
       word.pos,
       'a function or a property of `' ++ name ++ '` is declared outside it: ' ++
@@ -5554,10 +5567,13 @@ extend Parser {
         }
       }
       let exported = present(.exportAt)
-      if (.isKw('use') || .isKw('import')) && .opAt(.i + 1, '{') {
+      if .isKw('import') {
+        ast.fail(.tok().pos, 'a module is used by `use`, not `import`')
+      }
+      if .isKw('use') && .opAt(.i + 1, '{') {
         .i += 1
         .useNames()
-      } else if .isKw('use') || .isKw('import') {
+      } else if .isKw('use') {
         .i += 1
         if .tok().kind == .upper && .tok().text == 'STD' {
           ast.fail(

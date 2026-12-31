@@ -7,7 +7,7 @@ let main() {
   say(s.count)
   say(s[0])
   say(s[3])
-  say(s[3].codepoints.count)
+  say(s[3].codePoints.count)
   say(s[5])
   say(s[s.count - 1])
   say(s[0] == s[0])
@@ -36,7 +36,7 @@ let main() {
   // Flags are one grapheme each, of two code points.
   let flags = utf8('\xf0\x9f\x87\xaf\xf0\x9f\x87\xb5\xf0\x9f\x87\xba\xf0\x9f\x87\xb8')
   say(flags.count)
-  say(flags[1].codepoints)
+  say(flags[1].codePoints)
   say(flags[1...1].bytes.count)
 }
 

@@ -273,9 +273,7 @@ available under bare names, their own or with `as` others. From a file
 of JavaScript, in a program built with `--js`, each name is a function
 with the type written after it. See
 [Modules](#modules), [Modules by URL](#modules-by-url) and
-[JavaScript modules](#javascript-modules). `import` means
-the same as `use`: it is the older spelling, kept for now so that programs
-written with it still compile.
+[JavaScript modules](#javascript-modules).
 
 ### `export`
 
@@ -1756,7 +1754,7 @@ are declared, however they are written.
 | `if c { a }`                           | no value; `a` must produce none                              |
 | `if let p = e { a } else { b }`        | `a` if `e` fits the pattern `p`, whose names `a` can use     |
 | `if let name = e { a }`                | the same with `.some(name)` for `p`: `e` is a `T?`            |
-| `if let (p, q) = e { a }` `if let Point(p, q) = e { a }` | the same with `.some(...)` around it, where `e` is an optional |
+| `if let (p, q) = e { a }` `if let Point(p, q) = e { a }` | the same with `.some(...)` around it, where `e` is an optional; a pattern that fits every `e` is an error |
 | `if let _ = e { a }`                   | the same with `.some(_)` for `p`: `a` if `e` is not `nil`     |
 | `if var p = e { a }`                   | the same, with each name `p` binds a `var`                   |
 | `if let name { a }`                    | `if let name = name { a }`                                   |
@@ -1782,6 +1780,9 @@ About `try`:
 - As a statement, `try e` keeps nothing of a success, whatever its type:
   `try writeFile(path, data)` goes on if the file was written and returns
   the `.err` if not.
+- A `Result` that is dropped, as `writeFile(path, data)` alone drops one, is
+  an error: `try` hands its `.err` on, `.value!` stops the program at one, and
+  `let _ = writeFile(path, data)` goes on after one.
 - `try e` on a `Result<T, E>` is `match e { .ok(x) => x, .err(e) => return
   .err(e) }`, so the function around it must return a `Result` with the same
   `E`; what its `T` is does not matter. On a `T?` it is `match e { .some(x)
@@ -2417,7 +2418,7 @@ is, and a message of the compiler's names the type `Text`.
 
 A `Text` is text as a sequence of graphemes. It holds UTF-8 that is
 well formed, always, and is not changed once made; `_bytes` is not for a
-program to touch, and `s.bytes`, `c.bytes` and `s.codepoints.bytes` are
+program to touch, and `s.bytes`, `c.bytes` and `s.codePoints.bytes` are
 copies of it. A `Grapheme` is one extended grapheme cluster of
 Unicode Standard Annex #29, by the properties of Unicode 18.0.
 
@@ -2447,7 +2448,7 @@ where `"` and a backtick are errors:
 | `Text::fromCodePoints(u, v, ...)` | `Text?`     | of any number of `U32`, or of one `Sequence<U32>`; `nil` if one is a surrogate or past 0x10FFFF |
 | `s.count`                        | `Int64`      | how many graphemes; counted once                |
 | `s.isEmpty`                      | `Bool`       | whether it has none                             |
-| `s.codepoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count`, and `bytes`, a copy of its UTF-8 |
+| `s.codePoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count`, and `bytes`, a copy of its UTF-8 |
 | `s.bytes`                        | `Bytes`      | a copy of its UTF-8                             |
 | `s.escaped()`                     | `Text`       | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\u{XXXX}` or `\u{XXXXXX}` in lower-case hex for other control characters and code points past U+007E |
 | `s.unescaped()`                   | `Text?`      | the Text a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
@@ -2459,7 +2460,7 @@ where `"` and a backtick are errors:
 | `s.splitted(separator: t)`       | `[Text]`     | the pieces of `s` between each `t`, as whole graphemes |
 | `s[n]`                           | `Grapheme`   | the grapheme at place `n`, an `Int64`; counted from the end if it is below zero; traps unless `-s.count <= n < s.count` |
 | `s[r]`                           | `Text`       | with `r` a `Range<Int64>`, the graphemes at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]`, and a `b` below zero, are as for an array |
-| `c.codepoints` `c.bytes`         | as above     | of a `Grapheme`                                 |
+| `c.codePoints` `c.bytes`         | as above     | of a `Grapheme`                                 |
 | `c.string`                       | `Text`       | the Text of the one `Grapheme`                  |
 | `Grapheme("é")`                  | `Grapheme`   | the one that the literal is                     |
 
@@ -2905,7 +2906,9 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `.captures`, `.named`, `.mark` and `.input`, its places counted in
   units; `m[1]` is `m.captures[1]`, and `m["year"]` `m.named["year"]`.
 - By the Text, `s.replaced(re, with: t)` and `s.replacedAll(re, with: t)` are
-  the first two, and `s.replace` and `s.replaceAll` give a `var` that;
+  the first two, and `s.replace` and `s.replaceAll` give a `var` that; with a
+  function for `t` they are `s.replacedWith(re, f)`, `s.replacedAllWith(re, f)`,
+  `s.replaceWith` and `s.replaceAllWith`, which may be written so too;
   `s.splitted(re)` is `re.splitted(s)`. A `Text` may stand for `re`: it is
   found as whole graphemes, an empty one nowhere, and `t` takes its place as
   it is, with no `$` read.
@@ -3166,7 +3169,7 @@ size`. Several that are smaller may still take more memory than there is.
   the file whole, with its `.tsugi`, and has letters, digits, `_`, `-`,
   `.` and `/` alone. It may stand in double quotes as well, `"./shapes.tsugi"`.
   So `use name` is `use name from './name.tsugi'`.
-  `import` is the same as `use`, with `from` or without.
+  `import`, the older spelling of `use`, is a keyword still and an error.
 - A module is its file. Two paths to one file are one module, whatever
   each file that uses it calls it, and its variables are made once. Two
   files of one name in two directories are two modules.

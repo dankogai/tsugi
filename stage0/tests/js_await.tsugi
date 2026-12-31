@@ -31,7 +31,7 @@ async let main() {
 
   // An `async` function kept in a JSWorld.
   var js = JSWorld()
-  js.eval(String('let n = 1; const wait = async (x) => (await null, n += x)'))
+  let _ = js.eval(String('let n = 1; const wait = async (x) => (await null, n += x)'))
   if let .ok(p) = js.eval(String('wait(2)')) {
     match await p.promise() {
       .ok(v) => say(v.number)

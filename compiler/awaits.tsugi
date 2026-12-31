@@ -206,11 +206,14 @@ let isMade(v:ast.Expr):Bool {
   }
 }
 
+// One that is dropped is there for the checker all the same, which says so of
+// a Result: see `.expr` there.
 let discard(v:ast.Expr?):[ast.Stmt] {
-  if let x = v {
-    if !isMade(x) { return [statement(x)] }
+  let x = v ?? return []
+  match x.node {
+    .blockExpr => if isMade(x) { [] } else { [statement(x)] },
+    _ => [statement(x)],
   }
-  []
 }
 
 // The expressions right inside `e`, but for the closures.

@@ -5,6 +5,46 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+This release changes the language: three things that compiled do not any more.
+The compiler finds each and says what to write.
+
+### Changed
+
+- **A `Result` that nothing looks at is an error.** `writeFile(path, data)` on
+  its own failed without a word. Write `try writeFile(path, data)` to hand the
+  failure on, `writeFile(path, data).value!` to stop the program at one, or
+  `let _ = writeFile(path, data)` to let it be. See
+  [Result.md](documents/Result.md#not-to-be-dropped).
+- **`s.codepoints` is `s.codePoints`**, of a `Text` and of a `Grapheme`, as
+  `Text::fromCodePoints` has it.
+- **`import` is not a spelling of `use` any more.** Write `use`.
+- An `if let` or a `while let` whose pattern fits whatever comes, as
+  `if let (a, b) = (1, 2)`, is an error, as `if let a = 1` was: there is nothing
+  to ask.
+
+### Added
+
+- `s.replacedWith(re, f)` and `s.replacedAllWith(re, f)` of a `Text`, and
+  `replaceWith` and `replaceAllWith`, which change a `var`. Where `replaced`,
+  `replacedAll`, `replace` or `replaceAll` is given a function, of a `Text` or
+  a `RegExp`, it is these: `s.replacedAll(/\d+/) { "<" ++ $0.text ++ ">" }`.
+
+### Fixed
+
+- The number that `reduce` begins with is of the type that its function wants:
+  `xs.reduce(0) { $0 + $1 }` and `xs.reduce(0, +)` of an `[I32]`, a `[U8]` or a
+  `[BigInt]` were refused, since the `0` was an `I64`.
+- A `nil` given to a generic function waits for the other arguments, as a number
+  does: `both(nil, n)` of an `n:I64?`.
+- `tsugi run` that is killed ends its program too, with `--native` or without.
+  The program ran on to its own end.
+- What is after `??` is called so where its type is wrong, and not a `match`
+  arm; and `struct S { var .x:I64 }` is told that a field is written `.x:T`.
+- [flowcontrol.md](documents/flowcontrol.md) said that a condition is a `Bool`
+  and nothing else: a `0` and a `1` written out are too.
+
 ## 0.7.16, 2026-12-31
 
 ### Added

@@ -22,7 +22,7 @@ let main() {
     'kept(U64::max)[1] == U64::max',
     '(kept(0.1), kept(VI8x16(repeating: -3)), kept(VF64x2(0.5, -1.0)))',
     'let file = File::create(\'eval_buffer.bin\').value!',
-    'file.write(from: b); file.read(at: 0, into: c, part: 1...)',
+    'file.write(from: b).value!; file.read(at: 0, into: c, part: 1...)',
     'c.toArray()',
     'b.free(); b.count',
     'b[0] = 1',

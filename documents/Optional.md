@@ -323,7 +323,8 @@ let main() {
   value alone. After `if let` and `while let` a name is for the value.
 - A pattern inside of another looks into an optional as well:
   `if let (1, b) = pair` of an `(I64?, I64)`. There a name is again for the
-  whole: `(.some(a), b)` has the value.
+  whole: `(.some(a), b)` has the value. So `if let (a, b) = pair` would always
+  hold, and is an error.
 
 ## `map` and `flatMap`
 

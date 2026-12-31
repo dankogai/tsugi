@@ -1,0 +1,2 @@
+let each(f:(I64):()) { f(1) }
+each { n in writeFile('x.bin', '') }

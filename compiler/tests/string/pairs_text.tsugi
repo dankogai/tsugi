@@ -28,9 +28,9 @@ let main() {
   say(t)
   t = "e\u{301}"
   t.normalize()
-  say(t.codepoints.count)
+  say(t.codePoints.count)
   t.normalize(form: .nfd)
-  say(t.codepoints.count, " ", s)
+  say(t.codePoints.count, " ", s)
   t = "ß\n"
   t.fold()
   t.escape()

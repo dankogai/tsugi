@@ -1884,6 +1884,9 @@ no number, because not a digit: x
 - `try digit(c)` is the digit if there is one. If there is not, `number`
   returns that `.err` at once, to its own caller. A function that uses `try`
   on a `Result` must itself return a `Result` with the same kind of reason.
+- A `Result` is not dropped by mistake: `writeFile(path, data)` alone is an
+  error. `try` before it hands a failure on, `.value!` after it stops the
+  program, and `let _ =` before it lets a failure be.
 - `try` works on an `Option` too, in a function that returns one: a `nil`
   is passed up.
 - `map` and `flatMap` work on a `Result` as on an optional, and `mapError`
@@ -1951,7 +1954,7 @@ with the text of a value where `${value}` is.
 ```typescript
 let main() {
   let s = "naïve 👨‍👩‍👧"
-  say("0: ", s.count, " ", s.codepoints.count, " ", s.bytes.count)
+  say("0: ", s.count, " ", s.codePoints.count, " ", s.bytes.count)
   say("1: ", s[2], " ", s[..<5])
   say("2: ", Text(s.toArray().reversed()))
   say("3: ", s.indexOf("v"), " ", s.includes("👩"))

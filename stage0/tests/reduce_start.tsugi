@@ -1,0 +1,31 @@
+// A number that `reduce` begins with is of the type that its function wants of
+// it, and an Int64 or a Float64 only where that says nothing.
+let add(a:I32, b:I32):I32 { a + b }
+let main() {
+  let xs:[I32] = [1, 2, 4]
+  say('0: ', (xs.reduce(0) { $0 + $1 }, xs.reduce(0, +), xs.reduce(1, *)))
+  say('1: ', (xs.reduce(0, add), xs.reduce(10) { $0 - $1 }))
+  say('2: ', (xs.reduceInto(0) { $0 += $1 }, xs.reduce(-5) { $1 + $0 }))
+  let bytes:[U8] = [1, 2, 4]
+  say('3: ', (bytes.reduce(0) { $0 | $1 }, bytes.reduce(255) { $0 & $1 }))
+  say('4: ', bytes.reduce(0) { a, b in a > b ? a : b })
+  say('5: ', bytes.reduce(0) { max($0, $1) })
+  // Of another type, which the function says.
+  say('6: ', bytes.reduce(0) { $0 * 10 + I64($1) })
+  say('7: ', bytes.reduce(0) { n, _ in n + 1 })
+  say('8: ', bytes.reduce(0.0) { $0 + F64($1) })
+  let big:[BigInt] = [1, 6]
+  say('9: ', (big.reduce(0, +), big.reduce(1) { $1 * $0 },
+    big.reduce(0) { $0 | $1 }))
+  let halves:[F32] = [1.5, 2.5]
+  say('10: ', (halves.reduce(0.0, +), halves.reduce(1.0) { $0 * $1 }))
+  let pairs:[(I32, I32)] = [(1, 2), (3, 4)]
+  say('11: ', pairs.reduce(0) { $0 + $1.0 * $1.1 })
+  // Nothing says more than the number does.
+  say('12: ', bytes.reduce(5) { n, _ in n })
+  say('13: ', bytes.reduce(300) { n, _ in n.toText().count })
+  // One in another.
+  say('14: ', xs.reduce(0) { n, x in x * I32(bytes.reduce(1) { $0 * $1 }) + n })
+  let n:U16 = [U16(3), 4].reduce(0) { $0 + $1 }
+  say('15: ', n)
+}

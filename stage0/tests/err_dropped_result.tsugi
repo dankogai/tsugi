@@ -1,0 +1,9 @@
+let half(n:I64):Result<I64, Text> {
+  if n % 2 == 0 { .ok(n / 2) } else { .err(Text('odd')) }
+}
+let main() {
+  half(4).value!
+  let _ = half(3)
+  half(3)
+  say('not reached')
+}

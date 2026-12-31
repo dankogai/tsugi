@@ -4,8 +4,8 @@ let main() {
   var js = JSWorld()
   say(js.eval(String('var x = []+[];')))
   say(js.eval(String('typeof x + " " + x.length')))
-  js.eval(String('let n = 41; const k = 1; class P { a = 5 }'))
-  js.eval(String('function up() { return ++n }'))
+  let _ = js.eval(String('let n = 41; const k = 1; class P { a = 5 }'))
+  let _ = js.eval(String('function up() { return ++n }'))
   say(js.eval(String('up() + k + new P().a')))
   // Declared again, and what was made before has the one it had.
   say(js.eval(String('let n = 100; n')))
@@ -23,11 +23,11 @@ let main() {
   // Another has none of it, but the same globals.
   var other = JSWorld()
   say(other.eval(String('typeof x + typeof n + typeof up')))
-  js.eval(String('globalThis.shared = 5'))
+  let _ = js.eval(String('globalThis.shared = 5'))
   say(other.eval(String('shared')))
   // A copy is the same one.
   var same = js
-  same.eval(String('n = 8'))
+  let _ = same.eval(String('n = 8'))
   say(js.eval(String('n')))
   // A function that it gives has its scope.
   if let .ok(add) = js.eval(String('(m) => n += m')) {
@@ -35,16 +35,16 @@ let main() {
     say(js.eval(String('n')))
   }
   // An `eval` in a piece declares for the next too.
-  js.eval(String('eval("var q = 9")'))
+  let _ = js.eval(String('eval("var q = 9")'))
   say(js.eval(String('q')))
   // Many pieces that declare, one in another's scope, and many more that
   // do not, which are all in the last one's.
   var count = JSWorld()
-  count.eval(String('let sum = 0'))
+  let _ = count.eval(String('let sum = 0'))
   for i in 1 ... 100 {
-    count.eval(String('let last = sum += ') ++ i.toText())
+    let _ = count.eval(String('let last = sum += ') ++ i.toText())
   }
   say(count.eval(String('sum + " " + last')))
-  for _ in 0 ..< 10000 { count.eval(String('sum += 1')) }
+  for _ in 0 ..< 10000 { let _ = count.eval(String('sum += 1')) }
   say(count.eval(String('sum + " " + last')))
 }

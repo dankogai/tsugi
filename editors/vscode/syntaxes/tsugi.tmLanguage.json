@@ -547,7 +547,7 @@
       "patterns": [
         {
           "name": "meta.import.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(use|import)\\s+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?:\\s+(from)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))?",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}])(use)\\s+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_\\x{10000}-\\x{EFFFD}][\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]*)(?:\\s+(from)(?![\\p{L}\\p{M}\\p{N}_\\x{200D}\\x{10000}-\\x{EFFFD}]))?",
           "captures": {
             "1": {
               "name": "keyword.control.import.tsugi"

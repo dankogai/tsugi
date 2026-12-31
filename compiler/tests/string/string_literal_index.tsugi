@@ -5,7 +5,7 @@ let main() {
   say(s.count)
   say(s[2])
   say(s[6])
-  say(s[6].codepoints.count)
+  say(s[6].codePoints.count)
   say(s[s.count - 1])
   say(s[0..<5])
   say(s[6...6])

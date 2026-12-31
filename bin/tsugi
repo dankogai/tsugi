@@ -279,9 +279,33 @@ needs_native() {
 # Makes $work, a directory for what is not kept.
 working() {
   work=$(mktemp -d) || exit 1
+  program=
   trap 'rm -rf "$work"' EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
+  trap 'stop 129' HUP
+  trap 'stop 130' INT
+  trap 'stop 131' QUIT
+  trap 'stop 143' TERM
+}
+
+# Ends with the status $1, and the program that runs, if one does.
+stop() {
+  if [ -n "$program" ]; then kill "$program" 2>/dev/null; fi
+  exit "$1"
+}
+
+# Runs a program and gives its status. It runs beside this, which waits for
+# it: a shell hears of a signal only after what it runs before going on, and
+# the program of a `tsugi run` that is killed would run on. What runs beside
+# a shell is given no input unless it is said which.
+running() {
+  exec 3<&0
+  "$@" <&3 3<&- &
+  program=$!
+  exec 3<&-
+  status=0
+  wait "$program" || status=$?
+  program=
+  return "$status"
 }
 
 # Writes the program of the file $1 to $2, as a native one, by way of $work.
@@ -379,7 +403,7 @@ if [ -n "$native" ]; then
   needs_wasmtime
   working
   natively "$file" "$work/program" || exit $?
-  "$work/program" "$@"
+  running "$work/program" "$@"
   exit $?
 fi
 needs_wasmtime
@@ -397,7 +421,7 @@ fetching "$file" "$work/errors" build "$file" "$work/program.wasm" || exit $?
 # than its stack; its list of them says nothing of the program, and is cut.
 status=0
 # shellcheck disable=SC2086
-wasmtime run -O gc-heap-initial-size=1073741824 -D max-backtrace=1 $stack \
+running wasmtime run -O gc-heap-initial-size=1073741824 -D max-backtrace=1 $stack \
   -S inherit-env $dirs "$work/program.wasm" "$@" ||
   status=$?
 if [ "$status" -eq 134 ]; then

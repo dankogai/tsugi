@@ -267,8 +267,10 @@ export function rewriteAsync(
   const made = (v: Expr) =>
     (v.k === "var" && v.name.startsWith("%a")) ||
     (v.k === "block" && v.stmts.length === 0 && v.tail === undefined);
+  // One that is dropped is there for the checker all the same, which says so
+  // of a Result: see `expr` there.
   const discard = (v: Expr | undefined): Stmt[] =>
-    v === undefined || made(v) ? [] : [stmt(v)];
+    v === undefined || (made(v) && v.k === "block") ? [] : [stmt(v)];
 
   // `e` with `f` of each of those in its place.
   function mapped(e: Expr, f: (x: Expr) => Expr): Expr {

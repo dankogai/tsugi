@@ -9,48 +9,48 @@ let main() {
   // e and a combining acute, a space, the ligature fi, a space, a Hangul
   // syllable, and an A with a ring and an acute.
   let s = text([0x65, 0x301, 0x20, 0xfb01, 0x20, 0xac01, 0x20, 0x1fa])
-  say(s.codepoints)
-  say(s.normalized().codepoints)
-  say(s.normalized(form: .nfc).codepoints)
-  say(s.normalized(form: .nfd).codepoints)
-  say(s.normalized(form: .nfkc).codepoints)
-  say(s.normalized(form: .nfkd).codepoints)
+  say(s.codePoints)
+  say(s.normalized().codePoints)
+  say(s.normalized(form: .nfc).codePoints)
+  say(s.normalized(form: .nfd).codePoints)
+  say(s.normalized(form: .nfkc).codePoints)
+  say(s.normalized(form: .nfkd).codePoints)
   // The marks are put in canonical order: a dot below, 220, before an
   // acute, 230, whichever comes first.
   let marks = text([0x71, 0x301, 0x323])
-  say(marks.normalized(form: .nfd).codepoints)
+  say(marks.normalized(form: .nfd).codePoints)
   say(marks.normalized(form: .nfd) == text([0x71, 0x323, 0x301]))
   // Jamo compose to a syllable.
-  say(text([0x1100, 0x1161, 0x11a8]).normalized().codepoints)
+  say(text([0x1100, 0x1161, 0x11a8]).normalized().codePoints)
   say(String('ascii stays').normalized(form: .nfkd))
 
   // The full case mappings: the sharp s of `Strasse` is `SS` in capitals,
   // and folds to `ss`.
   let word = text([0x53, 0x74, 0x72, 0x61, 0xdf, 0x65])
-  say(word.uppercased().codepoints)
-  say(word.lowercased().codepoints)
-  say(word.folded().codepoints)
+  say(word.uppercased().codePoints)
+  say(word.lowercased().codePoints)
+  say(word.folded().codePoints)
   say(word.folded() == String('STRASSE').folded())
   say(String('MiXeD').folded() == String('mixed').folded())
   // A capital sigma is a final one at the end of a word: ODOS.
   let odos = text([0x39f, 0x394, 0x39f, 0x3a3])
-  say(odos.lowercased().codepoints)
-  say(text([0x39f, 0x3a3, 0x39f]).lowercased().codepoints)
-  say(text([0x3a3]).lowercased().codepoints)
+  say(odos.lowercased().codePoints)
+  say(text([0x39f, 0x3a3, 0x39f]).lowercased().codePoints)
+  say(text([0x3a3]).lowercased().codePoints)
   // A ligature, and n with an apostrophe before it.
-  say(text([0xfb03, 0x149]).uppercased().codepoints)
+  say(text([0xfb03, 0x149]).uppercased().codePoints)
   // The dotted capital I is i and a dot above, but in Turkish and Azeri
   // just i; there, i is the dotted capital, and I the dotless i.
-  say(text([0x130]).lowercased().codepoints)
-  say(text([0x130]).lowercased(language: 'tr').codepoints)
-  say(String('i').uppercased(language: 'az').codepoints)
-  say(String('I').lowercased(language: 'tr-TR').codepoints)
-  say(text([0x49, 0x307]).lowercased(language: 'tr').codepoints)
-  say(String('I').folded(language: 'tr').codepoints)
+  say(text([0x130]).lowercased().codePoints)
+  say(text([0x130]).lowercased(language: 'tr').codePoints)
+  say(String('i').uppercased(language: 'az').codePoints)
+  say(String('I').lowercased(language: 'tr-TR').codePoints)
+  say(text([0x49, 0x307]).lowercased(language: 'tr').codePoints)
+  say(String('I').folded(language: 'tr').codePoints)
   // In Lithuanian, an i keeps its dot under an accent above.
-  say(text([0x49, 0x301]).lowercased(language: 'lt').codepoints)
-  say(text([0xcc]).lowercased(language: 'lt').codepoints)
-  say(text([0x69, 0x307]).uppercased(language: 'lt').codepoints)
+  say(text([0x49, 0x301]).lowercased(language: 'lt').codePoints)
+  say(text([0xcc]).lowercased(language: 'lt').codePoints)
+  say(text([0x69, 0x307]).uppercased(language: 'lt').codePoints)
   say(String('ascii Only').uppercased())
   say(text([0x65, 0x301, 0x41]).graphemes.count)
 
@@ -62,8 +62,8 @@ let main() {
   say(e.upper)
   say(e.lower)
   say(U32(0x1e9e).fold)
-  say(e.decomposition.codepoints)
-  say(e.compatibility.codepoints)
+  say(e.decomposition.codePoints)
+  say(e.compatibility.codePoints)
   say(U32(0x41).decomposition.isEmpty)
   say(U32(0xfb01).compatibility)
   say(U32(0xfb01).decomposition.isEmpty)

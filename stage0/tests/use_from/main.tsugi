@@ -2,7 +2,7 @@
 use geometry from './lib/geometry.tsugi'
 use util
 use helper from './lib/sub/helper.tsugi'
-import money from './lib/money.tsugi'
+use money from './lib/money.tsugi'
 // Two paths to one file are one module, whatever it is called here.
 use same from './lib/../lib/geometry.tsugi'
 use again from './util.tsugi'

@@ -1514,7 +1514,12 @@ let renamedTo:[Bytes:(Bytes, Bytes)] = [
   'lowered': ('lowercased', '0.6.4'),
   'upper': ('uppercase', '0.6.4'),
   'lower': ('lowercase', '0.6.4'),
+  'codepoints': ('codePoints', '0.8.0'),
 ]
+// What is said of a Result that nothing looks at.
+let mayHaveFailed = 'this may have failed, and nothing asks whether it has: ' ++
+  '`try` before it hands the error on, `.value!` after it stops the program, ' ++
+  'and `let _ =` before it lets it be'
 // And what other languages call it.
 let knownAs:[Bytes:[Bytes]] = [
   'contains': ['includes', 'has'],
@@ -1646,6 +1651,8 @@ let itHas(names:[Bytes]):Bytes {
   '; it has ' ++
     (if shown.count > 0 { shown.joined(', ') ++ ' and ' } else { '' }) ++ last
 }
+// What has a function of its name and `With`, which takes a function.
+let byFunction = ['replace', 'replaceAll', 'replaced', 'replacedAll']
 // What begins with a value, its first argument, and goes on with a closure.
 let reduces(called:Bytes):Bool {
   (called.endsWith('::reduce') || called.endsWith('::reduceInto')) &&
@@ -5965,15 +5972,37 @@ let nameless = '`_` names nothing: a value that is used is given a name'
 // Whether `e` is a literal whose type its place says.
 let literally(e:ast.Expr):Bool { numeral(e) || oneByte(e) || isText(e) }
 
+// Whether `start`, which `reduce` begins with and the first of what is given
+// for `params` but for the value it is called on, is a number written out that
+// could be of the type of the elements, if that is not what it is anyway: an
+// integer for what is no float, and a float for one.
+let startsLate(start:ast.Expr, params:[ast.Type]):Bool {
+  if !numeral(start) { return false }
+  match ast.opened(params[2]) {
+    .fnTy(params: taken) => {
+      if taken.count < 2 { return false }
+      let of = ast.opened(taken[1])
+      if floating(start) {
+        ast.has(['float32', 'adt'], ast.kind(of))
+      } else {
+        !isFloat(of)
+      }
+    }
+    _ => false,
+  }
+}
+
 // Whether argument `i` of `es` is a number written out or a literal of
 // one byte whose type, `want[i]`, is still open, with an argument after it
-// that is no such literal and is of that same type.
+// that is no such literal and is of that same type. So does a `nil`, for
+// any argument that is none.
 let waits(es:[ast.Expr], want:[ast.Type], i:I64):Bool {
-  if !literally(es[i]) { return false }
+  let none = ast.bareNil(es[i])
+  if !none && !literally(es[i]) { return false }
   match ast.opened(want[i]) {
     .metaTy(open) => {
       for j in i + 1 ..< es.count {
-        if literally(es[j]) { continue }
+        if ast.bareNil(es[j]) || !none && literally(es[j]) { continue }
         match ast.opened(want[j]) {
           .metaTy(m) => {
             if m.id == open.id { return true }
@@ -6739,6 +6768,9 @@ struct Checker {
   // given to begin with, by where the closure is that is given with it.
   .filling:(Bytes, Bytes)? = nil,
   .reducing:(ast.Pos, Bytes)? = nil,
+  // Whether what `reduce` begins with, a number written out, waits for the
+  // function after it to say its type, in the call that is looked at next.
+  .begins:Bool = false,
   // The choices `.name(x)` that an `await` was written after, in a function
   // of a type, by the names that awaits.tsugi gave them.
   .dots:[Bytes:ast.Expr] = [:],
@@ -8998,6 +9030,24 @@ extend Checker {
     open
   }
 
+  // One of two operands that is open, and leans to a number written out, is
+  // of the type of the other, `t`, if that is a number of core.tsugi's, as a
+  // BigInt is; and what it leans to if not.
+  let .leaning(open:ast.Type?, t:ast.Type?):ast.Type? {
+    let one = try open
+    let other = t ?? return open
+    if ast.kind(one) != 'meta' || ast.kind(other) == 'meta' { return open }
+    if !.leanings.some({ sameMeta(ast.opened($0.0), one) }) { return open }
+    if let .adtTy(name: name) = other {
+      if present(.info.fns[name ++ '::fromIntegerLiteral']) {
+        unify(one, other)
+        return .some(ast.opened(one))
+      }
+    }
+    if ast.kind(other) == 'sized' || isFloat(other) { return open }
+    .some(.settled(one))
+  }
+
   // `[a, ...xs, b]`, whose elements are of type `elem`: the arrays `[a]`, `xs`
   // and `[b]` joined, and of `xs` alone `xs`. A sequence of another type is
   // its `toArray()`. Where nothing but maps is spread it is a map of theirs,
@@ -9457,7 +9507,17 @@ extend Checker {
     // argument after it that is no such literal is of that same type, the
     // literal waits for it, as one beside an operator does:
     // `span(1, U8(5))`, `same('t', b)`.
+    // So does a `nil`, for any argument that is none.
     var late:[I64] = []
+    let started = .begins && ast.kind(ast.opened(want[skip])) == 'meta'
+    .begins = false
+    let leant = .leanings.count
+    if started {
+      let plain = if floating(es[skip]) { ast.Type.floatTy } else {
+        ast.Type.intTy
+      }
+      .leanings.push((ast.opened(want[skip]), plain))
+    }
     // Which of them are of a type that only the arguments say.
     let asked = want.map { ast.isMeta(ast.opened($0)) }
     var turn = 0
@@ -9466,7 +9526,7 @@ extend Checker {
       let i = if first { turn } else { late[turn - es.count] }
       turn += 1
       if first && i >= skip && !(vars.count > 0 && vars[i]) &&
-        waits(es, want, i) {
+        (started && i == skip || waits(es, want, i)) {
         late.push(i)
         continue
       }
@@ -9541,6 +9601,7 @@ extend Checker {
       // What this argument is may say what the next one takes.
       .improve()
     }
+    while .leanings.count > leant { .leanings.pop() }
     if early.count > 0 { .leading.push(early) }
   }
 
@@ -10542,6 +10603,19 @@ extend Checker {
     if .late.count > 0 {
       if let .some((one, others)) = .takeLate(e) { .ready(one, hint, others) }
     }
+    if drop {
+      if let .varExpr(name: name) = e.node, name.startsWith('%a') {
+        // What an `await` gave, as a statement: only a Result says anything.
+        let ty = .inner(var e, nil, false)
+        if isNamed(stripped(ty), 'core.Result') {
+          ast.fail(e.pos, mayHaveFailed)
+        }
+        e.node = .blockExpr(stmts: [], tail: nil)
+        e.ty = .some(.unitTy)
+        .typed.push(e)
+        return .unitTy
+      }
+    }
     // An expression that only computes a value, where no value is wanted,
     // does nothing. Most often it is the second line of an expression that
     // was meant to go on, which begins with `+`, `-`, `(`, `[` or `.`.
@@ -10577,6 +10651,9 @@ extend Checker {
           if let why = unused(.info, d, ast.opened(on)) { ast.fail(e.pos, why) }
         }
         _ => {}
+      }
+      if isNamed(stripped(ty), 'core.Result') {
+        ast.fail(e.pos, mayHaveFailed)
       }
     }
     if .trips.count > before { .roundTrip(var e, ty, before) } else {
@@ -11841,6 +11918,7 @@ extend Checker {
         if ast.isUnit(t) {
           ast.fail(inner.pos, 'cannot match on a value of type ()')
         }
+        .asks(pat, ast.opened(t))
         .boolTy
       }
       .blockExpr(var stmts, tail) => .block(var e, var stmts, tail, hint, drop),
@@ -13399,6 +13477,17 @@ extend Checker {
               var one = given[0]
               if .givesFunction(var one) { m = '_mappedBy' }
             }
+            if ast.has(byFunction, m) && given.count == 2 &&
+              .isFunction(t, m ++ 'With') {
+              // `s.replacedAll(re) { f }`, or with `with: { f }`, is the
+              // function `replacedAllWith`.
+              var one = given[1]
+              if .givesFunction(var one) {
+                spelled = m
+                m ++= 'With'
+                labels = []
+              }
+            }
             if let f = .function(t, 'reduce'), m == 'reduce' &&
               given.count == 1 && f.params.count == 3 &&
               .isFunction(t, '_reduceFirst') {
@@ -13678,6 +13767,7 @@ extend Checker {
           }
           _ => {}
         }
+        .begins = startsLate(given[1], params)
       }
       let names = if f.defaults.count > 0 { f.names } else { [] }
       .args(e.pos, what, var given, params, skip, f.vars, names, f.changes)
@@ -14573,7 +14663,7 @@ extend Checker {
       'core.Promise' => { return makes('async { ... }') }
       'core.File' => { return makes('File::open(path)') }
       'core.Grapheme' => { return makes(shown ++ '("a")') }
-      'core.CodePoints' => { return .some('`text.codepoints` is one') }
+      'core.CodePoints' => { return .some('`text.codePoints` is one') }
       // The first choice of these is an error.
       'core.JSON' => { return makes(head ++ '.number(...)') }
       'core.SION' => { return makes(head ++ '.int(...)') }
@@ -16226,6 +16316,7 @@ extend Checker {
       if !onBig && !shift && !literalBeside(r, l) && !bitNumeral(r) {
         let t = .aimed(var r, present(mine) ? mine : hint)
         onBig = isBig(t)
+        if onBig { mine = .leaning(mine, .some(t)) }
         onBit = onBit || isBit(t)
       }
       if onBig || onBit || bounded {
@@ -16280,6 +16371,14 @@ extend Checker {
         ast.opened(.expr(var r, wanted, false))
       } else {
         ast.opened(.expr(var l, wanted, false))
+      }
+      if ast.kind(left) == 'meta' && !beside && !bitNumeral(r) {
+        // One that leans to a number written out: `$0 | $1`.
+        let right = ast.opened(.expr(var r, nil, false))
+        if ast.kind(right) == 'sized' && !ast.has(shifts, op) {
+          unify(left, right)
+          left = right
+        }
       }
       // Any integer is shifted by an Int64, as by one of its own type:
       // `1 << n` is then of the type it is to be of.
@@ -16364,6 +16463,9 @@ extend Checker {
       if !literalBeside(r, l) {
         rt = .some(.aimed(var r, present(lt) ? lt : hint))
       }
+      lt = .leaning(lt, rt)
+      if let t = lt, owned(t) { leftOwned = true }
+      rt = .leaning(rt, lt)
       if let a = lt {
         if let b = rt {
           if let want = hint {
@@ -16560,9 +16662,10 @@ extend Checker {
     // Beside a `nil` that is written out, the other arms are put in
     // `.some(...)`.
     var sides:[ast.Expr] = if quiet { [] } else { ast.sidesOf(e) }
+    let called = if orElse(arms) { 'what is after `??`' } else { '`match` arm' }
     if sides.count > 0 {
       var whats:[Bytes] = []
-      for _ in sides { whats.push('`match` arm') }
+      for _ in sides { whats.push(called) }
       result = .optional(var sides, hint, whats, arms, scrutTy)
     }
     let rest:[ast.Arm] = if present(result) { [] } else { arms }
@@ -16598,9 +16701,9 @@ extend Checker {
           dones,
           sofar,
           var arm.body,
-          '`match` arm',
+          called,
           hint,
-          '`match` arm',
+          called,
         )
         done.push(arm.body)
         dones.push(found)
@@ -16621,6 +16724,7 @@ extend Checker {
       )
     }
     .exhaustive(e.pos, arms, t)
+    if arms.count == 2 && !arms[0].own { .asks(arms[0].pat, t) }
     let given = ast.sure(result)
     if ast.chained(arms) { .inPlace(var e, scrut, arms, given) }
     given
@@ -17912,6 +18016,19 @@ extend Checker {
         if arm.own { 'the guard of an arm' } else { 'a condition' },
       )
     }
+  }
+
+  // Fails if `p`, the pattern of an `if let` or a `while let`, fits every
+  // value of `ty`: there is nothing to ask then.
+  let .asks(p:ast.Pattern, ty:ast.Type) {
+    var left = matchSteps
+    let any = anything(1, p.pos)
+    if present(.missing([[p]], [ty], any, p.pos, var left)) { return }
+    ast.fail(
+      p.pos,
+      'this pattern fits every ' ++ ast.showType(ty) ++ ', so there is ' ++
+        'nothing to ask: a `let` with no `if` or `while` takes it apart',
+    )
   }
 
   // Fails unless the arms fit every value of `ty`, and names a value that

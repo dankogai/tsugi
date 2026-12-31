@@ -3310,3 +3310,17 @@ gives the module to its neighbor, if there is one.
 
 "Release 0.7.16", said Dan. A program may go out on its own now, with the help of
 the neighbor, and no source is written over on the way.
+
+Another round of small programs found six things, among them a sum of small
+numbers that `reduce` would not begin, and a killed program that went on as if
+nothing had happened. "Fix all six AND start on 0.8.0", said Dan; "now that we
+have tsugi-native, time is high to go beyond 0.7.x." So what had waited for a
+release that may break programs begins here: a `Result` that nobody looks at is
+an error, `codepoints` has the capital that the rest of the language has, and
+`import`, kept "for now" since the early days, has been thanked and let go.
+
+"How come `/expr/g` or global match is missing in RegExp?" asked Dan in the
+middle of it. It is not missing but asked for by name, `matchAll` and
+`replacedAll`, since how many matches are wanted is nothing that a pattern
+knows. "Understood but mentioning that in the document is even more welcome."
+It is mentioned.

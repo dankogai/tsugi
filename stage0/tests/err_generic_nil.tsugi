@@ -1,0 +1,2 @@
+let both<T>(x:T, y:T):[T] { [x, y] }
+say(both(nil, 1))

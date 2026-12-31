@@ -660,6 +660,34 @@ says "1 tsugi: this is wasmtime 46, and it takes 47 or later: https://wasmtime.d
   env PATH="$work/old:$PATH" "$root/bin/tsugi" run input.tsugi
 echo "ok   tsugi says how it is used, and what it lacks"
 
+# A `tsugi run` that is killed ends its program, which gets its input.
+cat >naps.tsugi <<'END'
+say('begun')
+await sleep(2.0)
+writeFile('went_on', '').value!
+END
+"$root/bin/tsugi" run naps.tsugi >naps.txt &
+naps=$!
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do
+  if [ -s naps.txt ]; then break; fi
+  sleep 1
+done
+kill "$naps"
+status=0
+wait "$naps" || status=$?
+sleep 3
+if [ "$status" -ne 143 ] || [ "$(cat naps.txt)" != begun ] || [ -e went_on ]
+then
+  echo "FAIL tsugi run, killed: status $status, $(cat naps.txt)"
+  exit 1
+fi
+echo "say(readLine() ?? 'none')" >reads.tsugi
+if [ "$(echo typed | "$root/bin/tsugi" run reads.tsugi)" != typed ]; then
+  echo "FAIL tsugi run gives its program its input"
+  exit 1
+fi
+echo "ok   tsugi run ends its program when it is killed"
+
 # `--native` gives the module to tsugi-native, a project of its own. Here one
 # that only looks at what it is given stands for it.
 says "127 Install it from https://github.com/dankogai/tsugi-native" \

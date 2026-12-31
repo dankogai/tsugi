@@ -11,7 +11,7 @@ let main() {
   if var _ = none { say('var none holds') } else { say('var none is nil') }
   say(if let _ = one { 1 } else { 0 })
   // In a pattern of its own, `_` still fits anything.
-  if let (_, b) = (none, 2) { say(b) }
+  if let (_, .some(b)) = (none, half(4)) { say(b) }
   if let .some(_) = one { say('some') }
   match none {
     _ => say('anything'),

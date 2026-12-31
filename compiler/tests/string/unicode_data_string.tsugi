@@ -5,8 +5,8 @@ let main() {
   let s = "e\u{301} ﬁ 가 Å"
   say(s.normalized())
   say(s.normalized().count)
-  say(s.normalized().codepoints.count)
-  say(s.normalized(form: .nfd).codepoints.count)
+  say(s.normalized().codePoints.count)
+  say(s.normalized(form: .nfd).codePoints.count)
   say(s.normalized(form: .nfkc))
   say(s.normalized(form: .nfkd) == "e\u{301} fi \u{1100}\u{1161} A\u{30a}")
   say("é" == "e\u{301}")
@@ -27,7 +27,7 @@ let main() {
   say("DİYARBAKIR".lowercased(language: 'tr'))
   say("istanbul".uppercased(language: 'tr'))
   say("ılık".uppercased(language: 'az'))
-  say("I\u{301}".lowercased(language: 'lt').codepoints)
+  say("I\u{301}".lowercased(language: 'lt').codePoints)
   say("ǆemal is in the ΌΣΟΣ ﬁle of straße".titled())
   say("ǆemal".ucfirsted())
   say("ÉCOLE".lcfirsted())
@@ -41,14 +41,14 @@ let main() {
   say(Text("naïve 👨‍👩‍👧 é".toArray().reversed()))
   say("👨‍👩‍👧 e\u{301}".graphemes)
 
-  let e = "é".codepoints.toArray()[0]
+  let e = "é".codePoints.toArray()[0]
   say(e.name)
   say(e.upper)
   let up = e.upper
   say(String::fromCodePoints([up]) ?? "")
-  for c in "aÅ中ア😀".codepoints {
+  for c in "aÅ中ア😀".codePoints {
     say(`${c.name}: ${c.category} ${c.script}`)
   }
-  say("ﬁ".codepoints.toArray()[0].compatibility)
-  say("가".codepoints.toArray()[0].decomposition.codepoints)
+  say("ﬁ".codePoints.toArray()[0].compatibility)
+  say("가".codePoints.toArray()[0].decomposition.codePoints)
 }

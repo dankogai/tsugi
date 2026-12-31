@@ -11,7 +11,7 @@ let main() {
   let family = "👨‍👩‍👧"
   say("0: ", family)
   say("1: ", family.count)
-  say("2: ", family.codepoints.count)
+  say("2: ", family.codePoints.count)
   say("3: ", family.bytes.count)
 
   let name = "世界"
@@ -170,7 +170,7 @@ it, for Unicode 18.0.
 
 ```typescript
 let show(s:Text) {
-  let sizes = s.map { $0.codepoints.count }
+  let sizes = s.map { $0.codePoints.count }
   say(`${s}: ${s.count} graphemes, of ${sizes} code points`)
 }
 
@@ -200,7 +200,7 @@ b: 3 graphemes, of [1, 2, 1] code points
 
 | Of a Grapheme `c`  | Result       | Is                              |
 | ------------------ | ------------ | ------------------------------- |
-| `c.codepoints`     | `CodePoints` | its code points                 |
+| `c.codePoints`     | `CodePoints` | its code points                 |
 | `c.bytes`          | `Bytes`      | its UTF-8                       |
 | `c.string`         | `Text`       | the Text of that one grapheme   |
 
@@ -250,17 +250,17 @@ A Text can be looked at as three things.
 | Written        | Is                                   | Elements    |
 | -------------- | ------------------------------------ | ----------- |
 | `s` itself     | its graphemes                        | `Grapheme`  |
-| `s.codepoints` | its code points                      | `U32`       |
+| `s.codePoints` | its code points                      | `U32`       |
 | `s.bytes`      | its UTF-8, in `Bytes` of their own   | `Byte`      |
 
 ```typescript
 let main() {
   let s = "naïve 👍🏽"
   say("0: ", s.count)
-  say("1: ", s.codepoints.count)
+  say("1: ", s.codePoints.count)
   say("2: ", s.bytes.count)
-  say("3: ", s.codepoints)
-  say("4: ", s.codepoints.map { $0 > 0x7f })
+  say("3: ", s.codePoints)
+  say("4: ", s.codePoints.map { $0 > 0x7f })
   say("5: ", s.bytes.prefix(4).map { $0.u8 })
 }
 ```
@@ -277,7 +277,7 @@ let main() {
 - `s.count` counts graphemes, and walks the Text to do it once: a Text
   keeps how many it has. `s.bytes.count` costs nothing even then, nor does
   `s.isEmpty`.
-- `s.codepoints` is a [sequence](Sequence.md) of `U32`, worked out as it
+- `s.codePoints` is a [sequence](Sequence.md) of `U32`, worked out as it
   is walked; `.toArray()` makes an array of it.
 - `s.bytes` is a copy. Changing it does not change the Text, which
   nothing does.
@@ -324,7 +324,7 @@ let main() {
   Text of any UTF-8, and gives `nil` for what is not;
   [`bytes.escaped()`](Bytes.md#escapes) makes any Bytes ASCII.
 - `Text::fromCodePoints` takes any number of `U32`, or one sequence of
-  them: `Text::fromCodePoints(s.codepoints)`, `Text::fromCodePoints(65 ... 90)`
+  them: `Text::fromCodePoints(s.codePoints)`, `Text::fromCodePoints(65 ... 90)`
   and `Text::fromCodePoints(...us, 0x301)`. It gives `nil` if one is a
   surrogate or past U+10FFFF, and an empty Text for none.
 - UTF-8 here is the strict kind: no code point in a longer form than it
@@ -469,7 +469,7 @@ let main() {
   say("0: ", s.count)
   say("1: ", s[2])
   say("2: ", s[6])
-  say("3: ", s[6].codepoints.count)
+  say("3: ", s[6].codePoints.count)
   say("4: ", s[-1])
   say("5: ", s[0..<5])
   say("6: ", s[8...11])
@@ -526,9 +526,9 @@ let main() {
 ```typescript
 let main() {
   let s = "e\u{301} ﬁ 가"
-  say("0: ", s.codepoints.count)
-  say("1: ", s.normalized().codepoints.count)
-  say("2: ", s.normalized(form: .nfd).codepoints.count)
+  say("0: ", s.codePoints.count)
+  say("1: ", s.normalized().codePoints.count)
+  say("2: ", s.normalized(form: .nfd).codePoints.count)
   say("3: ", s.normalized(form: .nfkc))
   say("4: ", "é" == "e\u{301}")
   say("5: ", "é".normalized() == "e\u{301}".normalized())
@@ -720,6 +720,7 @@ let main() {
 | `s.slice(a, b)`                             | `sliced`, `s[a ..< b]`                |
 | `s.escape()`                                | `escaped`                             |
 | `s.replace(part, with: t)` `s.replaceAll(part, with: t)` | `replaced` `replacedAll`: the first `part`, or every one, replaced by `t` |
+| `s.replaceWith(re, f)` `s.replaceAllWith(re, f)` | `replacedWith` `replacedAllWith`: by [what `f` gives](RegExp.md#replacing) for the match |
 
 - Each takes what the other of its pair does, and gives nothing:
   `let t = s.trim()` is an error, which says to write `trimmed`. There is none
@@ -770,20 +771,20 @@ let main() {
 
 ## Code points
 
-A code point is a `U32`, as `s.codepoints` gives it, and these are what the
+A code point is a `U32`, as `s.codePoints` gives it, and these are what the
 Unicode Character Database knows of it.
 
 ```typescript
 let main() {
-  let e = "é".codepoints.toArray()[0]
+  let e = "é".codePoints.toArray()[0]
   say("0: ", e)
   say("1: ", e.name)
   say("2: ", e.category)
   say("3: ", e.upper)
-  say("4: ", e.decomposition.codepoints)
+  say("4: ", e.decomposition.codePoints)
   say("5: ", U32(0xfb01).compatibility)
   say("6: ", U32(0x301).combining)
-  for c in "a中ア😀".codepoints {
+  for c in "a中ア😀".codePoints {
     say("7: ", `${c.name}: ${c.category} ${c.script} ${c.isLetter}`)
   }
   say("8: ", U32(0xac00).name)

@@ -13,7 +13,7 @@ let main() {
   say(Text::fromCodePoints(u, u + 2, ...us, 0x21))
   say(Text::fromCodePoints(us), Text::fromCodePoints(...us))
   let s = Text::fromCodePoints(u) ?? Text('')
-  say(Text::fromCodePoints(s.codepoints))
+  say(Text::fromCodePoints(s.codePoints))
   say(Text::fromCodePoints(us.lazy.map { $0 + 1 }))
   let f = Text::fromCodePoints
   say(f([65, 66]))

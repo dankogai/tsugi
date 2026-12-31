@@ -36,9 +36,9 @@ let main() {
 
 - The braces are never left out, and a condition needs no parentheses:
   `if n > 2 { ... }`.
-- A condition is a `Bool` and nothing else. An `Int64` is not true for being
-  other than 0, nor an array for having elements: write `n != 0` and
-  `!xs.isEmpty`.
+- A condition is a `Bool`, or a `0` or a `1` written out, which [are its two
+  values](Bool.md) too. An `Int64` is not true for being other than 0, nor an
+  array for having elements: write `n != 0` and `!xs.isEmpty`.
 - What is declared inside braces is known only there.
 
 ## `if`
@@ -130,6 +130,8 @@ let main() {
   `if let (name, age) = found { ... }`.
 - Any [pattern](#patterns) may stand there: `if let .err(e) = r { ... }`. It is
   a `match` of one arm, with the `else` for all the others.
+- One that fits whatever comes, as `if let (a, b) = (1, 2)`, is an error, for
+  there is nothing to ask: `let (a, b) = (1, 2)` takes the two.
 - Often no `if` is needed: `ages["cy"] ?? 0` has a value for when there is none,
   and `ages["cy"]?.toText()` asks only what is there.
 

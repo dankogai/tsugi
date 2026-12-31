@@ -239,8 +239,11 @@ let main() {
 - Elsewhere it is in parentheses, `(||)` above. The types come from where it is
   wanted, as those of `{ $0 || $1 }` do.
 - An operator before or after a value is written as a closure: `{ -$0 }`.
+- The number that `reduce` begins with is of the type that the function wants:
+  `xs.reduce(0, +)` of a `[U8]` is a `U8`, and
+  `xs.reduce(0) { $0 + I64($1) }` an `I64`.
 - Floats begin with a float: `[1.5, 2.5].reduce(0.0, +)`. With `0` it is an
-  error that says so, for `0` is an `I64`.
+  error that says so, for `0` is an integer.
 
 ## `$0`, `$1`, and `$`
 

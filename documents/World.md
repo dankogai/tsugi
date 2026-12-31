@@ -299,7 +299,7 @@ current directory, and in a module from where the module's own file is.
 
 ```typescript
 let main() {
-  writeFile('shapes.tsugi', 'export struct Rect { .w:I64, .h:I64 }\nexport let area(r:Rect):I64 { r.w * r.h }\n')
+  writeFile('shapes.tsugi', 'export struct Rect { .w:I64, .h:I64 }\nexport let area(r:Rect):I64 { r.w * r.h }\n').value!
   var w = World()
   say("0: ", w.eval("use shapes"))
   say("1: ", w.eval("shapes.area(shapes.Rect(3, 4))"))

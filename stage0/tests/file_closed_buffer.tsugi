@@ -4,6 +4,6 @@ let main() {
   let w = Buffer<U8>(2)
   w.fill(7)
   say(f.write(from: w), f.read(at: 1, into: w), w.toArray())
-  f.close()
+  f.close().value!
   say(f.read(into: w))
 }

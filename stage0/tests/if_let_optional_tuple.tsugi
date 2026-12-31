@@ -1,12 +1,12 @@
 // `if let (a, b) = x` and `if let P(x: a) = x` of an optional take the value
-// it holds apart; of a value that is no optional they are what they were.
+// it holds apart; of a value that is no optional the pattern may not fit.
 let find(n:I64):(I64, Bytes)? { if n > 0 { (n, 'found') } else { nil } }
 if let (n, s) = find(1) { say(n, ' ', s) }
 if let (n, _) = find(0) { say(n) } else { say('none') }
 if let (7, s) = find(7) { say('seven ', s) }
 if let (7, s) = find(8) { say(s) } else { say('not seven') }
 if let ((a, b), c) = Option.some(((1, 2), 3)) { say(a + b + c) }
-if let (a, b) = (4, 5) { say(a, ' ', b) }
+if let (a, 5) = (4, 5) { say(a, ' ', 5) }
 if let .some((a, _)) = find(3) { say(a) }
 if let (1, s) | (2, s) = find(2) { say('one or two ', s) }
 if var (n, _) = find(5) { n += 1; say(n) }
@@ -21,7 +21,7 @@ if let Point(x: a) = near(1) { say(a) }
 if let Point(a, b) = near(2) { say(a, ' ', b) }
 if let Point(x: 9) = near(2) { say('nine') } else { say('not nine') }
 if let Point(a, _) = near(0) { say(a) } else { say('nowhere') }
-if let Point(_, b) = Point(1, 6) { say(b) }
+if let Point(1, b) = Point(1, 6) { say(b) }
 let size<T>(x:(T, [T])?):I64 { if let (_, xs) = x { xs.count } else { -1 } }
 let none:(I64, [I64])? = nil
 say(size((1, [2, 3])), ' ', size(none))

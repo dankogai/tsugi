@@ -2,7 +2,6 @@
 // parsed, so it need not mean anything.
 
 use shapes
-import shapes
 
 struct Pair<A, B:Textable & shapes.Named> {
   .first:A,

@@ -63,7 +63,8 @@ let main() {
 
 - A `use` stands at the top of a file, anywhere there: after what needs it
   too.
-- `import` is the same as `use`, with `from` or without, kept for now.
+- `import`, the older spelling of `use`, is an error since 0.8.0, which says to
+  write `use`.
 - The path may stand in double quotes too: `use shapes from "./geometry.tsugi"`.
 - A module may also be at a URL, or be JavaScript: see
   [Elsewhere](#elsewhere).

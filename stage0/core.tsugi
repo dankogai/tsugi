@@ -11302,9 +11302,9 @@ extend Text {
 
   // The Text of these code points, unless one is a surrogate or past
   // U+10FFFF. The compiler takes a sequence of them for its elements.
-  let ::fromCodePoints(codepoints:U32...):Text? {
+  let ::fromCodePoints(codePoints:U32...):Text? {
     var out:[Byte] = []
-    for u in codepoints {
+    for u in codePoints {
       let cp = I64(u)
       if cp > 0x10ffff || (cp >= 0xd800 && cp < 0xe000) { return nil }
       utf8Push(var out, cp)
@@ -11315,7 +11315,7 @@ extend Text {
   // Its UTF-8. Bytes do not change, so they are shared, not copied.
   get .bytes:Bytes { ._bytes }
 
-  get .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
+  get .codePoints:CodePoints { CodePoints { _bytes: ._bytes } }
 
   // How many graphemes it has; they are counted the first time.
   get .count:I64 { textCount(self) }
@@ -11462,7 +11462,7 @@ extend Text:Textable {
 
 extend Grapheme {
   get .bytes:Bytes { ._bytes.sliced(0, ._bytes.count) }
-  get .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
+  get .codePoints:CodePoints { CodePoints { _bytes: ._bytes } }
   get .string:Text { Text { _bytes: ._bytes } }
 }
 
@@ -12594,7 +12594,7 @@ extend Text {
   get .graphemes:[Grapheme] { .toArray() }
 }
 
-// A code point, as `s.codepoints` gives it, and what the database knows of
+// A code point, as `s.codePoints` gives it, and what the database knows of
 // it. A surrogate has the category Cs and no name; a number past U+10FFFF
 // has the category Cn and no name, and its case is itself.
 extend U32 {
@@ -23963,6 +23963,19 @@ extend Text {
   }
   var .replaceAll<P:TextPart>(part:P, with:Text) {
     ._become(.replacedAll(part, with))
+  }
+  // By what `f` gives for each match, as `re.replaceWith(s, f)` does.
+  let .replacedWith(re:RegExp, f:(Match<Text>):Text):Text {
+    re.replaceWith(self, f)
+  }
+  let .replacedAllWith(re:RegExp, f:(Match<Text>):Text):Text {
+    re.replaceAllWith(self, f)
+  }
+  var .replaceWith(re:RegExp, f:(Match<Text>):Text) {
+    ._become(.replacedWith(re, f))
+  }
+  var .replaceAllWith(re:RegExp, f:(Match<Text>):Text) {
+    ._become(.replacedAllWith(re, f))
   }
 }
 

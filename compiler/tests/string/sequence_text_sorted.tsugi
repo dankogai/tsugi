@@ -10,5 +10,5 @@ let main() {
   cs.reverse()
   say("3: ", Text(cs), " ", t)
   say("4: ", ["é", "e", "f"].sorted(), " ", ["é", "e"].max)
-  say("5: ", "ab".codepoints.max, " ", "b a".splitted(" ").min)
+  say("5: ", "ab".codePoints.max, " ", "b a".splitted(" ").min)
 }

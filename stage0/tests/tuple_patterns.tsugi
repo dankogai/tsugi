@@ -40,7 +40,7 @@ let main() {
     (n, (true, text)) => say(text ++ n.toText().bytes),
     (_, _) => say('no'),
   }
-  if let (a, b) = (10, 20) { say(a + b) }
+  if let (a, 20) = (30, 20) { say(a) }
   let maybe:(I64, Bytes)? = .some((7, 'seven'))
   if let .some((n, name)) = maybe { say(name ++ '=' ++ n.toText().bytes) }
   match maybe {

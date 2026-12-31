@@ -158,8 +158,23 @@ let main() {
 ```
 
 - `r.value!` is the value for certain, and stops the program where there is
-  none. As a statement, `writeFile('log.txt', data).value!` is for what may not
-  fail unnoticed.
+  none.
+
+## Not to be dropped
+
+A `Result` as a statement of its own is an error: what failed there would fail
+without a word. One of these says what is to be done of it:
+
+| Written                             | If it failed                            |
+| ----------------------------------- | --------------------------------------- |
+| `try writeFile(path, data)`         | the function returns the `.err(e)`, and [at the top of a file](Toplevel.md#try-at-the-top) the program ends with it |
+| `writeFile(path, data).value!`      | the program stops                       |
+| `let _ = writeFile(path, data)`     | it goes on, and nobody hears of it      |
+
+- The same holds of the last value of a function, a closure or a branch that
+  gives nothing: `for path in paths { removeFile(path) }` is an error too.
+- What a `Promise` of a `Result` comes to is dropped with the promise. `await`
+  it, and it is a `Result` like any other.
 
 ## Nothing to return
 

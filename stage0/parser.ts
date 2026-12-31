@@ -2491,7 +2491,19 @@ export function parse(
     const kind = toks[i].text;
     // Functions and properties are declared outside the braces.
     const noFunction = (name: string) => {
-      const word = toks[at("op", ";") ? i + 1 : i];
+      const from = at("op", ";") ? i + 1 : i;
+      const word = toks[from];
+      if (["let", "var"].includes(word.text)) {
+        // `var .x:T`, or `var x:T`, is a field.
+        const n = toks[from + 1].text === "." ? from + 2 : from + 1;
+        if (toks[n].k === "lower" && toks[n + 1].text === ":") {
+          fail(
+            word.pos,
+            "a field is written with no `" + word.text + "`: `." +
+              toks[n].text + ":T`; in a `var` of `" + name + "` it can change",
+          );
+        }
+      }
       if (["let", "var", "get", "set"].includes(word.text)) {
         fail(
           word.pos,
@@ -4792,13 +4804,13 @@ export function parse(
       }
     }
     const exported = exportAt !== undefined;
-    if (
-      (at("kw", "use") || at("kw", "import")) && toks[i + 1].k === "op" &&
-      toks[i + 1].text === "{"
-    ) {
+    if (at("kw", "import")) {
+      fail(toks[i].pos, "a module is used by `use`, not `import`");
+    }
+    if (at("kw", "use") && toks[i + 1].k === "op" && toks[i + 1].text === "{") {
       i++;
       useNames();
-    } else if (at("kw", "use") || at("kw", "import")) {
+    } else if (at("kw", "use")) {
       i++;
       if (at("upper", "STD")) {
         fail(

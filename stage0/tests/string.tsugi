@@ -4,9 +4,9 @@
 
 let show(s:String) {
   say(s)
-  let parts = s.map { $0.codepoints.count.toText().bytes }
+  let parts = s.map { $0.codePoints.count.toText().bytes }
   say('  ' ++ s.count.toText().bytes ++ ' graphemes, ' ++
-    s.codepoints.count.toText().bytes ++ ' code points, ' ++
+    s.codePoints.count.toText().bytes ++ ' code points, ' ++
     s.bytes.count.toText().bytes ++ ' bytes: ' ++ parts.joined(separator: ' '))
 }
 
@@ -44,10 +44,10 @@ let main() {
   show(utf8('\xe0\xa4\x95\xe0\xa4\xb7'))
 
   // The views.
-  say(cafe.codepoints)
-  say(cafe.codepoints.bytes == cafe.bytes)
-  say(cafe.codepoints.count)
-  say(cafe.codepoints.map { $0 > 127 })
+  say(cafe.codePoints)
+  say(cafe.codePoints.bytes == cafe.bytes)
+  say(cafe.codePoints.count)
+  say(cafe.codePoints.map { $0 > 127 })
   say(cafe.bytes.escaped())
   say(cafe.bytes.count)
   say(cafe.bytes.map { $0.u8 })
@@ -59,7 +59,7 @@ let main() {
   // A grapheme.
   if let last = cafe[3...].first {
     say(last)
-    say(last.codepoints)
+    say(last.codePoints)
     say(last.bytes.count)
     say(last.string ++ last.string)
     say(last == last)
@@ -83,7 +83,7 @@ let main() {
   say(String::fromCodePoints([U32(0x6b21), U32(0x1f600)]))
   say(String::fromCodePoints([U32(0xd800)]))
   say(String::fromCodePoints([U32(0x110000)]))
-  say(String::fromCodePoints(cafe.codepoints))
+  say(String::fromCodePoints(cafe.codePoints))
 
   // Equal by their code points, ordered by them, and keys of a map.
   say(cafe == utf8('caf\xc3\xa9'))

@@ -1,0 +1,1 @@
+err_dropped_result_closure.tsugi:2:13: error: this may have failed, and nothing asks whether it has: `try` before it hands the error on, `.value!` after it stops the program, and `let _ =` before it lets it be

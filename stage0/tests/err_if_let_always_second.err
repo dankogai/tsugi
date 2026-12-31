@@ -1,0 +1,1 @@
+err_if_let_always_second.tsugi:3:19: error: this pattern fits every P, so there is nothing to ask: a `let` with no `if` or `while` takes it apart

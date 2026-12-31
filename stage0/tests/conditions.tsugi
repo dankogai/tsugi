@@ -9,8 +9,8 @@ let main() {
   var p = P(x: 1, name: 'dan')
   if p.x == 1, let n = p.name, n.count == 3 { say(n) }
   if p.x == 2, let n = p.name { say(n) } else { say('no') }
-  if let .some(n) = p.name, let P(x, _) = p, x == 1, let (a, b) = (x, n) {
-    say(a, b)
+  if let .some(n) = p.name, let P(1, _) = p, let (a, 1) = (n, p.x) {
+    say(p.x, a)
   }
   if let n = p.name, let P(2, _) = p { say('two') }
   if p.x == 1, p.x < 3 { say('both') }

@@ -5,6 +5,6 @@ let main() {
   say(Text('a\n').lines())
   say(
     Text('abc')[0].uppercased(), Text('ABC')[1].lowercased(),
-    Text('i')[0].uppercased('tr').codepoints.first,
+    Text('i')[0].uppercased('tr').codePoints.first,
   )
 }

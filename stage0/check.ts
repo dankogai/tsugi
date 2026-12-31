@@ -1885,7 +1885,12 @@ const RENAMED: Record<string, [string, string]> = {
   lowered: ["lowercased", "0.6.4"],
   upper: ["uppercase", "0.6.4"],
   lower: ["lowercase", "0.6.4"],
+  codepoints: ["codePoints", "0.8.0"],
 };
+// What is said of a Result that nothing looks at.
+const UNASKED = "this may have failed, and nothing asks whether it has: " +
+  "`try` before it hands the error on, `.value!` after it stops the program, " +
+  "and `let _ =` before it lets it be";
 // And what other languages call it.
 const KNOWN_AS: Record<string, string[]> = {
   contains: ["includes", "has"],
@@ -7075,7 +7080,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (full === "core.Promise") return makes("async { ... }");
     if (full === "core.File") return makes("File::open(path)");
     if (full === GRAPHEME) return makes(name + '("a")');
-    if (full === "core.CodePoints") return "`text.codepoints` is one";
+    if (full === "core.CodePoints") return "`text.codePoints` is one";
     // By an alias, a choice is written with its dot alone.
     const head = alias === undefined ? name : "";
     // The first choice of these is an error.
@@ -7718,6 +7723,35 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // out for it has the type that the closure wants of it, and only where that
   // asks what type it is, this one. By the parameter's type, which is open.
   const leanings: [Type, Type][] = [];
+  // Whether what `reduce` begins with, a number written out, waits for the
+  // function after it to say its type, in the call that is looked at next.
+  let begins = false;
+
+  // Whether `start`, which `reduce` begins with and the first of what is
+  // given for `params` but for the value it is called on, is a number written
+  // out that could be of the type of the elements, if that is not what it is
+  // anyway: an integer for what is no float, and a float for one.
+  function startsLate(start: Expr, params: Type[]): boolean {
+    const f = opened(params[2]);
+    if (!numeral(start) || f.k !== "fn" || f.params.length < 2) return false;
+    const of = opened(f.params[1]);
+    return floating(start)
+      ? of.k === "float32" || of.k === "adt"
+      : !isFloat(of);
+  }
+
+  // One of two operands that is open, and leans to a number written out, is
+  // of the type of the other, `t`, if that is a number of core.tsugi's, as a
+  // BigInt is; and what it leans to if not.
+  function leaning(open: Type | undefined, t: Type | undefined) {
+    if (open?.k !== "meta" || t === undefined || t.k === "meta") return open;
+    if (!leanings.some(([lent]) => opened(lent) === open)) return open;
+    if (t.k === "adt" && info.fns.has(t.name + "::fromIntegerLiteral")) {
+      unify(open, t);
+      return opened(open);
+    }
+    return t.k === "sized" || isFloat(t) ? open : settled(open);
+  }
 
   // The type of a parameter that is given `e` in such a call: that of `e` if
   // it has one of its own, and otherwise an open one that leans to what `e`
@@ -8560,12 +8594,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // argument after it that is no such literal is of that same type, the
     // literal waits for it, as one beside an operator does:
     // `span(1, U8(5))`, `same('t', b)`.
+    // So does a `nil`, for any argument that is none.
+    const started = begins;
+    begins = false;
+    const leant = leanings.length;
     const waits = (i: number): boolean => {
-      if (i < skip || vars?.[i] === true || !written(es[i])) return false;
+      if (i < skip || vars?.[i] === true) return false;
+      const nil = bareNil(es[i]);
+      if (!nil && !written(es[i])) return false;
       const open = opened(want[i]);
       if (open.k !== "meta") return false;
+      if (started && i === skip) {
+        leanings.push([open, floating(es[i]) ? FLOAT : INT]);
+        return true;
+      }
       for (let j = i + 1; j < es.length; j++) {
-        if (opened(want[j]) === open && !written(es[j])) return true;
+        if (
+          opened(want[j]) === open && !bareNil(es[j]) &&
+          (nil || !written(es[j]))
+        ) return true;
       }
       return false;
     };
@@ -8639,6 +8686,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       // What this argument is may say what the next one takes.
       improve();
     }
+    leanings.length = leant;
     return first;
   }
 
@@ -9477,6 +9525,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const { name } = e;
       unify(lookup(name)!.ty, ready(name, (init) => expr(init, hint)));
     }
+    if (drop && e.k === "var" && e.name.startsWith("%a")) {
+      // What an `await` gave, as a statement: only a Result says anything.
+      const ty = exprInner(e, undefined, false);
+      if (isNamed(stripped(ty), "core.Result")) fail(e.pos, UNASKED);
+      replace(e, { k: "block", pos: e.pos, stmts: [], ty: UNIT });
+      typed.push(e);
+      return UNIT;
+    }
     // An expression that only computes a value, where no value is wanted,
     // does nothing. Most often it is the second line of an expression that
     // was meant to go on, which begins with `+`, `-`, `(`, `[` or `.`.
@@ -9501,6 +9557,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const why = unused(info, called.direct, opened(on));
       if (why !== undefined) fail(e.pos, why);
     }
+    if (drop && isNamed(stripped(ty), "core.Result")) fail(e.pos, UNASKED);
     if (trips.length > before) roundTrip(e, ty, trips.splice(before));
     else settle(e, ty);
     const first = leading.get(e);
@@ -10638,6 +10695,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               callee.name = "_mappedBy";
             }
             if (
+              /^replaced?(All)?$/.test(callee.name) && e.args.length === 2 &&
+              onValue(t, callee.name + "With") !== undefined &&
+              givesFunction(e.args[1])
+            ) {
+              // `s.replacedAll(re) { f }`, or with `with: { f }`, is the
+              // function `replacedAllWith`.
+              spelled = callee.name;
+              callee.name += "With";
+              e.labels = undefined;
+            }
+            if (
               callee.name === "reduce" && e.args.length === 1 &&
               onValue(t, "reduce")?.params.length === 3 &&
               onValue(t, "_reduceFirst") !== undefined &&
@@ -10917,6 +10985,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (text !== undefined && e.args[2].k === "lambda") {
             reducing = { pos: e.args[2].pos, text };
           }
+          begins = REDUCES.test(name) && e.args.length === 3 &&
+            startsLate(e.args[1], params);
           const first = args(
             e.pos,
             op === undefined ? "`" + shown + "`" : "operand of `" + op + "`",
@@ -12274,7 +12344,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // A `.name` may be a field, if nothing beside it says otherwise.
           const alone = !bitNumeral(e.l) &&
             (!literal(e.l) || shift || literal(e.r));
-          const lt = alone ? aimed(e.l, hint) : undefined;
+          let lt = alone ? aimed(e.l, hint) : undefined;
           if (lt?.k === "vec") {
             // Of a vector of integers, `v << n` is `v.shiftLeft(n)`: each
             // lane shifted as its number is, by `n` of the lanes' type.
@@ -12299,6 +12369,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               bitNumeral(e.r)
             ? undefined
             : aimed(e.r, lt ?? hint);
+          if (isBig(rt)) lt = leaning(lt, rt);
           // And of a Bool, the integer of one bit, with a 0 or a 1
           // written beside it the bit that it is. It has no shifts.
           const bit = !shift && (lt?.k === "bool" || rt?.k === "bool");
@@ -12353,6 +12424,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const beside = literal(e.l) && !literalBeside(e.r, e.l) &&
               !bitNumeral(e.r) || bitNumeral(e.l) && !bitNumeral(e.r);
           let left = opened(expr(beside ? e.r : e.l, wanted));
+          if (left.k === "meta" && !beside && !bitNumeral(e.r)) {
+            // One that leans to a number written out: `$0 | $1`.
+            const right = opened(expr(e.r));
+            if (right.k === "sized" && !SHIFTS.includes(e.op)) {
+              unify(left, right);
+              left = right;
+            }
+          }
           // Any integer is shifted by an Int64, as by one of its own type:
           // `1 << n` is then of the type it is to be of.
           const counted = SHIFTS.includes(e.op);
@@ -12432,6 +12511,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           let rt: Type | undefined = undefined;
           if (!literalBeside(e.r, e.l)) rt = aimed(e.r, lt ?? hint);
+          lt = leaning(lt, rt);
+          rt = leaning(rt, lt);
           if (
             lt?.k === "meta" && rt?.k === "meta" &&
             hint !== undefined && isBig(opened(hint)) &&
@@ -12593,12 +12674,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // Beside a `nil` that is written out, the other arms are put in
         // `.some(...)`.
         const sides = drop ? undefined : sidesOf(e);
+        const what = orElse(e.arms) ? "what is after `??`" : "`match` arm";
         let result: Type | undefined = sides === undefined
           ? undefined
           : optional(
             sides,
             hint,
-            sides.map(() => "`match` arm"),
+            sides.map(() => what),
             e.arms,
             scrut,
           );
@@ -12627,7 +12709,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           } else {
             const [t, found] = result === undefined
               ? [expr(arm.body, hint), undefined]
-              : besides(done, dones, result, arm.body, "`match` arm", hint);
+              : besides(done, dones, result, arm.body, what, hint);
             done.push(arm.body);
             dones.push(found ?? t);
             result = t;
@@ -12640,6 +12722,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         exhaustive(e.pos, e.arms, t);
         const p = e.arms[0].pat;
+        if (e.arms.length === 2 && !e.arms[0].own) asks(p, t);
         if (maybe(p)) {
           const bound = (p as Pattern & { k: "ctor" }).args[0];
           const local = (bound as Pattern & { k: "bind" }).local!;
@@ -12653,6 +12736,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (opened(t).k === "unit") {
           fail(e.e.pos, "cannot match on a value of type ()");
         }
+        asks(e.pat, t);
         return BOOL;
       }
       case "block": {
@@ -14035,6 +14119,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (arm.guard === undefined) return;
     const what = arm.own ? "the guard of an arm" : "a condition";
     expect(arm.guard, BOOL, what);
+  }
+
+  // Fails if `p`, the pattern of an `if let` or a `while let`, fits every
+  // value of `ty`: there is nothing to ask then.
+  function asks(p: Pattern, ty: Type) {
+    const steps = { left: MATCH_STEPS };
+    const any: Pattern = { k: "wild", pos: p.pos };
+    if (missing([[p]], [ty], [any], p.pos, steps) !== undefined) return;
+    fail(
+      p.pos,
+      "this pattern fits every " + showType(ty) + ", so there is nothing to " +
+        "ask: a `let` with no `if` or `while` takes it apart",
+    );
   }
 
   // Fails unless the arms fit every value of `ty`, and names a value that

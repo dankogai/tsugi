@@ -1568,7 +1568,7 @@ library is `Textable`. What each type is of them is this table:
 - A [`Sequence`](Sequence.md) is what a `for` goes over, and every one
   is drawn: an array, a map, a set, a range and a stride of one, `Bytes`,
   which is the array `[Byte]`,
-  a `Text` and its `codepoints`, the `bits` of an integer, `JSON` and
+  a `Text` and its `codePoints`, the `bits` of an integer, `JSON` and
   `SION`, a `Buffer`, and what `lazy` and an iterator give.
 - A [`Collection`](Sequence.md#collection) is a sequence with a `count`
   that gives the element at any place at once. A `Text` is none, as its

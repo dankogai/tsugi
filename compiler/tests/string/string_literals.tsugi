@@ -20,7 +20,7 @@ let main() {
   say(cafe.bytes.count)
   say("次 means next")
   say("👨‍👩‍👧".count)
-  say("👨‍👩‍👧".codepoints.count)
+  say("👨‍👩‍👧".codePoints.count)
   say("")
   say("".isEmpty)
 
@@ -58,12 +58,12 @@ still three""")
 lines ${n}
 `.count)
   say(`${cafe}`.count)
-  say(`é${""}`.codepoints)
+  say(`é${""}`.codePoints)
 
   // A literal is a String like any other.
   for ch in "e\u{301}🇯🇵!" { print(`[${ch}]`) }
   say("")
-  say("naïve".codepoints)
+  say("naïve".codePoints)
   say("naïve".map { $0.bytes.count })
   say("tsugi" ++ " " ++ "次")
   say(["b", "a", "é"].map { $0 < "c" })

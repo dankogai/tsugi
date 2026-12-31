@@ -1,0 +1,7 @@
+// A `nil` waits for the other arguments of its type to say what it is.
+let both<T>(x:T, y:T):[T] { [x, y] }
+let n:I64? = 4
+say(both(nil, n), both(n, nil), both(nil, nil))
+say(both(1, n), both(n, 1))
+let z:[I64?] = both(nil, 1)
+say(z)

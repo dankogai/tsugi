@@ -151,7 +151,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   a grapheme cluster as in Swift:
   `"次"`, `"""` over several lines, and a template between
   backticks, `` `n is ${n}` ``, where `${value}` is the text of a value.
-  `s.codepoints` and `s.bytes` are its other two views. `s[n]` is the
+  `s.codePoints` and `s.bytes` are its other two views. `s[n]` is the
   grapheme at place `n` and `s[m ..< n]` the Text of a
   [range](Range.md) of places, counted in graphemes. `s.startsWith(t)`,
   `s.endsWith(t)`, `s.includes(t)`, `s.indexOf(t, from: n)`,
@@ -510,7 +510,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `var n? = 1` declares an optional of what the value is;
   `union Result<T, E> { .ok(T), .err(E) }` is
   another, for a failure that says why, and `try parse(text)` gives the
-  value of either or else returns the failure from the function it is in.
+  value of either or else returns the failure from the function it is in. A
+  `Result` that nothing looks at is an error: `let _ =` drops one on purpose.
   Both have `map` and `flatMap`, `half(12).flatMap(half)`, and a `Result`
   `mapError` and `flatMapError`. `try m[k].ok(or: .missing)` makes of a
   `nil` the failure that says why.

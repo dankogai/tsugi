@@ -8,7 +8,7 @@ let main() {
   s ++= Text('s')
   say(s.count, ' ', s[3] == e[0], ' ', s[4])
   s ++= Text::fromCodePoints(807)!
-  say(s.count, ' ', s[-1].codepoints.count)
+  say(s.count, ' ', s[-1].codePoints.count)
   let whole = s
   s.uppercase()
   say(s.count, ' ', s[0], ' ', whole[0], ' ', whole.count)

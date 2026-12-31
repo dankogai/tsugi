@@ -1,0 +1,1 @@
+err_if_let_always.tsugi:1:8: error: this pattern fits every (Int64, Int64), so there is nothing to ask: a `let` with no `if` or `while` takes it apart

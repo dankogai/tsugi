@@ -56,7 +56,7 @@ len("👍🏽")  # 2
 ```tsugi title="tsugi"
 let s = "👍🏽"
 say(s.count)              // as a reader counts
-say(s.codepoints.count)
+say(s.codePoints.count)
 say(s.bytes.count)
 ```
 

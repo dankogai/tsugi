@@ -1,0 +1,1 @@
+err_struct_field_var.tsugi:1:20: error: a field is written with no `var`: `.x:T`; in a `var` of `S` it can change

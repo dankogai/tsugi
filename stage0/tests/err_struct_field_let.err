@@ -1,0 +1,1 @@
+err_struct_field_let.tsugi:1:12: error: a field is written with no `let`: `.x:T`; in a `var` of `S` it can change

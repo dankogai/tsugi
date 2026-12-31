@@ -1,0 +1,23 @@
+// A Text's matches replaced by what a function gives for each, by a name of
+// its own or as `replacedAll` with a function.
+let main() {
+  let s = Text('a1b22')
+  let up = { (m:Match<Text>):Text in Text('_') ++ m.text }
+  say('0: ', s.replacedWith(/[0-9]+/, up))
+  say('1: ', s.replacedAllWith(/[0-9]+/) { m in m.text ++ m.text })
+  say('2: ', s.replaced(/[a-z]/) { Text('<') ++ $0.text ++ Text('>') })
+  say('3: ', s.replacedAll(/[a-z]/, with: up))
+  say('4: ', s.replacedAll(/[a-z]/, with: Text('-')))
+  var t = s
+  t.replaceWith(/[0-9]/) { m in Text('one') }
+  say('5: ', t)
+  t.replaceAllWith(/[0-9]/, up)
+  say('6: ', t)
+  t.replace(/_2/) { m in Text('B') }
+  t.replaceAll(/[a-z]/, with: { m in m.text ++ Text('.') })
+  say('7: ', t)
+  say('8: ', s)
+  // The same by the RegExp, whose function gives what it is asked of.
+  say('9: ', /[a-z]/.replaceAll(s, with: up))
+  say('10: ', /a/.replace('aa', with: { m in m.text ++ '!' }) == 'a!a')
+}

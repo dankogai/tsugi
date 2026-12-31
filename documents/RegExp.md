@@ -91,7 +91,8 @@ let main() {
 | `u`    | Unicode mode, the default: a unit is a grapheme                   |
 
 `b` and `u` cannot both be on, and any other letter is an error. There is
-no `g`: `matchAll` and `replaceAll` are how to ask for every match.
+no `g`: `matchAll` and `replaceAll` ask for
+[every match](#every-match-and-no-g).
 Inside a pattern `(?i)`, `(?-i)` and `(?i:...)` switch `i`, `m`, `s`, `x`,
 `xx` and `n` for what follows, or for the group, and `(?-x)` turns off
 `xx` too. Four more can only be switched inside a pattern:
@@ -742,7 +743,7 @@ After an empty match the next search starts one unit on, so
 `/x*/.matchAll("axb")` finds an empty match at 0, `x` at 1, and empty
 matches at 2 and 3.
 
-`split` gives one more piece than there are matches; the groups of a match
+`splitted` gives one more piece than there are matches; the groups of a match
 are not among the pieces. An empty match at the very start or end of `s`
 does not split it.
 
@@ -759,6 +760,43 @@ let main() {
 1: ["a", "b", "c"]
 2: ["", "a", ""]
 ```
+
+### Every match, and no `g`
+
+JavaScript and Perl ask for every match with a switch, `/x/g`. Here the name of
+the function asks:
+
+| For              | The first match          | Every match                  |
+| ---------------- | ------------------------ | ---------------------------- |
+| what matched     | `re.exec(s)`             | `re.matchAll(s)`             |
+| another in place | `s.replaced(re, with: t)` | `s.replacedAll(re, with: t)` |
+
+```typescript
+let main() {
+  let word = /\w+/
+  for m in word.matchAll("one two") { say("0: ", m.index, " ", m.text) }
+  say("1: ", "one two".replaced(word, with: "<$&>"))
+  say("2: ", "one two".replacedAll(word, with: "<$&>"))
+  say("3: ", word.test("one"), " ", word.test("one"))
+}
+```
+
+```text
+0: 0 one
+0: 4 two
+1: <one> two
+2: <one> <two>
+3: true true
+```
+
+- The other switches say what the pattern matches, and `g` does not: it says how
+  many matches are wanted, which is not for the pattern to know.
+- A `RegExp` is a value and remembers nothing. One of JavaScript's with a `g`
+  keeps the place where it stopped, its `lastIndex`, so that the same `test` of
+  the same text is `true` and then `false`.
+- What comes back is always of one type: a `Match<T>?` from `exec`, and a
+  `[Match<T>]`, each with its groups, from `matchAll`. `s.match(re)` of
+  JavaScript gives a match, or with a `g` texts without their groups.
 
 ### `Match<T>`
 
@@ -843,7 +881,9 @@ let main() {
 
 `replaceWith` and `replaceAllWith` take a function in place of the text:
 each match is replaced by what the function gives for it, a `Match<T>`,
-as it is, with no `$` in it read.
+as it is, with no `$` in it read. The function chooses them by itself, so
+`re.replaceAll(s) { ... }` is the same. By the `Text`, `s.replacedAll(re) { ... }`
+gives a new one, and `s.replaceAll(re) { ... }` changes a `var`.
 
 ```typescript
 let main() {
@@ -853,12 +893,14 @@ let main() {
     "$" ++ (n * 2).toText()
   }))
   say("1: ", /\w+/.replaceWith("hello world", { m in "<" ++ m.text ++ ">" }))
+  say("2: ", "a1b22".replacedAll(/\d+/) { m in "<" ++ m.text ++ ">" })
 }
 ```
 
 ```text
 0: tea $6, cake $24
 1: <hello> world
+2: a<1>b<22>
 ```
 
 ## The engine

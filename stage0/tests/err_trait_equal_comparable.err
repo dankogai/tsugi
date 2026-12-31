@@ -1,0 +1,1 @@
+err_trait_equal_comparable.tsugi:3:9: error: `Shape` cannot be a type: its `less` takes another `Self`, which may be of another type

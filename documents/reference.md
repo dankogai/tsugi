@@ -1243,7 +1243,8 @@ that implements it with those.
 
 - What the trait asks for, and each that it refines, is of values. An error at
   the first use as a type names one that is of the type, `::name`; has type
-  parameters of its own; takes a `Self`; or gives one within another type.
+  parameters of its own; takes a `Self`, but for the `equals` of `Equatable`; or
+  gives one within another type.
 - Where a `Trait` or a `Trait?` is wanted, a value of a type that implements it
   is made one: an argument, a result, an initial value, what is assigned, an
   element, a field, and each side of an `if`, a `match` or a `??`. Nothing
@@ -1264,7 +1265,7 @@ that implements it with those.
   `Trait<E>`, if arrays implement `Trait`: of `U8`s where a `Sequence<U8>` is
   wanted.
 - Beside a `Trait`, in an array or a map that is written out, an `if` or a
-  `match`, a value of the trait is one.
+  `match`, or on the other side of `==`, a value of the trait is one.
 - It implements the trait, those that it refines, and `Textable`. It has what
   extensions of those give, and none of its own. A `typealias` of `A & B`, or of
   a trait with arguments, names the type: it makes one, `Name(x)`, and is
@@ -1272,7 +1273,9 @@ that implements it with those.
 - `s as T` and `s.typeName` are as those of an [`Any`](#any), and so is what it
   is written as, unless the trait asks for `toText`. `Any(s)` holds what `s`
   holds. `as Trait` is an error.
-- It is not `Equatable`, `Comparable` or `Hashable`.
+- It is `Equatable` or `Hashable` if the trait refines that or is it. Two are
+  equal if what they hold is of one type and equal by its `equals`. It is never
+  `Comparable`: a trait that refines that is no type.
 - A copy is a value of its own: a function declared `var`, a `set` or a
   subscript's `set` changes what the one holds.
 - `Trait.name` is the name of the trait, with its arguments: `Shape`,

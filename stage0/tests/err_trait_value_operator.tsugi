@@ -1,2 +1,2 @@
-// `==` takes two of one type.
-let xs:[Equatable] = [1]
+// `<` takes two of one type.
+let xs:[Comparable] = [1]

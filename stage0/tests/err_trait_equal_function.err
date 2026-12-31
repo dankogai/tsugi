@@ -1,0 +1,1 @@
+err_trait_equal_function.tsugi:2:25: error: array element must be Equatable, found ():Int64; it does not implement `Equatable`

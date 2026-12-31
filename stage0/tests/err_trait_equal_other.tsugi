@@ -1,0 +1,6 @@
+// Of a type that does not have the trait.
+trait Shape: Equatable { get .n:I64 }
+struct Sq { .n:I64 }
+extend Sq: Shape { }
+let a:Shape = Sq(1)
+say(a == 1)

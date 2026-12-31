@@ -1,0 +1,1 @@
+err_trait_equal_apart.tsugi:4:29: error: operand of `==` must be A, found B; it does not implement `A`

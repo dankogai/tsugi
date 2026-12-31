@@ -3152,6 +3152,17 @@ function emitOnce(
       if (e.direct === "%unhold") {
         return unhold(subst(e.targs![0], w.env), args.slice(1), true);
       }
+      if (e.direct === "%equal") {
+        // Whether `x` is equal to what an `Any` holds. Of a trait's value,
+        // that is asked of what it holds.
+        const t = subst(e.targs![0], w.env);
+        const o = opened(t);
+        const trait = o.k === "adt" ? heldBy(o.name) : undefined;
+        const to = trait === undefined
+          ? fnRef("core.anyEquals", [t], e.pos)
+          : fnRef(trait + "%equal", (o as Type & { k: "adt" }).args, e.pos);
+        return "(call " + to + args + ")";
+      }
       if (e.direct === "%table") {
         // The table of a type for a trait, by the name of the table's type.
         const of = (opened(ty) as Type & { k: "adt" }).name;

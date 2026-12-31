@@ -1,0 +1,3 @@
+// An equals of another kind.
+trait Shape: Equatable { let .equals(b:I64):Bool }
+let xs:[Shape] = []

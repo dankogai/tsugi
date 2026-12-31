@@ -1,0 +1,2 @@
+// A function is equal to nothing.
+let e:[Equatable] = [1, { 1 }]

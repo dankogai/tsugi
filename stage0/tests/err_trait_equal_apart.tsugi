@@ -1,0 +1,4 @@
+// Neither of the two traits refines the other.
+trait A: Equatable { get .x:I64 }
+trait B: Equatable { get .y:I64 }
+let f(a:A, b:B):Bool { a == b }

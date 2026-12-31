@@ -1,0 +1,3 @@
+// An Any is not of the trait.
+trait A: Equatable { get .x:I64 }
+let f(a:A, b:Any):Bool { a == b }

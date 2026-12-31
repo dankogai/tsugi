@@ -1,0 +1,15 @@
+// A wider one beside a narrower one, on either side.
+trait Shape: Equatable { get .n:I64 }
+trait Solid: Shape { get .v:I64 }
+struct Sq { .n:I64, .v:I64 }
+extend Sq: Shape & Solid { }
+struct Dot { .n:I64 }
+extend Dot: Shape { }
+let s:Solid = Sq(1, 2)
+let h:Shape = Dot(1)
+say(s == h, h == s, [s, h].count, [h, s].count)
+say([Sq(1, 2), s, h].count, [s, h] == [h, s])
+let w = if s == h { s } else { h }
+say(w)
+let m = match 1 { 1 => s, _ => h }
+say(m == s, s == m, m == Sq(1, 2))

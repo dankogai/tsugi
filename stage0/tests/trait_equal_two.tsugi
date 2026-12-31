@@ -1,0 +1,9 @@
+// Two traits that both refine Equatable.
+trait A: Equatable { get .x:I64 }
+trait B: Equatable { get .y:I64 }
+struct P { .x:I64, .y:I64 }
+extend P: A & B { }
+let p:A & B = P(1, 2)
+let a:A = p
+let b:B = p
+say(p == P(1, 2), a == p, p == a, b == p)

@@ -76,8 +76,8 @@ golden tests there. What is left before stage0 can go:
 
 ## Trait values
 
-A trait as a type, so that one array holds a `Circle` beside a `Square`. Steps 1
-to 3 are done, on 2027-01-01, and are described in
+A trait as a type, so that one array holds a `Circle` beside a `Square`. All
+four steps are done, on 2027-01-01, and are described in
 [trait.md](documents/trait.md#a-trait-as-a-type):
 
 ```
@@ -143,12 +143,16 @@ Each in both compilers and in `eval`, with its tests and documents.
 3. **More than one**: `Shape & Named`. Done.
 4. **Equal and as keys**: `==` of two `Shape`s where `Shape: Equatable`, and
    `[Hashable:Text]`. Values of two types are never equal, `1` and `I32(1)`
-   either. An `Any` could get the same.
+   either. Done.
 
-Left out: `a as Shape` of an `Any`, which would need a table of every type's
-traits in the program; `match` by the type held, for which `as` does; a trait
-that asks for an `async` function, which none can today; and a `Shape` that
-crosses to JavaScript by `--lib --js`, an error as other types are.
+Two of one table are compared by what the table has for it, in 19 ns; others,
+which may still be of one type by way of two traits, by way of an `Any`.
+
+Left out: `==` of two `Any`s; `a as Shape` of an `Any`, which would need a
+table of every type's traits in the program; `match` by the type held, for
+which `as` does; a trait that asks for an `async` function, which none can
+today; and a `Shape` that crosses to JavaScript by `--lib --js`, an error as
+other types are.
 
 ## Promise
 

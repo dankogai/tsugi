@@ -1,0 +1,1 @@
+err_trait_equal_own.tsugi:3:9: error: `Shape` cannot be a type: `Shape` and `Equatable` both ask for `equals`, each of another type

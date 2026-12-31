@@ -434,7 +434,7 @@ export function dump(program: Program): string {
 
 // Whether a type or a function is one of those that a trait has as a type.
 function ofHeld(name: string): boolean {
-  return /%(held(::.*)?|table|of|any|twice)$/.test(name);
+  return /%(held(::.*)?|table|of|any|twice|equal)$/.test(name);
 }
 
 // What the checker learned of a program's declarations, in the order it

@@ -1,0 +1,13 @@
+// A struct or a union that holds one is Equatable by itself.
+trait Shape: Equatable { get .n:I64 }
+struct Sq { .n:I64 }
+extend Sq: Shape { }
+struct S { .a:Shape, .b:[Shape] = [] }
+say(S(Sq(1)) == S(Sq(1)), S(Sq(1)) == S(Sq(2)))
+say(S(Sq(1), [Sq(1)]) == S(Sq(1), [Sq(1)]))
+union U { .a(Shape), .b }
+say(U.a(Sq(1)) == U.a(Sq(1)), U.a(Sq(1)) == U.b)
+struct Own { .n:I64 }
+extend Own: Shape & Equatable { let .equals(o:Own):Bool { .n % 2 == o.n % 2 } }
+let own:Shape = Own(1)
+say(own == Shape(Own(3)), own == Own(2), own == Sq(1))

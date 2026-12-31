@@ -1,0 +1,3 @@
+// An equals that the trait asks for itself.
+trait A: Equatable { let .equals(b:Self):Bool }
+let xs:[A] = []

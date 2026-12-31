@@ -1,0 +1,1 @@
+err_trait_equal_other.tsugi:6:10: error: operand of `==` must be Shape, found Int64; it does not implement `Shape`

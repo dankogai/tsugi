@@ -1,0 +1,6 @@
+// A map with such keys, as a field.
+struct Memo { .m:[Hashable:Text] = [:] }
+var q = Memo()
+q.m[1] = Text('a')
+q.m[Text('b')] = Text('c')
+say(q.m[1] ?? Text('none'), q.m[2] ?? Text('none'), q.m[Text('b')]!, q == q)

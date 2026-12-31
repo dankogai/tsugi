@@ -1,0 +1,14 @@
+// Compared after an await.
+trait Shape: Hashable { get .n:I64 }
+struct Sq { .n:I64 }
+extend Sq: Shape { }
+async let made(n:I64):Shape { await sleep(0.0); Sq(n) }
+let f = async {
+  let a = await made(1)
+  let b = await made(1)
+  let c = await made(2)
+  say(a == b, a == c)
+  let m:[Shape:Bytes] = [c: 'two']
+  say(m[await made(2)], m[a])
+}
+f()

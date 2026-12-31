@@ -310,6 +310,8 @@ let main() {
 - Equal keys must have equal hashes. A hash says nothing without `==`,
   so a type is made `Hashable` only once it is `Equatable`: an
   `extend Point:Hashable` alone is an error.
+- `Hashable` is a type too, and a `[Hashable:Text]` has keys of many types: see
+  [trait.md](trait.md#equal-and-as-a-key).
 - So `K:Hashable` is all a generic function asks of a key, and it has
   `==` with it:
 

@@ -1,0 +1,6 @@
+// A trait of its own that asks for nothing more.
+trait K: Hashable { }
+extend I64: K { }
+extend Bytes: K { }
+let m:[K:[K]] = [1: ['a', 2], 'a': []]
+say(m[1], m['a'], m[1]!.includes('a'), m == [1: ['a', 2], 'a': []])

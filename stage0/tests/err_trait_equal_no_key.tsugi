@@ -1,0 +1,3 @@
+// Equal is not enough for a key.
+trait Shape: Equatable { get .n:I64 }
+let m:[Shape:I64] = [:]

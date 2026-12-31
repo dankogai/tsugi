@@ -58,7 +58,9 @@ let main() {
   function or a struct with one in it, is written as the name of its type
   between angle brackets: `<Handler>`.
 - An `Any` is not `Equatable`, `Comparable` or `Hashable`: two cannot be
-  compared, sorted, kept in a set or made the keys of a map.
+  compared, sorted, kept in a set or made the keys of a map. Values of
+  [`Equatable` or `Hashable`](trait.md#equal-and-as-a-key) as a type can, all
+  but sorted: `[Hashable:Text]` has keys of many types.
 - A [World](World.md) hands back an `Any` as what it holds.
 
 ## What it costs

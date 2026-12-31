@@ -1,0 +1,1 @@
+err_trait_joined_comparable.tsugi:3:9: error: `A & Comparable` cannot be a type: its `less` takes another `Self`, which may be of another type

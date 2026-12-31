@@ -559,7 +559,7 @@ export let isAnyType(t:ast.Type):Bool {
 // for that, and `%put` puts it back, as it is after a function changed it.
 // `%own` puts back one that nothing else holds, before a function changes it:
 // what else changes it meanwhile changes the same one.
-let holdings = ['%hold', '%put', '%own', '%unhold', '%table']
+let holdings = ['%hold', '%put', '%own', '%unhold', '%table', '%equal']
 
 // The trait whose values a `t` holds, `Shape`, if it is such a type.
 let shapeIn(t:ast.Type):Bytes? {
@@ -2866,6 +2866,18 @@ let declareHeld(d:ast.TraitDecl, var info:Info) {
   if let home = info.local[d.name] { info.local[name] = home }
 }
 
+// Makes the type of the values of `trait` one that has `==`, and one of keys,
+// if what it refines is. What is derived for a struct that holds one asks.
+let comparing(var info:Info, forTrait:Bytes) {
+  let name = forTrait ++ ast.heldMark
+  let params = ast.sure(info.adts[name]).params
+  let all = [forTrait] ++ refined(info, forTrait)
+  for t in [equatable, 'core.Hashable'] {
+    if ast.has(all, t) { isOf(var info, name, params, t, []) }
+  }
+}
+let equatable = 'core.Equatable'
+
 // Makes the type `head`, of the parameters `tparams`, of `trait`.
 let isOf(
   var info:Info,
@@ -2903,7 +2915,8 @@ let hasSelf(t:ast.Type):Bool {
 // name, with the function that stands for it.
 //
 // But not the `toText` of Textable, which it has as an `Any` has it: that
-// writes a Text between quotes in a collection.
+// writes a Text between quotes in a collection. Nor the `equals` of Equatable:
+// the other value may be of another type, and is then not equal.
 let wants(info:Info, forTrait:Bytes):[(Bytes, FnSig)] {
   var out:[(Bytes, FnSig)] = []
   let all = [forTrait] ++ refined(info, forTrait)
@@ -2911,6 +2924,7 @@ let wants(info:Info, forTrait:Bytes):[(Bytes, FnSig)] {
   for t in all {
     for m in ast.sure(info.traits[t]).methods {
       if out.some({ $0.0 == m }) || written && m == 'toText' { continue }
+      if t == equatable { continue }
       out.push((m, ast.sure(info.fns[t ++ '::' ++ m])))
     }
   }
@@ -3035,6 +3049,31 @@ let holding(var info:Info, forTrait:Bytes) {
   for (m, ret) in [('%any', any), ('%twice', heldAny), ('%own', heldAny)] {
     let ty = ast.Type.fnTy(params: [heldAny], ret: ret)
     table.push(FieldInfo(m, ty, nil, false))
+  }
+  let equal = ast.has([forTrait] ++ refined(info, forTrait), equatable)
+  if equal {
+    for (m, other) in [('%same', heldAny), ('%equal', any)] {
+      let ty = ast.Type.fnTy(params: [heldAny, other], ret: .boolTy)
+      table.push(FieldInfo(m, ty, nil, false))
+    }
+    info.fns[forTrait ++ '%equal'] = FnSig {
+      tparams: own,
+      bounds: none,
+      boundArgs: noArgs,
+      params: [me, any],
+      ret: .boolTy,
+      names: ['self', 'self'],
+    }
+    info.fns[name ++ '::equals'] = FnSig {
+      tparams: own,
+      bounds: none,
+      boundArgs: noArgs,
+      params: [me, me],
+      ret: .boolTy,
+      takesSelf: true,
+      names: ['self', 'self'],
+      owner: .some(me),
+    }
   }
   let its:ast.Type = .adtTy(name: forTrait ++ '%table', args: args)
   var adt = ast.sure(info.adts[forTrait ++ '%table'])
@@ -3186,6 +3225,7 @@ let holder(info:Info, forTrait:Bytes):[ast.FnDecl] {
   var out:[ast.FnDecl] = []
   var fields:[ast.FieldInit] = []
   let taken = { () in call(v('%unhold'), [v('%h')]) }
+  var compares:[ast.FnDecl] = []
   let asked = wants(info, forTrait)
   for (m, f) in asked {
     let set = m.endsWith('=')
@@ -3265,20 +3305,75 @@ let holder(info:Info, forTrait:Bytes):[ast.FnDecl] {
     }
     fields.push(field(m, closure(takes, block(stmts, gives))))
   }
-  let any = ast.expr(pos, .ctorExpr(
-    name: 'Any',
-    mod: .some('STD'),
-    args: [v('%x')],
-    labels: [],
-  ))
+  let anyOf = { (name:Bytes) in
+    ast.expr(pos, .ctorExpr(
+      name: 'Any',
+      mod: .some('STD'),
+      args: [v(name)],
+      labels: [],
+    ))
+  }
   for (name, make) in [
-    ('%any', any),
+    ('%any', anyOf('%x')),
     ('%twice', call(v('%hold'), [v('%x')])),
     ('%own', call(v('%own'), [v('%x')])),
   ] {
     let takes = [ast.LambdaParam { name: '%h', pos: pos, ann: nil }]
     let stmts = [lets('%x', taken(), false, .some(own))]
     fields.push(field(name, closure(takes, block(stmts, .some(make)))))
+  }
+  // Whether what is held is equal to what another value of the same table
+  // holds, which is of the same type, and whether to what an `Any` holds.
+  if let f = info.fns[full ++ '::equals'], info.fns.has(forTrait ++ '%equal') {
+    let takes = ['%h', '%o'].map { (name:Bytes) in
+      ast.LambdaParam { name: name, pos: pos, ann: nil }
+    }
+    let binary = { (l:ast.Expr, op:Bytes, r:ast.Expr) in
+      ast.expr(pos, .binaryExpr(op: op, l: l, r: r))
+    }
+    let x = { () in lets('%x', taken(), false, .some(own)) }
+    let y = lets('%y', call(v('%unhold'), [v('%o')]), false, .some(own))
+    fields.push(field('%same', closure(takes, block(
+      [x(), y],
+      .some(binary(v('%x'), '==', v('%y'))),
+    ))))
+    fields.push(field('%equal', closure(takes, block(
+      [x()],
+      .some(call(v('%equal'), [v('%x'), v('%o')])),
+    ))))
+    compares.push(decl(
+      forTrait ++ '%equal',
+      '%equal',
+      [param('self', false), param('%o', false)],
+      block(
+        [lets('%do', at(at(v('self'), '%table'), '%equal'), false, nil)],
+        .some(call(v('%do'), [at(v('self'), '%held'), v('%o')])),
+      ),
+      nil,
+    ))
+    compares.push(decl(
+      full ++ '::equals',
+      'equals',
+      [param('self', false), param('%o', false)],
+      block(
+        [lets('%t', at(v('self'), '%table'), false, nil)],
+        .some(ast.expr(pos, .ifExpr(
+          cond: binary(v('%t'), '===', at(v('%o'), '%table')),
+          then: block(
+            [lets('%do', at(v('%t'), '%same'), false, nil)],
+            .some(call(v('%do'), [
+              at(v('self'), '%held'),
+              at(v('%o'), '%held'),
+            ])),
+          ),
+          otherwise: .some(block([], .some(call(v(forTrait ++ '%equal'), [
+            v('self'),
+            anyOf('%o'),
+          ])))),
+        ))),
+      ),
+      .some(f),
+    ))
   }
   let short = d.short
   let generic = [ast.TypeParam { name: '%T', pos: pos, bounds: [] }] ++ theirs
@@ -3324,6 +3419,7 @@ let holder(info:Info, forTrait:Bytes):[ast.FnDecl] {
     ),
     nil,
   ))
+  for f in compares { out.push(f) }
   // And what it has as an `Any` has it.
   for m in ['toText', 'typeName'] {
     if asked.some({ $0.0 == m }) { continue }
@@ -4468,6 +4564,8 @@ let declareTraits(program:ast.Program, var info:Info) {
     known.supers = supers
     info.traits[d.name] = known
   }
+  for d in program.traits { comparing(var info, d.name) }
+  for name in info.joins { comparing(var info, name) }
   for d in program.traits {
     if ast.has(refined(info, d.name), d.name) {
       ast.fail(d.pos, '`' ++ d.short ++ '` refines itself')
@@ -9456,8 +9554,9 @@ extend Checker {
       ast.Type?.some(base)
     }
     var tb = ast.opened(.expr(var b, lean, false))
-    if shape {
-      tb = ast.opened(.heldIn(var b, tb, base) ?? tb)
+    let fits = if shape { .heldIn(var b, tb, base) } else { nil }
+    if let made = fits {
+      tb = ast.opened(made)
     } else if present(shapeIn(tb)) && depth(t) == 0 {
       // `[circle, shape]`: those before it are put in one too.
       var all = true
@@ -13776,6 +13875,10 @@ extend Checker {
       let found = .expr(var x, nil, false)
       if holds { t = found }
     }
+    if name == '%equal' {
+      var other = given[1]
+      let _ = .expr(var other, nil, false)
+    }
     e.node = .callExpr(
       callee: variable(e.pos, name),
       args: given,
@@ -13786,6 +13889,7 @@ extend Checker {
         [t]
       },
     )
+    if name == '%equal' { return .boolTy }
     if holds { heldAny } else { t }
   }
 

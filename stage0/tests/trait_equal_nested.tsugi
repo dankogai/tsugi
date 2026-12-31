@@ -1,0 +1,8 @@
+// One that holds others.
+trait Node: Equatable { get .n:I64 }
+struct Leaf { .n:I64 }
+struct Tree { .kids:[Node], .n:I64 }
+extend Leaf: Node { }
+extend Tree: Node { }
+let t = { (n:I64) in Tree([Leaf(1), Tree([Leaf(n)], 0)], 9) }
+say(t(1) == t(1), t(1) == t(2), Node(t(1)) == t(1), Node(t(1)) != t(2))

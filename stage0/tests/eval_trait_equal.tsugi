@@ -1,0 +1,24 @@
+// A World compares them, and keeps them as keys.
+let utf8(b:Bytes):Text { Text::fromUTF8(b) ?? Text('') }
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).toText().bytes))
+}
+
+var w = World()
+show(var w, 'trait Shape: Hashable { get .n:I64; var .up() }')
+show(var w, 'struct Sq { .n:I64 }; struct Dot { .n:I64 }')
+show(var w, 'extend Sq: Shape { var .up() { .n += 1 } }')
+show(var w, 'extend Dot: Shape { var .up() { .n += 2 } }')
+show(var w, 'var a:Shape = Sq(1); let b = a; a == b')
+show(var w, 'a.up(); (a == b, a == Sq(2), a == Dot(2), a != b)')
+show(var w, 'let xs:[Shape] = [Dot(1), Sq(1)]; xs.indexOf(b)')
+show(var w, 'let m:[Shape:I64] = [a: 1, Dot(2): 2]; m')
+show(var w, '(m[Sq(2)], m[Dot(2)], m[b])')
+show(var w, 'let h:[Hashable:I64] = [1: 1, true: 2, I8(1): 3]')
+show(var w, '(h[1], h[true], h[I8(1)], h[I32(1)])')
+show(var w, 'struct Two { .a:Shape }; Two(a) == Two(b)')
+show(var w, 'trait Plain { get .n:I64 }; extend Sq: Plain { }')
+show(var w, 'let p:Plain = Sq(1); p == p')
+show(var w, 'let q:Plain & Equatable = Sq(1); q == Sq(1)')
+show(var w, 'let z:[Comparable] = []')
+show(var w, 'a < b')

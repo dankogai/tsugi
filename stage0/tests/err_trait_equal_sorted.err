@@ -1,0 +1,1 @@
+err_trait_equal_sorted.tsugi:3:28: error: `Shape` does not implement `Comparable`

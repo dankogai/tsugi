@@ -1,0 +1,9 @@
+// Values made in one module and compared in another.
+use { Shape, Dot, first } from './one.tsugi'
+use one from './one.tsugi'
+struct Sq { .n:I64 }
+extend Sq: Shape { }
+say(first == Dot(1), first == Sq(1), one.same(first, Dot(1)))
+say(one.same(Sq(1), Sq(1)), one.same(first, Sq(1)))
+let m:[Shape:I64] = [first: 1, Sq(1): 2]
+say(m[Dot(1)], m[Sq(1)], m[Dot(2)])

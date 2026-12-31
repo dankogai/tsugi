@@ -1,0 +1,4 @@
+// A pattern is of one type.
+let h:Hashable = 1
+let s = match h { 1 => 'one', _ => 'other' }
+say(s)

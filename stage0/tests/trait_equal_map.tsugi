@@ -1,0 +1,4 @@
+// A map is equal in any order.
+let x:Equatable = [1: 'a', 2: 'b']
+let y:Equatable = [2: 'b', 1: 'a']
+say(x == y, x == [1: 'a'])

@@ -1,0 +1,1 @@
+err_trait_equal_redeclared.tsugi:3:9: error: `A` cannot be a type: its `equals` takes another `Self`, which may be of another type

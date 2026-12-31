@@ -1,0 +1,11 @@
+// Joined with one that is not.
+trait A { get .x:I64 }
+struct P { .x:I64 }
+extend P: A { }
+let a:A & Equatable = P(1)
+let b:Equatable & A = P(1)
+say(a == b, a.x, a == P(2))
+let k:[A & Hashable:I64] = [P(1): 1, P(2): 2]
+say(k[P(2)], k[P(3)])
+let t:Textable & Hashable = 1
+say(t, t == 1, t == 'a')

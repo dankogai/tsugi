@@ -1,0 +1,14 @@
+// In maps and sets, and as an Any.
+trait Shape: Hashable { get .n:I64 }
+struct Sq { .n:I64 }
+extend Sq: Shape { }
+let a:Any = Any(Shape(Sq(1)))
+let b = a as Sq
+say(b == Sq(1))
+var d:[Shape:[Shape]] = [Sq(1): [Sq(2)]]
+d[Sq(1)]?.push(Sq(3))
+say(d)
+let back = [Sq(1): Shape(Sq(1))]
+say(back == [Sq(1): Shape(Sq(1))], back == [Sq(1): Shape(Sq(2))])
+let set = Set<Shape>(Sq(1), Sq(1), Sq(2))
+say(set.count, set.has(Sq(2)), set == Set<Shape>(Sq(2), Sq(1)))

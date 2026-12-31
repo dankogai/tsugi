@@ -1,0 +1,3 @@
+// And so is what holds one.
+struct W { .f:():I64 }
+let x:Equatable = W({ 1 })

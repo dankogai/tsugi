@@ -1,0 +1,10 @@
+// Floats are keys as they are alone.
+let nan = 0.0 / 0.0
+let m = [nan: 1]
+say(m[nan], m.has(nan))
+let h:[Hashable:I64] = [nan: 1]
+say(h[nan], h.has(nan))
+let z = [0.0: 1, -0.0: 2]
+say(z.count, z[0.0], z[-0.0])
+let y:[Hashable:I64] = [0.0: 1, -0.0: 2]
+say(y.count, y[0.0], y[-0.0])

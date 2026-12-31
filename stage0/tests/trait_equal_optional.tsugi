@@ -1,0 +1,8 @@
+// What may be missing is of another type than what is there.
+let o:I64? = 1
+let a:Hashable = o
+let b:Hashable = 1
+let none:I64? = nil
+let nope:Bytes? = nil
+let c:Hashable = none
+say(a.typeName, a == b, a == o, c == none, c == nope)

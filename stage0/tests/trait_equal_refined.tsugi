@@ -1,0 +1,15 @@
+// What is held is compared, by whatever way it became one.
+trait Shape: Equatable { get .n:I64 }
+trait Solid: Shape { get .v:I64 }
+struct Sq { .n:I64, .v:I64 }
+extend Sq: Shape & Solid { }
+let s:Solid = Sq(1, 2)
+let viaSolid:Shape = s
+let direct:Shape = Sq(1, 2)
+say(viaSolid == direct, direct == viaSolid)
+say(viaSolid == viaSolid, viaSolid != direct)
+let other:Shape = Solid(Sq(1, 3))
+say(other == viaSolid, other == Sq(1, 3))
+let e1:Equatable = viaSolid
+let e2:Equatable = Sq(1, 2)
+say(e1 == e2, e2 == e1, e1 == Equatable(1))

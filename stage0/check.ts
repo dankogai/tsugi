@@ -461,7 +461,7 @@ const ANY = "core.Any";
 // for that, and `%put` puts it back, as it is after a function changed it.
 // `%own` puts back one that nothing else holds, before a function changes it:
 // what else changes it meanwhile changes the same one.
-const HOLDING = ["%hold", "%put", "%own", "%unhold", "%table"];
+const HOLDING = ["%hold", "%put", "%own", "%unhold", "%table", "%equal"];
 const LINK = "core.Link";
 const SEQUENCES = "core.Sequence";
 // The field that `a!` is of the optional `a`, and what `a?.b` calls the
@@ -2717,10 +2717,21 @@ function heldType(info: Info, trait: string, args: Type[], pos: Pos): Type {
     isOf(info, name, params, "core.Textable", []);
     const home = info.local.get(trait);
     if (home !== undefined) info.local.set(name, home);
+    comparing(info, trait);
     info.held.push({ trait, pos });
     if (info.holds) holding(info, trait, pos);
   }
   return { k: "adt", name, args };
+}
+
+// Makes the type of the values of `trait` one that has `==`, and one of keys,
+// if what it refines is. What is derived for a struct that holds one asks.
+function comparing(info: Info, trait: string) {
+  const { params } = info.adts.get(trait + HELD)!;
+  const all = [trait, ...refined(info, trait)];
+  for (const t of [EQUATABLE, "core.Hashable"]) {
+    if (all.includes(t)) isOf(info, trait + HELD, params, t, []);
+  }
 }
 
 // The type that `t` names, which is `trait`'s.
@@ -2789,7 +2800,8 @@ function hasSelf(t: Type): boolean {
 // name, with the function that stands for it.
 //
 // But not the `toText` of Textable, which it has as an `Any` has it: that
-// writes a Text between quotes in a collection.
+// writes a Text between quotes in a collection. Nor the `equals` of Equatable:
+// the other value may be of another type, and is then not equal.
 function wants(info: Info, trait: string): Map<string, FnSig> {
   const out = new Map<string, FnSig>();
   const all = [trait, ...refined(info, trait)];
@@ -2797,6 +2809,7 @@ function wants(info: Info, trait: string): Map<string, FnSig> {
   for (const t of all) {
     for (const m of info.traits.get(t)!.methods) {
       if (out.has(m) || written && m === "toText") continue;
+      if (t === EQUATABLE) continue;
       out.set(m, info.fns.get(t + "::" + m)!);
     }
   }
@@ -2836,6 +2849,7 @@ function clash(
   return undefined;
 }
 
+const EQUATABLE = "core.Equatable";
 const HELD_ANY: Type = { k: "adt", name: "core.AnyHeld", args: [] };
 
 // Settles what the type of the values of `trait` holds and has, or fails if
@@ -2916,6 +2930,11 @@ function holding(info: Info, trait: string, pos: Pos) {
   add("%any", [HELD_ANY], any);
   add("%twice", [HELD_ANY], HELD_ANY);
   add("%own", [HELD_ANY], HELD_ANY);
+  const equal = [trait, ...refined(info, trait)].includes(EQUATABLE);
+  if (equal) {
+    add("%same", [HELD_ANY, HELD_ANY], BOOL);
+    add("%equal", [HELD_ANY, any], BOOL);
+  }
   info.adts.get(self.name)!.fields!.push(
     { name: "%table", ty: { k: "adt", name: table.name, args } },
     { name: "%held", ty: HELD_ANY },
@@ -2957,6 +2976,10 @@ function holding(info: Info, trait: string, pos: Pos) {
   plain(trait + "%any", [self], any);
   const its: Type = { k: "adt", name: table.name, args };
   plain(trait + "%twice", [its, HELD_ANY], HELD_ANY);
+  if (equal) {
+    plain(trait + "%equal", [self, any], BOOL);
+    plain(self.name + "::equals", [self, self], BOOL);
+  }
   const text = self.name + "::toText";
   if (!info.fns.has(text)) {
     plain(text, [self], { k: "adt", name: STRING, args: [] });
@@ -2966,7 +2989,6 @@ function holding(info: Info, trait: string, pos: Pos) {
     !info.fns.has(typeName) &&
     !all.some((t) => info.traits.get(t)!.defaults.has("typeName"))
   ) plain(typeName, [self], { k: "adt", name: STRING, args: [] }, true);
-  const was = info.conforms.get(self.name)!;
   info.conforms.set(self.name, []);
   for (const t of all) {
     isOf(info, self.name, own, t, refinedArgs(info, trait, args, t));
@@ -2976,7 +2998,7 @@ function holding(info: Info, trait: string, pos: Pos) {
     }
   }
   if (!all.includes("core.Textable")) {
-    info.conforms.get(self.name)!.push(...was);
+    info.conforms.get(self.name)!.push("core.Textable");
     info.impls.get(implKey("core.Textable", self.name))!.methods
       .set("toText", text);
   }
@@ -3049,7 +3071,7 @@ function holder(info: Info, trait: string): FnDecl[] {
   };
   const out: FnDecl[] = [];
   const fields: FieldInit[] = [];
-  const taken = () => call(v("%unhold"), v("%h"));
+  const taken = (from = "%h") => call(v("%unhold"), v(from));
   for (const [m, f] of wants(info, trait)) {
     const set = m.endsWith("=");
     const subscript = m.startsWith("[");
@@ -3148,6 +3170,36 @@ function holder(info: Info, trait: string): FnDecl[] {
       },
     });
   }
+  // Whether what is held is equal to what another value of the same table
+  // holds, which is of the same type, and whether to what an `Any` holds.
+  const equal = info.fns.has(trait + "%equal");
+  const binary = (l: Expr, op: string, r: Expr): Expr => ({
+    k: "binary",
+    pos,
+    op,
+    l,
+    r,
+  });
+  const compared = (name: string, stmts: Stmt[], body: Expr): FieldInit => ({
+    name,
+    pos,
+    value: {
+      k: "lambda",
+      pos,
+      params: ["%h", "%o"].map((name) => ({ name, pos, mut: false })),
+      body: block([lets("%x", taken(), false, own), ...stmts], body),
+    },
+  });
+  if (equal) {
+    fields.push(
+      compared(
+        "%same",
+        [lets("%y", taken("%o"), false, own)],
+        binary(v("%x"), "==", v("%y")),
+      ),
+      compared("%equal", [], call(v("%equal"), v("%x"), v("%o"))),
+    );
+  }
   const short = info.traits.get(trait)!.short;
   const record = (name: string, fields: FieldInit[]): Expr => ({
     k: "record",
@@ -3192,6 +3244,42 @@ function holder(info: Info, trait: string): FnDecl[] {
       ),
     ),
   );
+  if (equal) {
+    out.push(
+      fn(
+        trait + "%equal",
+        "%equal",
+        [param("self"), param("%o")],
+        block(
+          [lets("%do", at(at(v("self"), "%table"), "%equal"))],
+          call(v("%do"), at(v("self"), "%held"), v("%o")),
+        ),
+      ),
+      fn(
+        type + "::equals",
+        "equals",
+        [param("self"), param("%o")],
+        block([lets("%t", at(v("self"), "%table"))], {
+          k: "if",
+          pos,
+          cond: binary(v("%t"), "===", at(v("%o"), "%table")),
+          then: block(
+            [lets("%do", at(v("%t"), "%same"))],
+            call(v("%do"), at(v("self"), "%held"), at(v("%o"), "%held")),
+          ),
+          else: block(
+            [],
+            call(
+              v(trait + "%equal"),
+              v("self"),
+              { k: "ctor", pos, name: "Any", mod: "STD", args: [v("%o")] },
+            ),
+          ),
+        }),
+        { self: true, selfTy: me },
+      ),
+    );
+  }
   // And what it has as an `Any` has it.
   for (const m of ["toText", "typeName"]) {
     const f = info.fns.get(type + "::" + m);
@@ -3789,6 +3877,7 @@ export function check(program: Program): Info {
     }
     info.traits.get(d.name)!.supers = supers;
   }
+  for (const { trait } of info.held) comparing(info, trait);
   for (const d of program.traits) {
     if (refined(info, d.name).includes(d.name)) {
       fail(d.pos, "`" + d.short + "` refines itself");
@@ -9038,9 +9127,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       ? arrayMeant(b, base as Type & { k: "adt" })
       : base;
     let tb = opened(expr(b, lean));
-    if (holds(base)) {
-      tb = opened(heldIn(b, tb, base as Type & { k: "adt" }) ?? tb);
-    } else if (holds(tb) && depth(t) === 0) {
+    const fits = holds(base)
+      ? heldIn(b, tb, base as Type & { k: "adt" })
+      : undefined;
+    if (fits !== undefined) tb = opened(fits);
+    else if (holds(tb) && depth(t) === 0) {
       // `[circle, shape]`: those before it are put in one too.
       const into = tb as Type & { k: "adt" };
       const all = types.every((_, n) => {
@@ -11351,6 +11442,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const t = holds ? expr(e.args[0]) : opened(hint!);
           if (name === "%unhold") expr(e.args[0]);
           e.direct = name;
+          if (name === "%equal") {
+            expr(e.args[1]);
+            e.targs = [t];
+            return BOOL;
+          }
           e.targs = name === "%table"
             ? sig.tparams.map((name) => ({ k: "param", name }))
             : [t];

@@ -1,0 +1,15 @@
+// Keys that are of a trait of the program.
+trait Key: Hashable { get .n:I64 }
+struct Sq { .n:I64 }
+extend Sq: Key { }
+struct Dot { .n:I64 }
+extend Dot: Key { }
+var m:[Key:I64] = [:]
+for i in 0 ..< 50 { m[Sq(i)] = i; m[Dot(i)] = -i }
+say(m.count, m[Sq(7)], m[Dot(7)], m[Dot(70)])
+for (k, v) in m { if v == 9 || v == -9 { say(k, k.n) } }
+m.remove(Sq(7))
+say(m.count, m[Sq(7)], m[Dot(7)])
+struct P { .k:Key, .t:Text }
+let ps = [P(Sq(1), Text('a')): 1, P(Dot(1), Text('a')): 2]
+say(ps[P(Dot(1), Text('a'))], ps[P(Sq(2), Text('a'))])

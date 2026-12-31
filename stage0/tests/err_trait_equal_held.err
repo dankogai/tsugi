@@ -1,0 +1,1 @@
+err_trait_equal_held.tsugi:3:19: error: `x` is declared Equatable but initialized with W; it does not implement `Equatable`

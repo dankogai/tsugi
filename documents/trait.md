@@ -1364,6 +1364,49 @@ say("3: ", Figure(Square(2)).area(), " ", Figure.name)
   `Named(x).f()` says whose is meant. Where both ask for one, each of another
   type, no type can have both, and it is an error.
 
+### Equal, and as a key
+
+Two values of a trait that refines `Equatable` have `==`, and those of one that
+refines `Hashable` are keys. `Equatable` and `Hashable` are types themselves: a
+`[Hashable:Text]` has keys of any types that can be keys.
+
+```typescript
+trait Shape: Hashable { let .area():I64 }
+struct Square { .side:I64 }
+struct Dot { .side:I64 }
+extend Square: Shape { let .area():I64 { .side * .side } }
+extend Dot: Shape { let .area():I64 { 0 } }
+
+let a:Shape = Square(1)
+say("0: ", a == Square(1), " ", a == Square(2), " ", a == Dot(1))
+
+let shapes:[Shape] = [Dot(1), Square(2), Square(1)]
+say("1: ", shapes.indexOf(a), " ", shapes.includes(Dot(2)))
+
+let names:[Shape:Text] = [Square(1): "unit", Dot(1): "dot"]
+say("2: ", names[a], " ", names[Square(2)])
+
+let any:[Hashable:Text] = [1: "one", I32(1): "small", "x": "ex", true: "yes"]
+say("3: ", any[1], " ", any[I32(1)], " ", any["x"], " ", any[I8(1)])
+```
+
+```text
+0: true false false
+1: some(2) false
+2: some("unit") nil
+3: some("one") some("small") some("ex") nil
+```
+
+- Values of one type are compared as that type compares them, by an `equals` of
+  its own too. Values of two types are never equal: neither are `1` and
+  `I32(1)`, nor `1` and `1.0`.
+- A value beside a `Shape` becomes one, on either side of `==`, if it is of the
+  trait. If not, it is an error, since it could never be equal.
+- What holds one is equal, or a key, if the rest of it is: a `[Shape]`, a
+  `Shape?`, a struct with a field `.shape:Shape`.
+- `trait Shape` that refines neither has no `==`. `Shape & Equatable` is a type
+  that has it, of those that are both.
+
 ### Which traits can be one
 
 One whose functions can be called with no more known than that there is a value.
@@ -1377,10 +1420,11 @@ Used as a type, any other is an error that names the function:
 | `let .with<U>(u:U):U`                  | there would have to be one for every `U` |
 
 Such a trait bounds type parameters as ever. Of the standard ones `Textable`,
-[`Sequence<T>` and `Collection<T>`](Sequence.md) can be types; `Equatable`,
-`Comparable`, `Hashable` and the number traits can't. So two `Shape`s aren't
-compared by `==`, nor is one a key of a map: compare what they give, or what
-`as` finds.
+[`Sequence<T>` and `Collection<T>`](Sequence.md) can be types, and so can
+`Equatable` and `Hashable`, though `equals` takes another `Self`: values of two
+types are [not equal](#equal-and-as-a-key). `Comparable` and the number traits
+can't, since nothing says which of two types comes first. To sort `Shape`s, say
+by what: `shapes.sorted(by: { $0.area() < $1.area() })`.
 
 ### When to use something else
 

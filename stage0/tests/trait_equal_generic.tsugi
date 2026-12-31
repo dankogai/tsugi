@@ -1,0 +1,7 @@
+// Given to a generic function, and counted.
+let find<T:Hashable>(m:[T:I64], k:T):I64? { m[k] }
+let m:[Hashable:I64] = [1: 1, 'a': 2]
+say(find(m, 'a'), find(m, 1), find(m, I8(1)))
+var c:[Hashable:I64] = [:]
+for x in [Hashable(1), 'a', 1, true] { c[x] = (c[x] ?? 0) + 1 }
+say(c)

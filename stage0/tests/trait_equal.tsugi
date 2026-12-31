@@ -1,0 +1,23 @@
+// Two values of a trait that refines Equatable, equal or not.
+trait Shape: Equatable { let .area():I64 }
+struct Sq { .n:I64 }
+extend Sq: Shape { let .area():I64 { .n * .n } }
+struct Dot { .n:I64 }
+extend Dot: Shape { let .area():I64 { 0 } }
+let a:Shape = Sq(2)
+let b:Shape = Sq(2)
+let c:Shape = Sq(3)
+let d:Shape = Dot(2)
+say(a == b, ' ', a == c, ' ', a == d, ' ', d == Shape(Dot(2)), ' ', a != d)
+say(a == Sq(2), ' ', Sq(2) == a, ' ', a == Dot(2), ' ', a.equals(b))
+let xs:[Shape] = [Sq(1), Dot(1), Sq(1), Dot(2)]
+say(xs.includes(Dot(2)), xs.includes(Sq(2)))
+say(xs == [Sq(1), Dot(1), Sq(1), Dot(2)], xs == xs.reversed())
+say(xs.findIndex { $0 == Dot(1) }, xs.indexOf(Dot(2)))
+let o:Shape? = a
+say(o == nil, o != nil, o == a, o == b)
+let f<T:Equatable>(x:T, y:T):Bool { x == y }
+say(f(a, b), f(a, d), f(xs, xs))
+let g<T:Shape>(x:T, y:T):Bool { x == y }
+say(g(a, b), g(Sq(1), Sq(1)))
+say((a, 1) == (b, 1), [1: a] == [1: c])

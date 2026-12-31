@@ -1,0 +1,1 @@
+err_trait_equal_any.tsugi:3:31: error: operand of `==` must be A, found Any; it does not implement `A`

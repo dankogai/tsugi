@@ -1,0 +1,1 @@
+err_trait_equal_pattern.tsugi:3:19: error: integer pattern cannot match Hashable

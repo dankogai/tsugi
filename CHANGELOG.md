@@ -34,6 +34,8 @@ The compiler finds each and says what to write.
   `f<S:Shape>(s:S)` takes a `Shape` too. A trait with parameters is one of what
   they are given: `let all:[Sequence<I64>] = [[1, 2], 1 ... 4]`. Traits joined
   with `&` are one of what is of them all: `let x:Shape & Named = Square(3.0)`.
+  Those of a trait that refines `Equatable` have `==`, and of one that refines
+  `Hashable` are keys: `[Hashable:Text]` has keys of many types.
   A trait that asks for something of a type, for another `Self` or for a
   function with type parameters of its own can't be one. See
   [trait.md](documents/trait.md#a-trait-as-a-type).

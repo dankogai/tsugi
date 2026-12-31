@@ -521,7 +521,7 @@ let generic(
 
 // Whether a type or a function is one of those that a trait has as a type.
 let ofHeld(name:Bytes):Bool {
-  /%(held(::.*)?|table|of|any|twice)$/.test(name)
+  /%(held(::.*)?|table|of|any|twice|equal)$/.test(name)
 }
 
 let sig(f:check.FnSig):Bytes {

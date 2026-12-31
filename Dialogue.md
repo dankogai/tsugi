@@ -3350,3 +3350,9 @@ does it, so what was built for one trait serves for several. Trying first what a
 trait that refines two does today showed one more thing: where each asks for an
 `x` of another type, using it as a type compiled to a module that no engine
 would load. Now it is an error that names the two.
+
+"Start on step 4", said Dan, "BTW how many more steps do we have?" None: with it
+an array of shapes knows whether it has a square of 2 in it, and a map has `1`,
+`true` and `"x"` for keys. Two values are of one type if they have one table, so
+most of the work is to compare two addresses. Where they differ it is still not
+settled, as a `Shape` may have been a `Solid` first, and then an `Any` is asked.

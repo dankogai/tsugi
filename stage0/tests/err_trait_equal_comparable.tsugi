@@ -1,0 +1,3 @@
+// Which of two types comes first is not known.
+trait Shape: Comparable { get .n:I64 }
+let xs:[Shape] = []

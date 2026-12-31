@@ -2392,6 +2392,18 @@ export extend Machine {
       .give(keptWith(given[0], substAllIn(targs, f)[0]))
     } else if d == '%unhold' {
       .give(heldOf(given[0]).0)
+    } else if d == '%equal' {
+      // Whether `x` is equal to what an `Any` holds. Of a trait's value, that
+      // is asked of what it holds.
+      let t = substAllIn(targs, f)[0]
+      if let .adtTy(head, own, _) = ast.opened(t) {
+        if let forTrait = ast.heldBy(head) {
+          .call(forTrait ++ '%equal', own, given)
+          return
+        }
+      }
+      let c = .callees['core.anyEquals'] ?? .callee('core.anyEquals')
+      .callWith(c, [t], given)
     } else if d == '%table' {
       // The table of a type for a trait, by the name of the table's type.
       let ts = substAllIn(targs, f)

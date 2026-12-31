@@ -1,0 +1,6 @@
+// A union.
+union U { .a(I64), .b }
+let x:Hashable = U.a(1)
+say(x == U.a(1), x == U.b, x == 1)
+let m:[Hashable:I64] = [U.b: 1, U.a(2): 2]
+say(m[U.a(2)], m[U.a(3)], m)

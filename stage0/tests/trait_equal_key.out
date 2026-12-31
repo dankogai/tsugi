@@ -1,0 +1,6 @@
+4some("one")some("ex")some("small")some("yes")nilnil
+6some("uno")some("pair")some("one")[1: "uno", 'x': "ex", true: "yes", 1: "small", 'y': "why", (1, 2): "pair"]
+4[1:, 'a':, 1:, "a":]truefalse
+truefalsetrue
+true
+truesome(5)

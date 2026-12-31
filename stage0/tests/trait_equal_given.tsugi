@@ -1,0 +1,9 @@
+// By what the trait gives every type.
+trait Shape: Equatable { get .n:I64 }
+extend Shape { let .equals(b:Self):Bool { .n == b.n } }
+struct Sq { .n:I64, .name:Bytes }
+extend Sq: Shape { }
+struct Dot { .n:I64 }
+extend Dot: Shape { }
+let a:Shape = Sq(1, 'a')
+say(a == Sq(1, 'b'), a == Sq(2, 'a'), a == Dot(1), Sq(1, 'x') == Sq(1, 'y'))

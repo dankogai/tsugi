@@ -1,0 +1,12 @@
+// Values of many types, each equal to those of its own.
+let xs:[Hashable] = [
+  1, 1.5, 'a', true, 1, (1, 'b'), [1], 0.0, -0.0,
+  BigInt(1), I8(1), U8(1), 'a'[0],
+]
+let s = Set<Hashable>(...xs)
+say(xs.count, s.count, xs[0] == xs[4], xs[7] == xs[8])
+for x in xs { say(x.typeName, xs.indexOf(x), s.has(x)) }
+let nan:Equatable = 0.0 / 0.0
+say(nan == nan, nan === nan)
+let f = F32(1.5)
+say(Equatable(f) == 1.5, Equatable(f) == f)

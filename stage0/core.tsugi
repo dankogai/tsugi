@@ -4937,6 +4937,12 @@ let anyIs(a:Any, key:Bytes):Bool { a._key == key }
 let anySome<T>(x:T):T? { .some(x) }
 let anyNone<T>():T? { nil }
 
+// Whether what `a` holds is a `T` too, and equal to `x`: what `==` asks of two
+// values of a trait.
+let anyEquals<T:Equatable>(x:T, a:Any):Bool {
+  if let y = a as T { x == y } else { false }
+}
+
 // The number of the byte whose text is `s`: the byte itself, or `\xNN`.
 let byteNumber(s:Bytes):I64 {
   if s.count == 1 { return I64(s[0]) }

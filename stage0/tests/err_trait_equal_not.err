@@ -1,0 +1,1 @@
+err_trait_equal_not.tsugi:3:34: error: `Shape` does not implement `Equatable`

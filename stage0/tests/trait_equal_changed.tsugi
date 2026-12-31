@@ -1,0 +1,15 @@
+// A change makes it another, and a key is a copy.
+trait Shape: Hashable { get .n:I64; var .grow() }
+struct Sq { .n:I64 }
+extend Sq: Shape { var .grow() { .n += 1 } }
+var a:Shape = Sq(1)
+let b = a
+say(a == b)
+a.grow()
+say(a == b, b == Sq(1), a == Sq(2))
+var m = [a: 1]
+a.grow()
+say(m[a], m[Sq(2)], m.keys())
+var xs:[Shape] = [Sq(1), Sq(2)]
+xs[0].grow()
+say(xs[0] == xs[1], xs == [Sq(2), Sq(2)])

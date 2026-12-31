@@ -1,0 +1,20 @@
+// Keys of any types, in a map and a set.
+let m:[Hashable:Text] = [
+  1: Text('one'),
+  'x': Text('ex'),
+  true: Text('yes'),
+  I32(1): Text('small'),
+]
+say(m.count, m[1], m['x'], m[I32(1)], m[true], m[2], m[I8(1)])
+var n = m
+n['y'] = Text('why')
+n[1] = Text('uno')
+n[(1, 2)] = Text('pair')
+say(n.count, n[1], n[(1, 2)], m[1], n)
+let s:[Hashable:] = [1:, 'a':, 1:, I32(1):, Text('a'):]
+say(s.count, s, s.has(1), s.has('b'))
+let e:[Equatable] = [1, 'a', [1, 2], 3]
+say(e.includes([1, 2]), e.includes([2, 1]), e.includes('a'))
+say(e == [1, 'a', [1, 2], 3])
+let h:Hashable = 5
+say(h.hashValue == 5.hashValue, h as I64)

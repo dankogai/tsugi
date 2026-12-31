@@ -1,0 +1,13 @@
+// A trait with parameters.
+trait Box<T>: Equatable { get .it:T }
+struct B<T> { .it:T }
+extend B<T:Equatable>: Box<T> { }
+struct C { .it:I64 }
+extend C: Box<I64> { }
+let a:Box<I64> = B(1)
+let b:Box<I64> = C(1)
+say(a == b, a == B(1), b == C(1), b == C(2))
+let same<T>(x:Box<T>, y:Box<T>):Bool { x == y }
+say(same(a, B(1)), same(B('x'), B('x')))
+let z:Box<[F64]> = B([0.0 / 0.0])
+say(z == z, Box(B(1.5)) == B(1.5))

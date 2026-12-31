@@ -1,0 +1,16 @@
+1312truetrue
+Int64some(0)true
+Float64some(1)true
+Bytessome(2)true
+Boolsome(3)true
+Int64some(0)true
+(Int64, Bytes)some(5)true
+[Int64]some(6)true
+Float64some(7)true
+Float64some(7)true
+BigIntsome(9)true
+Int8some(10)true
+UInt8some(11)true
+Bytesome(12)true
+falsetrue
+falsetrue

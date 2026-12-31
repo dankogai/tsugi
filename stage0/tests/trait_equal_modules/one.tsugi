@@ -1,0 +1,6 @@
+// A trait that others refine, and a value of it.
+export trait Shape: Hashable { get .n:I64 }
+export struct Dot { .n:I64 }
+extend Dot: Shape { }
+export let first:Shape = Dot(1)
+export let same(a:Shape, b:Shape):Bool { a == b }

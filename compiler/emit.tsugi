@@ -4092,6 +4092,17 @@ extend Code {
       let t = ast.subst(targs[0], .w.env)
       return .unhold(t, given.sliced(1, given.count), true)
     }
+    if d == '%equal' {
+      // Whether `x` is equal to what an `Any` holds. Of a trait's value, that
+      // is asked of what it holds.
+      let t = ast.subst(targs[0], .w.env)
+      let to = if let forTrait = traitIn(t) {
+        .em^.fnRef(forTrait ++ '%equal', adtArgs(ast.opened(t)), e.pos)
+      } else {
+        .em^.fnRef('core.anyEquals', [t], e.pos)
+      }
+      return '(call ' ++ to ++ given ++ ')'
+    }
     if d == '%table' {
       // The table of a type for a trait, by the name of the table's type.
       let given = ast.substAll(targs, .w.env)

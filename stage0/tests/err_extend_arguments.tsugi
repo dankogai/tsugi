@@ -1,0 +1,2 @@
+struct Pair<Key, Value> { .k:Key, .v:Value }
+extend Pair { let .swapped():Pair<Value, Key> { Pair(.v, .k) } }

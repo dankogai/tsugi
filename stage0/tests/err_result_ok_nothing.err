@@ -1,0 +1,1 @@
+err_result_ok_nothing.tsugi:1:5: error: `f` must return Result<(), Bytes>, found (); `.ok(())` says that all went well

@@ -1,0 +1,27 @@
+// A path, and what is written, is a Text or Bytes.
+let main():Result<(), FileError> {
+  let d = Text('file_text_path.tmp')
+  try makeDirectory(d ++ Text('/a/b'))
+  let f = d ++ Text('/a/b/one.txt')
+  try writeFile(f, Text('text'))
+  try writeFile('file_text_path.tmp/two.txt', 'bytes')
+  say(try readFile(f), ' ', (try fileInfo(f)).count)
+  for name in try readDirectory(d) { say(name) }
+  let made = try File::create(d ++ Text('/three.txt'))
+  try made.write(Text('three'))
+  try made.write(' and four')
+  try made.close()
+  let open = try File::open(d ++ Text('/three.txt'))
+  say(try open.read())
+  try open.close()
+  try removeFile(f)
+  try removeFile(d ++ Text('/two.txt'))
+  try removeFile(d ++ Text('/three.txt'))
+  // Where there are directories, three are left.
+  let gone = ['/a/b', '/a', ''].map { removeDirectory(d ++ Text($0)) }
+  say(readDirectory(d))
+  // Where nothing says which, it is Bytes.
+  let read = readFile
+  say(read('file_text_path.tmp'))
+  .ok(())
+}

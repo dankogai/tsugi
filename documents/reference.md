@@ -1208,14 +1208,25 @@ every type that implements the trait.
 - On a value of a type that implements the trait, `value.name()` means
   the type's own function of that name if it has one, and otherwise the
   one given by the trait's extension. On a value whose type is a type
-  parameter bound by the trait it always means the trait's.
+  parameter bound by the trait it means the trait's, but for a default.
+- What the trait asks for, or one that it refines, may be given too, as a
+  default: a type that does not have it gets it from there, and one that does
+  keeps its own, on a type parameter too. It is there wherever the trait is,
+  exported or not.
+- Such a default goes before the `equals`, `hashValue` and `toText` that a
+  struct or a union has [by itself](#derived-traits), not
+  before those of an `enum`.
+- If two traits of the program give a type the same name, and neither refines
+  the other, it is an error unless the type has its own: where the type is
+  extended if a trait asks for it, and otherwise where it is used. What a trait
+  of the program gives goes before what one of the standard library does.
 - It holds only `let .name`, `get .name`, subscripts and the functions of
   operators,
   `let ::(infix ±)(...)`, each of which takes a `Self`: no other
   functions of the type, no variables. `a ± b` on a value of a type of
   the trait, and `T::(infix ±)(a, b)`, call the trait's, unless the type
   has its own.
-- A trait has each such name once, and none that it also asks for.
+- A trait has each such name once.
 - `extend Trait<A:Bound, B> { ... }` names every parameter of the trait
   again, in order and by any names, each with the traits it asks for.
   Those names are then the ones in scope, and what the extension gives
@@ -2676,6 +2687,8 @@ written with its sign, `[+0.0:, -0.0:, nan:]`.
   `--dir /etc`. A path that belongs to none cannot be opened. `tsugi run` opens
   the current directory, each of those it is in, and `/`. Under stage0's
   own `run` every path means what it would to the shell.
+- A `path`, and the `data` that `writeFile` and `f.write` take, is a `Text` or
+  `Bytes`. A `Text` is its UTF-8.
 - A `FileError` is the reason a file could not be read or written:
 
   | Value         | Prints as                   | When                                             |

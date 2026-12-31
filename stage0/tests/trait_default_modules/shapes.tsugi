@@ -1,0 +1,8 @@
+// A default is there wherever its trait is: it needs no `export`.
+export trait Shape {
+  let .area():I64
+  let .describe():Text
+}
+extend Shape {
+  let .describe():Text { Text('area ' ++ .area().toText().bytes) }
+}

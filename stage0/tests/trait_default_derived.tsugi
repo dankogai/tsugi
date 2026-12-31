@@ -1,0 +1,38 @@
+// What a trait gives goes before what a struct or a union has by itself:
+// its `toText`, its `equals` and its `hashValue`.
+trait Named: Textable { get .name:Bytes }
+extend Named { let .toText():Text { Text('<' ++ .name ++ '>') } }
+
+struct A { .name:Bytes, .n:I64 = 0 }
+extend A: Named {}
+// Its own goes before both.
+struct B { .name:Bytes }
+extend B: Named & Textable { let .toText():Text { Text('own') } }
+// Its fields need not be `Textable`.
+struct C { .name:Bytes, .f:():() }
+extend C: Named {}
+union U { .a, .b(I64) }
+extend U: Named { get .name:Bytes { match self { .a => 'a', .b(_) => 'b' } } }
+// What the extension asks is asked here too.
+struct W<T> { .x:T }
+extend W<T:Textable>: Named { get .name:Bytes { .x.toText().bytes } }
+
+let some<T:Named>(x:T):Text { x.toText() }
+let any<T:Textable>(x:T):Text { x.toText() }
+say(A('x'), some(A('x')), any(A('x')), A('x').toText(), [A('x')])
+say(B('x'), some(B('x')), any(B('x')))
+say(C('x', { }), some(C('y', { })))
+say(U.a, some(U.b(1)), [U.a, .b(2)])
+say(W(1), some(W(W(2))))
+
+trait Keyed: Hashable { get .key:I64 }
+extend Keyed {
+  let .equals(b:Self):Bool { .key == b.key }
+  get .hashValue:I64 { .key }
+}
+struct K { .key:I64, .note:Bytes }
+extend K: Keyed {}
+let same<T:Keyed>(a:T, b:T):Bool { a == b }
+say(K(1, 'a') == K(1, 'b'), ' ', K(1, 'a') == K(2, 'a'))
+say(same(K(1, 'a'), K(1, 'b')), ' ', Set(K(1, 'a'), K(1, 'b')).count)
+say([K(1, 'a'): 5][K(1, 'c')], [K(3, 'a')].indexOf(K(3, 'b')))

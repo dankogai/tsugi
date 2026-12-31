@@ -229,7 +229,9 @@ its module ``, and so are `bank.note("x")` and `bank.notes`.
   `export get Type.name:T` export the one they declare. A property may
   export its `get` and keep its `set`: another file then only reads it.
 - The functions a trait is given, in `extend Trait { ... }`, are exported
-  as a type's are, by the block or one at a time.
+  as a type's are, by the block or one at a time. A
+  [default](trait.md#a-default-for-what-is-asked-for), for what the trait asks
+  for itself, is there wherever the trait is and needs no `export`.
 - An exported `var` can be assigned to by the files that use the module,
   and an exported `let` cannot.
 - An exported function may call what is not exported, as `open` calls

@@ -45,7 +45,7 @@ let main() {
 
 Each is a `Result<File, FileError>`, as `readFile` is a `Result`:
 [Result.md](Result.md#files) has the reasons. A path is found as that of
-`readFile` is.
+`readFile` is, and is a `Text` or `Bytes`, as is the `data` that is written.
 
 ## What it has
 

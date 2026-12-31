@@ -1,0 +1,1 @@
+err_result_err.tsugi:1:53: error: returned value must be Result<Int64, Bytes>, found Bytes; `.err(...)` makes one of it

@@ -1,0 +1,1 @@
+err_trait_rivals_parameter.tsugi:5:29: error: `T` has a function `f` from `P` and one from `Q`, and neither asks for it

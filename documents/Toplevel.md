@@ -183,6 +183,10 @@ let main() {
 }
 ```
 
+A path is a `Text` or `Bytes`, here and in all that takes one, and so is what is
+written: `writeFile(folder ++ "/notes.txt", "tea")` has a `Text` for each. What
+is read is `Bytes`, and `Text::fromUTF8(data)` a `Text?` of them.
+
 Both take a file whole. One that is too large for that is opened, and read and
 written in pieces: `File::open(path)` and `File::create(path)`, in
 [File.md](File.md).
@@ -216,9 +220,9 @@ let main() {
 ```
 
 - `readDirectory` gives the names alone, sorted, without `.` and `..`, and
-  nothing of what is in the directories among them. They are `Bytes`, as a path
-  and an argument are, since a system may allow any. `Text::fromUTF8(name)` is a
-  `Text?` of one, to write names that are not ASCII.
+  nothing of what is in the directories among them. They are `Bytes`, as an
+  argument is, since a system may allow any. `Text::fromUTF8(name)` is a `Text?`
+  of one, to write names that are not ASCII.
 - `fileInfo` gives a `FileInfo`. `isFile` and `isDirectory` are both `false` of
   what is neither, as a device. `count` is how many bytes a file has, and 0 for
   the others; `modified` is the [`Date`](Date.md) it was last changed.

@@ -5,6 +5,32 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- A path is a `Text` or `Bytes`, and so is what is written to a file:
+  `writeFile(folder ++ "/a.txt", "tea")`. See
+  [Toplevel.md](documents/Toplevel.md#files).
+
+### Changed
+
+- Two traits of a type that give a function of the same name, neither of them
+  refining the other, are an error, where the one named first was taken without
+  a word. The type settles it with one of its own. What a trait of the program
+  gives goes before what one of the standard library does. See
+  [trait.md](documents/trait.md#two-traits-that-give-the-same).
+- A function that must give a `Result` and gives `()`, or what belongs in it, is
+  told of `.ok(())`, `.ok(...)` or `.err(...)`, and `extend Stack` of a
+  `Stack<T>` of `extend Stack<T>`.
+
+### Fixed
+
+- The `toText`, `equals` or `hashValue` that a trait gives was passed over for
+  the one that a struct or a union has by itself. An `enum` keeps its own.
+- A default for what a trait asks for was not there in another file unless it
+  was exported, and the error named something that nobody had written.
+
 ## 0.7.14, 2026-12-31
 
 ### Added

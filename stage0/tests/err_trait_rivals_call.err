@@ -1,0 +1,1 @@
+err_trait_rivals_call.tsugi:8:9: error: `A` has a property `p` from `P` and one from `Q`: give it one of its own

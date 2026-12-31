@@ -1,0 +1,8 @@
+trait P { let .a():I64 }
+trait Q { let .b():I64 }
+extend P { get .p:I64 { 1 } }
+extend Q { get .p:I64 { 2 } }
+struct A {}
+extend A: P { let .a():I64 { 1 } }
+extend A: Q { let .b():I64 { 1 } }
+say(A().p)

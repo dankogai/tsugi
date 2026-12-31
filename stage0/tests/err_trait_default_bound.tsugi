@@ -1,0 +1,5 @@
+trait Named: Textable { get .name:Bytes }
+extend Named { let .toText():Text { Text(.name) } }
+trait Short { get .short:Bytes }
+struct W<T> { .x:T }
+extend W<T:Short>: Named { get .name:Bytes { .x.short } }

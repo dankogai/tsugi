@@ -1,0 +1,1 @@
+err_trait_rivals_operator.tsugi:8:9: error: `A` has a function `plus` from `P` and one from `Q`: give it one of its own

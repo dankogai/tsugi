@@ -1,0 +1,1 @@
+let f():Result<(), Bytes> { say(1) }

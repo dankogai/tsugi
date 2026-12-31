@@ -1798,7 +1798,7 @@ nothing.txt: no such file or directory
   `T?` is short for `Option<T>`, a standard type declared as
   `union Option<T> { .some(T), nil }`.
 - `args()` is the command line as a `[Bytes]`, without the program's
-  own name. The name of a file is `Bytes` too.
+  own name. The name of a file is `Bytes` or a `Text`.
 - `readFile(path)` is a `Result<Bytes, FileError>`: `.ok(contents)`, or
   `.err(why)` if the file cannot be read. `Result` is another standard type,
   `union Result<T, E> { .ok(T), .err(E) }`, of which [Failures](#failures)
@@ -1896,8 +1896,8 @@ without a return type has, and is written as its one value is:
 
 ```ts
 let copy(from:Text, to:Text):Result<(), FileError> {
-  let data = try readFile(from.bytes)
-  try writeFile(to.bytes, data)
+  let data = try readFile(from)
+  try writeFile(to, data)
   .ok(())
 }
 
@@ -1911,7 +1911,7 @@ let main() {
 ```
 
 `try` on a line of its own keeps nothing of a success and passes a failure
-up, as `try writeFile(to.bytes, data)` does here.
+up, as `try writeFile(to, data)` does here.
 
 ## Waiting
 

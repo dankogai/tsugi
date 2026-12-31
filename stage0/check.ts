@@ -281,13 +281,51 @@ export function implOf(
   return info.impls.get(implKey(trait, head)) ??
     (head === "Bytes" ? info.impls.get(implKey(trait, "Array")) : undefined);
 }
-// The traits of the type of head `head`.
+// The traits of the type of head `head`: the program's before the standard
+// library's, for what each gives.
 function traitsOf(info: Info, head: string): string[] {
   const own = info.conforms.get(head) ?? [];
-  if (head !== "Bytes") return own;
+  if (head !== "Bytes") return ownFirst(own);
   const all = info.conforms.get("Array") ?? [];
-  return [...own, ...all.filter((t) => !own.includes(t))];
+  return ownFirst([...own, ...all.filter((t) => !own.includes(t))]);
 }
+
+function ownFirst(traits: string[]): string[] {
+  const core = (t: string) => t.startsWith("core.");
+  return [...traits.filter((t) => !core(t)), ...traits.filter(core)];
+}
+
+// Two of `traits`, each of the program and neither of which refines the
+// other, whose extensions both give `m`, if there are: nothing says which is
+// meant. The first is the one that would be taken.
+function rivals(
+  info: Info,
+  traits: string[],
+  m: string,
+): [string, string] | undefined {
+  const all = traits.filter((t) =>
+    !t.startsWith("core.") && info.traits.get(t)!.defaults.has(m)
+  );
+  const other = all.find((t) =>
+    t !== all[0] && !refined(info, all[0]).includes(t)
+  );
+  return other === undefined ? undefined : [all[0], other];
+}
+
+// What to say of the function `m` that `of` has from both of `two`.
+function rivalry(
+  info: Info,
+  of: string,
+  m: string,
+  two: [string, string],
+  ends: string,
+): string {
+  const [a, b] = two.map((t) => "`" + info.traits.get(t)!.short + "`");
+  const full = info.traits.get(two[0])!.defaults.get(m)!;
+  return "`" + of + "` has a " + memberKind(m, info.fns.get(full)!.prop) +
+    " from " + a + " and one from " + b + ends;
+}
+const ONE_OF_ITS_OWN = ": give it one of its own";
 
 // Whether `e` is `Self(...)` or `Self { ... }`.
 function isSelf(e: Expr & { k: "ctor" | "record" }): boolean {
@@ -302,6 +340,8 @@ const NOT_OPTIONAL =
   "use `??`";
 // What `Self` means in the signature or body being checked, if anything.
 let selfType: Type | undefined = undefined;
+// The type after `extend`, while it is looked at.
+let targeted: TypeExpr | undefined = undefined;
 
 // `level` counts the lambdas a binding sits inside: 0 for the function's own
 // parameters and locals, 1 inside a lambda, 2 inside a lambda in a lambda.
@@ -832,6 +872,8 @@ function moduleNamed(mod: Module, name: string): string | undefined {
 // A full name as an error shows it: one of core's as the program writes
 // it, `STD::name`.
 function shownName(full: string): string {
+  // A trait's default is named `Trait%::name`.
+  full = full.replace("%::", "::");
   return full.startsWith("core.") ? "STD::" + full.slice(5) : full;
 }
 
@@ -2154,6 +2196,29 @@ function traitName(info: Info, mod: Module, ref: TraitRef): string {
   return full;
 }
 
+// The extension of the type `adt`'s for a trait that gives all that `d`, an
+// extension derived for it, would: `extend Named { let
+// .toText():Text { .name } }`. Not one that asks something of the trait's
+// parameters, which it may not have here.
+function instead(
+  info: Info,
+  d: ImplDecl,
+  adt: AdtInfo,
+): ImplInfo | undefined {
+  const t = traitsOf(info, adt.name).find((t) =>
+    d.methods.every((m) => {
+      const given = info.traits.get(t)!.defaults.get(m.short);
+      if (given === undefined) return false;
+      const home = info.local.get(given);
+      return (home === undefined || home === d.mod.name) &&
+        info.fns.get(given)!.bounds
+          .slice(1, 1 + info.traits.get(t)!.params.length)
+          .every((b) => b.length === 0);
+    })
+  );
+  return t === undefined ? undefined : implOf(info, t, adt.name);
+}
+
 // Of the extensions derived for structs and unions, those kept: each for
 // a trait that the type has not been given otherwise, and that all of its
 // fields are of. What that asks of a type parameter becomes the bound of
@@ -2168,6 +2233,8 @@ function derivable(info: Info, derived: ImplDecl[]): Set<ImplDecl> {
     // What the fields ask of the type parameters: `A core.Hashable`.
     asks: string[];
     kept: boolean;
+    // The extension for a trait that gives what this one would.
+    from?: ImplInfo;
   };
   const wishes: Wish[] = derived.map((d) => {
     const trait = traitName(info, d.mod, d.trait!);
@@ -2177,14 +2244,31 @@ function derivable(info: Info, derived: ImplDecl[]): Set<ImplDecl> {
     const taken = d.methods.some((m) =>
       info.fns.has(adt.name + "::" + m.short) || named.includes(m.short)
     );
+    let kept = !taken && !info.impls.has(implKey(trait, adt.name));
+    // What one of its traits gives every type goes before what would be
+    // derived, and asks nothing of the fields.
+    const from = kept ? instead(info, d, adt) : undefined;
+    if (from !== undefined) {
+      // What that extension asks of the type parameters is asked here too, if
+      // it is what a derived one can ask: traits of the standard library that
+      // take nothing. If not, one that refines `trait` leaves the type without
+      // it, so that the program has to say what it asks.
+      const plain = from.bounds.flat().every((b) => b.startsWith("core.")) &&
+        from.boundArgs.flat(2).length === 0;
+      if (plain) d.methods = [];
+      else if (refined(info, from.trait).includes(trait)) kept = false;
+    }
+    const given = d.methods.length === 0;
     return {
       d,
       trait,
       adt,
-      types: adt.fields?.map((f) => f.ty) ??
-        adt.ctors.flatMap((c) => c.fields),
+      types: given
+        ? []
+        : adt.fields?.map((f) => f.ty) ?? adt.ctors.flatMap((c) => c.fields),
       asks: [],
-      kept: !taken && !info.impls.has(implKey(trait, adt.name)),
+      kept,
+      from: given ? from : undefined,
     };
   });
   const wish = (trait: string, head: string) =>
@@ -2222,6 +2306,12 @@ function derivable(info: Info, derived: ImplDecl[]): Set<ImplDecl> {
     for (const w of wishes) {
       if (!w.kept) continue;
       const asks: string[] = [];
+      w.from?.bounds.forEach((bs, i) => {
+        for (const b of bs) {
+          const ask = w.adt.params[i] + " " + b;
+          if (!asks.includes(ask)) asks.push(ask);
+        }
+      });
       w.kept = w.types.every((t) => of(w.trait, t, asks)) &&
         refined(info, w.trait).every((s) =>
           info.impls.has(implKey(s, w.adt.name)) ||
@@ -2291,7 +2381,10 @@ export function refined(info: Info, trait: string): string[] {
 function asking(info: Info, bounds: string[], m: string): string[] {
   if (bounds.length < 2) return bounds;
   const asks = (b: string) => info.fns.get(b + "::" + m)?.method !== undefined;
-  return [...bounds.filter(asks), ...bounds.filter((b) => !asks(b))];
+  return [
+    ...bounds.filter(asks),
+    ...ownFirst(bounds.filter((b) => !asks(b))),
+  ];
 }
 
 // The types a trait is given where it is named, `Sequence<E>`; `names` are
@@ -2531,10 +2624,14 @@ function resolveType(
     ty = { k: "adt", name: full, args };
   }
   if (t.args.length !== arity) {
+    const names = info.adts.get(full)?.params ?? ["T"];
     fail(
       t.pos,
       "`" + shown + "` takes " + arity + " type argument(s), found " +
-        t.args.length,
+        t.args.length +
+        (t === targeted && t.args.length === 0
+          ? "; write `extend " + shown + "<" + names.join(", ") + ">`"
+          : ""),
     );
   }
   return ty;
@@ -3336,7 +3433,16 @@ export function check(program: Program): Info {
       const given = mine.slice(1).map((name): Type => ({ k: "param", name }));
       // `Self` has the traits this one refines too.
       const supers = refined(info, full);
-      if (m.local && keeps(d.mod)) info.local.set(name, d.mod.name);
+      // A default is what a type has by the trait: it is there wherever the
+      // trait is. Anything else is exported by itself.
+      const settles = asks !== undefined ||
+        supers.some((s) => info.fns.has(s + "::" + m.short));
+      const home = settles
+        ? info.local.get(full)
+        : m.local && keeps(d.mod)
+        ? d.mod.name
+        : undefined;
+      if (home !== undefined) info.local.set(name, home);
       info.fns.set(name, {
         tparams: names,
         bounds: [[full, ...supers], ...bounds].concat(
@@ -3474,7 +3580,9 @@ export function check(program: Program): Info {
     }
     const tparams = typeParams(d.tparams, info, d.mod, true);
     const bounds = boundsOf(d.tparams, info, d.mod);
+    targeted = d.target;
     const target = resolveType(info, d.mod, tparams, d.target);
+    targeted = undefined;
     const head = typeHead(target);
     if (head === undefined || target.k === "param") {
       fail(d.target.pos, "this type cannot be extended");
@@ -4188,6 +4296,10 @@ export function check(program: Program): Info {
         );
       }
       if (giving !== undefined) {
+        const two = rivals(info, traitsOf(info, r.head), theirs);
+        if (two !== undefined) {
+          fail(r.pos, rivalry(info, r.shown, theirs, two, ONE_OF_ITS_OWN));
+        }
         const given = info.traits.get(giving)!.defaults.get(theirs)!;
         const g = info.fns.get(given)!;
         const { gives, from, renamed, settled } = settle(giving, g);
@@ -4602,6 +4714,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : "")
         : trait === "core.TextPart"
         ? "is neither a Text nor a RegExp"
+        : trait === "core.Matchable"
+        ? "is neither a Text nor Bytes"
         : trait === "core.Strideable" && (isNamed(t, GRAPHEME) || isFloat(t))
         ? "has no next one: a range of them is asked `has(x)`, and not walked"
         : "does not implement `" + shown + "`" +
@@ -5543,7 +5657,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const found = subscriptNames().filter((n) => onValue(on, n)?.self);
     if (found.length === 0) return undefined;
-    if (found.length === 1) return found[0];
+    if (found.length === 1) {
+      unrivalled(on, found[0], pos);
+      return found[0];
+    }
     const taken = (n: string) => onValue(on, n)!.params[1];
     const at = settled(expr(i));
     // What could be of any type is a place, as in an array.
@@ -6702,6 +6819,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const bounds = sig.bounds[sig.tparams.indexOf(t.name)];
         const trait = asking(info, bounds, name)
           .find((b) => info.fns.has(b + "::" + name));
+        if (trait !== undefined) unrivalled(t, name, pos);
         if (
           trait !== undefined && !found.some((c) => c.ty === t.name)
         ) found.push({ ty: t.name, fn: trait + "::" + name, param: true });
@@ -6716,6 +6834,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       const given = inherited(info, head, name);
       if (given !== undefined) {
+        unrivalled(t, name, pos);
         const trait = given.slice(0, given.length - name.length - 2);
         found.push({ ty: head, fn: given, param: false, trait });
       }
@@ -7835,6 +7954,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const t = stripped(w);
     const whole = isInteger(g) || isBig(g);
     const name = e.k === "var" && /^[a-z]/.test(e.name) ? e.name : "...";
+    if (w.k === "adt" && w.name === "core.Result") {
+      const [ok, err] = w.args.map(showType);
+      if (g.k === "unit" && ok === "()") {
+        return "; `.ok(())` says that all went well";
+      }
+      if (ok === showType(g)) return "; `.ok(" + name + ")` makes one of it";
+      if (err === showType(g)) return "; `.err(" + name + ")` makes one of it";
+    }
     if (isNamed(t, STRING) && g.k !== "fn" && g.k !== "unit") {
       if (e.k === "str") return "; in double quotes it is a Text";
       return isBytes(g)
@@ -8785,6 +8912,27 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return near(m, all);
   }
 
+  // Fails if `m` of a value of type `t` is given by two traits, and nothing
+  // says which is meant: neither the type itself nor, of a type parameter, a
+  // trait that asks for it.
+  function unrivalled(t: Type, m: string, pos: Pos) {
+    const i = t.k === "param" ? sig.tparams.indexOf(t.name) : -1;
+    const head = typeHead(t);
+    const traits = i >= 0
+      ? sig.bounds[i]
+      : head === undefined || fnOf(info, head, m) !== undefined
+      ? []
+      : traitsOf(info, head);
+    if (
+      i >= 0 &&
+      traits.some((b) => info.fns.get(b + "::" + m)?.method !== undefined)
+    ) return;
+    const two = rivals(info, traits, m);
+    if (two === undefined) return;
+    const ends = i >= 0 ? ", and neither asks for it" : ONE_OF_ITS_OWN;
+    fail(pos, rivalry(info, showType(t), m, two, ends));
+  }
+
   // The function meant by `.m` after a value of type `t`: one that the
   // type has, with `self` as its first parameter.
   function method(t: Type, m: string, pos: Pos): string {
@@ -8798,7 +8946,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       // Only its bounds say what a type parameter can do.
       const i = sig.tparams.indexOf(t.name);
       for (const trait of asking(info, i >= 0 ? sig.bounds[i] : [], m)) {
-        if (info.fns.get(trait + "::" + m)?.self) return trait + "::" + m;
+        if (info.fns.get(trait + "::" + m)?.self) {
+          unrivalled(t, m, pos);
+          return trait + "::" + m;
+        }
       }
       fail(
         pos,
@@ -8817,7 +8968,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const full = fnOf(info, head, m);
     const f = full === undefined ? undefined : info.fns.get(full);
     const given = f === undefined ? inherited(info, head, m) : undefined;
-    if (given !== undefined) return given;
+    if (given !== undefined) {
+      unrivalled(t, m, pos);
+      return given;
+    }
     if (f === undefined) {
       if (m === "await") {
         fail(pos, "`await` needs a Promise, found " + showType(t));
@@ -14055,8 +14209,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       );
     }
     const end = last(f.body);
+    const hint = hinted(end, sig.ret, found ?? got);
     if (
-      opened(found ?? got).k === "unit" &&
+      opened(found ?? got).k === "unit" && hint === "" &&
       (end.k === "if" && end.else === undefined || end.k === "match" &&
           end.quiet)
     ) {
@@ -14068,7 +14223,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         ? "the default of `" + f.short.split("%default.")[1] + "` must be "
         : "`" + f.name + "` must return ") +
         showType(sig.ret) + ", found " +
-        showType(found ?? got) + hinted(last(f.body), sig.ret, found ?? got),
+        showType(found ?? got) + hint,
     );
   }
 

@@ -1,0 +1,1 @@
+err_extend_arguments.tsugi:2:8: error: `Pair` takes 2 type argument(s), found 0; write `extend Pair<Key, Value>`

@@ -1,0 +1,13 @@
+use shapes from './shapes.tsugi'
+use { Shape } from './shapes.tsugi'
+
+struct Square { .side:I64 }
+extend Square: Shape { let .area():I64 { .side * .side } }
+struct Dot {}
+extend Dot: shapes.Shape {
+  let .area():I64 { 0 }
+  let .describe():Text { Text('dot') }
+}
+let tell<T:Shape>(x:T):Text { x.describe() }
+say(Square(3).describe(), ', ', tell(Square(4)))
+say(Dot().describe(), ', ', tell(Dot()))

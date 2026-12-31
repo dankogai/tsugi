@@ -134,7 +134,7 @@ export struct ImplInfo {
   // `tparams`: `[T]` for `extend Array<T>:Sequence<T>`.
   .traitArgs:[ast.Type],
   .methods:[Bytes:Bytes] = [:],
-  // One that the compiler derived.
+  // One that the compiler derived, with functions of its own.
   .derived:Bool = false,
 }
 
@@ -293,16 +293,58 @@ let extensionArgs(from:ImplInfo, mine:[ast.Type]):[ast.Type] {
   if from.tparams.count > mine.count { [.byteTy] } else { mine }
 }
 
-// The traits of the type of head `head`.
+// The traits of the type of head `head`: the program's before the standard
+// library's, for what each gives.
 let traitsOf(info:Info, head:Bytes):[Bytes] {
   let own = info.conforms[head] ?? []
-  if head != 'Bytes' { return own }
+  if head != 'Bytes' { return ownFirst(own) }
   let all = info.conforms['Array'] ?? []
-  own ++ all.filter { !ast.has(own, $0) }
+  ownFirst(own ++ all.filter { !ast.has(own, $0) })
 }
+
+let ownFirst(traits:[Bytes]):[Bytes] {
+  traits.filter { !$0.startsWith('core.') } ++
+    traits.filter { $0.startsWith('core.') }
+}
+
+// Two of `traits`, each of the program and neither of which refines the
+// other, whose extensions both give `m`, if there are: nothing says which is
+// meant. The first is the one that would be taken.
+let rivals(info:Info, traits:[Bytes], m:Bytes):(Bytes, Bytes)? {
+  var first = ''
+  for t in traits {
+    if t.startsWith('core.') || !ast.sure(info.traits[t]).defaults.has(m) {
+      continue
+    }
+    if first == '' {
+      first = t
+    } else if t != first && !ast.has(refined(info, first), t) {
+      return .some((first, t))
+    }
+  }
+  nil
+}
+
+// What to say of the function `m` that `of` has from both of `two`.
+let rivalry(
+  info:Info,
+  of:Bytes,
+  m:Bytes,
+  two:(Bytes, Bytes),
+  ends:Bytes,
+):Bytes {
+  let a = ast.sure(info.traits[two.0])
+  let b = ast.sure(info.traits[two.1])
+  let given = ast.sure(info.fns[ast.sure(a.defaults[m])])
+  '`' ++ of ++ '` has a ' ++ memberKind(m, given.prop) ++ ' from `' ++
+    a.short ++ '` and one from `' ++ b.short ++ '`' ++ ends
+}
+let oneOfItsOwn = ': give it one of its own'
 
 // What `Self` means in the signature or body being checked, if anything.
 var selfType:ast.Type? = nil
+// Where the type after `extend` is, while it is looked at.
+var targeted:ast.Pos? = nil
 
 // Set while a statement at the top of a file is checked.
 var atTop = false
@@ -948,6 +990,10 @@ let tupleMember(t:ast.Type, name:Bytes):I64? {
 // A full name as an error shows it: one of core's as the program writes
 // it, `STD::name`.
 let shownName(full:Bytes):Bytes {
+  // A trait's default is named `Trait%::name`.
+  if let k = full.indexOf('%::') {
+    return shownName(full.sliced(0, k) ++ full.sliced(k + 1, full.count))
+  }
   if full.startsWith('core.') {
     'STD::' ++ full.sliced(5, full.count)
   } else {
@@ -1936,6 +1982,33 @@ struct Wish {
   .types:[ast.Type],
   .asks:[Bytes] = [],
   .kept:Bool,
+  // The extension for a trait that gives what this one would.
+  .from:ImplInfo? = nil,
+}
+
+// The extension of the type `adt`'s for a trait that gives all that `d`, an
+// extension derived for it, would: `extend Named { let .toText():Text { .name
+// } }`. Not one that asks something of the trait's parameters, which it may
+// not have here.
+let instead(info:Info, d:ast.ImplDecl, adt:AdtInfo):ImplInfo? {
+  for t in traitsOf(info, adt.name) {
+    let gives = ast.sure(info.traits[t])
+    var all = true
+    for m in d.methods {
+      let given = gives.defaults[m.short] ?? ''
+      if given == '' {
+        all = false
+        break
+      }
+      if let home = info.local[given] { if home != d.mod.name { all = false } }
+      let bounds = ast.sure(info.fns[given]).bounds
+      for i in 1 ... gives.params.count {
+        if !bounds[i].isEmpty { all = false }
+      }
+    }
+    if all { return implOf(info, t, adt.name) }
+  }
+  nil
 }
 
 // Of the extensions derived for structs and unions, those kept: each for
@@ -1964,12 +2037,39 @@ let derivable(info:Info, var ordered:[ast.ImplDecl]):[Bool] {
         taken = true
       }
     }
+    var kept = !taken && !info.impls.has(implKey(forTrait, adt.name))
+    // What one of its traits gives every type goes before what would be
+    // derived, and asks nothing of the fields.
+    var from:ImplInfo? = nil
+    if kept {
+      if let other = instead(info, d, adt) {
+        // What that extension asks of the type parameters is asked here too,
+        // if it is what a derived one can ask: traits of the standard library
+        // that take nothing. If not, one that refines `forTrait` leaves the
+        // type without it, so that the program has to say what it asks.
+        var plain = true
+        for bs in other.bounds {
+          for b in bs { if !b.startsWith('core.') { plain = false } }
+        }
+        for bs in other.boundArgs {
+          for b in bs { if !b.isEmpty { plain = false } }
+        }
+        if plain {
+          from = .some(other)
+          types = []
+          ordered[n].methods = []
+        } else if ast.has(refined(info, other.forTrait), forTrait) {
+          kept = false
+        }
+      }
+    }
     wishes.push(Wish {
       at: n,
       forTrait: forTrait,
       adt: adt,
       types: types,
-      kept: !taken && !info.impls.has(implKey(forTrait, adt.name)),
+      kept: kept,
+      from: from,
     })
   }
   var again = true
@@ -1979,6 +2079,14 @@ let derivable(info:Info, var ordered:[ast.ImplDecl]):[Bool] {
       if !wishes[k].kept { continue }
       var asks:[Bytes] = []
       var kept = true
+      if let from = wishes[k].from {
+        for (i, bs) in from.bounds.enumerated() {
+          for b in bs {
+            let ask = wishes[k].adt.params[i] ++ ' ' ++ b
+            if !ast.has(asks, ask) { asks.push(ask) }
+          }
+        }
+      }
       for t in wishes[k].types {
         if !derives(info, wishes, wishes[k].forTrait, t, var asks) {
           kept = false
@@ -2557,10 +2665,18 @@ let resolveNamed(
     ty = .adtTy(name: full, args: resolveAll(info, mod, tparams, args))
   }
   if args.count != arity {
+    let names = if let adt = info.adts[full] { adt.params } else { ['T'] }
+    let extended = if let p = targeted { samePlace(p, pos) } else { false }
     ast.fail(
       pos,
       '`' ++ shown ++ '` takes ' ++ arity.toText().bytes ++
-        ' type argument(s), found ' ++ args.count.toText().bytes,
+        ' type argument(s), found ' ++ args.count.toText().bytes ++
+        (if extended && args.isEmpty {
+          '; write `extend ' ++ shown ++ '<' ++ names.joined(separator: ', ') ++
+            '>`'
+        } else {
+          ''
+        }),
     )
   }
   ty
@@ -2954,6 +3070,7 @@ export let checkMore(
           for m in 0 ..< program.impls.count {
             if program.impls[m].derived != '' {
               program.impls[m].tparams = ordered[k].tparams
+              program.impls[m].methods = ordered[k].methods
               k += 1
             }
           }
@@ -3809,7 +3926,14 @@ let declareDefaults(
     let boundArgs:[[[ast.Type]]] = [mine] ++ askedArgs
     var params:[ast.Type] = []
     for p in m.params { params.push(resolveType(info, d.mod, names, p.ty)) }
-    if m.local && keeps(d.mod) { info.local[name] = d.mod.name }
+    // A default is what a type has by the trait: it is there wherever the
+    // trait is. Anything else is exported by itself.
+    let settles = supers.some { info.fns.has($0 ++ '::' ++ m.short) }
+    if present(asks) || settles {
+      if let home = info.local[full] { info.local[name] = home }
+    } else if m.local && keeps(d.mod) {
+      info.local[name] = d.mod.name
+    }
     info.fns[name] = FnSig {
       tparams: names,
       bounds: bounds ++ boundsOf(m.tparams, info, d.mod),
@@ -3849,7 +3973,9 @@ let declareImpl(
 ) {
   let tparams = typeParams(d.tparams, info, d.mod, true)
   let bounds = boundsOf(d.tparams, info, d.mod)
+  targeted = .some(typePos(d.target))
   let target = resolveType(info, d.mod, tparams, d.target)
+  targeted = nil
   let head = ast.typeHead(target) ?? ast.failAs(
     typePos(d.target),
     'this type cannot be extended',
@@ -3906,7 +4032,7 @@ let declareImpl(
       boundArgs: boundArgsOf(d.tparams, info, d.mod, tparams),
       args: tparams,
       traitArgs: traitArgs(ref, info, d.mod, tparams),
-      derived: d.derived != '',
+      derived: d.derived != '' && !d.methods.isEmpty,
     }
     info.impls[key] = made
     let none:[Bytes] = []
@@ -4640,6 +4766,9 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
       }
     }
     if giving != '' {
+      if let two = rivals(info, traitsOf(info, r.head), theirs) {
+        ast.fail(r.pos, rivalry(info, r.shown, theirs, two, oneOfItsOwn))
+      }
       let gives = ast.sure(info.traits[giving])
       let given = ast.sure(gives.defaults[theirs])
       let g = ast.sure(info.fns[given])
@@ -6908,6 +7037,8 @@ extend Checker {
           })
       } else if forTrait == 'core.TextPart' {
         'is neither a Text nor a RegExp'
+      } else if forTrait == 'core.Matchable' {
+        'is neither a Text nor Bytes'
       } else if forTrait == 'core.Strideable' &&
         (isNamed(t, graphemeName) || isFloat(t)) {
         'has no next one: a range of them is asked `has(x)`, and not walked'
@@ -8110,6 +8241,21 @@ extend Checker {
     // What a function of `e` is called on.
     let on = if given == '...' { '' } else { given }
     let kind = ast.kind(g)
+    if let .adtTy(name, args, _) = w {
+      if name == 'core.Result' {
+        let made = ast.showType(g)
+        if ast.showType(args[0]) == made {
+          return if made == '()' {
+            '; `.ok(())` says that all went well'
+          } else {
+            '; `.ok(' ++ given ++ ')` makes one of it'
+          }
+        }
+        if ast.showType(args[1]) == made {
+          return '; `.err(' ++ given ++ ')` makes one of it'
+        }
+      }
+    }
     if isNamed(t, stringName) && kind != 'fn' && kind != 'unit' {
       if let .strExpr = e.node { return '; in double quotes it is a Text' }
       if isNamed(g, 'core.Option') || isNamed(g, 'core.Result') { return '' }
@@ -8396,6 +8542,7 @@ extend Checker {
         .paramTy(p) => {
           for b in .asking(p, name) {
             if .info.fns.has(b ++ '::' ++ name) && !ast.has(tys, p) {
+              .unrivalled(t, name, pos)
               tys.push(p)
               fns.push(b ++ '::' ++ name)
               params.push(true)
@@ -8413,6 +8560,7 @@ extend Checker {
               params.push(false)
               traits.push('')
             } else if let given = inherited(.info, head, name) {
+              .unrivalled(t, name, pos)
               tys.push(head)
               fns.push(given)
               params.push(false)
@@ -9783,7 +9931,34 @@ extend Checker {
       }
       rest.push(b)
     }
-    asks ++ rest
+    asks ++ ownFirst(rest)
+  }
+
+  // Fails if `m` of a value of type `t` is given by two traits, and nothing
+  // says which is meant: neither the type itself nor, of a type parameter, a
+  // trait that asks for it.
+  let .unrivalled(t:ast.Type, m:Bytes, pos:ast.Pos) {
+    var traits:[Bytes] = []
+    var ends = oneOfItsOwn
+    match t {
+      .paramTy(name) => {
+        traits = .boundsFor(name)
+        for b in traits {
+          if let f = .info.fns[b ++ '::' ++ m] {
+            if present(f.method) { return }
+          }
+        }
+        ends = ', and neither asks for it'
+      }
+      _ => {
+        let head = ast.typeHead(t) ?? ''
+        if head == '' || present(fnOf(.info, head, m)) { return }
+        traits = traitsOf(.info, head)
+      }
+    }
+    if let two = rivals(.info, traits, m) {
+      ast.fail(pos, rivalry(.info, ast.showType(t), m, two, ends))
+    }
   }
 
   // What a message says after that there is no variable or function `name`.
@@ -9869,7 +10044,10 @@ extend Checker {
       .paramTy(name) => {
         // Only its bounds say what a type parameter can do.
         for b in .asking(name, m) {
-          if present(.onValue(b ++ '::' ++ m)) { return b ++ '::' ++ m }
+          if present(.onValue(b ++ '::' ++ m)) {
+            .unrivalled(t, m, pos)
+            return b ++ '::' ++ m
+          }
         }
         let bounds = .boundsFor(name)
         let now = renamed(m, { n in
@@ -9893,7 +10071,10 @@ extend Checker {
         found = .info.fns[own]
       }
       if !present(found) {
-        if let given = inherited(.info, h, m) { return given }
+        if let given = inherited(.info, h, m) {
+          .unrivalled(t, m, pos)
+          return given
+        }
       }
     }
     let hint = if m == 'len' || m == count {
@@ -11827,7 +12008,10 @@ extend Checker {
       if present(.subscriptSig(on, n)) { found.push(n) }
     }
     if found.count == 0 { return nil }
-    if found.count == 1 { return .some(found[0]) }
+    if found.count == 1 {
+      .unrivalled(on, found[0], pos)
+      return .some(found[0])
+    }
     let at = .settled(.infer(var i))
     if ast.kind(at) == 'meta' {
       // What could be of any type is a place, as in an array.
@@ -17967,7 +18151,8 @@ extend Checker {
         .matchExpr(quiet: quiet) => quiet,
         _ => false,
       }
-      if open && ast.isUnit(found) { ast.fail(end.pos, noElse) }
+      let hint = .hinted(end, sig.ret, found)
+      if open && ast.isUnit(found) && hint == '' { ast.fail(end.pos, noElse) }
       let what = if let at = f.short.indexOf('%default.') {
         'the default of `' ++ f.short.sliced(at + 9, f.short.count) ++
           '` must be '
@@ -17977,7 +18162,7 @@ extend Checker {
       ast.fail(
         f.pos,
         what ++ ast.showType(sig.ret) ++ ', found ' ++ ast.showType(found) ++
-          .hinted(lastIn(f.body), sig.ret, found),
+          hint,
       )
     }
 

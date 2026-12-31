@@ -1,0 +1,1 @@
+err_trait_rivals_subscript.tsugi:8:5: error: `A` has a subscript `[I64]` from `P` and one from `Q`: give it one of its own

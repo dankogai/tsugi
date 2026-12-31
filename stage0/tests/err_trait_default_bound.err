@@ -1,0 +1,1 @@
+err_trait_default_bound.tsugi:5:1: error: `W` must implement `Textable` too, which `Named` refines

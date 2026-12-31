@@ -1,0 +1,1 @@
+err_result_ok.tsugi:1:5: error: `f` must return Result<Int64, Bytes>, found Int64; `.ok(n)` makes one of it

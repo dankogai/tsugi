@@ -5406,9 +5406,10 @@ let fileError(n:I64):FileError {
   .other(n)
 }
 
-// The whole contents of the file at `path`, or why it cannot be read.
-let readFile(path:Bytes):Result<Bytes, FileError> {
-  let fd = open(path)
+// The whole contents of the file at `path`, or why it cannot be read. A path
+// is Bytes or a Text, here and in all that takes one.
+let readFile<P:Matchable>(path:P):Result<Bytes, FileError> {
+  let fd = open(path._text)
   if fd < 0 { return .err(fileError(-fd)) }
   let data = readFd(fd)
   let failed = readError()
@@ -8219,10 +8220,13 @@ extend Set<T:Textable>:Textable {
 
 // Makes the file at `path` hold exactly `data`, replacing what was there,
 // or says why that could not be done.
-let writeFile(path:Bytes, data:Bytes):Result<(), FileError> {
-  let fd = create(path)
+let writeFile<P:Matchable, D:Matchable>(
+  path:P,
+  data:D,
+):Result<(), FileError> {
+  let fd = create(path._text)
   if fd < 0 { return .err(fileError(-fd)) }
-  let written = writeFd(fd, data)
+  let written = writeFd(fd, data._text)
   let closed = close(fd)
   if written != 0 { return .err(fileError(written)) }
   if closed != 0 { return .err(fileError(closed)) }
@@ -8231,7 +8235,8 @@ let writeFile(path:Bytes, data:Bytes):Result<(), FileError> {
 
 // Makes the directory at `path`, and before it those it is to be in that
 // are not there. One that is there already is left as it is.
-let makeDirectory(path:Bytes):Result<(), FileError> {
+let makeDirectory<P:Matchable>(path:P):Result<(), FileError> {
+  let path = path._text
   // 20 is WASI's number for what is there already.
   let failed = makeDir(path)
   if failed == 0 || failed == 20 { return .ok(()) }
@@ -8249,7 +8254,8 @@ let makeDirectory(path:Bytes):Result<(), FileError> {
 }
 
 // Removes the file at `path`, or a symbolic link but not what it leads to.
-let removeFile(path:Bytes):Result<(), FileError> {
+let removeFile<P:Matchable>(path:P):Result<(), FileError> {
+  let path = path._text
   let failed = removeAt(path, 0)
   if failed == 0 { return .ok(()) }
   // Not every system says that it is a directory.
@@ -8260,8 +8266,8 @@ let removeFile(path:Bytes):Result<(), FileError> {
 }
 
 // Removes the directory at `path`, which must have nothing in it.
-let removeDirectory(path:Bytes):Result<(), FileError> {
-  let failed = removeAt(path, 1)
+let removeDirectory<P:Matchable>(path:P):Result<(), FileError> {
+  let failed = removeAt(path._text, 1)
   if failed == 0 { .ok(()) } else { .err(fileError(failed)) }
 }
 
@@ -8291,8 +8297,8 @@ extend FileInfo:Textable {
   }
 }
 
-let fileInfo(path:Bytes):Result<FileInfo, FileError> {
-  let data = infoAt(path)
+let fileInfo<P:Matchable>(path:P):Result<FileInfo, FileError> {
+  let data = infoAt(path._text)
   let failed = readError()
   if failed != 0 { return .err(fileError(failed)) }
   // WASI's numbers for what it is: 3 is a directory and 4 a file.
@@ -8314,8 +8320,8 @@ let littleAt(data:Bytes, at:I64, n:I64):I64 {
 
 // The names of what the directory at `path` has in it, in order, without `.`
 // and `..`.
-let readDirectory(path:Bytes):Result<[Bytes], FileError> {
-  let fd = openDir(path)
+let readDirectory<P:Matchable>(path:P):Result<[Bytes], FileError> {
+  let fd = openDir(path._text)
   if fd < 0 { return .err(fileError(-fd)) }
   var names:[Bytes] = []
   var from = 0
@@ -8352,13 +8358,18 @@ struct File { ._fd:I64^, ._writes:Bool }
 
 extend File {
   // Opens the file at `path` to be read, and to be written too if it is said.
-  let ::open(path:Bytes, writing:Bool = false):Result<File, FileError> {
-    fileOpened(path, if writing { 1 } else { 0 })
+  let ::open<P:Matchable>(
+    path:P,
+    writing:Bool = false,
+  ):Result<File, FileError> {
+    fileOpened(path._text, if writing { 1 } else { 0 })
   }
 
   // Makes an empty file at `path`, in place of what was there, to be written
   // and read.
-  let ::create(path:Bytes):Result<File, FileError> { fileOpened(path, 2) }
+  let ::create<P:Matchable>(path:P):Result<File, FileError> {
+    fileOpened(path._text, 2)
+  }
 
   // The host's number for it, if it is still open.
   let ._open():I64 {
@@ -8452,7 +8463,7 @@ extend File {
 
   // Writes `data` from the place `at` on, over what is there, or else after
   // all there is.
-  let .write(data:Bytes, at:I64? = nil):Result<(), FileError> {
+  let .write<D:Matchable>(data:D, at:I64? = nil):Result<(), FileError> {
     let fd = ._open()
     if !._writes { return .err(.denied) }
     let from = at ?? fileSize(fd)
@@ -8460,7 +8471,7 @@ extend File {
       if at != nil { trap('slice out of range') }
       return .err(fileError(-from))
     }
-    let failed = writeAt(fd, from, data)
+    let failed = writeAt(fd, from, data._text)
     if failed != 0 { return .err(fileError(failed)) }
     .ok(())
   }

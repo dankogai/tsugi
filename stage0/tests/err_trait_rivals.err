@@ -1,0 +1,1 @@
+err_trait_rivals.tsugi:6:1: error: `A` has a function `f` from `P` and one from `Q`: give it one of its own

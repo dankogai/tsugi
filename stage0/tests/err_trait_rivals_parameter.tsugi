@@ -1,0 +1,5 @@
+trait P { let .a():I64 }
+trait Q { let .b():I64 }
+extend P { let .f():I64 { 1 } }
+extend Q { let .f():I64 { 2 } }
+let g<T:P & Q>(x:T):I64 { x.f() }

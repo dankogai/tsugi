@@ -3290,3 +3290,9 @@ are where they were, and get there in 186 milliseconds again.
 
 "Release 0.7.14", said Dan. A loop reaches the greatest integer, a trait answers
 for those that do not, and what fails says so.
+
+Another two hundred and twenty programs found a trait whose own `toText` nobody
+heard, since every struct has one already, and two traits that both had an
+answer and let the first in line give it. "Fix all five", said Dan. What was
+written goes before what nobody wrote, two that disagree are asked to settle it,
+and a path may be a `Text`.

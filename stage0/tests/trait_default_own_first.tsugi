@@ -1,0 +1,30 @@
+// The type's own function settles what two traits give, and what a trait of
+// the program gives goes before what one of the standard library does.
+trait P { let .f():I64 }
+trait Q { let .f():I64 }
+extend P { let .f():I64 { 1 } }
+extend Q { let .f():I64 { 2 } }
+struct A {}
+extend A: P & Q { let .f():I64 { 3 } }
+struct B {}
+extend B: P {}
+extend B: Q {}
+extend B { let .f():I64 { 4 } }
+let g<T:P & Q>(x:T):I64 { x.f() }
+say(A().f(), g(A()), B().f(), g(B()))
+
+// `R` refines `P`, so that its own is meant.
+trait R: P {}
+extend R { let .f():I64 { 5 } }
+struct C {}
+extend C: P & R {}
+say(C().f())
+
+trait Stats { let .n():I64 }
+extend Stats { get .isEmpty:Bool { true } }
+struct S {}
+extend S: Sequence<I64> {
+  let .iterator():Iterator<I64> { [1, 2].iterator() }
+}
+extend S: Stats { let .n():I64 { 0 } }
+say(S().isEmpty, S().map({ $0 }))

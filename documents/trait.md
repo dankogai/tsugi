@@ -614,6 +614,74 @@ let main() {
   `trait Solid: Shape { }` with `extend Solid { let .area():F64 { ... } }`. A
   type's own `area` still comes before it.
 - Properties, with their `set`, subscripts and operators have defaults as well.
+- A default needs no `export`: it is there wherever its trait is.
+
+A trait that refines `Textable`, `Equatable` or `Hashable` may give what they
+ask for. A struct or a union has that
+[by itself](type.md#what-a-struct-or-a-union-is-of), but what a trait gives goes
+before what nobody wrote, and only what the type declares goes before the
+trait's:
+
+```typescript
+trait Tagged: Textable & Hashable { get .tag:Text }
+
+extend Tagged {
+  let .toText():Text { "#" ++ .tag }
+  let .equals(b:Self):Bool { .tag == b.tag }
+  get .hashValue:I64 { .tag.hashValue }
+}
+
+struct Post { .tag:Text, .body:Text }
+extend Post:Tagged {}
+
+struct Draft { .tag:Text }
+extend Draft:Tagged & Textable {
+  let .toText():Text { "draft of " ++ .tag }
+}
+
+let main() {
+  let (a, b) = (Post("tea", "Green."), Post("tea", "Black."))
+  say("0: ", a)
+  say("1: ", a == b)
+  say("2: ", Set(a, b).count)
+  say("3: ", Draft("tea"))
+}
+```
+
+```text
+0: #tea
+1: true
+2: 1
+3: draft of tea
+```
+
+- A type that declares one itself names the trait that asks for it too, as
+  `Draft` does.
+- An [enum](type.md#enum) keeps its own `toText`, `equals`, `hashValue` and
+  `less`, which are of its cases.
+
+### Two traits that give the same
+
+If two traits of a type both give a function of one name, neither goes before
+the other, and the type has to say what it means:
+
+```ts
+trait Swimmer { let .move():Text }
+trait Walker { let .move():Text }
+extend Swimmer { let .move():Text { "swims" } }
+extend Walker { let .move():Text { "walks" } }
+
+struct Duck { }
+extend Duck:Swimmer & Walker { }
+```
+
+The error is "`Duck` has a function `move` from `Swimmer` and one from `Walker`:
+give it one of its own".
+
+- `extend Duck:Swimmer & Walker { let .move():Text { "waddles" } }` settles it.
+- If neither trait asks for the function, the error is where it is called.
+- A trait that refines the other goes before it.
+- A trait of the program goes before one of the standard library.
 
 ## Traits with parameters
 

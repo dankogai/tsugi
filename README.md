@@ -49,6 +49,7 @@ bin/tsugi build hello.tsugi       # or write hello.wasm
 wasmtime run --dir . hello.wasm   # and run that
 bin/tsugi build --lib lib.tsugi   # write a library that JavaScript calls
 bin/tsugi build --lib --js lib.tsugi   # and the lib.js to import it by
+bin/tsugi build --native hello.tsugi   # write hello, a native program
 bin/tsugi check hello.tsugi       # only say what is wrong with it
 sh bootstrap/test.sh              # build the compiler with itself and test it
 bin/tsugi help                    # every command
@@ -60,6 +61,11 @@ To have `tsugi` as a command, link to it from a directory of your `PATH`:
 ```bash
 ln -s "$PWD/bin/tsugi" ~/.local/bin/tsugi
 ```
+
+`--native` is for those who have
+[tsugi-native](https://github.com/dankogai/tsugi-native) as well, a project of
+its own that is installed apart from this one: `tsugi` gives it the module, and
+it makes a program that needs no wasmtime.
 
 `--dir .` lets a program see the directory it is run in. To open
 `../notes.txt` it has to be given `--dir ..` as well, and `--dir /` for a
@@ -152,8 +158,9 @@ lists](modules/linkedlist.md).
 
 ## Design
 
-- **One backend: wasm + WASI.** Native code comes from running the wasm
-  through an AOT runtime, not from hand-written arm64/amd64 backends.
+- **One backend: wasm + WASI.** Native code comes from the wasm: a
+  runtime compiles it, or [tsugi-native](documents/reference.md#native-programs)
+  makes a program of it. There are no hand-written arm64/amd64 backends.
 - **WasmGC for memory.** There is no collector or shadow stack in the
   runtime.
 - **Generics by monomorphization.** No value is ever boxed; the price is

@@ -1,0 +1,26 @@
+// A function that a named member of a tuple holds is called by its name, as
+// one in a field of a struct is.
+typealias Ops = (add:(I64, I64):I64, neg:(I64):I64)
+
+let both(o:Ops):I64 { o.add(1, 2) + o.neg(3) }
+
+struct Held { .ops:Ops }
+
+let main() {
+  let ops:Ops = (+, { -$0 })
+  say(ops.add(1, 2), ' ', ops.neg(3), ' ', ops.0(4, 5), ' ', ops._1(6))
+  say((ops.add)(1, 2), ' ', both(ops), ' ', both(({ $0 * $1 }, { $0 })))
+  say(Held(ops).ops.add(7, 8))
+  // What it is given says what its closure takes, and a member may be named
+  // as a function that every tuple has.
+  let t = (map: { (f:(I64):I64) in f(3) }, toText: { (n:I64) in n + 1 })
+  say(t.map { $0 * 5 }, ' ', t.toText(1))
+  // One that is no function leaves the tuple its own.
+  let u = (toText: 1, n: 2)
+  say(u.toText(), ' ', u.toText)
+  let maybe:Ops? = ops
+  say(maybe?.add(3, 4))
+  for p in [(name: 'sq', f: { (x:I64) in x * x }), ('inc', { $0 + 1 })] {
+    say(p.name, ' ', p.f(5))
+  }
+}

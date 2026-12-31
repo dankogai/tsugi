@@ -1,0 +1,3 @@
+// The first branch is what is wrong, not the choice after it.
+let f(x:I64):Result<I64, Text> { if x > 0 { x } else { .err(Text('neg')) } }
+say(f(1))

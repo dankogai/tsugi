@@ -5,6 +5,36 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- `tsugi build --native FILE.tsugi [OUT]` writes a native program, and
+  `tsugi run --native` runs one: the module is given to
+  [tsugi-native](https://github.com/dankogai/tsugi-native), a project of its own
+  that is installed apart. Where it is not in `PATH`, tsugi says so. See
+  [reference.md](documents/reference.md#native-programs).
+
+### Changed
+
+- `tsugi` says `there is no option` of one that it does not know, and that an
+  option goes before the file. Both were taken for files.
+- Where the first branch of an `if`, or arm of a `match`, is no `Result` and a
+  later one is, the error is at the first and tells of `.ok(x)`. An `else` that
+  gives nothing is told of `.ok(())`.
+
+### Fixed
+
+- `tsugi build a.tsugi b.tsugi` wrote the module over `b.tsugi`. An output that
+  ends in `.tsugi` is an error, and so is the source itself.
+- A function in a named member of a tuple can be called by its name: `t.f(3)`
+  where `t` is `(f:(I64):I64, n:I64)`.
+- After a branch that does not come back, as `return` and `die(...)` do not, the
+  next is told what is wanted: `if x > 0 { return .ok(1) } else { .ok(x) }`.
+- `tsugi check .` stopped with an index out of range.
+- A `RegExp` may repeat a group that holds only an assertion: `(?:^)*`,
+  `(?:\B)?`.
+
 ## 0.7.15, 2026-12-31
 
 ### Added

@@ -1,0 +1,1 @@
+err_result_first_choose.tsugi:2:35: error: what is before `:` must be Result<Int64, Text>, found Int64; `.ok(...)` makes one of it

@@ -1,0 +1,8 @@
+// The first arm is what is wrong, not the choice after it.
+let f(x:I64):Result<(), Text> {
+  match x {
+    0 => say(x),
+    _ => .err(Text('bad')),
+  }
+}
+say(f(1))

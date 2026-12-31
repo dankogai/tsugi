@@ -214,8 +214,10 @@ C compiler of the machine, `cc`, make a program of it. The C is only a step on
 the way. The optimizing is left to `cc`, and nothing but the program is needed
 to run it. It is for tsugi's modules only, not for any `.wasm`: it knows the
 instructions that tsugi's compilers use, and stops at any other, saying which.
-tsugi itself does not change: both compilers make the same module already, and
-wasm is all that they emit.
+The compilers do not change: both make the same module already, and wasm is all
+that they emit. The two are installed apart, and `bin/tsugi` joins them:
+`tsugi build --native` and `tsugi run --native` give the module to the
+`tsugi-native` that is in `PATH`, and say so where there is none.
 
 It works, since 2026-12-30, on Linux, on x86-64 and arm64, and on macOS on an
 Apple chip:

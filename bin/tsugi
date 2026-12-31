@@ -21,6 +21,14 @@
 # bin/tsugi-js: a JavaScript engine builds the program in memory, for its
 # own BigInt, and runs it there, with nothing written.
 #
+# Or as a native program, which runs with no wasmtime:
+#
+#   bin/tsugi build --native FILE.tsugi [OUT]
+#   bin/tsugi run --native FILE.tsugi [ARG...]
+#
+# The module is made as ever, and given to tsugi-native, a project of its own
+# that is found in PATH: https://github.com/dankogai/tsugi-native
+#
 # A program may use modules by their URLs. The compiler reads those from
 # `.tsugi/` beside the main file and reaches no network itself, so `build`,
 # `wat`, `check` and `run` fetch the ones that are missing there with curl,
@@ -76,6 +84,11 @@ With --js after run, build, check or wat, a program is for a JavaScript
 engine, Deno, Node or Bun, and may use its modules:
 
   tsugi run --js FILE.tsugi [ARG...]
+
+With --native after run or build, a program is made native by tsugi-native, a
+project of its own that is installed apart from this one:
+
+  tsugi build --native FILE.tsugi [OUT] write it as FILE, or OUT
 
 With --lib after build, check or wat, it is a library, whose exported
 functions JavaScript calls:
@@ -166,14 +179,6 @@ fetching() {
   compile "$@"
 }
 
-# The file that the command line names: what follows the command, and
-# `--js` and `--lib` if those are there.
-named() {
-  shift
-  while [ "${1:-}" = --js ] || [ "${1:-}" = --lib ]; do shift; done
-  echo "${1:-}"
-}
-
 case "${1:-}" in
 '')
   help >&2
@@ -210,72 +215,175 @@ usage() {
   exit 2
 }
 
-case "$1" in
+# The options, which come before the file.
+command=$1
+shift
+js=
+lib=
+native=
+while :; do
+  case "${1:-}" in
+  --js) js=$1 ;;
+  --lib) lib=$1 ;;
+  --native) native=$1 ;;
+  -*)
+    echo "tsugi: there is no option \`$1\`; see tsugi help" >&2
+    exit 2
+    ;;
+  *) break ;;
+  esac
+  shift
+done
+if [ -n "$native" ]; then
+  if [ -n "$js$lib" ]; then
+    echo "tsugi: \`--js\` and \`--lib\` are for JavaScript, and a native" \
+      "program takes neither" >&2
+    exit 2
+  fi
+  case "$command" in
+  run | build) ;;
+  *)
+    echo "tsugi: \`--native\` is for tsugi build and tsugi run" >&2
+    exit 2
+    ;;
+  esac
+fi
+# One after the file is not passed over. What follows it after `run` is the
+# program's.
+if [ "$command" != run ]; then
+  for given in "$@"; do
+    case "$given" in
+    --js | --lib | --native)
+      echo "tsugi: \`$given\` goes before the file: tsugi $command $given $1" >&2
+      exit 2
+      ;;
+    -*)
+      echo "tsugi: there is no option \`$given\`; see tsugi help" >&2
+      exit 2
+      ;;
+    esac
+  done
+fi
+
+# Stops if there is no tsugi-native, a project of its own, which makes the
+# native program of a finished module.
+needs_native() {
+  if ! command -v tsugi-native >/dev/null 2>&1; then
+    echo "tsugi: tsugi-native is not found in PATH: it makes native programs." \
+      >&2
+    echo "Install it from https://github.com/dankogai/tsugi-native" >&2
+    exit 127
+  fi
+}
+
+# Makes $work, a directory for what is not kept.
+working() {
+  work=$(mktemp -d) || exit 1
+  trap 'rm -rf "$work"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+}
+
+# Writes the program of the file $1 to $2, as a native one, by way of $work.
+natively() {
+  fetching "$1" "$work/errors" build "$1" "$work/program.wasm" || return $?
+  tsugi-native "$work/program.wasm" "$2"
+}
+
+case "$command" in
 fetch)
-  if [ $# -ne 2 ]; then usage "fetch FILE.tsugi"; fi
+  if [ $# -ne 1 ] || [ -n "$js$lib" ]; then usage "fetch FILE.tsugi"; fi
   needs_wasmtime
-  fetch "$2"
+  fetch "$1"
   exit $?
   ;;
-build | wat | check)
-  file=$(named "$@")
-  most=2
-  out=
-  if [ "$1" = build ]; then
-    most=3
-    out=" [OUT.wasm]"
+build)
+  if [ -n "$native" ]; then
+    if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+      usage "build --native FILE.tsugi [OUT]"
+    fi
+    out=${2:-${1%.tsugi}}
+    # The compiler sees to the same of a module.
+    wrong=
+    if [ "$out" = "$1" ]; then wrong=1; fi
+    case "$out" in *.tsugi) wrong=1 ;; esac
+    if [ -n "$wrong" ]; then
+      echo "$out: cannot write: that is the name of a source, and \`build\`" \
+        "takes one" >&2
+      exit 1
+    fi
+    if [ -d "$out" ]; then
+      echo "$out: cannot write: it is a directory" >&2
+      exit 1
+    fi
+    needs_native
+    needs_wasmtime
+    working
+    natively "$1" "$out"
+    exit $?
   fi
-  for flag in "${2:-}" "${3:-}"; do
-    case "$flag" in --js | --lib) most=$((most + 1)) ;; esac
-  done
-  if [ -z "$file" ] || [ $# -gt "$most" ]; then
-    usage "$1 [--js] [--lib] FILE.tsugi$out"
+  if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+    usage "build [--js] [--lib] FILE.tsugi [OUT.wasm]"
   fi
+  ;;
+wat | check)
+  if [ $# -ne 1 ]; then usage "$command [--js] [--lib] FILE.tsugi"; fi
+  ;;
+run)
+  if [ -n "$lib" ]; then
+    echo "tsugi: a library is not run: build it with tsugi build --lib" >&2
+    exit 2
+  fi
+  if [ $# -eq 0 ]; then usage "run [--js | --native] FILE.tsugi [ARG...]"; fi
+  ;;
+*)
+  # What the compiler shows of its work.
+  if [ -n "$js$lib" ]; then usage "$command FILE.tsugi"; fi
+  needs_wasmtime
+  # shellcheck disable=SC2086
+  exec wasmtime run $options $stack $dirs "$compiler" "$command" "$@"
+  ;;
+esac
+
+if [ "$command" != run ]; then
   needs_wasmtime
   errors=$(mktemp) || exit 1
   trap 'rm -f "$errors"' EXIT
+  file=$1
   # Where this is run, for the way from OUT to the file: WASI does not tell.
   # By the name that the two have it by, if it has another by a link.
-  if [ $# -eq "$most" ] && [ "$1" = build ]; then
-    for path in "$@"; do :; done
+  if [ $# -eq 2 ]; then
     at=$(pwd -P)
-    case "$file" in "$PWD"/*) at=$PWD ;; esac
-    case "$path" in "$PWD"/*) at=$PWD ;; esac
+    for path in "$@"; do
+      case "$path" in "$PWD"/*) at=$PWD ;; esac
+    done
     set -- "$@" "$at"
   fi
-  fetching "$file" "$errors" "$@"
-  exit $?
-  ;;
-esac
-if [ "$1" != run ]; then
-  needs_wasmtime
   # shellcheck disable=SC2086
-  exec wasmtime run $options $stack $dirs "$compiler" "$@"
+  fetching "$file" "$errors" "$command" $js $lib "$@"
+  exit $?
 fi
-shift
-if [ "${1:-}" = --lib ]; then
-  echo "tsugi: a library is not run: build it with tsugi build --lib" >&2
-  exit 2
-fi
-if [ $# -eq 0 ] || { [ "$1" = --js ] && [ $# -eq 1 ]; }; then
-  usage "run [--js] FILE.tsugi [ARG...]"
-fi
-if [ "$1" = --js ]; then
+if [ -n "$js" ]; then
   # What it uses by URL is fetched first: the engine builds from files.
   # Without wasmtime there is no fetching, but a program that needs none
   # runs all the same.
-  if [ -n "$(compile needs "$2" 2>/dev/null)" ]; then
-    fetch "$2" || exit 1
+  if [ -n "$(compile needs "$1" 2>/dev/null)" ]; then
+    fetch "$1" || exit 1
   fi
-  exec "$here/tsugi-js" "$@"
+  exec "$here/tsugi-js" --js "$@"
 fi
-needs_wasmtime
 file=$1
 shift
-work=$(mktemp -d) || exit 1
-trap 'rm -rf "$work"' EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+if [ -n "$native" ]; then
+  needs_native
+  needs_wasmtime
+  working
+  natively "$file" "$work/program" || exit $?
+  "$work/program" "$@"
+  exit $?
+fi
+needs_wasmtime
+working
 fetching "$file" "$work/errors" build "$file" "$work/program.wasm" || exit $?
 # A heap of 1 GiB to begin with, rather than wasmtime's small one. wasmtime
 # makes a heap larger only when what is asked for does not fit after

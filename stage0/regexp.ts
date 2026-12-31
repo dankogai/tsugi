@@ -767,6 +767,8 @@ export function checkRegExp(
 
   const repeatable = (n: Node) =>
     n.k !== "zero" && !(n.k === "seq" && n.xs.length === 0);
+  // What is in a group that captures nothing, as core.tsugi's `rxGrouped`.
+  const grouped = (n: Node): Node => repeatable(n) ? n : { k: "seq", xs: [n] };
 
   // In `(?|...)`, `reset` is the number of the last group before it, and
   // each choice numbers its groups from there.
@@ -1111,7 +1113,7 @@ export function checkRegExp(
   const group = (): Node | undefined => {
     if (eat(42)) return verb();
     if (!eat(63)) {
-      if (flags.n) return body();
+      if (flags.n) return grouped(body());
       groups++;
       return { k: "group", x: body() };
     }
@@ -1119,7 +1121,7 @@ export function checkRegExp(
     const d = peek(1);
     if (c === 58) {
       i++;
-      return body();
+      return grouped(body());
     }
     if (c === 62) {
       i++;
@@ -1264,7 +1266,7 @@ export function checkRegExp(
     const n = body();
     flags = was;
     dupNames = wasDups;
-    return n;
+    return grouped(n);
   };
 
   // A callout, after `(?C`, as core.tsugi's `.callout` reads one.

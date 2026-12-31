@@ -3299,3 +3299,11 @@ and a path may be a `Text`.
 
 "Release 0.7.15", said Dan. What a trait says is heard, and two that say
 different things are asked which.
+
+Some two hundred more programs found six things: a build that wrote the module
+over the second source it was given, a function in a tuple that would not come
+when called by its name, two messages without their hint. "Fix all six", said
+Dan. "And start integrating tsugi-native: Remain separate projects." Five are
+fixed. The sixth, memory that runs out, ends with the same status as a program
+that ends itself, so tsugi can only write that down. And `tsugi build --native`
+gives the module to its neighbor, if there is one.

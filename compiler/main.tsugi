@@ -78,6 +78,10 @@ let baseName(path:Bytes):Bytes {
 
 // `here` is the directory that paths are from, if it is known.
 let build(file:Bytes, target:Bytes, here:Bytes, js:Bool, lib:Bool) {
+  // `build a.tsugi b.tsugi` is not to write over a source.
+  if target.endsWith('.tsugi') || target == file {
+    cannotWrite(target, 'that is the name of a source, and `build` takes one')
+  }
   var program = compile.load(file, js, lib)
   let info = check.check(var program)
   let wat = emit.emit(program, info)

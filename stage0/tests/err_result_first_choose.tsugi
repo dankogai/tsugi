@@ -1,0 +1,3 @@
+// What is before the `:` is what is wrong.
+let r:Result<I64, Text> = 2 > 1 ? 1 : .err(Text('neg'))
+say(r)

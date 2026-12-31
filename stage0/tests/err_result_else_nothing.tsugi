@@ -1,0 +1,5 @@
+// An `else` that gives nothing is told of `.ok(())`.
+let f(x:I64):Result<(), Text> {
+  if x < 0 { .err(Text('neg')) } else { say(x) }
+}
+say(f(1))

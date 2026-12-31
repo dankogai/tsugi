@@ -5411,6 +5411,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
 
+  // Whether `t` is a tuple whose member named `name` is a function, which
+  // `x.name(y)` then calls.
+  function holdsFunction(t: Type, name: string): boolean {
+    if (t.k !== "adt" || !isTupleName(t.name)) return false;
+    const at = t.labels?.indexOf(name) ?? -1;
+    return at >= 0 && opened(t.args[at]).k === "fn";
+  }
+
   // Whether `callee`, in `(x.f)(y)`, is a property, whose function is then
   // what is called.
   function ofProperty(callee: Expr & { k: "field" }): boolean {
@@ -8077,8 +8085,33 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // `b` beside `a`, which has been checked and is of type `ta`: the two
   // sides of an `if`, or of `==`. Where one is a `T` and the other a
   // `T?`, the `T` is put in `.some(...)`. Gives the type of both.
-  function beside(a: Expr, ta: Type, b: Expr, what: string): Type {
-    return besides([a], [ta], ta, b, what)[0];
+  // `hint` is what is wanted of both, and `first` names `a`.
+  function beside(
+    a: Expr,
+    ta: Type,
+    b: Expr,
+    what: string,
+    hint?: Type,
+    first = "",
+  ): Type {
+    return besides([a], [ta], ta, b, what, hint, first)[0];
+  }
+
+  // Fails if `a`, the first side of an `if` or a `match`, is of type `ta`
+  // where a Result is wanted, `hint`: one after it is a Result, and so what is
+  // wrong is `a`.
+  function noResult(a: Expr, ta: Type, hint: Type, what: string) {
+    const w = opened(hint);
+    const t = opened(ta);
+    if (!isNamed(w, "core.Result") || isNamed(stripped(t), "core.Result")) {
+      return;
+    }
+    if (!allKnown(w) || !allKnown(t)) return;
+    fail(
+      a.pos,
+      what + " must be " + showType(w) + ", found " + showType(t) +
+        hinted(a, w, t),
+    );
   }
 
   // The same of `b` after the first of `prior`, the arms of a `match` before
@@ -8090,8 +8123,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     sofar: Type,
     b: Expr,
     what: string,
+    hint?: Type,
+    first = what,
   ): [Type, Type] {
     const t = opened(sofar);
+    // After one that does not come back, `b` is as if it were the first.
+    if (t.k === "meta" && t.div && hint !== undefined) {
+      const tb = expr(b, hint);
+      unify(tb, t);
+      return [tb, tb];
+    }
     if (t.k === "meta" || endsNil(b) || choiceWritten(b, t)) {
       const [got, found] = toward(b, t);
       if (!unify(got, t)) {
@@ -8102,12 +8143,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       return [t, found];
     }
+    if (hint !== undefined && choiceWritten(b, opened(hint))) {
+      noResult(prior[0], t, hint, first);
+    }
     const tb = opened(expr(b, stripped(t)));
+    if (hint !== undefined && isNamed(tb, "core.Result")) {
+      noResult(prior[0], t, hint, first);
+    }
     if (tb.k === "meta" || tb.k === "unit" || t.k === "unit") {
       if (!unify(tb, t)) {
         fail(
           b.pos,
-          what + " must be " + showType(t) + ", found " + showType(tb),
+          what + " must be " + showType(t) + ", found " + showType(tb) +
+            (isNamed(t, "core.Result") ? hinted(b, t, tb) : ""),
         );
       }
       return [t, tb];
@@ -10563,7 +10611,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           lead(e, callee.e, callee.name, e.args, e.labels ?? [], hint);
           const t = settled(expr(callee.e));
           const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
-          if (!adt?.fields?.some((f) => f.name === callee.name)) {
+          if (
+            !adt?.fields?.some((f) => f.name === callee.name) &&
+            !holdsFunction(t, callee.name)
+          ) {
             // `xs.prefix(while: f)` is the function `prefixWhile`, if
             // the type has one: the first name given to an argument tells
             // functions of one name apart.
@@ -12518,6 +12569,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           then,
           e.else,
           ternary ? "what is after `:`" : "`else` branch",
+          hint,
+          ternary ? "what is before `:`" : "`if` branch",
         );
       }
       case "match": {
@@ -12574,7 +12627,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           } else {
             const [t, found] = result === undefined
               ? [expr(arm.body, hint), undefined]
-              : besides(done, dones, result, arm.body, "`match` arm");
+              : besides(done, dones, result, arm.body, "`match` arm", hint);
             done.push(arm.body);
             dones.push(found ?? t);
             result = t;

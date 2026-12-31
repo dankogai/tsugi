@@ -1,0 +1,5 @@
+// So it is with more branches than two.
+let f(x:I64):Result<I64, Text> {
+  if x > 9 { 9 } else if x > 0 { x } else { .err(Text('neg')) }
+}
+say(f(1))

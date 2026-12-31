@@ -20082,6 +20082,12 @@ let rxRepeatable(n:RxNode):Bool {
   }
 }
 
+// What is in a group that captures nothing, which a quantifier may follow
+// whatever it is: `(?:^)*`.
+let rxGrouped(n:RxNode):RxNode {
+  if rxRepeatable(n) { n } else { .seq([n]) }
+}
+
 // ---- Properties and case ----
 //
 // What `\\p` and the `i` switch know of Unicode, from the tables made by
@@ -21129,7 +21135,7 @@ extend RxParser {
   var .group():RxNode? {
     if .eat(42) { return self.verb() }
     if !.eat(63) {
-      if .noAuto { return .some(.body()) }
+      if .noAuto { return .some(rxGrouped(.body())) }
       .groups += 1
       let n = .groups
       return .some(RxNode.capture(.body(), n))
@@ -21138,7 +21144,7 @@ extend RxParser {
     let d = .peek(1)
     if c == 58 {
       .i += 1
-      return .some(.body())
+      return .some(rxGrouped(.body()))
     }
     if c == 62 {
       .i += 1
@@ -21337,7 +21343,7 @@ extend RxParser {
     .extendedMore = had.0
     .restrict = had.1
     .setAscii(hadAscii)
-    .some(n)
+    .some(rxGrouped(n))
   }
 
   // Sets the switches `aD`, `aS`, `aW`, `aP` and `aT`.

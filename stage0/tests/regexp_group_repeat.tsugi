@@ -1,0 +1,28 @@
+// A group that captures nothing may be repeated whatever is in it, where an
+// assertion alone may not be.
+let shown(source:Bytes, s:Bytes) {
+  match RegExp(source) {
+    .ok(re) => {
+      print(source, ': ')
+      for m in re.matchAll(s) { print(m.index, ' [', m.text, '] ') }
+      say('')
+    }
+    .err(why) => say(source, ': ', why),
+  }
+}
+
+let main() {
+  say(/(?:^)*a/.test('ba'), ' ', /(?:\b)?a/.test('a'))
+  shown('(?:^)*a', 'aba')
+  shown('(?:^)+a', 'aba')
+  shown('(?:\\B)?a', 'aba')
+  shown('(?:$){2}', 'ab')
+  shown('(?i:^)*A', 'aba')
+  shown('(?i:^)*(?i:A)', 'aba')
+  shown('(?n)(^)*a', 'aba')
+  shown('(?:)*a', 'aba')
+  shown('(?<=(?:\\B)?)a', 'aba')
+  shown('a(?:(?=b))?', 'aba')
+  shown('^*a', 'aba')
+  shown('\\B?a', 'aba')
+}

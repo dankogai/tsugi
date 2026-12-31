@@ -3114,7 +3114,9 @@ say where. Calls nested deeper than the host's stack end it with the status
 calls itself a million times; a JavaScript engine has its own, for some ten
 thousand calls. Either way `tsugi run` says that they `nest too deeply`, under
 wasmtime after what wasmtime says. And more memory than there is ends it in the
-host's own words.
+host's own words: `GC heap out of memory` under wasmtime, with the status 1,
+which is also what a program's own `exit(1)` gives, so `tsugi run` cannot tell
+the two apart and adds nothing.
 
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |
@@ -3399,6 +3401,7 @@ JSValue::eval("6 * 7")      // the same, and nothing is kept
 ```bash
 bin/tsugi run   FILE.tsugi [ARG...]        # compile and run, with arguments
 bin/tsugi build FILE.tsugi [OUT]           # write FILE.wasm, or OUT
+bin/tsugi build --native FILE.tsugi [OUT]  # write FILE, a native program
 bin/tsugi check FILE.tsugi                 # say what is wrong, or nothing
 bin/tsugi fetch FILE.tsugi                 # fetch the modules it uses by URL
 bin/tsugi wat   FILE.tsugi                 # print the WebAssembly text
@@ -3411,7 +3414,9 @@ bin/tsugi --version                        # tsugi 0.7.15 (118e367)
 a [library](library.md) whose exported functions JavaScript calls, and with
 both `build` writes a `.js` and a `.d.ts` file beside the module. `check`
 prints nothing of a program that would compile, and its status is 0; it is 1 of
-one that would not.
+one that would not. An option goes before the file; what follows the file after
+`run` is the program's. `build` writes over no source: an OUT that ends in
+`.tsugi` is an error.
 
 stage0, the compiler in TypeScript, from the `stage0` directory:
 
@@ -3443,3 +3448,20 @@ a runtime with the WebAssembly garbage collection proposal; a program that uses
 with `--js` may import from `bigint`, `promise` and `value` besides, which
 [the host](../host/README.md) has, and from each JavaScript module it
 uses, by its path, the functions it calls.
+
+### Native programs
+
+`tsugi build --native hello.tsugi` writes `hello`, or OUT: a program for the
+machine it is built on, which runs with no wasmtime. `tsugi run --native`
+builds one, runs it with its arguments and keeps nothing. Its status is the
+program's.
+
+[tsugi-native](https://github.com/dankogai/tsugi-native) makes it, a project of
+its own that is installed apart from tsugi and wants a C compiler. `bin/tsugi`
+builds the module as ever and gives it to the `tsugi-native` that it finds in
+`PATH`. Where there is none, it says so, with the status 127. Those who do not
+use `--native` need none of this.
+
+A native program may do all that its user may: no wasmtime is around it to keep
+it to some directories. `--native` goes with neither `--js` nor `--lib`, which
+are for JavaScript.

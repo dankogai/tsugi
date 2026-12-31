@@ -1,0 +1,1 @@
+err_result_first_if.tsugi:2:43: error: `if` branch must be Result<Int64, Text>, found Int64; `.ok(x)` makes one of it

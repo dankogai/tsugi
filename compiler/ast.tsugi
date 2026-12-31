@@ -205,6 +205,8 @@ export let moduleAt(from:Bytes, path:Bytes):Bytes {
       at.push(part)
     }
   }
+  // The directory itself, which is no file.
+  if at.count == 0 { return './' }
   if at.count == 1 && isModuleName(at[0]) { return at[0] }
   (if at[0] == '..' { '' } else { './' }) ++ at.joined(separator: '/')
 }

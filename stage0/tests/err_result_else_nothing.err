@@ -1,0 +1,1 @@
+err_result_else_nothing.tsugi:3:39: error: `else` branch must be Result<(), Text>, found (); `.ok(())` says that all went well

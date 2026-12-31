@@ -1,0 +1,4 @@
+// The second is a Result by its type.
+let g(x:I64):Result<I64, Text> { .ok(x) }
+let f(x:I64):Result<I64, Text> { if x > 0 { x } else { g(x) } }
+say(f(1))

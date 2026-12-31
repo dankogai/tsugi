@@ -630,11 +630,11 @@ C 1972
 - **A browser**: the same module, by `host/tsugi.js`
 - **JavaScript**: `use { now():Float64 } from './clock.js'`, typed where it is used
 - **`Sys`**: what the program can learn of where it runs
-- **Native code**: wasmtime compiles the module ahead of time
+- **Native code**: `bin/tsugi build --native`, by [tsugi-native](https://github.com/dankogai/tsugi-native)
 
 One backend, WebAssembly, so one compiled module runs on all of them.
 
-<!-- notes: There is one code generator, and it writes WebAssembly with GC. Native code comes from wasmtime compiling that ahead of time. With --js, the program may also use JavaScript's BigInt, which is several times faster than tsugi's own, its Promise and fetch, and the functions of a JavaScript module, declared with their types where they are used. -->
+<!-- notes: There is one code generator, and it writes WebAssembly with GC. wasmtime makes native code of that as it runs it, and tsugi-native, a project of its own, makes a program that needs no wasmtime. With --js, the program may also use JavaScript's BigInt, which is several times faster than tsugi's own, its Promise and fetch, and the functions of a JavaScript module, declared with their types where they are used. -->
 
 ---
 

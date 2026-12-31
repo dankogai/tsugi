@@ -82,7 +82,10 @@ async function main(given: string[]): Promise<number> {
     try {
       return Deno.readTextFileSync(path);
     } catch (e) {
-      if (e instanceof Deno.errors.NotFound) return undefined;
+      if (
+        e instanceof Deno.errors.NotFound ||
+        e instanceof Deno.errors.IsADirectory
+      ) return undefined;
       throw e;
     }
   };
@@ -93,6 +96,13 @@ async function main(given: string[]): Promise<number> {
       );
     } else if (command === "build") {
       const target = out ?? file.replace(/(\.tsugi)?$/, ".wasm");
+      if (target.endsWith(".tsugi") || target === file) {
+        console.error(
+          target +
+            ": cannot write: that is the name of a source, and `build` takes one",
+        );
+        return 1;
+      }
       if (!options.js || !options.lib) {
         Deno.writeFileSync(target, compileToWasm(file, read, options));
         return 0;

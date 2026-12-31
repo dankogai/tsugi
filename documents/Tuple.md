@@ -21,6 +21,8 @@ let main() {
   say("6: ", d.remainder)
   let nested = ((1, 2), 3)
   say("7: ", nested.0.1)
+  let step = (by: 2, next: { (n:I64) in n + 2 })
+  say("8: ", step.next(40))
 }
 ```
 
@@ -33,12 +35,14 @@ let main() {
 5: 3
 6: 2
 7: 2
+8: 42
 ```
 
 - `t.0`, `t.1` and so on are the members, counted from zero, and `t.0.1`
   is a member of a member.
 - Members may have names: `(name: a, other: b)`. Every member is named or
-  none is. A named member is also `t.name`.
+  none is. A named member is also `t.name`, and where it is a function,
+  `t.name(x)` calls it.
 - The names are no part of the type: `(x:T, y:U)` is the type `(T, U)`,
   and a value written with other names, or none, is a value of it. A
   member can be reached by a name where the type of the value was written

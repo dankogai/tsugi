@@ -576,7 +576,8 @@ says "2 $site" "$root/bin/tsugi"
 says "2 tsugi: to run a program: tsugi run a.tsugi" "$root/bin/tsugi" a.tsugi
 says '2 tsugi: there is no command `walk`; see tsugi help' \
   "$root/bin/tsugi" walk a.tsugi
-says "2 usage: tsugi run [--js] FILE.tsugi [ARG...]" "$root/bin/tsugi" run
+says "2 usage: tsugi run [--js | --native] FILE.tsugi [ARG...]" \
+  "$root/bin/tsugi" run
 says "2 usage: tsugi build [--js] [--lib] FILE.tsugi [OUT.wasm]" \
   "$root/bin/tsugi" build --js
 says "2 usage: tsugi build [--js] [--lib] FILE.tsugi [OUT.wasm]" \
@@ -591,6 +592,26 @@ says "0 " "$root/bin/tsugi" check --lib lib_numbers.tsugi
 says "0 " "$root/bin/tsugi" check --lib --js \
   "$root/examples/mandelbrot/mandelbrot.tsugi"
 says "1 $(cat err_method_none.err)" "$root/bin/tsugi" check err_method_none.tsugi
+# An option goes before the file, and one that there is not is told of.
+says '2 tsugi: there is no option `--lb`; see tsugi help' \
+  "$root/bin/tsugi" build --lb input.tsugi
+says '2 tsugi: there is no option `--lb`; see tsugi help' \
+  "$root/bin/tsugi" build input.tsugi --lb
+says '2 tsugi: `--js` goes before the file: tsugi build --js input.tsugi' \
+  "$root/bin/tsugi" build input.tsugi --js
+# A directory is no program, and a source is not written over.
+says "1 .:1:1: error: cannot read this file" "$root/bin/tsugi" check .
+says "1 .:1:1: error: cannot read this file" "$root/bin/tsugi" run .
+echo "say(1)" >one.tsugi
+cp one.tsugi two.tsugi
+wrong="cannot write: that is the name of a source, and \`build\` takes one"
+for of in "" --js --lib "--lib --js" --native; do
+  for out in one.tsugi two.tsugi; do
+    # shellcheck disable=SC2086
+    says "1 $out: $wrong" "$root/bin/tsugi" build $of one.tsugi $out
+    cmp one.tsugi two.tsugi
+  done
+done
 # The files of a library have one name, whichever of them it is given by, and
 # one that someone wrote stays.
 mkdir named
@@ -638,6 +659,45 @@ says "127 Install it from https://wasmtime.dev, version 47 or later." \
 says "1 tsugi: this is wasmtime 46, and it takes 47 or later: https://wasmtime.dev" \
   env PATH="$work/old:$PATH" "$root/bin/tsugi" run input.tsugi
 echo "ok   tsugi says how it is used, and what it lacks"
+
+# `--native` gives the module to tsugi-native, a project of its own. Here one
+# that only looks at what it is given stands for it.
+says "127 Install it from https://github.com/dankogai/tsugi-native" \
+  env PATH="$work/without" "$root/bin/tsugi" build --native one.tsugi
+says "127 Install it from https://github.com/dankogai/tsugi-native" \
+  env PATH="$work/without" "$root/bin/tsugi" run --native one.tsugi
+mkdir "$work/native"
+cat >"$work/native/tsugi-native" <<'END'
+#!/bin/sh
+if [ $# -ne 2 ] || [ "$(head -c 4 "$1" | tail -c 3)" != asm ]; then
+  echo "tsugi-native: not a module and a name: $*" >&2
+  exit 9
+fi
+printf '#!/bin/sh\necho "native: $# $*"\nexit 3\n' >"$2"
+chmod +x "$2"
+END
+chmod +x "$work/native/tsugi-native"
+natively() {
+  want=$1
+  shift
+  says "$want" env PATH="$work/native:$PATH" "$@"
+}
+natively "3 native: 2 a b c" "$root/bin/tsugi" run --native one.tsugi a "b c"
+natively "0 " "$root/bin/tsugi" build --native one.tsugi
+natively "3 native: 1 x" ./one x
+natively "0 " "$root/bin/tsugi" build --native one.tsugi "named/a program"
+natively "3 native: 0 " "./named/a program"
+natively "1 named: cannot write: it is a directory" \
+  "$root/bin/tsugi" build --native one.tsugi named
+natively "1 $(cat err_method_none.err)" \
+  "$root/bin/tsugi" run --native err_method_none.tsugi
+natively "2 usage: tsugi build --native FILE.tsugi [OUT]" \
+  "$root/bin/tsugi" build --native
+natively '2 tsugi: `--native` is for tsugi build and tsugi run' \
+  "$root/bin/tsugi" check --native one.tsugi
+natively "2 tsugi: \`--js\` and \`--lib\` are for JavaScript, and a native \
+program takes neither" "$root/bin/tsugi" build --native --js one.tsugi
+echo "ok   tsugi --native gives the module to tsugi-native"
 
 # A program that names `Sys` is told the version the compiler says, and
 # `bin/tsugi run` gives it the environment.

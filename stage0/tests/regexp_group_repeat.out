@@ -1,0 +1,13 @@
+true true
+(?:^)*a: 0 [a] 2 [a] 
+(?:^)+a: 0 [a] 
+(?:\B)?a: 0 [a] 2 [a] 
+(?:$){2}: 2 [] 
+(?i:^)*A: 
+(?i:^)*(?i:A): 0 [a] 2 [a] 
+(?n)(^)*a: 0 [a] 2 [a] 
+(?:)*a: 0 [a] 2 [a] 
+(?<=(?:\B)?)a: 0 [a] 2 [a] 
+a(?:(?=b))?: 0 [a] 2 [a] 
+^*a: `*` follows nothing to repeat
+\B?a: `?` follows nothing to repeat

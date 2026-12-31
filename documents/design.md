@@ -74,9 +74,11 @@ new rule to the language underneath.
 
 ## One backend: WebAssembly
 
-tsugi compiles to WebAssembly and to nothing else. Native code is expected to
-come from running the wasm through an ahead-of-time runtime, not from
-hand-written arm64 and amd64 code generators.
+tsugi compiles to WebAssembly and to nothing else. Native code comes from the
+wasm: a runtime compiles it, or
+[tsugi-native](reference.md#native-programs), a project of its own, makes a
+program of the finished module. There are no hand-written arm64 and amd64 code
+generators.
 
 - One backend is one thing to get right, test and keep working.
 - WebAssembly's garbage collection proposal supplies structs, arrays and a

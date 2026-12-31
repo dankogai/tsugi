@@ -1,0 +1,1 @@
+err_result_first_match.tsugi:4:10: error: `match` arm must be Result<(), Text>, found (); `.ok(())` says that all went well

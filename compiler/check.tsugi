@@ -987,6 +987,17 @@ let tupleMember(t:ast.Type, name:Bytes):I64? {
   }
 }
 
+// Whether `t` is a tuple whose member named `name` is a function, which
+// `x.name(y)` then calls.
+let holdsFunction(t:ast.Type, name:Bytes):Bool {
+  if let at = tupleMember(t, name) {
+    if let .adtTy(_, args, _) = t {
+      return ast.kind(ast.opened(args[at])) == 'fn'
+    }
+  }
+  false
+}
+
 // A full name as an error shows it: one of core's as the program writes
 // it, `STD::name`.
 let shownName(full:Bytes):Bytes {
@@ -8374,15 +8385,35 @@ extend Checker {
   // `b` beside `a`, which has been checked and is of type `ta`: the two
   // sides of an `if`, or of `==`. Where one is a `T` and the other a
   // `T?`, the `T` is put in `.some(...)`. Gives the type of both.
+  // `hint` is what is wanted of both, and `first` names `a`.
   var .beside(
     var a:ast.Expr,
     ta:ast.Type,
     var b:ast.Expr,
     what:Bytes,
+    hint:ast.Type? = nil,
+    first:Bytes = '',
   ):ast.Type {
     var prior = [a]
-    let (whole, _) = .besides(var prior, [ta], ta, var b, what)
+    let (whole, _) = .besides(var prior, [ta], ta, var b, what, hint, first)
     whole
+  }
+
+  // Fails if `a`, the first side of an `if` or a `match`, is of type `ta`
+  // where a Result is wanted, `hint`: one after it is a Result, and so what is
+  // wrong is `a`.
+  var .noResult(a:ast.Expr, ta:ast.Type, hint:ast.Type, what:Bytes) {
+    let w = ast.opened(hint)
+    let t = ast.opened(ta)
+    if !isNamed(w, 'core.Result') || isNamed(stripped(t), 'core.Result') {
+      return
+    }
+    if !allKnown(w) || !allKnown(t) { return }
+    ast.fail(
+      a.pos,
+      what ++ ' must be ' ++ ast.showType(w) ++ ', found ' ++
+        ast.showType(t) ++ .hinted(a, w, t),
+    )
   }
 
   // The same of `b` after the first of `prior`, the arms of a `match` before
@@ -8394,8 +8425,18 @@ extend Checker {
     sofar:ast.Type,
     var b:ast.Expr,
     what:Bytes,
+    hint:ast.Type? = nil,
+    first:Bytes = '',
   ):(ast.Type, ast.Type) {
     let t = ast.opened(sofar)
+    // After one that does not come back, `b` is as if it were the first.
+    if let h = hint {
+      if gone(t) {
+        let tb = .expr(var b, .some(h), false)
+        unify(tb, t)
+        return (tb, tb)
+      }
+    }
     if ast.kind(t) == 'meta' || ast.endsNil(b) ||
       .choiceWritten(b, .some(t)) {
       let (got, found) = .toward(var b, t)
@@ -8408,18 +8449,27 @@ extend Checker {
       }
       return (t, found)
     }
+    if let h = hint {
+      if .choiceWritten(b, .some(ast.opened(h))) {
+        .noResult(prior[0], t, h, first)
+      }
+    }
     // A Text written out beside a Grapheme is one too if it can be.
     let long = isNamed(t, graphemeName) &&
       Text::fromUTF8(textWritten(lastOf(b)) ?? 'a')!.count != 1
     let lean = if long { nil } else { ast.Type?.some(stripped(t)) }
     let tb = ast.opened(.expr(var b, lean, false))
+    if let h = hint {
+      if isNamed(tb, 'core.Result') { .noResult(prior[0], t, h, first) }
+    }
     if ast.kind(tb) == 'meta' || ast.kind(tb) == 'unit' ||
       ast.kind(t) == 'unit' {
       if !unify(tb, t) {
         ast.fail(
           b.pos,
           what ++ ' must be ' ++ ast.showType(t) ++ ', found ' ++
-            ast.showType(tb),
+            ast.showType(tb) ++
+            (if isNamed(t, 'core.Result') { .hinted(b, t, tb) } else { '' }),
         )
       }
       return (t, tb)
@@ -11774,11 +11824,7 @@ extend Checker {
             return made
           }
           let t = .expr(var then, hint, false)
-          return .beside(var then, t, var other, if ternary {
-            'what is after `:`'
-          } else {
-            '`else` branch'
-          })
+          return .beside(var then, t, var other, whats[1], hint, whats[0])
         }
         if !drop && !ast.isUnit(hint ?? .intTy) { valued(e.pos, then) }
         .expr(var then, nil, true)
@@ -13328,7 +13374,7 @@ extend Checker {
           if !reads { .unknownBase(base) }
           .lead(e.pos, var base, short, given, labels, hint)
           let t = .settled(.infer(var base))
-          if !.hasField(t, short) {
+          if !.hasField(t, short) && !holdsFunction(t, short) {
             // `xs.prefix(while: f)` is the function `prefixWhile`, if
             // the type has one: the first name given to an argument tells
             // functions of one name apart.
@@ -16552,6 +16598,8 @@ extend Checker {
           dones,
           sofar,
           var arm.body,
+          '`match` arm',
+          hint,
           '`match` arm',
         )
         done.push(arm.body)

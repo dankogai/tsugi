@@ -1,0 +1,26 @@
+// Where the first branch does not come back, the next is told what is wanted.
+enum Way { .left, .right }
+
+let half(x:I64):Result<I64, Text> {
+  if x % 2 != 0 { return .err(Text('odd')) } else { .ok(x / 2) }
+}
+let sure(x:I64):Result<I64, Text> {
+  match x {
+    0 => die('none'),
+    1 => { return .ok(100) }
+    _ => .ok(x),
+  }
+}
+let maybe(x:I64):I64? { if x < 0 { die('below') } else { .some(x) } }
+let wrapped(x:I64):I64? { if x < 0 { return nil } else { x } }
+let way(x:I64):Way { x > 0 ? die('left') : .right }
+let small(x:I64):[U8] { if x > 9 { return [] } else { [1, 2] } }
+
+let main() {
+  say(half(3), ' ', half(8), ' ', sure(1), ' ', sure(2), ' ', maybe(3))
+  say(wrapped(-1), ' ', wrapped(4), ' ', way(0) == .right, ' ', small(1))
+  // Nothing is wanted here, and one that is left gives its own type.
+  let n = if small(1).count == 2 { 7 } else { die('no') }
+  let m = if small(1).count == 3 { die('no') } else { 8 }
+  say(n + m)
+}

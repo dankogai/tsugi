@@ -88,6 +88,22 @@ bin/tsugi build --js big.tsugi    # or write big.wasm
 bin/tsugi-js big.wasm             # and run that
 ```
 
+And a program may be a native one, a single file that runs with no engine
+at all. That is made of its `.wasm` by
+[tsugi-native](https://github.com/dankogai/tsugi-native), a project of its
+own. Its [releases](https://github.com/dankogai/tsugi-native/releases) are for
+Linux, on x86-64 and arm64, and for macOS on an Apple chip, and it wants a C
+compiler, GCC or clang:
+
+```bash
+bin/tsugi build hello.tsugi       # write hello.wasm
+tsugi-native hello.wasm           # and make it a program, hello
+./hello
+```
+
+It takes what is built without `--js` and `--lib`. A native program has no
+sandbox around it, and may do all that its user may.
+
 [`host/index.html`](host/index.html) is a page that builds a program and
 runs it in the browser, and [`editors/vscode`](editors/vscode/README.md)
 colors tsugi in Visual Studio Code.
@@ -152,8 +168,9 @@ lists](modules/linkedlist.md).
 
 ## Design
 
-- **One backend: wasm + WASI.** Native code comes from running the wasm
-  through an AOT runtime, not from hand-written arm64/amd64 backends.
+- **One backend: wasm + WASI.** Native code is made of the wasm, by an
+  AOT runtime or by [tsugi-native](https://github.com/dankogai/tsugi-native),
+  not by hand-written arm64/amd64 backends.
 - **WasmGC for memory.** There is no collector or shadow stack in the
   runtime.
 - **Generics by monomorphization.** No value is ever boxed; the price is

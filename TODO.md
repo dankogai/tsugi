@@ -220,13 +220,16 @@ wasm is all that they emit.
 It works, since 2026-12-30, on Linux, on x86-64 and arm64, and on macOS on an
 Apple chip:
 
-- 561 golden tests and examples print the same natively as under wasmtime, also
+- 593 golden tests and examples print the same natively as under wasmtime, also
   when made to collect all the time. Exceptions, vectors, `eval`, `Buffer`,
   `File`, `async` and `sleep` are among what they use. What needs `--js` stays
   with the JavaScript engines, `fetch` too.
 - The native compiler makes `bootstrap/tsugi.wasm`, byte for byte.
 - The translator translates itself, and is a native program.
 - Its CI does all of that on Linux for each push, by GCC and by clang.
+- Its [releases](https://github.com/dankogai/tsugi-native/releases) have the
+  translator built, since 0.1.0 of 2026-12-31, for Linux with glibc 2.28 or
+  newer and for macOS on an Apple chip.
 
 Measured that day on a Mac with an M1, by clang, against wasmtime 52 with its
 modules compiled ahead:
@@ -270,8 +273,8 @@ The other ways looked at:
   ones took is not.
 - The C in several files, compiled side by side.
 - A Mac with an Intel chip, which has not been tried.
-- For others to use: the native translator, and the native compiler of tsugi, as
-  downloads.
+- Packages for more systems, such as Linux with musl.
+- The native compiler of tsugi as a download.
 
 ## A library for JavaScript
 

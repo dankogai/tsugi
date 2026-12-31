@@ -1,0 +1,1 @@
+err_trait_static_type.tsugi:3:12: error: `Shape` is a trait: write `x.unit` of a value of it, or `T::unit` of a type that has it

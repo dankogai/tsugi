@@ -7,7 +7,7 @@ that a program has to be changed too; this file will say how.
 
 ## Unreleased
 
-This release changes the language: three things that compiled do not any more.
+This release changes the language: four things that compiled do not any more.
 The compiler finds each and says what to write.
 
 ### Changed
@@ -23,6 +23,10 @@ The compiler finds each and says what to write.
 - An `if let` or a `while let` whose pattern fits whatever comes, as
   `if let (a, b) = (1, 2)`, is an error, as `if let a = 1` was: there is nothing
   to ask.
+- `extend [Shape] { ... }` and `extend Array<Shape> { ... }`, with a trait's
+  name, are an error, as with a struct's. They gave their functions to every
+  array, `Shape` being taken for a name of the element's type. Write
+  `extend Array<T:Shape> { ... }`.
 
 ### Added
 
@@ -59,6 +63,14 @@ The compiler finds each and says what to write.
   "unknown trait"; it now says what `Ints` is.
 - `I64<Bytes>(1)` and `Any<I64>(1)` took no notice of what is between `<` and
   `>`. They have no type parameters, and it is an error.
+- `.n == k` is what `self.n == k` is, also where `n` is an optional, a
+  `Complex`, an `[I32]` or a value of a trait: it was refused. So are `!=`, and
+  `+`, `-`, `*`, `/` and `**` of a complex number and a real, `.z * r`.
+- `[1] == xs` of an `[I32]` was refused where `xs == [1]` was not. So were a
+  map, a set and a tuple written on the left.
+- An `Any` where an `[I64]` is wanted says that `a as [I64]` is what it holds,
+  if it is one, and a pattern `Sq(n)` for an `Any` says to ask by `as`.
+  `Shape::area(x)`, of a trait, says to write `x.area()`.
 - What is after `??` is called so where its type is wrong, and not a `match`
   arm; and `struct S { var .x:I64 }` is told that a field is written `.x:T`.
 - [flowcontrol.md](documents/flowcontrol.md) said that a condition is a `Bool`

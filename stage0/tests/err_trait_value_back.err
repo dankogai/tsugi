@@ -1,1 +1,1 @@
-err_trait_value_back.tsugi:4:13: error: `n` is declared Int64 but initialized with Shape
+err_trait_value_back.tsugi:4:13: error: `n` is declared Int64 but initialized with Shape; `s as Int64` is what it holds, if it is one

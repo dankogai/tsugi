@@ -1,0 +1,3 @@
+// What every value of a trait is of as well is said where it is declared.
+trait Shape { let .area():I64 }
+extend Shape: Textable { let .toText():Text { Text(.area()) } }

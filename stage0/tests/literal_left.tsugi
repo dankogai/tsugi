@@ -1,0 +1,26 @@
+// What is written out is of the type beside it on either side of `==`.
+trait Shape: Equatable { }
+struct Sq { .n:I64 }
+extend Sq: Shape { }
+
+let xs:[I32] = [1]
+say([1] == xs, xs == [1], [2] != xs, [] == xs)
+let ys:[F64?] = [1.0, nil]
+say([1.0, nil] == ys, [nil, 1.0] == ys)
+let m:[Text:I32] = [Text('a'): 1]
+say([Text('a'): 1] == m, [:] == m)
+let s:Set<I32> = [1:, 2:]
+say([2:, 1:] == s, [1:] != s)
+let p:(I32, Byte) = (1, 'a')
+say((1, 'a') == p, p == (1, 'a'), (2, 'a') == p)
+let shapes:[Shape] = [Sq(1)]
+say([Sq(1)] == shapes, [Sq(2)] == shapes)
+let nested:[[I32]] = [[1], []]
+say([[1], []] == nested, [[1]] == nested)
+let maybe:[I32]? = [1]
+say([1] == maybe, [2] == maybe)
+
+// The left side is still worked out first.
+let said(b:Bytes):Bytes { say(b); b }
+let zs = [said('r')]
+say([said('l')] == [said('r')], [said('l')] != zs)

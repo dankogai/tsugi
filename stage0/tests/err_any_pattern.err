@@ -1,0 +1,1 @@
+err_any_pattern.tsugi:2:20: error: `Sq` cannot match Any; `if let y = x as Sq` asks whether it is one

@@ -1,0 +1,2 @@
+let a = Any([1])
+let xs:[I64] = a

@@ -1,0 +1,1 @@
+err_extend_trait_with.tsugi:3:8: error: `Shape` is a trait: for every `Shape` to be of `Textable`, declare it so, `trait Shape: Textable`

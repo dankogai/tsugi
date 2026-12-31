@@ -41,7 +41,7 @@ golden tests there. What is left before stage0 can go:
   type than its name.
 - More of [`Any`](documents/Any.md): `==` and a hash of two that hold
   `Equatable` and `Hashable` values, so that one can be compared and be a
-  key, which wants [trait values](#trait-values).
+  key, as a value of a trait that refines them can.
 - A `recursive typealias` with type parameters, `[L<T>]`, and one that is
   an optional, a link or a function where it names itself.
 - A default for a parameter whose type has a trait's own parameter in
@@ -53,8 +53,6 @@ golden tests there. What is left before stage0 can go:
 - More of extensions: `array(n, f)` as a function of its type, and an
   extension for one instance of a generic type, `[Bytes]`, as there is for
   `[Byte]`.
-- Trait values, `[Shape]`: begun, and the rest is planned
-  [below](#trait-values).
 - A struct's pattern for what a link leads to, and patterns for arrays,
   `[first, ...rest]`.
 - An `await` in the guard of an arm, `n if await f(n) => ...`.

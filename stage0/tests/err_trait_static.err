@@ -1,1 +1,1 @@
-err_trait_static.tsugi:2:5: error: `Textable` is a trait, not a type
+err_trait_static.tsugi:2:15: error: `toText` belongs to a value of `Textable`, not to the type: write `x.toText()`

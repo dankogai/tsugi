@@ -1,0 +1,3 @@
+// It would be of every array, with `Shape` a name for any type.
+trait Shape { let .area():I64 }
+extend [Shape] { let .howMany():I64 { .count } }

@@ -1,0 +1,1 @@
+err_trait_value_pattern.tsugi:5:11: error: `Sq` cannot match Shape; `if let y = x as Sq` asks whether it is one

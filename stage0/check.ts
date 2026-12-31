@@ -1478,6 +1478,18 @@ function typeParams(
 ): string[] {
   const names: string[] = [];
   for (const p of tparams) {
+    const trait = (n: string) =>
+      info.traitNames.has(n) || info.traitAliases.has(n);
+    if (
+      extending && trait(standard(info, mod, undefined, p.name, p.pos, trait))
+    ) {
+      fail(
+        p.pos,
+        "`" + p.name + "` is a trait, and an extension is of its type " +
+          "whatever the arguments are: write a name of your own and the " +
+          "trait after it, as `T:" + p.name + "`",
+      );
+    }
     if (
       BUILTIN_TYPES.includes(p.name) ||
       info.adts.has(bare(mod, p.name)) ||
@@ -1630,7 +1642,7 @@ function declareJoins(program: Program, info: Info) {
 }
 
 // Fails if `name`, written where a type is asked for, is a trait or another
-// name of one: "`Textable` is a trait, not a type".
+// name of one, which is no type to make a value of by its fields.
 function notTrait(
   info: Info,
   mod: Module,
@@ -1645,7 +1657,8 @@ function notTrait(
     fail(
       pos,
       "`" + (q === undefined ? name : shownName(full)) +
-        "` is a trait, not a type",
+        "` is a trait: `" + (q === undefined ? name : shownName(full)) +
+        "(x)` makes a value of it of any `x` that has it",
     );
   }
   if (q === undefined && name === "Character") {
@@ -4344,6 +4357,18 @@ export function check(program: Program): Info {
     }
     const tparams = typeParams(d.tparams, info, d.mod, true);
     const bounds = boundsOf(d.tparams, info, d.mod);
+    const meant = d.trait !== undefined && d.target.k === "name"
+      ? traitMeant(info, d.mod, d.target)
+      : undefined;
+    if (meant !== undefined) {
+      const name = info.traitNames.get(meant)!.short;
+      const to = d.trait!.name;
+      fail(
+        d.target.pos,
+        "`" + name + "` is a trait: for every `" + name + "` to be of `" + to +
+          "`, declare it so, `trait " + name + ": " + to + "`",
+      );
+    }
     targeted = d.target;
     const target = resolveType(info, d.mod, tparams, d.target);
     targeted = undefined;
@@ -8446,8 +8471,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // With `big`, only beside a BigInt, which is so in a comparison too:
   // `x == 0`.
   function promote(e: Expr & { k: "binary" }, big = false) {
-    const left = numeral(e.l) && !literal(e.r);
-    if (!left && !(numeral(e.r) && !literal(e.l))) return;
+    const typed = (x: Expr) => !literal(x) || ofSelf(x);
+    const left = numeral(e.l) && typed(e.r);
+    if (!left && !(numeral(e.r) && typed(e.l))) return;
     const t = opened(expr(left ? e.r : e.l));
     if (t.k !== "adt" || !info.fns.has(t.name + "::fromReal")) return;
     if (big && !isBig(t)) return;
@@ -8471,12 +8497,26 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const real = (t: Type, ot: Type | undefined) =>
       ot !== undefined && (isFloat(ot) || isInteger(ot) || realOf(t, ot));
     // A side is looked at alone only if its type is its own.
-    const lt = standalone(e.l) ? opened(expr(e.l)) : undefined;
+    const alone = (x: Expr, other: Expr): Type | undefined => {
+      if (!standalone(x)) {
+        // One that may be a choice of the other's type is not.
+        const of = standalone(other)
+          ? expr(other)
+          : ofSelf(other)
+          ? ofSelfType(other)
+          : undefined;
+        if (!ofSelf(x) || of === undefined || mayChoose(x, of)) {
+          return undefined;
+        }
+      }
+      return opened(expr(x));
+    };
+    const lt = alone(e.l, e.r);
     let rt: Type | undefined = undefined;
     let left = false;
     if (lifting(lt)) {
       if (!numeral(e.r)) {
-        rt = standalone(e.r) ? opened(expr(e.r)) : undefined;
+        rt = alone(e.r, e.l);
         if (!real(lt!, rt)) return false;
       }
       left = true;
@@ -8485,7 +8525,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         lt === undefined ? !numeral(e.l) : !isFloat(lt) && !isInteger(lt) &&
           lt.k !== "adt"
       ) return false;
-      rt = standalone(e.r) ? opened(expr(e.r)) : undefined;
+      rt = alone(e.r, e.l);
       if (!lifting(rt) || lt !== undefined && !real(rt!, lt)) return false;
     }
     const t = (left ? lt : rt) as Type & { k: "adt" };
@@ -8621,9 +8661,63 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return e.k === "str" && e.value.length === 1;
   }
 
+  // Whether `e`, a `literal`, is `.name`, or some arithmetic of those and of
+  // numbers, and `self` has each: it has a type then, if it is no choice.
+  function ofSelf(e: Expr): boolean {
+    placeDot(e);
+    if (e.k === "field") return e.dot === true && selfHas(e.name);
+    if (e.k === "call") {
+      return e.callee.k === "field" && e.callee.dot === true &&
+        selfHas(e.callee.name);
+    }
+    if (e.k === "unary") return literal(e) && ofSelf(e.e);
+    return e.k === "binary" && literal(e) &&
+      (numeral(e.l)
+        ? ofSelf(e.r)
+        : ofSelf(e.l) && (numeral(e.r) || ofSelf(e.r)));
+  }
+
+  // The type of `e`, which is `ofSelf`, if that can be told with no look at
+  // `e` itself: that settles whether it is a choice.
+  function ofSelfType(e: Expr): Type | undefined {
+    const on = opened(lookup("self")!.ty);
+    if (e.k === "call" && e.callee.k === "field") {
+      return givesOf(on, e.callee.name, e.args, e.labels ?? []);
+    }
+    if (e.k !== "field") return undefined;
+    const adt = on.k === "adt" ? info.adts.get(on.name) : undefined;
+    const f = adt?.fields?.find((f) => f.name === e.name);
+    if (f === undefined) return givesOf(on, e.name, [], []);
+    return subst(f.ty, bind(adt!.params, (on as Type & { k: "adt" }).args));
+  }
+
+  // Whether `e`, written `.name`, is a choice of `t`, or of what a `t` may be
+  // without.
+  function mayChoose(e: Expr, t: Type | undefined): boolean {
+    return t !== undefined &&
+      (choiceWritten(e, t) || choiceWritten(e, stripped(t)));
+  }
+
+  // Whether `e` is an array, a map, a set or a tuple that is written out, whose
+  // parts may be of what those of the value beside it are.
+  function listed(e: Expr): boolean {
+    return e.k === "array" || e.k === "map" ||
+      e.k === "ctor" && e.std === true &&
+        (e.name === "Set" || e.name.startsWith("Tuple"));
+  }
+
   // The type of the two operands of a comparison, which is one type.
   // Float literals on the left take theirs from the right.
   function sides(l: Expr, r: Expr, what: string): Type {
+    // So do the parts of `[1] == xs`. And `.n == x` may be a choice of what is
+    // on the right, or else is what `self` has, of a type of its own.
+    const mine = ofSelf(l) && !literal(r);
+    const plain = listed(r) || r.k === "str" || isText(r);
+    if (listed(l) ? standalone(r) || ofSelf(r) : mine && !plain) {
+      const t = expr(r);
+      return beside(r, t, l, what);
+    }
+    if (mine) return beside(l, expr(l), r, what);
     // A literal of one byte may be a Byte, if the other side is one.
     if ((literal(l) || oneByte(l)) && !literalBeside(r, l) && !oneByte(r)) {
       const t = expr(r);
@@ -8797,6 +8891,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       : "; it is a `" + showTrait(short, have) + "`";
   }
 
+  // `x as T`, if `g` is an `Any` or a value of a trait and may hold the `T`
+  // that is wanted, or matched.
+  function asHeld(want: Type, g: Type, x: string): string {
+    const t = stripped(want);
+    const trait = holds(g);
+    if (trait === undefined && !isNamed(g, ANY)) return "";
+    if (!allKnown(t) || t.k === "fn" || t.k === "unit") return "";
+    if (holds(t) !== undefined || isNamed(t, ANY)) return "";
+    if (isNamed(t, "core.Result")) return "";
+    // `Text(a)` writes an `Any`.
+    if (trait === undefined ? isNamed(t, STRING) : !traitArgsOf(trait, t)) {
+      return "";
+    }
+    return x + " as " + showType(t);
+  }
+
   // What a message says of `e`, a `got`, where a `want` is wanted: what makes
   // one of it.
   function hinted(e: Expr, want: Type, got: Type): string {
@@ -8821,6 +8931,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const other = unlike(w, g);
     if (other !== "") return other;
+    const by = e.k === "var" && /^[a-z]/.test(e.name) ? e.name : "x";
+    const holding = asHeld(w, g, by);
+    if (holding !== "") {
+      return "; `" + holding + "` is what it holds, if it is one";
+    }
     // An array of what is of the trait is not made over by itself.
     if (w.k === "array" && g.k === "array") {
       const each = opened(w.elem);
@@ -10253,6 +10368,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         "`, not to the type: write `x." + e.name + call + "`",
     );
   }
+  // And neither is of a trait: `Shape::area` is of a value, or of a type.
+  function ofTrait(e: Expr & { k: "static" }) {
+    const { mod: q, tyName: name, pos } = e;
+    const trait = traitMeant(info, mod, { mod: q, name, pos });
+    if (trait === undefined) return;
+    const of = [trait, ...refined(info, trait)]
+      .find((t) => info.fns.has(t + "::" + e.name));
+    if (of !== undefined) ofType(e, of + "::" + e.name);
+    fail(
+      e.namePos,
+      "`" + name + "` is a trait: write `x." + e.name + "` of a value of it, " +
+        "or `T::" + e.name + "` of a type that has it",
+    );
+  }
   function ofType(e: Expr & { k: "static" }, fn: string) {
     const f = info.fns.get(fn)!;
     if (!f.self) return;
@@ -10351,6 +10480,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(e.namePos, "`" + e.tyName + "` has no `" + e.name + "`");
         owner = subst(meant, bind(alias.params, alias.params.map(fresh)));
       } else if (!info.adts.has(head)) {
+        ofTrait(e);
         notTrait(info, mod, e.mod, e.tyName, e.pos);
         unknownType(info, mod, e.pos, e.tyName);
       } else {
@@ -13542,6 +13672,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           let rt: Type | undefined = undefined;
           if (!literalBeside(e.r, e.l)) rt = aimed(e.r, lt ?? hint);
+          // A `.name` that is what `self` has, and no choice of the other's,
+          // is of its type: `.z + r`, `r * .z`.
+          const mine = (x: Expr, other: Type | undefined) => {
+            if (!ofSelf(x) || mayChoose(x, other)) return undefined;
+            const t = opened(expr(x));
+            return own(t) || own(other) ? t : undefined;
+          };
+          lt ??= mine(e.l, rt);
+          rt ??= mine(e.r, lt);
           lt = leaning(lt, rt);
           rt = leaning(rt, lt);
           if (
@@ -15003,7 +15142,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           );
         }
         if (!unify(ty, made)) {
-          fail(p.pos, "`" + shown + "` cannot match " + showType(ty));
+          const as = asHeld(made, opened(ty), "x");
+          fail(
+            p.pos,
+            "`" + shown + "` cannot match " + showType(ty) +
+              (as === ""
+                ? ""
+                : "; `if let y = " + as + "` asks whether it is one"),
+          );
         }
         inOrder(
           p,

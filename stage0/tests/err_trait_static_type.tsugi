@@ -1,0 +1,3 @@
+// Which type's `unit` is not said.
+trait Shape { let ::unit():Self }
+say(Shape::unit())

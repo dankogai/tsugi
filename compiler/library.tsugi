@@ -11865,7 +11865,19 @@ let typeParams(
   extending:Bool = false,
 ):[Bytes] {
   var names:[Bytes] = []
+  let isTrait:(Bytes):Bool = { n in
+    info.traitNames.has(n) || info.traitAliases.has(n)
+  }
   for p in tparams {
+    if extending && isTrait(standard(info, mod, nil, p.name, p.pos, isTrait)) {
+      ast.fail(
+        p.pos,
+        \'`\' ++ p.name ++ \'` is a trait, and an extension is of its type \' +\
++
+          \'whatever the arguments are: write a name of your own and the \' ++
+          \'trait after it, as `T:\' ++ p.name ++ \'`\',
+      )
+    }
     if ast.has(builtinTypes, p.name) ||
       isType(info, ast.bare(mod, p.name)) {
       ast.fail(
@@ -12057,7 +12069,7 @@ let declareJoins(program:ast.Program, var info:Info) {
 }
 
 // Fails if `name`, written where a type is asked for, is a trait or another
-// name of one: "`Textable` is a trait, not a type".
+// name of one, which is no type to make a value of by its fields.
 let notTrait(info:Info, mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos) {
   let isTrait:(Bytes):Bool = { n in
     info.traitNames.has(n) || info.traitAliases.has(n)
@@ -12065,7 +12077,11 @@ let notTrait(info:Info, mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos) {
   let full = standard(info, mod, q, name, pos, isTrait)
   if isTrait(full) {
     let shown = if present(q) { shownName(full) } else { name }
-    ast.fail(pos, \'`\' ++ shown ++ \'` is a trait, not a type\')
+    ast.fail(
+      pos,
+      \'`\' ++ shown ++ \'` is a trait: `\' ++ shown ++
+        \'(x)` makes a value of it of any `x` that has it\',
+    )
   }
   if !present(q) && name == \'Character\' {
     ast.fail(pos, \'unknown type `Character`; it is `Grapheme` since 0.6.3\')
@@ -15725,6 +15741,18 @@ let declareImpl(
 ) {
   let tparams = typeParams(d.tparams, info, d.mod, true)
   let bounds = boundsOf(d.tparams, info, d.mod)
+  if let .namedType(name: name, mod: q, pos: pos) = d.target,
+    let to = d.forTrait,
+    let meant = traitMeant(info, d.mod, q, name, pos) {
+    let short = ast.sure(info.traitNames[meant]).short
+    ast.fail(
+      pos,
+      \'`\' ++ short ++ \'` is a trait: for every `\' ++ short ++
+        \'` to be of `\' ++ to.name ++ \'`, declare it so, `trait \' ++ short +\
++
+        \': \' ++ to.name ++ \'`\',
+    )
+  }
   targeted = .some(typePos(d.target))
   let target = resolveType(info, d.mod, tparams, d.target)
   targeted = nil
@@ -17240,6 +17268,19 @@ let standalone(e:ast.Expr):Bool {
     .binaryExpr(op, l, r) => {
       (present(arithOps[op]) || op == \'**\') && (standalone(l) || standalone(r\
 ))
+    }
+    _ => false,
+  }
+}
+
+// Whether `e` is an array, a map, a set or a tuple that is written out, whose
+// parts may be of what those of the value beside it are.
+let listed(e:ast.Expr):Bool {
+  match e.node {
+    .arrayExpr => true,
+    .mapExpr => true,
+    .ctorExpr(name: name, std: std) => {
+      std && (name == \'Set\' || name.startsWith(\'Tuple\'))
     }
     _ => false,
   }
@@ -20032,6 +20073,25 @@ extend Checker {
     }
   }
 
+  // `x as T`, if `g` is an `Any` or a value of a trait and may hold the `T`
+  // that is wanted, or matched.
+  let .asHeld(want:ast.Type, g:ast.Type, x:Bytes):Bytes {
+    let t = stripped(want)
+    let of = shapeIn(g)
+    if !present(of) && !isAnyType(g) || !allKnown(t) { return \'\' }
+    if ast.has([\'fn\', \'unit\'], ast.kind(t)) || present(shapeIn(t)) ||
+      isAnyType(t) || isNamed(t, \'core.Result\') {
+      return \'\'
+    }
+    if let forTrait = of {
+      if !present(.traitArgsOf(forTrait, t)) { return \'\' }
+    } else if isNamed(t, stringName) {
+      // `Text(a)` writes an `Any`.
+      return \'\'
+    }
+    x ++ \' as \' ++ ast.showType(t)
+  }
+
   // What a message says of a `g` where a `Shape` is wanted, a `w`: that it is
   // not of the trait, or of the trait with other types.
   let .unlike(w:ast.Type, g:ast.Type):Bytes {
@@ -20077,6 +20137,16 @@ extend Checker {
     }
     let other = .unlike(w, g)
     if other != \'\' { return other }
+    let by = match e.node {
+      .varExpr(name: name) => {
+        if name[0] >= Byte(97) && name[0] <= Byte(122) { name } else { \'x\' }
+      }
+      _ => \'x\',
+    }
+    let holding = .asHeld(w, g, by)
+    if holding != \'\' {
+      return \'; `\' ++ holding ++ \'` is what it holds, if it is one\'
+    }
     // An array of what is of the trait is not made over by itself.
     if let (.arrayTy(a), .arrayTy(b)) = (w, g) {
       let each = ast.opened(a)
@@ -20777,8 +20847,8 @@ in x\'
   // With `big`, only beside a BigInt, which is so in a comparison too:
   // `x == 0`. Whether one was.
   var .promote(var l:ast.Expr, var r:ast.Expr, big:Bool = false):Bool {
-    let left = numeral(l) && !literal(r)
-    if !left && !(numeral(r) && !literal(l)) { return false }
+    let left = numeral(l) && (!literal(r) || .ofSelf(r))
+    if !left && !(numeral(r) && (!literal(l) || .ofSelf(l))) { return false }
     let t = ast.opened(if left { .infer(var r) } else { .infer(var l) })
     match t {
       .adtTy(full, _, _) => {
@@ -20809,16 +20879,12 @@ in x\'
     named:Bytes = \'\',
   ):Bool {
     // A side is looked at alone only if its type is its own.
-    let lt:ast.Type? = if standalone(l) {
-      .some(ast.opened(.infer(var l)))
-    } else {
-      nil
-    }
+    let lt = .alone(var l, var r)
     var rt:ast.Type? = nil
     var left = false
     if .lifting(lt) {
       if !numeral(r) {
-        if standalone(r) { rt = .some(ast.opened(.infer(var r))) }
+        rt = .alone(var r, var l)
         if !.real(ast.sure(lt), rt) { return false }
       }
       left = true
@@ -20832,7 +20898,7 @@ in x\'
       } else if !numeral(l) {
         return false
       }
-      if standalone(r) { rt = .some(ast.opened(.infer(var r))) }
+      rt = .alone(var r, var l)
       if !.lifting(rt) { return false }
       if present(lt) && !.real(ast.sure(rt), lt) { return false }
     }
@@ -20902,6 +20968,21 @@ in x\'
   // The type of the two operands of a comparison, which is one type.
   // Float literals on the left take theirs from the right.
   var .sides(var l:ast.Expr, var r:ast.Expr, what:Bytes):ast.Type {
+    // So do the parts of `[1] == xs`. And `.n == x` may be a choice of what is
+    // on the right, or else is what `self` has, of a type of its own.
+    let mine = .ofSelf(l) && !literal(r)
+    let plain = listed(r) || isText(r) || match r.node {
+      .strExpr => true,
+      _ => false,
+    }
+    if listed(l) ? standalone(r) || .ofSelf(r) : mine && !plain {
+      let t = .infer(var r)
+      return .beside(var r, t, var l, what)
+    }
+    if mine {
+      let t = .infer(var l)
+      return .beside(var l, t, var r, what)
+    }
     // A literal of one byte may be a Byte, if the other side is one.
     if (literal(l) || oneByte(l)) && !literalBeside(r, l) && !oneByte(r) {
       let t = .infer(var r)
@@ -20912,6 +20993,92 @@ in x\'
     let t = .infer(var l)
     if numeral(r) { .settled(t) }
     .beside(var l, t, var r, what)
+  }
+
+  // Whether `e`, a `literal`, is `.name`, or some arithmetic of those and of
+  // numbers, and `self` has each: it has a type then, if it is no choice.
+  var .ofSelf(e:ast.Expr):Bool {
+    .placeDot(e)
+    match e.node {
+      .fieldExpr(name: name, dot: dot) => dot && .selfHas(name),
+      .callExpr(callee: callee) => match callee.node {
+        .fieldExpr(name: name, dot: dot) => dot && .selfHas(name),
+        _ => false,
+      },
+      .unaryExpr(e: operand) => literal(e) && .ofSelf(operand),
+      .binaryExpr(_, l, r) => literal(e) && if numeral(l) {
+        .ofSelf(r)
+      } else {
+        .ofSelf(l) && (numeral(r) || .ofSelf(r))
+      },
+      _ => false,
+    }
+  }
+
+  // The type of `e`, which is `ofSelf`, if that can be told with no look at
+  // `e` itself: that settles whether it is a choice.
+  var .ofSelfType(e:ast.Expr):ast.Type? {
+    let on = ast.opened((try .lookup(\'self\')).ty)
+    match e.node {
+      .callExpr(callee: callee, args: args, labels: labels) => {
+        if let .fieldExpr(name: name) = callee.node {
+          return .gives(on, name, args.count, labels)
+        }
+        nil
+      }
+      .fieldExpr(name: name) => {
+        if let .adtTy(full, args, _) = on {
+          if let adt = .info.adts[full] {
+            for f in adt.fields {
+              if f.name != name { continue }
+              return .some(ast.subst(f.ty, ast.bind(adt.params, args)))
+            }
+          }
+        }
+        .gives(on, name, 0, [])
+      }
+      _ => nil,
+    }
+  }
+
+  // Whether `e`, written `.name`, is a choice of `t`, or of what a `t` may be
+  // without.
+  let .mayChoose(e:ast.Expr, t:ast.Type?):Bool {
+    if let of = t {
+      .choiceWritten(e, t) || .choiceWritten(e, .some(stripped(of)))
+    } else {
+      false
+    }
+  }
+
+  // The type of `e`, a side beside `other`, if it is its own. One that may be \
+a
+  // choice of the other\'s is not.
+  var .alone(var e:ast.Expr, var other:ast.Expr):ast.Type? {
+    if !standalone(e) {
+      let of:ast.Type? = if standalone(other) {
+        .some(.infer(var other))
+      } else if .ofSelf(other) {
+        .ofSelfType(other)
+      } else {
+        nil
+      }
+      if !.ofSelf(e) || !present(of) || .mayChoose(e, of) { return nil }
+    }
+    .some(ast.opened(.infer(var e)))
+  }
+
+  // The type of `e` beside a value of the type `other`, if it is a `.name` tha\
+t
+  // is what `self` has, and no choice of the other\'s, and either is of a type
+  // that says what `op` is: `.z + r`, `r * .z`.
+  var .ownSide(var e:ast.Expr, other:ast.Type?, op:Bytes):ast.Type? {
+    if !.ofSelf(e) || .mayChoose(e, other) { return nil }
+    let own = { (t:ast.Type) in owned(t) || isBit(t) || vecOwned(op, t) }
+    let t = ast.opened(.infer(var e))
+    if own(t) { return .some(t) }
+    if let of = other { if own(of) { return .some(t) } }
+    nil
   }
 
   // An expression checked with nothing known of what is wanted of it.
@@ -22522,6 +22689,7 @@ e) {
         let args = freshAll(adt.params.count)
         itself = .some(.adtTy(name: head, args: args))
       } else {
+        .ofTrait(q, tyName, name, pos, namePos)
         notTrait(info, .mod, q, tyName, pos)
         ast.fail(pos, unknownType(info, .mod, tyName))
       }
@@ -22551,6 +22719,31 @@ e) {
           .nearStatic(head, name)
         },
     )
+  }
+
+  // And neither is of a trait: `Shape::area` is of a value, or of a type.
+  let .ofTrait(
+    q:Bytes?,
+    tyName:Bytes,
+    name:Bytes,
+    pos:ast.Pos,
+    namePos:ast.Pos,
+  ) {
+    let info = .info
+    if let forTrait = traitMeant(info, .mod, q, tyName, pos) {
+      for t in [forTrait] ++ refined(info, forTrait) {
+        let full = t ++ \'::\' ++ name
+        if !info.fns.has(full) { continue }
+        .ofType(full, tyName, name, namePos)
+        break
+      }
+      ast.fail(
+        namePos,
+        \'`\' ++ tyName ++ \'` is a trait: write `x.\' ++ name ++
+          \'` of a value of it, or `T::\' ++ name ++
+          \'` of a type that has it\',
+      )
+    }
   }
 
   // Fails if `function`, found by `tyName::name`, is of the type\'s values.
@@ -28596,6 +28789,12 @@ e type `T`
       if !literalBeside(r, l) {
         rt = .some(.aimed(var r, present(lt) ? lt : hint))
       }
+      // A `.name` that is what `self` has is of its type.
+      if !present(lt) {
+        lt = .ownSide(var l, rt, op)
+        if let t = lt { leftOwned = owned(t) || isBit(t) || vecOwned(op, t) }
+      }
+      if !present(rt) { rt = .ownSide(var r, lt, op) }
       lt = .leaning(lt, rt)
       if let t = lt, owned(t) { leftOwned = true }
       rt = .leaning(rt, lt)
@@ -30036,9 +30235,15 @@ n \' ++
           )
         }
         if !unify(ty, made) {
+          let holding = .asHeld(made, ast.opened(ty), \'x\')
           ast.fail(
             p.pos,
-            \'`\' ++ shown ++ \'` cannot match \' ++ ast.showType(ty),
+            \'`\' ++ shown ++ \'` cannot match \' ++ ast.showType(ty) ++
+              if holding == \'\' {
+                \'\'
+              } else {
+                \'; `if let y = \' ++ holding ++ \'` asks whether it is one\'
+              },
           )
         }
         let names = adt.fields.map { $0.name }

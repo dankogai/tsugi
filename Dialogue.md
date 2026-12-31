@@ -3356,3 +3356,11 @@ an array of shapes knows whether it has a square of 2 in it, and a map has `1`,
 `true` and `"x"` for keys. Two values are of one type if they have one table, so
 most of the work is to compare two addresses. Where they differ it is still not
 settled, as a `Shape` may have been a `Solid` first, and then an `Any` is asked.
+
+"Check what is left to do for 0.8.0", said Dan, and then "Fix all six". The
+first came of a calculator written with trait values: `.peek == "+"` was refused
+where `self.peek == "+"` was not, as it had been before any of this. A `.name`
+may be a choice of the union on the other side, so the checker asked that side
+first, and then held `self`'s to its type. Now a choice still wins, and what
+`self` has is compared as any value is. The one worth an error was
+`extend [Shape]`, which gave its functions to every array there is.

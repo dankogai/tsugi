@@ -1270,6 +1270,11 @@ say("2: ", all.count, " of ", all.reduce(0.0) { $0 + $1.area() })
   guessed. One element that is a `Shape` says it for them all.
 - An array that is there already isn't made over by itself, as an `[I64]` is no
   `[I64?]`: `circles.map { Shape($0) }`.
+- A function for a `[Shape]` is one for an array of any one type of the trait,
+  `extend Array<T:Shape> { ... }`, since a `Shape` is of it too.
+  `extend [Shape]` is an error.
+- What every `Shape` is of as well is said where the trait is declared, as in
+  `trait Shape: Textable`. `extend Shape: Textable` is an error.
 
 ### With parameters
 

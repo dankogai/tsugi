@@ -1,0 +1,58 @@
+// `.n` beside a value is what `self.n` is: an optional, a complex number, a
+// value of a trait or an array of another width.
+union Hue { .red, .green(I64) }
+trait Shape: Equatable { let .area():I64 }
+struct Sq { .n:I64 }
+extend Sq: Shape { let .area():I64 { .n * .n } }
+
+struct S {
+  .n:I64?,
+  .z:Complex<F64>,
+  .s:Shape,
+  .xs:[I32],
+  .b:BigInt,
+  .re:F64 = 2.0,
+}
+extend S {
+  get .m:I64? { .n }
+  let .w(r:F64):Complex<F64> { Complex(r, r) }
+  let .optional(k:I64):[Bool] {
+    [.n == k, k == .n, .n != k, .m == k, .n == 1, 1 == .n, .n == nil]
+  }
+  let .complex(r:F64):[Bool] {
+    [.z == r, r == .z, .z != r, -.z == r, .z == 1.0, .z == .re, .w(r) == r]
+  }
+  let .worked(r:F64):[Complex<F64>] {
+    [.z + r, r + .z, .z - r, r * .z, .z / r, .z ** r, .z + .re, .re * .z]
+  }
+  let .called(r:F64):[Complex<F64>] { [.w(r) + r, r - .w(r), .w(r) * .z] }
+  let .held(q:Sq):[Bool] { [.s == q, q == .s, .s != q] }
+  let .listed():[Bool] { [.xs == [1], [1] == .xs, .xs != [1, 2]] }
+  let .big():[BigInt] { [.b + 1, 2 * .b, .b ** 2] }
+  let .bigger():[Bool] { [.b == 3, 3 == .b, .b < 4] }
+  let .within(ks:[I64]):[I64] { ks.filter { .n == $0 } }
+}
+
+let s = S(1, Complex(1.0, 0.0), Sq(3), [1], 3n)
+say(s.optional(1))
+say(s.optional(2))
+say(s.complex(1.0))
+say(s.worked(2.0))
+say(s.called(2.0))
+say(s.held(Sq(3)), s.held(Sq(4)))
+say(s.listed())
+say(s.big(), s.bigger())
+say(s.within([1, 2]))
+
+// A choice of the union beside it comes first, as `.red` is not `self.red`.
+struct T { .red:Hue, .green:I64 }
+extend T {
+  let .f(h:Hue, o:Hue?):[Bool] {
+    [.red == h, h == .red, .green(1) == h, .red == o, o == .red]
+  }
+  let .g(n:I64):Bool { .green == n }
+  let .h():Bool { .red == .red }
+}
+say(T(.green(1), 5).f(.red, .some(.red)))
+say(T(.green(1), 5).f(.green(1), nil), T(.green(1), 5).g(5))
+say(T(.green(1), 5).h())

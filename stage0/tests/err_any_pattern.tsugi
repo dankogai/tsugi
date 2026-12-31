@@ -1,0 +1,2 @@
+struct Sq { .n:I64 }
+match Any(Sq(1)) { Sq(n) => say(n), _ => say(0) }

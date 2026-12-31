@@ -1,0 +1,1 @@
+err_extend_array_of_trait.tsugi:3:9: error: `Shape` is a trait, and an extension is of its type whatever the arguments are: write a name of your own and the trait after it, as `T:Shape`

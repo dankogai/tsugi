@@ -1511,6 +1511,21 @@ extend Parser {
   // does, `Pair<Bytes, I64>.name`, or as a comparison does, `a < b`.
   // `key` is set for the key of `[K:V]`, whose colon is the map's.
   let .typeEnd(from:I64, key:Bool):I64 {
+    var j = .oneEnd(from, key)
+    while j >= 0 && .opAt(j, '&') && .joinsAt(j + 1) {
+      j = .oneEnd(j + 1, key)
+    }
+    j
+  }
+
+  // Whether a type begins at token `j` after an `&`: a trait, or several in
+  // parentheses.
+  let .joinsAt(j:I64):Bool {
+    .toks[j].kind == .upper || .toks[j].text == '(' ||
+      .toks[j].kind == .lower && .toks[j + 1].text == '.'
+  }
+
+  let .oneEnd(from:I64, key:Bool):I64 {
     var j = from
     if .opAt(j, '[') {
       j = .typeEnd(j + 1, true)
@@ -1552,6 +1567,17 @@ extend Parser {
     j
   }
 
+  // Whether `Shape & Named` is here, in `[Shape & Named]()`: nothing else that
+  // is of two bare names of types joins them, and is all that is in brackets.
+  let .atJoined():Bool {
+    if .tok().kind != .upper && !.atQualified() { return false }
+    let one = .oneEnd(.i, false)
+    if one < 0 || !.opAt(one, '&') { return false }
+    let end = .typeEnd(.i, false)
+    end > one && .toks[end].kind == .op &&
+      lexer.has([']', ':', ')', ','], .toks[end].text)
+  }
+
   // Whether token `j` is the `{` of `{ field: ...`.
   let .recordAt(j:I64):Bool {
     .opAt(j, '{') && .toks[j + 1].kind == .lower && .opAt(j + 2, ':')
@@ -1563,7 +1589,7 @@ extend Parser {
   let .atTypeArgs():Bool {
     if !.isOp('<') { return false }
     if .opAt(.i + 1, '>') { return false }
-    let end = .typeEnd(.i - 1, false)
+    let end = .oneEnd(.i - 1, false)
     if end < 0 || .toks[end].kind != .op { return false }
     // `Name<A> { field: ...` is a record, as `Name { field: ...` is, and any
     // other `{` begins a closure that is given to it.
@@ -1581,6 +1607,18 @@ extend Parser {
   // `cast` is set for the type of `a as T`, where a `?` with space on both
   // sides is not the type's: `a as I64 ?? 0`.
   var .typeIn(key:Bool, cast:Bool = false):ast.TypeExpr {
+    let pos = .tok().pos
+    let first = .oneType(key, cast)
+    if cast || !.isOp('&') { return first }
+    // `A & B`, what is of all of these traits.
+    var all = joining(first)
+    while .accept('&') { all = all ++ joining(.oneType(key, cast)) }
+    let t:ast.TypeExpr = .namedType(pos: pos, name: '&', args: all)
+    .program.joins.push(ast.Join { mod: .mod, t: t })
+    t
+  }
+
+  var .oneType(key:Bool, cast:Bool):ast.TypeExpr {
     var t = .typeAtom(key)
     while (.isOp('?') || .isOp('??') || .isOp('^')) &&
       !(cast && .tok().fix == .infix) {
@@ -4785,6 +4823,7 @@ extend Parser {
         namePos: member.pos,
       ))
     }
+    if .atJoined() { return expression(pos, .writtenType(t: .typeExpr())) }
     if t.kind == .upper || .atQualified() { return .named(pos) }
     if t.kind == .lower && t.text[0].u8 == 36 {
       .i += 1
@@ -5888,5 +5927,24 @@ let withBound(body:ast.Expr, bound:ast.Stmt):ast.Expr {
       expression(body.pos, .blockExpr(stmts: [bound] ++ stmts, tail: tail))
     }
     _ => body,
+  }
+}
+
+// The traits that `t`, which `&` joins to others, is: it, or those of a
+// `(A & B)`.
+let joining(t:ast.TypeExpr):[ast.TypeExpr] {
+  match t {
+    .namedType(pos, name, _, args, std, _) => {
+      if name == '&' { return args }
+      if !std && name != 'Array' && name != 'Unit' { return [t] }
+      ast.failAs(pos, if name == 'Option' {
+        '`&` joins traits: an optional of them is `(A & B)?`'
+      } else {
+        '`&` joins traits, as in `A & B`'
+      })
+    }
+    .fnType(pos: pos) => {
+      ast.failAs(pos, '`&` joins traits, as in `A & B`')
+    }
   }
 }

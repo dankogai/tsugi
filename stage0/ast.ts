@@ -27,6 +27,8 @@ export type Module = {
 // The full name of what a file of `mod` writes as the bare `name`: what it
 // uses of another module by that name, or else its own.
 export function bare(mod: Module, name: string): string {
+  // What is of several traits is no module's: its name is a full one.
+  if (name.includes("&")) return name;
   const at = mod.names === undefined ? -1 : mod.names.indexOf(name);
   return at < 0 ? qualify(mod.name, name) : mod.fulls![at];
 }
@@ -371,6 +373,30 @@ export function heldBy(name: string): string | undefined {
   return name.endsWith(HELD) ? name.slice(0, -HELD.length) : undefined;
 }
 
+// What is of each of several traits is of a hidden one that refines them, whose
+// name is theirs in order: `Named&Shape`, or `Boxed'1&Shape` where one takes a
+// type argument. Those traits, or none if `name` is that of another.
+export function joinedOf(name: string): string[] {
+  return name.includes("&")
+    ? name.split("&").map((of) => of.split("'")[0])
+    : [];
+}
+
+// The type or the trait of the full name `name`, given `args`, as a message
+// shows it: `Pair<Int64, Bool>`, `Boxed<Int64> & Shape`.
+export function showNamed(name: string, args: Type[]): string {
+  const all = name.split("&");
+  let from = 0;
+  return all.map((one) => {
+    const [of, count] = one.split("'");
+    const n = all.length === 1 ? args.length : Number(count ?? 0);
+    const own = args.slice(from, from += n).map(showType);
+    // The standard ones are known by their bare names.
+    return (of.startsWith("core.") ? of.slice(5) : of) +
+      (own.length === 0 ? "" : "<" + own.join(", ") + ">");
+  }).join(" & ");
+}
+
 // The name of a function or a type as the program has it, without what is
 // hidden in it: `Shape` of `Shape%of`, and `Shape::area` of
 // `Shape%held::area`.
@@ -378,7 +404,7 @@ export function plainly(name: string): string {
   const at = name.indexOf("%");
   if (at <= 0) return name;
   const of = name.indexOf("::", at);
-  return name.slice(0, at) + (of < 0 ? "" : name.slice(of));
+  return showNamed(name.slice(0, at), []) + (of < 0 ? "" : name.slice(of));
 }
 
 // Replaces type parameters by their bindings in `env`.
@@ -476,17 +502,13 @@ export function showType(t: Type): string {
     case "unit":
       return "()";
     case "adt": {
-      // The standard types are known by their bare names.
-      const named = heldBy(t.name) ?? t.name;
-      const name = named.startsWith("core.") ? named.slice(5) : named;
       // Options, maps and sets are shown the short way, as arrays are.
-      if (t.name === "core.Option") {
-        const inner = showType(t.args[0]);
-        return (prune(t.args[0]).k === "fn" ? "(" + inner + ")" : inner) + "?";
-      }
-      if (t.name === "core.Link") {
-        const inner = showType(t.args[0]);
-        return (prune(t.args[0]).k === "fn" ? "(" + inner + ")" : inner) + "^";
+      if (t.name === "core.Option" || t.name === "core.Link") {
+        const of = prune(t.args[0]);
+        const inner = showType(of);
+        const apart = of.k === "fn" || of.k === "adt" && of.name.includes("&");
+        return (apart ? "(" + inner + ")" : inner) +
+          (t.name === "core.Link" ? "^" : "?");
       }
       if (t.name === "core.Dict") {
         return "[" + showType(t.args[0]) + ":" + showType(t.args[1]) + "]";
@@ -495,8 +517,7 @@ export function showType(t: Type): string {
       if (isTupleName(t.name)) {
         return "(" + t.args.map(showType).join(", ") + ")";
       }
-      if (t.args.length === 0) return name;
-      return name + "<" + t.args.map(showType).join(", ") + ">";
+      return showNamed(heldBy(t.name) ?? t.name, t.args);
     }
     case "fn":
       return "(" +
@@ -1102,7 +1123,13 @@ export type Program = {
   traits: TraitDecl[];
   impls: ImplDecl[];
   imports: Import[];
+  // Every `Shape & Named` that is written where a type is.
+  joins: Join[];
 };
+
+// Traits joined where a type is asked for: `t` is named `&`, and has the
+// traits for its arguments.
+export type Join = { mod: Module; t: TypeExpr & { k: "name" } };
 
 // The functions that a library gives out by their `short` names: those its
 // main file exports, but for those of a type; and once it is checked, one

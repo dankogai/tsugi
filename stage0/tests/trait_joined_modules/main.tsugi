@@ -1,0 +1,16 @@
+use one from './one.tsugi'
+use two from './two.tsugi'
+use { Named } from './one.tsugi'
+struct Sq { .n:I64 }
+extend Sq: one.Shape & Named & two.Shape {
+  let .area():I64 { .n * .n }
+  let .size():I64 { .n }
+  get .name:Bytes { 'sq' }
+}
+let b:one.Both = Sq(3)
+say(one.show(b), one.see(), two.mix(Sq(2)), b.typeName)
+let c:Named & one.Shape = b
+say(one.show(c))
+let d:two.Shape & one.Shape = Sq(5)
+say(two.mix(d), d.typeName)
+say(one.Both(Sq(1)).name)

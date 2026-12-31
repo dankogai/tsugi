@@ -1,0 +1,1 @@
+err_trait_value_clash_parameters.tsugi:5:7: error: `C` cannot be a type: `A` and `B` both ask for `x`, each of another type

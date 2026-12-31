@@ -1,0 +1,3 @@
+use one from './one.tsugi'
+export trait Shape { let .size():I64 }
+export let mix(s:Shape & one.Shape):I64 { s.size() * 100 + s.area() }

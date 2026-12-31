@@ -1,0 +1,1 @@
+err_trait_joined_bound.tsugi:5:9: error: `C` is no trait, but another name for the type `A & B`

@@ -1,0 +1,4 @@
+// The `?` is of the last one only.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+let f(s:A & B?) { }

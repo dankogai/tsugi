@@ -1,0 +1,8 @@
+// Of `Textable` too.
+trait A { get .x:I64 }
+let f(x:A & Textable & Sequence<I64>):Text { x.toText() }
+struct L { .x:I64, .v:[I64] }
+extend L: A & Sequence<I64> { let .iterator():Iterator<I64> { .v.iterator() } }
+say(f(L(1, [2, 3])))
+let z:Textable & A = L(1, [2])
+say(z.toText(), [z])

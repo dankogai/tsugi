@@ -374,6 +374,7 @@ let absorb(var into:ast.Program, from:ast.Program) {
   for f in from.fns { into.fns.push(f) }
   for t in from.traits { into.traits.push(t) }
   for i in from.impls { into.impls.push(i) }
+  for j in from.joins { into.joins.push(j) }
   for g in from.globals { into.globals.push(g) }
   // What a file uses by bare names is for the checker to look at.
   for i in from.imports {

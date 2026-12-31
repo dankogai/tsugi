@@ -110,6 +110,7 @@ extend Loader {
     for f in parsed.fns { .program.fns.push(f) }
     for t in parsed.traits { .program.traits.push(t) }
     for i in parsed.impls { .program.impls.push(i) }
+    for j in parsed.joins { .program.joins.push(j) }
     for imp in parsed.imports {
       if imp.id == 'core' {
         ast.fail(imp.pos, '`core` is the compiler\'s own module')

@@ -1,0 +1,19 @@
+// A generic type and a generic function.
+trait Pop<T> { var .take():T?; get .size:I64 }
+trait Put<T> { var .put(x:T) }
+struct Stack<T> { .xs:[T] }
+extend Stack<T>: Pop<T> & Put<T> {
+  var .take():T? { if .xs.isEmpty { nil } else { .some(.xs.pop()) } }
+  get .size:I64 { .xs.count }
+  var .put(x:T) { .xs.push(x) }
+}
+let move<T>(var from:Pop<T> & Put<T>, var to:Put<T> & Pop<T>) {
+  if let x = from.take() { to.put(x) }
+}
+var a:Pop<Bytes> & Put<Bytes> = Stack(['x', 'y'])
+var b:Put<Bytes> & Pop<Bytes> = Stack([])
+move(var a, var b)
+move(var a, var b)
+b.put('z')
+say(a.size, b.size, a, b)
+let mixed:(Pop<I64> & Put<Bytes>)? = nil

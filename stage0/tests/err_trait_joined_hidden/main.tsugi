@@ -1,0 +1,2 @@
+use one from './one.tsugi'
+let f(x:one.Named & one.Hidden) { }

@@ -175,6 +175,7 @@ export function load(path: string, read: Read, options: Options = {}): Program {
     traits: [],
     impls: [],
     imports: [],
+    joins: [],
   };
   const loaded: string[] = [];
   let library = false;
@@ -256,6 +257,7 @@ export function load(path: string, read: Read, options: Options = {}): Program {
     program.fns.push(...parsed.fns);
     program.traits.push(...parsed.traits);
     program.impls.push(...parsed.impls);
+    program.joins.push(...parsed.joins);
     for (const imp of parsed.imports) {
       if (imp.id === "core") {
         fail(imp.pos, "`core` is the compiler's own module");

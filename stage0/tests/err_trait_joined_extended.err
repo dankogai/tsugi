@@ -1,0 +1,1 @@
+err_trait_joined_extended.tsugi:5:8: error: `C` is another name for the type `A & B`: only a trait itself is extended

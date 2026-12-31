@@ -1,0 +1,1 @@
+err_trait_joined_returned.tsugi:5:5: error: `g` must return A & B, found T; it does not implement `B`

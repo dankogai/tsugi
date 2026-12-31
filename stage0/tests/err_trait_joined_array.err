@@ -1,0 +1,1 @@
+err_trait_joined_array.tsugi:7:18: error: `qs` is declared [A & B] but initialized with [P]; `.map { (x:P):A & B in x }` makes one of it

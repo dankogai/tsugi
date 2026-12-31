@@ -1,0 +1,9 @@
+export trait Shape { let .area():I64 }
+trait Hidden { get .h:I64 }
+export trait Named { get .name:Bytes }
+export typealias Both = Shape & Named
+export let show(s:Named & Shape):Bytes { s.name ++ s.area().toText().bytes }
+struct In { .h:I64 }
+extend In: Hidden & Named { get .name:Bytes { 'in' } }
+let secret(s:Named & Hidden):I64 { s.h }
+export let see():I64 { secret(In(42)) }

@@ -1,0 +1,4 @@
+// What is held is of a type.
+trait A { get .x:I64 }
+let a:Any = Any(1)
+let f = a as A & Textable

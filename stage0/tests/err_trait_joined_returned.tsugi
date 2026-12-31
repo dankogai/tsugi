@@ -1,0 +1,5 @@
+// Not every `A` is a `B`.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+let f<T:A & B>(x:T):A & B { x }
+let g<T:A>(x:T):A & B { x }

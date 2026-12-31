@@ -733,6 +733,21 @@ export function parse(
   // there. It looks without reading: an expression may begin as a type
   // does, `Pair<Bytes, I64>.name`, or as a comparison does, `a < b`.
   function typeEnd(j: number, key = false): number {
+    j = oneEnd(j, key);
+    while (
+      j >= 0 && toks[j].k === "op" && toks[j].text === "&" && joinsAt(j + 1)
+    ) j = oneEnd(j + 1, key);
+    return j;
+  }
+
+  // Whether a type begins at token `j` after an `&`: a trait, or several in
+  // parentheses.
+  function joinsAt(j: number): boolean {
+    return toks[j].k === "upper" || toks[j].text === "(" ||
+      toks[j].k === "lower" && toks[j + 1].text === ".";
+  }
+
+  function oneEnd(j: number, key: boolean): number {
     const isOp = (j: number, text: string) =>
       toks[j].k === "op" && toks[j].text === text;
     // After a list of types from the bracket at `j` to its `close`.
@@ -787,6 +802,18 @@ export function parse(
     return j;
   }
 
+  // Whether `Shape & Named` is here, in `[Shape & Named]()`: nothing else that
+  // is of two bare names of types joins them, and is all that is in brackets.
+  function atJoined(): boolean {
+    const isOp = (j: number, all: string[]) =>
+      toks[j].k === "op" && all.includes(toks[j].text);
+    if (toks[i].k !== "upper" && !atQualified()) return false;
+    const one = oneEnd(i, false);
+    if (one < 0 || !isOp(one, ["&"])) return false;
+    const end = typeEnd(i);
+    return end > one && isOp(end, ["]", ":", ")", ","]);
+  }
+
   // Whether token `j` is the `{` of `{ field: ...`.
   function recordAt(j: number): boolean {
     return toks[j].k === "op" && toks[j].text === "{" &&
@@ -800,7 +827,7 @@ export function parse(
   function atTypeArgs(): boolean {
     if (!at("op", "<")) return false;
     if (toks[i + 1].k === "op" && toks[i + 1].text === ">") return false;
-    const end = typeEnd(i - 1);
+    const end = oneEnd(i - 1, false);
     if (end < 0 || toks[end].k !== "op") return false;
     // `Name<A> { field: ...` is a record, as `Name { field: ...` is, and any
     // other `{` begins a closure that is given to it.
@@ -816,6 +843,30 @@ export function parse(
   // `cast` is set for the type of `a as T`, where a `?` with space on both
   // sides is not the type's: `a as I64 ?? 0`.
   function typeExpr(key = false, cast = false): TypeExpr {
+    const { pos } = toks[i];
+    const first = oneType(key, cast);
+    if (cast || !at("op", "&")) return first;
+    // `A & B`, what is of all of these traits.
+    const args = [first];
+    while (accept("&")) args.push(oneType(key, cast));
+    const all = args.flatMap((t) => {
+      if (t.k === "name" && t.name === "&") return t.args;
+      if (t.k === "name" && !t.std && !["Array", "Unit"].includes(t.name)) {
+        return [t];
+      }
+      return fail(
+        t.pos,
+        t.k === "name" && t.name === "Option"
+          ? "`&` joins traits: an optional of them is `(A & B)?`"
+          : "`&` joins traits, as in `A & B`",
+      );
+    });
+    const t = { k: "name" as const, pos, name: "&", args: all };
+    program.joins.push({ mod, t });
+    return t;
+  }
+
+  function oneType(key: boolean, cast: boolean): TypeExpr {
     let t = typeAtom(key);
     while (
       (at("op", "?") || at("op", "??") || at("op", "^")) &&
@@ -4145,6 +4196,7 @@ export function parse(
         namePos: member.pos,
       };
     }
+    if (atJoined()) return { k: "type", pos, t: typeExpr() };
     if (t.k === "upper" || atQualified()) {
       const q = qualifier();
       const name = toks[i++].text;
@@ -4774,6 +4826,7 @@ export function parse(
     traits: [],
     impls: [],
     imports: [],
+    joins: [],
   };
   let statements = 0;
   // Where `export` is, before the declaration being read.

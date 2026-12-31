@@ -1,0 +1,1 @@
+err_trait_joined_equatable.tsugi:3:9: error: `A & Equatable` cannot be a type: its `equals` takes another `Self`, which may be of another type

@@ -1,0 +1,3 @@
+// A type is no trait.
+trait A { get .x:I64 }
+let f(s:A & I64) { }

@@ -1,0 +1,1 @@
+err_trait_value_alias_extended.tsugi:3:8: error: `Ints` is another name for the type `Sequence<Int64>`: only a trait itself is extended

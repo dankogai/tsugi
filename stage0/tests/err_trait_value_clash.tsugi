@@ -1,0 +1,7 @@
+// A trait that refines two that cannot both be had.
+trait A { get .x:I64 }
+trait B { get .x:Bytes }
+trait C: A & B { }
+let c:C? = nil
+if let d = c { let b:B = d; say(b.x) }
+say(c)

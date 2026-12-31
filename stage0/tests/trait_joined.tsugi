@@ -1,0 +1,26 @@
+// `Shape & Named`, as a type: what is of both traits.
+trait Shape { let .area():I64 }
+trait Named { get .name:Text }
+struct Sq { .n:I64 }
+extend Sq: Shape & Named { let .area():I64 { .n * .n } get .name:Text { Text('sq') } }
+struct Dot { .a:I64 }
+extend Dot: Named & Shape { let .area():I64 { 0 } get .name:Text { Text('dot') } }
+let all:[Shape & Named] = [Sq(2), Dot(1), Sq(3)]
+for s in all { say(s.name, ' ', s.area(), ' ', s) }
+say(all)
+let f(s:Shape & Named):Named & Shape { s }
+let g(s:Named & Shape):Text { s.name }
+say(g(f(Sq(4))), ' ', f(Dot(5)).area())
+let o:(Shape & Named)? = all[1]
+say(o)
+let n:Named = all[0]
+say(n.name)
+let h<T:Shape & Named>(x:T):I64 { x.area() + x.name.count }
+say(h(all[2]), ' ', h(Sq(1)))
+if let q = all[0] as Sq { say(q.n) }
+say(all[0].typeName)
+typealias Figure = Shape & Named
+let k = Figure(Sq(7))
+say(k.area(), ' ', k.name, ' ', Figure.name)
+let u:[Figure] = all
+say(u.count)

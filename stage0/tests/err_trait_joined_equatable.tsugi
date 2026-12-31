@@ -1,0 +1,3 @@
+// Of a trait that cannot be a type.
+trait A { get .x:I64 }
+let f(s:A & Equatable) { }

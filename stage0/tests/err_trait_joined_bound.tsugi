@@ -1,0 +1,5 @@
+// Another name for the type is no bound.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+typealias C = A & B
+let f<T:C>(x:T):I64 { x.x }

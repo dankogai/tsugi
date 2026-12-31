@@ -1,0 +1,1 @@
+err_trait_joined_conforms.tsugi:6:11: error: `C` is no trait, but another name for the type `A & B`

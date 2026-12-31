@@ -1,0 +1,4 @@
+// Of another type.
+trait Box<T> { get .it:T }
+trait B { get .y:I64 }
+let f(x:Box<I64> & B) { let y:Box<Bytes> & B = x }

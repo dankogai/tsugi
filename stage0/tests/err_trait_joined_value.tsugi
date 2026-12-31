@@ -1,0 +1,4 @@
+// A type is not a value.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+let f = (A & B)

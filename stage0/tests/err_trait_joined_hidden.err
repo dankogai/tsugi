@@ -1,0 +1,1 @@
+err_trait_joined_hidden/main.tsugi:2:21: error: `one.Hidden` is not exported by its module

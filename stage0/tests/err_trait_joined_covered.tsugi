@@ -1,0 +1,2 @@
+// A collection is a sequence.
+let f(s:Sequence<I64> & Collection<I64>) { }

@@ -1,0 +1,4 @@
+// Neither has it.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+let f(x:A & B):I64 { x.z }

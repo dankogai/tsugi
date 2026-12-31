@@ -1,0 +1,22 @@
+// Traits with parameters, joined: each has its own.
+trait Boxed<T> { get .it:T }
+trait Shape { let .area():I64 }
+struct Sq { .n:I64 }
+extend Sq: Shape & Boxed<I64> { let .area():I64 { .n } get .it:I64 { .n + 1 } }
+struct Tx { .t:Text }
+extend Tx: Shape & Boxed<Text> { let .area():I64 { 9 } get .it:Text { .t } }
+let a:Shape & Boxed<I64> = Sq(1)
+let b:Boxed<Text> & Shape = Tx(Text('x'))
+say(a.it, ' ', b.it, ' ', a.area() + b.area())
+let f<E>(s:Shape & Boxed<E>):E { s.it }
+say(f(Sq(3)), ' ', f(Tx(Text('y'))), ' ', f(a))
+struct Pair<X, Y> { .x:X, .y:Y }
+extend Pair<X, Y>: Shape & Boxed<X> { let .area():I64 { 2 } get .it:X { .x } }
+say(f(Pair(5, true)))
+typealias Of<E> = Boxed<E> & Shape
+let c:Of<I64> = Sq(8)
+let d:[Of<I64>] = [Sq(1), Pair(6, 7), c]
+say(d.map { $0.it })
+say(Of(Sq(9)).it, ' ', Of<I64>(Sq(9)).it)
+let e:Sequence<I64> & Textable = [1, 2]
+say(e.reduce(0, +), ' ', e)

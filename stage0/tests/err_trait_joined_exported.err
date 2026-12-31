@@ -1,0 +1,1 @@
+err_trait_joined_exported.tsugi:3:12: error: `f` is exported, but `A` in its type is not

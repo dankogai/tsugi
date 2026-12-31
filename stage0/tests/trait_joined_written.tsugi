@@ -1,0 +1,11 @@
+// `&` joins types where one is written, and numbers elsewhere.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+let f(x:A &B, z:A& B):I64 { x.x&z.y }
+struct P { .x:I64, .y:I64 }
+extend P: A & B { }
+say(f(P(6, 1), P(2, 3)))
+let g = { (p:A & B):I64 in p.x }
+say(g(P(1, 2)))
+let h(cb:(A & B, I64):A & B):I64 { cb(P(1, 1), 2).x }
+say(h({ p, n in P(n, p.y) }))

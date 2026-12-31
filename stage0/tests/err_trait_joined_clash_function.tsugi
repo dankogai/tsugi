@@ -1,0 +1,4 @@
+// A property is not a function.
+trait A { get .x:I64 }
+trait B { let .x():I64 }
+let f(s:A & B) { }

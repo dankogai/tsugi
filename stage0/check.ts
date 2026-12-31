@@ -39,6 +39,7 @@ import {
   isMaker,
   isSelfNamed,
   isTupleName,
+  joinedOf,
   type Module,
   opened,
   type Param,
@@ -51,6 +52,7 @@ import {
   sameVars,
   selfNamed,
   setsName,
+  showNamed,
   showType,
   sidesOf,
   type Stmt,
@@ -888,6 +890,11 @@ function shownName(full: string): string {
   // A trait's default is named `Trait%::name`.
   full = heldBy(full.replace("%::", "::").replace(HELD + "::", "::")) ??
     full.replace("%::", "::").replace(HELD + "::", "::");
+  if (full.includes("&")) {
+    const cut = full.indexOf("::");
+    const of = cut < 0 ? full : full.slice(0, cut);
+    return showNamed(of, []) + full.slice(of.length);
+  }
   return full.startsWith("core.") ? "STD::" + full.slice(5) : full;
 }
 
@@ -1530,6 +1537,98 @@ function traitMeant(
   return info.traitNames.has(full) ? full : undefined;
 }
 
+// What `t`, `Shape & Named`, says: the traits in the order of their names, each
+// with what it is given, and the name of what is of them all. A trait that
+// another of them refines asks for no more, and is left out.
+function joined(
+  info: Info,
+  mod: Module,
+  t: TypeExpr & { k: "name" },
+): { name: string; traits: string[]; args: TypeExpr[] } {
+  const all = t.args.map((of) => {
+    const at = of as TypeExpr & { k: "name" };
+    const trait = traitMeant(info, mod, at);
+    if (trait === undefined) {
+      const near = at.mod === undefined ? nearTrait(info, mod, at.name) : "";
+      fail(at.pos, "unknown trait `" + at.name + "`" + near);
+    }
+    takesTypes(info, trait, at);
+    return { trait, at };
+  });
+  const kept = all.filter(({ trait, at }, i) => {
+    const by = all.find((o, j) =>
+      o.trait === trait ? j < i : above(info, o.trait).includes(trait)
+    );
+    if (by !== undefined && at.args.length > 0) {
+      fail(
+        at.pos,
+        "`" + at.name + "` is " +
+          (by.trait === trait
+            ? "joined twice"
+            : "refined by `" + by.at.name + "`: leave it out"),
+      );
+    }
+    return by === undefined;
+  }).sort((a, b) => a.trait < b.trait ? -1 : 1);
+  return {
+    name: kept.length === 1
+      ? kept[0].trait
+      : kept.map(({ trait, at }) =>
+        trait + (at.args.length === 0 ? "" : "'" + at.args.length)
+      ).join("&"),
+    traits: kept.map(({ trait }) => trait),
+    args: kept.flatMap(({ at }) => at.args),
+  };
+}
+
+// The traits that `trait` refines, as they are written: `refined` before what
+// each refines is known.
+function above(info: Info, trait: string, out: string[] = []): string[] {
+  const { mod, supers } = info.traitNames.get(trait)!;
+  for (const s of supers) {
+    const of = traitMeant(info, mod, s);
+    if (of === undefined || out.includes(of)) continue;
+    out.push(of);
+    above(info, of, out);
+  }
+  return out;
+}
+
+// Declares the hidden trait of every `Shape & Named` of the program, which
+// refines those and asks for nothing more.
+function declareJoins(program: Program, info: Info) {
+  for (const { mod, t } of program.joins) {
+    const { name, traits, args } = joined(info, mod, t);
+    if (info.traitNames.has(name)) continue;
+    const params = args.map((_, i) => "%" + (i + 1));
+    info.traitNames.set(name, {
+      name,
+      short: name,
+      mod,
+      pos: t.pos,
+      tparams: params.map((name) => ({ name, pos: t.pos, bounds: [] })),
+      supers: [],
+      methods: [],
+    });
+    let from = 0;
+    info.traits.set(name, {
+      name,
+      short: name,
+      methods: [],
+      params,
+      defaults: new Map(),
+      supers: traits,
+      superArgs: traits.map((of) => {
+        const n = info.traitNames.get(of)!.tparams.length;
+        return params.slice(from, from += n).map((name): Type => ({
+          k: "param",
+          name,
+        }));
+      }),
+    });
+  }
+}
+
 // Fails if `name`, written where a type is asked for, is a trait or another
 // name of one: "`Textable` is a trait, not a type".
 function notTrait(
@@ -1593,6 +1692,8 @@ function unexported(info: Info, t: Type): string | undefined {
   }
   if (t.k !== "adt") return undefined;
   if (info.local.has(t.name)) return t.name;
+  const of = joinedOf(heldBy(t.name) ?? "").find((of) => info.local.has(of));
+  if (of !== undefined) return of;
   return t.args.map((a) => unexported(info, a)).find((n) => n !== undefined);
 }
 
@@ -2092,7 +2193,8 @@ function nearlyRenamed(m: string, has: (now: string) => boolean): string {
 // The same of a trait: one of this file's, or one of core's.
 function nearTrait(info: Info, mod: Module, name: string): string {
   const all: string[] = [];
-  for (const full of [...info.traits.keys(), ...info.traitAliases.keys()]) {
+  for (const full of [...info.traitNames.keys(), ...info.traitAliases.keys()]) {
+    if (full.includes("&")) continue;
     const short = full.slice(full.lastIndexOf(".") + 1);
     if (full === bare(mod, short) || full === "core." + short) all.push(short);
   }
@@ -2229,6 +2331,16 @@ function traitName(info: Info, mod: Module, ref: TraitRef): string {
   );
   const full = info.traitAliases.get(named) ?? named;
   if (!info.traits.has(full)) {
+    const alias = info.aliases.get(
+      standard(info, mod, ref.mod, ref.name, ref.pos, (n) => isType(info, n)),
+    );
+    if (alias !== undefined) {
+      fail(
+        ref.pos,
+        "`" + ref.name + "` is no trait, but another name for the type `" +
+          showType(aliasType(info, alias)) + "`",
+      );
+    }
     const near = ref.mod === undefined ? nearTrait(info, mod, ref.name) : "";
     fail(ref.pos, "unknown trait `" + ref.name + "`" + near);
   }
@@ -2522,9 +2634,7 @@ function inherited(
 
 // `Trait<A, B>` as it is shown in an error.
 function showTrait(short: string, args: Type[]): string {
-  return args.length === 0
-    ? short
-    : short + "<" + args.map(showType).join(", ") + ">";
+  return showNamed(short, args);
 }
 
 // Whether `full` is the name of a type or of another name for one.
@@ -2621,6 +2731,17 @@ function heldNamed(
   t: TypeExpr & { k: "name" },
   trait: string,
 ): Type {
+  takesTypes(info, trait, t);
+  const args = t.args.map((a) => resolveType(info, mod, tparams, a));
+  return heldType(info, trait, args, t.pos);
+}
+
+// Fails unless `t`, which names `trait`, gives it as many types as it takes.
+function takesTypes(
+  info: Info,
+  trait: string,
+  t: TypeExpr & { k: "name" },
+) {
   const { length } = info.traitNames.get(trait)!.tparams;
   if (t.args.length !== length) {
     fail(
@@ -2629,8 +2750,6 @@ function heldNamed(
         length + " type argument(s), found " + t.args.length,
     );
   }
-  const args = t.args.map((a) => resolveType(info, mod, tparams, a));
-  return heldType(info, trait, args, t.pos);
 }
 
 // Makes the type `head`, of the parameters `tparams`, of `trait`.
@@ -2684,12 +2803,46 @@ function wants(info: Info, trait: string): Map<string, FnSig> {
   return out;
 }
 
+// What `trait` and those that it refines ask for by one name and each in a way
+// of its own, which no one function can be, if there is such: the two traits
+// and the name.
+function clash(
+  info: Info,
+  trait: string,
+): [string, string, string] | undefined {
+  const args = info.traits.get(trait)!.params
+    .map((name): Type => ({ k: "param", name }));
+  const found = new Map<string, [string, string]>();
+  for (const t of [trait, ...refined(info, trait)]) {
+    const of = info.traits.get(t)!;
+    const env = bind(of.params, refinedArgs(info, trait, args, t));
+    for (const m of of.methods) {
+      const f = info.fns.get(t + "::" + m)!;
+      const is = [
+        showType(subst(
+          { k: "fn", params: f.params, ret: f.ret, vars: f.vars },
+          env,
+        )),
+        f.self === true,
+        f.prop === true,
+        f.changes === true,
+        f.variadic === true,
+      ].join(" ");
+      const was = found.get(m);
+      if (was === undefined) found.set(m, [t, is]);
+      else if (was[1] !== is) return [was[0], t, m];
+    }
+  }
+  return undefined;
+}
+
 const HELD_ANY: Type = { k: "adt", name: "core.AnyHeld", args: [] };
 
 // Settles what the type of the values of `trait` holds and has, or fails if
 // what the trait asks for cannot be asked of a value of an unknown type.
 function holding(info: Info, trait: string, pos: Pos) {
-  const { short, params: own } = info.traits.get(trait)!;
+  const { short: called, params: own } = info.traits.get(trait)!;
+  const short = showNamed(called, []);
   const args: Type[] = own.map((name) => ({ k: "param", name }));
   const self: Type = { k: "adt", name: trait + HELD, args };
   const table = info.adts.get(trait + "%table")!;
@@ -2719,6 +2872,19 @@ function holding(info: Info, trait: string, pos: Pos) {
           (isMaker(m) ? m.slice(m.indexOf("(")) : m) + "` " + no,
       );
     }
+  }
+  const two = clash(info, trait);
+  if (two !== undefined) {
+    const [a, b, m] = two;
+    fail(
+      pos,
+      "`" + short + "` cannot be a type: `" + info.traits.get(a)!.short +
+        "` and `" + info.traits.get(b)!.short + "` both ask for `" + m +
+        "`, each of another type",
+    );
+  }
+  for (const [m, f] of wants(info, trait)) {
+    const set = m.startsWith("[") && m.endsWith("=");
     const of = f.method!.trait;
     const given = refinedArgs(info, trait, args, of);
     const env = bind(["Self", ...info.traits.get(of)!.params], [
@@ -2756,7 +2922,8 @@ function holding(info: Info, trait: string, pos: Pos) {
   );
   const supers = refined(info, trait);
   const param: Type = { k: "param", name: "%T" };
-  const all = [trait, ...supers];
+  // Nothing is said to be of a hidden trait: it is of those that are joined.
+  const all = joinedOf(trait).length > 0 ? supers : [trait, ...supers];
   const bounds = [all, ...none];
   const boundArgs = [
     all.map((s) => refinedArgs(info, trait, args, s)),
@@ -3054,6 +3221,11 @@ function resolveType(
       ret: t.ret === undefined ? UNIT : resolveType(info, mod, tparams, t.ret),
       vars: t.vars,
     };
+  }
+  if (t.name === "&") {
+    const { name, args } = joined(info, mod, t);
+    const given = args.map((a) => resolveType(info, mod, tparams, a));
+    return heldType(info, name, given, t.pos);
   }
   let arity = 0;
   let ty: Type;
@@ -3451,6 +3623,7 @@ export function check(program: Program): Info {
       }
     }
   }
+  declareJoins(program, info);
   for (const d of program.aliases) {
     if (info.traitAliases.has(d.name)) {
       if (traits.has(d.name)) {
@@ -4088,6 +4261,14 @@ export function check(program: Program): Info {
     const head = typeHead(target);
     if (head === undefined || target.k === "param") {
       fail(d.target.pos, "this type cannot be extended");
+    }
+    if (heldBy(head) !== undefined) {
+      const { name } = d.target as TypeExpr & { k: "name" };
+      fail(
+        d.target.pos,
+        "`" + name + "` is another name for the type `" + showType(target) +
+          "`: only a trait itself is extended",
+      );
     }
     const shown = head.startsWith("core.") ? head.slice(5) : head;
     // The type's arguments are the extension's type parameters, in order.
@@ -5124,6 +5305,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // What `trait`'s parameters are for the type `t`, if it is one of the
   // trait: from this function's bounds, or from the type's extension.
   function traitArgsOf(trait: string, t: Type): Type[] | undefined {
+    const all = joinedOf(trait).map((of) => traitArgsOf(of, t));
+    if (all.length > 0) {
+      return all.every((a) => a !== undefined) ? all.flat() : undefined;
+    }
     if (t.k === "param") {
       const i = sig.tparams.indexOf(t.name);
       const j = i >= 0 ? sig.bounds[i].indexOf(trait) : -1;
@@ -7529,16 +7714,27 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // The trait that `e` makes a value of, if it names one and no type.
-  function shapeOf(e: Expr & { k: "ctor" }): string | undefined {
+  function shapeOf(e: Expr & { k: "ctor" }): Type | undefined {
     if (e.std || e.of !== undefined || !/^[A-Z]/.test(e.name)) {
       return undefined;
     }
     const known = e.mod === undefined &&
       (sig.tparams.includes(e.name) || BUILTIN_TYPES.includes(e.name) ||
         e.name === "Self");
-    return known || isType(info, typeMade(e))
-      ? undefined
-      : traitMeant(info, mod, e);
+    if (known) return undefined;
+    const full = typeMade(e);
+    const alias = info.aliases.get(full);
+    if (alias !== undefined) {
+      const t = aliasType(info, alias);
+      return holds(t)
+        ? subst(t, bind(alias.params, alias.params.map(() => fresh())))
+        : undefined;
+    }
+    if (isType(info, full)) return undefined;
+    const trait = traitMeant(info, mod, e);
+    if (trait === undefined) return undefined;
+    const { params } = info.traits.get(trait)!;
+    return heldType(info, trait, params.map(() => fresh()), e.pos);
   }
 
   // What `Self` is here, where a value of it is made.
@@ -8501,8 +8697,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (trait === undefined || holds(stripped(g)) === trait) return "";
     const have = traitArgsOf(trait, stripped(g));
     const { short } = info.traits.get(trait)!;
+    // Of several, the first that it is not of.
+    const no = joinedOf(trait)
+      .find((of) => traitArgsOf(of, stripped(g)) === undefined);
     return have === undefined
-      ? "; it does not implement `" + short + "`"
+      ? "; it does not implement `" +
+        (no === undefined ? short : info.traits.get(no)!.short) + "`"
       : have.length === 0
       ? ""
       : "; it is a `" + showTrait(short, have) + "`";
@@ -8543,7 +8743,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const { short } = info.traits.get(of!)!;
         const { args } = each as Type & { k: "adt" };
         return showTrait(short, have) === showTrait(short, args)
-          ? "; `.map { " + short + "($0) }` makes one of it"
+          ? "; `.map { " +
+            (joinedOf(of!).length === 0
+              ? short + "($0)"
+              : "(x:" + showType(g.elem) + "):" + showType(each) + " in x") +
+            " }` makes one of it"
           : "; each is a `" + showTrait(short, have) + "`";
       }
     }
@@ -8734,7 +8938,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const inner = { ...e } as Expr;
     typed.push(inner);
     const { pos } = inner;
-    duties.push({ trait, args: base.args, ty: t, pos });
+    const all = joinedOf(trait);
+    let from = 0;
+    for (const of of all.length === 0 ? [trait] : all) {
+      const n = info.traits.get(of)!.params.length;
+      const args = base.args.slice(from, from += n);
+      duties.push({ trait: of, args, ty: t, pos });
+    }
     for (const key of Object.keys(e)) {
       delete (e as Record<string, unknown>)[key];
     }
@@ -9684,7 +9894,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     ) return;
     const two = rivals(info, traits, m);
     if (two === undefined) return;
-    const ends = i >= 0 ? ", and neither asks for it" : ONE_OF_ITS_OWN;
+    const which = two.map((of) => "`" + info.traits.get(of)!.short + "(x)`");
+    const ends = i >= 0
+      ? ", and neither asks for it"
+      : holds(t)
+      ? ": " + which.join(" or ") + " says whose is meant"
+      : ONE_OF_ITS_OWN;
     fail(pos, rivalry(info, showType(t), m, two, ends));
   }
 
@@ -11904,12 +12119,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // A constructor of the type makes one: `Complex(arg: t, abs: r)`.
         const maker = makerOf(e);
         if (maker !== undefined) return makes(e, maker, hint, drop);
-        const trait = shapeOf(e);
-        if (trait !== undefined) {
+        const shape = shapeOf(e);
+        if (shape !== undefined) {
           // `Shape(x)`: `x`, of whatever type of the trait, as a `Shape`.
-          const { params } = info.traits.get(trait)!;
-          const t = given ??
-            heldType(info, trait, params.map(() => fresh()), e.pos);
+          const t = given ?? shape;
           if (e.args.length !== 1 || e.labels !== undefined || e.bare) {
             fail(
               e.pos,

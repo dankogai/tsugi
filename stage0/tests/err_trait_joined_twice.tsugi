@@ -1,0 +1,2 @@
+// A sequence of two types.
+let f(s:Sequence<I64> & Sequence<Bytes>) { }

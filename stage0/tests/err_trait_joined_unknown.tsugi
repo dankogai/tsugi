@@ -1,0 +1,3 @@
+// A trait that there is not.
+trait A { get .x:I64 }
+let f(s:A & Bee) { }

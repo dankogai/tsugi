@@ -1,0 +1,12 @@
+sq 4 Sq(n: 2)
+dot 0 Dot(a: 1)
+sq 9 Sq(n: 3)
+[Sq(n: 2), Dot(a: 1), Sq(n: 3)]
+sq 0
+some(Dot(a: 1))
+sq
+11 3
+2
+Sq
+49 sq Named & Shape
+3

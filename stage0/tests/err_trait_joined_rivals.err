@@ -1,0 +1,1 @@
+err_trait_joined_rivals.tsugi:6:24: error: `A & B` has a function `twice` from `A` and one from `B`: `A(x)` or `B(x)` says whose is meant

@@ -1,0 +1,1 @@
+err_trait_joined_covered.tsugi:2:9: error: `Sequence` is refined by `Collection`: leave it out

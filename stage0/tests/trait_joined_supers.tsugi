@@ -1,0 +1,13 @@
+// What is of a trait that refines them is of `A & B`, and the other way
+// round it is not.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+trait C: A & B { }
+trait D: C { get .z:I64 }
+struct P { .x:I64, .y:I64, .z:I64 }
+extend P: A & B & C & D { }
+let d:D & A = P(1, 2, 3)
+let e:D = d
+let f:C & B = d
+let g:A & B = f
+say(g, d.typeName, [d, e].count, f.y)

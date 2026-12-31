@@ -1,0 +1,9 @@
+// What both give is called on one of the two.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+extend A { let .twice():I64 { .x * 2 } }
+extend B { let .thrice():I64 { .y * 2 }; let .twice():I64 { .y } }
+let f(x:A & B):I64 { x.thrice() + A(x).twice() + B(x).twice() }
+struct P { .x:I64, .y:I64 }
+extend P: A & B { }
+say(f(P(2, 3)))

@@ -1,0 +1,4 @@
+// And here of the first.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+let f(s:A? & B) { }

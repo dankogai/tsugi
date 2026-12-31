@@ -32,9 +32,10 @@ The compiler finds each and says what to write.
   `Shape(x)` makes one elsewhere. `shapes[0].grow(2.0)` changes that one,
   `shapes[0] as Circle` is a `Circle?`, and a generic function
   `f<S:Shape>(s:S)` takes a `Shape` too. A trait with parameters is one of what
-  they are given: `let all:[Sequence<I64>] = [[1, 2], 1 ... 4]`. A trait that
-  asks for something of a type, for another `Self` or for a function with type
-  parameters of its own can't be one, nor yet two joined with `&`. See
+  they are given: `let all:[Sequence<I64>] = [[1, 2], 1 ... 4]`. Traits joined
+  with `&` are one of what is of them all: `let x:Shape & Named = Square(3.0)`.
+  A trait that asks for something of a type, for another `Self` or for a
+  function with type parameters of its own can't be one. See
   [trait.md](documents/trait.md#a-trait-as-a-type).
 - `s.replacedWith(re, f)` and `s.replacedAllWith(re, f)` of a `Text`, and
   `replaceWith` and `replaceAllWith`, which change a `var`. Where `replaced`,
@@ -52,6 +53,8 @@ The compiler finds each and says what to write.
   The program ran on to its own end.
 - `Any(x)` in a generic function, given an `Any`, made an `Any` that held
   another, whose `as` found nothing. It is the one given, as it is elsewhere.
+- `typealias Ints = Sequence<I64>` names a type, and a bound `S:Ints` said
+  "unknown trait"; it now says what `Ints` is.
 - `I64<Bytes>(1)` and `Any<I64>(1)` took no notice of what is between `<` and
   `>`. They have no type parameters, and it is an error.
 - What is after `??` is called so where its type is wrong, and not a `match`

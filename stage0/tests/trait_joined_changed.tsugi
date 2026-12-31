@@ -1,0 +1,38 @@
+// Changed where it is held, and wherever a type is written.
+trait A { var .up(); get .x:I64 }
+trait B { get .y:I64; set .y=v:I64 }
+struct P { .n:I64 }
+extend P: A & B {
+  var .up() { .n += 1 }
+  get .x:I64 { .n }
+  get .y:I64 { .n * 2 }
+  set .y=v:I64 { .n = v / 2 }
+}
+var p:A & B = P(1)
+let was = p
+p.up()
+say(p.x, ' ', p.y, ' ', was.x)
+p.y = 40
+say(p.x, ' ', was)
+var ps:[A & B] = [p, was]
+ps[1].up()
+ps[0].y += 2
+say(ps, ' ', p)
+let up(var s:A & B) { s.up() }
+up(var ps[0])
+say(ps)
+let f:(A & B):I64 = { $0.x + $0.y }
+say(f(P(3)))
+let g = { (a:A & B, b:I64):A & B in if b > 0 { a } else { P(0) } }
+say(g(p, 1), g(p, 0))
+let m:[Bytes:A & B] = ['a': P(1)]
+say(m)
+union U { .a(A & B), .b }
+let w:U = .a(P(2))
+if let .a(z) = w { say(z.x) }
+let t:(A & B, I64) = (P(4), 5)
+say(t.0.x)
+let l:[A & B]? = [P(6)]
+say(l)
+struct S { .s:A & B = P(3), .q:(A & B)? = nil }
+say(S().s.x, S())

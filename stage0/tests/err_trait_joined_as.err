@@ -1,0 +1,1 @@
+err_trait_joined_as.tsugi:4:14: error: `as` asks for the type of what is held, and `A` is a trait

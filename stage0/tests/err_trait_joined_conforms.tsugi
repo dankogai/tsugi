@@ -1,0 +1,6 @@
+// Nor does a type have it.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+typealias C = A & B
+struct P { .x:I64 }
+extend P: C { }

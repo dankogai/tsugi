@@ -1,0 +1,4 @@
+// One function cannot be what each asks for.
+trait A { get .x:I64 }
+trait B { get .x:Bytes }
+let f(s:A & B) { }

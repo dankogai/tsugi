@@ -464,7 +464,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   that have the trait, each with its own functions; `shapes[0].grow(2.0)`
   changes one, and `shapes[0] as Circle` is a `Circle?`. One with parameters
   is one of what they are given: `[Sequence<I64>]` holds an array beside a
-  range
+  range. `Shape & Named` is the type of what is of both
 - `a + b` on a struct is `a.plus(b)`, and so on for `- * / %` and unary
   `-` and `+`; a number beside one is made one by `Type::fromReal(n)`.
   `==` takes such a number only where it is written out: `z == 1.0`,

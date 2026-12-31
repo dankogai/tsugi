@@ -1,0 +1,9 @@
+// Nor is it extended.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+typealias C = A & B
+extend C { let .foo():I64 { .x + .y } }
+struct P { .x:I64, .y:I64 }
+extend P: A & B { }
+let c:C = P(1, 2)
+say(c.foo())

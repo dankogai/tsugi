@@ -1,0 +1,19 @@
+// What the traits give, and where a value becomes one.
+trait A { get .x:I64 }
+extend A { let .inc():I64 { .x + 1 } }
+trait B { get .y:I64 }
+extend B { let .dec():I64 { .y - 1 } }
+struct P { .x:I64, .y:I64 }
+extend P: A & B { }
+let s:A & B = P(5, 6)
+say(s.inc(), s.dec())
+let t = if s.x > 1 { s } else { P(0, 0) }
+say(t)
+let u:A & B = match s.x { 5 => P(1, 1), _ => s }
+say(u, u.x == s.x)
+let mk(n:I64):(A & B)? { if n > 0 { P(n, n) } else { nil } }
+say(mk(1), mk(0), mk(3)?.x)
+let xs:[A & B] = [P(1, 2), s, u]
+say(xs.map { $0.inc() + $0.dec() }, xs.filter { $0.x > 1 })
+let ys:Sequence<A & B> = xs
+say(ys.map { $0.y })

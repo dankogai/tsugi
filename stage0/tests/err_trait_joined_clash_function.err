@@ -1,0 +1,1 @@
+err_trait_joined_clash_function.tsugi:4:9: error: `A & B` cannot be a type: `A` and `B` both ask for `x`, each of another type

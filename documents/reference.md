@@ -1248,6 +1248,14 @@ that implements it with those.
   is made one: an argument, a result, an initial value, what is assigned, an
   element, a field, and each side of an `if`, a `match` or a `??`. Nothing
   within a value is made over: an `[I64]` is no `[Trait]`.
+- `A & B`, and so on, is the type of a value of any type that implements each of
+  the traits. Their order says nothing, and one that another of them refines is
+  left out: of those with arguments that is an error, as is one written twice.
+  `?` and `^` after it need parentheses, `(A & B)?`; after `as`, `&` is the
+  operator. It is an error if two of them ask for one name and each for another
+  type, as they are declared: `x:T` of an `A<T>` and of a `B<T>` are two,
+  whatever each is given. What the extensions of two of them give by one name
+  is called on an `A(x)`.
 - `Trait(x)` makes one of an `x` of a type that implements it. Of a `Trait` it
   is that. The trait's arguments are what the type of `x` makes them, or are
   written, `Trait<I64>(x)`.
@@ -1258,7 +1266,9 @@ that implements it with those.
 - Beside a `Trait`, in an array or a map that is written out, an `if` or a
   `match`, a value of the trait is one.
 - It implements the trait, those that it refines, and `Textable`. It has what
-  extensions of those give, and none of its own.
+  extensions of those give, and none of its own. A `typealias` of `A & B`, or of
+  a trait with arguments, names the type: it makes one, `Name(x)`, and is
+  neither a bound nor extended.
 - `s as T` and `s.typeName` are as those of an [`Any`](#any), and so is what it
   is written as, unless the trait asks for `toText`. `Any(s)` holds what `s`
   holds. `as Trait` is an error.
@@ -1266,7 +1276,7 @@ that implements it with those.
 - A copy is a value of its own: a function declared `var`, a `set` or a
   subscript's `set` changes what the one holds.
 - `Trait.name` is the name of the trait, with its arguments: `Shape`,
-  `Sequence<Int64>`.
+  `Sequence<Int64>`. That of `B & A` is `A & B`, by the names in full.
 
 ### Bounds
 

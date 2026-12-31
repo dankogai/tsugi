@@ -1310,6 +1310,60 @@ say("1: ", s, " ", s.top)
 - An array that is written out is of what the sequence is to be of:
   `let xs:Sequence<U8> = [1, 2]` holds an `[U8]`.
 
+### More than one
+
+`Shape & Named` is the type of what is of both, and has what both ask for and
+give.
+
+```typescript
+trait Shape { let .area():I64 }
+trait Named { get .name:Text }
+
+struct Square { .side:I64 }
+extend Square: Shape & Named {
+  let .area():I64 { .side * .side }
+  get .name:Text { "square" }
+}
+struct Dot { }
+extend Dot: Shape & Named {
+  let .area():I64 { 0 }
+  get .name:Text { "dot" }
+}
+
+let shown(x:Shape & Named):Text { `${x.name} of ${x.area()}` }
+
+let all:[Shape & Named] = [Square(3), Dot()]
+say("0: ", all.map { shown($0) })
+let last:(Named & Shape)? = all.last
+say("1: ", last?.name)
+let named:Named = all[0]
+say("2: ", named.name)
+
+typealias Figure = Shape & Named
+say("3: ", Figure(Square(2)).area(), " ", Figure.name)
+```
+
+```text
+0: ["square of 9", "dot of 0"]
+1: some("dot")
+2: square
+3: 4 Named & Shape
+```
+
+- The order says nothing: `Named & Shape` is the same type, and a message has
+  the names in an order of its own.
+- It is a `Shape` and a `Named`, where one is wanted. A `Shape` is no
+  `Shape & Named`, whatever it holds.
+- An optional one is `(Shape & Named)?`, in parentheses.
+- One of the traits that refines another says it all: with `trait Solid: Shape`,
+  `Shape & Solid` is `Solid`.
+- `Figure` above is a name for the type. For a bound, or to extend it, declare a
+  trait, `trait Figure: Shape & Named { }`, which each type then says that it
+  has.
+- Where both extensions give a function of one name, `Shape(x).f()` or
+  `Named(x).f()` says whose is meant. Where both ask for one, each of another
+  type, no type can have both, and it is an error.
+
 ### Which traits can be one
 
 One whose functions can be called with no more known than that there is a value.
@@ -1327,8 +1381,6 @@ Such a trait bounds type parameters as ever. Of the standard ones `Textable`,
 `Comparable`, `Hashable` and the number traits can't. So two `Shape`s aren't
 compared by `==`, nor is one a key of a map: compare what they give, or what
 `as` finds.
-
-Two traits joined, `Shape & Named`, are no type yet, and still only a bound.
 
 ### When to use something else
 
@@ -1780,8 +1832,8 @@ library is `Textable`. What each type is of them is this table:
 
 - A trait's parameters cannot have bounds where it is declared; an
   [extension of it](#extensions-with-bounds) can.
-- Two traits joined with `&` are not a type; one [can be](#a-trait-as-a-type),
-  if what it asks for can be asked of a value.
+- Not every trait [can be a type](#a-trait-as-a-type): what it asks for must be
+  such as can be asked of a value.
 - A type has one function of each name, so it implements two traits
   that ask for the same one only if they ask for it the same way.
 - A trait is implemented for a type at most once in a program.

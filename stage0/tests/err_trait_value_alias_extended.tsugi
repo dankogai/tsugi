@@ -1,0 +1,5 @@
+// Another name for a trait of some type is one for a type.
+typealias Ints = Sequence<I64>
+extend Ints { let .foo():I64 { .reduce(0, +) } }
+let x:Ints = [1, 2]
+say(x.foo())

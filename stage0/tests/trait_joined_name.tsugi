@@ -1,0 +1,4 @@
+// The names of such types.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+say([A & B].name, ' ', [(A & B)?].name, ' ', (I64, A & B).name, ' ', [Bytes:A & B].name, [A & B:].name)

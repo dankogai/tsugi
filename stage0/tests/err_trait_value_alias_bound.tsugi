@@ -1,0 +1,3 @@
+// And no bound.
+typealias Ints = Sequence<I64>
+let f<S:Ints>(s:S) { }

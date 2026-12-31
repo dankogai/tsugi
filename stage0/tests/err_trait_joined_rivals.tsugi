@@ -1,0 +1,6 @@
+// Both give it, and nothing says which is meant.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+extend A { let .twice():I64 { .x * 2 } }
+extend B { let .twice():I64 { .y * 2 } }
+let f(x:A & B):I64 { x.twice() }

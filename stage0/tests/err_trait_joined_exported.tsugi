@@ -1,0 +1,3 @@
+trait A { get .x:I64 }
+export trait B { get .y:I64 }
+export let f(x:A & B) { }

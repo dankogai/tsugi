@@ -3344,3 +3344,9 @@ the trait has. An array written out had to be told what it is wanted for, or
 `[1, 2]` would never be a `Sequence<U8>`; and `Sequence<U8>([1, 2])` took no
 notice of its `U8`, nor had `I64<Bytes>(1)` ever minded its `Bytes`. Both do
 now.
+
+"Start on step 3", said Dan: `Shape & Named`. A hidden trait that refines both
+does it, so what was built for one trait serves for several. Trying first what a
+trait that refines two does today showed one more thing: where each asks for an
+`x` of another type, using it as a type compiled to a module that no engine
+would load. Now it is an error that names the two.

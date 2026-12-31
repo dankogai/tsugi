@@ -1,0 +1,1 @@
+err_trait_joined_field.tsugi:4:24: error: `A & B` has no field `z`

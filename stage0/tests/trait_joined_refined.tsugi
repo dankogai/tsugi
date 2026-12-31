@@ -1,0 +1,11 @@
+// What another of them refines says no more, and is left out.
+trait A { get .x:I64 }
+trait B: A { get .y:I64 }
+struct P { .x:I64, .y:I64 }
+extend P: A & B { }
+let p:A & B = P(1, 2)
+let q:B = p
+let r:B & B = q
+say(p.x, ' ', q.y, ' ', r)
+let s:(A & B) & A = r
+say(s.x)

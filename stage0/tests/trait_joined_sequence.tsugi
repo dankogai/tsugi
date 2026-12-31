@@ -1,0 +1,15 @@
+// A sequence that is something else too.
+trait Named { get .name:Bytes }
+struct Bag { .xs:[I64] }
+extend Bag: Sequence<I64> & Named {
+  let .iterator():Iterator<I64> { .xs.iterator() }
+  get .name:Bytes { 'bag' }
+}
+let s:Sequence<I64> & Named = Bag([3, 1, 2])
+for x in s { say(x) }
+say(s.map { $0 * 2 }, s.sorted(), s.name, [...s])
+let first<E>(s:Sequence<E> & Named):E? { s.find { _ in true } }
+say(first(s), first(Bag([])))
+let any = Any(s)
+if let b = any as Bag { say(b.xs) }
+say(any.typeName)

@@ -145,6 +145,8 @@ export extend Module {
 // The full name of what a file of `mod` writes as the bare `name`: what it
 // uses of another module by that name, or else its own.
 export let bare(mod:Module, name:Bytes):Bytes {
+  // What is of several traits is no module's: its name is a full one.
+  if name.includes('&') { return name }
   let at = indexOf(mod.names, name)
   if at < 0 { qualify(mod.name, name) } else { mod.fulls[at] }
 }
@@ -396,6 +398,40 @@ export let heldBy(name:Bytes):Bytes? {
   .some(name.sliced(0, name.count - heldMark.count))
 }
 
+// What is of each of several traits is of a hidden one that refines them, whose
+// name is theirs in order: `Named&Shape`, or `Boxed'1&Shape` where one takes a
+// type argument. Those traits, or none if `name` is that of another.
+export let joinedOf(name:Bytes):[Bytes] {
+  if !name.includes('&') { return [] }
+  name.splitted(separator: '&').map { $0.splitted(separator: '\'')[0] }
+}
+
+// The type or the trait of the full name `name`, given `args`, as a message
+// shows it: `Pair<Int64, Bool>`, `Boxed<Int64> & Shape`.
+export let showNamed(name:Bytes, args:[Type]):Bytes {
+  if !name.includes('&') {
+    let bare = bareName(name)
+    if args.isEmpty { return bare }
+    return bare ++ '<' ++ showTypes(args) ++ '>'
+  }
+  var shown:[Bytes] = []
+  var from = 0
+  for one in name.splitted(separator: '&') {
+    let parts = one.splitted(separator: '\'')
+    let bare = bareName(parts[0])
+    let n = if parts.count > 1 && !args.isEmpty {
+      I64::parse(parts[1]) ?? 0
+    } else {
+      0
+    }
+    shown.push(if n == 0 { bare } else {
+      bare ++ '<' ++ showTypes(args.sliced(from, from + n)) ++ '>'
+    })
+    from += n
+  }
+  shown.joined(separator: ' & ')
+}
+
 // The name of a function or a type as the program has it, without what is
 // hidden in it: `Shape` of `Shape%of`, and `Shape::area` of
 // `Shape%held::area`.
@@ -404,7 +440,7 @@ export let plainly(name:Bytes):Bytes {
   if at == 0 { return name }
   let rest = name.sliced(at, name.count)
   let of = rest.indexOf('::') ?? rest.count
-  name.sliced(0, at) ++ rest.sliced(of, rest.count)
+  showNamed(name.sliced(0, at), []) ++ rest.sliced(of, rest.count)
 }
 
 // Resolved types, made by the checker.
@@ -753,22 +789,22 @@ export let showType(t:Type):Bytes {
     }
     .adtTy(name, args, _) => {
       // Options, maps and sets are shown the short way, as arrays are.
-      if name == 'core.Option' {
+      if name == 'core.Option' || name == 'core.Link' {
         let inner = showType(args[0])
-        return if isFn(args[0]) { '(' ++ inner ++ ')?' } else { inner ++ '?' }
-      }
-      if name == 'core.Link' {
-        let inner = showType(args[0])
-        return if isFn(args[0]) { '(' ++ inner ++ ')^' } else { inner ++ '^' }
+        let apart = match prune(args[0]) {
+          .fnTy => true,
+          .adtTy(of, _, _) => of.includes('&'),
+          _ => false,
+        }
+        return (if apart { '(' ++ inner ++ ')' } else { inner }) ++
+          (if name == 'core.Link' { '^' } else { '?' })
       }
       if name == 'core.Dict' {
         return '[' ++ showType(args[0]) ++ ':' ++ showType(args[1]) ++ ']'
       }
       if name == 'core.Set' { return '[' ++ showType(args[0]) ++ ':]' }
       if isTupleName(name) { return '(' ++ showTypes(args) ++ ')' }
-      // The standard types are known by their bare names.
-      let bare = bareName(heldBy(name) ?? name)
-      if args.count == 0 { bare } else { bare ++ '<' ++ showTypes(args) ++ '>' }
+      showNamed(heldBy(name) ?? name, args)
     }
     .fnTy(params, ret, vars) => {
       var shown:[Bytes] = []
@@ -1745,6 +1781,15 @@ export struct Program {
   .traits:[TraitDecl] = [],
   .impls:[ImplDecl] = [],
   .imports:[Import] = [],
+  // Every `Shape & Named` that is written where a type is.
+  .joins:[Join] = [],
+}
+
+// Traits joined where a type is asked for, in `mod`: `t` is named `&`, and has
+// the traits for its arguments.
+export struct Join {
+  .mod:Module,
+  .t:TypeExpr,
 }
 
 export extend Program {

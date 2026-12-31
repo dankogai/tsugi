@@ -1,0 +1,12 @@
+// What a function is given says what each trait is of.
+trait Pop<T> { get .top:T? }
+trait Put<T> { var .put(x:T) }
+struct Conv { .n:I64 }
+extend Conv: Pop<I64> & Put<Bytes> { get .top:I64? { .n }; var .put(x:Bytes) { .n += x.count } }
+var c:Pop<I64> & Put<Bytes> = Conv(1)
+c.put('abc')
+say(c.top)
+let f<A1, B1>(var c:Put<B1> & Pop<A1>, b:B1):A1? { c.put(b); c.top }
+say(f(var c, 'zz'))
+let g:(Pop<I64> & Put<Bytes>):I64? = { $0.top }
+say(g(c), g(Conv(3)))

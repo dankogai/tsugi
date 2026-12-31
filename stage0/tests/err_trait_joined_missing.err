@@ -1,0 +1,1 @@
+err_trait_joined_missing.tsugi:6:15: error: `p` is declared A & B but initialized with P; it does not implement `B`

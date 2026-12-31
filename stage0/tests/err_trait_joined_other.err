@@ -1,0 +1,1 @@
+err_trait_joined_other.tsugi:4:48: error: `y` is declared B & Box<Bytes> but initialized with B & Box<Int64>

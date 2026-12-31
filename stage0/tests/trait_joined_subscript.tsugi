@@ -1,0 +1,19 @@
+// Subscripts, and names of parameters.
+trait Grid { get ([i:I64]):I64; set ([i:I64])=v:I64 }
+trait Named { get .name:Bytes; let .greet(to:Bytes, n:I64):Bytes; let .all(xs:I64...):I64 }
+struct G { .xs:[I64] }
+extend G: Grid & Named {
+  get ([i:I64]):I64 { .xs[i] }
+  set ([i:I64])=v:I64 { .xs[i] = v }
+  get .name:Bytes { 'g' }
+  let .greet(to:Bytes, n:I64):Bytes { to ++ n.toText().bytes }
+  let .all(xs:I64...):I64 { xs.reduce(0, +) }
+}
+var g:Named & Grid = G([1, 2, 3])
+let h = g
+g[1] = 9
+g[0] += 4
+say(g[1], h[1], g, h, g.greet(to: 'hi', n: 3), g.all(1, 2, 3))
+var gs = [g, h]
+gs[1][2] = 77
+say(gs, h)

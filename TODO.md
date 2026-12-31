@@ -77,7 +77,7 @@ golden tests there. What is left before stage0 can go:
 ## Trait values
 
 A trait as a type, so that one array holds a `Circle` beside a `Square`. Steps 1
-and 2 are done, on 2027-01-01, and are described in
+to 3 are done, on 2027-01-01, and are described in
 [trait.md](documents/trait.md#a-trait-as-a-type):
 
 ```
@@ -140,8 +140,7 @@ Each in both compilers and in `eval`, with its tests and documents.
 
 1. **The type.** Done.
 2. **With parameters**: `Sequence<I64>`, `Collection<Text>`. Done.
-3. **More than one**: `Shape & Named`. A value of a trait that refines `Shape`
-   is given where a `Shape` is wanted already, and `as` finds the `Circle`.
+3. **More than one**: `Shape & Named`. Done.
 4. **Equal and as keys**: `==` of two `Shape`s where `Shape: Equatable`, and
    `[Hashable:Text]`. Values of two types are never equal, `1` and `I32(1)`
    either. An `Any` could get the same.

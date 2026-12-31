@@ -1,0 +1,1 @@
+err_trait_value_alias_bound.tsugi:3:9: error: `Ints` is no trait, but another name for the type `Sequence<Int64>`

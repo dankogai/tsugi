@@ -1,0 +1,1 @@
+err_trait_joined_optional_first.tsugi:4:10: error: `&` joins traits: an optional of them is `(A & B)?`

@@ -1,0 +1,22 @@
+// A World has them, from one piece to the next, and after one that fails.
+let utf8(b:Bytes):Text { Text::fromUTF8(b) ?? Text('') }
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).toText().bytes))
+}
+
+var w = World()
+show(var w, 'trait A { get .x:I64 }; trait B { var .up() }')
+show(var w, 'struct P { .x:I64 }')
+show(var w, 'let bad:A & B = P(1)')
+show(var w, 'extend P: A & B { var .up() { .x += 1 } }')
+show(var w, 'let a:A & B = P(1); a')
+show(var w, 'var bs:[B & A] = [a, P(5)]; bs[0].up(); (a, bs)')
+show(var w, 'let f(s:A & B):I64 { s.x }; bs.map { f($0) }')
+show(var w, 'typealias C = B & A; C(P(7)).x')
+show(var w, 'let n:A & Textable = P(3); n')
+show(var w, 'n.nothing')
+show(var w, 'let m:A & Textable = n; m.x')
+show(var w, 'let s:Sequence<I64> & Textable = [1, 2]; s.toText()')
+show(var w, 'bs[1] as P')
+show(var w, 'trait O { get .x:Bytes }; let o:(A & O)? = nil')
+show(var w, 'let o:(A & O)? = nil')

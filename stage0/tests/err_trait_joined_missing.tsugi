@@ -1,0 +1,6 @@
+// It has one of them.
+trait A { get .x:I64 }
+trait B { get .y:I64 }
+struct P { .n:I64 }
+extend P: A { get .x:I64 { .n } }
+let p:A & B = P(1)

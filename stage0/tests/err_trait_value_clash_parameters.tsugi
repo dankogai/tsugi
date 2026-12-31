@@ -1,0 +1,7 @@
+// With what each is given, too.
+trait A<T> { get .x:T }
+trait B<U> { get .x:U }
+trait C<T, U>: A<T> & B<U> { }
+let c:C<I64, Bytes>? = nil
+if let d = c { let b:B<Bytes> = d; say(b.x) }
+say(c)

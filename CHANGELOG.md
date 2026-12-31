@@ -5,9 +5,9 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
-## Unreleased
+## 0.8.0, 2027-01-01
 
-This release changes the language: four things that compiled do not any more.
+This release changes the language: five things that compiled do not any more.
 The compiler finds each and says what to write.
 
 ### Changed

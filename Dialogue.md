@@ -3364,3 +3364,6 @@ may be a choice of the union on the other side, so the checker asked that side
 first, and then held `self`'s to its type. Now a choice still wins, and what
 `self` has is compared as any value is. The one worth an error was
 `extend [Shape]`, which gave its functions to every array there is.
+
+"Release 0.8.0", said Dan, on the first day of the year. An array holds shapes of
+any kind now, and a failure is not dropped without a word.

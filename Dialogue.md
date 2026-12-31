@@ -3287,3 +3287,6 @@ took wasmtime half as long again as it had a week before. "Run the comparison",
 said Dan, and it was neither wasmtime nor the weather but `xs[-1]`, which had
 made every index one that might count from the end. "Build the fix." The planets
 are where they were, and get there in 186 milliseconds again.
+
+"Release 0.7.14", said Dan. A loop reaches the greatest integer, a trait answers
+for those that do not, and what fails says so.

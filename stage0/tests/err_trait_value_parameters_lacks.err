@@ -1,0 +1,1 @@
+err_trait_value_parameters_lacks.tsugi:1:18: error: argument 1 of `Sequence` must be Sequence<_>, found Int64; it does not implement `Sequence`

@@ -1,0 +1,5 @@
+some([1, 2])[Int64]Sequence<Int64>Collection<Bytes>
+1a
+2b
+3abc
+3some(120)xyz

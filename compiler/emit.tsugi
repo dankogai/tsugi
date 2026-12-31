@@ -1157,7 +1157,8 @@ extend Emitter {
         if depth(t) > maxTypeDepth {
           ast.fail(
             pos,
-            '`' ++ name ++ '` is instantiated at ever-growing types',
+            '`' ++ ast.plainly(name) ++
+              '` is instantiated at ever-growing types',
           )
         }
       }
@@ -1453,7 +1454,8 @@ extend Emitter {
         let adt = ast.sure(.info.adts[adtName(t)])
         ast.fail(
           adt.pos,
-          '`' ++ adtName(t) ++ '` contains itself at ever-growing types',
+          '`' ++ ast.plainly(adtName(t)) ++
+            '` contains itself at ever-growing types',
         )
       }
       .typeSeen[name] = true
@@ -1679,7 +1681,7 @@ extend Emitter {
       if let forTrait = traitIn(t) {
         // What a trait's value holds, the table knows how to say is held
         // twice.
-        let twice = .fnRef(forTrait ++ '%twice', [], ast.Pos {
+        let twice = .fnRef(forTrait ++ '%twice', adtArgs(t), ast.Pos {
           line: 1,
           col: 1,
           file: ast.mainFile,
@@ -4092,8 +4094,8 @@ extend Code {
     }
     if d == '%table' {
       // The table of a type for a trait, by the name of the table's type.
-      let t = ast.subst(targs[0], .w.env)
-      let make = .em^.fnRef(adtName(ast.opened(ty)), [t], e.pos)
+      let given = ast.substAll(targs, .w.env)
+      let make = .em^.fnRef(adtName(ast.opened(ty)), given, e.pos)
       return .em^.tableOnce(make, .em^.heapType(ty))
     }
     if d.endsWith('%of') {
@@ -4110,8 +4112,9 @@ extend Code {
       // And of an `Any`, it is that.
       if check.isAnyType(t) { return given.sliced(1, given.count) }
       if let forTrait = traitIn(t) {
-        return '(call ' ++ .em^.fnRef(forTrait ++ '%any', [], e.pos) ++ given ++
-          ')'
+        let own = adtArgs(ast.opened(t))
+        return '(call ' ++ .em^.fnRef(forTrait ++ '%any', own, e.pos) ++
+          given ++ ')'
       }
       let key = .em^.bytesOnce(ast.typeKey(ast.folded(t))) ++ ' ' ++
         .em^.bytesOnce(ast.showType(t))

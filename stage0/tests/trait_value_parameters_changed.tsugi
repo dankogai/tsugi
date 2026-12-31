@@ -1,0 +1,18 @@
+// What changes a value of it changes that one, and no copy.
+trait Stack<T> { var .push1(x:T); var .pop1():T?; get .size:I64 }
+extend Array<T>:Stack<T> {
+  var .push1(x:T) { .push(x) }
+  var .pop1():T? { if .isEmpty { nil } else { .pop() } }
+  get .size:I64 { .count }
+}
+var s:Stack<I64> = [1, 2]
+let old = s
+s.push1(3)
+let fill<T>(var s:Stack<T>, x:T) { s.push1(x); s.push1(x) }
+fill(var s, 9)
+say(s, s.size, s.pop1(), s, old)
+var many = [s, old]
+many[0].push1(0)
+say(many, s)
+let e:Stack<U8> = [1, 2]
+say(e, e as [U8])

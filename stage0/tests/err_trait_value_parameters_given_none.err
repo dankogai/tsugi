@@ -1,0 +1,1 @@
+err_trait_value_parameters_given_none.tsugi:4:9: error: `Shape` takes 0 type argument(s), found 1

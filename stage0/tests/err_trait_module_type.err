@@ -1,1 +1,1 @@
-err_trait_module_type/main.tsugi:3:12: error: `seen.Shown` is a trait, not a type
+err_trait_module_type/main.tsugi:3:12: error: `seen.Shown` takes 1 type argument(s), found 0

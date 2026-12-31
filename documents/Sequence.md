@@ -556,6 +556,24 @@ let main() {
 3: 3
 ```
 
+`Sequence<I64>` is a type too, of [any of them](trait.md#with-parameters), and
+so is `Collection<I64>`: an array can hold a range beside a set, and a function
+take one without a type parameter.
+
+```typescript
+let total(xs:Sequence<I64>):I64 { xs.reduce(0, +) }
+
+let kept:[Sequence<I64>] = [[1, 2], 1 ... 4, [5:, 6:]]
+say("0: ", kept.map { total($0) }, " ", total([7, 8]))
+let c:Collection<I64> = 3 ..< 9
+say("1: ", c.count, " ", c.last)
+```
+
+```text
+0: [3, 10, 11] 15
+1: 6 some(8)
+```
+
 ## `lazy`
 
 `map` and `filter` build their whole array at once. After `.lazy` they do

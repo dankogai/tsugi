@@ -1,0 +1,17 @@
+// One that has another of its own kind, and one that gives a `Self`.
+trait Node<T> { get .value:T; get .next:Node<T>? }
+struct N<T> { .value:T, .next:Node<T>? }
+extend N<T>:Node<T> { }
+let n:Node<I64> = N(1, N(2, nil))
+var at:Node<I64>? = n
+while let a = at { say(a.value); at = a.next }
+say(n)
+trait W<T> { let .with(t:T):Self; get .t:T }
+struct A<T> { .t:T, .n:I64 = 0 }
+extend A<T>:W<T> { let .with(t:T):A<T> { A(t, .n + 1) } }
+let w:W<Bytes> = A('a')
+let v = w.with('b').with('c')
+say(v, v.t, w, v as A<Bytes>)
+var ws = [w, v]
+ws[0] = ws[0].with('z')
+say(ws, w)

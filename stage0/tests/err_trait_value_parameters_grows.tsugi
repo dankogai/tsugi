@@ -1,0 +1,8 @@
+trait Grow<T> { let .next():Grow<[T]>; let .n():I64 }
+struct G<T> { .x:T, .k:I64 }
+extend G<T>:Grow<T> {
+  let .next():Grow<[T]> { G([.x], .k + 1) }
+  let .n():I64 { .k }
+}
+let g:Grow<I64> = G(1, 0)
+say(g.next().next().n())

@@ -1,0 +1,27 @@
+// A trait with parameters is a type of each that they are given.
+trait Shape<T> {
+  let .area():T
+  var .grow(by:T)
+  get .side:T
+  set .side=v:T
+  get ([i:I64]):T
+  set ([i:I64])=v:T
+}
+struct Sq<T> { .s:T }
+extend Sq<T:Numeric>:Shape<T> {
+  let .area():T { .s * .s }
+  var .grow(by:T) { .s += by }
+  get .side:T { .s }
+  set .side=v:T { .s = v }
+  get ([i:I64]):T { .s }
+  set ([i:I64])=v:T { .s = v }
+}
+extend Shape { let .both():(T, T) { (.area(), .side) } }
+var a:[Shape<F64>] = [Sq(2.0), Sq(3.0)]
+let b = a
+a[0].grow(1.0); a[1].side = 5.0; a[1][0] += 1.0
+say(a, b, a.map { $0.both() }, a[0] as Sq<F64>, a[0] as Sq<I64>)
+let g<T>(s:Shape<T>):T { s.area() }
+say(g(Sq(4)), ' ', g(Sq(1.5)), ' ', g(a[0]))
+let h<T, S:Shape<T>>(s:S):T { s.side }
+say(h(Sq(4)), ' ', h(a[1]), ' ', h(Shape(Sq(7))))

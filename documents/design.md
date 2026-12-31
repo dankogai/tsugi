@@ -122,9 +122,10 @@ separate copy. `length<Int64>` and `length<Text>` are two functions.
   copies, so it is rejected.
 
 Type arguments are not written at a use. Leaving them to inference removes
-a syntax problem (`f<T>(x)` against `a < b`) along with the noise. The one
-place they may be is before `::`, `Complex<F32>::origin`, where nothing
-else could tell them and the `::` after the `>` leaves no doubt.
+a syntax problem (`f<T>(x)` against `a < b`) along with the noise. They may be
+written after the name of a type, which begins with a capital: before `::`,
+`Complex<F32>::origin`, and where a value is made, `Set<I64>()`, as nothing else
+may tell them there.
 
 ## Functions belong to types
 

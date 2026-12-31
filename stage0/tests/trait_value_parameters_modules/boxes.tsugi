@@ -1,0 +1,5 @@
+export trait Box<T> { get .it:T }
+export struct One<T> { .it:T }
+extend One<T>:Box<T> { }
+export let held<T>(x:T):Box<T> { One(x) }
+export let names(s:Sequence<Bytes>):[Bytes] { s.map { '<' ++ $0 ++ '>' } }

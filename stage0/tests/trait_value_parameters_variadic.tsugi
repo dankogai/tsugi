@@ -1,0 +1,8 @@
+// Several at once, and of what can be written.
+let f<T>(xs:Sequence<T>...):[T] { xs.flatMap { $0.toArray() } }
+say(f([1], 2 ... 3, []))
+say(f(['a'], Set(...['b'])))
+let g<T:Textable>(s:Sequence<T>):Text {
+  s.map { $0.toText() }.joined(Text(','))
+}
+say(g([1, 2]), ' ', g([1.5]))

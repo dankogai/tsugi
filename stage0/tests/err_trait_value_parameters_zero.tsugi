@@ -1,0 +1,2 @@
+trait Shape { let .area():I64 }
+let f(s:Shape<I64>) { }

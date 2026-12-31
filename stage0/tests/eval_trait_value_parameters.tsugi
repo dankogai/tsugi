@@ -1,0 +1,21 @@
+// A World has them, from one piece to the next.
+let utf8(b:Bytes):Text { Text::fromUTF8(b) ?? Text('') }
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).toText().bytes))
+}
+
+var w = World()
+show(var w, 'let xs:[Sequence<I64>] = [[1, 2], 3 ... 5]; xs')
+show(var w, 'xs.map { $0.map { $0 * 2 } }')
+show(var w, 'let first<E>(s:Sequence<E>):E? { s.find { _ in true } }')
+show(var w, 'first(xs[1])')
+show(var w, 'trait Box<T> { get .it:T; var .put(x:T) }')
+show(var w, 'struct B<T> { .x:T }')
+show(var w, 'extend B<T>:Box<T> { get .it:T { .x }; ' ++
+  'var .put(x:T) { .x = x } }')
+show(var w, 'var bs:[Box<I64>] = [B(1), B(2)]')
+show(var w, 'let cs = bs; bs[0].put(9); (bs, cs)')
+show(var w, 'let bad:Box<Bytes> = B(1)')
+show(var w, 'let good:Box<Bytes> = B(\'a\'); good.it')
+show(var w, 'bs[0] as B<I64>')
+show(var w, 'let s:Sequence = [1]')

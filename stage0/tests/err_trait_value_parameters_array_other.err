@@ -1,0 +1,1 @@
+err_trait_value_parameters_array_other.tsugi:5:25: error: `ys` is declared [Shape<Bytes>] but initialized with [Sq]; each is a `Shape<Int64>`

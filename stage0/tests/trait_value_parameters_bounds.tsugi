@@ -1,0 +1,7 @@
+// A bound that asks for one takes the value of the trait too.
+let total<S:Sequence<I64>>(xs:[S]):I64 { xs.reduce(0) { $0 + $1.reduce(0, +) } }
+let a:[Sequence<I64>] = [[1, 2], 3 ... 4]
+say(total(a), total([[1], [2]]))
+let flat<E, S:Sequence<E>>(xs:[S]):[E] { xs.flatMap { $0.toArray() } }
+say(flat(a), flat([['a']]))
+say(a.flatMap { $0.toArray() })

@@ -1,0 +1,1 @@
+err_trait_value_parameters_array.tsugi:5:23: error: `ys` is declared [Shape<Int64>] but initialized with [Sq]; `.map { Shape($0) }` makes one of it

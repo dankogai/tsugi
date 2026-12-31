@@ -3337,3 +3337,10 @@ what is held made a copy of it first; the second was quick and forgot what a
 closure did meanwhile; the third does as a plain struct does. On the way an
 `Any` turned up that held another `Any`, which the document had always said
 there is none of. Now there is none.
+
+"Start on step 2", said Dan: traits with parameters, `Sequence<I64>`. It was the
+smaller step, as what holds a `Shape` could simply be given the parameters that
+the trait has. An array written out had to be told what it is wanted for, or
+`[1, 2]` would never be a `Sequence<U8>`; and `Sequence<U8>([1, 2])` took no
+notice of its `U8`, nor had `I64<Bytes>(1)` ever minded its `Bytes`. Both do
+now.

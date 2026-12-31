@@ -1,0 +1,11 @@
+// A trait without parameters that refines one with them.
+trait Ints: Sequence<I64> { let .total():I64 }
+struct R { .a:I64, .b:I64 }
+extend R: Sequence<I64> & Ints {
+  let .iterator():Iterator<I64> { [.a, .b].iterator() }
+  let .total():I64 { .a + .b }
+}
+let i:Ints = R(3, 4)
+for x in i { say(x) }
+let s:Sequence<I64> = i
+say(i.total(), i.map { $0 + 1 }, s.toArray(), s as R)

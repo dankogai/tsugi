@@ -1,0 +1,16 @@
+// In a struct with parameters, a union, a default and a closure.
+struct Bag<T> { .xs:Sequence<T>, .n:I64 = 0 }
+let b = Bag([1, 2])
+let c:Bag<Bytes> = Bag(xs: ['a'], n: 3)
+say(b, c, c.xs.toArray())
+union U<T> { .many(Sequence<T>), .one(T) }
+let u:U<I64> = .many([1, 2])
+let v:U<I64> = .many(1 ... 3)
+let n(u:U<I64>):[I64] { match u { .many(s) => s.toArray(), .one(x) => [x] } }
+say(u, n(u), n(v), n(.one(5)))
+struct B { .xs:Sequence<I64> = [], .f:(I64):Sequence<I64> = { 0 ..< $0 } }
+let d = B()
+say(d.xs, d.f(3), d.f(3).toArray())
+var e = d
+e.xs = [1, 2]
+say(d.xs, e.xs)

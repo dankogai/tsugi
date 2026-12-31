@@ -1271,6 +1271,45 @@ say("2: ", all.count, " of ", all.reduce(0.0) { $0 + $1.area() })
 - An array that is there already isn't made over by itself, as an `[I64]` is no
   `[I64?]`: `circles.map { Shape($0) }`.
 
+### With parameters
+
+A trait with [parameters](#traits-with-parameters) is a type of what they are
+given: `Sequence<I64>` holds whatever is walked by its `I64`s.
+
+```typescript
+let total(xs:Sequence<I64>):I64 { xs.reduce(0, +) }
+
+let all:[Sequence<I64>] = [[1, 2], 1 ... 4, Set(5, 6)]
+say("0: ", all.map { total($0) })
+
+trait Stack<T> {
+  var .put(x:T)
+  get .top:T?
+}
+extend Array<T>:Stack<T> {
+  var .put(x:T) { .push(x) }
+  get .top:T? { .last }
+}
+
+let twice<T>(var s:Stack<T>, x:T) { s.put(x); s.put(x) }
+
+var s:Stack<Text> = ["a"]
+twice(var s, "b")
+say("1: ", s, " ", s.top)
+```
+
+```text
+0: [3, 10, 11]
+1: ["a", "b", "b"] some("b")
+```
+
+- What a value is of has to be what is asked for: an `[I64]` is a
+  `Sequence<I64>` and no `Sequence<Text>`.
+- A generic function learns its types from what it is given, as `T` above.
+  `Sequence(xs)` does so too, and `Sequence<U8>([1, 2])` says it.
+- An array that is written out is of what the sequence is to be of:
+  `let xs:Sequence<U8> = [1, 2]` holds an `[U8]`.
+
 ### Which traits can be one
 
 One whose functions can be called with no more known than that there is a value.
@@ -1283,13 +1322,13 @@ Used as a type, any other is an error that names the function:
 | `let .pair():[Self]`, `Self?`          | a `Self` within another type; a `Self` alone is fine |
 | `let .with<U>(u:U):U`                  | there would have to be one for every `U` |
 
-Such a trait bounds type parameters as ever. Of the standard ones `Textable` can
-be a type, `[Textable]`; `Equatable`, `Comparable`, `Hashable` and the number
-traits can't. So two `Shape`s aren't compared by `==`, nor is one a key of a
-map: compare what they give, or what `as` finds.
+Such a trait bounds type parameters as ever. Of the standard ones `Textable`,
+[`Sequence<T>` and `Collection<T>`](Sequence.md) can be types; `Equatable`,
+`Comparable`, `Hashable` and the number traits can't. So two `Shape`s aren't
+compared by `==`, nor is one a key of a map: compare what they give, or what
+`as` finds.
 
-A trait with parameters is no type yet: `Sequence<I64>` is still only a bound,
-and so is `Shape & Named`.
+Two traits joined, `Shape & Named`, are no type yet, and still only a bound.
 
 ### When to use something else
 
@@ -1308,6 +1347,10 @@ Mac, each took
 | an array of a union, by a `match` | 6 ns   |
 | an array of closures              | 13 ns  |
 | a `[Shape]`                       | 16 ns  |
+
+A walk of a `Sequence<I64>` takes some 20 ns for each element, as it does in a
+function of any `S:Sequence<I64>`, and one of an `[I64]` itself 2. Where that
+counts, take an `[I64]`.
 
 ## The standard traits
 
@@ -1737,9 +1780,8 @@ library is `Textable`. What each type is of them is this table:
 
 - A trait's parameters cannot have bounds where it is declared; an
   [extension of it](#extensions-with-bounds) can.
-- A trait with parameters is not a type, nor are two joined with `&`; one with
-  none [can be](#a-trait-as-a-type), if what it asks for can be asked of a
-  value.
+- Two traits joined with `&` are not a type; one [can be](#a-trait-as-a-type),
+  if what it asks for can be asked of a value.
 - A type has one function of each name, so it implements two traits
   that ask for the same one only if they ask for it the same way.
 - A trait is implemented for a type at most once in a program.

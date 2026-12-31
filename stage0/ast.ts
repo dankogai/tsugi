@@ -371,6 +371,16 @@ export function heldBy(name: string): string | undefined {
   return name.endsWith(HELD) ? name.slice(0, -HELD.length) : undefined;
 }
 
+// The name of a function or a type as the program has it, without what is
+// hidden in it: `Shape` of `Shape%of`, and `Shape::area` of
+// `Shape%held::area`.
+export function plainly(name: string): string {
+  const at = name.indexOf("%");
+  if (at <= 0) return name;
+  const of = name.indexOf("::", at);
+  return name.slice(0, at) + (of < 0 ? "" : name.slice(of));
+}
+
 // Replaces type parameters by their bindings in `env`.
 export function subst(t: Type, env: Map<string, Type>): Type {
   t = prune(t);

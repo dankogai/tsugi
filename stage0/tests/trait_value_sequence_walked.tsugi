@@ -1,0 +1,10 @@
+// It is walked and has what every sequence has.
+let s:Sequence<I64> = [3, 1, 2]
+say(s.sorted(), s.min, s.reduce(0, +), s.includes(2), s.enumerated(), [0, ...s])
+for (i, x) in s.enumerated() { say(i, x) }
+say(s.map { Sequence([$0]) })
+let a:[Sequence<I64>] = [[1, 2], 3 ... 4]
+say(a.zip(a).count, [...a, [5]].count)
+say(a.sorted { $0.reduce(0, +) > $1.reduce(0, +) })
+let xs:[I64] = [...a[0], ...a[1]]
+say(xs, max(...a[0]))

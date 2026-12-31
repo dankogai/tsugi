@@ -2365,9 +2365,11 @@ export extend Machine {
         .give(given[0])
         return
       }
-      if let forTrait = ast.heldBy(ast.typeHead(ast.opened(t)) ?? '') {
-        .call(forTrait ++ '%any', [], given)
-        return
+      if let .adtTy(head, own, _) = ast.opened(t) {
+        if let forTrait = ast.heldBy(head) {
+          .call(forTrait ++ '%any', own, given)
+          return
+        }
       }
       let key:Value = .bytes(ast.typeKey(ast.folded(t)))
       let name:Value = .bytes(ast.showType(t))
@@ -2392,15 +2394,16 @@ export extend Machine {
       .give(heldOf(given[0]).0)
     } else if d == '%table' {
       // The table of a type for a trait, by the name of the table's type.
-      let t = substAllIn(targs, f)[0]
+      let ts = substAllIn(targs, f)
       let make = ast.typeHead(.typeOf(e, f)) ?? bad('a table')
-      let name = make ++ ' of ' ++ ast.typeKey(ast.folded(t))
+      var name = make ++ ' of'
+      for t in ts { name ++= ' ' ++ ast.typeKey(ast.folded(t)) }
       if let known = .globals[name] {
         .give(known^)
       } else {
         .making.push(name)
         .todo.push(Task.made(name))
-        .call(make, [t], [])
+        .call(make, ts, [])
       }
     } else if d == '%as' {
       // `a as T`: what `a` holds if it is a `T`, or else `nil`.

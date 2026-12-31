@@ -1,0 +1,1 @@
+err_trait_value_parameters_many.tsugi:1:7: error: `Sequence` takes 1 type argument(s), found 2

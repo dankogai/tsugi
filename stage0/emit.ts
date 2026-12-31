@@ -46,6 +46,7 @@ import {
   isBytes,
   opened,
   type Pattern,
+  plainly,
   type Pos,
   type Program,
   selfNamed,
@@ -898,7 +899,10 @@ function emitOnce(
       (given ? "%with" + known!.map((k) => "." + k.slice(1)).join("") : "");
     if (!fnSeen.has(wasmName)) {
       if (targs.some((t) => depth(t) > MAX_TYPE_DEPTH)) {
-        fail(pos, "`" + name + "` is instantiated at ever-growing types");
+        fail(
+          pos,
+          "`" + plainly(name) + "` is instantiated at ever-growing types",
+        );
       }
       fnSeen.add(wasmName);
       const decl = program.fns.find((f) => f.name === name)!;
@@ -977,7 +981,10 @@ function emitOnce(
       // such rather than through the types its instances mention.
       if (t.k === "adt" && depth(t) > 2 * MAX_TYPE_DEPTH) {
         const adt = info.adts.get(t.name)!;
-        fail(adt.pos, "`" + t.name + "` contains itself at ever-growing types");
+        fail(
+          adt.pos,
+          "`" + plainly(t.name) + "` contains itself at ever-growing types",
+        );
       }
       typeSeen.add(name);
       typeInstances.push(t);
@@ -1242,11 +1249,15 @@ function emitOnce(
       const read = (i: number) => " (struct.get " + h + " " + i + " " + a + ")";
       // What a trait's value holds, the table knows how to say is held twice.
       const trait = heldBy(typeHead(t as Type) ?? "");
+      const args = (t as Type).k === "adt"
+        ? (t as unknown as { args: Type[] }).args
+        : [];
       const fields = trait === undefined
         ? recordFields(t).map((f, i) => " " + shared(f.ty, read(i).slice(1)))
         : [
           read(0),
-          " (call " + fnRef(trait + "%twice", [], { line: 1, col: 1 }) +
+          " (call " +
+          fnRef(trait + "%twice", args, { line: 1, col: 1 }) +
           read(0) + read(1) +
           ")",
         ];
@@ -3144,8 +3155,8 @@ function emitOnce(
       if (e.direct === "%table") {
         // The table of a type for a trait, by the name of the table's type.
         const of = (opened(ty) as Type & { k: "adt" }).name;
-        const t = subst(e.targs![0], w.env);
-        return tableOnce(fnRef(of, [t], e.pos), heapType(ty));
+        const targs = e.targs!.map((t) => subst(t, w.env));
+        return tableOnce(fnRef(of, targs, e.pos), heapType(ty));
       }
       if (e.direct.endsWith("%of")) {
         // What is a `Shape` already is that.
@@ -3163,7 +3174,8 @@ function emitOnce(
         if (o.k === "adt" && o.name === "core.Any") return args.slice(1);
         const trait = o.k === "adt" ? heldBy(o.name) : undefined;
         if (trait !== undefined) {
-          return "(call " + fnRef(trait + "%any", [], e.pos) + args + ")";
+          const { args: own } = o as Type & { k: "adt" };
+          return "(call " + fnRef(trait + "%any", own, e.pos) + args + ")";
         }
         const key = bytesOnce(typeKey(folded(t))) + " " +
           bytesOnce(showType(t));

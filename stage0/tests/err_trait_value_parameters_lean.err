@@ -1,0 +1,1 @@
+err_trait_value_parameters_lean.tsugi:1:25: error: array element must be Text, found Int64; `Text(...)` makes a Text of it

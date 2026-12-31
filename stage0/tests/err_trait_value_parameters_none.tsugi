@@ -1,0 +1,2 @@
+trait Shape<T> { let .area():T }
+let f(s:Shape) { }

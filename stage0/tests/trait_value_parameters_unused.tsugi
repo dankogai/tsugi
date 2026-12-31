@@ -1,0 +1,8 @@
+// A parameter that nothing the trait asks for names.
+trait Tag<T> { let .n():I64 }
+struct A { .x:I64 }
+extend A:Tag<Bytes> { let .n():I64 { .x } }
+let t:Tag<Bytes> = A(3)
+say(t.n(), t)
+let u = Tag(A(4))
+say(u.n())

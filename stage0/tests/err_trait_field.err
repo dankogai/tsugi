@@ -1,1 +1,1 @@
-err_trait_field.tsugi:2:15: error: `Shape` is a trait, not a type
+err_trait_field.tsugi:2:15: error: `Shape` takes 1 type argument(s), found 0

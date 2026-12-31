@@ -1,0 +1,1 @@
+err_trait_value_parameters_uncalled.tsugi:2:23: error: `s` is declared Sequence<Int64> but initialized with ():Sequence<Int64>; it is a function: `()` calls it

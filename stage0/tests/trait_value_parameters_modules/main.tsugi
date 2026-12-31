@@ -1,0 +1,10 @@
+// Those of another module, by its name and by their own.
+use boxes from './boxes.tsugi'
+use { Box } from './boxes.tsugi'
+
+struct Me { .n:I64 }
+extend Me:Box<I64> { get .it:I64 { .n } }
+let xs:[boxes.Box<I64>] = [Me(7), boxes.One(1), boxes.Box(Me(2))]
+let ys:[Box<I64>] = xs
+say(ys, ys.map { $0.it }, ' ', Box<Bytes>.name, ' ', boxes.held('a'))
+say(boxes.held(1.5).it, boxes.names(['a', 'b']))

@@ -1,0 +1,1 @@
+err_trait_value_parameters_element.tsugi:4:26: error: array element must be Shape<Bytes>, found Sq; it is a `Shape<Int64>`

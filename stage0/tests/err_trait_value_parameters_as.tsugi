@@ -1,0 +1,2 @@
+let s:Sequence<I64> = [1]
+let a = s as Sequence<I64>

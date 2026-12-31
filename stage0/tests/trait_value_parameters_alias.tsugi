@@ -1,0 +1,9 @@
+// Other names for it, one with a parameter and one that names itself.
+typealias S<T> = Sequence<T>
+let f<T>(s:S<T>):I64 { s.reduce(0) { n, _ in n + 1 } }
+say(f([1, 2]), f(1 ... 5))
+let x:S<Bytes> = ['a']
+say(x)
+recursive typealias R = [Sequence<R>]
+let r:R = [[], [[]]]
+say(r)

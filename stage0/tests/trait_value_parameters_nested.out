@@ -1,0 +1,5 @@
+1
+2
+N(value: 1, next: some(N(value: 2, next: nil)))
+A(t: 'c', n: 2)cA(t: 'a', n: 0)some(A(t: 'c', n: 2))
+[A(t: 'z', n: 1), A(t: 'c', n: 2)]A(t: 'a', n: 0)

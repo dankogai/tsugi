@@ -396,6 +396,17 @@ export let heldBy(name:Bytes):Bytes? {
   .some(name.sliced(0, name.count - heldMark.count))
 }
 
+// The name of a function or a type as the program has it, without what is
+// hidden in it: `Shape` of `Shape%of`, and `Shape::area` of
+// `Shape%held::area`.
+export let plainly(name:Bytes):Bytes {
+  let at = name.indexOf('%') ?? 0
+  if at == 0 { return name }
+  let rest = name.sliced(at, name.count)
+  let of = rest.indexOf('::') ?? rest.count
+  name.sliced(0, at) ++ rest.sliced(of, rest.count)
+}
+
 // Resolved types, made by the checker.
 //   .arrayTy  an array; one of Byte is what `Bytes` is another name for,
 //             and what a string literal is: see `bytesType`

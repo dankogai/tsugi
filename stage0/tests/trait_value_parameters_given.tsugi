@@ -1,0 +1,8 @@
+// The type arguments may be written where one is made.
+let p = Sequence<U8>([1, 2])
+say(p, p as [U8], p as [I64])
+let s = Sequence<Shape>([Sq(1), Sq(2)])
+trait Shape { let .area():I64 }
+struct Sq { .n:I64 }
+extend Sq:Shape { let .area():I64 { .n } }
+say(s)

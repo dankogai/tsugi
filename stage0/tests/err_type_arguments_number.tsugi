@@ -1,0 +1,2 @@
+// A number has none.
+let a = I64<Bytes>(1)

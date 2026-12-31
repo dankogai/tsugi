@@ -1,0 +1,14 @@
+// One that refines another, with the parameters the other way round.
+trait Pair<A, B> { let .one():A; let .two():B }
+trait Riap<X, Y>: Pair<Y, X> { let .both():(X, Y) }
+struct P<A> { .a:A, .b:Bytes }
+extend P<A>: Pair<Bytes, A> & Riap<A, Bytes> {
+  let .one():Bytes { .b }
+  let .two():A { .a }
+  let .both():(A, Bytes) { (.a, .b) }
+}
+let r:Riap<I64, Bytes> = P(1, 'x')
+let p:Pair<Bytes, I64> = r
+say(r, r.one(), r.two(), r.both(), p.one(), p.two(), p as P<I64>)
+let q = Riap(P(2.5, 'y'))
+say(q.both(), q.one())

@@ -1,0 +1,11 @@
+// What a generic function is given says what its sequence is of.
+let first<E>(s:Sequence<E>):E? { for x in s { return .some(x) }; nil }
+say(first(['a', 'b']), first(3 ..< 5), first([1.5]))
+let g<T>(xs:[T]):Sequence<T> { xs }
+say(g([1, 2]), g(['a']))
+let h<T>(b:Bool, xs:[T]):Sequence<T> {
+  if b { xs } else { xs.lazy.filter { _ in true } }
+}
+say(h(true, [1]).toArray(), h(false, [1.5]).toArray())
+let k<T:Comparable>(s:Sequence<T>):T? { s.max }
+say(k([3, 9, 2]), k(Set('a', 'b')))

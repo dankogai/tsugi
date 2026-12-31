@@ -1,0 +1,1 @@
+err_trait_value_parameters_as.tsugi:2:14: error: `as` asks for the type of what is held, and `Sequence<Int64>` is a trait

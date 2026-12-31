@@ -1,0 +1,1 @@
+err_trait_value_parameters_other.tsugi:2:25: error: `s` is declared Sequence<Bytes> but initialized with [Int64]; it is a `Sequence<Int64>`

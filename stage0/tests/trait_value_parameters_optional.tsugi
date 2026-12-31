@@ -1,0 +1,15 @@
+// It may be missing; and what is beside one is one.
+var s:Sequence<I64>? = nil
+say(s)
+s = [1]
+say(s)
+s = 1 ... 2
+if let t = s { say(t.toArray()) }
+let m:[Bytes:Sequence<I64>] = ['a': [1], 'b': 1 ..< 3]
+say(m)
+let x = if m.count > 1 { Sequence([1]) } else { 1 ... 2 }
+say(x)
+let f(s:Sequence<I64>?) { say(s) }
+f([1]); f(nil); f(.some([2])); f(1 ... 2)
+let o:Sequence<I64?> = [1, nil]
+say(o.toArray())

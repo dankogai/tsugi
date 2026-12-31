@@ -1,0 +1,15 @@
+// An array written out is of what the sequence is of, in a branch too.
+let s:Sequence<U8> = [1, 2]
+say(s)
+let z:Sequence<I64> = [1]
+let q:Sequence<I64>? = nil
+let w:Sequence<U8> = if z.includes(1) { [1] } else { [2, 3] }
+let x:Sequence<U8> = match 3 {
+  1 => [1], 2 => { [4] }, 3 => if false { [5] } else { [6] }, _ => [7]
+}
+say(w, x, w as [U8], x as [U8], match 1 { 1 => q ?? [7], _ => z })
+let y = if true { Sequence([1.5]) } else { [] }
+say(y)
+let xss:[Sequence<Sequence<I64>>] = []
+let a:Sequence<Sequence<I64>> = [[1, 2], 1 ... 3]
+say(a, a.map { $0.toArray() })

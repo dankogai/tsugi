@@ -1,0 +1,22 @@
+// Functions from one type to another; a variadic one, and a `var`.
+trait Fn<A, R> { let .on(a:A):R }
+struct Add { .n:I64 }
+extend Add:Fn<I64, I64> { let .on(a:I64):I64 { a + .n } }
+struct Show<T> { .pre:Bytes }
+extend Show<T:Textable>:Fn<T, Text> {
+  let .on(a:T):Text { Text(.pre) ++ a.toText() }
+}
+let fs:[Fn<I64, I64>] = [Add(1), Add(2)]
+say(fs.map { $0.on(10) })
+let sh:Fn<F64, Text> = Show('n: ')
+say(sh.on(1.5), ' ', sh.typeName)
+trait V<T> { let .all(xs:T...):[T]; let .fill(var x:T) }
+struct Five { .n:I64 }
+extend Five:V<I64> {
+  let .all(xs:I64...):[I64] { xs ++ [.n] }
+  let .fill(var x:I64) { x = .n }
+}
+let v:V<I64> = Five(5)
+var y = 1
+v.fill(var y)
+say(v.all(1, 2), v.all(...[3]), y)

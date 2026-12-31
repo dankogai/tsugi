@@ -1100,7 +1100,7 @@ let standard(
 }
 
 // The trait that a `name` written at `pos` is of, where a trait can be a type:
-// not one with parameters, nor where it is extended.
+// not where it is extended.
 let traitMeant(
   info:Info,
   mod:ast.Module,
@@ -1113,12 +1113,9 @@ let traitMeant(
     info.traitNames.has(n) || info.traitAliases.has(n)
   })
   let full = info.traitAliases[named] ?? named
-  let d = try info.traitNames[full]
-  if d.tparams.count > 0 { nil } else { .some(full) }
+  if info.traitNames.has(full) { .some(full) } else { nil }
 }
 
-// Fails unless `full`, named at `pos` in a file of `mod`, is that module's
-// own or one that its module exports.
 // Fails if `name`, written where a type is asked for, is a trait or another
 // name of one: "`Textable` is a trait, not a type".
 let notTrait(info:Info, mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos) {
@@ -1147,6 +1144,8 @@ let notTrait(info:Info, mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos) {
   }
 }
 
+// Fails unless `full`, named at `pos` in a file of `mod`, is that module's
+// own or one that its module exports.
 let reach(info:Info, mod:ast.Module, full:Bytes, pos:ast.Pos) {
   if let home = info.local[full] {
     if home != mod.name {
@@ -2631,17 +2630,47 @@ let aliasType(info:Info, a:AliasInfo):ast.Type {
   ty
 }
 
-// The type of the values of `trait`, whatever type each is of, as `pos` names
-// it: a struct of what is held, kept as an `Any` keeps it, and of a table of
-// functions that do with it what the trait asks for. It is of the trait too.
-let heldType(info:Info, forTrait:Bytes, pos:ast.Pos):ast.Type {
+// The type of the values of `trait`, given `args`, whatever type each is of,
+// as `pos` names it: a struct of what is held, kept as an `Any` keeps it, and
+// of a table of functions that do with it what the trait asks for. It is of
+// the trait too, and has the trait's parameters.
+let heldType(
+  info:Info,
+  forTrait:Bytes,
+  args:[ast.Type],
+  pos:ast.Pos,
+):ast.Type {
   if info.holds { refuse(info, forTrait, pos) }
   var ones = info.held^.all
   if !ones.some({ $0.0 == forTrait }) {
     ones.push((forTrait, pos))
     info.held^.all = ones
   }
-  .adtTy(name: forTrait ++ ast.heldMark, args: [])
+  .adtTy(name: forTrait ++ ast.heldMark, args: args)
+}
+
+// The type that `name` with `args` names at `pos`, which is `trait`'s.
+let heldNamed(
+  info:Info,
+  mod:ast.Module,
+  tparams:[Bytes],
+  forTrait:Bytes,
+  q:Bytes?,
+  name:Bytes,
+  args:[ast.TypeExpr],
+  pos:ast.Pos,
+):ast.Type {
+  let n = ast.sure(info.traitNames[forTrait]).tparams.count
+  if args.count != n {
+    let shown = if let m = q { m ++ '.' ++ name } else { name }
+    ast.fail(
+      pos,
+      '`' ++ shown ++ '` takes ' ++ n.toText().bytes ++
+        ' type argument(s), found ' ++ args.count.toText().bytes,
+    )
+  }
+  let given = args.map { resolveType(info, mod, tparams, $0) }
+  heldType(info, forTrait, given, pos)
 }
 
 // Fails if `trait`, used as a type at `pos`, cannot be one.
@@ -2654,26 +2683,28 @@ let refuse(info:Info, forTrait:Bytes, pos:ast.Pos) {
 // has is settled by `holding`, once what the trait asks for is known.
 let heldTypes(program:ast.Program, var info:Info) {
   for d in program.traits {
-    if d.tparams.count > 0 { continue }
     let name = d.name ++ ast.heldMark
+    let params = d.tparams.map { $0.name }
     for made in [name, d.name ++ '%table'] {
       info.adts[made] = AdtInfo {
         name: made,
         pos: d.pos,
+        params: params,
         isStruct: true,
         home: d.mod.name,
       }
     }
     // As an `Any`, it can be written whatever it holds.
-    isOf(var info, name, 'core.Textable', [])
+    isOf(var info, name, params, 'core.Textable', [])
     if let home = info.local[d.name] { info.local[name] = home }
   }
 }
 
-// Makes the type `head`, one without parameters, of `trait`.
+// Makes the type `head`, of the parameters `tparams`, of `trait`.
 let isOf(
   var info:Info,
   head:Bytes,
+  tparams:[Bytes],
   forTrait:Bytes,
   traitArgs:[ast.Type],
   methods:[Bytes:Bytes] = [:],
@@ -2681,10 +2712,10 @@ let isOf(
   info.impls[implKey(forTrait, head)] = ImplInfo {
     forTrait: forTrait,
     head: head,
-    tparams: [],
-    bounds: [],
-    boundArgs: [],
-    args: [],
+    tparams: tparams,
+    bounds: tparams.map { _ in [] },
+    boundArgs: tparams.map { _ in [] },
+    args: tparams,
     traitArgs: traitArgs,
     methods: methods,
   }
@@ -2759,12 +2790,16 @@ let holding(var info:Info, forTrait:Bytes) {
   info.refused[forTrait] = why
   if why != '' { return }
   let name = forTrait ++ ast.heldMark
-  let me:ast.Type = .adtTy(name: name, args: [])
+  let own = ast.sure(info.traits[forTrait]).params
+  let args = own.map { (p:Bytes) in ast.Type.paramTy(name: p) }
+  let none:[[Bytes]] = own.map { _ in [] }
+  let noArgs:[[[ast.Type]]] = own.map { _ in [] }
+  let me:ast.Type = .adtTy(name: name, args: args)
   var table:[FieldInfo] = []
   for (m, f) in wants(info, forTrait) {
     let set = m.startsWith('[') && m.endsWith('=')
     let of = ast.sure(f.method).forTrait
-    let given = refinedArgs(info, forTrait, [], of)
+    let given = refinedArgs(info, forTrait, args, of)
     let env = ast.bind(
       ['Self'] ++ ast.sure(info.traits[of]).params,
       [me] ++ given,
@@ -2779,8 +2814,9 @@ let holding(var info:Info, forTrait:Bytes) {
     let ty = ast.Type.fnTy(params: [heldAny] ++ rest, ret: ret, vars: vars)
     table.push(FieldInfo(m, ty, nil, false))
     info.fns[name ++ '::' ++ m] = FnSig {
-      tparams: [],
-      bounds: [],
+      tparams: own,
+      bounds: none,
+      boundArgs: noArgs,
       params: params,
       ret: ret,
       takesSelf: f.takesSelf,
@@ -2798,7 +2834,7 @@ let holding(var info:Info, forTrait:Bytes) {
     let ty = ast.Type.fnTy(params: [heldAny], ret: ret)
     table.push(FieldInfo(m, ty, nil, false))
   }
-  let its:ast.Type = .adtTy(name: forTrait ++ '%table', args: [])
+  let its:ast.Type = .adtTy(name: forTrait ++ '%table', args: args)
   var adt = ast.sure(info.adts[forTrait ++ '%table'])
   adt.fields = table
   info.adts[forTrait ++ '%table'] = adt
@@ -2809,49 +2845,53 @@ let holding(var info:Info, forTrait:Bytes) {
   ]
   info.adts[name] = adt
   let all = [forTrait] ++ refined(info, forTrait)
+  let given = [all.map { refinedArgs(info, forTrait, args, $0) }] ++ noArgs
   info.fns[forTrait ++ '%table'] = FnSig {
-    tparams: ['%T'],
-    bounds: [all],
-    boundArgs: [all.map { refinedArgs(info, forTrait, [], $0) }],
+    tparams: ['%T'] ++ own,
+    bounds: [all] ++ none,
+    boundArgs: given,
     params: [],
     ret: its,
   }
   info.fns[forTrait ++ '%of'] = FnSig {
-    tparams: ['%T'],
-    bounds: [all],
-    boundArgs: [all.map { refinedArgs(info, forTrait, [], $0) }],
+    tparams: ['%T'] ++ own,
+    bounds: [all] ++ none,
+    boundArgs: given,
     params: [.paramTy(name: '%T')],
     ret: me,
   }
   info.fns[forTrait ++ '%any'] = FnSig {
-    tparams: [],
-    bounds: [],
+    tparams: own,
+    bounds: none,
+    boundArgs: noArgs,
     params: [me],
     ret: any,
     names: ['self'],
   }
   info.fns[forTrait ++ '%twice'] = FnSig {
-    tparams: [],
-    bounds: [],
+    tparams: own,
+    bounds: none,
+    boundArgs: noArgs,
     params: [its, heldAny],
     ret: heldAny,
     names: ['self', 'self'],
   }
   let text = name ++ '::toText'
-  let own = FnSig {
-    tparams: [],
-    bounds: [],
+  let plain = FnSig {
+    tparams: own,
+    bounds: none,
+    boundArgs: noArgs,
     params: [me],
     ret: .adtTy(name: stringName, args: []),
     takesSelf: true,
     names: ['self'],
     owner: .some(me),
   }
-  if !info.fns.has(text) { info.fns[text] = own }
+  if !info.fns.has(text) { info.fns[text] = plain }
   let typeName = name ++ '::typeName'
   if !info.fns.has(typeName) &&
     !all.some({ ast.sure(info.traits[$0]).defaults.has('typeName') }) {
-    var prop = own
+    var prop = plain
     prop.prop = true
     info.fns[typeName] = prop
   }
@@ -2861,10 +2901,10 @@ let holding(var info:Info, forTrait:Bytes) {
     for m in ast.sure(info.traits[t]).methods {
       methods[m] = name ++ '::' ++ m
     }
-    isOf(var info, name, t, refinedArgs(info, forTrait, [], t), methods)
+    isOf(var info, name, own, t, refinedArgs(info, forTrait, args, t), methods)
   }
   if !ast.has(all, 'core.Textable') {
-    isOf(var info, name, 'core.Textable', [], ['toText': text])
+    isOf(var info, name, own, 'core.Textable', [], ['toText': text])
   }
 }
 
@@ -2908,7 +2948,13 @@ let holder(info:Info, forTrait:Bytes):[ast.FnDecl] {
     ast.expr(pos, .recordExpr(name: name, mod: nil, fields: fields))
   }
   let full = forTrait ++ ast.heldMark
-  let me:ast.Type = .adtTy(name: full, args: [])
+  let theirs = d.tparams.map { (p:ast.TypeParam) in
+    ast.TypeParam { name: p.name, pos: pos, bounds: [] }
+  }
+  let me:ast.Type = .adtTy(
+    name: full,
+    args: theirs.map { .paramTy(name: $0.name) },
+  )
   let decl = {
     (
       name:Bytes,
@@ -2922,7 +2968,7 @@ let holder(info:Info, forTrait:Bytes):[ast.FnDecl] {
       short: short,
       mod: d.mod,
       pos: pos,
-      tparams: [],
+      tparams: theirs,
       params: params,
       ret: nil,
       body: body,
@@ -3029,7 +3075,7 @@ let holder(info:Info, forTrait:Bytes):[ast.FnDecl] {
     fields.push(field(name, closure(takes, block(stmts, .some(make)))))
   }
   let short = d.short
-  let generic = [ast.TypeParam { name: '%T', pos: pos, bounds: [] }]
+  let generic = [ast.TypeParam { name: '%T', pos: pos, bounds: [] }] ++ theirs
   var table = decl(
     forTrait ++ '%table',
     '%table',
@@ -3146,7 +3192,7 @@ let resolveNamed(
   if qualified || std {
     if !std && !info.adts.has(full) {
       if let forTrait = traitMeant(info, mod, q, name, pos) {
-        return heldType(info, forTrait, pos)
+        return heldNamed(info, mod, tparams, forTrait, q, name, args, pos)
       }
       notTrait(info, mod, q, name, pos)
     }
@@ -3187,7 +3233,7 @@ let resolveNamed(
   } else {
     if !info.adts.has(full) {
       if let forTrait = traitMeant(info, mod, q, name, pos) {
-        return heldType(info, forTrait, pos)
+        return heldNamed(info, mod, tparams, forTrait, q, name, args, pos)
       }
       notTrait(info, mod, q, name, pos)
     }
@@ -3649,7 +3695,7 @@ export let checkMore(
   }
   // What each trait asks for is known, and what refines what.
   for d in program.traits {
-    if d.tparams.count == 0 { holding(var info, d.name) }
+    holding(var info, d.name)
   }
   info.holds = true
   let held = info.held
@@ -8778,6 +8824,20 @@ extend Checker {
     }
   }
 
+  // What a message says of a `g` where a `Shape` is wanted, a `w`: that it is
+  // not of the trait, or of the trait with other types.
+  let .unlike(w:ast.Type, g:ast.Type):Bytes {
+    let wanted = shapeIn(stripped(w))
+    if !present(wanted) || shapeIn(stripped(g)) == wanted { return '' }
+    let forTrait = ast.sure(wanted)
+    let short = ast.sure(.info.traits[forTrait]).short
+    if let have = .traitArgsOf(forTrait, stripped(g)) {
+      if have.isEmpty { return '' }
+      return '; it is a `' ++ showTrait(short, have) ++ '`'
+    }
+    '; it does not implement `' ++ short ++ '`'
+  }
+
   // What a message says of `it`, a `got`, where a `want` is wanted: what makes
   // one of it.
   var .hinted(it:ast.Expr, want:ast.Type, got:ast.Type):Bytes {
@@ -8789,7 +8849,8 @@ extend Checker {
     if float != '' { return float }
     let w = ast.opened(want)
     let g = ast.opened(got)
-    if !allKnown(w) || !allKnown(g) { return '' }
+    if !allKnown(g) { return '' }
+    if !allKnown(w) { return .unlike(w, g) }
     let wanted = ast.showType(w)
     let near = .unready(g, { ast.showType($0) == wanted })
     if near != '' { return near }
@@ -8798,19 +8859,20 @@ extend Checker {
         return '; it is still to come: `await` waits for it'
       }
     }
-    if let forTrait = shapeIn(stripped(w)) {
-      if shapeIn(stripped(g)) != .some(forTrait) {
-        return '; it does not implement `' ++
-          ast.sure(.info.traits[forTrait]).short ++ '`'
-      }
-    }
+    let other = .unlike(w, g)
+    if other != '' { return other }
     // An array of what is of the trait is not made over by itself.
     if let (.arrayTy(a), .arrayTy(b)) = (w, g) {
       let each = ast.opened(a)
       if let of = shapeIn(each) {
-        if present(.traitArgsOf(of, ast.opened(b))) {
-          return '; `.map { ' ++ ast.showType(each) ++
-            '($0) }` makes one of it'
+        if let have = .traitArgsOf(of, ast.opened(b)) {
+          let short = ast.sure(.info.traits[of]).short
+          let is = showTrait(short, have)
+          return if is == showTrait(short, argsOf(each)) {
+            '; `.map { ' ++ short ++ '($0) }` makes one of it'
+          } else {
+            '; each is a `' ++ is ++ '`'
+          }
         }
       }
     }
@@ -8978,7 +9040,7 @@ extend Checker {
       .blockExpr => true,
       _ => false,
     }
-    let lean:ast.Type? = if parts { .some(w) } else { nil }
+    let lean = if parts { ast.Type?.some(w) } else { .arrayMeant(e, base) }
     let t = ast.opened(.expr(var e, lean, false))
     if ast.kind(t) == 'meta' && !gone(t) {
       unify(t, base)
@@ -8995,6 +9057,23 @@ extend Checker {
     (t, t)
   }
 
+  // What is wanted of `e` where a `base` is, if `e` is an array written out:
+  // an array that is a `Sequence<U8>` is of `U8`s.
+  let .arrayMeant(e:ast.Expr, base:ast.Type):ast.Type? {
+    let written = match e.node {
+      .arrayExpr => true,
+      _ => false,
+    }
+    if !written || argsOf(base).isEmpty { return nil }
+    let elem = fresh()
+    let array:ast.Type = .arrayTy(elem: elem)
+    let have = try .traitArgsOf(ast.sure(shapeIn(base)), array)
+    if !unifyAll(have, argsOf(base)) || ast.kind(ast.opened(elem)) == 'meta' {
+      return nil
+    }
+    .some(array)
+  }
+
   // The type of `e`, a `given`, once it is put in a `Shape`, `base`, or
   // nothing if it is not of the trait.
   var .heldIn(var e:ast.Expr, given:ast.Type, base:ast.Type):ast.Type? {
@@ -9002,7 +9081,8 @@ extend Checker {
     if ast.kind(t) == 'meta' || ast.kind(t) == 'unit' { return t }
     let forTrait = ast.sure(shapeIn(base))
     if shapeIn(stripped(t)) == .some(forTrait) { return t }
-    if !present(.traitArgsOf(forTrait, t)) { return nil }
+    // Of a `Sequence<E>`, that `E` is what this one makes it.
+    if !unifyAll(try .traitArgsOf(forTrait, t), argsOf(base)) { return nil }
     .putIn(var e, forTrait, t, base)
     base
   }
@@ -9017,13 +9097,14 @@ extend Checker {
     }
     let inner = ast.expr(e.pos, e.node, e.ty)
     .typed.push(inner)
-    .duties.push(Duty { forTrait: forTrait, ty: t, pos: e.pos })
+    let given = argsOf(base)
+    .duties.push(Duty { forTrait: forTrait, args: given, ty: t, pos: e.pos })
     let name = forTrait ++ '%of'
     e.node = .callExpr(
       callee: variable(e.pos, name),
       args: [inner],
       direct: .some(name),
-      targs: [t],
+      targs: [t] ++ given,
     )
     e.ty = .some(base)
     .typed.push(e)
@@ -9117,7 +9198,19 @@ extend Checker {
       Text::fromUTF8(textWritten(lastOf(b)) ?? 'a')!.count != 1
     let base = stripped(t)
     let shape = present(shapeIn(base))
-    let lean = if long || shape { nil } else { ast.Type?.some(base) }
+    let parts = match b.node {
+      .ifExpr => true,
+      .matchExpr => true,
+      .blockExpr => true,
+      _ => false,
+    }
+    let lean = if shape && !parts {
+      .arrayMeant(b, base)
+    } else if long {
+      nil
+    } else {
+      ast.Type?.some(base)
+    }
     var tb = ast.opened(.expr(var b, lean, false))
     if shape {
       tb = ast.opened(.heldIn(var b, tb, base) ?? tb)
@@ -13439,7 +13532,11 @@ extend Checker {
       callee: variable(e.pos, name),
       args: given,
       direct: .some(name),
-      targs: [if name == '%table' { .paramTy(name: '%T') } else { t }],
+      targs: if name == '%table' {
+        .sig.tparams.map { .paramTy(name: $0) }
+      } else {
+        [t]
+      },
     )
     if holds { heldAny } else { t }
   }
@@ -16048,6 +16145,17 @@ extend Checker {
     // `Self(x)` is wanted to be a `Self`, type arguments and all.
     let own = !std && !present(of) && isSelf(name, q)
     let hint = if own { selfType } else { hint }
+    // The type arguments that are written are as many as it has.
+    let meant:ast.Type? = if std || present(of) || written.isEmpty {
+      nil
+    } else {
+      .some(resolveType(.info, .mod, .sig.tparams, .namedType(
+        pos: e.pos,
+        name: name,
+        mod: q,
+        args: written,
+      )))
+    }
     // A constructor of the type makes one: `Complex(arg: t, abs: r)`.
     if !std && !present(of) {
       if let maker = .makerOf(name, q, given, labels, e.pos) {
@@ -16055,7 +16163,8 @@ extend Checker {
       }
       if let forTrait = .shapeOf(name, q, e.pos) {
         // `Shape(x)`: `x`, of whatever type of the trait, as a `Shape`.
-        let t = heldType(.info, forTrait, e.pos)
+        let some = ast.sure(.info.traits[forTrait]).params.map { _ in fresh() }
+        let t = meant ?? heldType(.info, forTrait, some, e.pos)
         if given.count != 1 || labels.count > 0 {
           ast.fail(
             e.pos,

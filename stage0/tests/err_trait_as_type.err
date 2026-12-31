@@ -1,1 +1,1 @@
-err_trait_as_type.tsugi:1:7: error: `Sequence` is a trait, not a type
+err_trait_as_type.tsugi:1:7: error: `Sequence` takes 1 type argument(s), found 0

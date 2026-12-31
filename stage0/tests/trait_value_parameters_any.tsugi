@@ -1,0 +1,10 @@
+// An `Any` of one holds what it holds; and it has a name.
+let a:Any = Any(Sequence([1, 2]))
+say(a as [I64], a.typeName, Sequence<I64>.name, Collection<Bytes>.name)
+let s:Sequence<(I64, Bytes)> = [1: 'a', 2: 'b']
+for (k, v) in s { say(k, v) }
+let t:Sequence<Grapheme> = Text('abc')
+say(t.toArray().count, t)
+let u:Collection<Byte> = 'xyz'
+say(u.count, u.at(0), u)
+

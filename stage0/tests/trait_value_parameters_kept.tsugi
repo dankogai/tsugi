@@ -1,0 +1,15 @@
+// Kept by a link, in a tuple, a Result, and given by a function.
+let link = Sequence([1])^
+say(link^)
+link^ = 1 ... 2
+say(link^)
+let p = (Sequence([1]), 2)
+say(p.0, p)
+let r:Result<Sequence<I64>, Bytes> = .ok([1, 2])
+say(r)
+let t():Result<Sequence<I64>, Bytes> { .ok(1 ... 2) }
+say(t())
+let o():Sequence<I64>? { [4] }
+say(o())
+let m():Sequence<Text> { return [] }
+say(m())

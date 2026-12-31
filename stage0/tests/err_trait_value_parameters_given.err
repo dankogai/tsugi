@@ -1,0 +1,1 @@
+err_trait_value_parameters_given.tsugi:4:23: error: argument 1 of `Shape` must be Shape<Bytes>, found Sq; it is a `Shape<Int64>`

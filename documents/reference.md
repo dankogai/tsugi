@@ -1236,8 +1236,9 @@ every type that implements the trait.
 
 ### Traits as types
 
-A trait without parameters, or another name of one, written where a type is, is
-the type of a value of any type that implements it.
+A trait, with its arguments if it has parameters, `Shape` or `Sequence<I64>`, or
+another name of one, written where a type is, is the type of a value of any type
+that implements it with those.
 [trait.md](trait.md#a-trait-as-a-type) has examples.
 
 - What the trait asks for, and each that it refines, is of values. An error at
@@ -1248,7 +1249,12 @@ the type of a value of any type that implements it.
   element, a field, and each side of an `if`, a `match` or a `??`. Nothing
   within a value is made over: an `[I64]` is no `[Trait]`.
 - `Trait(x)` makes one of an `x` of a type that implements it. Of a `Trait` it
-  is that.
+  is that. The trait's arguments are what the type of `x` makes them, or are
+  written, `Trait<I64>(x)`.
+- Where a `Trait<E>` is wanted and `E` is not known, `E` is what the value makes
+  it. An array that is written out is of the elements that make it a
+  `Trait<E>`, if arrays implement `Trait`: of `U8`s where a `Sequence<U8>` is
+  wanted.
 - Beside a `Trait`, in an array or a map that is written out, an `if` or a
   `match`, a value of the trait is one.
 - It implements the trait, those that it refines, and `Textable`. It has what
@@ -1259,7 +1265,8 @@ the type of a value of any type that implements it.
 - It is not `Equatable`, `Comparable` or `Hashable`.
 - A copy is a value of its own: a function declared `var`, a `set` or a
   subscript's `set` changes what the one holds.
-- `Trait.name` is the name of the trait.
+- `Trait.name` is the name of the trait, with its arguments: `Shape`,
+  `Sequence<Int64>`.
 
 ### Bounds
 

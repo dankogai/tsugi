@@ -3374,3 +3374,6 @@ said "`!` found nil" of a full disk; now it says that the disk is full. The
 other find was older than that: `[x, 1]` compiled and `[1, x]` did not, as the
 first element was settled before the second was looked at. A number has no type
 of its own, so it now waits for the first thing beside it that has one.
+
+"Release 0.8.1", said Dan, still on the first day of the year. `[1, x]` is what
+`[x, 1]` is, and a full disk says that it is full.

@@ -1,0 +1,1 @@
+err_any_given.tsugi:3:3: error: argument 1 of `f` must be Any, found Int64; `Any(n)` makes one of it

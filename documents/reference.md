@@ -2191,6 +2191,15 @@ stands. So `[1, nil]`, `[nil, 1]` and, with an `x` of `I64?`, `[2, x]` are of
 `[I64?]`, and `["a": 1, "b": nil]` is a `[Text:I64?]`. It does not reach into
 an element: `[[1], [nil]]` is an error.
 
+A number or a byte written out before one that says its type is of that type:
+with an `x` of `I32`, `[1, x]` is an `[I32]` as `[x, 1]` is. It is the same of
+the keys and the values of a map, the elements of a set, the sides of an `if`,
+the arms of a `match` and what is on the left of `++`: `[1: 3, 2: x]`,
+`Set(1, x)`, `b ? 1 : x` and `[0] ++ [x]`. This one reaches into an element:
+`[[1, 2], [3, x]]` and `[(1, 2), (x, 3)]` are of `I32` too. Where the number
+cannot be of that type it is an `I64` or an `F64`, and the error is at what does
+not fit it: `[1, flag]`.
+
 What is wanted of a call of a generic function says what is wanted of its
 arguments. With `make<T>(x:T):[T]`, `let xs:[U8] = make(3)` makes the `3` a
 `U8`, and `let xs:[I64?] = make(n)` puts an `n` of `I64` in `.some(...)`. It is

@@ -1,0 +1,17 @@
+// `r.value!` in a World: what went wrong, where it has a text.
+var w = World()
+let run(s:Bytes) { say(w.eval(Text(s))) }
+run('struct Broken { .code:I64 }')
+run('let part(n:I64):Result<I64, Text> { n > 2 ? .err(Text(\'no\')) : .ok(n) }')
+run('let done(n:I64):Result<(), Broken> { n > 2 ? .err(Broken(n)) : .ok(()) }')
+run('let last():Result<I64, ():()> { .err({ }) }')
+run('(part(1).value!, part(3).value)')
+run('part(3).value!')
+run('done(1).value!')
+run('done(3).value!')
+run('last().value!')
+run('let of<T, E>(r:Result<T, E>):T { r.value! }')
+run('let why<T, E:Textable>(r:Result<T, E>):T { r.value! }')
+run('of(part(3))')
+run('why(part(3))')
+run('let v = part(3).value; v!')

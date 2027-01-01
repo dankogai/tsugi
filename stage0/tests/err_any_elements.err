@@ -1,0 +1,1 @@
+err_any_elements.tsugi:2:16: error: `xs` is declared [Any] but initialized with [Int64]; `.map { Any($0) }` makes one of it

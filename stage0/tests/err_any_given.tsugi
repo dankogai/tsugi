@@ -1,0 +1,3 @@
+let f(a:Any) { say(a) }
+let n = 1
+f(n)

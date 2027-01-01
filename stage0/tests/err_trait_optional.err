@@ -1,0 +1,1 @@
+err_trait_optional.tsugi:4:16: error: `s` is declared Shape? but initialized with Sq?; `.map { Shape($0) }` makes one of it

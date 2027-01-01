@@ -1,0 +1,1 @@
+err_any_wanted.tsugi:1:13: error: `a` is declared Any but initialized with Int64; `Any(...)` makes one of it

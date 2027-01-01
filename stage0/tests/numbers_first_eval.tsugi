@@ -1,0 +1,9 @@
+// Numbers before a value that says what they are, in a World.
+var w = World()
+let run(s:Bytes) { say(w.eval(Text(s))) }
+run('let x:I32 = 5; let xs = [x]; let yes = true')
+run('([1, x], [1.0, F32(x)], [1, 5n], [[1, 2], [3, x]], [(1, 2), (x, 3)])')
+run('(yes ? 1 : x, match x { 1 => 0, _ => x }, if yes { 1 } else { x })')
+run('([1: 3, 2: x], [1: 3, x: 2], [1:, x:], [0] ++ xs ++ [2])')
+run('[1, x].map { $0 + x }')
+run('[300, U8(1)]')

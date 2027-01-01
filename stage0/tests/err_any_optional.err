@@ -1,0 +1,1 @@
+err_any_optional.tsugi:2:14: error: `a` is declared Any? but initialized with Int64?; `.map { Any($0) }` makes one of it

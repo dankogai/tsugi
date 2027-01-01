@@ -1,0 +1,10 @@
+// Lists of a type that is a list of itself, which nothing is asked of for ever.
+recursive typealias Nest = [Nest]
+recursive typealias Bag = [Bag:]
+let none:Nest = []
+let one:Nest = [none]
+let two:Nest = one ++ [one]
+let b = two.count > 1
+say(two, [[]] ++ two, b ? [] : two, match b { true => [one, []], _ => two })
+let empty:Bag = [:]
+say(empty | [empty:], b ? [empty:] : empty)

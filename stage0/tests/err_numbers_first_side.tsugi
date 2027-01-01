@@ -1,0 +1,2 @@
+let flag = true
+say(flag ? 1 : flag)

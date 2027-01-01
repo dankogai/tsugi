@@ -5645,6 +5645,11 @@ let mapRebuild<K:Hashable, V>(var m:[K:V]) {
   }
 }
 
+// Where `r.value!` of a Result ends if that is an `.err(e)`: the compilers mak\
+e
+// it `match r { .ok(x) => x, .err(e) => trap(_noValue(e.toText())) }`.
+let _noValue(why:Text):Bytes { \'`!` found an error: \' ++ why._bytes }
+
 // The entry of `m[k]!`, which is there: what it holds is changed in place.
 let mapSure<K:Hashable, V>(m:[K:V], k:K):I64 {
   let e = mapFind(m, k)

@@ -1,0 +1,5 @@
+// A type of the program that is called `Set` is no set.
+struct Set { .a:I64, .b:I32 }
+let x:I32 = 5
+say([Set(1, 2), Set(3, x)])
+say([Set(1, 2), Set(3, 4)])

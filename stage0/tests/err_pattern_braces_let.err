@@ -1,0 +1,1 @@
+err_pattern_braces_let.tsugi:2:8: error: a struct is taken apart by parentheses in a pattern: `P(x: p)`

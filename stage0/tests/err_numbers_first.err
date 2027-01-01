@@ -1,0 +1,1 @@
+err_numbers_first.tsugi:2:12: error: array element must be Int64, found Text

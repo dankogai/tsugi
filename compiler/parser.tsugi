@@ -5388,6 +5388,13 @@ extend Parser {
       let mod = .qualifier()
       let name = .tok().text
       .i += 1
+      if .isOp('{') {
+        ast.fail(
+          pos,
+          'a struct is taken apart by parentheses in a pattern: `' ++ name ++
+            '(x: p)`',
+        )
+      }
       if !.isOp('(') { ast.fail(pos, noDot) }
       let (args, labels) = .fieldsOf(name, pos, .pattern)
       return ast.pattern(

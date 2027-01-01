@@ -4684,6 +4684,13 @@ export function parse(
       // `Point(x: p)`, or `shapes.Point(x: p)`.
       const mod = qualifier();
       const name = toks[i++].text;
+      if (at("op", "{")) {
+        fail(
+          pos,
+          "a struct is taken apart by parentheses in a pattern: `" + name +
+            "(x: p)`",
+        );
+      }
       if (!at("op", "(")) fail(pos, NO_DOT);
       return { k: "record", pos, name, mod, ...fields(name) };
     }

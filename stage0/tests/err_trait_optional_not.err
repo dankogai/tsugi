@@ -1,0 +1,1 @@
+err_trait_optional_not.tsugi:4:16: error: `s` is declared Shape? but initialized with Int64?; it does not implement `Shape`

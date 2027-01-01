@@ -7746,30 +7746,38 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           showType(why) + "` does not implement `Textable`",
       );
     }
-    const name = (name: string): Expr => ({ k: "var", pos, name });
+    const died: Expr = {
+      k: "call",
+      pos,
+      callee: reading({ k: "var", pos, name: "STD" }, "die"),
+      args: [said(pos)],
+    };
+    Object.assign(e, okOr(e.e, died, pos, drop));
+    return exprInner(e, hint, drop);
+  }
+
+  // What the error that `okOr` has found says.
+  function said(pos: Pos): Expr {
+    const callee = reading({ k: "var", pos, name: "%error" }, "toText");
+    return { k: "call", pos, callee, args: [] };
+  }
+
+  // The value of `e`, a Result, or `bad` if it is an error, which is `%error`
+  // there. With `drop` nothing is kept of a success.
+  function okOr(e: Expr, bad: Expr, pos: Pos, drop = false): Expr {
     const arm = (choice: string, to: Pattern, body: Expr): Arm => ({
       pat: { k: "ctor", pos, name: choice, args: [to], std: true },
       body,
     });
-    const said: Expr = {
-      k: "call",
-      pos,
-      callee: reading(name("%error"), "toText"),
-      args: [],
-    };
-    const died: Expr = {
-      k: "call",
-      pos,
-      callee: reading(name("STD"), "die"),
-      args: [said],
-    };
-    // As a statement, `try` keeps nothing of a success.
     const good = drop
       ? arm("ok", { k: "wild", pos }, { k: "block", pos, stmts: [] })
-      : arm("ok", { k: "bind", pos, name: "%value" }, name("%value"));
-    const bad = arm("err", { k: "bind", pos, name: "%error" }, died);
-    Object.assign(e, { k: "match", scrut: e.e, arms: [good, bad] });
-    return exprInner(e, hint, drop);
+      : arm("ok", { k: "bind", pos, name: "%value" }, {
+        k: "var",
+        pos,
+        name: "%value",
+      });
+    const arms = [good, arm("err", { k: "bind", pos, name: "%error" }, bad)];
+    return { k: "match", pos, scrut: e, arms };
   }
 
   // `e.name`.
@@ -8698,10 +8706,208 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       (choiceWritten(e, t) || choiceWritten(e, stripped(t)));
   }
 
+  // Whether `e` is written `Set(...)`, which is core's if no type of the
+  // program is called so.
+  function setWritten(e: Expr & { k: "ctor" }): boolean {
+    return e.name === "Set" && e.mod === undefined && e.labels === undefined;
+  }
+
+  // Whether `e` is, or has in it, a number or a byte that is written out and
+  // may be of the type of what is beside it: `1`, `[1]`, `(1, a)`.
+  function numbered(e: Expr): boolean {
+    if (bitNumeral(e) || oneByte(e)) return true;
+    switch (e.k) {
+      case "array":
+        return !e.elems.some(spreads) && e.elems.some(numbered);
+      case "map":
+        return !e.entries.some((x) => spreads(x.key)) &&
+          e.entries.some((x) => numbered(x.key) || numbered(x.value));
+      case "ctor":
+        return (listed(e) || setWritten(e)) && !e.args.some(spreads) &&
+          e.args.some(numbered);
+      case "binary":
+        return e.op === "++" && numbered(e.l) && numbered(e.r);
+      case "block":
+        return e.tail !== undefined && numbered(e.tail);
+    }
+    const sides = sidesOf(e);
+    return sides !== undefined && sides.some(numbered) &&
+      sides.every((x) => bareNil(x) || numbered(x));
+  }
+
+  // Whether `e` is a `nil`, `[]` or `[:]`, which says nothing of what is in it.
+  function blank(e: Expr): boolean {
+    return bareNil(e) || e.k === "array" && e.elems.length === 0 ||
+      e.k === "map" && e.entries.length === 0;
+  }
+
+  // Whether `e` says its type by itself, with what is written out in it.
+  function says(e: Expr): boolean {
+    if (standalone(e) || ofSelf(e)) return true;
+    switch (e.k) {
+      case "array":
+        return e.elems.some((x) => says(spreads(x) ? x.e : x));
+      case "map":
+        return e.entries.some((x) => says(x.key) || says(x.value));
+      case "ctor":
+        return e.args.some(says) || e.std !== true && !numbered(e);
+      case "binary":
+        return e.op === "++" && (says(e.l) || says(e.r));
+      case "block":
+        return e.tail !== undefined && says(e.tail);
+      case "try":
+        return says(e.e);
+    }
+    if (e.k === "match" && orElse(e.arms)) return says(e.scrut);
+    return sidesOf(e)?.some(says) ?? false;
+  }
+
+  // Whether what is written out in `e` may be of the type `t`, as far as its
+  // numbers and its shape go.
+  function couldBe(e: Expr, t: Type): boolean {
+    const of = opened(stripped(opened(t)));
+    if (of.k === "meta") return true;
+    if (bitNumeral(e)) {
+      const real = floating(e);
+      return (real ? isFloat(of) : isInteger(of) || isBig(of)) ||
+        of.k === "adt" && numeral(e) &&
+          info.fns.has(
+            of.name + "::from" + (real ? "Float" : "Integer") + "Literal",
+          );
+    }
+    if (oneByte(e)) return of.k === "byte" || isBytes(of);
+    if (!numbered(e)) return true;
+    const args = of.k === "adt" ? of.args : [];
+    switch (e.k) {
+      case "array":
+        return of.k === "array" && e.elems.every((x) => couldBe(x, of.elem));
+      case "map":
+        return isNamed(of, "core.Dict") &&
+          e.entries.every((x) =>
+            couldBe(x.key, args[0]) && couldBe(x.value, args[1])
+          );
+      case "ctor":
+        return isNamed(of, "core." + e.name) &&
+          e.args.every((x, n) => couldBe(x, args[e.name === "Set" ? 0 : n]));
+      case "binary":
+        return couldBe(e.l, of) && couldBe(e.r, of);
+      case "block":
+        return couldBe(e.tail!, t);
+    }
+    return sidesOf(e)!.every((x) => couldBe(x, t));
+  }
+
+  // What the numbers written out in `e` are of, by what stands in their places
+  // in `by`, which is to be of the same type: what nothing says is left open.
+  function ledBy(e: Expr, by: Expr): Type | undefined {
+    // Of parts that are all of one type, the first that is a number and the
+    // first that says.
+    const one = (es: Expr[], bys: Expr[]): Type | undefined => {
+      const first = es.find(numbered);
+      if (first === undefined) return undefined;
+      for (const x of bys) {
+        const t = ledBy(first, x);
+        if (t !== undefined && es.every((e) => couldBe(e, t))) return t;
+      }
+      return undefined;
+    };
+    if (e.k === "array" && by.k === "array" && !by.elems.some(spreads)) {
+      const elem = one(e.elems, by.elems);
+      return elem && { k: "array", elem };
+    }
+    if (
+      e.k === "map" && by.k === "map" && !by.entries.some((x) => spreads(x.key))
+    ) {
+      const key = one(
+        e.entries.map((x) => x.key),
+        by.entries.map((x) => x.key),
+      );
+      const value = one(
+        e.entries.map((x) => x.value),
+        by.entries.map((x) => x.value),
+      );
+      if (key === undefined && value === undefined) return undefined;
+      return {
+        k: "adt",
+        name: "core.Dict",
+        args: [key ?? fresh(), value ?? fresh()],
+      };
+    }
+    if (
+      e.k === "ctor" && by.k === "ctor" && e.name === by.name &&
+      !by.args.some(spreads) &&
+      (listed(e) && by.std === true ||
+        setWritten(e) && setWritten(by) && typeMade(e) === "core.Set")
+    ) {
+      const args = e.name === "Set"
+        ? [one(e.args, by.args)]
+        : e.args.map((x, n) => numbered(x) ? ledBy(x, by.args[n]) : undefined);
+      if (args.every((t) => t === undefined)) return undefined;
+      return {
+        k: "adt",
+        name: "core." + e.name,
+        args: args.map((t) => t ?? fresh()),
+      };
+    }
+    if (!says(by)) return undefined;
+    const t = opened(expr(by));
+    return t.k !== "meta" && couldBe(e, t) ? t : undefined;
+  }
+
+  // What the numbers written out at the beginning of `es`, which are to be of
+  // one type, are of: the type of the first after them that says it, if they
+  // may be of it. So `[1, x]` is what `[x, 1]` is. `look`, if given, gives the
+  // type of one, which is asked of one alone.
+  function toldBy(
+    es: Expr[],
+    look?: (n: number) => Type,
+  ): Type | undefined {
+    const from = es.findIndex((e) => !blank(e));
+    if (from < 0 || !numbered(es[from])) return undefined;
+    for (let n = from + 1; n < es.length; n++) {
+      if (blank(es[n])) continue;
+      let t: Type | undefined;
+      if (look === undefined) t = ledBy(es[from], es[n]);
+      else if (says(es[n])) t = opened(look(n));
+      if (
+        t !== undefined && t.k !== "meta" &&
+        es.slice(from, n).every((e) => blank(e) || couldBe(e, t!))
+      ) return opened(stripped(t));
+      if (look !== undefined && t !== undefined || !numbered(es[n])) break;
+    }
+    return undefined;
+  }
+
+  // Whether nothing is wanted, as far as `hint` says, or only a list of what
+  // is not known, `deep` lists deep at most: a type may be a list of itself.
+  function unhinted(hint: Type | undefined, deep = 8): boolean {
+    const t = hint && opened(hint);
+    if (t === undefined || t.k === "meta") return true;
+    if (deep === 0) return false;
+    return t.k === "array" && unhinted(t.elem, deep - 1) ||
+      t.k === "adt" && /^core\.(Dict|Set|Tuple\d+)$/.test(t.name) &&
+        t.args.every((a) => unhinted(a, deep - 1));
+  }
+
+  // What is wanted of `l` in `l ++ r` by the array that `r` is: what is written
+  // out in `l` is of its elements' type.
+  function joinedTo(l: Expr, r: Expr): Type | undefined {
+    if (numbered(l)) {
+      const t = ledBy(l, r);
+      return t?.k === "array" ? t : undefined;
+    }
+    if (!listed(l) || listed(r) || !says(r)) return undefined;
+    const t = opened(expr(r));
+    const wide = t.k === "array" &&
+      (depth(t.elem) > 0 || holds(opened(t.elem)) !== undefined);
+    return wide ? t : undefined;
+  }
+
   // Whether `e` is an array, a map, a set or a tuple that is written out, whose
   // parts may be of what those of the value beside it are.
   function listed(e: Expr): boolean {
     return e.k === "array" || e.k === "map" ||
+      e.k === "binary" && e.op === "++" && listed(e.l) && listed(e.r) ||
       e.k === "ctor" && e.std === true &&
         (e.name === "Set" || e.name.startsWith("Tuple"));
   }
@@ -8907,6 +9113,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return x + " as " + showType(t);
   }
 
+  // What makes an `Any`, or a value of a trait that `g` is of, of `e`, a `g`.
+  function madeWide(e: Expr, want: Type, g: Type): string {
+    const w = opened(stripped(opened(want)));
+    const of = holds(w);
+    if (of === undefined ? !isNamed(w, ANY) : !traitArgsOf(of, g)) return "";
+    if (g.k === "fn" || g.k === "unit" || depth(g) > 0) return "";
+    if (of !== undefined && joinedOf(of).length > 0) return "";
+    const name = e.k === "var" && /^[a-z]/.test(e.name) ? e.name : "...";
+    return "; `" + showType(w) + "(" + name + ")` makes one of it";
+  }
+
   // What a message says of `e`, a `got`, where a `want` is wanted: what makes
   // one of it.
   function hinted(e: Expr, want: Type, got: Type): string {
@@ -8936,13 +9153,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (holding !== "") {
       return "; `" + holding + "` is what it holds, if it is one";
     }
-    // An array of what is of the trait is not made over by itself.
-    if (w.k === "array" && g.k === "array") {
-      const each = opened(w.elem);
+    const wide = madeWide(e, w, g);
+    if (wide !== "") return wide;
+    // An array of what is of the trait is not made over by itself, and nor is
+    // an optional.
+    const inside = (t: Type) =>
+      t.k === "array"
+        ? opened(t.elem)
+        : t.k === "adt" && t.name === "core.Option"
+        ? opened(t.args[0])
+        : undefined;
+    const each = inside(w);
+    const one = inside(g);
+    if (each !== undefined && one !== undefined && w.k === g.k) {
       const of = holds(each);
-      const have = of === undefined
-        ? undefined
-        : traitArgsOf(of, opened(g.elem));
+      if (isNamed(each, ANY)) return "; `.map { Any($0) }` makes one of it";
+      const have = of === undefined ? undefined : traitArgsOf(of, one);
       if (have !== undefined) {
         const { short } = info.traits.get(of!)!;
         const { args } = each as Type & { k: "adt" };
@@ -8950,7 +9176,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ? "; `.map { " +
             (joinedOf(of!).length === 0
               ? short + "($0)"
-              : "(x:" + showType(g.elem) + "):" + showType(each) + " in x") +
+              : "(x:" + showType(one) + "):" + showType(each) + " in x") +
             " }` makes one of it"
           : "; each is a `" + showTrait(short, have) + "`";
       }
@@ -9326,7 +9552,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const types: Type[] = [];
       es.forEach((x, n) => {
         if (sofar === undefined) {
-          sofar = fresh();
+          sofar = toldBy(es) ?? fresh();
           expect(x, sofar, what(n));
           types.push(sofar);
         } else if (x.k === "var" && late.has(x.name)) {
@@ -10912,6 +11138,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     whats: string[],
     arms?: Arm[],
     scrut?: Type,
+    lean?: Type,
+    seen?: Set<Expr>,
   ): Type | undefined {
     const nils = sides.map(bareNil);
     const ends = sides.map(endsNil);
@@ -10921,6 +11149,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // The type of side `i`, of which `h` is wanted.
     const side = (i: number, h: Type | undefined): Type => {
       if (arms === undefined) return yielded(sides[i], h);
+      if (seen!.has(sides[i])) return yielded(sides[i], h);
       pushScope();
       pattern(arms[i].pat, scrut!, new Set());
       guarded(arms[i]);
@@ -10935,6 +11164,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // What is wanted of a side that is not an optional yet, and of one
     // that is.
     let base = want === undefined ? undefined : stripped(want);
+    if (unhinted(want)) base = (arms ? lean : toldBy(sides)) ?? base;
     let whole = want;
     let result: Type | undefined = undefined;
     const left: Type[] = [];
@@ -11293,7 +11523,35 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (e.name === SOME) {
           // `e!`, the value of an optional.
           const t = settled(expr(e.e, optionalOf(e.e, hint)));
-          if (t.k === "adt" && t.name === "core.Option") return t.args[0];
+          if (t.k === "adt" && t.name === "core.Option") {
+            // `r.value!` of a Result stops with what went wrong.
+            const from = e.e;
+            if (from.k === "call" && from.direct === "core.Result::value") {
+              const [, why] = (opened(from.args[0].ty!) as Type & { k: "adt" })
+                .args.map(opened);
+              if (
+                why.k !== "meta" &&
+                traitArgsOf("core.Textable", why) !== undefined
+              ) {
+                const { pos } = e;
+                const reason: Expr = {
+                  k: "call",
+                  pos,
+                  callee: { k: "var", pos, name: "core._noValue" },
+                  args: [said(pos)],
+                };
+                const bad: Expr = {
+                  k: "call",
+                  pos,
+                  callee: { k: "var", pos, name: "core.trap" },
+                  args: [reason],
+                };
+                replace(e, okOr(from.args[0], bad, pos, drop));
+                return exprInner(e, hint, drop);
+              }
+            }
+            return t.args[0];
+          }
           const held = fresh();
           if (!unify(t, { k: "adt", name: "core.Option", args: [held] })) {
             fail(e.namePos, notOptional(t));
@@ -11542,15 +11800,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             };
             t = opened(expr(e.args[0]));
           }
+          const written = typeWritten(e.args[1])!;
+          const of = resolveType(info, mod, sig.tparams, written);
           if (t.k !== "adt" || t.name !== ANY) {
             fail(
               e.pos,
               "`as` is asked of an `Any` or of a value of a trait, and this " +
-                "is " + showType(t),
+                "is " + showType(t) + madeWide(e.args[0], of, t),
             );
           }
-          const written = typeWritten(e.args[1])!;
-          const of = resolveType(info, mod, sig.tparams, written);
           const o = opened(of);
           if (o.k === "adt" && o.name === ANY) {
             fail(e.args[1].pos, "an `Any` never holds an `Any`");
@@ -11901,11 +12159,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           spelled = "push";
           e.callee = { k: "var", pos: e.callee.pos, name: "_pushAll" };
         }
-        // core, and the eval library, may call the runtime by a bare name.
-        const home = mod.name + ".";
+        // core, and the eval library, may call the runtime by a bare name; and
+        // `r.value!` stops by `trap` in any.
+        const home = name === "core.trap" ? "core." : mod.name + ".";
         if (
           name !== undefined && name.startsWith(home) &&
-          (mod.name === "core" || mod.library) && !info.fns.has(name)
+          (home === "core." || mod.library) && !info.fns.has(name)
         ) {
           const short = name.slice(home.length);
           const intrinsic = INTRINSICS[short];
@@ -13128,6 +13387,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // Where nothing says what the values are, they say it together.
         const apart = opened(value).k === "meta" &&
           !e.entries.some((x) => spreads(x.key));
+        if (apart && opened(key).k === "meta") {
+          const t = toldBy(e.entries.map((x) => x.key));
+          if (t !== undefined) unify(key, t);
+        }
         for (const entry of e.entries) {
           if (spreads(entry.key)) {
             expect(entry.key.e, whole, "what is spread into a map");
@@ -13627,7 +13890,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (e.op === "++") {
           // On a type that has `concat`, a Text, `a ++ b` is
           // `a.concat(b)`.
-          const on = settled(expr(e.l, hint));
+          const lean = unhinted(hint) ? joinedTo(e.l, e.r) : undefined;
+          const on = settled(expr(e.l, lean ?? hint));
           if (
             on.k !== "array" && on.k !== "meta" &&
             onValue(on, "concat")?.self
@@ -13814,7 +14078,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : ["`if` branch", "`else` branch"],
         );
         if (made !== undefined) return made;
-        const then = yielded(e.then, hint);
+        const lean = unhinted(hint) ? toldBy([e.then, e.else]) : undefined;
+        const then = yielded(e.then, lean ?? hint);
         return beside(
           e.then,
           then,
@@ -13845,6 +14110,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // `.some(...)`.
         const sides = drop ? undefined : sidesOf(e);
         const what = orElse(e.arms) ? "what is after `??`" : "`match` arm";
+        // An arm that says what the numbers before it are is looked at first.
+        const seen = new Set<Expr>();
+        const told = drop || e.quiet || !unhinted(hint)
+          ? undefined
+          : toldBy(e.arms.map((arm) => arm.body), (n) => {
+            const { pat, body } = e.arms[n];
+            pushScope();
+            pattern(pat, scrut, new Set());
+            guarded(e.arms[n]);
+            const t = expr(body);
+            scopes.pop();
+            seen.add(body);
+            return t;
+          });
         let result: Type | undefined = sides === undefined
           ? undefined
           : optional(
@@ -13853,15 +14132,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             sides.map(() => what),
             e.arms,
             scrut,
+            told,
+            seen,
           );
         const done: Expr[] = [];
         const dones: Type[] = [];
         for (const arm of result === undefined ? e.arms : []) {
           pushScope();
-          always = e.arms.length === 1 && !arm.own;
-          pattern(arm.pat, scrut, new Set());
-          always = false;
-          guarded(arm);
+          if (!seen.has(arm.body)) {
+            always = e.arms.length === 1 && !arm.own;
+            pattern(arm.pat, scrut, new Set());
+            always = false;
+            guarded(arm);
+          }
           if (drop || e.quiet) {
             if (!drop && hint?.k !== "unit") valued(e.pos, arm.body);
             // An arm that is a bare expression is put in a block, which
@@ -13878,7 +14161,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             result = UNIT;
           } else {
             const [t, found] = result === undefined
-              ? [yielded(arm.body, hint), undefined]
+              ? [yielded(arm.body, told ?? hint), undefined]
               : besides(done, dones, result, arm.body, what, hint);
             done.push(arm.body);
             dones.push(found ?? t);

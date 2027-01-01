@@ -1,0 +1,1 @@
+err_numbers_first_float.tsugi:2:9: error: array element must be Int64, found Float32; write `1.0`

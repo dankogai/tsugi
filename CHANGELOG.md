@@ -5,6 +5,26 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Fixed
+
+- **`r.value!` of a `Result` says what went wrong.** It stopped the program with
+  "`!` found nil" and kept the reason to itself. It is "`!` found an error: disk
+  full" now, where the error has a text, in a `World` too. See
+  [Result.md](documents/Result.md#not-to-be-dropped).
+- **A number written first is of what comes after it.** With an `x` of `I32`,
+  `[x, 1]` compiled and `[1, x]` did not; nor did `b ? 1 : x`,
+  `if b { 1 } else { x }`, `match n { 1 => 0, _ => x }`, `[1: 3, 2: x]`,
+  `Set(1, x)`, `[[1, 2], [3, x]]` and `[(1, 2), (x, 3)]`. All do now, and so
+  with any other type a number may be of: `[1.0, f]` of an `F32`, `[1, n]` of a
+  `BigInt`, `[1.0, z]` of a `Complex`.
+- **`[0] ++ xs` is of what `xs` is**, as `xs ++ [0]` was: with an `[I32]`, an
+  `[F64?]`, a `[Byte]`, an `[[I32]]` or a `[Shape]` on the right.
+- Four messages say what to write. `dog as Animal`, `let a:Any = 1` and a `Dog?`
+  where an `Animal?` is wanted name `Animal(dog)`, `Any(...)` and
+  `.map { Animal($0) }`, and the pattern `P { x: 1 }` names `P(x: p)`.
+
 ## 0.8.0, 2027-01-01
 
 This release changes the language: five things that compiled do not any more.

@@ -157,8 +157,9 @@ let main() {
 2: 3
 ```
 
-- `r.value!` is the value for certain, and stops the program where there is
-  none.
+- `r.value!` is the value for certain. Where there is none it stops the program
+  with what went wrong, if the error is `Textable`:
+  ``main.tsugi line 6: `!` found an error: disk full``.
 
 ## Not to be dropped
 
@@ -168,7 +169,7 @@ without a word. One of these says what is to be done of it:
 | Written                             | If it failed                            |
 | ----------------------------------- | --------------------------------------- |
 | `try writeFile(path, data)`         | the function returns the `.err(e)`, and [at the top of a file](Toplevel.md#try-at-the-top) the program ends with it |
-| `writeFile(path, data).value!`      | the program stops                       |
+| `writeFile(path, data).value!`      | the program stops with the error        |
 | `let _ = writeFile(path, data)`     | it goes on, and nobody hears of it      |
 
 - The same holds of the last value of a function, a closure or a branch that

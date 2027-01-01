@@ -3367,3 +3367,10 @@ first, and then held `self`'s to its type. Now a choice still wins, and what
 
 "Release 0.8.0", said Dan, on the first day of the year. An array holds shapes of
 any kind now, and a failure is not dropped without a word.
+
+"Check what is left to do for the next version", said Dan, and then "Fix all
+four". 0.8.0 tells whoever drops a `Result` to write `.value!`, and that then
+said "`!` found nil" of a full disk; now it says that the disk is full. The
+other find was older than that: `[x, 1]` compiled and `[1, x]` did not, as the
+first element was settled before the second was looked at. A number has no type
+of its own, so it now waits for the first thing beside it that has one.

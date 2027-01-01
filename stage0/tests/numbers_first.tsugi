@@ -1,0 +1,84 @@
+// Numbers written before a value that says what they are: `[1, x]` is what
+// `[x, 1]` is.
+let x:I32 = 5
+let f:F32 = 1.5
+let c = Byte(99)
+let o:I32? = 4
+let yes = true
+
+// Elements, `nil` and empty arrays among them.
+say([1, x], [1, 2, x, 300], [-1, x], [~1, x], [1 << 3, x], [1, 2 + x])
+say([1, nil, x], [nil, 1, x], [1, o], [1, o ?? 2], [1, o!])
+say([1.0, f], [1.0 / 2.0, f], [1, 5n], ['a', c], [1, U8(2)])
+say([1.0, Complex(1.0, 2.0)], [1, JSON::parse('[1]')])
+say([[], [1], [x]], [[1, 2], [3, x]], [[1], [o]], [[1, 2, 3], [4, x]])
+
+// What is in a tuple, a map or a set.
+say([(1, 2), (x, 3)], [(1, 2), (3, 4), (x, x)], [(1, [1]), (2, [x])])
+say([(Text('a'), 1), (Text('b'), x)], [(1, o), (2, x)])
+say([1: 3, 2: x], [1: 3, x: 2], [1: nil, 2: x], [[1: 2], [3: x]])
+say(Set(1, 2, x), [1:, x:], [Set(1, 2), Set(3, x)])
+
+// The sides of an `if` and the arms of a `match`.
+let side(b:Bool, n:I32):I32 {
+  let a = b ? 1 : n
+  let c = if b { 2 } else { let m = n + 1; m }
+  let d = match n { 1 => 0, 2 => { let k = n; k + 1 }, _ => n }
+  let e = if n == 1 { 1 } else if n == 2 { 2 } else { n }
+  let f = if let v = o, b { 0 } else { n }
+  a + c + d + e + f
+}
+say(side(true, 1), side(false, 1), side(true, 7), side(false, 7))
+let maybe(n:I64):[I32?] {
+  [
+    match n { 1 => nil, 2 => 0, _ => x },
+    match n { 1 => 0, 2 => nil, _ => x },
+    n == 1 ? 0 : o,
+  ]
+}
+say(maybe(1), maybe(2), maybe(3))
+say(match x { 1 => [1, 2], 2 => [3, x], n => [4, n] })
+say(match x { 1 => (1, 2), n => (n, 3) })
+
+// `++`, whose right side is what the left one is to be.
+let xs:[I32] = [1]
+let os:[F64?] = [1.0]
+let bs:[Byte] = 'ab'
+say([0] ++ xs, [0] ++ xs ++ [2], [0] ++ [1] ++ xs, [0] ++ ([1] ++ xs))
+say([2.0] ++ os, 'c' ++ bs, ['a', 'b'] ++ bs, [[2]] ++ [xs], [1] ++ [x])
+say([(1, 2)] ++ [(x, 3)], [0] ++ xs.map { $0 * 2 }, [0] ++ xs[0 ..< 1])
+say([1] ++ [2] == xs, xs == [1] ++ [2])
+
+trait Shape { let .area():I64 }
+struct Sq { .n:I64 }
+extend Sq: Shape { let .area():I64 { .n * .n } }
+let shapes:[Shape] = [Sq(1)]
+say(([Sq(2), Sq(3)] ++ shapes ++ [Sq(4)]).map { $0.area() })
+
+// In a function of a type, in a generic one, and given to one.
+struct S { .n:I32, .ns:[I32] }
+extend S {
+  let .all():[I32] { [0] ++ .ns ++ [.n] }
+  let .two():[I32] { [1, .n] }
+  let .one(b:Bool) { say(b ? 1 : .n) }
+}
+let s = S(7, [2])
+say(s.all(), s.two())
+s.one(true)
+s.one(false)
+let shown<T:Textable>(ts:[T]) { say(ts) }
+shown([0, x])
+shown([0] ++ [x])
+shown(yes ? [0] : [x])
+shown([(0, 1), (x, 2)])
+for n in [0, x] { say([n, x]) }
+
+// What may fail, and a closure that calls itself.
+let read():Result<I32, Text> { .ok(3) }
+let reads():Result<[I32], Text> { .ok([1, try read()] ++ [0, 1]) }
+say(reads())
+let fact = { (n:I64) in n < 2 ? 1 : n * $(n - 1) }
+say(fact(10))
+
+// Nothing says it: they are `I64`s.
+say([1, 2], yes ? 1 : 2, [1] ++ [2], [(1, 2.5)])

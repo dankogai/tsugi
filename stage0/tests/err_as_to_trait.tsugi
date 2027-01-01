@@ -1,0 +1,5 @@
+trait Shape { let .area():I64 }
+struct Sq { .n:I64 }
+extend Sq: Shape { let .area():I64 { .n * .n } }
+let s = Sq(1)
+let t = s as Shape

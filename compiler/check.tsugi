@@ -6408,12 +6408,47 @@ let standalone(e:ast.Expr):Bool {
   }
 }
 
+// Whether `e` is written `Set(...)`, which is core's if no type of the program
+// is called so.
+let setWritten(e:ast.Expr):Bool {
+  match e.node {
+    .ctorExpr(name: 'Set', mod: nil, labels: labels) => labels.isEmpty,
+    _ => false,
+  }
+}
+
+// Whether `e` is, or has in it, a number or a byte that is written out and
+// may be of the type of what is beside it: `1`, `[1]`, `(1, a)`.
+let numbered(e:ast.Expr):Bool {
+  if bitNumeral(e) || oneByte(e) { return true }
+  match e.node {
+    .arrayExpr(elems: es) => !ast.anySpread(es) && es.some({ numbered($0) }),
+    .mapExpr(entries) => !entries.some({ ast.spreads($0.key) }) &&
+      entries.some({ numbered($0.key) || numbered($0.value) }),
+    .ctorExpr(args: args) => {
+      (listed(e) || setWritten(e)) && !ast.anySpread(args) &&
+        args.some({ numbered($0) })
+    }
+    .binaryExpr(op, l, r) => op == '++' && numbered(l) && numbered(r),
+    .blockExpr(_, tail) => {
+      let last = tail ?? return false
+      numbered(last)
+    }
+    _ => {
+      let sides = ast.sidesOf(e)
+      sides.some({ numbered($0) }) &&
+        sides.every({ ast.bareNil($0) || numbered($0) })
+    }
+  }
+}
+
 // Whether `e` is an array, a map, a set or a tuple that is written out, whose
 // parts may be of what those of the value beside it are.
 let listed(e:ast.Expr):Bool {
   match e.node {
     .arrayExpr => true,
     .mapExpr => true,
+    .binaryExpr(op, l, r) => op == '++' && listed(l) && listed(r),
     .ctorExpr(name: name, std: std) => {
       std && (name == 'Set' || name.startsWith('Tuple'))
     }
@@ -6582,6 +6617,33 @@ let gone(t:ast.Type):Bool {
   match t {
     .metaTy(m) => m.div,
     _ => false,
+  }
+}
+
+// Whether nothing is wanted, as far as `hint` says, or only a list of what is
+// not known, `deep` lists deep at most: a type may be a list of itself.
+let unhinted(hint:ast.Type?, deep:I64 = 8):Bool {
+  let t = ast.opened(hint ?? return true)
+  if ast.isMeta(t) { return true }
+  if deep == 0 { return false }
+  match t {
+    .arrayTy(elem) => unhinted(.some(elem), deep - 1),
+    .adtTy(name: name, args: args) => {
+      (ast.has(['core.Dict', 'core.Set'], name) ||
+        name.startsWith('core.Tuple')) && args.every({
+          unhinted(.some($0), deep - 1)
+        })
+    }
+    _ => false,
+  }
+}
+
+// Whether `e` is a `nil`, `[]` or `[:]`, which says nothing of what is in it.
+let blank(e:ast.Expr):Bool {
+  match e.node {
+    .arrayExpr(elems: es) => es.isEmpty,
+    .mapExpr(entries) => entries.isEmpty,
+    _ => ast.bareNil(e),
   }
 }
 
@@ -7604,6 +7666,27 @@ let called(pos:ast.Pos, on:ast.Expr, m:Bytes):ast.Expr {
     pos: pos,
     node: .callExpr(callee: ast.expr(pos: pos, node: callee), args: []),
   )
+}
+
+// What the error that `okOr` has found says.
+let said(pos:ast.Pos):ast.Expr {
+  called(pos, variable(pos, '%error'), 'toText')
+}
+
+// The value of `e`, a Result, or `bad` if it is an error, which is `%error`
+// there. With `drop` nothing is kept of a success.
+let okOr(e:ast.Expr, bad:ast.Expr, pos:ast.Pos, drop:Bool):ast.Node {
+  let arm = { (choice:Bytes, to:ast.PatternNode, body:ast.Expr) in
+    let args = [ast.pattern(pos: pos, node: to)]
+    let node = ast.PatternNode.ctorPat(name: choice, args: args, std: true)
+    ast.Arm { pat: ast.pattern(pos: pos, node: node), body: body }
+  }
+  let good = if drop {
+    arm('ok', .wildPat, ast.expr(pos, .blockExpr(stmts: [], tail: nil)))
+  } else {
+    arm('ok', .bindPat(name: '%value'), variable(pos, '%value'))
+  }
+  .matchExpr(scrut: e, arms: [good, arm('err', .bindPat(name: '%error'), bad)])
 }
 
 let letStmt(pos:ast.Pos, name:Bytes, init:ast.Expr, mut:Bool):ast.Stmt {
@@ -9227,6 +9310,25 @@ extend Checker {
     '; it does not implement `' ++ short ++ '`'
   }
 
+  // What makes an `Any`, or a value of a trait that `g` is of, of `e`, a `g`.
+  let .madeWide(e:ast.Expr, want:ast.Type, g:ast.Type):Bytes {
+    let w = ast.opened(stripped(ast.opened(want)))
+    if let of = shapeIn(w) {
+      if !present(.traitArgsOf(of, g)) { return '' }
+      if !ast.joinedOf(of).isEmpty { return '' }
+    } else if !isAnyType(w) {
+      return ''
+    }
+    if ast.has(['fn', 'unit'], ast.kind(g)) || depth(g) > 0 { return '' }
+    let given = match e.node {
+      .varExpr(name: name) => {
+        if name[0] >= Byte(97) && name[0] <= Byte(122) { name } else { '...' }
+      }
+      _ => '...',
+    }
+    '; `' ++ ast.showType(w) ++ '(' ++ given ++ ')` makes one of it'
+  }
+
   // What a message says of `it`, a `got`, where a `want` is wanted: what makes
   // one of it.
   var .hinted(it:ast.Expr, want:ast.Type, got:ast.Type):Bytes {
@@ -9260,9 +9362,17 @@ extend Checker {
     if holding != '' {
       return '; `' ++ holding ++ '` is what it holds, if it is one'
     }
-    // An array of what is of the trait is not made over by itself.
-    if let (.arrayTy(a), .arrayTy(b)) = (w, g) {
+    let wide = .madeWide(e, w, g)
+    if wide != '' { return wide }
+    // An array of what is of the trait is not made over by itself, and nor is
+    // an optional.
+    let inside:(ast.Type, ast.Type)? = match (w, g) {
+      (.arrayTy(a), .arrayTy(b)) => (a, b),
+      _ => both(optionOf(w), optionOf(g)),
+    }
+    if let (a, b) = inside {
       let each = ast.opened(a)
+      if isAnyType(each) { return '; `.map { Any($0) }` makes one of it' }
       if let of = shapeIn(each) {
         if let have = .traitArgsOf(of, ast.opened(b)) {
           let short = ast.sure(.info.traits[of]).short
@@ -9709,6 +9819,169 @@ extend Checker {
     (whole, tb)
   }
 
+  // Whether `e` says its type by itself, with what is written out in it.
+  var .says(e:ast.Expr):Bool {
+    if standalone(e) || .ofSelf(e) { return true }
+    match e.node {
+      .arrayExpr(elems: es) => {
+        for x in es { if .says(ast.spread(x) ?? x) { return true } }
+        false
+      }
+      .ctorExpr(args: args, std: std) => {
+        for x in args { if .says(x) { return true } }
+        !std && !numbered(e)
+      }
+      .mapExpr(entries) => {
+        for x in entries { if .says(x.key) || .says(x.value) { return true } }
+        false
+      }
+      .binaryExpr(op, l, r) => op == '++' && (.says(l) || .says(r)),
+      .blockExpr(_, tail) => {
+        let last = tail ?? return false
+        .says(last)
+      }
+      .tryExpr(e: of) => .says(of),
+      .matchExpr(scrut: scrut, arms: arms) if orElse(arms) => .says(scrut),
+      _ => {
+        for x in ast.sidesOf(e) { if .says(x) { return true } }
+        false
+      }
+    }
+  }
+
+  // Whether what is written out in `e` may be of the type `t`, as far as its
+  // numbers and its shape go.
+  let .couldBe(e:ast.Expr, t:ast.Type):Bool {
+    let of = ast.opened(stripped(ast.opened(t)))
+    if ast.isMeta(of) { return true }
+    if bitNumeral(e) {
+      let real = floating(e)
+      if real ? isFloat(of) : ast.isInteger(of) || isBig(of) { return true }
+      let made = '::from' ++ (real ? 'Float' : 'Integer') ++ 'Literal'
+      return match of {
+        .adtTy(name: name) => numeral(e) && .info.fns.has(name ++ made),
+        _ => false,
+      }
+    }
+    if oneByte(e) { return ast.kind(of) == 'byte' || ast.isBytes(of) }
+    if !numbered(e) { return true }
+    let args = argsOf(.some(of))
+    match e.node {
+      .arrayExpr(elems: es) => match of {
+        .arrayTy(elem) => es.every({ .couldBe($0, elem) }),
+        _ => false,
+      },
+      .mapExpr(entries) => isNamed(of, 'core.Dict') &&
+        entries.every({
+          .couldBe($0.key, args[0]) && .couldBe($0.value, args[1])
+        }),
+      .ctorExpr(name: name, args: given) => {
+        if !isNamed(of, 'core.' ++ name) { return false }
+        for n in 0 ..< given.count {
+          if !.couldBe(given[n], args[name == 'Set' ? 0 : n]) { return false }
+        }
+        true
+      }
+      .binaryExpr(_, l, r) => .couldBe(l, of) && .couldBe(r, of),
+      .blockExpr(_, tail) => .couldBe(ast.sure(tail), t),
+      _ => ast.sidesOf(e).every({ .couldBe($0, t) }),
+    }
+  }
+
+  // What the numbers written out in `e` are of, by what stands in their places
+  // in `by`, which is to be of the same type: what nothing says is left open.
+  var .ledBy(e:ast.Expr, var by:ast.Expr):ast.Type? {
+    match (e.node, by.node) {
+      (.arrayExpr(elems: es), .arrayExpr(elems: bys))
+        if !ast.anySpread(bys) => {
+        return .some(.arrayTy(elem: .oneLed(es, bys) ?? return nil))
+      }
+      (.mapExpr(es), .mapExpr(bys)) if !bys.some({ ast.spreads($0.key) }) => {
+        let key = .oneLed(es.map { $0.key }, bys.map { $0.key })
+        let value = .oneLed(es.map { $0.value }, bys.map { $0.value })
+        if !present(key) && !present(value) { return nil }
+        let args = [key ?? fresh(), value ?? fresh()]
+        return .some(.adtTy(name: 'core.Dict', args: args))
+      }
+      (.ctorExpr(name: n, args: es), .ctorExpr(name: m, args: bys, std: std))
+        if n == m && !ast.anySpread(bys) && (listed(e) && std ||
+          setWritten(e) && setWritten(by) &&
+            .typeMade(n, nil, e.pos) == 'core.Set') => {
+        var args:[ast.Type?] = []
+        if n == 'Set' { args.push(.oneLed(es, bys)) } else {
+          for i in 0 ..< es.count {
+            var x = bys[i]
+            args.push(numbered(es[i]) ? .ledBy(es[i], var x) : nil)
+          }
+        }
+        if args.every({ !present($0) }) { return nil }
+        let known = args.map { $0 ?? fresh() }
+        return .some(.adtTy(name: 'core.' ++ n, args: known))
+      }
+      _ => {}
+    }
+    if !.says(by) { return nil }
+    let t = ast.opened(.expr(var by, nil, false))
+    if !ast.isMeta(t) && .couldBe(e, t) { .some(t) } else { nil }
+  }
+
+  // The same of parts that are all of one type: by the first that says it of
+  // what stands in the place of the first number.
+  var .oneLed(es:[ast.Expr], bys:[ast.Expr]):ast.Type? {
+    let first = es.find({ numbered($0) }) ?? return nil
+    for var x in bys {
+      if let t = .ledBy(first, var x) {
+        if es.every({ .couldBe($0, t) }) { return .some(t) }
+      }
+    }
+    nil
+  }
+
+  // What the numbers written out at the beginning of `es`, which are to be of
+  // one type, are of: the type of the first after them that says it, if they
+  // may be of it. So `[1, x]` is what `[x, 1]` is. Of a `match` with `arms` on
+  // a `scrut`, one alone is asked, its pattern first, and `.1` says which.
+  var .toldBy(
+    var es:[ast.Expr],
+    arms:[ast.Arm] = [],
+    scrut:ast.Type = .unitTy,
+  ):(ast.Type?, I64) {
+    let from = es.findIndex({ !blank($0) }) ?? return (nil, -1)
+    if !numbered(es[from]) { return (nil, -1) }
+    for n in from + 1 ..< es.count {
+      if blank(es[n]) { continue }
+      var found:ast.Type? = nil
+      if arms.isEmpty {
+        found = .ledBy(es[from], var es[n])
+      } else if .says(es[n]) {
+        found = .some(ast.opened(.side(var es[n], nil, arms, n, scrut)))
+      }
+      let at = !arms.isEmpty && present(found) ? n : -1
+      if let t = found {
+        if !ast.isMeta(t) &&
+          es[from ..< n].every({ blank($0) || .couldBe($0, t) }) {
+          return (.some(ast.opened(stripped(t))), at)
+        }
+      }
+      if at >= 0 || !numbered(es[n]) { return (nil, at) }
+    }
+    (nil, -1)
+  }
+
+  // What is wanted of `l` in `l ++ r` by the array that `r` is: what is written
+  // out in `l` is of its elements' type.
+  var .joinedTo(l:ast.Expr, var r:ast.Expr):ast.Type? {
+    if numbered(l) {
+      let t = .ledBy(l, var r) ?? return nil
+      return if ast.kind(t) == 'array' { .some(t) } else { nil }
+    }
+    if !listed(l) || listed(r) || !.says(r) { return nil }
+    let t = ast.opened(.expr(var r, nil, false))
+    let elem = match t { .arrayTy(elem) => elem, _ => return nil }
+    let wide = depth(elem) > 0 || present(shapeIn(ast.opened(elem)))
+    if wide { .some(t) } else { nil }
+  }
+
   // Checks `es`, which are to be of one type `elem`: the elements of an array
   // or the values of a map, each of which `what` names. With nothing said of
   // `elem` they are as the sides of a `match` are: `[1, nil]` is of `I64?`,
@@ -9725,7 +9998,7 @@ extend Checker {
         return
       }
     }
-    var sofar = fresh()
+    var sofar = .toldBy(var es).0 ?? fresh()
     .expect(var es[0], sofar, what(0))
     var types = [sofar]
     for n in 1 ..< es.count {
@@ -12303,6 +12576,8 @@ extend Checker {
     whats:[Bytes],
     arms:[ast.Arm],
     scrut:ast.Type,
+    lean:ast.Type? = nil,
+    seen:I64 = -1,
   ):ast.Type? {
     var bare:[Bool] = []
     var ends:[Bool] = []
@@ -12328,6 +12603,9 @@ extend Checker {
       base = stripped(w)
       wanted = depth(w) > 0
     }
+    if unhinted(want) {
+      base = (if arms.isEmpty { .toldBy(var sides).0 } else { lean }) ?? base
+    }
     var whole = want
     var result:ast.Type? = nil
     var left:[ast.Type] = []
@@ -12338,7 +12616,7 @@ extend Checker {
       // `.some(1)`, a choice of the optional itself, is wanted as one.
       let given = ends[i] || .choiceWritten(b, whole)
       let h = if given { whole } else { base }
-      let t = ast.opened(.side(var b, h, arms, i, scrut))
+      let t = ast.opened(.side(var b, h, i == seen ? [] : arms, i, scrut))
       // A side that does not come back is whatever the others are.
       if gone(t) {
         left.push(t)
@@ -12757,7 +13035,7 @@ extend Checker {
       }
       .varExpr(name: name) => .varExpr(var e, name, hint),
       .fieldExpr(e: var base, name: name, namePos: namePos) => {
-        .fieldExpr(var e, var base, name, namePos, hint)
+        .fieldExpr(var e, var base, name, namePos, hint, drop)
       }
       .staticExpr(tyName, q, name, namePos, known, written) => {
         let s = .typeMember(e.pos, tyName, q, name, namePos, known, written)
@@ -12924,6 +13202,10 @@ extend Checker {
         // Where nothing says what the values are, they say it together.
         let apart = ast.kind(ast.opened(value)) == 'meta' &&
           !entries.some({ ast.spreads($0.key) })
+        if apart && ast.isMeta(ast.opened(key)) {
+          var keys = entries.map { $0.key }
+          if let t = .toldBy(var keys).0 { unify(key, t) }
+        }
         for var entry in entries {
           if let m = ast.spread(entry.key) {
             var more = m
@@ -13170,7 +13452,8 @@ extend Checker {
           if let made = .optional(var sides, hint, whats, [], .unitTy) {
             return made
           }
-          let t = .yielded(var then, hint)
+          let lean = unhinted(hint) ? .toldBy(var sides).0 : nil
+          let t = .yielded(var then, lean ?? hint)
           return .beside(var then, t, var other, whats[1], hint, whats[0])
         }
         if !drop && !ast.isUnit(hint ?? .intTy) { valued(e.pos, then) }
@@ -14022,15 +14305,15 @@ extend Checker {
       ))
       t = ast.opened(.expr(var value, nil, false))
     }
+    let written = ast.sure(.typeWritten(given[1]))
+    let of = resolveType(.info, .mod, .sig.tparams, written)
     if !isAnyType(t) {
       ast.fail(
         e.pos,
         '`as` is asked of an `Any` or of a value of a trait, and this is ' ++
-          ast.showType(t),
+          ast.showType(t) ++ .madeWide(given[0], of, t),
       )
     }
-    let written = ast.sure(.typeWritten(given[1]))
-    let of = resolveType(.info, .mod, .sig.tparams, written)
     if isAnyType(of) {
       ast.fail(given[1].pos, 'an `Any` never holds an `Any`')
     }
@@ -14242,12 +14525,34 @@ extend Checker {
     name:Bytes,
     namePos:ast.Pos,
     hint:ast.Type?,
+    drop:Bool,
   ):ast.Type {
     if name == someName {
       // `e!`, the value of an optional.
       let lean = .optionalOf(base, hint)
       let t = .settled(.expr(var base, lean, false))
-      if let held = optionOf(t) { return held }
+      if let held = optionOf(t) {
+        // `r.value!` of a Result stops with what went wrong.
+        let from:ast.Expr = match base.node {
+          .callExpr(args: given, direct: 'core.Result::value') => given[0],
+          _ => return held,
+        }
+        let why = ast.opened(argsOf(from.ty)[1])
+        if ast.isMeta(why) || !present(.traitArgsOf('core.Textable', why)) {
+          return held
+        }
+        let pos = e.pos
+        let reason = ast.expr(pos, .callExpr(
+          callee: variable(pos, 'core._noValue'),
+          args: [said(pos)],
+        ))
+        let bad = ast.expr(pos, .callExpr(
+          callee: variable(pos, 'core.trap'),
+          args: [reason],
+        ))
+        e.node = okOr(from, bad, pos, drop)
+        return .inner(var e, hint, drop)
+      }
       let held = fresh()
       if !unify(t, .adtTy(name: 'core.Option', args: [held])) {
         ast.fail(namePos, needsOptional(t))
@@ -14871,9 +15176,10 @@ extend Checker {
       callee = variable(callee.pos, '_pushAll')
     }
     var called = name ?? ''
-    // core, and the eval library, may call the runtime by a bare name.
-    let home = .mod.name ++ '.'
-    if called.startsWith(home) && (.mod.name == 'core' || .mod.library) &&
+    // core, and the eval library, may call the runtime by a bare name; and
+    // `r.value!` stops by `trap` in any.
+    let home = called == 'core.trap' ? 'core.' : .mod.name ++ '.'
+    if called.startsWith(home) && (home == 'core.' || .mod.library) &&
       !.info.fns.has(called) {
       let short = called.sliced(home.count, called.count)
       var known = intrinsics[short]
@@ -15543,24 +15849,12 @@ extend Checker {
           ast.showType(why) ++ '` does not implement `Textable`',
       )
     }
-    let arm = { (choice:Bytes, to:ast.PatternNode, body:ast.Expr) in
-      let args = [ast.pattern(pos: pos, node: to)]
-      let node = ast.PatternNode.ctorPat(name: choice, args: args, std: true)
-      ast.Arm { pat: ast.pattern(pos: pos, node: node), body: body }
-    }
-    let said = called(pos, variable(pos, '%error'), 'toText')
     let die = ast.expr(
       pos,
       .fieldExpr(e: variable(pos, 'STD'), name: 'die', namePos: pos),
     )
-    let died = ast.expr(pos, .callExpr(callee: die, args: [said]))
-    // As a statement, `try` keeps nothing of a success.
-    let nothing = ast.expr(pos, .blockExpr(stmts: [], tail: nil))
-    let good = if drop { arm('ok', .wildPat, nothing) } else {
-      arm('ok', .bindPat(name: '%value'), variable(pos, '%value'))
-    }
-    let bad = arm('err', .bindPat(name: '%error'), died)
-    e.node = .matchExpr(scrut: operand, arms: [good, bad])
+    let died = ast.expr(pos, .callExpr(callee: die, args: [said(pos)]))
+    e.node = okOr(operand, died, pos, drop)
     .inner(var e, hint, drop)
   }
 
@@ -17781,7 +18075,8 @@ extend Checker {
     }
     if op == '++' {
       // On a type that has `concat`, a Text, `a ++ b` is `a.concat(b)`.
-      let on = .settled(.expr(var l, hint, false))
+      let lean = unhinted(hint) ? .joinedTo(l, var r) : nil
+      let on = .settled(.expr(var l, lean ?? hint, false))
       let open = ast.has(['array', 'meta'], ast.kind(on))
       if !open && .isFunction(on, 'concat') {
         let callee = ast.Node.fieldExpr(e: l, name: 'concat', namePos: e.pos)
@@ -18035,21 +18330,31 @@ extend Checker {
     // `.some(...)`.
     var sides:[ast.Expr] = if quiet { [] } else { ast.sidesOf(e) }
     let called = if orElse(arms) { 'what is after `??`' } else { '`match` arm' }
+    // An arm that says what the numbers before it are is looked at first.
+    var told:ast.Type? = nil
+    var known = -1
+    if !quiet && unhinted(hint) {
+      var bodies = arms.map { $0.body }
+      (told, known) = .toldBy(var bodies, arms, scrutTy)
+    }
     if sides.count > 0 {
       var whats:[Bytes] = []
       for _ in sides { whats.push(called) }
-      result = .optional(var sides, hint, whats, arms, scrutTy)
+      result = .optional(var sides, hint, whats, arms, scrutTy, told, known)
     }
     let rest:[ast.Arm] = if present(result) { [] } else { arms }
     var done:[ast.Expr] = []
     var dones:[ast.Type] = []
-    for var arm in rest {
+    for n in 0 ..< rest.count {
+      var arm = rest[n]
       .pushScope()
-      var seen:[Bytes] = []
-      .always = arms.count == 1 && !arm.own
-      .pattern(var arm.pat, scrutTy, var seen)
-      .always = false
-      .guarded(arm)
+      if n != known {
+        var seen:[Bytes] = []
+        .always = arms.count == 1 && !arm.own
+        .pattern(var arm.pat, scrutTy, var seen)
+        .always = false
+        .guarded(arm)
+      }
       if quiet {
         if wanted { valued(e.pos, arm.body) }
         // An arm that is a bare expression is put in a block, which can
@@ -18081,7 +18386,7 @@ extend Checker {
         dones.push(found)
         result = .some(whole)
       } else {
-        let t = .yielded(var arm.body, hint)
+        let t = .yielded(var arm.body, told ?? hint)
         done.push(arm.body)
         dones.push(t)
         result = .some(t)

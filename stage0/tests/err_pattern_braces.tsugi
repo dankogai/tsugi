@@ -1,0 +1,2 @@
+struct P { .x:I64 }
+say(match P(1) { P { x: 1 } => 1, _ => 0 })

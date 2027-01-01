@@ -1,0 +1,1 @@
+err_numbers_first_side.tsugi:2:16: error: what is after `:` must be Int64, found Bool

@@ -818,6 +818,10 @@ the group took no part. `m[n]` traps where the pattern has no group `n`, and
 Places count units: graphemes in Unicode mode, so that `s[m.range]` of a
 `Text` is the match, and bytes in bytes mode.
 
+A `Match` is printed, and compared, as a struct is. `.input` is left out of what
+is printed, as it may be long. `re.exec(s) == nil` says that there is no match,
+as `!re.test(s)` does.
+
 ```typescript
 let main() {
   let s = "née 2026-12-07"
@@ -828,6 +832,7 @@ let main() {
     say("3: ", m["y"]! ++ "/" ++ m[2]!)
     say("4: ", m.captures)
   }
+  say("5: ", /é+/.exec(s))
 }
 ```
 
@@ -837,6 +842,7 @@ let main() {
 2: 2026-12-07
 3: 2026/12
 4: [some("2026-12-07"), some("2026"), some("12"), some("07")]
+5: some(Match(text: "é", index: 1, range: 1..<2, captures: [some("é")], named: [:], mark: nil))
 ```
 
 ### Replacing

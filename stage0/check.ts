@@ -1212,6 +1212,36 @@ function made(ret: Type, head: string | undefined): Type | undefined {
   return typeHead(of) === head ? of : undefined;
 }
 
+// The literal of the byte whose number is written `text`, if it is one.
+function byteOf(text: string): string | undefined {
+  const n = Number(text);
+  return n >= 0 && n <= 255 ? byteText(n) : undefined;
+}
+
+// What `I32(5)` or `Byte(97)` in a pattern is to be written as, if the
+// pattern `p` is one: `5`, `'a'`.
+function bareNumber(p: Pattern & { k: "record" }): string | undefined {
+  const [a] = p.args;
+  if (p.mod !== undefined || p.labels !== undefined || p.args.length !== 1) {
+    return undefined;
+  }
+  if (p.name === "Byte") {
+    return a.k === "int"
+      ? byteOf(a.text)
+      : a.k === "str" && a.value.length === 1
+      ? byteText(a.value.charCodeAt(0))
+      : undefined;
+  }
+  const float = FLOAT_NAMES.includes(p.name) ||
+    FLOAT32_NAMES.includes(p.name);
+  if (!float && !INT_NAMES.includes(p.name)) return undefined;
+  return a.k === "int"
+    ? a.text + (float ? ".0" : "")
+    : a.k === "float" && float
+    ? a.text
+    : undefined;
+}
+
 // An integer pattern, or an end of a range one, `text`, which must be an
 // integer of `t`.
 function patternEnd(
@@ -8797,6 +8827,96 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return sidesOf(e)!.every((x) => couldBe(x, t));
   }
 
+  // Whether `e` is made of nothing but what is written out, a number or a byte
+  // among it: `1`, `[1, 2]`, `(1, nil)`.
+  function allWritten(e: Expr): boolean {
+    if (bitNumeral(e) || oneByte(e)) return true;
+    const whole = (es: Expr[]) =>
+      es.some(allWritten) && es.every((x) => blank(x) || allWritten(x));
+    switch (e.k) {
+      case "array":
+        return whole(e.elems);
+      case "map":
+        return whole(e.entries.flatMap((x) => [x.key, x.value]));
+      case "ctor":
+        return listed(e) && whole(e.args);
+      case "block":
+        return e.stmts.length === 0 && e.tail !== undefined &&
+          allWritten(e.tail);
+    }
+    return false;
+  }
+
+  // Calls that give a hidden variable of awaits.ts, by its name, a number that
+  // is written out, while nothing has said yet of what type it is: each is
+  // looked at when every way that gives it a value has been, those that say
+  // their type first. So `b ? 1 : await f()` is of what `f` gives. `seen` is
+  // what was in scope, in `level` closures, where that closure ends if the
+  // value `names` anything: see `saidHere`.
+  type Waiting = {
+    call: Expr;
+    says: boolean;
+    seen: Scope[];
+    level: number;
+    names: boolean;
+  };
+  const waitingSets = new Map<string, Waiting[]>();
+  // The one that waits no more.
+  let asked: Expr | undefined = undefined;
+
+  // Whether the call `e` is one of those, which then waits.
+  function unsaidYet(e: Expr & { k: "call" }): boolean {
+    const c = e.callee;
+    if (c.k !== "field" || c.e.k !== "var" || !c.e.name.startsWith("%a")) {
+      return false;
+    }
+    if (c.name === "asyncOn") saidNow(c.e.name);
+    if (c.name !== "asyncSet" && c.name !== "asyncReturn") return false;
+    if (e === asked) return false;
+    // `nil` beside another side is `.some(1)` or `nil` by now.
+    const [v] = e.args;
+    const value = v.k === "ctor" && v.soft === true && v.name === "some"
+      ? v.args[0]
+      : v;
+    if (!numbered(value)) return false;
+    const on = opened(expr(c.e));
+    const of = on.k === "adt" ? opened(on.args[0]) : undefined;
+    if (!unhinted(isNamed(of!, "core.Option") ? stripped(of!) : of)) {
+      return false;
+    }
+    waitingSets.set(c.e.name, [...waitingSets.get(c.e.name) ?? [], {
+      call: e,
+      says: says(value),
+      seen: [...scopes],
+      level: capturing.length,
+      names: !allWritten(value),
+    }]);
+    return true;
+  }
+
+  // Looks at the calls that wait for what the variable `name` is of: those
+  // that are `ready`.
+  function saidNow(name: string, ready = (_: Waiting) => true) {
+    const all = waitingSets.get(name) ?? [];
+    const calls = all.filter(ready);
+    waitingSets.set(name, all.filter((w) => !ready(w)));
+    calls.sort((a, b) => Number(b.says) - Number(a.says));
+    for (const { call, seen } of calls) {
+      asked = call;
+      const here = scopes.splice(0, scopes.length, ...seen);
+      exprInner(call, undefined, true);
+      scopes.splice(0, scopes.length, ...here);
+    }
+  }
+
+  // At the end of a closure, looks at the calls in it that wait and name
+  // something, which is not there any more after it.
+  function saidHere() {
+    for (const name of waitingSets.keys()) {
+      saidNow(name, (w) => w.names && w.level === capturing.length);
+    }
+  }
+
   // What the numbers written out in `e` are of, by what stands in their places
   // in `by`, which is to be of the same type: what nothing says is left open.
   function ledBy(e: Expr, by: Expr): Type | undefined {
@@ -9966,6 +10086,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         : what === "`asyncReturn`"
         // What an `async` function resolves its Promise with.
         ? "returned value"
+        : what === "`asyncSet`"
+        // What one way through an `if` or a `match` with an `await` gives.
+        ? "this side of the choice"
         : what.startsWith("operand ")
         ? what
         : "argument " + (i + 1 - skip) + " of " + what;
@@ -11725,7 +11848,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         wantedArgs(full, targs, hint);
         const env = bind(adt.params, targs);
         const seen: string[] = [];
-        for (const init of e.fields) {
+        for (const [n, init] of e.fields.entries()) {
           const f = decl.find((d) => d.name === init.name);
           if (f === undefined) {
             fail(
@@ -11741,6 +11864,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const what = e.std && isTupleName(full)
             ? "member `" + init.name.slice(1) + "`"
             : "field `" + init.name + "`";
+          const open = opened(subst(f.ty, env));
+          const empty = bareNil(init.value);
+          if (open.k === "meta" && (empty || numbered(init.value))) {
+            // `P(1, x)` of fields of one type is what `P(x, 1)` is, and a
+            // `nil` is of what is beside it too.
+            const same = e.fields.slice(n).filter((i) => {
+              const d = decl.find((d) => d.name === i.name);
+              return d !== undefined && opened(subst(d.ty, env)) === open;
+            }).map((i) => i.value);
+            const other = same.find((x) => !bareNil(x));
+            const t = !empty
+              ? toldBy(same)
+              : other !== undefined && says(other)
+              ? expr(other)
+              : undefined;
+            if (t !== undefined) unify(open, t);
+          }
           if (init.value.k === "array" && init.value.rest) gathered = [what];
           expect(init.value, subst(f.ty, env), what, e.ways);
           gathered = undefined;
@@ -11785,6 +11925,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return { k: "adt", name: full, args: targs };
       }
       case "call": {
+        if (unsaidYet(e)) return UNIT;
         if (e.callee.k === "var" && e.callee.name === "%as") {
           // `a as T`: what the `Any` `a` holds, if it is a `T`.
           let t = opened(expr(e.args[0]));
@@ -12571,6 +12712,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ret,
           of === undefined ? "function body" : "the default of `" + of + "`",
         );
+        saidHere();
         scopes.pop();
         rets.pop();
         silent.pop();
@@ -13731,7 +13873,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (e.op === "==" || e.op === "!=") {
           promote(e, true);
           lift(e, what);
+          const nil = bareNil(e.l) || bareNil(e.r);
           const l = sides(e.l, e.r, what);
+          if (nil && isNamed(opened(l), "core.Option")) {
+            // Whether there is a value, which asks nothing of its type.
+            e.op = e.op === "==" ? "===" : "!==";
+            return BOOL;
+          }
           duties.push({
             trait: "core.Equatable",
             args: [],
@@ -14300,6 +14448,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
         }
         here.at = e.stmts.length;
+        if (e.tail?.k === "var") saidNow(e.tail.name);
         let t = e.tail === undefined ? UNIT : yielded(e.tail, hint, drop);
         blocks.pop();
         readyAll();
@@ -15341,7 +15490,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(
             p.pos,
             "integer pattern cannot match " + showType(ty) +
-              (isFloat(opened(ty)) ? "; write `" + p.text + ".0`" : ""),
+              (isFloat(opened(ty))
+                ? "; write `" + p.text + ".0`"
+                : opened(ty).k === "byte" && byteOf(p.text) !== undefined
+                ? "; write `" + byteOf(p.text) + "`"
+                : ""),
           );
         }
         patternEnd(p.pos, p.text, opened(ty));
@@ -15412,6 +15565,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const made = structNamed(p);
         const fields = made && info.adts.get(made.name)!.fields;
         if (made === undefined || fields === undefined) {
+          const bare = bareNumber(p);
+          if (bare !== undefined) {
+            fail(
+              p.pos,
+              "a " + (p.name === "Byte" ? "byte" : "number") +
+                " in a pattern is written without its type: write `" + bare +
+                "`",
+            );
+          }
           const t = opened(ty);
           const union = t.k === "adt" &&
             info.adts.get(t.name)?.fields === undefined;

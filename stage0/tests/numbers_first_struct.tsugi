@@ -1,0 +1,21 @@
+// A number written first for a generic struct is of what comes after it.
+struct Pair<T> { .a:T, .b:T }
+struct Three<T> { .a:T, .b:T, .c:I64 = 0 }
+struct Apart<A, B> { .a:A, .b:B }
+
+let twice(p:Pair<I32>):I32 { (p.a + p.b) * 2 }
+
+let x:I32 = 3
+let f:F32 = 1.5
+say(twice(Pair(1, x)), ' ', twice(Pair(x, 1)))
+say(twice(Pair(b: x, a: 1)), ' ', twice(Pair(b: 1, a: x)))
+say(Three(1, x, 5), Three(1, x))
+say(Pair([1], [x]), Pair((1, 2), (x, 3)), Pair(1, 2n))
+say(Complex(1.0, f), Complex(f, 1.0))
+
+// So does a `nil`.
+let o:I32? = 3
+say(Pair(nil, o), Pair(o, nil))
+
+// Numbers alone are as they were, and so are fields of two types.
+say(Pair(1, 2), Pair(1.0, 2.5), Apart(1, x), Apart(1, 2.5))

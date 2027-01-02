@@ -1,0 +1,2 @@
+async let f():Bytes { 'x' }
+say(match 1 { 1 => 1, _ => await f() })

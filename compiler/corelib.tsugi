@@ -5097,6 +5097,22 @@ extend Response {
   get .isOk:Bool { .status >= 200 && .status < 300 }
 }
 
+// As a struct of a program\'s is.
+extend Response:Textable {
+  let .toText():Text {
+    textOf(\'Response(status: \' ++ quotedText(.status) ++
+      \', body: \' ++ quotedText(.body) ++ \')\')
+  }
+}
+
+extend Response:Equatable {
+  let .equals(b:Response):Bool { .status == b.status && .body == b.body }
+}
+
+extend Response:Hashable {
+  get .hashValue:I64 { (.status &* 0x100000001b3) &+ .body.hashValue }
+}
+
 // Why `fetch` has no answer.
 union FetchError {
   // There is nothing to fetch with: the program does not run in a
@@ -5125,13 +5141,13 @@ struct AsyncJoinState<T> { .value:T?, .waiting:((T):())? }
 struct AsyncJoin<T> { ._state:AsyncJoinState<T>^ }
 
 extend AsyncJoin<T> {
-  let .set(v:T) {
+  let .asyncSet(v:T) {
     match ._state^.waiting {
       .some(f) => f(v),
       nil => { ._state^.value = .some(v) }
     }
   }
-  let .on(f:(T):()) {
+  let .asyncOn(f:(T):()) {
     match ._state^.value {
       .some(v) => f(v),
       nil => { ._state^.waiting = .some(f) }
@@ -19616,6 +19632,31 @@ extend Match<T> {
   get ([name:Text]):T? { .named[name._bytes] }
 }
 
+// As a struct of a program\'s is, but for what was searched, which is left out
+// of the text: it may be long.
+extend Match<T:Textable>:Textable {
+  let .toText():Text {
+    textOf(\'Match(text: \' ++ quotedText(.text) ++
+      \', index: \' ++ quotedText(.index) ++
+      \', range: \' ++ quotedText(.range) ++
+      \', captures: \' ++ quotedText(.captures) ++
+      \', named: \' ++ quotedText(.named) ++
+      \', mark: \' ++ quotedText(.mark) ++ \')\')
+  }
+}
+
+extend Match<T:Equatable>:Equatable {
+  let .equals(b:Match<T>):Bool {
+    .index == b.index && .range == b.range && .text == b.text &&
+      .captures == b.captures && .named == b.named && .mark == b.mark &&
+      .input == b.input
+  }
+}
+
+extend Match<T:Hashable>:Hashable {
+  get .hashValue:I64 { (.index &* 0x100000001b3) &+ .input.hashValue }
+}
+
 // The kinds of instruction. Each has three numbers, `x`, `y` and `z`:
 //
 //   rxLit      unit `lits[x]`; `y` 1 for any case of ASCII letters, or
@@ -24667,6 +24708,28 @@ struct DurationParts {
   .minutes:I64 = 0,
   .seconds:I64 = 0,
   .nanoseconds:I64 = 0,
+}
+
+// As a struct of a program\'s is.
+extend DurationParts:Textable {
+  let .toText():Text {
+    textOf(\'DurationParts(days: \' ++ quotedText(.days) ++
+      \', hours: \' ++ quotedText(.hours) ++
+      \', minutes: \' ++ quotedText(.minutes) ++
+      \', seconds: \' ++ quotedText(.seconds) ++
+      \', nanoseconds: \' ++ quotedText(.nanoseconds) ++ \')\')
+  }
+}
+
+extend DurationParts:Equatable {
+  let .equals(b:DurationParts):Bool {
+    .days == b.days && .hours == b.hours && .minutes == b.minutes &&
+      .seconds == b.seconds && .nanoseconds == b.nanoseconds
+  }
+}
+
+extend DurationParts:Hashable {
+  get .hashValue:I64 { Duration(parts: self).hashValue }
 }
 
 extend Duration {

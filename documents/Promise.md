@@ -377,7 +377,8 @@ that, and Promise itself is in `core`:
 Not there yet:
 
 - A parameter declared `var` in an `async` function: the caller's variable
-  is not there to change once the call has returned.
+  is not there to change once the call has returned. Nor is what a function of
+  a type is called on, so there is no `async var .name()`.
 - `await` in one of several things assigned to, `(xs[await i], y) = t`: name
   what is awaited first, with `let`. `xs[await i] = v` is taken.
 - `await` in the `if` of an arm of a `match`: name what is awaited before
@@ -385,3 +386,6 @@ Not there yet:
 - A choice `.name(x)` that an `if` or a `match` gives before an `await` in the
   same expression: it wants its union's name,
   `area(if q { Shape.circle(2) } else { Shape.none }, await n)`.
+- A side that waits itself and then chooses between numbers by a name of its
+  own, as `{ await g(); let q = h(); q > 3 ? 1 : 2 }` beside `await f()`: say
+  what one of them is, `I32(1)`.

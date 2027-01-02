@@ -248,7 +248,7 @@ export function rewriteAsync(
     std: true,
   });
   const set = (join: string, v: Expr | undefined, pos: Pos): Expr =>
-    method(name(join, pos), "set", [v ?? unit(pos)]);
+    method(name(join, pos), "asyncSet", [v ?? unit(pos)]);
   const resolve = (v: Expr | undefined, pos: Pos): Expr =>
     method(name(promise, pos), "asyncReturn", [v ?? unit(pos)]);
   // Statements, then leaving the closure they are in.
@@ -604,7 +604,7 @@ export function rewriteAsync(
         of === undefined ? undefined : standard("AsyncJoin", [of], pos),
       ),
       ...build(inner),
-      stmt(method(name(join, pos), "on", [
+      stmt(method(name(join, pos), "asyncOn", [
         lambda([x], then.gen(then.drop ? undefined : name(x, pos)), pos),
       ])),
     ];
@@ -658,7 +658,7 @@ export function rewriteAsync(
           [lambda([next], step, pos)],
         ),
       ),
-      stmt(method(name(gate, pos), "on", [
+      stmt(method(name(gate, pos), "asyncOn", [
         lambda([u], then.gen(undefined), pos),
       ])),
     ];

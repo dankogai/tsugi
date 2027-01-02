@@ -1,0 +1,24 @@
+// A match is printed, compared and a key as a struct of a program's is; what
+// was searched is left out of what is printed.
+let m = /(?<y>\d+)-(\d+)?(x)?/.exec('on 2026-12')!
+say(m)
+say(/a/.matchAll('aba'))
+say(/a/.exec('b'))
+
+say(/a/.exec('ba') == /a/.exec('ba'), ' ', /a/.exec('ba') == /a/.exec('ca'))
+say(/b/.exec('a') == nil, ' ', /a/.exec('a') != nil)
+let seen = [m: 1]
+say(seen[m])
+
+// And so is a struct that has one.
+struct Found { .line:I64, .m:Match<Bytes> }
+let f = Found(3, /b/.exec('abc')!)
+say(f)
+say(f == f)
+
+say(Duration(seconds: 90061.5).parts)
+say(DurationParts(days: 1) == DurationParts(days: 1), ' ',
+  DurationParts(days: 1) == DurationParts(hours: 24))
+
+let r = Response(200, 'ok')
+say(r, ' ', r == r, ' ', r == Response(404, 'ok'))

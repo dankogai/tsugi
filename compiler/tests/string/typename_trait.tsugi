@@ -1,0 +1,14 @@
+// `typenameOf` of a trait's value is the trait's name, as `T.name` has it.
+trait Shape { let .area():I64 }
+struct Square { .side:I64 }
+extend Square:Shape { let .area():I64 { .side * .side } }
+
+let s:Shape = Square(2)
+let o:Shape? = s
+let xs:Sequence<I64> = [1, 2]
+let name<T>(x:T):Text { T.name }
+say(typenameOf(s), " ", name(s), " ", Shape.name)
+say(typenameOf([s]), " ", typenameOf(o), " ", typenameOf((s, 1)))
+say(typenameOf(xs), " ", typenameOf(Any(1)), " ", typenameOf(Square(2)))
+// A Text in one is written with its quotes, as ever.
+say([Any("a")], [s])

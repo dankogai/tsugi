@@ -1828,6 +1828,7 @@ library is `Textable`. What each type is of them is this table:
 | `[K:V]`                        | if `V` is   |              | if `V` is  | if `K` and `V` are |
 | `T?`, `Result<T, E>`           | if `T` and `E` are |       | if `T` and `E` are | if `T` and `E` are |
 | `()`, `JSON`, `RegExp`, `GaussianInt<I>` | yes |            | yes        | yes         |
+| `Match<T>`, `Response`, `DurationParts` | yes |             | yes        | yes         |
 | the vectors of integers        | yes         |              | yes        | yes         |
 | the vectors of floats, `FileError` | yes     |              |            | yes         |
 | `T^`                           | yes         |              |            |             |
@@ -1867,12 +1868,13 @@ library is `Textable`. What each type is of them is this table:
   looked for: `BytesPart`, in `Bytes`, is of `Bytes` and a `Byte`, and
   `TextPart`, in a `Text`, of a `Text` and a `RegExp`.
 - A type that is of the gray traits only is in the table and not drawn:
-  `Grapheme`, `Date`, `nil`, `()`, an optional, a `Result`, a tuple, a `RegExp`,
-  a `GaussianInt<I>`, a [`File`](File.md), the [vectors](Vector.md), the enums
-  and the errors of the standard library, a link `T^` and an [`Any`](Any.md). An
-  `enum` of the program's is of all four as the standard library's are; a struct
-  and a union are of `Equatable`, `Hashable` and `Textable` where their fields
-  are, and of `Comparable` once the program says how.
+  `Grapheme`, `Date`, `nil`, `()`, an optional, a `Result`, a tuple, a `RegExp`
+  and its `Match<T>`, a `Response`, a `DurationParts`, a `GaussianInt<I>`, a
+  [`File`](File.md), the [vectors](Vector.md), the enums and the errors of the
+  standard library, a link `T^` and an [`Any`](Any.md). An `enum` of the
+  program's is of all four as the standard library's are; a struct and a union
+  are of `Equatable`, `Hashable` and `Textable` where their fields are, and of
+  `Comparable` once the program says how.
 - A type of the program's joins the tree with an
   [`extend`](#what-the-type-already-has), and a trait of the program's
   with what it [refines](#refining-a-trait).

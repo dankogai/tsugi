@@ -1,0 +1,2 @@
+let c = 'a'[0]
+match c { 97 => say(1), _ => say(2) }

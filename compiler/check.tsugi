@@ -389,6 +389,17 @@ struct Binding {
 
 struct Scope { .level:I64, .vars:[Bytes:Binding] = [:] }
 
+// A call that waits, as `.waiting` of a Checker says: whether what it is given
+// says its type, and what was in scope, in `.level` closures, where that
+// closure ends if the value `.names` anything: see `.saidHere`.
+struct Waiting {
+  .call:ast.Expr,
+  .says:Bool,
+  .seen:[Scope],
+  .level:I64,
+  .names:Bool,
+}
+
 // The integer types, by each of their names.
 let intNames = [
   'Int64', 'I64', 'I8', 'Int8', 'U8', 'UInt8', 'I16', 'Int16', 'U16',
@@ -786,6 +797,34 @@ let keyRange(t:ast.Type):(I64, I64) {
       if signed { (0 - half, half - 1) } else { (0, half * 2 - 1) }
     }
     _ => (0 - intMost - 1, intMost),
+  }
+}
+
+// The literal of the byte whose number is written `text`, if it is one.
+let byteOf(text:Bytes):Bytes? {
+  let n = I64::parse(text) ?? return nil
+  if n >= 0 && n <= 255 { .some(ast.byteText(n)) } else { nil }
+}
+
+// What `I32(5)` or `Byte(97)` in a pattern is to be written as, if a pattern
+// of `name` and these `args` is one: `5`, `'a'`.
+let bareNumber(name:Bytes, args:[ast.Pattern]):Bytes? {
+  if args.count != 1 { return nil }
+  if name == 'Byte' {
+    return match args[0].node {
+      .intPat(text: text) => byteOf(text),
+      .strPat(value: value, text: false) if value.count == 1 => {
+        .some(ast.byteText(I64(value[0])))
+      }
+      _ => nil,
+    }
+  }
+  let float = ast.has(floatNames, name) || ast.has(float32Names, name)
+  if !float && !ast.has(intNames, name) { return nil }
+  match args[0].node {
+    .intPat(text: text) => .some(float ? text ++ '.0' : text),
+    .floatPat(text: text) => if float { .some(text) } else { nil },
+    _ => nil,
   }
 }
 
@@ -6442,6 +6481,26 @@ let numbered(e:ast.Expr):Bool {
   }
 }
 
+// Whether `e` is made of nothing but what is written out, a number or a byte
+// among it: `1`, `[1, 2]`, `(1, nil)`.
+let allWritten(e:ast.Expr):Bool {
+  if bitNumeral(e) || oneByte(e) { return true }
+  let whole = { (es:[ast.Expr]):Bool in
+    es.some({ allWritten($0) }) &&
+      es.every({ blank($0) || allWritten($0) })
+  }
+  match e.node {
+    .arrayExpr(elems: es) => whole(es),
+    .mapExpr(entries) => whole(entries.flatMap { [$0.key, $0.value] }),
+    .ctorExpr(args: args) => listed(e) && whole(args),
+    .blockExpr(stmts, tail) => {
+      let last = tail ?? return false
+      stmts.isEmpty && allWritten(last)
+    }
+    _ => false,
+  }
+}
+
 // Whether `e` is an array, a map, a set or a tuple that is written out, whose
 // parts may be of what those of the value beside it are.
 let listed(e:ast.Expr):Bool {
@@ -7790,6 +7849,13 @@ struct Checker {
   // Whether what `reduce` begins with, a number written out, waits for the
   // function after it to say its type, in the call that is looked at next.
   .begins:Bool = false,
+  // Calls that give a hidden variable of awaits.tsugi, by its name, a number
+  // that is written out, while nothing has said yet of what type it is: each
+  // is looked at when every way that gives it a value has been, those that say
+  // their type first. So `b ? 1 : await f()` is of what `f` gives.
+  .waiting:[Bytes:[Waiting]] = [:],
+  // Whether the one that is looked at next waits no more.
+  .told:Bool = false,
   // The choices `.name(x)` that an `await` was written after, in a function
   // of a type, by the names that awaits.tsugi gave them.
   .dots:[Bytes:ast.Expr] = [:],
@@ -9888,6 +9954,73 @@ extend Checker {
     }
   }
 
+  // Whether the call `e` of `callee` with `args` is one of `.waiting`, which
+  // then waits.
+  var .unsaidYet(e:ast.Expr, callee:ast.Expr, args:[ast.Expr]):Bool {
+    let told = .told
+    .told = false
+    let (base, name) = match callee.node {
+      .fieldExpr(e: base, name: name) => (base, name),
+      _ => return false,
+    }
+    let on = match base.node {
+      .varExpr(name: on) => on,
+      _ => return false,
+    }
+    if !on.startsWith('%a') { return false }
+    if name == 'asyncOn' { .saidNow(on) }
+    if name != 'asyncSet' && name != 'asyncReturn' { return false }
+    if told { return false }
+    // `nil` beside another side is `.some(1)` or `nil` by now.
+    let value = match args[0].node {
+      .ctorExpr(name: 'some', args: inner, soft: true) => inner[0],
+      _ => args[0],
+    }
+    if !numbered(value) { return false }
+    var at = base
+    let of = match ast.opened(.expr(var at, nil, false)) {
+      .adtTy(args: of) => ast.opened(of[0]),
+      _ => return false,
+    }
+    let open = isNamed(of, 'core.Option') ? stripped(of) : of
+    if !unhinted(.some(open)) { return false }
+    let it = Waiting(
+      call: e,
+      says: .says(value),
+      seen: .scopes,
+      level: .capturing.count,
+      names: !allWritten(value),
+    )
+    .waiting[on] = (.waiting[on] ?? []) ++ [it]
+    true
+  }
+
+  // Looks at the calls that wait for what the variable `name` is of: those
+  // that are `ready`.
+  var .saidNow(name:Bytes, ready:(Waiting):Bool = { _ in true }) {
+    let all = .waiting[name] ?? return
+    let calls = all.filter(ready)
+    let later = all.filter({ !ready($0) })
+    .waiting[name] = later
+    let here = .scopes
+    for it in calls.filter({ $0.says }) ++ calls.filter({ !$0.says }) {
+      .told = true
+      .scopes = it.seen
+      var call = it.call
+      .inner(var call, nil, true)
+    }
+    .scopes = here
+  }
+
+  // At the end of a closure, looks at the calls in it that wait and name
+  // something, which is not there any more after it.
+  var .saidHere() {
+    let level = .capturing.count
+    for name in .waiting.keys().toArray() {
+      .saidNow(name, { w in w.names && w.level == level })
+    }
+  }
+
   // What the numbers written out in `e` are of, by what stands in their places
   // in `by`, which is to be of the same type: what nothing says is left open.
   var .ledBy(e:ast.Expr, var by:ast.Expr):ast.Type? {
@@ -11065,6 +11198,9 @@ extend Checker {
       } else if what == '`asyncReturn`' {
         // What an `async` function resolves its Promise with.
         'returned value'
+      } else if what == '`asyncSet`' {
+        // What one way through an `if` or a `match` with an `await` gives.
+        'this side of the choice'
       } else if what.startsWith('operand ') {
         what
       } else {
@@ -13073,6 +13209,7 @@ extend Checker {
         .record(var e, name, q, var fields, written, false, hint, ways)
       }
       .callExpr(callee: callee, args: args, reads: reads) => {
+        if .unsaidYet(e, callee, args) { return .unitTy }
         match callee.node {
           .varExpr(name: n) => {
             if n == '%as' { return .castAs(var e, args) }
@@ -14564,7 +14701,9 @@ extend Checker {
       if let written = .typeWritten(base) {
         let of = resolveType(.info, .mod, .sig.tparams, written)
         if .mod.name == 'core' {
-          e.node = .typeNameExpr(of: of, kind: true)
+          // `typenameOf` is asked by a program, and not by core.
+          let kind = .f.name != 'core.typenameOf'
+          e.node = .typeNameExpr(of: of, kind: kind)
           return ast.bytesType
         }
         // Outside core it is a Text, `textOf(T.name)` of core's.
@@ -14716,7 +14855,8 @@ extend Checker {
     wantedArgs(full, targs, hint)
     let env = ast.bind(adt.params, targs)
     var seen:[Bytes] = []
-    for var init in fields {
+    for n in 0 ..< fields.count {
+      var init = fields[n]
       var found:FieldInfo? = nil
       for d in adt.fields {
         if d.name == init.name && !present(found) { found = .some(d) }
@@ -14734,6 +14874,24 @@ extend Checker {
         'member `' ++ init.name.sliced(1, init.name.count) ++ '`'
       } else {
         'field `' ++ init.name ++ '`'
+      }
+      let open = ast.opened(ast.subst(f.ty, env))
+      let empty = ast.bareNil(init.value)
+      if ast.isMeta(open) && (empty || numbered(init.value)) {
+        // `P(1, x)` of fields of one type is what `P(x, 1)` is, and a `nil`
+        // is of what is beside it too.
+        var same:[ast.Expr] = []
+        for i in fields[n...] {
+          let d = adt.fields.find({ $0.name == i.name })
+          if let d = d, sameMeta(ast.opened(ast.subst(d.ty, env)), open) {
+            same.push(i.value)
+          }
+        }
+        if !empty {
+          if let t = .toldBy(var same).0 { unify(open, t) }
+        } else if var other = same.find({ !ast.bareNil($0) }) {
+          if .says(other) { unify(open, .expr(var other, nil, false)) }
+        }
       }
       if gathers(init.value) { .gathered = .some((what, -1)) }
       .expect(var init.value, ast.subst(f.ty, env), what, ways)
@@ -15794,6 +15952,7 @@ extend Checker {
       'function body'
     }
     .expect(var body, result, what)
+    .saidHere()
     .scopes.pop()
     .rets.pop()
     .silent.pop()
@@ -17916,7 +18075,13 @@ extend Checker {
       }
     }
     if op == '==' || op == '!=' {
+      let none = ast.bareNil(l) || ast.bareNil(r)
       let t = .sides(var l, var r, what)
+      if none && isNamed(ast.opened(t), 'core.Option') {
+        // Whether there is a value, which asks nothing of its type.
+        e.node = .binaryExpr(op: op ++ '=', l: l, r: r)
+        return .boolTy
+      }
       .duties.push(Duty { forTrait: 'core.Equatable', ty: t, pos: e.pos })
       return .boolTy
     }
@@ -18564,6 +18729,7 @@ extend Checker {
     var t = ast.Type.unitTy
     var kept = tail
     if var last = tail {
+      if let .varExpr(name: name) = last.node { .saidNow(name) }
       t = .yielded(var last, hint, drop)
       .readyAll()
       if drop {
@@ -19431,7 +19597,13 @@ extend Checker {
           ast.fail(
             p.pos,
             'integer pattern cannot match ' ++ ast.showType(ty) ++
-              (isFloat(ast.opened(ty)) ? '; write `' ++ text ++ '.0`' : ''),
+              (if isFloat(ast.opened(ty)) {
+                '; write `' ++ text ++ '.0`'
+              } else if ast.kind(ast.opened(ty)) == 'byte' {
+                byteOf(text).map { '; write `' ++ $0 ++ '`' } ?? ''
+              } else {
+                ''
+              }),
           )
         }
         // It must be of the type.
@@ -19550,7 +19722,18 @@ extend Checker {
       }
       .recordPat(name, q, given, labels) => {
         let shown = if let m = q { m ++ '.' ++ name } else { name }
-        let made = .structNamed(name, q, p.pos) ?? ast.failAs(
+        let meant = .structNamed(name, q, p.pos)
+        if !present(meant) && !present(q) && labels.isEmpty {
+          if let bare = bareNumber(name, given) {
+            ast.fail(
+              p.pos,
+              'a ' ++ (name == 'Byte' ? 'byte' : 'number') ++
+                ' in a pattern is written without its type: write `' ++ bare ++
+                '`',
+            )
+          }
+        }
+        let made = meant ?? ast.failAs(
           p.pos,
           if .isUnion(ast.opened(ty)) { parser.noDot } else {
             '`' ++ shown ++ '` is not a struct'

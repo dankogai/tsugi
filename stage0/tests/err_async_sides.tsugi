@@ -1,0 +1,2 @@
+async let f():Bytes { 'x' }
+say(true ? await f() : 1)

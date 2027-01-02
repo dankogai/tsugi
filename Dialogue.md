@@ -3377,3 +3377,10 @@ of its own, so it now waits for the first thing beside it that has one.
 
 "Release 0.8.1", said Dan, still on the first day of the year. `[1, x]` is what
 `[x, 1]` is, and a full disk says that it is full.
+
+"Check what is left to do for the next version", said Dan, and "Fix all six".
+The oldest of them asked the least: whether there is a match, `re.exec(s) ==
+nil`. That was refused, as two matches could not be compared, though nobody
+wanted to compare two. Now `== nil` looks no further than whether there is a
+value. The one that took the most was `b ? 1 : await f()`. By the time `f` has
+answered, the `1` was long an `I64`, so it now waits for the answer as well.

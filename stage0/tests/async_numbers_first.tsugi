@@ -1,0 +1,41 @@
+// A number written out on one side of a choice is of what an `await` on
+// another side gives, whichever comes first.
+async let small():I32 { 7 }
+async let float():F32 { 1.5 }
+async let big():BigInt { 7n }
+async let byte():Byte { 'x'[0] }
+async let nothing() { }
+
+// Shows that it is an I32.
+let twice(n:I32):I32 { n * 2 }
+
+async let choose(b:Bool) {
+  let x = b ? 1 : await small()
+  say(twice(x))
+  let y = if b { 1 } else { await small() }
+  say(twice(y))
+  let z = match 3 { 1 => 1, 2 => 2, 3 => await small(), _ => 4 }
+  say(twice(z))
+  let w = b ? 1 : !b ? 2 : await small()
+  say(twice(w))
+  say(b ? 1.0 : await float(), ' ', b ? 2 : await big())
+  say(b ? 'a' : await byte())
+  say(b ? [1, 2] : [await small()], ' ', b ? (1, 2) : (await small(), 3))
+  say(b ? [1: 1] : [await small(): await small()])
+  // Numbers alone are what they always are.
+  let n = if b { await nothing(); 1 } else { 2 }
+  say(n + 1, ' ', b && (await small()) > 1 ? 1 : 2)
+  let o = if b { await nothing(); 1 } else { nil }
+  say(o)
+}
+
+await choose(true)
+await choose(false)
+
+// And in a closure, whose result nothing says but what it gives.
+let f = async { (b:Bool) in b ? 1 : await small() }
+say(twice(await f(true)), ' ', twice(await f(false)))
+let g = async { (b:Bool) in if b { return 1 }; await small() }
+say(twice(await g(true)), ' ', twice(await g(false)))
+let h = async { 5 }
+say(await h())

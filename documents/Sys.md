@@ -115,10 +115,12 @@ let main() {
 | `typenameOf(3^)`                          | `Int64^`               |
 | `typenameOf({ (x:I64) in x > 0 })`        | `(Int64):Bool`         |
 | `typenameOf((1, true))`                   | `(Int64, Bool)`        |
+| `typenameOf(s)` of a `let s:Shape`        | `Shape`                |
 
 It is the type that the compiler sees, decided when the program is
 compiled: of a union, the name of the union and not that of the choice it
-holds, which `match` tells.
+holds, which `match` tells, and of a value of a
+[trait](trait.md#a-trait-as-a-type), the name of the trait.
 
 ## Only in the compiler in tsugi
 

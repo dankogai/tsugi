@@ -1,0 +1,1 @@
+err_pattern_byte_number.tsugi:2:11: error: integer pattern cannot match Byte; write `'a'`

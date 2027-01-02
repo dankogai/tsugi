@@ -1,0 +1,11 @@
+Match(text: '2026-12', index: 3, range: 3..<10, captures: [some('2026-12'), some('2026'), some('12'), nil], named: ['y': '2026'], mark: nil)
+[Match(text: 'a', index: 0, range: 0..<1, captures: [some('a')], named: [:], mark: nil), Match(text: 'a', index: 2, range: 2..<3, captures: [some('a')], named: [:], mark: nil)]
+nil
+true false
+true true
+some(1)
+Found(line: 3, m: Match(text: 'b', index: 1, range: 1..<2, captures: [some('b')], named: [:], mark: nil))
+true
+DurationParts(days: 1, hours: 1, minutes: 1, seconds: 1, nanoseconds: 500000000)
+true false
+Response(status: 200, body: 'ok') true false

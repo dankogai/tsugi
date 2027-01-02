@@ -1,0 +1,10 @@
+// The same in evaluated code.
+var w = World()
+let run(s:Bytes) { say(w.eval(Text(s))) }
+run('let f:((I64):I64)? = { $0 + 1 }; f == nil')
+run('let g:((I64):I64)? = nil; g == nil')
+run('g != nil')
+run('let a:Any? = Any(1); (a == nil, nil != a)')
+run('let n:I64? = nil; (n == nil, n == 1)')
+run('struct Pair<T> { .a:T, .b:T }; let x:I32 = 3; Pair(1, x).a + x')
+run('/b/.exec(Text(\'abc\'))')

@@ -1,0 +1,1 @@
+err_nil_equal_plain.tsugi:2:10: error: operand of `==` must be Int64, found Nil

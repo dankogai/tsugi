@@ -1038,7 +1038,9 @@ end of each `async` function and closure the parser hands its body to
   sets an `AsyncJoin` of core, and the rest is the function it calls. A
   loop that awaits is `asyncLoop` of core, given a function to call for
   the next time round; `break` and `continue` in it are a `return` after
-  setting the loop's `AsyncJoin` or calling that function.
+  setting the loop's `AsyncJoin` or calling that function. The checker looks
+  at a way that sets it to a number written out after those that say their
+  type, so that `b ? 1 : await f()` is of what `f` gives.
 - What is written before an `await` in one expression is worked out
   before it: each such operand gets a `let` of its own, unless nothing
   that runs meanwhile can change it, which is so of a literal, a closure

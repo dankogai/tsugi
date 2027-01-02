@@ -178,9 +178,9 @@ let standardType(n:Bytes, args:[ast.TypeExpr], pos:ast.Pos):ast.TypeExpr {
 
 let unitType(pos:ast.Pos):ast.TypeExpr { .namedType(pos: pos, name: 'Unit') }
 
-// `join.set(v)`.
+// `join.asyncSet(v)`.
 let setOf(join:Bytes, v:ast.Expr?, pos:ast.Pos):ast.Expr {
-  methodOf(named(join, pos), 'set', [v ?? nothing(pos)])
+  methodOf(named(join, pos), 'asyncSet', [v ?? nothing(pos)])
 }
 
 // Statements, then leaving the closure they are in.
@@ -813,7 +813,7 @@ extend Rewriter {
     var value:ast.Expr? = nil
     if !then.drop { value = .some(named(x, pos)) }
     let rest = closureOf([x], then.gen(value), pos)
-    out.push(statement(methodOf(named(join, pos), 'on', [rest])))
+    out.push(statement(methodOf(named(join, pos), 'asyncOn', [rest])))
     out
   }
 
@@ -855,7 +855,7 @@ extend Rewriter {
     [
       bindTo(gate, standardCall('asyncJoin', pos), .some(joined)),
       statement(callOf(run, [closureOf([next], step, pos)])),
-      statement(methodOf(named(gate, pos), 'on', [rest])),
+      statement(methodOf(named(gate, pos), 'asyncOn', [rest])),
     ]
   }
 

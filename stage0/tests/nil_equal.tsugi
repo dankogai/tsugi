@@ -1,0 +1,33 @@
+// `== nil` and `!= nil` ask whether there is a value, of any `T?`: also where
+// two values cannot be compared.
+trait Shape { let .area():I64 }
+struct Square { .side:I64 }
+extend Square:Shape { let .area():I64 { .side * .side } }
+struct Button { .press:():(), .next:():()? }
+
+let f:((I64):I64)? = { $0 + 1 }
+let g:((I64):I64)? = nil
+say(f == nil, ' ', f != nil, ' ', g == nil, ' ', nil == g)
+
+let s:Shape? = Square(2)
+say(s == nil, ' ', s != nil)
+
+let a:Any? = nil
+say(a == nil, ' ', a != nil)
+
+let b:Button? = nil
+say(b == nil)
+if b != nil { say('a button') } else { say('no button') }
+
+// A `T??` may hold a `nil`.
+let held:((I64):I64)?? = .some(nil)
+say(held == nil, ' ', held! == nil)
+
+// Of any type, in a function that asks nothing of it.
+let missing<T>(x:T?):Bool { x == nil }
+say(missing(f), ' ', missing(g), ' ', missing(1))
+
+// And as before, of those that can be compared.
+let n:I64? = 1
+say(n == nil, ' ', n == 1, ' ', n == .some(1), ' ', n != nil)
+say([1, nil, 3].filter { $0 != nil }.count)

@@ -1,1 +1,1 @@
-err_async_var_method.tsugi:2:12: error: `async` is for a function with a body: `async let name() { ... }`, or a closure, `async { ... }`
+err_async_var_method.tsugi:2:12: error: an `async` function is no `var .name()`: what it is called on is not there to change once the call has returned

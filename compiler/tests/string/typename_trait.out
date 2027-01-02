@@ -1,0 +1,4 @@
+Shape Shape Shape
+[Shape] Shape? (Shape, Int64)
+Sequence<Int64> Any Square
+["a"][Square(side: 2)]

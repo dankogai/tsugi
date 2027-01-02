@@ -5,6 +5,35 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 does, may change the language so
 that a program has to be changed too; this file will say how.
 
+## Unreleased
+
+### Added
+
+- **`x == nil` and `x != nil` are for every `T?`.** They were refused where two
+  values of `T` cannot be compared: of a closure, an `Any`, a value of a trait,
+  a struct that holds one of those, and a `T` of which nothing is known. See
+  [Optional.md](documents/Optional.md).
+- **A `Match`, a `Response` and a `DurationParts` are printed, compared and
+  keys**, as a struct of a program's is, and so is a struct that holds one:
+  `say(re.exec(s))`. A program that says itself how one of them is printed,
+  compared or hashed, with `extend Response:Textable`, has to drop that.
+
+### Fixed
+
+- **`typenameOf(s)` of a value of a trait is the trait's name**, `Shape`, as
+  `T.name` and `typenameOf([s])` have it. It was `Any`.
+- **A number written first is of what an `await` after it gives.** With an `f`
+  that gives an `I32`, `b ? 1 : await f()` is an `I32`, as `b ? await f() : 1`
+  was, and so with `if` and `match`, and in an `async` closure. The error where
+  the two sides do not fit named a `set` that no program wrote.
+- **A number written first for a generic struct is of the field after it.**
+  `Pair(1, x)` of a `struct Pair<T> { .a:T, .b:T }` and an `x` of `I32` is what
+  `Pair(x, 1)` is, and so are `Complex(1.0, f)` with an `F32` and `Pair(nil, o)`
+  with an optional `o`.
+- Three messages say what to write. The patterns `I32(5)`, `Byte(97)` and, of a
+  `Byte`, `97` name `5` and `'a'`; and `async var .name()` and `async get` say
+  why there are none.
+
 ## 0.8.1, 2027-01-01
 
 ### Fixed

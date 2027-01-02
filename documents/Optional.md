@@ -81,7 +81,10 @@ let main() {
 - `?` applies to the type just before it, so `(A):R?` returns an
   optional `R`, and `[T]?` is an optional array where `[T?]` is an array
   of optionals.
-- `x === nil` is true of any empty optional.
+- `x == nil` and `x != nil` ask only whether there is a value, and so are for
+  every `T?`: that of a closure, an [`Any`](Any.md), a value of a
+  [trait](trait.md#a-trait-as-a-type) or a `T` of which nothing is known too.
+  With anything but `nil` beside it, `==` takes a `T` that is `Equatable`.
 
 ## `nil`
 
@@ -114,6 +117,8 @@ let main() {
   let n = nil
   say("4: ", n)
   say("5: ", Nil.name)
+  let f:((I64):I64)? = { $0 + 1 }
+  say("6: ", f == nil)
 }
 ```
 
@@ -124,6 +129,7 @@ let main() {
 3: true
 4: nil
 5: Nil
+6: false
 ```
 
 Where nothing asks for an optional, `nil` is the one value of the standard

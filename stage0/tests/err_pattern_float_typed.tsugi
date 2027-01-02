@@ -1,0 +1,2 @@
+let x = 5.0
+match x { F64(5) => say(1), _ => say(2) }

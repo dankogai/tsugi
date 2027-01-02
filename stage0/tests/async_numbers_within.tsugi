@@ -1,0 +1,44 @@
+// A number written out in a choice within a side, or in a tuple or an array
+// there, is of what an `await` on another side gives.
+struct Pair<T> { .a:T, .b:T }
+
+async let f():I32 { 7 }
+async let nothing() { }
+
+// What a side names may be an arm's own, or a closure's.
+let arms = async { (n:I64) in
+  match n { k if k > 0 => (k > 1 ? 1 : 2), _ => await f() }
+}
+
+let waits = async { (n:I64) in
+  let m = n * 2
+  let r = if n > 0 { await nothing(); 1 } else { await f() }
+  (r, m)
+}
+
+async let counted(n:I64):I64 {
+  let m = n * 2
+  var count = 0
+  let r = match n {
+    0 => await f(),
+    k => { let q = k + m; count += q; (q > 3 ? 1 : 2) }
+  }
+  let s:I32 = r
+  say(s, ' ', count)
+  count
+}
+
+async let main() {
+  say(await arms(0), ' ', await arms(1), ' ', await arms(2))
+  say(await waits(0), ' ', await waits(1))
+  say(await counted(0), ' ', await counted(1), ' ', await counted(2))
+  for b in [true, false] {
+    let p = b ? (1, (b ? 2 : 3)) : (await f(), 4)
+    let q = b ? [(b ? 1 : 2), 3] : [await f()]
+    let r = b ? nil : (b ? 2 : await f())
+    let s = b ? Pair(1, await f()) : Pair(await f(), 4)
+    let t = b ? (b ? 1 : 2) : (match 1 { 0 => 4, 1 => await f(), _ => 5 })
+    let u:I32 = t
+    say(p, ' ', q, ' ', r, ' ', s, ' ', u)
+  }
+}

@@ -2037,6 +2037,22 @@ extend Parser {
     if !.isKw('async') { return }
     .asyncOn = true
     .asyncPos = .next().pos
+    let word = .tok().text
+    let own = .peek(1).kind == .op && .peek(1).text == '.'
+    if own && word == 'var' {
+      ast.fail(
+        .asyncPos,
+        'an `async` function is no `var .name()`: what it is called on is ' ++
+          'not there to change once the call has returned',
+      )
+    }
+    if own && (word == 'get' || word == 'set') {
+      ast.fail(
+        .asyncPos,
+        'a property is not `async`: it is a function that waits, ' ++
+          '`async let .name():T { ... }`',
+      )
+    }
     if !.isKw('let') { ast.fail(.asyncPos, asyncOnly) }
   }
 

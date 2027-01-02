@@ -1,0 +1,7 @@
+ok(false)
+ok(true)
+ok(false)
+ok((false, true))
+ok((true, false))
+ok(4)
+ok(some(Match(text: "b", index: 1, range: 1..<2, captures: [some("b")], named: [:], mark: nil)))

@@ -2196,7 +2196,9 @@ with an `x` of `I32`, `[1, x]` is an `[I32]` as `[x, 1]` is. It is the same of
 the keys and the values of a map, the elements of a set, the sides of an `if`,
 the arms of a `match` and what is on the left of `++`: `[1: 3, 2: x]`,
 `Set(1, x)`, `b ? 1 : x` and `[0] ++ [x]`. This one reaches into an element:
-`[[1, 2], [3, x]]` and `[(1, 2), (x, 3)]` are of `I32` too. Where the number
+`[[1, 2], [3, x]]` and `[(1, 2), (x, 3)]` are of `I32` too. So are the fields of
+one type of a generic struct, `Pair(1, x)` of a `struct Pair<T> { .a:T, .b:T }`,
+and a side that waits, `b ? 1 : await f()`. Where the number
 cannot be of that type it is an `I64` or an `F64`, and the error is at what does
 not fit it: `[1, flag]`.
 

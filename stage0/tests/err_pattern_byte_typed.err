@@ -1,0 +1,1 @@
+err_pattern_byte_typed.tsugi:2:11: error: a byte in a pattern is written without its type: write `'\n'`

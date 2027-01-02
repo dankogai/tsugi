@@ -1268,6 +1268,22 @@ export function parse(
   function asyncWord() {
     if (!at("kw", "async")) return;
     asyncAt = toks[i++].pos;
+    const { text } = toks[i];
+    const own = toks[i + 1]?.k === "op" && toks[i + 1].text === ".";
+    if (own && text === "var") {
+      fail(
+        asyncAt,
+        "an `async` function is no `var .name()`: what it is called on is " +
+          "not there to change once the call has returned",
+      );
+    }
+    if (own && (text === "get" || text === "set")) {
+      fail(
+        asyncAt,
+        "a property is not `async`: it is a function that waits, " +
+          "`async let .name():T { ... }`",
+      );
+    }
     if (!at("kw", "let")) fail(asyncAt, ASYNC);
   }
   // An `async` function takes nothing declared `var`.

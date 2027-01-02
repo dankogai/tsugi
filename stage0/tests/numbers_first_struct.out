@@ -1,0 +1,7 @@
+8 8
+8 8
+Three(a: 1, b: 3, c: 5)Three(a: 1, b: 3, c: 0)
+Pair(a: [1], b: [3])Pair(a: (1, 2), b: (3, 3))Pair(a: 1n, b: 2n)
+(1.0+1.5.i)(1.5+1.0.i)
+Pair(a: nil, b: some(3))Pair(a: some(3), b: nil)
+Pair(a: 1, b: 2)Pair(a: 1.0, b: 2.5)Apart(a: 1, b: 3)Apart(a: 1, b: 2.5)

@@ -3384,3 +3384,6 @@ nil`. That was refused, as two matches could not be compared, though nobody
 wanted to compare two. Now `== nil` looks no further than whether there is a
 value. The one that took the most was `b ? 1 : await f()`. By the time `f` has
 answered, the `1` was long an `I64`, so it now waits for the answer as well.
+
+"Release 0.8.2", said Dan, on the second day of the year. Whether there is a
+value may be asked of every `T?`, and a number waits for what an `await` gives.
